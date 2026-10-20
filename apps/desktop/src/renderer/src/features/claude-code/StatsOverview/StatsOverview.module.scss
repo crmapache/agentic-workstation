@@ -1,0 +1,346 @@
+@use '@amazing-ide/ui/mixins' as *;
+
+// Обзор статистики: плитки по четыре в ряд, когда панель широкая (и на картинке), по две
+// - в обычной, по одной - в узкой; карточки графиков - во всю ширину. Ширина - самой
+// вкладки (контейнер statistics в StatisticsView), а не окна.
+.statsOverview {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+
+  // Числа - раскладка: в контейнерный запрос токен не подставить.
+  @container statistics (width >= 860px) {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  @container statistics (width < 440px) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1-5);
+  min-width: 0;
+}
+
+.figureRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.figure {
+  color: var(--color-fg-strong);
+  font-family: var(--font-code);
+  font-size: var(--font-size-2xl);
+  font-weight: var(--font-weight-medium);
+  line-height: var(--line-height-tight);
+  white-space: nowrap;
+}
+
+.figureDim {
+  color: var(--color-fg-subtle);
+}
+
+.figureNote {
+  @include truncate;
+
+  color: var(--color-fg-subtle);
+  font-family: var(--font-code);
+  font-size: var(--font-size-xs);
+}
+
+.up {
+  color: var(--color-success);
+}
+
+.down {
+  color: var(--color-danger);
+}
+
+.foot {
+  @include truncate;
+
+  // Обрезка работает только у блока: строчный элемент распирал плитку вбок.
+  display: block;
+  color: var(--color-fg-subtle);
+  font-size: var(--font-size-xs);
+}
+
+// Фраза под пустой плиткой - переносится по словам.
+.footNote {
+  color: var(--color-fg-subtle);
+  font-size: var(--font-size-xs);
+  line-height: var(--line-height-snug);
+  overflow-wrap: anywhere;
+}
+
+.footStrong {
+  color: var(--color-fg);
+}
+
+.link {
+  @include button-reset;
+
+  color: var(--color-syntax-link);
+  font-family: var(--font-code);
+  font-size: var(--font-size-xs);
+  cursor: pointer;
+
+  @media (hover: hover) {
+    &:hover {
+      text-decoration: underline;
+    }
+  }
+}
+
+// Точки последних двух недель: рабочий день - тоном «в порядке».
+.dots {
+  display: grid;
+  grid-template-columns: repeat(14, minmax(0, 1fr));
+  gap: var(--space-0-5);
+  margin-top: var(--space-1);
+}
+
+.dot {
+  height: var(--size-progress);
+  border-radius: var(--radius-full);
+  background-color: var(--color-bg-active);
+}
+
+.dotOn {
+  background-color: var(--color-success);
+}
+
+// Строки «имя - полоса - число»: инструменты агента.
+.rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.row {
+  display: grid;
+  grid-template-columns: minmax(0, 6em) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-2);
+  font-family: var(--font-code);
+  font-size: var(--font-size-xs);
+}
+
+.rowName {
+  @include truncate;
+
+  color: var(--color-fg-muted);
+}
+
+.rowValue {
+  color: var(--color-fg);
+}
+
+.track {
+  height: var(--size-progress);
+  overflow: hidden;
+  border-radius: var(--radius-full);
+  background-color: var(--color-bg-active);
+}
+
+.fill {
+  height: 100%;
+  border-radius: var(--radius-full);
+  background-color: var(--fill-tone, var(--color-chart-1));
+}
+
+// Тон полосы инструмента - как его чип в ленте: чтение и поиск нейтральные, правка -
+// ряд часов, команда - жёлтая, агент и MCP - свои ряды.
+.neutral {
+  --fill-tone: var(--color-fg-subtle);
+}
+
+.edit {
+  --fill-tone: var(--color-chart-1);
+}
+
+.command {
+  --fill-tone: var(--color-chart-4);
+}
+
+.agent {
+  --fill-tone: var(--color-chart-2);
+}
+
+.mcp {
+  --fill-tone: var(--color-chart-3);
+}
+
+// Проекты: имя и время над полосой.
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.stackTop {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-2);
+  font-family: var(--font-code);
+  font-size: var(--font-size-xs);
+}
+
+.stackName {
+  @include truncate;
+
+  color: var(--color-fg-muted);
+}
+
+.stackCurrent {
+  color: var(--color-fg-strong);
+}
+
+.pair {
+  display: flex;
+  gap: var(--space-3);
+  font-family: var(--font-code);
+  font-size: var(--font-size-lg);
+}
+
+.added {
+  color: var(--color-success);
+}
+
+.removed {
+  color: var(--color-danger);
+}
+
+// Полоса долей: добавлено против удалённого, ходы по моделям.
+.split {
+  display: flex;
+  height: var(--size-progress);
+  overflow: hidden;
+  border-radius: var(--radius-full);
+  background-color: var(--color-bg-active);
+}
+
+.splitAdded {
+  background-color: color-mix(in srgb, var(--color-success) var(--tint-strong), transparent);
+}
+
+.splitRemoved {
+  background-color: color-mix(in srgb, var(--color-danger) var(--tint-strong), transparent);
+}
+
+.model0 {
+  background-color: var(--color-chart-3);
+}
+
+.model1 {
+  background-color: var(--color-chart-2);
+}
+
+.model2 {
+  background-color: var(--color-chart-1);
+}
+
+.model3 {
+  background-color: var(--color-chart-4);
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-1) var(--space-3);
+  font-size: var(--font-size-xs);
+}
+
+.fact {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.factLabel {
+  color: var(--color-fg-subtle);
+}
+
+.factValue {
+  color: var(--color-fg);
+  font-family: var(--font-code);
+}
+
+.sentence {
+  color: var(--color-fg-muted);
+  font-family: var(--font-code);
+  font-size: var(--font-size-xs);
+}
+
+// Недавно заработанное: карточки по ширине, сколько влезет в ряд.
+.recent {
+  display: grid;
+
+  // Не шире панели: в узкой колонка ужимается, а не выталкивает полосу прокрутки вбок.
+  grid-template-columns: repeat(auto-fill, minmax(min(var(--size-tab-basis), 100%), 1fr));
+  gap: var(--space-2);
+}
+
+.recentCard {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: var(--space-2);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.recentText {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0-5);
+  min-width: 0;
+}
+
+.recentName {
+  @include truncate;
+
+  color: var(--color-fg);
+  font-size: var(--font-size-sm);
+}
+
+.recentNote {
+  @include truncate;
+
+  color: var(--color-fg-subtle);
+  font-family: var(--font-code);
+  font-size: var(--font-size-2xs);
+}
+
+// Справа в шапке карточки графика: среднее в день.
+.aside {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--color-fg-subtle);
+  font-family: var(--font-code);
+  font-size: var(--font-size-xs);
+  white-space: nowrap;
+}
+
+.asideFigure {
+  color: var(--color-fg);
+}
+
+.info {
+  display: inline-flex;
+  color: var(--color-fg-subtle);
+}

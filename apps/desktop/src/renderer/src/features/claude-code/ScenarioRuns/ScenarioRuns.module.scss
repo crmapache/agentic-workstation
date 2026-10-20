@@ -1,0 +1,414 @@
+@use '@amazing-ide/ui/mixins' as *;
+
+// Полоса прогонов - свой контейнер: колонки таблицы уступают по ширине вкладки, а не окна.
+.scenarioRuns {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  container-type: inline-size;
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.heading {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.headingLabel {
+  @include caps-label;
+
+  flex-shrink: 0;
+  color: var(--color-fg-subtle);
+}
+
+.headingNote {
+  @include truncate;
+
+  min-width: 0;
+  color: var(--color-fg-disabled);
+  font-size: var(--font-size-xs);
+}
+
+.headingLine {
+  flex: 1;
+  min-width: var(--space-2);
+  height: var(--border-width);
+  background-color: var(--color-border);
+}
+
+.empty {
+  padding: var(--space-3);
+  border: var(--border-width) dashed var(--color-border-strong);
+  border-radius: var(--radius-md);
+  color: var(--color-fg-subtle);
+  font-size: var(--font-size-sm);
+}
+
+// Метка прогона уступает имени и не больше доли строки: ответ - свободный текст.
+.mark {
+  @include truncate;
+
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 45%;
+  padding: 0 var(--space-1-5);
+  border-radius: var(--radius-xs);
+  background-color: var(--color-bg-hover);
+  color: var(--color-fg-muted);
+  font-family: var(--font-code);
+  font-size: var(--font-size-2xs);
+}
+
+// --- Идущие: карточка на прогон ---
+
+.cards {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3) var(--space-3);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background-color: var(--color-surface-raised);
+  cursor: pointer;
+  transition:
+    background-color var(--duration-normal) var(--easing-standard),
+    border-color var(--duration-normal) var(--easing-standard);
+
+  @media (hover: hover) {
+    &:hover {
+      border-color: var(--color-border-strong);
+      background-color: var(--color-surface-raised-hover);
+    }
+  }
+}
+
+// Ждущая человека не перестаёт говорить об этом и под указателем.
+.cardAsks,
+.cardAsks:hover {
+  border-color: var(--color-accent-border);
+}
+
+.cardHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.cardTitles {
+  @include button-reset;
+
+  display: flex;
+  flex: 1;
+  align-items: baseline;
+  gap: var(--space-2);
+  min-width: 0;
+  color: inherit;
+  text-align: left;
+}
+
+.cardName {
+  @include truncate;
+
+  color: var(--color-fg-strong);
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-medium);
+}
+
+.cardButtons {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  margin-left: auto;
+}
+
+// Имя этапа - одной строкой и всегда, даже пустой: карточка держит рост, как бы этап ни звался.
+.stage {
+  @include truncate;
+
+  min-height: calc(var(--font-size-sm) * var(--line-height-snug));
+  color: var(--color-fg);
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-snug);
+}
+
+// Вокруг дороги воздух: кружки не ложатся на имя этапа и показания.
+.road {
+  padding: var(--space-1) 0;
+}
+
+.progress {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+
+  > :first-child {
+    flex: 1;
+  }
+}
+
+.readings {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+}
+
+.reading {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--space-1);
+}
+
+.readingKey {
+  color: var(--color-fg-subtle);
+  font-size: var(--font-size-xs);
+}
+
+// Показания - моноширинным: длительность и деньги сравнивают, а не читают.
+.readingValue {
+  color: var(--color-fg);
+  font-family: var(--font-code);
+  font-size: var(--font-size-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+// Плашка - в правом углу и тогда, когда узкая панель переносит строку.
+.readingsState {
+  margin-left: auto;
+}
+
+.ask {
+  @include button-reset;
+  @include tinted-plaque(var(--color-accent));
+
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  text-align: left;
+}
+
+.askLabel {
+  @include caps-label;
+
+  flex-shrink: 0;
+  color: var(--color-accent-strong);
+}
+
+.askText {
+  flex: 1;
+  min-width: 0;
+  color: var(--color-fg);
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-snug);
+}
+
+.limit {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-md);
+  background-color: var(--color-surface-sunken);
+}
+
+.limitLabel {
+  @include caps-label;
+
+  flex-shrink: 0;
+  color: var(--color-accent-strong);
+}
+
+.limitText {
+  flex: 1;
+  min-width: 0;
+  color: var(--color-fg-muted);
+  font-size: var(--font-size-xs);
+  line-height: var(--line-height-snug);
+}
+
+// --- Законченные: таблица ---
+
+// Колонки общие на всю таблицу (subgrid): даты, длительности и деньги стоят столбцами и
+// сравниваются, не читаясь. Колонки уступают справа налево: деньги, длительность, потом
+// строка становится двумя.
+.table {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) repeat(7, max-content);
+  overflow: hidden;
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-md);
+  background-color: var(--color-surface-raised);
+}
+
+.tableRow {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-2);
+  border-bottom: var(--border-width) solid var(--color-border);
+  color: var(--color-fg-muted);
+  font-size: var(--font-size-xs);
+}
+
+.tableLine {
+  cursor: pointer;
+  transition: background-color var(--duration-normal) var(--easing-standard);
+
+  @media (hover: hover) {
+    &:hover {
+      background-color: var(--color-surface-raised-hover);
+    }
+  }
+}
+
+.tableHead {
+  @include caps-label;
+
+  min-height: var(--size-control-md);
+  background-color: var(--color-surface-sunken);
+  color: var(--color-fg-subtle);
+  font-size: var(--font-size-2xs);
+}
+
+.colRun {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.runOpen {
+  @include button-reset;
+
+  color: inherit;
+  text-align: left;
+}
+
+.runName {
+  @include truncate;
+
+  flex: 1 1 auto;
+  min-width: 0;
+  color: var(--color-fg);
+  font-size: var(--font-size-sm);
+}
+
+.colStarted,
+.colFinished,
+.colTook,
+.colCost {
+  @include truncate;
+
+  color: var(--color-fg-subtle);
+  font-family: var(--font-code);
+  font-size: var(--font-size-2xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.colTook,
+.colCost {
+  text-align: right;
+}
+
+.colState,
+.colStar,
+.colDrop {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.tableFoot {
+  display: flex;
+  grid-column: 1 / -1;
+  justify-content: center;
+  gap: var(--space-2);
+  padding: var(--space-1);
+}
+
+@container (width < 680px) {
+  .table {
+    grid-template-columns: minmax(0, 1fr) repeat(6, max-content);
+  }
+
+  .colCost {
+    display: none;
+  }
+}
+
+@container (width < 560px) {
+  .table {
+    grid-template-columns: minmax(0, 1fr) repeat(5, max-content);
+  }
+
+  .colTook {
+    display: none;
+  }
+}
+
+// Ещё уже строка перестаёт быть таблицей: имя и чем кончился, под ними «начат → кончился».
+// Шапка уходит - колонок, которые она называла, больше нет.
+@container (width < 420px) {
+  .table {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .tableHead {
+    display: none;
+  }
+
+  .tableRow {
+    grid-template-columns: max-content minmax(0, 1fr) auto auto auto;
+    grid-template-areas:
+      'run run state star drop'
+      'started finished finished star drop';
+    row-gap: var(--space-0-5);
+  }
+
+  .colRun {
+    grid-area: run;
+  }
+
+  .colStarted {
+    grid-area: started;
+  }
+
+  .colFinished {
+    grid-area: finished;
+
+    &:not(:empty)::before {
+      content: '→ ';
+    }
+  }
+
+  .colState {
+    grid-area: state;
+  }
+
+  .colStar {
+    grid-area: star;
+  }
+
+  .colDrop {
+    grid-area: drop;
+  }
+}

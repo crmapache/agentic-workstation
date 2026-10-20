@@ -1,0 +1,210 @@
+@use '@amazing-ide/ui/mixins' as *;
+
+// Корень полосы всегда свой: пустое состояние внутри него ростом по содержимому, а не во всё
+// тело хаба - над полосой бывает строка «ждёт ответа», и было бы что прокручивать впустую.
+.band {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+// Очередь встала: жёлтая плашка - предупреждение, текст обычного цвета, чтобы читался. Тесно -
+// кнопки уходят под текст, а не сжимают объяснение в столбик шириной в слово.
+.held {
+  @include tinted-plaque(var(--color-warning));
+
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-lg);
+  color: var(--color-fg);
+}
+
+.heldLabel {
+  @include caps-label;
+
+  flex-basis: 100%;
+  color: var(--color-warning);
+}
+
+.heldText,
+.heldOpen {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-snug);
+  text-align: left;
+}
+
+.heldOpen {
+  @include button-reset;
+
+  color: var(--color-fg);
+
+  @media (hover: hover) {
+    &:hover {
+      color: var(--color-fg-strong);
+      text-decoration: underline;
+    }
+  }
+}
+
+.heldActions {
+  display: flex;
+  flex-shrink: 0;
+  gap: var(--space-2);
+  margin-left: auto;
+}
+
+// Прогон, за которым стоит очередь: точка состояния, имя - дверь в его вкладку, счёт карточек.
+.going {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background-color: var(--color-surface-raised);
+}
+
+.goingOpen {
+  @include button-reset;
+
+  display: flex;
+  flex: 1;
+  align-items: baseline;
+  gap: var(--space-2);
+  min-width: 0;
+  color: var(--color-fg);
+  text-align: left;
+
+  @media (hover: hover) {
+    &:hover .goingName {
+      text-decoration: underline;
+    }
+  }
+}
+
+.goingLabel {
+  @include caps-label;
+
+  flex-shrink: 0;
+  color: var(--color-fg-subtle);
+}
+
+.goingName {
+  @include truncate;
+
+  font-size: var(--font-size-sm);
+}
+
+.goingFact {
+  flex-shrink: 0;
+  color: var(--color-fg-subtle);
+  font-family: var(--font-code);
+  font-size: var(--font-size-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.entries {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1-5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+// Запись: место в жёлобе слева - та же форма, что у часа в расписании.
+.entry {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-3);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background-color: var(--color-surface-raised);
+}
+
+.place {
+  flex-shrink: 0;
+  min-width: var(--size-control-xs);
+  color: var(--color-fg-subtle);
+  font-family: var(--font-code);
+  font-size: var(--font-size-sm);
+  font-variant-numeric: tabular-nums;
+  line-height: var(--line-height-normal);
+}
+
+.entryText {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.entryName {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.name {
+  @include truncate;
+
+  flex-shrink: 0;
+  max-width: 100%;
+  color: var(--color-fg-strong);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  line-height: var(--line-height-normal);
+}
+
+// Метка уступает имени: какой это прогон, сказано, но имя важнее.
+.mark {
+  @include truncate;
+
+  color: var(--color-fg-subtle);
+  font-size: var(--font-size-xs);
+}
+
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1-5);
+  min-width: 0;
+}
+
+// Чего ждёт запись - тихая кнопка: нажатие меняет ответ на другой.
+.waits {
+  @include button-reset;
+  @include interactive-surface;
+
+  padding: 0 var(--space-1-5);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-xs);
+  color: var(--color-fg-muted);
+  font-size: var(--font-size-xs);
+  line-height: var(--line-height-normal);
+}
+
+// «После любого конца» - смелый ответ: предупреждающим тоном, его не должны выбрать случайно.
+.waitsAny {
+  @include tinted-plaque(var(--color-warning));
+}
+
+.failure {
+  color: var(--color-danger);
+  font-size: var(--font-size-xs);
+}
+
+.entryActions {
+  display: flex;
+  flex-shrink: 0;
+  gap: var(--space-0-5);
+}

@@ -1,0 +1,103 @@
+@use '@amazing-ide/ui/mixins' as *;
+
+// Затемнение закрывает только хаб, в котором форма живёт: остальное окно остаётся в работе.
+.scrim {
+  position: absolute;
+  z-index: var(--z-overlay);
+  inset: 0;
+  background-color: var(--color-backdrop);
+}
+
+// Карточка встаёт полями (сверху и по центру), а не transform: сдвинутая коробка стала бы
+// опорой всему fixed внутри неё. Сверху, а не по центру высоты: форма растёт вниз (день недели,
+// ошибка) и не прыгает под рукой. Появляется прозрачностью - без сдвига по той же причине.
+.card {
+  @include glass-overlay;
+
+  position: absolute;
+  z-index: var(--z-overlay);
+  inset: var(--space-6) 0 auto;
+  display: flex;
+  flex-direction: column;
+  width: min(var(--size-dialog), calc(100% - var(--space-4) * 2));
+  max-height: calc(100% - var(--space-6) * 2);
+  margin: 0 auto;
+  border-radius: var(--radius-xl);
+  color: var(--color-fg);
+  transition: opacity var(--duration-normal) var(--easing-out);
+
+  @starting-style {
+    opacity: 0;
+  }
+
+  // Фокус на самой карточке - только чтобы Esc дошёл до неё; рамка ему не нужна.
+  &:focus-visible {
+    outline: none;
+  }
+}
+
+.head {
+  display: flex;
+  flex-shrink: 0;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-3) var(--space-3) var(--space-4);
+  border-bottom: var(--border-width) solid var(--color-border);
+}
+
+.titles {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-0-5);
+  min-width: 0;
+}
+
+.title {
+  color: var(--color-fg-strong);
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--line-height-tight);
+}
+
+.subtitle {
+  @include truncate;
+
+  color: var(--color-fg-subtle);
+  font-size: var(--font-size-xs);
+}
+
+.body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-height: 0;
+  padding: var(--space-4);
+  overflow-y: auto;
+}
+
+// Подвал: слово о том, что будет, слева (переносится в несколько строк), кнопки справа.
+.foot {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-top: var(--border-width) solid var(--color-border);
+}
+
+.note {
+  flex: 1;
+  min-width: 0;
+  color: var(--color-fg-subtle);
+  font-size: var(--font-size-xs);
+  line-height: var(--line-height-snug);
+}
+
+.actions {
+  display: flex;
+  flex-shrink: 0;
+  gap: var(--space-2);
+  margin-left: auto;
+}

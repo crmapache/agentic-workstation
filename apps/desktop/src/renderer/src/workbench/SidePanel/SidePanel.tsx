@@ -29,6 +29,8 @@ export const SidePanel = <ViewId extends string>({
   return (
     <aside
       className={clsx(styles.sidePanel, !isOpen && styles.closed)}
+      // По нему «открыть панель» узнаёт, что фокус уже в правой панели (actions/claude-panel.ts).
+      data-placement={placement}
       // eslint-disable-next-line no-restricted-syntax -- ширину задаёт перетаскивание
       style={{ width }}>
       {views

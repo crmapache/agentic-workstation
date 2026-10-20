@@ -1,0 +1,172 @@
+@use '@amazing-ide/ui/mixins' as *;
+
+// Карточка состояния: тон связи - рамкой и подложкой (смыслом, ADR 0006).
+.stateCard {
+  --tone: var(--color-fg-subtle);
+
+  @include tinted-plaque(var(--tone));
+
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border-radius: var(--radius-lg);
+
+  &[data-tone='warning'] {
+    --tone: var(--color-warning);
+  }
+
+  &[data-tone='success'] {
+    --tone: var(--color-success);
+  }
+
+  &[data-tone='danger'] {
+    --tone: var(--color-danger);
+  }
+}
+
+.stateTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.stateAgent {
+  @include truncate;
+
+  color: var(--color-fg-subtle);
+  font-family: var(--font-code);
+  font-size: var(--font-size-xs);
+}
+
+.stateHint {
+  margin: 0;
+  color: var(--color-fg-muted);
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-snug);
+}
+
+// Путь THIS IDE → RELAY → DEVICE: узлы плашками, связи - линиями между ними.
+.path {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pathNode {
+  @include caps-label;
+
+  padding: var(--space-0-5) var(--space-1-5);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  color: var(--color-fg-subtle);
+}
+
+.pathNodeLive {
+  border-color: var(--tone);
+  color: var(--tone);
+}
+
+.pathLink {
+  flex: 1;
+  border-top: 1px solid var(--color-border);
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.note {
+  margin: 0;
+  color: var(--color-fg-muted);
+  font-size: var(--font-size-xs);
+  line-height: var(--line-height-snug);
+}
+
+.fingerprint {
+  color: var(--color-fg-strong);
+  font-family: var(--font-code);
+  font-size: var(--font-size-md);
+  letter-spacing: 0.05em;
+}
+
+.buttons,
+.pairRow {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.offer {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+// Код - ровными клетками при любом масштабе окна: размытый код не сканируется.
+.qr {
+  flex-shrink: 0;
+  border-radius: var(--radius-sm);
+  image-rendering: pixelated;
+}
+
+.offerSide {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.offerUrl {
+  color: var(--color-fg-subtle);
+  font-family: var(--font-code);
+  font-size: var(--font-size-2xs);
+  overflow-wrap: anywhere;
+}
+
+.devices {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.device {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.deviceText {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0-5);
+  min-width: 0;
+}
+
+.deviceLabel {
+  @include truncate;
+
+  color: var(--color-fg);
+  font-size: var(--font-size-sm);
+}
+
+.deviceMeta {
+  @include truncate;
+
+  color: var(--color-fg-subtle);
+  font-family: var(--font-code);
+  font-size: var(--font-size-xs);
+}

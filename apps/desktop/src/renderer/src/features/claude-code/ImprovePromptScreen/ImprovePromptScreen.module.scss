@@ -1,0 +1,47 @@
+@use '@amazing-ide/ui/mixins' as *;
+
+.note {
+  margin: 0;
+  padding: 0 var(--space-2);
+  color: var(--color-fg-subtle);
+  font-size: var(--font-size-xs);
+  line-height: var(--line-height-snug);
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1-5);
+  padding: 0 var(--space-2);
+}
+
+.label {
+  @include caps-label;
+
+  color: var(--color-fg-muted);
+}
+
+// Инструкции - длинный текст: поле во весь экран листа, растёт до потолка.
+.instructions {
+  @include field-frame;
+
+  min-height: var(--size-code-compact-max);
+  max-height: var(--size-code-max);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  outline: none;
+  resize: vertical;
+  color: var(--color-fg-strong);
+  font: inherit;
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-normal);
+
+  &::placeholder {
+    color: var(--color-fg-disabled);
+  }
+}
+
+.actions {
+  display: flex;
+  padding: 0 var(--space-2);
+}

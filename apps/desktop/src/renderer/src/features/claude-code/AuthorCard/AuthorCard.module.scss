@@ -1,0 +1,101 @@
+@use '@amazing-ide/ui/mixins' as *;
+
+// Реклама стоит там, мимо чего проходят: под всем, ради чего меню открывают.
+.authorCard {
+  margin-top: var(--space-4);
+}
+
+.content {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.words {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0-5);
+}
+
+.title {
+  color: var(--color-fg);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+}
+
+// Последняя строка из одного слова в карточке, чья работа - звучать по-человечески,
+// читается ошибкой: перенос подбирает браузер.
+.body {
+  color: var(--color-fg-subtle);
+  font-size: var(--font-size-xs);
+  line-height: var(--line-height-snug);
+  text-wrap: pretty;
+}
+
+// Сердечко - концом фразы, а не значком рядом с ней; цвет текста: красное здесь - ошибка.
+.heart {
+  margin-left: var(--space-1);
+  vertical-align: text-bottom;
+}
+
+.site {
+  @include button-reset;
+  @include interactive-surface;
+
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1-5);
+  padding: var(--space-1);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-md);
+  color: inherit;
+  text-align: left;
+
+  &:focus-visible {
+    outline: var(--focus-ring-width) solid var(--color-focus);
+  }
+}
+
+// Полоса фиксированной пропорции, картинка обрезана в неё: баннер со своими пропорциями
+// отдал бы рекламе треть последнего экрана меню.
+.shot {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 15 / 4;
+  border-radius: var(--radius-sm);
+  object-fit: cover;
+  object-position: center 40%;
+}
+
+.foot {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0 var(--space-1) var(--space-0-5);
+}
+
+.names {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.name {
+  color: var(--color-fg);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+}
+
+.tagline {
+  @include truncate;
+
+  color: var(--color-fg-subtle);
+  font-size: var(--font-size-xs);
+}
+
+.arrow {
+  flex-shrink: 0;
+  color: var(--color-fg-subtle);
+}

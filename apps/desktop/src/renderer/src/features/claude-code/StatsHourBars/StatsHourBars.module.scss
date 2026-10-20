@@ -1,0 +1,103 @@
+@use '@amazing-ide/ui/mixins' as *;
+
+// Часы дня столбиками: ряд графика - роль --color-chart-*, самые занятые часы - сплошным
+// тоном, остальные - приглушённым.
+.statsHourBars {
+  --series: var(--color-chart-1);
+
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding-left: var(--space-8);
+}
+
+.time {
+  --series: var(--color-chart-1);
+}
+
+.tokens {
+  --series: var(--color-chart-2);
+}
+
+.plot {
+  position: relative;
+  height: var(--size-chart-bars);
+}
+
+.line {
+  position: absolute;
+  right: 0;
+  left: 0;
+  border-top: var(--border-width) solid var(--color-border);
+}
+
+.floor {
+  border-top-color: var(--color-border-strong);
+}
+
+// Подпись шкалы - слева от сетки, по линии.
+.scale {
+  position: absolute;
+  right: 100%;
+  padding-right: var(--space-1-5);
+  color: var(--color-fg-subtle);
+  font-family: var(--font-code);
+  font-size: var(--font-size-2xs);
+  line-height: var(--line-height-tight);
+  white-space: nowrap;
+  translate: 0 -50%;
+}
+
+.bars {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: repeat(24, 1fr);
+  gap: var(--space-0-5);
+}
+
+.slot {
+  display: flex;
+  align-items: flex-end;
+  height: 100%;
+}
+
+.bar {
+  width: 100%;
+  border-radius: var(--radius-xs) var(--radius-xs) 0 0;
+  background-color: color-mix(in srgb, var(--series) var(--tint-border), transparent);
+}
+
+.peak {
+  background-color: var(--series);
+}
+
+.tip {
+  @include glass-overlay;
+
+  position: absolute;
+  top: 0;
+  z-index: var(--z-sticky);
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-sm);
+  color: var(--color-fg);
+  font-family: var(--font-code);
+  font-size: var(--font-size-xs);
+  white-space: nowrap;
+  pointer-events: none;
+  translate: -50% 0;
+}
+
+.ticks {
+  display: grid;
+  grid-template-columns: repeat(24, 1fr);
+  gap: var(--space-0-5);
+}
+
+.hourTick {
+  overflow: visible;
+  color: var(--color-fg-subtle);
+  font-family: var(--font-code);
+  font-size: var(--font-size-2xs);
+  white-space: nowrap;
+}

@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 
 import { useLayoutStore } from '../../state/layout.store'
 import { useWorkspace, useActiveProject, useWorkspaceActions } from '../../state/workspace.queries'
+import { OPEN_PANEL_KEY } from '../../features/claude-code/panel-keys.constants'
 import {
   GIT_BRANCH_ACTIONS,
   GIT_REPOSITORY_ACTIONS,
@@ -13,6 +14,7 @@ import { useGitHead } from '../../features/git/git.queries'
 import { PROJECT_ACTIONS } from '../../features/projects/project-actions.constants'
 import { useProjectActionRunner } from '../../features/projects/project-actions.hooks'
 import type { SearchAction } from '../../features/search-everywhere/search-everywhere.types'
+import { useClaudePanelToggle } from './claude-panel'
 
 /**
  * Действия IDE для поиска везде. Собраны здесь, а не в поиске: им нужны проекты, git
@@ -30,7 +32,7 @@ export const useIdeActions = (): SearchAction[] => {
   const runProjectAction = useProjectActionRunner()
   const gitRunner = useGitActionRunner(project?.id ?? '')
   const selectSideView = useLayoutStore((state) => state.selectSideView)
-  const selectProviderView = useLayoutStore((state) => state.selectProviderView)
+  const toggleClaudePanel = useClaudePanelToggle()
 
   const projectActions: SearchAction[] = PROJECT_ACTIONS.map((entry) => ({
     id: `project.${entry.id}`,
@@ -86,7 +88,9 @@ export const useIdeActions = (): SearchAction[] => {
       id: 'view.claudeCode',
       label: t('searchEverywhere.actions.toggleClaudeCode'),
       icon: Sparkles,
-      run: () => selectProviderView('claude-code'),
+      // Та же дверь, что у клавиши: показать с клавиатурой в поле или спрятать из панели.
+      shortcut: OPEN_PANEL_KEY.join(''),
+      run: toggleClaudePanel,
     },
   ]
 

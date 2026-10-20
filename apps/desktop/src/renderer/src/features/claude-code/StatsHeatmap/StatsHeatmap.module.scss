@@ -1,0 +1,103 @@
+// Календарь работы: ряд часов (--color-chart-1) ступенями тона, тихий день - подложкой.
+.statsHeatmap {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.calendar {
+  display: flex;
+  gap: var(--space-1-5);
+  min-width: 0;
+}
+
+.days {
+  display: grid;
+  flex-shrink: 0;
+  grid-template-rows: repeat(7, var(--size-heat-cell));
+  gap: var(--space-1);
+  color: var(--color-fg-subtle);
+  font-family: var(--font-code);
+  font-size: var(--font-size-2xs);
+  line-height: var(--size-heat-cell);
+}
+
+// Новейшая неделя прижата к правому краю: за левый уходят самые старые.
+.scroll {
+  display: flex;
+  flex: 1;
+  justify-content: flex-end;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.grid {
+  display: grid;
+  grid-template-rows: repeat(7, var(--size-heat-cell));
+  grid-auto-columns: var(--size-heat-cell);
+  grid-auto-flow: column;
+  gap: var(--space-1);
+}
+
+.cell,
+.swatch {
+  width: var(--size-heat-cell);
+  height: var(--size-heat-cell);
+  border-radius: var(--radius-xs);
+}
+
+.level0 {
+  background-color: var(--color-bg-active);
+}
+
+.level1 {
+  background-color: color-mix(in srgb, var(--color-chart-1) var(--tint-soft), transparent);
+}
+
+.level2 {
+  background-color: color-mix(in srgb, var(--color-chart-1) var(--tint-border), transparent);
+}
+
+.level3 {
+  background-color: color-mix(in srgb, var(--color-chart-1) var(--tint-strong), transparent);
+}
+
+.level4 {
+  background-color: var(--color-chart-1);
+}
+
+// Остаток этой недели - впереди: рамка без заливки.
+.ahead {
+  border: var(--border-width) dashed var(--color-border);
+}
+
+.footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.sentence {
+  min-width: 0;
+  color: var(--color-fg-muted);
+  font-family: var(--font-code);
+  font-size: var(--font-size-xs);
+}
+
+.legend {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--color-fg-subtle);
+  font-family: var(--font-code);
+  font-size: var(--font-size-2xs);
+}
+
+.swatch {
+  width: var(--space-2);
+  height: var(--space-2);
+}

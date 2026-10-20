@@ -1,0 +1,67 @@
+@use 'sass:list';
+
+// Снег над лентой - плоские точки (ADR 0006): двигаются только transform и прозрачность,
+// лента под ними не перерисовывается. Слой поверх текста, но под всем, что нажимают.
+
+// Снежинки: место по ширине (%), размер, сколько падает и с какой фазы начинает.
+$flakes:
+  (8 2px 15s -1s), (19 3px 21s -6s), (31 2px 17s -11s), (44 2px 24s -3s), (56 3px 19s -14s),
+  (67 2px 26s -8s), (78 2px 16s -19s), (89 3px 22s -4s), (37 2px 28s -22s), (73 2px 18s -16s),
+  (14 2px 20s -9s), (62 2px 23s -25s);
+
+@keyframes fall {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, -12px, 0);
+  }
+
+  12% {
+    opacity: 0.55;
+  }
+
+  88% {
+    opacity: 0.45;
+  }
+
+  100% {
+    opacity: 0;
+    transform: translate3d(14px, 100vh, 0);
+  }
+}
+
+.snowfall {
+  position: absolute;
+  inset: 0;
+  z-index: var(--z-sticky);
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.flake {
+  position: absolute;
+  top: 0;
+  border-radius: var(--radius-full);
+  background-color: var(--color-fg-muted);
+  animation-name: fall;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+
+@for $index from 1 through list.length($flakes) {
+  $flake: list.nth($flakes, $index);
+
+  .flake:nth-child(#{$index}) {
+    left: list.nth($flake, 1) * 1%;
+    width: list.nth($flake, 2);
+    height: list.nth($flake, 2);
+    animation-duration: list.nth($flake, 3);
+    animation-delay: list.nth($flake, 4);
+  }
+}
+
+// Движение выключено - снега нет: застывшая снежинка выглядит соринкой, а не украшением.
+@media (prefers-reduced-motion: reduce) {
+  .snowfall {
+    display: none;
+  }
+}

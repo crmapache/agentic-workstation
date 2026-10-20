@@ -11,7 +11,8 @@ export const PANEL_WIDTH_LIMITS: Record<PanelSide, { min: number; max: number }>
 
 export const DEFAULT_PANEL_WIDTH: Record<PanelSide, number> = {
   side: 280,
-  provider: 440,
+  // Разговор с Claude Code - это лента с кодом и диффами: уже 520 ей тесно.
+  provider: 520,
 }
 
 /** Ключ в localStorage. Версия в имени: сменилась форма - старое не подхватится. */

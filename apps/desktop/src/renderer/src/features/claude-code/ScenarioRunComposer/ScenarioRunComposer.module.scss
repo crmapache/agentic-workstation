@@ -1,0 +1,14 @@
+// Место поля главному потоку внизу вкладки прогона. Само поле - рамка, текст с чипами и ряд
+// кнопок - берёт вид поля чата (Composer.module.scss): это одно и то же поле. Здесь только
+// раскладка вокруг: отступы и черта над ним, опора для подсказки «@» над рамкой.
+.scenarioRunComposer {
+  position: relative;
+  flex-shrink: 0;
+  padding: var(--space-2) var(--space-3) var(--space-3);
+  border-top: var(--border-width) solid var(--color-border);
+
+  // Прогон кончился: подсказка на месте текста читается - она говорит, куда идти.
+  &[data-over] [data-placeholder]::before {
+    color: var(--color-fg-muted);
+  }
+}

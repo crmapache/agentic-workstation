@@ -1,0 +1,77 @@
+@use '@amazing-ide/ui/mixins' as *;
+
+// Ряд графика - роль --color-chart-*: часы и токены читаются парой, разной краской.
+.statsLineChart {
+  --series: var(--color-chart-1);
+
+  position: relative;
+  width: 100%;
+}
+
+.time {
+  --series: var(--color-chart-1);
+}
+
+.tokens {
+  --series: var(--color-chart-2);
+}
+
+.svg {
+  display: block;
+  overflow: visible;
+}
+
+.grid {
+  stroke: var(--color-border);
+}
+
+.axis {
+  stroke: var(--color-border-strong);
+}
+
+.tick {
+  fill: var(--color-fg-subtle);
+  font-family: var(--font-code);
+  font-size: var(--font-size-2xs);
+}
+
+// Плоская заливка под линией, без градиента (ADR 0006): тон проступает слегка.
+.area {
+  fill: color-mix(in srgb, var(--series) var(--tint-soft), transparent);
+}
+
+.line {
+  fill: none;
+  stroke: var(--series);
+  stroke-width: var(--border-width);
+}
+
+.dot {
+  fill: var(--series);
+}
+
+.guide {
+  stroke: var(--color-border-strong);
+}
+
+.tip {
+  @include glass-overlay;
+
+  position: absolute;
+  top: var(--space-1);
+  z-index: var(--z-sticky);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0-5);
+  padding: var(--space-1-5) var(--space-2);
+  border-radius: var(--radius-sm);
+  color: var(--color-fg);
+  font-family: var(--font-code);
+  font-size: var(--font-size-xs);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.tipTitle {
+  color: var(--color-fg-subtle);
+}

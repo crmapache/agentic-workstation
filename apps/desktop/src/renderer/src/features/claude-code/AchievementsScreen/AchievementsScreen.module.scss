@@ -1,0 +1,252 @@
+@use '@amazing-ide/ui/mixins' as *;
+
+// Экран ачивок: шапка-сводка, группы, карточки сеткой - по три в обычной панели, по одной
+// в узкой. Тир красит карточку через --tier-tone (лестница --color-tier-*).
+.achievementsScreen {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.paint0 {
+  --tier-tone: var(--color-fg-disabled);
+}
+
+.paint1 {
+  --tier-tone: var(--color-tier-1);
+}
+
+.paint2 {
+  --tier-tone: var(--color-tier-2);
+}
+
+.paint3 {
+  --tier-tone: var(--color-tier-3);
+}
+
+.paint4 {
+  --tier-tone: var(--color-tier-4);
+}
+
+.paint5 {
+  --tier-tone: var(--color-tier-5);
+}
+
+.summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.summaryCount {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0-5);
+}
+
+.figure {
+  color: var(--color-fg-strong);
+  font-family: var(--font-code);
+  font-size: var(--font-size-2xl);
+  font-weight: var(--font-weight-medium);
+  line-height: var(--line-height-tight);
+}
+
+.figureDim {
+  color: var(--color-fg-subtle);
+}
+
+.caption {
+  @include caps-label;
+
+  color: var(--color-fg-subtle);
+}
+
+.spread {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-1-5);
+  min-width: min(var(--size-tab-basis), 100%);
+}
+
+.spreadRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--color-fg-subtle);
+  font-family: var(--font-code);
+  font-size: var(--font-size-xs);
+}
+
+.spreadBar {
+  display: flex;
+  flex: 1;
+  height: var(--size-progress);
+  overflow: hidden;
+  border-radius: var(--radius-full);
+  background-color: var(--color-bg-active);
+}
+
+.spreadPart {
+  height: 100%;
+  background-color: var(--tier-tone, var(--color-fg-disabled));
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  color: var(--color-fg-subtle);
+  font-family: var(--font-code);
+  font-size: var(--font-size-xs);
+}
+
+.legendItem {
+  color: var(--tier-tone, var(--color-fg-subtle));
+}
+
+.closest {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0-5);
+  min-width: 0;
+  padding-left: var(--space-4);
+  border-left: var(--border-width) solid var(--color-border);
+}
+
+.closestName {
+  color: var(--color-fg-strong);
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-medium);
+}
+
+.closestNote {
+  color: var(--color-fg-subtle);
+  font-family: var(--font-code);
+  font-size: var(--font-size-xs);
+}
+
+.empty {
+  color: var(--color-fg-subtle);
+  font-size: var(--font-size-sm);
+}
+
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.groupHead {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+
+.groupName {
+  @include caps-label;
+
+  color: var(--color-fg-muted);
+}
+
+.groupNote {
+  color: var(--color-fg-subtle);
+  font-family: var(--font-code);
+  font-size: var(--font-size-xs);
+}
+
+.grid {
+  display: grid;
+
+  // Не шире панели: в узкой колонка ужимается, а не выталкивает полосу прокрутки вбок.
+  grid-template-columns: repeat(auto-fill, minmax(min(var(--size-tab-basis), 100%), 1fr));
+  gap: var(--space-2);
+}
+
+.card {
+  min-width: 0;
+}
+
+.locked {
+  opacity: var(--opacity-muted);
+}
+
+.cardBody {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.cardTop {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.name {
+  @include truncate;
+
+  flex: 1;
+  color: var(--color-fg-strong);
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-medium);
+}
+
+.tierMark {
+  flex-shrink: 0;
+  color: var(--tier-tone, var(--color-fg-subtle));
+  font-family: var(--font-code);
+  font-size: var(--font-size-xs);
+}
+
+.pips {
+  display: flex;
+  gap: var(--space-1);
+}
+
+.pip {
+  flex: 1;
+  height: var(--size-progress);
+  border-radius: var(--radius-full);
+  background-color: var(--color-bg-active);
+}
+
+.pipOn {
+  background-color: var(--tier-tone, var(--color-fg-subtle));
+}
+
+.hint {
+  color: var(--color-fg-subtle);
+  font-size: var(--font-size-xs);
+  line-height: var(--line-height-snug);
+}
+
+.cardBottom {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.track {
+  flex: 1;
+  height: var(--size-progress);
+  overflow: hidden;
+  border-radius: var(--radius-full);
+  background-color: var(--color-bg-active);
+}
+
+.fill {
+  height: 100%;
+  border-radius: var(--radius-full);
+  background-color: var(--tier-tone, var(--color-fg-subtle));
+}
+
+.value {
+  flex-shrink: 0;
+  color: var(--color-fg-muted);
+  font-family: var(--font-code);
+  font-size: var(--font-size-xs);
+}

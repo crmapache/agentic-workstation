@@ -10,6 +10,7 @@
     "./tokens.css": "./src/styles/tokens.css",
     "./base.css": "./src/styles/base.css",
     "./mixins": "./src/styles/_mixins.scss",
+    "./code-font": "./src/styles/code-font.ts",
     "./*.types": "./src/components/*/*.types.ts",
     "./*.hooks": "./src/components/*/*.hooks.ts",
     "./*": "./src/components/*/*.tsx"

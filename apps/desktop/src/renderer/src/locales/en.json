@@ -41,8 +41,2859 @@
     "stub": "The editor is not built yet. This area will show the selected file."
   },
   "claudeCode": {
+    "feedback": {
+      "button": "Report a bug or send an idea",
+      "kindsLabel": "What it is",
+      "kinds": {
+        "bug": {
+          "label": "Bug",
+          "placeholder": "What happened, and what did you expect instead?"
+        },
+        "idea": {
+          "label": "Idea",
+          "placeholder": "What would you like the panel to do?"
+        },
+        "hello": {
+          "label": "Hello",
+          "placeholder": "Anything at all - it reaches a person, not a queue."
+        }
+      },
+      "message": "Message",
+      "email": "Email",
+      "emailPlaceholder": "optional",
+      "emailNote": "Only so there is somewhere to answer. Leave it empty and the message still arrives - it just ends the conversation there.",
+      "attachments": "Attachments",
+      "attachmentsHint": "up to {{max}} files · {{size}} each",
+      "addFiles": "Add files",
+      "removeFile": "Remove {{name}}",
+      "attachTotal": "{{count}} of {{max}} · {{size}} of {{budget}}",
+      "picked": {
+        "lead": "Left out:",
+        "tooBig_one": "one file bigger than {{size}}",
+        "tooBig_other": "{{count}} files bigger than {{size}}",
+        "noRoom_one": "one file over the {{max}} file or {{budget}} limit",
+        "noRoom_other": "{{count}} files over the {{max}} file or {{budget}} limit",
+        "unreadable_one": "one file that could not be read",
+        "unreadable_other": "{{count}} files that could not be read",
+        "already_one": "one file already on the list",
+        "already_other": "{{count}} files already on the list"
+      },
+      "logs": "Attach debug logs",
+      "logsHint": "From the tab “{{tab}}” - versions, timings and what went wrong. Not your conversation, not your file names, not your paths - and you can read the whole thing before it goes.",
+      "logsHintNoTab": "Versions and what went wrong in the panel. Not your conversations, not your file names, not your paths - and you can read the whole thing before it goes.",
+      "logsOnlyBug": "Only with a bug: the report is an account of something going wrong, and there is nothing here for it to describe.",
+      "seeWhat": "See exactly what gets attached",
+      "send": "Send",
+      "sending": "Sending…",
+      "sent": "Sent. Thank you ❤️ - it goes straight to me.",
+      "sentPartly": "Sent, but not everything. Left behind: {{files}}.",
+      "notSent": "It could not be sent. Nothing was lost - try again.",
+      "left": {
+        "gone": "{{name}} is no longer there",
+        "grew": "{{name}} grew past {{size}}",
+        "noRoom": "{{name}} did not fit in the {{budget}} total"
+      },
+      "failed": {
+        "network": "No answer from the feedback service. Check the network and try again - nothing was lost.",
+        "tooLarge": "That is too much to send at once. Remove a file and try again.",
+        "tooMany": "Too many messages in a row. Give it a minute.",
+        "refused": "The feedback service refused it ({{status}}).",
+        "service": "The feedback service answered {{status}}. Nothing was lost - try again later."
+      },
+      "problems": {
+        "empty": "Write a few words first.",
+        "tooLong": "That is longer than {{max}} characters.",
+        "tooMany": "No more than {{max}} files.",
+        "tooHeavy": "The files add up to more than {{budget}}."
+      },
+      "reportNote": "This is the entire attachment, word for word, for the tab “{{tab}}”. It is built here, in the IDE, from what the panel itself saw: versions, the shape of that conversation, and anything that failed. File names appear as short hashes, so the same file reads as the same file without saying which one it is.",
+      "reportNoteNoTab": "This is the entire attachment, word for word. It is built here, in the IDE, from what the panel itself saw: versions and anything that failed. Paths appear as short hashes.",
+      "building": "Building it…",
+      "reportFailed": "The report could not be built. Try opening this screen again.",
+      "copy": "Copy",
+      "copied": "Copied"
+    },
+    "thanks": {
+      "button": "Enjoying it? Say thanks",
+      "title": "Say thanks",
+      "tip": "Leave a tip",
+      "tipSub": "On Ko-fi, once or monthly",
+      "star": "Star on GitHub",
+      "starSub": "Helps other people find Amazing IDE",
+      "share": "Share with friends",
+      "shareSub": "Copies a line about it and the link",
+      "shareCopied": "Copied - paste it wherever you like",
+      "shareText": "Check out Amazing IDE - a light, fast IDE for macOS with Claude Code built in as a proper panel: {{url}}"
+    },
+    "author": {
+      "title": "Got an interview coming up?",
+      "body": "Ace it with an AI assistant. Try it free",
+      "tagline": "real-time interview copilot"
+    },
     "title": "Claude Code",
-    "stub": "The Claude Code GUI will live here."
+    "agents": {
+      "chipAgent": "AGENT",
+      "chipWorkflow": "WORKFLOW",
+      "agent": "agent",
+      "workflow": "workflow",
+      "errand": "WHAT IT WAS ASKED",
+      "progressStep": "→ {{name}}",
+      "working": "Working · {{duration}}",
+      "trimmed_one": "…{{count}} earlier step trimmed",
+      "trimmed_other": "…{{count}} earlier steps trimmed",
+      "failedBeforeFinishing": "Failed before it finished.",
+      "stoppedBeforeFinishing": "Stopped before it finished.",
+      "closed": {
+        "replay": "How this one ended is not part of the saved conversation.",
+        "exited": "Session ended before this returned.",
+        "stopped": "Stopped before it returned.",
+        "turnEnded": "The turn ended before this returned.",
+        "untracked": "Still running - the panel no longer follows it.",
+        "restarted": "Claude Code was restarted here, and this agent did not survive it."
+      },
+      "commandEnded": "Background command {{outcome}} after {{duration}}.",
+      "commandEndedNoTime": "Background command {{outcome}}.",
+      "commandOutcome": {
+        "completed": "finished",
+        "failed": "failed",
+        "stopped": "was stopped"
+      },
+      "commandUntracked": "Still running in the background - the panel no longer follows it.",
+      "waiting_one": "Waiting for subagent",
+      "waiting_other": "Waiting for {{count}} subagents",
+      "fleet": {
+        "agents_one": "{{count}} agent",
+        "agents_other": "{{count}} agents",
+        "running": "{{count}} running",
+        "done": "{{count}} done",
+        "failed": "{{count}} failed",
+        "queued": "queued",
+        "skipped": "skipped",
+        "dropped": "dropped",
+        "attempt": "try {{count}}",
+        "cached": "cached",
+        "tools_one": "{{count}} tool",
+        "tools_other": "{{count}} tools",
+        "steps": "WHAT IT DID",
+        "returned": "WHAT IT RETURNED",
+        "cut": "Cut here - the answer runs on past what fits.",
+        "noTranscript": "Its own record is gone from disk - this is the run report's own preview.",
+        "reading": "Reading its record…",
+        "close": "Close"
+      },
+      "streams": {
+        "label": "Agent streams",
+        "main": "main",
+        "background": "bg",
+        "workflow": "workflow:{{count}}",
+        "stopAgent": "Stop this agent",
+        "stopAgentTitle": "Stop this agent?",
+        "stopCommand": "Stop this command",
+        "stopCommandTitle": "Stop this command?",
+        "cancel": "Cancel",
+        "stop": "Stop"
+      },
+      "findings": {
+        "label": "REVIEW",
+        "count_one": "{{count}} finding",
+        "count_other": "{{count}} findings",
+        "fixed": "fixed",
+        "skipped": "skipped",
+        "noChange": "no change needed",
+        "unconfirmed": "unconfirmed"
+      }
+    },
+    "newChat": "New chat",
+    "tabsLabel": "Conversations",
+    "tabs": {
+      "dot": {
+        "idle": "Idle",
+        "running": "Claude is working",
+        "done": "Turn finished",
+        "attention": "Waiting for you",
+        "crashed": "Session stopped unexpectedly"
+      },
+      "closeActive": "Close {{title}} · {{close}} · {{reopen}} opens it again",
+      "newChat": "New chat ({{key}})",
+      "rename": "Rename conversation",
+      "menu": {
+        "label": "Conversation",
+        "copyId": "Copy Session ID",
+        "rename": "Rename"
+      },
+      "closeWorking": {
+        "title": "Close a tab that is still working?",
+        "note": "The agent stops. {{key}} brings the tab back, its queue waiting for your next message.",
+        "cancel": "Cancel",
+        "close": "Close"
+      },
+      "noChats": {
+        "title": "Excited to work together!",
+        "button": "Let's start"
+      },
+      "recentlyClosed": "Recently closed",
+      "closedFork": "{{when}} · fork"
+    },
+    "search": {
+      "title": "Search",
+      "button": "Search the conversations",
+      "close": "Close the search",
+      "tabsLabel": "Where to search",
+      "tabs": {
+        "chat": "This chat",
+        "project": "All chats",
+        "ai": "Ask Claude"
+      },
+      "placeholder": "Words, or a phrase \"in quotes\"…",
+      "aiPlaceholder": "Describe what you are looking for - what it was about, roughly when…",
+      "aiNote": "Claude reads this project's conversations · a run of its own, counts against your usage",
+      "find": "Find",
+      "cancel": "Cancel",
+      "retry": "Retry",
+      "copy": "Copy",
+      "copied": "Copied",
+      "openInChat": "Open in chat",
+      "aiSearching": "Reading the conversations…",
+      "noChat": "This tab holds no conversation yet - try all chats.",
+      "typeToSearch": "Results will show up here.",
+      "aiEmpty": "Describe it above and press Find.",
+      "nothing": "Nothing found.",
+      "nothingHere": "Nothing in this chat.",
+      "aiNothing": "Claude found nothing that fits.",
+      "results_one": "{{count}} result",
+      "results_other": "{{count}} results",
+      "chats_one": "{{count}} chat",
+      "chats_other": "{{count}} chats",
+      "inChats": "{{total}} in {{chats}}",
+      "showing": "showing {{shown}} of {{total}}",
+      "places_one": "{{count}} place Claude points at",
+      "places_other": "{{count}} places Claude points at",
+      "messages_one": "{{count}} message",
+      "messages_other": "{{count}} messages",
+      "today": "today {{time}}",
+      "untitled": "Untitled",
+      "you": "You",
+      "claude": "Claude",
+      "more": "Show the whole message",
+      "less": "Show less",
+      "clear": "Clear",
+      "matchCase": "Match case",
+      "wholeWords": "Whole words",
+      "withKey": "{{label}} ({{keys}})",
+      "chars": "{{shown}} of {{total}} chars",
+      "failed": "The search failed.",
+      "failedLabel": "Failed",
+      "aiFailures": {
+        "cli-not-found": "Claude Code is not installed.",
+        "outdated": "This needs a newer Claude Code - update it and try again.",
+        "corpus": "The conversations could not be prepared for the search.",
+        "timeout": "The search took too long and was stopped.",
+        "failed": "Claude Code could not finish the search.",
+        "answer": "Claude answered with something that is not a list of places."
+      },
+      "stepsMeta": "{{steps}} · {{seconds}}s",
+      "steps": {
+        "grep": "searched for “{{subject}}”",
+        "read": "read “{{subject}}”",
+        "list": "read the list of conversations",
+        "other": "looked through the files",
+        "more": "+ {{count}}",
+        "count_one": "{{count}} step",
+        "count_other": "{{count}} steps"
+      },
+      "capsule": {
+        "reopen": "Back to search",
+        "close": "Close the search",
+        "loading": "Finding the message…",
+        "missing": "not among the loaded messages",
+        "position": "{{at}}/{{total}}",
+        "previous": "Previous match in this chat",
+        "next": "Next match in this chat"
+      }
+    },
+    "keys": {
+      "note": "The keys work while the focus is in the panel, except Open the panel.",
+      "or": "or",
+      "groups": {
+        "tabs": "Tabs",
+        "message": "Message field",
+        "agent": "Agent",
+        "panel": "Panel",
+        "search": "Search window"
+      },
+      "rows": {
+        "nextTab": {
+          "label": "Next tab",
+          "when": "in the search window, its tabs"
+        },
+        "previousTab": {
+          "label": "Previous tab",
+          "when": "in the search window, its tabs"
+        },
+        "newTab": {
+          "label": "New tab"
+        },
+        "closeTab": {
+          "label": "Close tab",
+          "when": "asks first if the agent is working"
+        },
+        "reopenTab": {
+          "label": "Reopen closed tab",
+          "when": "the last 20, also in History"
+        },
+        "openPanel": {
+          "label": "Open the panel",
+          "when": "from anywhere in the IDE; again to hide it"
+        },
+        "send": {
+          "label": "Send"
+        },
+        "newLine": {
+          "label": "New line"
+        },
+        "queue": {
+          "label": "Queue",
+          "when": "sent once the agent finishes"
+        },
+        "history": {
+          "label": "Browse sent messages",
+          "when": "in an empty field"
+        },
+        "commands": {
+          "label": "Commands"
+        },
+        "files": {
+          "label": "Files"
+        },
+        "shell": {
+          "label": "Shell command",
+          "when": "at the start of a message"
+        },
+        "deleteWord": {
+          "label": "Delete a word"
+        },
+        "undo": {
+          "label": "Undo"
+        },
+        "redo": {
+          "label": "Redo"
+        },
+        "stop": {
+          "label": "Stop",
+          "when": "while the agent works"
+        },
+        "mode": {
+          "label": "Next permission mode"
+        },
+        "answer": {
+          "label": "Answer by number",
+          "when": "a permission or a question, with the field empty"
+        },
+        "search": {
+          "label": "Search conversations"
+        },
+        "fork": {
+          "label": "Fork from the selection",
+          "when": "with text selected in the feed"
+        },
+        "searchChat": {
+          "label": "This chat"
+        },
+        "searchAll": {
+          "label": "All chats"
+        },
+        "searchAsk": {
+          "label": "Ask Claude"
+        },
+        "matchCase": {
+          "label": "Match case"
+        },
+        "wholeWords": {
+          "label": "Whole words"
+        }
+      }
+    },
+    "closeChat": "Close {{title}}",
+    "history": "Past conversations",
+    "historySearch": "Search past conversations",
+    "historyEmpty": "No past conversations in this project yet.",
+    "historyNothingFound": "Nothing found",
+    "historyToday": "Today",
+    "historyEarlier": "Earlier",
+    "noProjectTitle": "Open a project to start",
+    "noProjectText": "Claude Code works inside a project folder: it reads, edits and runs things there.",
+    "cliMissingTitle": "Claude Code is not installed",
+    "cliMissingText": "Install it in a terminal and sign in once. The panel finds it by itself after that.",
+    "checkAgain": "Check again",
+    "welcome": {
+      "title": "Ask Claude about this project",
+      "text": "@ for files · / for commands",
+      "suggestionsLabel": "Ideas to start with",
+      "suggestions": {
+        "explain": "Explain how this project is organized",
+        "bug": "Find a bug and fix it",
+        "review": "Review my uncommitted changes",
+        "tests": "Write tests for the code I'm changing"
+      },
+      "send": "send",
+      "newLine": "new line",
+      "commands": "commands"
+    },
+    "composer": {
+      "label": "Message to Claude",
+      "placeholder": "Ask Claude to build, fix or explain something…",
+      "placeholderPlan": "Describe what to plan…",
+      "placeholderRunning": "Add to the conversation - Claude reads it at its next step",
+      "placeholderWaiting": "Or answer in your own words…",
+      "send": "Send",
+      "queue": "Queue",
+      "stop": "Stop",
+      "forceStop": "Not responding · Force stop",
+      "attach": "Attach files or folders",
+      "run": "Run",
+      "slash": "Slash commands",
+      "queueHint": "Send after the current run finishes",
+      "runHint": "Run in your shell - Claude sees the output with your next message",
+      "forceStopHint": "Claude isn’t confirming the stop"
+    },
+    "modes": {
+      "menu": "Permission mode (⇧ Tab)",
+      "labels": {
+        "default": "Ask before edits",
+        "acceptEdits": "Accept edits",
+        "plan": "Plan mode",
+        "auto": "Auto",
+        "bypassPermissions": "Bypass permissions"
+      },
+      "hints": {
+        "default": "Claude asks before editing files or running commands",
+        "acceptEdits": "File edits go through, commands still ask",
+        "plan": "Claude explores and plans, changes nothing",
+        "auto": "Claude decides what is safe to run on its own",
+        "bypassPermissions": "Nothing asks. Only where mistakes are cheap"
+      }
+    },
+    "model": {
+      "menu": "Model",
+      "default": "Default",
+      "defaultHint": "The model set in Claude Code settings",
+      "other": "Other models"
+    },
+    "effort": {
+      "menu": "Effort",
+      "default": "Default effort",
+      "defaultHint": "As set in Claude Code settings",
+      "levels": {
+        "low": "Low",
+        "medium": "Medium",
+        "high": "High",
+        "xhigh": "Extra high",
+        "max": "Max"
+      },
+      "hints": {
+        "low": "Quick answers, little thinking",
+        "medium": "Balanced speed and depth",
+        "high": "Thinks things through",
+        "xhigh": "Deep work on hard problems",
+        "max": "Everything it has, slowest"
+      }
+    },
+    "context": {
+      "label": "Context used",
+      "percent": "{{value}}%",
+      "hint": "{{used}} of {{total}} tokens in context · {{cost}} spent in this chat",
+      "empty": "Context fills up as the conversation goes",
+      "short": "ctx {{value}}%"
+    },
+    "stream": {
+      "thinking": "Claude is thinking",
+      "withElapsed": "{{label}} · {{elapsed}}",
+      "waitingForYou": "Waiting for you",
+      "waitingForSubagent": "Waiting for subagent",
+      "waitingForSubagents": "Waiting for {{count}} subagents",
+      "retryWaiting": "{{label}} · waiting {{waited}}",
+      "compacting": "Compacting conversation…",
+      "stopping": "Stopping…"
+    },
+    "status": {
+      "modelCaption": "Model",
+      "effortCaption": "Effort",
+      "modeCaption": "Mode",
+      "modelHint": "Model: {{value}}",
+      "effortHint": "Reasoning effort: {{value}}",
+      "modeHint": "Permission mode: {{value}}"
+    },
+    "feed": {
+      "label": "Conversation",
+      "you": "YOU",
+      "jumpToLatest": "Jump to latest",
+      "loadEarlier": "load earlier messages",
+      "truncated": "Output is cut: only the beginning is shown.",
+      "chips": {
+        "read": "READ",
+        "grep": "GREP",
+        "edit": "EDIT",
+        "write": "WRITE",
+        "bash": "BASH",
+        "web": "WEB",
+        "mcp": "MCP",
+        "skill": "SKILL",
+        "tool": "TOOL"
+      },
+      "tool": {
+        "running": "· running",
+        "waitingForYou": "· waiting for you",
+        "failed": "· failed",
+        "denied": "· denied",
+        "lines_one": "· {{count}} line",
+        "lines_other": "· {{count}} lines",
+        "matches_one": "· {{count}} match",
+        "matches_other": "· {{count}} matches",
+        "noMatches": "· no matches",
+        "output": "· output",
+        "noOutput": "· no output",
+        "diff": "· +{{added}} −{{removed}}",
+        "moreLines": "… {{count}} more lines",
+        "fewerLines": "… collapse",
+        "count_one": "{{count}} tool",
+        "count_other": "{{count}} tools",
+        "closed": {
+          "replay": "The saved conversation keeps no result for this call.",
+          "exited": "Claude Code stopped responding before this finished.",
+          "stopped": "Stopped before it finished.",
+          "turnEnded": "The turn ended before this finished.",
+          "untracked": "Still running in the background - the panel no longer follows it.",
+          "restarted": "Claude Code was restarted here, and this did not survive it."
+        },
+        "closedMeta": {
+          "replay": "· not in the transcript",
+          "exited": "· interrupted",
+          "stopped": "· interrupted",
+          "turnEnded": "· unfinished",
+          "untracked": "· let go",
+          "restarted": "· lost in the restart"
+        }
+      },
+      "diff": {
+        "range": "@@ {{line}} @@",
+        "rangeUnknown": "@@ edit @@",
+        "note": "+{{added}} −{{removed}}"
+      },
+      "think": {
+        "chip": "THINK",
+        "thoughts_one": "{{count}} thought",
+        "thoughts_other": "{{count}} thoughts"
+      },
+      "plan": {
+        "label": "PLAN READY",
+        "steps_one": "· {{count}} step",
+        "steps_other": "· {{count}} steps",
+        "approve": "Approve & run",
+        "keepPlanning": "Keep planning",
+        "withdrawn": "The agent stopped waiting for a decision"
+      },
+      "result": {
+        "worked": "Worked {{time}}",
+        "workedBare": "Worked",
+        "stopped": "Stopped by you · {{time}}",
+        "stoppedBare": "Stopped by you",
+        "movedAccount": "Stopped to switch account · {{time}}",
+        "movedAccountBare": "Stopped to switch account"
+      }
+    },
+    "notice": {
+      "interrupted": "Stopped by you",
+      "interruptedForAccount": "Stopped to switch account",
+      "startFailed": "Claude Code could not start",
+      "notLoggedIn": "Claude Code is not signed in, or the sign-in has expired.",
+      "logIn": "Log in",
+      "switchAccount": "Switch account",
+      "sendAgainAfter": "Finish the login in the terminal, then send your message again.",
+      "dismiss": "Dismiss",
+      "copied": "Copied",
+      "clickToCopy": "Click to copy",
+      "cleared": "conversation cleared - nothing above this is remembered anymore",
+      "rewound": "rewound to here · what came after is no longer part of the conversation",
+      "forkedBefore": "new branch from ",
+      "forkedAfter": " · what follows stays in this branch",
+      "forkUntitled": "the original conversation",
+      "chips": {
+        "clear": "CLEAR",
+        "rewind": "REWIND",
+        "fork": "FORK",
+        "earlier": "EARLIER"
+      },
+      "compact": {
+        "label": "CONTEXT",
+        "running": "Compacting conversation…",
+        "doneManual": "context manually compacted",
+        "doneAuto": "context automatically compacted",
+        "manually": "manually compacted {{before}} of context into {{summary}}",
+        "automatically": "automatically compacted {{before}} of context into {{summary}}",
+        "into": "a {{after}} summary",
+        "intoSummary": "a summary",
+        "took": "in {{took}}"
+      },
+      "retry": {
+        "label": "RETRY",
+        "reason": {
+          "rateLimited": "Rate limited",
+          "overloaded": "API overloaded",
+          "auth": "Authentication failed",
+          "error": "API error"
+        },
+        "attempt": "attempt {{attempt}}",
+        "attemptOf": "attempt {{attempt}}/{{max}}",
+        "retryingIn": "retrying in {{seconds}}s",
+        "retrying": "retrying…",
+        "recovered_one": "went through after {{count}} attempt",
+        "recovered_other": "went through after {{count}} attempts",
+        "failed_one": "gave up after {{count}} attempt",
+        "failed_other": "gave up after {{count}} attempts",
+        "stopped_one": "stopped after {{count}} attempt",
+        "stopped_other": "stopped after {{count}} attempts"
+      },
+      "model": {
+        "label": "MODEL",
+        "note": "switched by Claude Code, not by you"
+      },
+      "limit": {
+        "label": "LIMIT",
+        "extraLabel": "EXTRA USAGE",
+        "extra": "The usage limit is used up - the work goes on as extra usage, billed on top of the plan",
+        "extraNamed": "The {{window}} limit is used up - the work goes on as extra usage, billed on top of the plan",
+        "waiting": "The usage limit is used up - waiting for it to reset",
+        "waitingNamed": "The {{window}} limit is used up - waiting for it to reset",
+        "resetAt": "{{clock}} · in {{left}}",
+        "windows": {
+          "fiveHour": "5-hour",
+          "weekly": "weekly",
+          "weeklyOpus": "weekly Opus",
+          "weeklySonnet": "weekly Sonnet"
+        }
+      },
+      "fast": {
+        "label": "FAST",
+        "title": "Fast mode did not turn on",
+        "hint": "This conversation goes on at standard speed.",
+        "reasons": {
+          "extraUsageDisabled": "It is paid from usage credits, which are off for this account.",
+          "free": "It needs a paid plan.",
+          "preference": "Your organization has turned it off.",
+          "networkError": "Claude Code could not check it: a network problem.",
+          "notFirstParty": "It works only with the Anthropic API directly.",
+          "disabledByEnv": "It is switched off on this machine.",
+          "modelNotAllowed": "Opus is not among the models your organization allows.",
+          "unknown": "It is unavailable right now."
+        }
+      },
+      "outranked": {
+        "label": "SETTINGS",
+        "text": "This repository overrides the account chosen here:",
+        "open": "Settings sources"
+      },
+      "sampling": "The newest models no longer accept a sampling parameter, and this request carried one. Claude Code adds none of its own, so it comes from whatever the requests are routed through - usually a gateway or proxy set by an address in the settings.",
+      "crash": {
+        "label": "SESSION",
+        "text": "Claude Code stopped unexpectedly.",
+        "withCode": "Claude Code stopped unexpectedly (exit code {{code}})."
+      },
+      "session": {
+        "label": "SESSION",
+        "id": "Session ID",
+        "terminal": "In a terminal",
+        "terminalNote": "Continues this conversation in a terminal opened in the project folder",
+        "none": "No ID yet - the conversation gets one with its first message"
+      }
+    },
+    "permission": {
+      "title": "Permission",
+      "run": "Claude wants to run a command",
+      "edit": "Claude wants to edit {{file}}",
+      "write": "Claude wants to create {{file}}",
+      "fetch": "Claude wants to reach {{target}}",
+      "use": "Claude wants to use {{tool}}",
+      "allow": "Allow",
+      "allowAlways": "Always allow",
+      "allowSession": "Allow edits this chat",
+      "deny": "Deny",
+      "orType": "Or type below to tell Claude what to do instead",
+      "more_one": "{{count}} more waiting",
+      "more_other": "{{count}} more waiting",
+      "underMode": "under {{mode}}"
+    },
+    "question": {
+      "title": "Claude asks",
+      "pickAny": "pick any",
+      "other": "Other",
+      "otherPlaceholder": "Your own answer",
+      "submit": "Send answers",
+      "dismiss": "Close and answer in your own words",
+      "leftOver_one": "{{count}} question · never answered",
+      "leftOver_other": "{{count}} questions · never answered",
+      "leftOverNote": "that run is long over - your answer goes on as a new message",
+      "blocks_one": "{{count}} question · blocks the run",
+      "blocks_other": "{{count}} questions · blocks the run",
+      "expand": "Show the questions",
+      "collapse": "Hide the questions",
+      "pick": "Pick to continue",
+      "note": "the run continues right where it asked"
+    },
+    "tasks": {
+      "title": "Tasks",
+      "progress": "{{done}} / {{total}}"
+    },
+    "queue": {
+      "title": "Queued",
+      "hint": "{{count}} will fire in order when the run finishes · drag to reorder",
+      "sendNow": "Send now",
+      "remove": "Remove from queue",
+      "images_one": "+ {{count}} image",
+      "images_other": "+ {{count}} images",
+      "held": "{{count}} waiting to be sent · drag to reorder",
+      "afterYou": "{{count}} will fire in order after your next message · drag to reorder",
+      "afterReopen": "{{count}} will fire in order after your next message - the turn they waited for was stopped · drag to reorder",
+      "edit": "Edit in the field",
+      "editing": "Being edited in the field · {{key}} or {{button}} puts it back here",
+      "drag": "Drag to reorder"
+    },
+    "slash": {
+      "label": "Commands",
+      "groups": {
+        "panel": "panel",
+        "built-in": "built-in"
+      },
+      "customModel": "added by hand",
+      "panel": {
+        "resume": "open a past conversation of this project",
+        "fork": "continue this conversation in a new tab",
+        "login": "sign in to Claude Code in the Terminal",
+        "logout": "sign out - opens the Terminal",
+        "design-login": "authorize Claude Design in the Terminal",
+        "rename": "rename this tab; without a name, opens the field on it",
+        "config": "Claude Code settings - opens them in the menu",
+        "btw": "ask a quick side question - the work goes on",
+        "fast": "toggle fast mode - Opus up to 2.5× faster, paid from usage credits",
+        "status": "this conversation’s ID and the command to resume it in a terminal"
+      },
+      "builtin": {
+        "model": "switch the model for this conversation",
+        "effort": "set how long Claude thinks before acting",
+        "context": "what fills the context window right now",
+        "cost": "spend and usage windows of this session",
+        "usage": "subscription windows and when they reset",
+        "code-review": "review a pull request"
+      }
+    },
+    "blocked": {
+      "trustTitle": "Trust this folder?",
+      "trustText": "Claude Code will load this project's settings, hooks and CLAUDE.md. Hooks can run any command on your Mac, so trust only folders you know.",
+      "trust": "Trust and send",
+      "trustOnly": "Trust folder",
+      "missingTitle": "Project folder not found",
+      "missingText": "It was moved or deleted while the project was open. Put it back, then try again. Your message is waiting in the queue.",
+      "retry": "Try again",
+      "cliTitle": "Claude Code is not installed",
+      "cliText": "Install it, then check again. Your message is waiting in the queue."
+    },
+    "forkChat": "Fork this chat",
+    "forkNothing": "Nothing to fork yet",
+    "forkTitle": "Fork of {{title}}",
+    "rewind": {
+      "title": "Rewind to this message",
+      "lead": "This message and everything after it leave the conversation. Its text comes back into the field.",
+      "what": "Rewind",
+      "conversation": "Conversation",
+      "code": "Code",
+      "both": "Both",
+      "codeLead": "The code goes back to how it was before this message.",
+      "checking": "Checking what Claude changed since…",
+      "files_one": "{{count}} file changed since",
+      "files_other": "{{count}} files changed since",
+      "more": "and {{count}} more",
+      "none": "Claude changed no files since this message.",
+      "off": "Code is not kept: \"Rewind code (checkpoints)\" is off in the Claude Code settings.",
+      "notTracked": "Code is not kept for this conversation yet - its Claude Code was started without keeping copies of files.",
+      "noCheckpoint": "No copy of the code was kept when this message was sent.",
+      "unavailable": "Claude Code can't restore the code here: {{detail}}",
+      "queued_one": "The queued message is dropped too.",
+      "queued_other": "The {{count}} queued messages are dropped too.",
+      "running": "The turn that is running stops.",
+      "codeWhileRunning": "Claude is still working - stop the turn before restoring code alone.",
+      "forkWhileRunning": "While Claude works here, the code can't be put back alongside a fork - choose Conversation to fork without it, or stop the turn first.",
+      "cancel": "Cancel",
+      "close": "Close",
+      "go": "Rewind",
+      "goCode": "Restore code",
+      "fork": "In a new tab",
+      "forkHint": "Leave this tab as it is and open a fork without this message and what came after",
+      "working": "Rewinding…",
+      "refused": {
+        "busy": "Claude is busy with something that cannot be stopped from here. Try again in a moment.",
+        "gone": "Claude no longer holds this message - a compaction folded it away. Only messages after the last compaction can be rewound to.",
+        "moved": "The conversation moved on while this was open - a message arrived that this window has not shown yet. Look again and retry.",
+        "midCall": "This message sits inside a tool call and its answer, so the conversation can't be cut there.",
+        "notSaved": "Claude Code couldn't record the rewind, so it didn't make it.",
+        "unsupported": "This version of Claude Code cannot rewind. Update Claude Code and try again.",
+        "noProcess": "Claude Code couldn't be started for this conversation.",
+        "ended": "Claude Code stopped while the rewind was under way, so it is not known whether the cut was made. To see what the conversation holds now, open it again from the history.",
+        "other": "Claude Code refused: {{detail}}",
+        "failed": "The rewind didn't go through. Try again."
+      },
+      "filesFailed": "The conversation was rewound, but the code could not be restored: {{detail}}",
+      "forkWhole": "This fork couldn't be cut at the chosen message, so it carries the whole conversation."
+    },
+    "message": {
+      "you": "YOU",
+      "main": "MAIN",
+      "copy": "Copy this message, with the paths of what was attached",
+      "copied": "Copied",
+      "copyReply": "Copy the whole reply",
+      "reuse": "Put this message back into the input field, to edit and send again",
+      "reuseLostImages_one": "Back into the input field - but the pasted image cannot come with it, attach it again",
+      "reuseLostImages_other": "Back into the input field - but the {{count}} pasted images cannot come with it, attach them again",
+      "rewind": "Rewind to here: this message and everything after it leave the conversation",
+      "rewindSteering": "Written while Claude was working - rewind to the message that started that turn",
+      "pastedLines_one": "{{count}} line pasted",
+      "pastedLines_other": "{{count}} lines pasted",
+      "pasteClose": "Collapse it back",
+      "copyPaste": "Copy the pasted text",
+      "pasteShown": "First {{shown}} lines of {{total}} · copying takes all of it",
+      "editorSelected_one": "1 line from {{name}}",
+      "editorSelected_other": "{{count}} lines from {{name}}",
+      "editorOpened": "In {{name}}",
+      "openImage": "Open image {{number}}",
+      "imageLoading": "Loading image…",
+      "imageMissing": "The picture could not be read - the file is gone, or the message no longer holds it",
+      "closeImage": "Close"
+    },
+    "pins": {
+      "add": "Pin it to the top of the chat",
+      "crowded": "Three is the most - unpin one of them before pinning this",
+      "remove": "Unpin it",
+      "claude": "CLAUDE"
+    },
+    "mention": {
+      "label": "Files"
+    },
+    "paths": {
+      "openFile": "Open in the editor",
+      "openFolder": "Show the folder",
+      "missing": "No such file on disk - press to look again",
+      "chooseTitle": "Several files match",
+      "chooseLabel": "Choose a file for {{path}}"
+    },
+    "markdown": {
+      "copyBlock": "Copy this block",
+      "copied": "Copied",
+      "clickToCopy": "Click to copy"
+    },
+    "shell": {
+      "hint": "Runs in the project folder. Claude sees the output with your next message.",
+      "ok": "OK",
+      "exitCode": "Exit {{code}}",
+      "stopped": "Stopped",
+      "failed": "Didn't start",
+      "stop": "Stop command",
+      "truncated": "Output is long, showing the end.",
+      "chip": "!",
+      "running": "running",
+      "noOutput": "no output"
+    },
+    "changes": {
+      "label": "Files changed in this turn",
+      "open": "Open in the editor",
+      "openPath": "Open {{path}} in the editor",
+      "revert": "Revert this file",
+      "restore": "Bring the changes back",
+      "revertAll": "Revert all",
+      "restoreAll": "Bring all back",
+      "reverting": "Reverting…",
+      "restoring": "Bringing back…",
+      "reverted": "Reverted",
+      "uncounted": "±",
+      "showAll": "Show all ({{count}})",
+      "showFewer": "Show fewer",
+      "refusedChanged": "Changed since, left as is",
+      "refusedMissing": "The file is gone",
+      "refusedFailed": "Couldn't write the file"
+    },
+    "mcp": {
+      "refresh": "Refresh",
+      "loading": "Asking Claude Code for its servers…",
+      "none": "No MCP servers configured for this project.",
+      "finishInBrowser": "Finish signing in to {{name}} in the browser. The list updates itself.",
+      "tools_one": "{{count}} tool",
+      "tools_other": "{{count}} tools",
+      "authenticate": "Sign in",
+      "reconnect": "Reconnect",
+      "retry": "Retry",
+      "enable": "Enable",
+      "disable": "Disable",
+      "remove": "Remove",
+      "cancel": "Cancel",
+      "removeTitle": "Remove {{name}}?",
+      "removeText": "The server goes out of its configuration. Chats in this project restart Claude Code to pick that up when they are free.",
+      "addTitle": "Add a server",
+      "addHint": "Chats in this project pick it up when Claude Code restarts after the current turn.",
+      "name": "Name",
+      "namePlaceholder": "sentry",
+      "transport": "Connection",
+      "command": "Command",
+      "commandPlaceholder": "npx -y @sentry/mcp-server",
+      "url": "URL",
+      "urlPlaceholder": "https://mcp.sentry.dev/mcp",
+      "scope": "Save to",
+      "add": "Add server",
+      "transports": {
+        "stdio": "Command",
+        "http": "HTTP",
+        "sse": "SSE"
+      },
+      "addScopes": {
+        "local": "Just me, this project",
+        "project": "Project (.mcp.json)",
+        "user": "Just me, everywhere"
+      },
+      "scopes": {
+        "project": "This project (.mcp.json)",
+        "local": "Just me, this project",
+        "user": "Just me, everywhere",
+        "claudeai": "claude.ai",
+        "managed": "Organization",
+        "dynamic": "Built-in and plugins",
+        "other": "Other"
+      },
+      "status": {
+        "connected": "Connected",
+        "pending": "Connecting",
+        "needsAuth": "Needs sign-in",
+        "failed": "Failed",
+        "disabled": "Off",
+        "unknown": "Unknown"
+      },
+      "done": {
+        "reconnect": "{{name}} reconnected.",
+        "enable": "{{name}} is on.",
+        "disable": "{{name}} is off.",
+        "authenticate": "{{name}} is signed in.",
+        "add": "{{name}} added. Chats pick it up after their current turn.",
+        "remove": "{{name}} removed."
+      }
+    },
+    "plugins": {
+      "loading": "Reading plugins…",
+      "tabs": {
+        "installed": "Installed",
+        "browse": "Browse",
+        "marketplaces": "Marketplaces"
+      },
+      "noneInstalled": "No plugins installed yet.",
+      "enabled": "On",
+      "disabled": "Off",
+      "enable": "Enable",
+      "disable": "Disable",
+      "update": "Update",
+      "uninstall": "Uninstall",
+      "install": "Install",
+      "installAnyway": "Install anyway",
+      "scopes": {
+        "user": "just me",
+        "project": "project",
+        "local": "just me, this project",
+        "managed": "organization"
+      },
+      "search": "Search plugins",
+      "searchPlaceholder": "Search by name or description",
+      "nothingFound": "Nothing found.",
+      "installs_one": "{{count}} install",
+      "installs_other": "{{count}} installs",
+      "removeMarketplace": "Remove",
+      "marketplaceSource": "Marketplace source",
+      "marketplacePlaceholder": "owner/repo, URL or path",
+      "addMarketplace": "Add",
+      "done": {
+        "install": "{{name}} installed.",
+        "uninstall": "{{name}} uninstalled.",
+        "enable": "{{name}} is on.",
+        "disable": "{{name}} is off.",
+        "update": "{{name}} updated.",
+        "addMarketplace": "Marketplace {{name}} added.",
+        "removeMarketplace": "Marketplace {{name}} removed."
+      }
+    },
+    "tools": {
+      "failures": {
+        "untrusted": "Claude Code doesn't work in this folder until you trust it.",
+        "cliNotFound": "Claude Code is not installed.",
+        "projectMissing": "The project folder is gone.",
+        "processExited": "Claude Code stopped before answering. Try again.",
+        "refused": "Claude Code didn't manage it.",
+        "unsafeUrl": "The server asked to open an address that isn't a website, so it stayed closed.",
+        "badCommand": "The command has an unclosed quote.",
+        "failed": "Something went wrong. Try again."
+      }
+    },
+    "accounts": {
+      "intro": "Chats run on the selected account. Each account keeps only its own sign-in: chats, settings, MCP servers and plugins are shared.",
+      "defaultTitle": "Default sign-in",
+      "untitled": "Account",
+      "current": "In use",
+      "signedIn": "Signed in",
+      "signedOut": "Signed out",
+      "fromAcc": "From Amazing Claude Code",
+      "use": "Use",
+      "signIn": "Sign in",
+      "rename": "Rename",
+      "forget": "Forget",
+      "logout": "Log out",
+      "cancel": "Cancel",
+      "save": "Save",
+      "add": "Add account",
+      "import": "Add here",
+      "fromAccTitle": "Accounts from Amazing Claude Code",
+      "waiting": "Finish signing in in the Terminal window. The panel picks it up by itself.",
+      "landed": "Signed in.",
+      "timeout": "No sign-in for 10 minutes. Try again when you're ready.",
+      "twin": "This account is already here.",
+      "cancelled": "Sign-in cancelled.",
+      "forgetTitle": "Forget {{name}}?",
+      "forgetText": "Its sign-in is removed from this Mac. Chats on it switch to the default sign-in.",
+      "forgetExternalText": "It goes off this list. Amazing Claude Code keeps it as it is.",
+      "logoutTitle": "Log out of the default sign-in?",
+      "logoutText": "This signs Claude Code out on every machine that uses this sign-in.",
+      "renameTitle": "Rename account",
+      "alias": "Name",
+      "openFailed": "Terminal didn't open, so the sign-in didn't start. Try again.",
+      "logoutFailed": "Couldn't sign out: Claude Code is still signed in. Try again.",
+      "designNoAccount": "The account in use could not be resolved, so nothing was opened.",
+      "addHint": "A Terminal window opens for the sign-in. Your existing account is not touched.",
+      "mcpNote": "MCP servers sign in per account, so a new one authenticates them once. Skills, hooks, settings and history are shared.",
+      "designTitle": "Claude Design",
+      "designNote": "Claude Design signs in per account too, and only a terminal can do it. This opens one for the account in use; DesignSync then works in the panel by itself.",
+      "designAuthorize": "Authorize Claude Design",
+      "refusedUntil": "Limit refused · until {{clock}}",
+      "unavailable": {
+        "ignored": "This Claude Code cannot keep two sign-ins apart. Update it and open this screen again.",
+        "notSignedIn": "Sign in to Claude Code first, then add a second account here.",
+        "apiKey": "This machine signs in with an API key, which applies to every conversation. Accounts cannot be switched while it is set."
+      }
+    },
+    "usage": {
+      "title": "Plan limits",
+      "session": "5-hour",
+      "weekly": "Week",
+      "weeklyModel": "Week · {{model}}",
+      "percent": "{{value}}%",
+      "resetsIn": "resets in {{time}}",
+      "extra": "Extra usage is on: past the limits, work goes on and is billed separately.",
+      "extraPercent": "Extra usage is on: {{value}}% of the monthly cap spent.",
+      "backIn": "Limit reached. Available again in {{time}}.",
+      "updated": "Updated {{time}} ago.",
+      "manage": "Accounts",
+      "ringHint": "{{label}}: {{value}}%",
+      "paceBudget": "even pace: {{value}}% by today",
+      "todayTokens": "Tokens used today across all projects"
+    },
+    "remote": {
+      "states": {
+        "idle": { "label": "Off", "hint": "This IDE cannot be reached from outside." },
+        "connecting": { "label": "Connecting…", "hint": "Reaching the relay for the first time." },
+        "connected": { "label": "Connected", "hint": "A paired device can see your projects." },
+        "reconnecting": {
+          "label": "Reconnecting…",
+          "hint": "The line dropped. This is ordinary - it comes back by itself."
+        },
+        "relayDown": {
+          "label": "Relay unreachable",
+          "hint": "The relay is not answering. Your work is unaffected; only the phone is."
+        },
+        "refused": {
+          "label": "Refused",
+          "hint": "The relay would not have this IDE - it may be too old, or another IDE took this address."
+        }
+      },
+      "agent": "agent {{id}}",
+      "noAgent": "agent -",
+      "path": "Connection path",
+      "thisIde": "THIS IDE",
+      "relay": "RELAY",
+      "device": "DEVICE",
+      "allow": "Allow this IDE to be reached remotely",
+      "allowHint": "Off until you turn it on, and off again the moment you turn it back.",
+      "relayAddress": "Relay address",
+      "relayNote": "Empty means the public one. It must be wss:// - a relay over plain http would leave the phone without the cryptography this relies on, so it is refused rather than quietly weakened.",
+      "relayRefused": "Must be wss:// (or ws:// on localhost).",
+      "noSafe": "This Mac has no keychain this IDE can use, so a pairing will not survive a restart.",
+      "wantsToPair": "{{device}} wants to pair",
+      "checkFingerprint": "The device calls itself that - check the fingerprint below matches the one on its screen.",
+      "allowDevice": "Allow",
+      "refuse": "Refuse",
+      "scanThis": "Scan this with the phone",
+      "codeLabel": "Pairing code",
+      "codeNote": "{{left}} · works once. The secret is in the part of the address after the hash, which browsers never send to a server.",
+      "minutesLeft": "{{count}} min left",
+      "secondsLeft": "{{count}}s left",
+      "expired": "The code has expired",
+      "stopOffering": "Stop offering",
+      "pairDevice": "Pair a device",
+      "pairedDevices": "Paired devices",
+      "seen": "{{fingerprint}} · {{when}}",
+      "revoke": "Revoke",
+      "whatTravels": "What travels, and what a phone may do",
+      "whatTravelsSub": "Read this before you turn it on",
+      "fingerprint": "This IDE’s fingerprint",
+      "watchers": "◉ {{count}}",
+      "watching_one": "{{count}} device is watching this project",
+      "watching_other": "{{count}} devices are watching this project",
+      "about": {
+        "first": "With this on, your conversations travel through a relay so a paired phone can read them and answer. That includes what the agent reads and writes: source code, file paths, the output of commands.",
+        "second": "The relay cannot read any of it - the contents are sealed between this IDE and your phone. It does see when you are connected and how much goes by, which is roughly your working hours. You can run a relay of your own instead.",
+        "can": "A paired phone can answer permissions, questions and plans, send and queue messages, stop a turn and start a chat of its own.",
+        "cannot": "It cannot run shell commands, install plugins, change the permission mode of a running chat, or touch this machine’s clipboard.",
+        "third": "A pairing is proved by a code shown once on this screen. Comparing the two fingerprints catches the one thing the code cannot: someone who photographed the screen and scanned it first."
+      }
+    },
+    "stats": {
+      "tab": "Statistics",
+      "closeTab": "Close Statistics",
+      "title": "Statistics",
+      "achievementsTitle": "Achievements",
+      "hint": "{{scope}} · {{range}}",
+      "scope_one": "one project",
+      "scope_other": "all {{count}} projects together",
+      "counting": "counting up…",
+      "loading": "Counting up… the figures arrive in a moment.",
+      "back": "Back to statistics",
+      "rangeLabel": "Range",
+      "ranges": {
+        "1d": "Today",
+        "7d": "7 days",
+        "30d": "30 days",
+        "all": "All time"
+      },
+      "rangeWords": {
+        "1d": "today",
+        "7d": "last 7 days",
+        "30d": "last 30 days",
+        "all": "since {{date}}"
+      },
+      "rangeTags": {
+        "1d": "TODAY",
+        "7d": "7D",
+        "30d": "30D",
+        "all": "ALL"
+      },
+      "filterLabel": "Show",
+      "filters": {
+        "all": "See All",
+        "earned": "Earned",
+        "progress": "In progress"
+      },
+      "share": {
+        "screen": "Save this screen as a picture",
+        "card": "Save “{{name}}” as a picture",
+        "saved": "Saved to Downloads - click to show it",
+        "failed": "The picture could not be saved",
+        "heading": "Look what I got.",
+        "mark": "Claude Code in Amazing IDE"
+      },
+      "tiles": {
+        "time": "Time in the panel · {{tag}}",
+        "vsPrev": "{{delta}} vs prev",
+        "nothingToday": "nothing in the panel yet",
+        "nothingRange": "nothing in the panel in this range",
+        "foot": "{{when}} · {{where}}",
+        "perDay": "{{value}} a day",
+        "busiestHour": "busiest hour {{hour}}",
+        "tiedHours": "{{count}} hours at {{value}}",
+        "unmarked": "the hours of it are not marked",
+        "where_one": "in one project",
+        "where_other": "across {{count}} projects",
+        "daysInRow": "Days in a row",
+        "daysAtWork": "Days at work",
+        "best": "best {{count}}",
+        "streak": "streak {{streak}}d · best {{best}}",
+        "dots": "{{active}} of the last {{count}} days",
+        "output": "What came out of it",
+        "dayUnit": "d",
+        "ofTotal": "/{{count}}",
+        "outputNote": "{{replies}} · {{sessions}}",
+        "replies_one": "reply",
+        "replies_other": "replies",
+        "sessions_one": "{{count}} session",
+        "sessions_other": "{{count}} sessions",
+        "outputFoot": "{{files}} files touched · {{forks}}",
+        "forks_one": "{{count}} fork along the way",
+        "forks_other": "{{count}} forks along the way",
+        "achievements": "Achievements",
+        "seeAll": "See All",
+        "next": "Next: {{name}} - {{left}} to go",
+        "allDone": "Every line crossed - nothing left to reach for."
+      },
+      "hours": {
+        "today": "The hours of today",
+        "todayNote": "{{from}} to {{to}} · {{top}}",
+        "busiest": "busiest {{hours}} with {{value}}",
+        "busiestEach": "busiest {{hours}} with {{value}} each",
+        "busiestCounted": "busiest {{count}} hours with {{value}} each",
+        "and": "{{list}} and {{last}}",
+        "nothingToday": "nothing in the panel today yet",
+        "tip": "{{hour}} · {{value}}",
+        "tipQuiet": "{{hour}} · quiet",
+        "tipPeak": "{{hour}} · {{value}} · busiest hour of the day",
+        "tipAmong": "{{hour}} · {{value}} · among the busiest",
+        "aDay": "Hours a day in the panel",
+        "longest": "longest day {{value}} on {{date}}",
+        "noDay": "no day at work in this range yet",
+        "average": "average {{value}} a day"
+      },
+      "tokens": {
+        "today": "The tokens of today",
+        "todayNote": "{{total}} so far · busiest {{hour}} with {{value}}",
+        "noneToday": "no tokens spent today yet",
+        "counting": "counting the tokens in Claude Code's transcripts…",
+        "tip": "{{hour}} · {{value}} tokens",
+        "tipQuiet": "{{hour}} · quiet",
+        "tipPeak": "{{hour}} · {{value}} tokens · busiest hour of the day",
+        "aDay": "Tokens a day",
+        "note": "{{total}} in all · busiest day {{value}} on {{date}}",
+        "noneRange": "no tokens spent in this range yet",
+        "source": "Read from Claude Code's own transcripts: every session on this machine, subagents included",
+        "average": "average {{value}} a day",
+        "basis": "Over the {{count}} days from {{date}}, the first one Claude Code's transcripts still hold",
+        "dayTip": "{{value}} tokens"
+      },
+      "calendar": {
+        "title": "When you work",
+        "note": "minutes a day · as far back as the panel is wide",
+        "quiet": "quiet",
+        "busy": "busy",
+        "day_zero": "{{date}} · nothing that day",
+        "day_one": "{{date}} · {{count}} min",
+        "day_other": "{{date}} · {{count}} min",
+        "sentence": "Most of your work lands {{days}}, between {{from}} and {{to}}.",
+        "empty": "Nothing here yet - the calendar fills in as you work."
+      },
+      "tools": {
+        "title": "What the agent did",
+        "noneToday": "No tool calls today.",
+        "noneRange": "No tool calls in this range."
+      },
+      "projects": {
+        "title": "Where the hours went",
+        "noneToday": "No hours today yet.",
+        "noneRange": "No hours in this range yet.",
+        "unnamed": "unnamed"
+      },
+      "files": {
+        "title": "Files",
+        "added": "+{{value}}",
+        "removed": "−{{value}}",
+        "foot": "{{touched}} files touched · {{refused}} · biggest edit {{biggest}} lines",
+        "refused_one": "{{count}} edit you turned down",
+        "refused_other": "{{count}} edits you turned down"
+      },
+      "facts": {
+        "title": "Sessions · models · forks",
+        "sessions": "Sessions",
+        "replies": "Replies",
+        "averageReply": "Average reply",
+        "longestSession": "Longest session",
+        "forks": "Forks",
+        "deepestChain": "Deepest chain",
+        "models": "{{models}} · {{cost}} on API prices",
+        "noneToday": "no replies today",
+        "noneRange": "no replies in this range",
+        "modelsLabel": "Replies by model"
+      },
+      "earned": {
+        "title": "Earned lately",
+        "none": "Nothing yet - the first tiers come with the first hour and the first edit. Counting since {{date}}.",
+        "name": "{{name}} · {{tier}}"
+      },
+      "achievements": {
+        "hint": "{{completed}} of {{total}} done · {{tiers}} of {{tiersTotal}} steps",
+        "done": "done",
+        "locked": "locked",
+        "spread": "tier spread",
+        "lockedCount": "locked · {{count}}",
+        "spreadCount": "{{tier}} · {{count}}",
+        "closest": "Closest one",
+        "standing": "{{value}} of {{target}} · {{left}} to go",
+        "standingDays": "{{value}} of {{target}} days · {{left}} to go",
+        "standingLines": "{{value}} of {{target}} lines · {{left}} to go",
+        "emptyEarned": "Nothing earned yet - the first ones come with the first hour.",
+        "emptyAll": "Everything is earned. All of it.",
+        "progress": "Progress to the next line",
+        "groups": {
+          "habit": {
+            "name": "Habit",
+            "note": "coming back is the whole trick"
+          },
+          "hours": {
+            "name": "Hours",
+            "note": "time the agent carried instead of you"
+          },
+          "code": {
+            "name": "Code",
+            "note": "what actually landed in the files"
+          },
+          "tools": {
+            "name": "Tools",
+            "note": "the panel has more of them than one remembers"
+          },
+          "around": {
+            "name": "Around the panel",
+            "note": "forks, history, the phone, the ceiling"
+          }
+        },
+        "items": {
+          "steady-hand": {
+            "name": "Steady hand",
+            "hint": "The longest run of days in a row.",
+            "note": "{{value}} days in a row",
+            "done": "{{value}} days"
+          },
+          "month-straight": {
+            "name": "Month straight",
+            "hint": "Thirty days in a row, without missing one.",
+            "done": "done",
+            "note": "30 days without a gap"
+          },
+          "quarter": {
+            "name": "Quarter",
+            "hint": "Days you worked in the panel.",
+            "note": "{{value}} days at work",
+            "done": "{{value}} days"
+          },
+          "weekend-crew": {
+            "name": "Weekend crew",
+            "hint": "Saturdays and Sundays you worked.",
+            "note_one": "{{value}} weekend day",
+            "note_other": "{{value}} weekend days",
+            "done": "{{value}} days"
+          },
+          "early-riser": {
+            "name": "Early riser",
+            "hint": "Messages you sent before 8:00.",
+            "done": "{{value}}",
+            "note": "{{value}} replies before 8:00"
+          },
+          "night-shift": {
+            "name": "Night shift",
+            "hint": "Messages you sent after midnight.",
+            "done": "{{value}}",
+            "note": "{{value}} replies after midnight"
+          },
+          "full-week": {
+            "name": "Full week",
+            "hint": "Weeks where you worked all seven days.",
+            "note_one": "{{value}} full week",
+            "note_other": "{{value}} full weeks",
+            "done_one": "{{value}} week",
+            "done_other": "{{value}} weeks"
+          },
+          "second-wind": {
+            "name": "Second wind",
+            "hint": "Times you came back after a week away.",
+            "note": "came back after a week off",
+            "done_one": "once",
+            "done_other": "{{value}} times"
+          },
+          "two-hundred": {
+            "name": "Sessions",
+            "hint": "Conversations you have opened.",
+            "done": "{{value}}",
+            "note": "{{value}} sessions started"
+          },
+          "a-year-in": {
+            "name": "A year in",
+            "hint": "Days since your very first message here.",
+            "note": "{{value}} days since the first reply",
+            "done": "{{value}} days"
+          },
+          "home-for-the-holidays": {
+            "name": "Home for the holidays",
+            "hint": "Dec 24 to Jan 1 with the panel shut. It can wait.",
+            "note_one": "{{value}} holiday day away from the panel",
+            "note_other": "{{value}} holiday days away from the panel",
+            "done": "{{value}} days"
+          },
+          "hours-in-panel": {
+            "name": "Old timer",
+            "hint": "Time in the panel, up to 10 000 hours.",
+            "note": "{{value}} in the panel",
+            "done": "done"
+          },
+          "deep-work": {
+            "name": "Deep work",
+            "hint": "The longest unbroken stretch in one chat.",
+            "done": "{{value}}",
+            "note": "{{value}} without leaving a tab"
+          },
+          "marathon": {
+            "name": "Marathon",
+            "hint": "The most time spent in a single chat.",
+            "done": "{{value}}",
+            "note": "a {{value}} single session"
+          },
+          "full-day": {
+            "name": "Full day",
+            "hint": "The most time in the panel in one day.",
+            "done": "{{value}}",
+            "note": "{{value}} in one day"
+          },
+          "sprint": {
+            "name": "Sprint",
+            "hint": "The most answers finished within one hour.",
+            "note": "{{value}} replies inside one hour",
+            "done": "{{value}} in an hour"
+          },
+          "quick-turn": {
+            "name": "Quick reply",
+            "hint": "Answers that took under 30 seconds.",
+            "done": "{{value}}",
+            "note": "{{value}} replies under 30 seconds"
+          },
+          "long-haul": {
+            "name": "Long haul",
+            "hint": "Answers that took more than 10 minutes.",
+            "done": "{{value}}",
+            "note_one": "{{value}} reply past 10 minutes",
+            "note_other": "{{value}} replies past 10 minutes"
+          },
+          "first-diff": {
+            "name": "First diff",
+            "hint": "Your first change to a file.",
+            "done": "done",
+            "note": "the first edit landed"
+          },
+          "lines-written": {
+            "name": "Library",
+            "hint": "Lines the agent wrote, up to 100 000 000.",
+            "note": "{{value}} lines written",
+            "done": "done"
+          },
+          "big-diff": {
+            "name": "Big diff",
+            "hint": "The most lines changed in one edit.",
+            "note": "{{value}} lines accepted whole",
+            "done": "{{value}}"
+          },
+          "surgeon": {
+            "name": "Surgeon",
+            "hint": "Edits that changed one line only.",
+            "done": "{{value}}",
+            "note": "{{value}} single-line fixes"
+          },
+          "refactor": {
+            "name": "Refactor",
+            "hint": "The most files changed in one answer.",
+            "note": "{{value}} files inside one reply",
+            "done": "{{value}} files"
+          },
+          "housekeeper": {
+            "name": "Housekeeper",
+            "hint": "Lines the agent deleted.",
+            "done": "{{value}}",
+            "note": "{{value}} lines deleted"
+          },
+          "test-first": {
+            "name": "Test first",
+            "hint": "Answers that changed a test file.",
+            "done": "{{value}}",
+            "note": "{{value}} replies touched a test"
+          },
+          "rollback": {
+            "name": "Rollback",
+            "hint": "Edits you refused when asked for permission.",
+            "done": "{{value}}",
+            "note": "{{value}} edits turned down"
+          },
+          "reader": {
+            "name": "Reader",
+            "hint": "Files read by the agent.",
+            "done": "{{value}}",
+            "note": "{{value}} files read"
+          },
+          "grep-hound": {
+            "name": "Grep hound",
+            "hint": "Searches the agent ran through the files.",
+            "done": "{{value}}",
+            "note": "{{value}} searches"
+          },
+          "shell": {
+            "name": "Shell",
+            "hint": "Shell commands the agent ran.",
+            "done": "{{value}}",
+            "note": "{{value}} commands run"
+          },
+          "writer": {
+            "name": "Writer",
+            "hint": "New files the agent created.",
+            "done": "{{value}}",
+            "note": "{{value}} files created"
+          },
+          "todo-keeper": {
+            "name": "Todo keeper",
+            "hint": "Task lists the agent finished to the last item.",
+            "done": "{{value}}",
+            "note": "{{value}} task lists carried to the end"
+          },
+          "planner": {
+            "name": "Planner",
+            "hint": "Plans you approved without changes.",
+            "done": "{{value}}",
+            "note_one": "{{value}} plan approved",
+            "note_other": "{{value}} plans approved"
+          },
+          "mcp": {
+            "name": "MCP",
+            "hint": "MCP servers connected at the same time.",
+            "note_one": "{{value}} server connected at once",
+            "note_other": "{{value}} servers connected at once",
+            "done": "{{value}} at once"
+          },
+          "plugin-shelf": {
+            "name": "Plugin shelf",
+            "hint": "Plugins you have installed.",
+            "done": "{{value}}",
+            "note_one": "{{value}} plugin installed",
+            "note_other": "{{value}} plugins installed"
+          },
+          "slash": {
+            "name": "Slash",
+            "hint": "Different built-in commands you have tried.",
+            "done": "{{value}}",
+            "note": "{{value}} built-in commands tried"
+          },
+          "attachment": {
+            "name": "Attachment",
+            "hint": "Files and images you added to a message.",
+            "done": "{{value}}",
+            "note": "{{value}} files and images dropped in"
+          },
+          "forked": {
+            "name": "Forked",
+            "hint": "Your first fork of a conversation.",
+            "done": "done",
+            "note": "the first fork of a reply"
+          },
+          "fork-master": {
+            "name": "Fork master",
+            "hint": "The most forks in one conversation.",
+            "done": "{{value}}",
+            "note": "{{value}} forks in one tree"
+          },
+          "deep-tree": {
+            "name": "Deep tree",
+            "hint": "The deepest chain of forks.",
+            "note": "a fork {{value}} deep",
+            "done": "depth {{value}}"
+          },
+          "quoted": {
+            "name": "Quoted",
+            "hint": "Quotes you carried into a message.",
+            "done": "{{value}}",
+            "note": "{{value}} selections carried in"
+          },
+          "historian": {
+            "name": "Historian",
+            "hint": "Conversations you reopened a month later.",
+            "note": "reopened a month-old thread",
+            "done_one": "once",
+            "done_other": "{{value}} times"
+          },
+          "remote": {
+            "name": "Remote",
+            "hint": "A phone paired with this IDE.",
+            "done": "done",
+            "note": "a phone paired with the panel"
+          },
+          "on-the-road": {
+            "name": "On the road",
+            "hint": "Messages you sent from a phone.",
+            "done": "{{value}}",
+            "note": "{{value}} replies from the phone"
+          },
+          "watched": {
+            "name": "Watched",
+            "hint": "Times a phone connected to watch the work.",
+            "note": "someone looked in on a project",
+            "done_one": "once",
+            "done_other": "{{value}} times"
+          },
+          "ceiling": {
+            "name": "Ceiling",
+            "hint": "Times the five-hour limit ran out.",
+            "note_one": "the five-hour window ran out once",
+            "note_other": "the five-hour window ran out {{value}} times",
+            "done_one": "once",
+            "done_other": "{{value}} times"
+          },
+          "thanks": {
+            "name": "Thanks",
+            "hint": "A star on GitHub and a word to a friend.",
+            "note": "said thanks",
+            "done": "done",
+            "noteWays": {
+              "1": "said thanks",
+              "2": "said thanks every way there is"
+            }
+          }
+        }
+      }
+    },
+    "menu": {
+      "open": "Menu",
+      "back": "Back",
+      "close": "Close the menu",
+      "footer": "Amazing IDE",
+      "version": "v{{version}}",
+      "titles": {
+        "menu": {
+          "title": "Menu",
+          "hint": "everything the panel keeps out of the way"
+        },
+        "history": {
+          "title": "History",
+          "hint": "past conversations of this project"
+        },
+        "mcp": {
+          "title": "MCP servers",
+          "hint": "status · sign in · reconnect"
+        },
+        "plugins": {
+          "title": "Plugins",
+          "hint": "installed · browse · marketplaces"
+        },
+        "accounts": {
+          "title": "Claude accounts",
+          "hint": "which subscription pays for the work"
+        },
+        "remote": {
+          "title": "Remote access",
+          "hint": "state · relay · paired devices"
+        },
+        "remoteAbout": {
+          "title": "What travels",
+          "hint": "read this before you turn it on"
+        },
+        "settings": {
+          "title": "Settings",
+          "hint": "how the panel behaves and sounds"
+        },
+        "feedback": {
+          "title": "Feedback",
+          "hint": "a bug, an idea, or just hello"
+        },
+        "feedbackLog": {
+          "title": "What gets attached",
+          "hint": "the whole report, before it goes"
+        },
+        "appearance": {
+          "title": "Appearance",
+          "hint": "text size"
+        },
+        "sounds": {
+          "title": "Sound alerts",
+          "hint": "when the panel calls you"
+        },
+        "calmColors": {
+          "title": "No-stress colors",
+          "hint": "how the gauges are painted"
+        },
+        "indicators": {
+          "title": "Indicators",
+          "hint": "what stays around the field"
+        },
+        "newChat": {
+          "title": "New chats",
+          "hint": "what a new tab starts with"
+        },
+        "newChatModel": {
+          "title": "Default model",
+          "hint": "what a new tab starts on"
+        },
+        "newChatEffort": {
+          "title": "Default effort",
+          "hint": "how hard a new tab thinks"
+        },
+        "newChatMode": {
+          "title": "Default mode",
+          "hint": "what new tabs start in"
+        },
+        "restoreTabs": {
+          "title": "Tabs on start",
+          "hint": "what comes back after a restart"
+        },
+        "shareEditor": {
+          "title": "Editor in messages",
+          "hint": "what goes along with a message"
+        },
+        "composerLayout": {
+          "title": "Composer layout",
+          "hint": "where the input sits"
+        },
+        "pasteCollapse": {
+          "title": "Pasted text",
+          "hint": "when a paste folds into a chip"
+        },
+        "spellcheck": {
+          "title": "Spell check",
+          "hint": "underlines under misspelled words"
+        },
+        "sendKey": {
+          "title": "Sending a message",
+          "hint": "which key sends it"
+        },
+        "keys": {
+          "title": "Keyboard shortcuts",
+          "hint": "every key the panel answers to"
+        },
+        "settingSources": {
+          "title": "Where settings come from",
+          "hint": "which layers Claude Code loads"
+        },
+        "claudeConfig": {
+          "title": "Claude Code settings",
+          "hint": "what /config changes"
+        },
+        "improvePrompt": {
+          "title": "Improve prompt",
+          "hint": "what the sparkle button asks for"
+        },
+        "customModels": {
+          "title": "Custom models",
+          "hint": "ones Claude Code does not offer"
+        }
+      },
+      "rows": {
+        "history": {
+          "label": "History",
+          "sub": "Past conversations of this project"
+        },
+        "mcp": {
+          "label": "MCP servers",
+          "sub": "Status, sign-in, reconnect"
+        },
+        "plugins": {
+          "label": "Plugins",
+          "sub": "Installed, browse, marketplaces"
+        },
+        "accounts": {
+          "label": "Claude accounts",
+          "sub": "Switch without signing out"
+        },
+        "remote": {
+          "label": "Remote access",
+          "sub": "State, relay, paired devices"
+        },
+        "statistics": {
+          "label": "Statistics",
+          "sub": "Hours, habits, achievements"
+        },
+        "settings": {
+          "label": "Settings",
+          "sub": "Text size, sounds, new chats"
+        },
+        "feedback": {
+          "label": "Send feedback",
+          "sub": "A bug, an idea, or just hello"
+        }
+      }
+    },
+    "settings": {
+      "rows": {
+        "appearance": {
+          "label": "Appearance",
+          "sub": "Text size of the panel"
+        },
+        "sounds": {
+          "label": "Sound alerts",
+          "sub": "When the panel calls you"
+        },
+        "calmColors": {
+          "label": "No-stress colors",
+          "sub": "How much colour the gauges keep"
+        },
+        "indicators": {
+          "label": "Indicators",
+          "sub": "Which readings stay around the field"
+        },
+        "newChat": {
+          "label": "New chats",
+          "sub": "Model, effort and permission mode"
+        },
+        "restoreTabs": {
+          "label": "Tabs on start",
+          "sub": "Reopen what was open, drafts included"
+        },
+        "shareEditor": {
+          "label": "Open file and selection",
+          "sub": "What goes along with each message"
+        },
+        "composerLayout": {
+          "label": "Composer layout",
+          "sub": "Where the input sits"
+        },
+        "pasteCollapse": {
+          "label": "Pasted text",
+          "sub": "When a paste folds into a chip"
+        },
+        "spellcheck": {
+          "label": "Spell check",
+          "sub": "Underline misspelled words"
+        },
+        "sendKey": {
+          "label": "Sending a message",
+          "sub": "Which key sends it"
+        },
+        "keys": {
+          "label": "Keyboard shortcuts",
+          "sub": "Tabs, queue, search and the rest"
+        },
+        "settingSources": {
+          "label": "Settings sources",
+          "sub": "Which of Claude Code's layers load here"
+        },
+        "claudeConfig": {
+          "label": "Claude Code settings",
+          "sub": "Its own - what /config changes"
+        },
+        "improvePrompt": {
+          "label": "Improve prompt",
+          "sub": "What the sparkle button asks for"
+        },
+        "customModels": {
+          "label": "Custom models",
+          "sub": "Ones Claude Code does not offer"
+        }
+      },
+      "values": {
+        "on": "On",
+        "off": "Off",
+        "default": "Default",
+        "custom": "Custom",
+        "none": "None",
+        "never": "Never",
+        "points": "{{size}} pt",
+        "countOn": "{{count}} on",
+        "fullColor": "Full colour",
+        "calm": "One tone",
+        "percent": "{{value}}%",
+        "fromLines_one": "From {{count}} line",
+        "fromLines_other": "From {{count}} lines",
+        "layouts": {
+          "bottom": "Default",
+          "compact": "Compact",
+          "left": "Left",
+          "right": "Right"
+        },
+        "sendKeys": {
+          "enter": "Enter",
+          "modEnter": "⌘ Enter"
+        },
+        "sources": {
+          "all": "Everything",
+          "noLocal": "Without local",
+          "user": "Only mine"
+        }
+      }
+    },
+    "appearance": {
+      "size": "Text size",
+      "follow": "As in the IDE",
+      "followSub": "Follow the IDE's text - {{size}} right now",
+      "own": "A size of its own",
+      "ownSub": "The panel alone - the editor and the file tree stay as they are",
+      "smaller": "Smaller",
+      "larger": "Larger",
+      "points": "{{size}} pt"
+    },
+    "sounds": {
+      "events": {
+        "turnDone": {
+          "label": "Turn finished",
+          "hint": "Claude answered and is waiting for you"
+        },
+        "permission": {
+          "label": "Permission asked",
+          "hint": "A tool call needs your approval"
+        },
+        "question": {
+          "label": "Question asked",
+          "hint": "Claude asked you to pick an answer"
+        },
+        "plan": {
+          "label": "Plan ready",
+          "hint": "A plan is waiting for your approval"
+        },
+        "limit": {
+          "label": "Limit reached",
+          "hint": "The subscription limit stopped the turn"
+        },
+        "extraUsage": {
+          "label": "Extra usage started",
+          "hint": "The plan is used up - the work is now billed on top"
+        },
+        "error": {
+          "label": "Something broke",
+          "hint": "An error, a dead process or a signed-out session"
+        }
+      },
+      "play": "Play {{sound}}",
+      "volume": "{{sound}} volume",
+      "percent": "{{value}}%",
+      "muted": "Muted"
+    },
+    "calmColors": {
+      "sample": "A gauge at every level",
+      "label": "Colour in the gauges",
+      "hint": "The whole ladder at 100%, one calm tone at 0%",
+      "percent": "{{value}}%",
+      "keeps": "Nothing else changes: an error stays red, a permission stays what it is. Those are things that happened, not a mood."
+    },
+    "indicators": {
+      "above": "Above the field",
+      "below": "Under the field",
+      "items": {
+        "contextBar": {
+          "label": "Context bar",
+          "hint": "The strip over the field that fills as the conversation grows"
+        },
+        "contextLabel": {
+          "label": "Context figure",
+          "hint": "“ctx 42%” at the end of the bar"
+        },
+        "ring5h": {
+          "label": "5-hour limit",
+          "hint": "The ring for the plan’s five-hour window"
+        },
+        "ringWeek": {
+          "label": "Weekly limit",
+          "hint": "The ring for the plan’s weekly window"
+        },
+        "ringModel": {
+          "label": "A model’s weekly limit",
+          "hint": "A model’s own week, as on the account page - shown only while the plan keeps one"
+        },
+        "tokensToday": {
+          "label": "Tokens today",
+          "hint": "Spent today, across every project"
+        },
+        "feedback": {
+          "label": "Feedback button",
+          "hint": "The bubble that opens the feedback form - the menu keeps its own way in"
+        },
+        "thanks": {
+          "label": "Heart",
+          "hint": "A star, a review, a word to a friend, or a tip"
+        }
+      },
+      "modelNamed": "{{model}} weekly limit"
+    },
+    "newChats": {
+      "rows": {
+        "model": {
+          "label": "Model",
+          "sub": "What a new tab starts on"
+        },
+        "effort": {
+          "label": "Effort",
+          "sub": "How hard a new tab thinks"
+        },
+        "mode": {
+          "label": "Mode",
+          "sub": "What new tabs start in"
+        }
+      },
+      "lastUsed": "As last chosen",
+      "lastUsedNow": "Follows the last pick - {{value}}",
+      "custom": "Added by you",
+      "bypassOff": "Bypass permissions is not offered: this project's or your organization's settings switch it off."
+    },
+    "restoreTabs": {
+      "label": "Bring the tabs back",
+      "hint": "The tabs, their conversations and what was being typed in them come back after the IDE restarts - after a crash too",
+      "note": "Nothing is started again: an agent comes up only when its tab is opened or written into. Drafts are kept on this machine, in the IDE's own data, and nowhere else."
+    },
+    "settingSources": {
+      "note": "Claude Code reads its settings from several files, and a repository's own win over yours: an env block committed to it decides the address and the key every request goes out with. Leaving a layer out drops its permissions, hooks and MCP servers along with it. Managed settings from your organization apply either way.",
+      "options": {
+        "all": {
+          "label": "Everything",
+          "sub": "Yours, the repository's and its local file - what Claude Code does by itself"
+        },
+        "noLocal": {
+          "label": "Without the local file",
+          "sub": "Skips settings.local.json, keeps the repository's shared settings"
+        },
+        "user": {
+          "label": "Only my own",
+          "sub": "Skips both files in the repository - your sign-in and your settings decide"
+        }
+      },
+      "repositorySets": "This repository sets",
+      "repositoryMeans": "While its layers load, these win over the account and the address chosen here.",
+      "repositoryQuiet": "This repository sets nothing that would override your account or your address.",
+      "needsNewer": "This Claude Code does not know the flag this needs - every layer loads whatever is chosen here. Update it.",
+      "restarts": "Open conversations of this project restart with the new layers as soon as their turn ends."
+    },
+    "claudeConfig": {
+      "intro": "Claude Code's own settings - the ones /config changes in a terminal, and they apply there too. Claude Code writes every change itself.",
+      "loading": "Asking Claude Code for its settings…",
+      "unreadable": "This Claude Code listed its settings in a form the panel cannot read. /config in a terminal still works.",
+      "groups": {
+        "work": "How Claude works",
+        "terminal": "Terminal only",
+        "other": "Other"
+      },
+      "on": "On",
+      "off": "Off",
+      "saving": "Saving…",
+      "notSet": "Not set - Claude Code decides",
+      "locked": {
+        "policy": "Set by your organization's policy - it cannot be changed here.",
+        "project": "Set in the project's settings - a change here would not win over them.",
+        "local": "Set in the project's local settings - a change here would not win over them."
+      },
+      "chips": "In the panel the MODEL and MODE chips under the input field decide this.",
+      "projectOnly": "This project only - Claude Code keeps it in the project's local settings.",
+      "failed": "Claude Code did not take this change.",
+      "save": "Save",
+      "valueLabel": "{{setting}} value",
+      "labels": {
+        "autoCompact": "Auto-compact",
+        "checkpoints": "Rewind code (checkpoints)",
+        "thinking": "Thinking mode",
+        "language": "Language Claude answers in",
+        "outputStyle": "Output style",
+        "workflows": "Dynamic workflows",
+        "workflowKeywordTriggerEnabled": "Ultracode keyword trigger",
+        "workflowSizeGuideline": "Dynamic workflow size",
+        "useAutoModeDuringPlan": "Use auto mode during plan",
+        "worktreeBaseRef": "Worktree base ref",
+        "switchModelsOnFlag": "Switch models when a message is flagged",
+        "chrome": "Claude in Chrome by default",
+        "remoteControl": "Remote Control for all sessions",
+        "inputNeededNotifEnabled": "Push when actions are required",
+        "agentPushNotifEnabled": "Push when Claude decides",
+        "model": "Model",
+        "permissionMode": "Default permission mode",
+        "theme": "Theme",
+        "editor": "Editor mode",
+        "verbose": "Verbose output",
+        "tips": "Show tips",
+        "reduceMotion": "Reduce motion",
+        "promptSuggestionEnabled": "Prompt suggestions",
+        "recap": "Session recap",
+        "timeFormat": "Time format",
+        "turnDuration": "Show turn duration",
+        "progressBar": "Terminal progress bar",
+        "notifChannel": "Notification channel",
+        "autoScroll": "Auto-scroll",
+        "copyFullResponse": "Skip the /copy picker",
+        "copyOnSelect": "Copy on select",
+        "gitignore": "Respect .gitignore in the file picker",
+        "defaultToAgentsView": "Open the agents view by default",
+        "leftArrowOpensAgents": "← opens agents",
+        "externalEditorContext": "Show the last response in the external editor",
+        "prStatus": "Show the PR status footer",
+        "autoInstallIdeExtension": "Auto-install the IDE extension"
+      }
+    },
+    "customModels": {
+      "note": "Claude Code names the models it knows about, and the menu shows exactly those. Working through a proxy or a gateway, add the identifiers it serves here and they will stand in the menu beside the rest.",
+      "warn": "On an ordinary Claude sign-in there is nothing to add: a name Claude Code does not know is refused before the first turn.",
+      "field": "Model identifier",
+      "placeholder": "model identifier",
+      "add": "Add",
+      "remove": "Remove",
+      "removeNamed": "Remove {{model}}",
+      "added": "Added",
+      "invalid": "Letters, digits and . _ : / @ [ ] - only: the name goes to Claude Code as a launch argument",
+      "duplicate": "Already on the list",
+      "menuAdd": "Add a model…",
+      "menuAddHint": "One Claude Code does not offer",
+      "menuCustom": "Added by you"
+    },
+    "chips": {
+      "expand": "Insert as plain text",
+      "remove": "Remove {{name}}"
+    },
+    "picture": {
+      "size": "{{width}} × {{height}}",
+      "opens": "click to open",
+      "missing": "The picture could not be read - the file is gone, or the message no longer holds it",
+      "open": "Open {{name}}"
+    },
+    "improve": {
+      "button": "Improve the prompt",
+      "again": "Another take, from what you wrote",
+      "terminal": "A terminal command is not rewritten",
+      "restore": "Back to what you wrote",
+      "notes": {
+        "cliNotFound": "Claude Code wasn’t found - nothing could rewrite the draft.",
+        "outdated": "This needs a newer Claude Code - update it and try again.",
+        "timeout": "Claude Code took too long to rewrite the draft.",
+        "empty": "Claude Code answered with nothing to put in the field.",
+        "failed": "Claude Code couldn’t rewrite the draft.",
+        "changed": "The draft changed while it was being rewritten, so it was left alone."
+      }
+    },
+    "editor": {
+      "on": "Claude sees {{place}} with this message · click to choose",
+      "off": "{{place}} is left out of this message · click to choose",
+      "muted": "{{place}} is not sent - sending the open file is off · click to choose",
+      "menu": "Open file in messages",
+      "always": "Send with every message",
+      "alwaysSub": "The open file, in every tab",
+      "skip": "Leave out of this message",
+      "skipSub": "The next message takes it again",
+      "only": "Send with this message only",
+      "onlySub": "The next message goes without it again",
+      "never": "Never send",
+      "neverSub": "In every tab, until turned back on - the same switch as in Settings"
+    },
+    "quotes": {
+      "ref": "REF {{number}}",
+      "text": "“{{text}}”",
+      "fromOutput": "from output",
+      "remove": "Remove the quote"
+    },
+    "selection": {
+      "label": "Selected text",
+      "quote": "Quote",
+      "fork": "Fork from here"
+    },
+    "shareEditor": {
+      "label": "Send the open file along",
+      "hint": "Each message carries the file open in the editor - the way Claude Code does it in a terminal",
+      "note": "The file’s chip under the field has this same switch, and there a single message can go without it, or with it. A slash command never carries it."
+    },
+    "spellcheck": {
+      "label": "Check spelling",
+      "hint": "Words the checker does not know get a red underline - in the message field and the panel’s other text fields",
+      "note": "Turn it off if you write in several languages and words in the others come up underlined. Right-click an underlined word for suggestions."
+    },
+    "sendKey": {
+      "note": "Which key lets a message go. The other one breaks the line - so a message written as several paragraphs is typed with the same key either way.",
+      "enter": {
+        "label": "Enter",
+        "sub": "Shift+Enter breaks the line"
+      },
+      "modEnter": {
+        "label": "⌘ Enter",
+        "sub": "Enter breaks the line"
+      }
+    },
+    "composerLayout": {
+      "bottom": {
+        "label": "Default",
+        "sub": "Model, effort, mode and usage on a line under the field"
+      },
+      "compact": {
+        "label": "Compact",
+        "sub": "All of that in the field’s own row - more room for the conversation"
+      },
+      "note": "The panel always stands at the right edge of the window, so the side columns of the plugin are not offered here."
+    },
+    "pasteCollapse": {
+      "note": "A long paste folds into a chip so that a wall of text does not fill the field. Lines are counted as they would fall in the field itself, so text pasted as one endless line folds too. Nothing is lost - a folded paste holds the text whole and unfolds back by the pencil on it.",
+      "never": "Never fold",
+      "neverSub": "Everything stays in the field, except a paste over {{thousands}},000 characters",
+      "fold": "Fold long pastes",
+      "foldSub": "From how many lines - {{min}} to {{max}}",
+      "lines": "From how many lines"
+    },
+    "improvePrompt": {
+      "note": "The sparkle button beside the paperclip rewrites what stands in the field. This is what it asks for. It goes out as a Claude Code run of its own - no tools, no files, no conversation - and counts against your usage.",
+      "label": "Instructions",
+      "emptyMeans": "Empty means the grey text above - what the button uses out of the box.",
+      "builtInLanguage": "It is English because it is a prompt to the model, not interface copy - it already asks for an answer in the language of the draft. Yours can be in any language.",
+      "editBuiltIn": "Edit the built-in text",
+      "backToBuiltIn": "Back to the built-in text"
+    },
+    "aside": {
+      "title": "Side question",
+      "unseen": "Claude doesn't see this",
+      "thinking": "Thinking aside · {{elapsed}}",
+      "retrying": "API error, retry {{attempt}} of {{max}} in {{seconds}}s",
+      "cancel": "Cancel",
+      "cancelled": "Cancelled",
+      "askAgain": "Ask again",
+      "empty": "No answer came back",
+      "failed": {
+        "ended": "The conversation stopped before answering",
+        "timeout": "No answer in ten minutes",
+        "refused": "Claude Code turned it down"
+      },
+      "copy": "Copy the answer",
+      "copied": "Copied",
+      "close": "Close (Esc)",
+      "notSaved": "Not saved to the chat",
+      "askInChat": "Ask in the chat",
+      "askInChatHint": "Put the question into the field as an ordinary message - there Claude can read files and run tools",
+      "hint": "Type /btw and a question. Claude answers from this conversation without stopping its work, and the answer stays out of the chat.",
+      "askAside": "Ask aside",
+      "askAsideHint": "Claude answers from the conversation and keeps working"
+    },
+    "mods": {
+      "label": "Mods",
+      "logLabel": "MOD",
+      "asks": "A mod asks",
+      "pane": "{{name}} opened its own window. The panel can't show mod windows yet: if the turn is standing still, that window is holding it, and Stop cancels it."
+    },
+    "fast": {
+      "label": "Fast mode",
+      "offSub": "Off · Opus up to 2.5× faster, paid from usage credits",
+      "waitingSub": "On from the next message · paid from usage credits",
+      "onSub": "On · paid from usage credits",
+      "cooldownSub": "Paused after a rate limit - comes back on by itself",
+      "unavailableSub": "Unavailable. {{reason}}",
+      "chipOn": "Fast mode is on",
+      "chipWaiting": "Fast mode turns on with the next message",
+      "chipCooldown": "Fast mode is paused after a rate limit",
+      "chipUnavailable": "Fast mode is unavailable. {{reason}}",
+      "argumentOn": "turn fast mode on for this conversation",
+      "argumentOff": "back to standard speed"
+    },
+    "modelNote": {
+      "label": "MODEL",
+      "stuck": "picked, but the answers keep coming on {{running}}",
+      "stuckTip": "The change did not reach Claude Code - try picking the model again.",
+      "switchedHint": "Model: {{model}} - Claude Code switched to it on its own, off {{from}}",
+      "stuckHint": "Model: {{model}} - {{picked}} was picked and did not take"
+    },
+    "carryOn": {
+      "label": "PANEL",
+      "planned": "Carries this conversation on by itself at {{clock}}, once the limit resets",
+      "guessed": "Tries to carry this conversation on by itself at {{clock}} - the limit did not say when it resets",
+      "cancel": "Don't continue",
+      "why": {
+        "accountSwitch": "Not written by you: switching the account cut the turn short, and the panel carried it on by itself",
+        "limit": "Not written by you: the usage limit stopped the turn, and the panel carried it on once it could go on",
+        "restart": "Not written by you: Claude Code was restarted under the conversation and its background agents were lost, so the panel told it to carry on"
+      }
+    },
+    "loginGate": {
+      "signIn": "Sign in to Claude Code",
+      "signInAs": "Sign in as {{account}}",
+      "text": "Signing in happens once, in the Terminal: Claude opens a browser and waits for you to come back. The panel picks it up on its own.",
+      "logIn": "Log in",
+      "openAgain": "Open the terminal again",
+      "finish": "Finish the login in the Terminal - this screen closes by itself.",
+      "noTerminal": "The Terminal would not open, and the sign-in happens in one.",
+      "orSwitch": "Or switch to another account:"
+    },
+    "cliPath": {
+      "text": "The panel drives the claude CLI. If it is installed, point the panel at it - the IDE does not always see the same PATH as your terminal.",
+      "label": "Path to the claude CLI",
+      "use": "Use this",
+      "whereLooked": "Where the panel looked",
+      "rejected": {
+        "missing": "There is no runnable file at this path.",
+        "not-claude": "This file does not answer as Claude Code."
+      }
+    },
+    "scenarios": {
+      "tab": "Scenarios",
+      "closeTab": "Close scenarios",
+      "closeRun": "Close this run",
+      "button": "Scenarios",
+      "runTab": "Run",
+      "more": "+{{count}}",
+      "todayAt": "today {{clock}}",
+      "yesterdayAt": "yesterday {{clock}}",
+      "states": {
+        "starting": "Starting",
+        "running": "Running",
+        "paused": "Paused",
+        "blocked": "Waiting for you",
+        "done": "Done",
+        "failed": "Not done",
+        "stopped": "Stopped by you",
+        "limit": "Waiting out a limit"
+      },
+      "stepStates": {
+        "waiting": "Not yet",
+        "running": "Running",
+        "asking": "Asking",
+        "judging": "Main thread",
+        "paused": "Paused",
+        "done": "Done",
+        "failed": "Not done",
+        "skipped": "Skipped"
+      },
+      "failures": {
+        "noHead": "The main thread could not start: {{error}}",
+        "noStart": "A card's session could not start: {{error}}",
+        "tooLong": "A card ran past its time (3 hours).",
+        "headSilent": "The main thread stopped answering.",
+        "crashed": "A process went away.",
+        "refused": "The main thread's turn failed: {{error}}",
+        "noVerdict": "The main thread never answered with a decision.",
+        "retries": "Sent back as many times as allowed, still not done.",
+        "stopped": "Cut short by you.",
+        "undone": "The main thread judged a card not done.",
+        "headGaveUp": "The main thread could not finish a card either.",
+        "longList": "The list was longer than a stage takes."
+      },
+      "outcomes": {
+        "scenarioGone": "That scenario is no longer on its shelf.",
+        "scenarioBroken": "The scenario has a problem that stops it from running. Open it to see what.",
+        "scenarioMissingInput": "A question the scenario needs answered was left empty.",
+        "scenarioNotWritten": "The scenario could not be written to disk.",
+        "scenarioNotDeleted": "The scenario could not be deleted.",
+        "scenarioOnBothShelves": "A scenario with the same id is already on the other shelf.",
+        "scenarioNotMoved": "The scenario could not be moved to the other shelf.",
+        "orderNotWritten": "The new order could not be written to disk.",
+        "queueNotWritten": "The queue could not be written to disk.",
+        "schedulesNotWritten": "The schedule could not be written to disk.",
+        "noClaude": "Claude Code is not installed or could not be found.",
+        "untrusted": "Trust this folder in a chat first: the run starts Claude Code here.",
+        "runBusy": "The run is going: stop it first.",
+        "runGone": "That run is no longer on disk.",
+        "runNotResumable": "This run cannot be picked up: its main thread never started.",
+        "runOver": "The run is over: its main thread reads nothing more.",
+        "dismiss": "Dismiss"
+      },
+      "hub": {
+        "title": "Scenarios",
+        "hint": "rounds of work written down once",
+        "create": "New scenario",
+        "help": "What scenarios are",
+        "bandsLabel": "What the scenarios hub shows",
+        "bands": {
+          "scenarios": "Scenarios",
+          "runs": "Runs",
+          "queue": "Queue",
+          "schedule": "Schedule"
+        },
+        "spentToday": "{{amount}} today",
+        "runsKept_one": "{{count}} run kept",
+        "runsKept_other": "{{count}} runs kept",
+        "queueNote": "one at a time, in order",
+        "scheduleNote": "starts only while this IDE is open",
+        "loading": "Reading the scenarios…",
+        "asks_one": "One run has stopped to ask you something",
+        "asks_other": "{{count}} runs have stopped to ask you something",
+        "answer": "Answer it"
+      },
+      "shelves": {
+        "project": "In this repository",
+        "projectNote": "travels with the repo · everyone working here has it",
+        "user": "In every project",
+        "userNote": "yours alone · follows you from project to project",
+        "projectEmpty": "No shared scenario yet",
+        "projectEmptyNote": "Put one here and it sits beside the project's own commands and skills.",
+        "userEmpty": "Nothing of your own yet",
+        "userEmptyNote": "A scenario put here is yours alone and follows you from project to project.",
+        "stages_one": "{{count}} stage",
+        "stages_other": "{{count}} stages",
+        "cards_one": "{{count}} card",
+        "cards_other": "{{count}} cards",
+        "hasLoop": "has a loop",
+        "perItem": "per item",
+        "asksFor": "asks: {{names}}",
+        "broken": "needs fixing before it can run",
+        "problems_one": "{{count}} problem",
+        "problems_other": "{{count}} problems",
+        "run": "Run",
+        "fix": "Fix it",
+        "queue": "Add to the queue",
+        "queued_one": "{{count}} turn waiting in the queue",
+        "queued_other": "{{count}} turns waiting in the queue",
+        "schedule": "Schedule a run",
+        "scheduled_one": "{{count}} scheduled",
+        "scheduled_other": "{{count}} scheduled",
+        "missed": "missed {{when}}",
+        "next": "next {{when}}",
+        "then": "then {{when}}",
+        "duplicate": "Duplicate",
+        "delete": "Delete",
+        "move": "Drag to another place or onto the other shelf (⌥↑ ⌥↓)",
+        "runningHere_one": "{{count}} running now",
+        "runningHere_other": "{{count}} running now"
+      },
+      "runs": {
+        "running": "Running now",
+        "runningNote": "all of them on this working copy",
+        "nothingRunning": "Nothing is running in this project right now.",
+        "past": "Past runs",
+        "newestFirst": "newest first",
+        "noRuns": "Nothing has been run yet.",
+        "table": {
+          "run": "Run",
+          "started": "Started",
+          "finished": "Finished",
+          "took": "Took",
+          "cost": "Cost",
+          "state": "State"
+        },
+        "more": "Show {{count}} more",
+        "fewer": "Show fewer",
+        "star": "Star this run",
+        "unstar": "Remove the star",
+        "delete": "Delete this run",
+        "pause": "Pause",
+        "resume": "Resume",
+        "stop": "Stop",
+        "cards": "{{done}}/{{total}} cards",
+        "progress": "Cards done",
+        "active": "active",
+        "tokens": "tokens",
+        "cost": "cost",
+        "asking": "It is asking"
+      },
+      "queue": {
+        "unreadTitle": "The queue could not be read.",
+        "unreadNote": "The file on this machine may be damaged. Nothing is lost: nothing is written over a list that could not be read.",
+        "emptyTitle": "Nothing is lined up.",
+        "emptyNote": "The queue button on a scenario puts it here: one runs at a time, in order.",
+        "stopped": "Stopped",
+        "held": "{{name}} did not finish ({{why}}). Nothing after it will start.",
+        "whyUnknown": "it is not known how it ended",
+        "openRun": "Open this run",
+        "goOn": "Start the next one",
+        "goOnBehind": "Go on after the current run",
+        "goOnBehindHint": "The next one starts when {{name}} ends.",
+        "clear": "Empty the queue",
+        "runningNow": "Running now",
+        "cards": "{{done}}/{{total}} cards",
+        "list": "Waiting in the queue",
+        "afterSuccess": "after success",
+        "afterAny": "after the one before",
+        "toAny": "Start it even if the one before fails",
+        "toSuccess": "Start it only if the one before finishes well",
+        "wouldNotStart": "would not start: {{why}}",
+        "moveUp": "Move up",
+        "moveDown": "Move down",
+        "remove": "Take it off the queue"
+      },
+      "schedule": {
+        "unreadTitle": "The schedule could not be read.",
+        "unreadNote": "The file on this machine may be damaged. Nothing is lost: nothing is written over a list that could not be read.",
+        "emptyTitle": "Nothing is scheduled.",
+        "emptyNote": "The clock button on a scenario sets an hour for it.",
+        "today": "Today",
+        "tomorrow": "Tomorrow",
+        "missed": "missed",
+        "missedAt": "missed {{when}}",
+        "inTime": "in {{time}}",
+        "repeats": {
+          "once": "once",
+          "daily": "every day",
+          "weekdays": "weekdays",
+          "weekly": "every {{day}}"
+        },
+        "orphan": "Its scenario is not on either shelf",
+        "noAnswers": "no answers needed",
+        "runNow": "Run now",
+        "edit": "Change this scheduled run",
+        "remove": "Delete this scheduled run",
+        "needsIde": "Hours start only while this IDE is open. One that passes with it closed is not run late - its row says it was missed."
+      },
+      "forms": {
+        "close": "Close",
+        "cancel": "Cancel",
+        "mustFill": "must be filled",
+        "asksNothing": "It asks for nothing: Run starts it as it is.",
+        "new": {
+          "title": "New scenario",
+          "subtitle": "say what the round of work is - Claude writes it down",
+          "reading": "Claude is reading the project",
+          "what": "What the work is",
+          "placeholder": "Describe the round of work and Claude writes it down: what to do, in what order, and what has to be true at the end.",
+          "hint": "It reads the project and your skills first; at a high effort this can take a few minutes.",
+          "keptIn": "Kept in",
+          "inRepository": "This repository",
+          "inRepositoryNote": "It travels with the repository: everyone working here has it.",
+          "everyProject": "Every project",
+          "everyProjectNote": "Yours alone: it follows you from project to project.",
+          "noRepository": "This project has no folder to keep a shared scenario in.",
+          "byHand": "Build it myself",
+          "write": "Write it for me",
+          "writing": "Claude is writing it…",
+          "writingLabel": "Claude is writing the scenario",
+          "stageTitle": "Stage 1",
+          "failed": "Claude could not write it: {{error}}",
+          "errors": {
+            "noClaude": "Claude Code is not installed or could not be found.",
+            "untrusted": "Trust this folder in a chat first: Claude reads the project to write the scenario.",
+            "outdated": "This Claude Code is too old to write a scenario. Update it and try again.",
+            "timeout": "No answer in ten minutes. Try a shorter description, or build it yourself.",
+            "empty": "Say what the work is first.",
+            "unreadable": "Claude answered, but not with a scenario. Try again, or build it yourself."
+          }
+        },
+        "start": {
+          "title": "Run",
+          "submit": "Run",
+          "beside_one": "It starts beside the run already going. Both work on the same working copy.",
+          "beside_other": "It starts beside the {{count}} runs already going. All of them work on the same working copy."
+        },
+        "queue": {
+          "title": "Add to the queue",
+          "submit": "Add to the queue",
+          "startIt": "Start it",
+          "afterSuccess": "After the one before it finished well",
+          "afterSuccessNote": "If that one fails or is stopped, the queue stops here and waits for you.",
+          "afterAny": "After the one before it, however it ended",
+          "afterAnyNote": "Starts even if the one before failed. For work that does not depend on it.",
+          "ahead_one": "One turn is ahead of it.",
+          "ahead_other": "{{count}} turns are ahead of it.",
+          "behind": "It will start after {{name}} ends.",
+          "first": "Nothing is running - it starts right away.",
+          "held": "The queue has stopped: nothing in it starts until you let it go on."
+        },
+        "when": {
+          "title": "Schedule a run",
+          "adding": "{{name}} · adding one",
+          "changing": "{{name}} · changing it",
+          "at": "At",
+          "hour": "Hour",
+          "minute": "Minute",
+          "due": "next {{when}}, in {{time}}",
+          "repeat": "Repeat",
+          "repeats": {
+            "once": "Once",
+            "daily": "Every day",
+            "weekdays": "Weekdays",
+            "weekly": "Weekly"
+          },
+          "onDay": "On",
+          "asksFor": "It asks for",
+          "answeredNow": "Answered now, because at that hour there is nobody at the keyboard to answer.",
+          "needsIde": "It starts only while this IDE is open. An hour that passes with it closed is not run late - the row says it was missed.",
+          "submit": "Set the time"
+        },
+        "help": {
+          "title": "Scenarios, briefly",
+          "items": {
+            "what": {
+              "lead": "A scenario",
+              "text": "is a round of work you repeat, written down once: stages of cards, each card said to a Claude session of its own, one after another."
+            },
+            "head": {
+              "lead": "The main thread",
+              "text": "walks the cards for you: it tells each card what the ones before found out, judges whether it is done, and answers the questions a card stops on."
+            },
+            "slots": {
+              "lead": "Slots",
+              "text": "are blanks in a card's prompt, written as {{slot}}: the main thread fills them in before the card starts, from what the run has found out so far."
+            },
+            "inputs": {
+              "lead": "Inputs",
+              "text": "are what the scenario asks you before it starts, written as {{input}}: a ticket, a branch - whatever changes from one run to the next."
+            },
+            "queue": {
+              "lead": "The queue",
+              "text": "runs scenarios one at a time over this working copy, in the order you put them in. A run that fails stops it until you say what next."
+            },
+            "schedule": {
+              "lead": "The schedule",
+              "text": "starts a scenario at an hour you set, with its questions answered in advance - only while this IDE is open, and a missed hour is never run late."
+            },
+            "kept": {
+              "lead": "Kept in the repository,",
+              "text": "a scenario travels with it and everyone working there has it; kept in every project, it is yours alone."
+            }
+          }
+        },
+        "confirm": {
+          "deleteScenario": {
+            "title": "Delete this scenario?",
+            "note": "Its file goes from the shelf. Runs it already made stay in the list.",
+            "submit": "Delete"
+          },
+          "deleteRun": {
+            "title": "Delete this run?",
+            "note": "Its record goes from this machine.",
+            "submit": "Delete"
+          },
+          "deleteHour": {
+            "title": "Delete this scheduled run?",
+            "note": "The scenario stays; only this hour goes.",
+            "submit": "Delete"
+          },
+          "stopRun": {
+            "title": "Stop this run?",
+            "note": "Whatever a card is doing right now is cut short, and the stages after it never happen.",
+            "submit": "Stop"
+          },
+          "clearQueue": {
+            "title": "Empty the queue?",
+            "subject_one": "1 turn waiting",
+            "subject_other": "{{count}} turns waiting",
+            "note": "Nothing lined up in it will start. A run going now is not stopped.",
+            "submit": "Empty the queue"
+          }
+        }
+      },
+      "editor": {
+        "back": "Back to the scenarios",
+        "save": "Save",
+        "discard": "Discard",
+        "untitled": "New scenario",
+        "unsaved": "Not saved yet",
+        "inRepository": "This repository",
+        "everyProject": "Every project",
+        "stages_one": "{{count}} stage",
+        "stages_other": "{{count}} stages",
+        "cards_one": "{{count}} card",
+        "cards_other": "{{count}} cards",
+        "issues_one": "{{count}} issue",
+        "issues_other": "{{count}} issues",
+        "issuesHint": "Listed under the outline. Red ones keep it from running.",
+        "untitledStage": "An untitled stage",
+        "untitledCard": "An untitled card",
+        "badName": "Letters, digits, - and _ only",
+        "pickerHint": "{{caption}}: {{value}}",
+        "outline": {
+          "label": "Outline of the scenario",
+          "scenario": "The scenario",
+          "nameAndShelf": "Name and shelf",
+          "head": "Main thread",
+          "inputs": "Asks for",
+          "stages": "Stages",
+          "addStage": "Add a stage",
+          "perItem": "per item",
+          "rounds": "×{{count}}",
+          "roundsUntil": "×{{count}}, until done",
+          "problems": "Cannot run until fixed",
+          "warnings": "Worth tidying"
+        },
+        "name": {
+          "label": "Name",
+          "keptIn": "Kept in",
+          "noRepository": "This project has no folder to keep it in",
+          "keptNote": "Choosing the other shelf moves the file there when you save."
+        },
+        "head": {
+          "title": "Main thread",
+          "note": "it reads this and judges every card by it",
+          "briefingHint": "What this round of work is for, in your own words. The main thread reads this and judges every card by it.",
+          "asNewTab": "As a new tab would",
+          "asNewTabHint": "Whatever a new chat tab starts with",
+          "onQuestion": "On a question",
+          "questionHead": "It answers",
+          "questionHeadHint": "The main thread answers a card's question itself",
+          "questionStop": "Stop and wait for me",
+          "questionStopHint": "The run stands still until you answer",
+          "onGiveUp": "When a card cannot finish",
+          "giveUpStop": "Stop the run",
+          "giveUpStopHint": "A card its session could not finish ends the run",
+          "giveUpHead": "The main thread finishes it",
+          "giveUpHeadHint": "The main thread takes the card over and does it itself",
+          "retries": "Send back",
+          "never": "Never",
+          "once": "Once",
+          "twice": "Twice",
+          "times": "{{count}} times"
+        },
+        "inputs": {
+          "title": "Asked before it starts",
+          "hint": "A prompt writes {{example}} where the answer goes.",
+          "add": "Add a question",
+          "none": "Nothing is asked before this scenario starts.",
+          "name": "Name in prompts",
+          "namePlaceholder": "name",
+          "label": "On the form",
+          "labelPlaceholder": "What to call it on the form",
+          "placeholder": "Hint in the empty field",
+          "placeholderPlaceholder": "An example of an answer",
+          "required": "Must be filled",
+          "requiredHint": "The run does not start with this left empty",
+          "remove": "Remove this question"
+        },
+        "stage": {
+          "head": "Stage {{number}} · {{title}}",
+          "newTitle": "Stage {{number}}",
+          "title": "Stage title",
+          "goesRound": "goes round ×{{count}}",
+          "goesRoundUntil": "goes round ×{{count}}, until done",
+          "perItem": "once per item of a list",
+          "moveUp": "Move the stage up",
+          "moveDown": "Move the stage down",
+          "remove": "Remove this stage",
+          "lastStage": "A scenario keeps at least one stage",
+          "runs": "Runs",
+          "runsMenu": "How many times the stage runs",
+          "times_one": "{{count}} time",
+          "times_other": "{{count}} times",
+          "untilDone": "Or fewer, if the main thread says it is done",
+          "untilDoneHint": "The number stays a ceiling, so a run cannot go round all night",
+          "list": "The list",
+          "itemName": "Item name",
+          "listLabel": "What the list is",
+          "listHint": "What the list is and what one item of it looks like. The main thread gives the whole list as the stage begins, and the stage runs once for each item.",
+          "itemNote": "Each pass gets its own item wherever a prompt says {{slot}} - it needs no slot.",
+          "addCard": "Add a card to this stage"
+        },
+        "card": {
+          "title": "Card title",
+          "titleHint": "What this card is called",
+          "sameAsHead": "Same as the main thread",
+          "sameAsHeadHint": "Runs on what the main thread runs on",
+          "moveUp": "Move the card up",
+          "moveDown": "Move the card down",
+          "duplicate": "Duplicate the card",
+          "remove": "Remove this card",
+          "prompt": "What its session is told",
+          "promptHint": "What this card's own session is told. {{input}} is answered before the run; {{slot}} is filled by the main thread from what the cards above found out.",
+          "promptNote": "Names are lit up. This is the only field in the console font.",
+          "dod": "Done when",
+          "dodHint": "How the main thread is to tell this card is finished. Empty means the turn ending is enough.",
+          "after": "Hand on",
+          "afterHint": "What the main thread should do once this card is done - check something, note something down.",
+          "slots": "Slots it fills",
+          "noSlots": "None. Write {{slot}} in the prompt and describe it here.",
+          "slotName": "Slot name",
+          "slotPlaceholder": "name",
+          "slotDescription": "What the main thread is to put here",
+          "addSlot": "Add a slot",
+          "removeSlot": "Remove this slot",
+          "runsOn": "It runs on"
+        },
+        "problems": {
+          "noStages": "There are no stages in it.",
+          "emptyStage": "{{stage}}: there are no cards in it.",
+          "noPrompt": "{{card}}: nothing is written for its session to do.",
+          "unknownInput": "{{card}}: {{input}} is not something this scenario asks for.",
+          "undeclaredSlot": "{{card}}: {{slot}} is in the prompt but nobody is asked to fill it.",
+          "unusedSlot": "{{card}}: the slot {{name}} is described but never used in the prompt.",
+          "duplicateInput": "Two questions are both called {{name}}.",
+          "duplicateSlot": "{{card}}: two slots are both called {{name}}.",
+          "badInputName": "\"{{name}}\" is not a name - use letters, digits, - and _.",
+          "badSlotName": "{{card}}: \"{{name}}\" is not a name - use letters, digits, - and _.",
+          "badItemName": "{{stage}}: \"{{name}}\" is not a name for the item - use letters, digits, - and _.",
+          "noItemList": "{{stage}}: nothing says what the list is.",
+          "itemSlotClash": "{{card}}: the slot {{name}} has the name of the stage's item, which the panel fills itself.",
+          "unusedItem": "{{stage}}: no prompt writes {{slot}}, so every pass is told the same.",
+          "unnamedInput": "A question has no name yet.",
+          "unnamedSlot": "{{card}}: a slot has no name yet.",
+          "unnamedItem": "{{stage}}: the item of the list has no name."
+        }
+      },
+      "run": {
+        "loading": "Reading the run…",
+        "missing": "This run is gone",
+        "missingHint": "Its record is no longer on this machine.",
+        "startedAt": "started {{when}}",
+        "mainThread": "Main thread",
+        "mainThreadHint": "Opens the main thread’s conversation as a chat tab. It remembers the whole run.",
+        "pause": "Pause",
+        "resume": "Resume",
+        "stop": "Stop",
+        "stopTitle": "Stop the run?",
+        "stopNote": "Whatever a card is doing right now is cut short, and the stages after it never happen.",
+        "cancel": "Cancel",
+        "carryOn": "Continue the run",
+        "carryOnHint": "Picks up where it stood: the same main thread with everything it remembers, and the card that was cut short is told to carry on.",
+        "chat": "Continue in a chat",
+        "chatHint": "Opens the main thread’s conversation in a tab of its own. It remembers the whole run, so you can go on from there.",
+        "active": "active",
+        "took": "took",
+        "tokens": "tokens",
+        "cost": "cost",
+        "limit": {
+          "label": "Limit",
+          "named": "The {{window}} limit",
+          "plain": "The usage limit",
+          "defaultAccount": "Claude Code sign-in",
+          "resting": "{{limit}} of {{account}} ran out - the run goes on by itself at {{clock}}",
+          "unfitResting": "{{account}} could not take the run, and no other account has room - the run goes on by itself at {{clock}}"
+        },
+        "moves": {
+          "choice": "Moved the run to {{to}} - the account you chose.",
+          "limitMoved": "{{limit}} of {{from}} ran out. Moved the run to {{to}}.",
+          "limitWait": "{{limit}} of {{from}} ran out, and no other account has room. The run waits.",
+          "unfitMoved": "{{from}} could not take the run. Moved the run to {{to}}.",
+          "unfitWait": "{{from}} could not take the run, and no other account has room. The run waits.",
+          "goesOnAt": "It goes on by itself at {{clock}}."
+        },
+        "question": {
+          "title": "It is asking",
+          "nothingSpent": "nothing is being spent while this stands",
+          "placeholder": "What to tell it…",
+          "send": "Send",
+          "allow": "Allow",
+          "refuse": "Refuse"
+        },
+        "stage": {
+          "titled": "Stage {{index}} · {{title}}",
+          "untitled": "Stage {{index}}",
+          "done": "done · {{took}}",
+          "here": "here now",
+          "notReached": "not reached",
+          "rounds": "×{{count}}",
+          "roundsUntil": "×{{count}}, until done",
+          "items_one": "{{count}} item",
+          "items_other": "{{count}} items",
+          "listAhead": "list not given yet",
+          "listEmpty": "empty list"
+        },
+        "step": {
+          "passOf": "pass {{pass}} of {{passes}}",
+          "passOfUpTo": "pass {{pass}} of up to {{passes}}",
+          "itemOf": "item {{index}} of {{count}}",
+          "secondGo": "second go",
+          "listPending": "waiting for the list",
+          "listEmpty": "nothing on the list",
+          "notYet": "not yet",
+          "log": "Log",
+          "openLog": "Open the log of {{title}}",
+          "meetsDone": "Meets its definition of done.",
+          "later": "comes back after the rest",
+          "sentBack": "Sent back: {{reason}}",
+          "takenOver": "The main thread took it over: {{reason}}",
+          "finishing": "the main thread is finishing it"
+        },
+        "notes": {
+          "head": "Main thread",
+          "you": "You",
+          "panel": "Panel",
+          "waiting": "waiting for the main thread to be free",
+          "passedOn": "Passed on to the card",
+          "answering": "The main thread is writing a reply…"
+        },
+        "end": {
+          "done": "Every card is done.",
+          "stopped": "You stopped it at {{card}}. Nothing after that card was started.",
+          "stoppedEarly": "You stopped it before the first card began.",
+          "failed": "It stopped on a failure at {{card}}.",
+          "failedEarly": "It stopped on a failure before the first card began."
+        },
+        "tell": {
+          "placeholder": "Write to the main thread…",
+          "send": "Send",
+          "over": "The run is over - continue it in a chat"
+        }
+      },
+      "log": {
+        "step": "Step",
+        "back": "Back to the run",
+        "loading": "Reading…",
+        "missing": "There is no record of this step on this machine"
+      }
+    },
+    "crash": {
+      "title": "The panel hit an error",
+      "text": "Reloading is safe: your conversations live in the Claude Code processes behind the panel and survive it.",
+      "button": "Reload the panel"
+    },
+    "holiday": {
+      "devLabel": "Holiday decorations",
+      "devSub": "Development only: look at the garland and the snow on any day",
+      "values": {
+        "auto": "Auto",
+        "on": "On",
+        "off": "Off"
+      }
+    }
   },
   "statusBar": {
     "version": "v{{version}}",
@@ -115,7 +2966,17 @@
     "pushCommits_other": "Push {{count}} commits from {{branch}} to {{upstream}}.",
     "pushPublish": "Publish {{branch}} to {{remote}}. It will track the new remote branch.",
     "pushNoRemote": "This repository has no remote to push to.",
-    "pushNotOnBranch": "Push works only on a branch, not on a detached commit."
+    "pushNotOnBranch": "Push works only on a branch, not on a detached commit.",
+    "pullRequest": {
+      "number": "#{{number}}",
+      "label": "Pull request #{{number}}, {{state}}. Opens in the browser",
+      "states": {
+        "open": "open",
+        "draft": "draft",
+        "merged": "merged",
+        "closed": "closed"
+      }
+    }
   },
   "clone": {
     "title": "Clone Repository",

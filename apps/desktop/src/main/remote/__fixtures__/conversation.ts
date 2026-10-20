@@ -1,0 +1,31 @@
+import type { Conversation } from '@shared/claude'
+
+/** Разговор для тестов моста: простаивает, без вопросов; change - что отличается. */
+export const conversation = (change: Partial<Conversation> = {}): Conversation => ({
+  id: 'c1',
+  projectPath: '/p',
+  sessionId: 's1',
+  title: 'Chat',
+  titleSource: 'heuristic',
+  groupId: 'c1',
+  depth: 0,
+  status: 'idle',
+  outcome: 'none',
+  backgroundWork: false,
+  model: null,
+  effort: null,
+  permissionMode: 'default',
+  activeModel: null,
+  usage: { contextTokens: 0, contextWindow: 0, costUsd: 0 },
+  pending: null,
+  pendingCount: 0,
+  queue: [],
+  turnStartedAt: null,
+  stopRequestedAt: null,
+  workStartedAt: null,
+  workPausedMs: 0,
+  error: null,
+  fork: null,
+  updatedAt: 0,
+  ...change,
+})

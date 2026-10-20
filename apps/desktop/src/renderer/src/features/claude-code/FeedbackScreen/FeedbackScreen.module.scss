@@ -1,0 +1,100 @@
+@use '@amazing-ide/ui/mixins' as *;
+
+// Текст отзыва - настоящее многострочное поле: чипы, как в поле разговора, здесь не нужны,
+// а переносы и выделение нативное поле даёт само. Растёт с текстом, а не прокручивается в
+// окошке: форму перечитывают перед отправкой, и половина написанного не должна прятаться.
+.message {
+  @include field-frame;
+
+  field-sizing: content;
+  min-height: calc(var(--size-control-lg) * 3);
+  max-height: var(--size-code-max);
+  padding: var(--space-2);
+  border-radius: var(--radius-sm);
+  outline: none;
+  color: var(--color-fg);
+  font: inherit;
+  font-size: var(--font-size-md);
+  line-height: var(--line-height-normal);
+  resize: none;
+  user-select: text;
+
+  &::placeholder {
+    color: var(--color-fg-disabled);
+  }
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1-5);
+}
+
+.note {
+  margin: 0;
+  padding: 0 var(--space-1);
+  color: var(--color-fg-subtle);
+  font-size: var(--font-size-xs);
+  line-height: var(--line-height-snug);
+}
+
+// «See exactly what gets attached» - под строкой переключателя, вровень с её подписью.
+.seeWhat {
+  display: flex;
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-3);
+}
+
+.problem {
+  color: var(--color-fg-subtle);
+  font-size: var(--font-size-xs);
+}
+
+.files {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0-5);
+  margin: 0 0 var(--space-2);
+  padding: 0;
+  list-style: none;
+}
+
+.file {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.fileName {
+  @include truncate;
+
+  display: block;
+  color: var(--color-fg);
+  font-size: var(--font-size-sm);
+}
+
+.fileSize {
+  margin-left: auto;
+  color: var(--color-fg-subtle);
+  font-family: var(--font-code);
+  font-size: var(--font-size-xs);
+}
+
+// Счёт против потолков: моноширинный - цифры не прыгают; сверх потолка - красный.
+.total {
+  display: block;
+  margin-top: var(--space-1);
+  color: var(--color-fg-subtle);
+  font-family: var(--font-code);
+  font-size: var(--font-size-xs);
+}
+
+.over {
+  color: var(--color-danger);
+}

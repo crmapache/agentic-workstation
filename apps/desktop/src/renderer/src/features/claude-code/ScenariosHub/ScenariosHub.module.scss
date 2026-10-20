@@ -1,0 +1,161 @@
+@use '@amazing-ide/ui/mixins' as *;
+@include breathing-keyframes;
+
+// Хаб на месте разговора: шапка, ряд полос, плашка отказа и прокручиваемое тело. Контейнер -
+// по ширине вкладки, а не окна: панель бывает в треть экрана.
+.scenariosHub {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  container-type: inline-size;
+}
+
+// Редактор занимает хаб целиком: полосы и шапка у него свои.
+.editor {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.head {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  border-bottom: var(--border-width) solid var(--color-border);
+}
+
+.titles {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-0-5);
+  min-width: 0;
+}
+
+// Имя экрана - заголовок, а не подпись капсом: это название вкладки.
+.title {
+  @include truncate;
+
+  color: var(--color-fg-strong);
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--line-height-tight);
+}
+
+.hint {
+  @include truncate;
+
+  color: var(--color-fg-subtle);
+  font-size: var(--font-size-xs);
+}
+
+.bands {
+  display: flex;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  padding: var(--space-2) var(--space-4);
+  border-bottom: var(--border-width) solid var(--color-border);
+}
+
+// Факт полосы справа - показание, поэтому моноширинным и тихо.
+.bandNote {
+  @include truncate;
+
+  flex: 1;
+  min-width: 0;
+  color: var(--color-fg-subtle);
+  font-family: var(--font-code);
+  font-size: var(--font-size-xs);
+  text-align: right;
+}
+
+.outcome {
+  @include tinted-plaque(var(--color-danger));
+
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: var(--space-2);
+  margin: var(--space-3) var(--space-4) 0;
+  padding: var(--space-1) var(--space-1) var(--space-1) var(--space-3);
+  border-radius: var(--radius-md);
+  font-size: var(--font-size-sm);
+}
+
+.outcomeText {
+  flex: 1;
+  min-width: 0;
+  line-height: var(--line-height-snug);
+}
+
+// Полоса прокрутки зарезервирована: появившись, она не сдвигает строки под рукой.
+.body {
+  flex: 1;
+  min-height: 0;
+  padding: var(--space-3) var(--space-4) var(--space-6);
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+}
+
+.loading {
+  color: var(--color-fg-subtle);
+  font-size: var(--font-size-sm);
+}
+
+// Прогон ждёт человека - оранжевым: это «обрати внимание», а не ошибка.
+.asks {
+  @include tinted-plaque(var(--color-accent));
+
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-bottom: var(--space-4);
+  padding: var(--space-1-5) var(--space-1-5) var(--space-1-5) var(--space-3);
+  border-radius: var(--radius-md);
+}
+
+.asksDot {
+  @include breathing;
+
+  flex-shrink: 0;
+  width: var(--size-status-dot);
+  height: var(--size-status-dot);
+  border-radius: var(--radius-full);
+  background-color: var(--color-accent);
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+.asksText {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  gap: var(--space-0-5) var(--space-2);
+  min-width: 0;
+  color: var(--color-fg);
+  font-size: var(--font-size-sm);
+}
+
+.asksName {
+  @include truncate;
+
+  color: var(--color-fg-strong);
+  font-weight: var(--font-weight-medium);
+}
+
+// Узко: факт полосы уходит под вкладки и встаёт слева.
+@container (width < 420px) {
+  .bandNote {
+    flex-basis: 100%;
+    text-align: left;
+  }
+}
