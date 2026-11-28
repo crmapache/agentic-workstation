@@ -10,12 +10,13 @@ import { PathText } from '../../../../shell/PathText/PathText'
 
 /**
  * Карточка этапа строкой; по нажатию - её промпт как есть (метки папок приглушены), чем она
- * считается сделанной, что голова делает после неё и на чём она работает.
+ * считается сделанной, что голова делает после неё и на чём она работает (режим - словами
+ * провайдера сценария).
  */
-export const CardItem = ({ card }: { card: ScenarioCardWire }) => {
+export const CardItem = ({ card, provider }: { card: ScenarioCardWire; provider: string }) => {
   const { t } = useTranslation()
   const [isOpen, setIsOpen] = useState(false)
-  const facts = runFacts(t, card)
+  const facts = runFacts(t, card, provider)
 
   return (
     <div className={styles.card}>

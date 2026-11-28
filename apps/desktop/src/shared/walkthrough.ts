@@ -60,11 +60,11 @@ export type MarkPoint = { x: number; y: number }
 export type MarkBox = { x: number; y: number; width: number; height: number }
 
 /**
- * Инструменты человека в показе (ADR 0135): обвести от руки, подчеркнуть, показать стрелкой. Он
- * берёт их на панели сбоку экрана, рисует поверх и говорит, о чём это, - модель видит пометки
- * инструментом user_marks.
+ * Инструмент человека в показе (ADR 0135, 0138): один маркер от руки - обвести, подчеркнуть или
+ * закрасить он решает сам, отдельных кругов и стрелок нет. Берёт его на панели сбоку экрана,
+ * рисует поверх и говорит, о чём это, - модель видит пометки инструментом user_marks.
  */
-export const WALKTHROUGH_PENS = ['outline', 'underline', 'arrow'] as const
+export const WALKTHROUGH_PENS = ['marker'] as const
 
 export type WalkthroughPen = (typeof WALKTHROUGH_PENS)[number]
 

@@ -25,6 +25,13 @@ describe('сценарий на чтение', () => {
     expect(runFacts(t, { model: '', effort: 'high', permissionMode: 'plan' })).toContain(' · ')
   })
 
+  it('режим - словами провайдера сценария, у старой IDE без провайдера - общими', () => {
+    const setup = { model: '', effort: '', permissionMode: 'bypassPermissions' }
+
+    expect(runFacts(t, setup, 'kimi')).toMatch(/^providerModes\.kimi\.bypassPermissions\.label/)
+    expect(runFacts(t, setup)).toMatch(/^modes\.bypassPermissions\.label/)
+  })
+
   it('повтор этапа: по пункту, до готовности, N раз, обычный - пусто', () => {
     expect(stageRepeat(t, stage({}))).toBe('')
     expect(stageRepeat(t, stage({ repeat: 3 }))).toBe('scenario.stage.repeat{"count":3}')

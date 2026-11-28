@@ -6,7 +6,7 @@ import type { EffortLevel, PermissionMode } from '@shared/conversation'
 import type { AcpAgent } from '../acp/acp-agent'
 import { panelBriefing } from '../acp/acp-briefing'
 import { acpCli } from '../acp/acp-locator'
-import type { AcpToolLens } from '../acp/feed/acp-feed-builder'
+import type { AcpToolLens } from '../acp/feed/acp-feed-options'
 import { ANTIGRAVITY_PLACES } from '../statistics/antigravity/antigravity-journal'
 import { antigravityLens } from './antigravity-tools'
 

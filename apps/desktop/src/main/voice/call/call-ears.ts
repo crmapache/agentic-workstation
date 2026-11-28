@@ -5,6 +5,7 @@ import type { ListenTrouble } from '../deepgram/flux-listen'
 import { FluxListen } from '../deepgram/flux-listen'
 import type { FluxTurn } from '../deepgram/flux-turn'
 import { judgeBargeIn, BARGE_IN_WINDOW_MS } from './barge-in'
+import { isForeignSpeech } from './call-language'
 import type { Timer, Utterance } from './utterances'
 import { UtteranceDesk } from './utterances'
 import { hasStopWord } from './voice-words'
@@ -28,6 +29,10 @@ export type CallEarsOptions = {
   isAgentBusy: () => boolean
   onHeard: (text: string) => void
   onUtterance: (utterance: Utterance) => void
+  /** Реплика не на языке звонка или неразборчивая (ADR 0138). */
+  onAside: (text: string) => void
+  /** Язык звонка, который уже есть (возобновление после паузы). */
+  language: VoiceLanguage | null
   onBargeIn: (action: BargeIn) => void
   /** В ходе прозвучало слово остановки: агент замолкает и останавливается, не дожидаясь паузы. */
   onStopWord: () => void
@@ -59,7 +64,9 @@ export class CallEars {
       timer,
       now: options.now,
       onHeard: options.onHeard,
+      language: options.language,
       onUtterance: options.onUtterance,
+      onAside: options.onAside,
       isAgentBusy: options.isAgentBusy,
     })
     this.listen = new FluxListen({
@@ -111,7 +118,12 @@ export class CallEars {
       return
     }
 
-    const verdict = judgeBargeIn(this.bargeIn, turn, this.options.recentlySaid())
+    // Чужая речь (приложение озвучивает ходы, человек говорит не с ИИ) ответ не обрывает (ADR 0138).
+    const call = this.desk.lastLanguage
+    const verdict =
+      call && isForeignSpeech(turn.transcript, turn.languages, call)
+        ? 'wait'
+        : judgeBargeIn(this.bargeIn, turn, this.options.recentlySaid())
 
     if (verdict === 'stop') {
       this.endWindow()

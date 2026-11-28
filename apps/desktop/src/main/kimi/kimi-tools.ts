@@ -1,6 +1,6 @@
 import type { ToolAction } from '@shared/conversation-feed'
 
-import type { AcpToolLens } from '../acp/feed/acp-feed-builder'
+import type { AcpToolLens } from '../acp/feed/acp-feed-options'
 
 const text = (input: Record<string, unknown>, ...keys: string[]): string => {
   for (const key of keys) {

@@ -44,39 +44,16 @@
     height var(--duration-walkthrough-move) var(--easing-out);
 }
 
-// Пометка человека: тёмная подложка шире линии, поверх - оранжевая линия.
-.casing,
-.ink {
+// Пометка человека - маркер (ADR 0138): полупрозрачная широкая линия, как у текстового маркера.
+// Окно меток не смешивается с чужими окнами (умножение здесь нечем сделать), поэтому прозрачность:
+// на светлом текст под линией читается, на тёмном она всё равно видна.
+.shown,
+.live {
   fill: none;
+  stroke: var(--color-walkthrough-ink);
   stroke-linecap: round;
   stroke-linejoin: round;
-}
-
-.casing {
-  stroke: var(--color-walkthrough-casing);
   stroke-opacity: var(--opacity-muted);
-}
-
-.ink {
-  stroke: var(--color-walkthrough-ink);
-}
-
-.arrowCasing {
-  fill: none;
-  stroke: var(--color-walkthrough-casing);
-  stroke-linejoin: round;
-  stroke-opacity: var(--opacity-muted);
-}
-
-.arrow {
-  fill: var(--color-walkthrough-ink);
-}
-
-// Наконечник обводится тем же цветом со скруглением - острые углы дротика смягчаются (Shotter).
-.head {
-  fill: none;
-  stroke: var(--color-walkthrough-ink);
-  stroke-linejoin: round;
 }
 
 // Нарисованная пометка проступает; та, что человек ведёт сейчас, - сразу, без перехода.

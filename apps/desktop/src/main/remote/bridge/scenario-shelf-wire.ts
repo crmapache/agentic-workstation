@@ -29,6 +29,7 @@ export const scenarioWire = (scenario: Scenario): ScenarioWire => ({
   updatedAt: scenario.updatedAt,
   head: {
     briefing: scenario.head.briefing,
+    provider: scenario.head.provider,
     model: scenario.head.model,
     effort: scenario.head.effort,
     permissionMode: scenario.head.permissionMode,

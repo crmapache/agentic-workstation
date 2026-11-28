@@ -6,7 +6,7 @@ import type {
 } from '@shared/conversation'
 import type { FeedItem, ToolAction } from '@shared/conversation-feed'
 
-import type { AcpToolView } from '../feed/acp-feed-builder'
+import type { AcpToolView } from '../feed/acp-feed-options'
 import type {
   AcpFormProperty,
   AcpPermissionOption,

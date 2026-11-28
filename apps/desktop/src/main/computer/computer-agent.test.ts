@@ -201,7 +201,7 @@ describe('computer agent looks before it acts', () => {
 
     expect(presses).toEqual([])
     expect(looked).toMatchObject({ isRefusal: true, picture: { data: 'shot-2' } })
-    expect(looked.text).toMatch(/used the mouse or keyboard/)
+    expect(looked.text).toMatch(/clicked, typed or scrolled/)
   })
 
   it('a window opened over the point', async () => {

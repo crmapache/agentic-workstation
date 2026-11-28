@@ -160,12 +160,13 @@ export const shownMode = (value: string, fallback: RunsOnFallback): string => {
 }
 
 /**
- * MODE: четыре режима сценария, у карточки первым - «как голова». Режим из файла, которого
- * меню не предлагает (auto), остаётся своим пунктом: открыть форму не должно молча менять,
- * с каким доверием идут карточки.
+ * MODE: режимы сценария, у карточки первым - «как голова». Слова - провайдера сценария, как в
+ * меню MODE его панели (words - его переводы, lib/provider-i18n.ts): «без вопросов» у Kimi - Auto,
+ * у Codex - Full access. Режим из файла, которого меню не предлагает (auto), остаётся своим
+ * пунктом: открыть форму не должно молча менять, с каким доверием идут карточки.
  */
 export const modeOptions = (
-  t: TFunction,
+  words: TFunction,
   fallback: PickerOption | null,
   value: string,
   allowed: readonly PermissionMode[] = SCENARIO_MODES,
@@ -173,8 +174,8 @@ export const modeOptions = (
   const modes = isMode(value) && !allowed.includes(value) ? [...allowed, value] : allowed
   const options = modes.map((mode) => ({
     id: mode,
-    label: t(`scenarios.editor.runsOn.modes.${mode}`),
-    description: t(`scenarios.editor.runsOn.modeHints.${mode}`),
+    label: words(`agentPanel.modes.labels.${mode}`),
+    description: words(`agentPanel.modes.hints.${mode}`),
     icon: MODE_ICONS[mode],
   }))
 

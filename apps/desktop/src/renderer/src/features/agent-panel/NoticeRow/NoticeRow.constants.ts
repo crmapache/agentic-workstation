@@ -72,3 +72,6 @@ export const VOICE_END_KEYS: Readonly<
   deepgram: 'agentPanel.notice.voice.endedWhy.deepgram',
   shutdown: 'agentPanel.notice.voice.endedWhy.shutdown',
 }
+
+/** Чем кончилась фоновая задача агента (отметка background-report): своё слово у каждого исхода. */
+export const BACKGROUND_OUTCOMES = ['completed', 'failed', 'lost', 'timed_out', 'killed'] as const

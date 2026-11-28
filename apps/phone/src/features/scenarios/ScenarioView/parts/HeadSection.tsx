@@ -10,7 +10,7 @@ import { Markdown } from '../../../../shell/Markdown/Markdown'
 /** Голова сценария: её задание, на чём она работает и что делает с вопросами карточек. */
 export const HeadSection = ({ head }: { head: ScenarioWire['head'] }) => {
   const { t } = useTranslation()
-  const facts = runFacts(t, head)
+  const facts = runFacts(t, head, head.provider)
 
   return (
     <Section size="sm" title={t('scenario.head.title')}>

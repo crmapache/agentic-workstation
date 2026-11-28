@@ -1,20 +1,17 @@
 import type { PermissionMode } from '@shared/conversation'
-import { effortLevelOf } from '@shared/conversation'
 
-import { schemaNote } from '../run-stream/ask-once'
 import type { EnginePrompt } from '../run-stream/claude-stream'
 import { enginePromptOf } from '../run-stream/claude-stream'
 import { RunJournal } from '../run-stream/run-journal'
 import { runModeOf } from '../run-stream/run-modes'
-import { AcpProcess, isAuthError, unsupported } from '../../acp/client/acp-process'
-import { ACP_PROMPT_TIMEOUT_MS, ACP_CLIENT_CAPABILITIES } from '../../acp/client/acp.constants'
+import type { AcpProcess } from '../../acp/client/acp-process'
+import { isAuthError, unsupported } from '../../acp/client/acp-process'
+import { ACP_PROMPT_TIMEOUT_MS } from '../../acp/client/acp.constants'
 import type { AcpConnectors } from '../../acp/conversation/acp-conversation'
-import type { AcpChoice, AcpSettingsTarget } from '../../acp/conversation/acp-options'
-import { optionOf, applyChoice } from '../../acp/conversation/acp-options'
+import { applyChoice } from '../../acp/conversation/acp-options'
 import { hiddenFailure } from '../../acp/feed/acp-failures'
 import type {
   AcpToolCall,
-  AcpContentBlock,
   AcpPromptResult,
   AcpSessionSetup,
   AcpSessionUpdate,
@@ -24,13 +21,17 @@ import type {
   SessionWires,
   SessionProcess,
 } from '../../scenarios/engine/scenario-session'
+import { runBlocksOf } from './acp-run-blocks'
 import { inputLine, AcpRunCalls } from './acp-run-calls'
 import type { AcpRunHost } from './acp-run-host'
 import { failureOf } from './acp-run-host'
+import type { AcpRunOwnPort, AcpRunOwnTurns } from './acp-run-own'
+import { followRunOwnTurns } from './acp-run-own'
 import { AcpRunQuestions } from './acp-run-questions'
 import type { AcpRunRules } from './acp-run-rules'
 import { servedMode } from './acp-run-rules'
-import { holdRunSession, openRunSession, releaseRunSession } from './acp-run-session'
+import { startRunAgent, holdRunSession, openRunSession, releaseRunSession } from './acp-run-session'
+import { runChoice, noteRunMode, runSettings } from './acp-run-settings'
 import { AcpTurnTranslator } from './acp-run-turns'
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -58,6 +59,8 @@ export class AcpRunProcess implements SessionProcess {
   /** Разговор у агента держит этот процесс: журнал шага читает журнал прогона. */
   private holding = false
   private pending: EnginePrompt[] = []
+  /** Свои ходы агента мимо ACP и его фоновые задачи (ADR 0137); null - агент так не умеет. */
+  private own: AcpRunOwnTurns | null = null
   private readonly calls: AcpRunCalls
   private readonly questions: AcpRunQuestions
   private readonly turns: AcpTurnTranslator
@@ -90,7 +93,7 @@ export class AcpRunProcess implements SessionProcess {
         if (!this.dead) wires.onControlRequest(request)
       },
       // Из одобренного плана агент выходит молча: режим поставится заново перед ходом.
-      planAnswered: () => this.noteMode(''),
+      planAnswered: () => noteRunMode(this.setup, ''),
     })
     this.turns = new AcpTurnTranslator(
       spec.sessionId,
@@ -130,7 +133,18 @@ export class AcpRunProcess implements SessionProcess {
     this.pending = []
     this.interrupted = true
     this.questions.withdrawAll(true)
-    process.notify('session/cancel', { sessionId: this.sessionId })
+
+    // Свой ход агента `session/cancel` не снимает (ADR 0137): ход кончается отменой, процесс -
+    // тихо гаснет, следующее сообщение поднимет новый с продолжением разговора.
+    if (this.own?.busy) {
+      this.finishTurn({ stopReason: 'cancelled' })
+      this.dead = true
+      this.own.dispose()
+      void process.stop()
+      this.release()
+    } else {
+      process.notify('session/cancel', { sessionId: this.sessionId })
+    }
 
     return Promise.resolve(null)
   }
@@ -142,6 +156,7 @@ export class AcpRunProcess implements SessionProcess {
   async stop(): Promise<void> {
     this.dead = true
     this.pending = []
+    this.own?.dispose()
     await this.process?.stop()
     this.release()
   }
@@ -164,27 +179,17 @@ export class AcpRunProcess implements SessionProcess {
       allowed: [...(connectors.launch?.allowed ?? []), ...(spec.allowedTools ?? [])],
     }
 
-    const launch = host.agent.launch(this.served)
-    const process = new AcpProcess(
-      {
-        binary: cli.binary,
-        args: launch.args,
-        cwd: place.cwd,
-        env: { ...cli.env, ...launch.env },
-        capabilities: ACP_CLIENT_CAPABILITIES,
-        version: host.version,
+    const process = startRunAgent(host, cli, this.served, place.cwd, {
+      onNotification: (method, params) => this.notified(method, params),
+      onRequest: (method, params) =>
+        this.dead ? unsupported(method) : this.questions.requested(method, params),
+      onExit: (code, stderrTail) => {
+        this.own?.dispose()
+        this.release()
+        if (!this.dead) this.wires.onExit(code, stderrTail)
+        this.dead = true
       },
-      {
-        onNotification: (method, params) => this.notified(method, params),
-        onRequest: (method, params) =>
-          this.dead ? unsupported(method) : this.questions.requested(method, params),
-        onExit: (code, stderrTail) => {
-          this.release()
-          if (!this.dead) this.wires.onExit(code, stderrTail)
-          this.dead = true
-        },
-      },
-    )
+    })
 
     this.process = process
     this.journal = await RunJournal.open(host.journalDir, spec.sessionId)
@@ -205,6 +210,9 @@ export class AcpRunProcess implements SessionProcess {
     this.sessionId = opened.sessionId
     this.holding = true
     holdRunSession(opened.sessionId)
+    // Свои ходы агента мимо ACP (ADR 0137): движок слышит их ходами, фоновые задачи - помощниками.
+    this.own = await followRunOwnTurns(host.agent, opened, this.ownPort(), () => !this.dead)
+    if (this.dead) this.own?.dispose()
     this.next()
   }
 
@@ -230,18 +238,31 @@ export class AcpRunProcess implements SessionProcess {
     this.turns.started()
 
     try {
-      await applyChoice(this.target(process), this.host.agent, this.choice())
+      await applyChoice(
+        runSettings(process, this.sessionId, this.setup),
+        this.host.agent,
+        runChoice(this.spec, this.host.agent, this.served),
+      )
 
       // Stop пришёл, пока ставились настройки: отменять у агента было ещё нечего.
       if (this.interrupted) {
         this.finishTurn({ stopReason: 'cancelled' })
       } else {
         const sentAt = Date.now()
+
+        this.own?.follower.prompting()
+
         const result = (await process.request(
           'session/prompt',
-          { sessionId: this.sessionId, prompt: this.blocksOf(briefing, prompt) },
+          {
+            sessionId: this.sessionId,
+            prompt: runBlocksOf(briefing, prompt, this.spec.outputSchema),
+          },
           ACP_PROMPT_TIMEOUT_MS,
         )) as AcpPromptResult
+
+        if (await this.own?.prompted(prompt.text)) return
+
         const failure = await hiddenFailure(
           this.host.agent,
           result.stopReason,
@@ -256,15 +277,43 @@ export class AcpRunProcess implements SessionProcess {
         }
       }
     } catch (error) {
+      await this.own?.follower.prompted()
+
       // Процесс ушёл посреди хода: движок слышит выход, итога не будет.
       if (this.dead) return
 
       this.settle()
       if (isAuthError(error)) this.host.signedOut()
       this.turns.failed(failureOf(this.host, error))
+    } finally {
+      // Свои ходы агента, начатые за ход прогона, - после его итога, а не внутрь.
+      this.own?.follower.release()
     }
 
     this.next()
+  }
+
+  /** Что своим ходам агента нужно от процесса: переводчик хода, журнал, итог и следующее. */
+  private ownPort(): AcpRunOwnPort {
+    return {
+      turns: this.turns,
+      updated: (update) => this.updated(update),
+      note: (who, text) => this.journal?.note(who, text),
+      emit: (message) => {
+        if (!this.dead) this.wires.onMessage(message)
+      },
+      finish: (result) => {
+        this.finishTurn(result)
+        this.next()
+      },
+      fail: (message) => {
+        if (this.dead) return
+
+        this.settle()
+        this.turns.failed(message)
+        this.next()
+      },
+    }
   }
 
   /** Ответ агента на ход: вопросы без ответа сняты, итог - движку. */
@@ -275,55 +324,23 @@ export class AcpRunProcess implements SessionProcess {
     this.turns.ended(result)
   }
 
-  /** Модель, усилие и режим прогона; модели, которой агент не знает, - модель агента. */
-  private choice(): AcpChoice {
-    return {
-      model: this.spec.model || null,
-      effort: effortLevelOf(this.spec.effort),
-      mode: this.host.agent.modeOf(this.served),
-    }
-  }
-
-  private target(process: AcpProcess): AcpSettingsTarget {
-    return {
-      request: (method, params) => process.request(method, params),
-      sessionId: this.sessionId,
-      setup: this.setup,
-      noteSetup: (setup) => void Object.assign(this.setup, setup),
-    }
-  }
-
-  /** Бриф - первым блоком, схема ответа - словами в каждом сообщении, картинки - блоками. */
-  private blocksOf(briefing: string, prompt: EnginePrompt): AcpContentBlock[] {
-    const { outputSchema } = this.spec
-    const text = [prompt.text, outputSchema ? schemaNote(outputSchema) : '']
-      .filter(Boolean)
-      .join('\n\n')
-
-    return [
-      ...[briefing, text]
-        .filter(Boolean)
-        .map((one): AcpContentBlock => ({ type: 'text', text: one })),
-      ...prompt.images.map((image): AcpContentBlock => ({
-        type: 'image',
-        data: image.data,
-        mimeType: image.mediaType,
-      })),
-    ]
-  }
-
   private notified(method: string, params: unknown): void {
     if (this.dead || method !== 'session/update' || !isRecord(params)) return
     if (!this.sessionId || params['sessionId'] !== this.sessionId) return
 
-    const update = params['update'] as AcpSessionUpdate
+    this.updated(params['update'] as AcpSessionUpdate)
+  }
+
+  /** Обновление хода - по ACP или из журнала агента (свой ход): вызов, настройки, режим, ответ. */
+  private updated(update: AcpSessionUpdate): void {
+    if (this.dead) return
 
     if (update.sessionUpdate === 'tool_call' || update.sessionUpdate === 'tool_call_update') {
       this.seen(update)
     } else if (update.sessionUpdate === 'config_option_update') {
       this.setup.configOptions = update.configOptions
     } else if (update.sessionUpdate === 'current_mode_update') {
-      this.noteMode(update.currentModeId)
+      noteRunMode(this.setup, update.currentModeId)
     }
 
     this.turns.update(update)
@@ -342,14 +359,6 @@ export class AcpRunProcess implements SessionProcess {
     this.calls.clear()
   }
 
-  /** Режим агента сейчас; пусто - неизвестен (вышел из плана молча), перед ходом - заново. */
-  private noteMode(modeId: string): void {
-    const option = optionOf(this.setup.configOptions, 'mode')
-
-    if (option) option.currentValue = modeId
-    if (this.setup.modes) this.setup.modes.currentModeId = modeId
-  }
-
   /** Ключ шлюза и разговор отпущены; зовут и выход процесса, и stop - разговор отпускается раз. */
   private release(): void {
     if (this.holding) releaseRunSession(this.sessionId)
@@ -365,6 +374,7 @@ export class AcpRunProcess implements SessionProcess {
     if (isAuthError(error)) this.host.signedOut()
     this.dead = true
     this.pending = []
+    this.own?.dispose()
     void this.process?.stop()
     this.release()
     this.wires.onExit(null, failureOf(this.host, error))

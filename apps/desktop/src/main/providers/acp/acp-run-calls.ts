@@ -1,4 +1,4 @@
-import type { AcpToolId, AcpToolLens, AcpToolView } from '../../acp/feed/acp-feed-builder'
+import type { AcpToolId, AcpToolLens, AcpToolView } from '../../acp/feed/acp-feed-options'
 import { inputOf, acpToolAction, mergeToolCall } from '../../acp/feed/acp-tools'
 import type { AcpToolCall, AcpToolKind } from '../../acp/protocol/acp-types'
 

@@ -7,8 +7,11 @@ import { sharedBriefing } from '../acp/acp-briefing'
 import { acpCli } from '../acp/acp-locator'
 import { withLocalTime } from '../agents/conversation/local-time-briefing'
 import { readKimiAccess } from './kimi-access'
+import { kimiFollow } from './kimi-follow'
+import { kimiHistoryTimes } from './kimi-history-times'
 import { kimiLineup } from './kimi-lineup'
 import { writeKimiProfile } from './kimi-profile'
+import { kimiPrompts } from './kimi-replay'
 import { kimiTitle } from './kimi-title'
 import { kimiLens } from './kimi-tools'
 import { kimiTurnFailure } from './kimi-turn-failure'
@@ -97,6 +100,12 @@ export const kimiAgent = (root: string): AcpAgent => {
     lens: () => kimiLens,
     // Номер до двоеточия у Kimi в живом потоке и при повторе разный (`1:call_x`, `2:call_x`).
     toolId: (id) => id.slice(id.indexOf(':') + 1),
+    // Отчёты фоновых задач, скиллы и ход цели Kimi повторяет сообщением человека.
+    prompts: kimiPrompts,
+    // Свои ходы (отчёт задачи, цель, сообщение из своей очереди) Kimi по ACP не шлёт, время
+    // сообщений при повторе - тоже: и то и другое - из журнала сессии (ADR 0137).
+    follow: kimiFollow(home),
+    historyTimes: kimiHistoryTimes(home),
     briefing: BRIEFING,
     instructions: null,
     // Папку делят панель и исполнитель сценариев: указания - общие для обоих (acp-briefing.ts).

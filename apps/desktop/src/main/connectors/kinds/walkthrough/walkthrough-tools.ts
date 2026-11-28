@@ -6,6 +6,7 @@ import { stepOf, deskCall, pointArg } from '../computer/computer-args'
 import type { ComputerAgent } from '../../../computer/computer-agent'
 import { ComputerError } from '../../../computer/computer-error'
 import type { MarkOutcome, WalkthroughDesk } from '../../../walkthrough/walkthrough-desk'
+import { SHOW_TOOL } from './walkthrough-show'
 import { userMarksOutput } from './walkthrough-user-marks'
 
 /** Показ и Computer Use, на котором он стоит: подсветка ложится по его снимкам. */
@@ -69,9 +70,10 @@ const answer = async (outcome: MarkOutcome, api: WalkthroughApi, call: NativeCal
 }
 
 /**
- * Инструменты показа Walkthrough (ADR 0134, 0135). Все - без вопроса человеку: они подсвечивают
- * его экран, спрашивают его голосом, ждут его шага или кладут трубку звонка, который он сам начал,
- * и ничего в его данных не меняют. Действия на экране - инструменты Computer Use.
+ * Инструменты показа Walkthrough (ADR 0134, 0135, 0138). Без вопроса человеку - все, кроме куска
+ * показа (show): они подсвечивают его экран, спрашивают его голосом, ждут его шага или кладут
+ * трубку звонка, который он сам начал, и ничего в его данных не меняют. show нажимает и печатает,
+ * как инструменты Computer Use, - и спрашивается так же.
  */
 export const WALKTHROUGH_TOOLS: NativeTool<WalkthroughApi>[] = [
   {
@@ -95,6 +97,7 @@ export const WALKTHROUGH_TOOLS: NativeTool<WalkthroughApi>[] = [
       return answer(await api.desk.highlight(conversationOf(call), corners, say, keep), api, call)
     },
   },
+  SHOW_TOOL,
   {
     name: 'clear',
     description: 'Remove all highlights and marks once your earlier words have been spoken.',
@@ -157,7 +160,7 @@ export const WALKTHROUGH_TOOLS: NativeTool<WalkthroughApi>[] = [
   {
     name: 'user_marks',
     description:
-      'See what the user drew on the screen with the walkthrough pens (circle, underline, arrow): a fresh screenshot, where each mark is in its pixels, and a close-up of what it points at.',
+      'See what the user drew on the screen with the walkthrough marker (they circle, underline or highlight with it): a fresh screenshot, where each mark is in its pixels, and a close-up of what it points at.',
     access: 'read',
     inputSchema: { type: 'object', properties: {} },
     run: (_args, api, call) => userMarksOutput(api, call, conversationOf(call)),
@@ -171,6 +174,11 @@ export const WALKTHROUGH_TOOLS: NativeTool<WalkthroughApi>[] = [
     run: async (_args, api, call) => text(await api.desk.finish(conversationOf(call), call.signal)),
   },
 ]
+
+/** Инструменты показа без вопроса человеку: всё, что не нажимает и не печатает. */
+export const WALKTHROUGH_READ_TOOLS: readonly string[] = WALKTHROUGH_TOOLS.filter(
+  (tool) => tool.access === 'read',
+).map((tool) => tool.name)
 
 /** Источник инструментов показа поверх Computer Use этой машины. */
 export const createWalkthroughSource = (api: WalkthroughApi) =>

@@ -9,7 +9,7 @@ import type {
   RequestResponse,
   ConversationOptions,
 } from '@shared/conversation'
-import type { ConversationFeed } from '@shared/conversation-feed'
+import type { VoiceNoticeCode, ConversationFeed } from '@shared/conversation-feed'
 import type { CommandHint } from '@shared/message-draft'
 import type { AsideExchange } from '@shared/panel-extras'
 import type { ProviderId, ProviderInfo } from '@shared/providers'
@@ -68,11 +68,7 @@ export type ConversationsPort = {
    * Отметка голосового звонка в ленте разговора (ADR 0104): начался, кончился, что человек
    * услышал из перебитого ответа.
    */
-  voiceNotice: (
-    conversationId: string,
-    code: 'voice-started' | 'voice-ended' | 'voice-heard',
-    detail: string,
-  ) => void
+  voiceNotice: (conversationId: string, code: VoiceNoticeCode, detail: string) => void
   send: (
     conversationId: string,
     message: { text: string; images: ImageAttachment[]; voice?: VoiceOutgoing | undefined },

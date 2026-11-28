@@ -13,11 +13,12 @@ import {
   fallbackOption,
   scenarioModesOf,
 } from '../EditorModal.utils'
+import { providerI18n } from '../../../../lib/provider-i18n'
 import { ChoicePicker } from './ChoicePicker'
 import { ModelChoice } from './ModelChoice'
 
 /**
- * MODEL, EFFORT и MODE головы или карточки - списками провайдера сценария. Пусто у головы -
+ * MODEL, EFFORT и MODE головы или карточки - списками и словами провайдера сценария. Пусто у головы -
  * как новый чат провайдера, у карточки - как голова; у головы режим есть всегда. MODE окрашен, как под
  * полем ввода: режим отвечает за то, что агент делает без спроса, и это видно до чтения.
  */
@@ -59,7 +60,7 @@ export const RunsOn = ({ value, fallback, onChange }: RunsOnProps) => {
         value={mode}
         tone={modeTone(mode)}
         options={modeOptions(
-          t,
+          providerI18n(provider?.id ?? 'claude').t,
           fallback === 'head' ? empty : null,
           mode,
           scenarioModesOf(provider),

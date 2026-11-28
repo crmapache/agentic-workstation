@@ -1,14 +1,4 @@
-import type { MarkPoint, WalkthroughLit, WalkthroughStroke } from '@shared/walkthrough'
-
-/**
- * Стрелка как в Shotter: древко и наконечник - многоугольники, хвост - круглый торец. Точки - в
- * точках окна меток.
- */
-export type ArrowShape = {
-  shaft: MarkPoint[]
-  head: MarkPoint[]
-  tail: { center: MarkPoint; radius: number }
-}
+import type { WalkthroughLit, WalkthroughStroke } from '@shared/walkthrough'
 
 /** Затемнение с вырезами: размер окна и подсветки; leaving - последние, гаснут. */
 export type SpotlightProps = {

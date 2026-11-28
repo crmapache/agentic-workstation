@@ -4,6 +4,7 @@ import { isVoiceLanguage } from '@shared/voice'
 import type { FluxTurn, FluxWord } from '../deepgram/flux-turn'
 import { confidenceOf } from '../deepgram/flux-turn'
 import { readLanguage } from '../speech/text-language'
+import { isForeign, askedLanguage } from './call-language'
 import { wordsOf, isStopOnly, isBackchannel } from './voice-words'
 
 /** Реплика человека, готовая уйти в чат. */
@@ -19,6 +20,11 @@ const LANGUAGE_MIN_WORDS = 3
 export const PAUSE_MS = 3000
 /** Одно-два слова с уверенностью ниже этой - скорее шум, в чат не идут (spec). */
 const NOISE_CONFIDENCE = 0.5
+/**
+ * Реплика любой длины со средней уверенностью ниже этой - неразборчиво (ADR 0138): агенту не
+ * уходит, а ложится в ленту отметкой. Иначе модель переспрашивала «повтори», а работа стояла.
+ */
+const UNCLEAR_CONFIDENCE = 0.6
 
 /**
  * Язык реплики (spec, «Как выбирается язык»): выбранный - всегда он; в мультирежиме - по словам
@@ -48,11 +54,15 @@ type Held = { text: string; words: FluxWord[]; languages: string[] }
 
 export type UtteranceDeskOptions = {
   mode: VoiceLanguageMode
+  /** Язык звонка, если он уже есть (звонок возобновился после паузы); нет - его даст первая реплика. */
+  language?: VoiceLanguage | null | undefined
   timer: Timer
   now: () => number
   /** Живой текст реплики, пока человек говорит; пусто - замолчал. */
   onHeard: (text: string) => void
   onUtterance: (utterance: Utterance) => void
+  /** Реплика на другом языке или неразборчивая: агенту не идёт, в ленте - отметкой (ADR 0138). */
+  onAside: (text: string) => void
   /** Говорит или работает ли агент: поддакивание тогда не реплика. */
   isAgentBusy: () => boolean
 }
@@ -61,7 +71,8 @@ const join = (...parts: string[]) => parts.filter(Boolean).join(' ')
 
 /**
  * Ходы Flux в реплики чата: живой текст, пока человек говорит, склейка ходов до паузы после
- * последнего слова, отсев шума и поддакивания, язык реплики.
+ * последнего слова, отсев шума и поддакивания, язык звонка: его задаёт первая реплика, а меняет
+ * только явная просьба (ADR 0138).
  */
 export class UtteranceDesk {
   private held: Held | null = null
@@ -71,9 +82,11 @@ export class UtteranceDesk {
   private turnWords = ''
   private heardAt = 0
 
-  constructor(private readonly options: UtteranceDeskOptions) {}
+  constructor(private readonly options: UtteranceDeskOptions) {
+    this.language = options.language ?? (options.mode === 'multi' ? null : options.mode)
+  }
 
-  /** Язык последней реплики, ушедшей в чат. */
+  /** Язык звонка: последней реплики, ушедшей в чат. */
   get lastLanguage(): VoiceLanguage | null {
     return this.language
   }
@@ -175,13 +188,30 @@ export class UtteranceDesk {
 
   private emit(held: Held): void {
     const words = wordsOf(held.text).length
+    const confidence = confidenceOf(held.words)
 
     this.options.onHeard('')
 
     if (this.options.isAgentBusy() && isBackchannel(held.text)) return
-    if (words <= 2 && confidenceOf(held.words) < NOISE_CONFIDENCE) return
+    if (words <= 2 && confidence < NOISE_CONFIDENCE) return
 
-    const language = pickLanguage(this.options.mode, held.languages, held.text, this.language)
+    const asked = askedLanguage(held.text)
+    const call = this.language
+
+    if (!asked && call && isForeign(held.text, held.languages, call)) {
+      this.options.onAside(held.text)
+
+      return
+    }
+
+    if (!asked && confidence < UNCLEAR_CONFIDENCE) {
+      this.options.onAside(held.text)
+
+      return
+    }
+
+    const language =
+      asked ?? call ?? pickLanguage(this.options.mode, held.languages, held.text, null)
 
     this.language = language
     this.options.onUtterance({ text: held.text, language })

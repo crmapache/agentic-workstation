@@ -37,5 +37,13 @@
     "rewind": {
       "title": "Restore code to this message"
     }
+  },
+  "tasks": {
+    "form": {
+      "modes": {
+        "auto": "YOLO (only dangerous commands ask)",
+        "bypassPermissions": "Auto (nothing asks)"
+      }
+    }
   }
 }

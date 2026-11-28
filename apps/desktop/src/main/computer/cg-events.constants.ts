@@ -88,5 +88,12 @@ export const WINDOW_SHARING_NONE = 0
 /** kCGAnyInputEventType: последний ввод любого вида - мышь, колесо, клавиши, модификаторы. */
 export const ANY_INPUT_EVENT = 0xffffffff
 
+/**
+ * Ввод, который меняет экран (ADR 0138): нажатие любой кнопки мыши (kCGEventLeftMouseDown,
+ * RightMouseDown, OtherMouseDown), клавиша (kCGEventKeyDown) и колесо (kCGEventScrollWheel).
+ * Движение мыши сюда не входит: человек водит курсором, пока слушает показ, а экран стоит.
+ */
+export const ACTING_INPUT_EVENTS = [1, 3, 25, 10, 22] as const
+
 /** kCFNumberDoubleType: числа словаря окна читаются в double - номера и координаты в нём точны. */
 export const CF_NUMBER_DOUBLE = 13

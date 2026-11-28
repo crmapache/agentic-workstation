@@ -1,11 +1,13 @@
 import { it, expect, describe } from 'vitest'
 
-import antigravityEn from '../../locales/en.antigravity.json'
-import codexEn from '../../locales/en.codex.json'
-import en from '../../locales/en.json'
-import kimiEn from '../../locales/en.kimi.json'
-import openCodeEn from '../../locales/en.opencode.json'
-import { panelI18n, withOverrides } from './panel-i18n'
+import { providerI18n, withOverrides } from '../lib/provider-i18n'
+import antigravityEn from '../locales/en.antigravity.json'
+import codexEn from '../locales/en.codex.json'
+import en from '../locales/en.json'
+import kimiEn from '../locales/en.kimi.json'
+import openCodeEn from '../locales/en.opencode.json'
+
+import './i18n'
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -33,7 +35,7 @@ describe('переводы панели провайдера', () => {
   })
 
   it('панель Codex говорит своим именем и своими режимами', () => {
-    const t = panelI18n('codex').t
+    const t = providerI18n('codex').t
 
     expect(t('agentPanel.welcome.title')).toBe('Ask Codex about this project')
     expect(t('agentPanel.cliMissingTitle')).toBe('Codex is not installed')
@@ -42,9 +44,21 @@ describe('переводы панели провайдера', () => {
   })
 
   it('панели Antigravity и Kimi говорят своими именами и режимами', () => {
-    expect(panelI18n('antigravity').t('agentPanel.cliMissingTitle')).toBe(
+    expect(providerI18n('antigravity').t('agentPanel.cliMissingTitle')).toBe(
       'Antigravity CLI is not installed',
     )
-    expect(panelI18n('kimi').t('agentPanel.modes.labels.auto')).toBe('YOLO')
+    expect(providerI18n('kimi').t('agentPanel.modes.labels.auto')).toBe('YOLO')
+    expect(providerI18n('kimi').t('agentPanel.modes.labels.bypassPermissions')).toBe('Auto')
+  })
+
+  it('форма задания называет режим словами его провайдера, а не Claude', () => {
+    expect(providerI18n('antigravity').t('tasks.form.modes.auto')).toBe(
+      'Auto (Antigravity decides what is safe)',
+    )
+    expect(providerI18n('kimi').t('tasks.form.modes.auto')).toBe(
+      'YOLO (only dangerous commands ask)',
+    )
+    expect(providerI18n('kimi').t('tasks.form.modes.bypassPermissions')).toBe('Auto (nothing asks)')
+    expect(providerI18n('codex').t('tasks.form.modes.default')).toBe('Ask me in Notifications')
   })
 })

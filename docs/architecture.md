@@ -290,7 +290,12 @@ Antigravity, коннекторы, вопросы). Записи живого п
 Чего ACP у агента не даёт, драйвер берёт сам ([ADR 0136](adr/0136-kimi-past-acp-failure-usage-title.md)):
 у Kimi сбой хода - из журнала сессии (`turnFailure`), лимиты подписки (`usage`, кольца под полем
 через `acp-usage.ts`) и имя разговора (`title`, `conversation/acp-title.ts`) - с его сервера его
-же токеном, только на чтение. Antigravity работает только в своём чате: работа без человека - по правилу провайдера
+же токеном, только на чтение. Свои ходы Kimi (отчёт фоновой задачи, ход цели, сообщение из его
+очереди) и его фоновые задачи ACP не присылает - драйвер дочитывает журнал сессии (`follow`,
+`kimi/kimi-follow.ts`), ядро ведёт их ходом вкладки (`conversation/acp-own-turns.ts`), прогон -
+ходом движка (`providers/acp/acp-run-own.ts`); время
+сообщений и служебные вставки при повторе истории - оттуда же (`historyTimes`, `prompts`,
+[ADR 0137](adr/0137-kimi-own-turns-from-journal.md)). Antigravity работает только в своём чате: работа без человека - по правилу провайдера
 (`worksUnattended`, [ADR 0094](adr/0094-background-work-per-provider.md)).
 
 **Claude Code** (зона 7, [ADR 0009](adr/0009-claude-code-gui.md)) - своя реализация, а
@@ -466,7 +471,8 @@ Windows - `uia-element.ts`, `uia-native.ts`; разбор - `screen-element.ts`)
 ссылка или поле - только с `expect`, не совпало - отказ со свежим снимком, ответ называет
 нажатое ([ADR 0119](adr/0119-click-checks-target-at-press.md)). Ещё раньше, до движения мыши, агент сверяет экран со
 снимком модели ([ADR 0129](adr/0129-computer-use-looks-before-it-acts.md), `computer-seen.ts`): снимка нет, после него
-была пауза или перерыв, человек трогал мышь или клавиатуру, окна в точке действия (у клавиш - перед
+была пауза или перерыв, человек нажимал мышь, клавиши или крутил колесо (движение мыши не в счёт -
+[ADR 0138](adr/0138-walkthrough-faster-show-one-marker.md), на маке по видам событий), окна в точке действия (у клавиш - перед
 клавиатурой) поменялись - действие не идёт, ответ - свежий снимок. Окна и время ввода даёт свидетель
 экрана (`screen-scene.ts`; `cg-scene.ts` - оконный сервер мака, `win-scene.ts` - `EnumWindows` и
 `GetLastInputInfo`). Работа разговора, бравшего компьютер, встала, а человек после последнего снимка
@@ -477,10 +483,14 @@ Windows - `uia-element.ts`, `uia-native.ts`; разбор - `screen-element.ts`)
 ([ADR 0065](adr/0065-agent-marks-only-while-working.md)). Пока разговор держит компьютер, внизу по центру экрана капсула -
 окно-панель без фокуса поверх всех, закрытое от захвата экрана (`computer-capsule.ts`, страница
 `capsule.html` и `features/computer`, каналы `computer:*`); накладные окна не получают событий
-окна IDE (`window/overlay-windows.ts`), общее у них - `overlay-window.ts`. Пока ИИ держит мышь,
-системная стрелка спрятана, а вместо неё стрелка ИИ стального синего - маленькое окно, которое
-едет за рукой (`computer-pointer.ts`, `computer-pointer-window.ts`, страница `pointer.html`;
-[ADR 0079](adr/0079-computer-use-pointer.md)); двинул мышь человек - сразу его стрелка. На виде Connectors - разрешения macOS «Универсальный
+окна IDE (`window/overlay-windows.ts`), общее у них - `overlay-window.ts`. Стрелка ИИ стального
+синего - маленькое окно, которое едет за рукой (`computer-pointer.ts`, `computer-pointer-window.ts`,
+страница `pointer.html`; [ADR 0079](adr/0079-computer-use-pointer.md)). На маке она своя
+([ADR 0139](adr/0139-computer-use-own-ai-pointer.md)): системная стрелка остаётся у человека, путь едет только синяя (`InputDriver.aim`),
+а нажатие, перетаскивание и колесо одалживают курсор на миг (`InputDriver.borrow`, `cg-borrow.ts`):
+стрелка человека прячется, курсор жмёт в точке и встаёт на место - клик около 50 мс. Движение мыши
+человека ИИ не ждёт и не считает помехой. На Windows - как в ADR 0079: пока ИИ держит мышь,
+системная стрелка спрятана, двинул мышь человек - сразу его стрелка. На виде Connectors - разрешения macOS «Универсальный
 доступ» и «Запись экрана», главный процесс перечитывает их при возврате в IDE.
 
 **Сама IDE для ИИ** ([ADR 0090](adr/0090-ide-controls-itself-mcp.md)) - встроенный коннектор
@@ -860,7 +870,9 @@ Deepgram. Окно и телефон - конечные точки звонка 
   его разговора с полосой звонка сверху. Пуш `done` - когда агент доделал после звонка.
 - **Язык** (ADR 0106, `main/voice/speech/text-language.ts`): голос ответа - по языку текста
   ответа, а не реплики; язык реплики для пометки модели - по её словам, ярлык Flux решает только
-  неуверенную латиницу. Цитата в кавычках язык не меняет.
+  неуверенную латиницу. Цитата в кавычках язык не меняет. Язык звонка (ADR 0138,
+  `call/call-language.ts`) задаёт первая реплика, меняет только явная просьба; реплика на другом
+  языке или неразборчивая агенту не уходит, в ленте - отметка `voice-aside`, ответ не обрывает.
 - **«Прочитать вслух»** у ответа модели (ADR 0106, `main/voice/reading/`): синтез в главном
   процессе кусками - окну событием `voice:reading` (кнопка в `features/agent-panel`, звук -
   `features/voice`, состояние - `state/read-aloud.store.ts`), телефону кадрами вида `reading`
@@ -875,22 +887,29 @@ Deepgram. Окно и телефон - конечные точки звонка 
 ### Walkthrough - голосовой показ на экране
 
 Агент показывает и объясняет на экране человека, как на созвоне ([ADR 0134](adr/0134-walkthrough-voice-show-on-screen.md),
-[ADR 0135](adr/0135-walkthrough-highlight-ask-and-pens.md)): говорит звонком, смотрит и действует
+[ADR 0135](adr/0135-walkthrough-highlight-ask-and-pens.md), [ADR 0138](adr/0138-walkthrough-faster-show-one-marker.md)): говорит звонком, смотрит и действует
 Computer Use (везде, Chrome тоже; Browser - только прочитать страницу), куда смотреть -
 подсвечивает, затемняя всё остальное, и говорит о каждой подсветке. Человек отвечает голосом и
 своими пометками.
 
 - **Коннектор** `walkthrough` (`connectors/kinds/walkthrough/`): один на IDE, добавляется только
   поверх включённых Computer Use и Browser (`walkthroughMissing`, отказ `walkthrough-needs`);
-  шлюз отдаёт его процессу, только если оба видны в проекте (`gateway-host.ts`), и целиком без
-  вопроса. Правила показа - пояснение сервера (`walkthrough-guide.ts`, в пределе 2048 знаков).
-  Инструменты: `highlight` (область и обязательная фраза `say`), `clear`, `ask` (вопрос,
+  шлюз отдаёт его процессу, только если оба видны в проекте (`gateway-host.ts`), без вопроса -
+  всё, кроме `show` (`WALKTHROUGH_READ_TOOLS`). Правила показа - пояснение сервера
+  (`walkthrough-guide.ts`, в пределе 2048 знаков). Инструменты: `highlight` (область и
+  обязательная фраза `say`), `show` (кусок показа одним вызовом), `clear`, `ask` (вопрос,
   `critical`), `wait_for_user`, `user_marks`, `finish`; вне показа отказывают словами.
+- **Кусок показа** - `show` (`walkthrough-show.ts`, ADR 0138): до 8 шагов - подсветки с фразой и
+  действия Computer Use через общие `COMPUTER_ACTIONS` (`connectors/kinds/computer/computer-actions.ts`),
+  по одному снимку модели и с одним снимком в ответе. Останавливается на отказе шага, на шаге без
+  перемены на экране (снимок до байта тот же) и на точке, где окна не те, что в начале куска.
+  Нажимает и печатает - спрашивается, как действия Computer Use.
 - **Начало** - кнопка Walkthrough в шапке панели рядом с микрофоном
   (`features/agent-panel/WalkthroughAction`, видна там, где показ готов - `isWalkthroughReady`):
   `voice:startWalkthrough` поднимает звонок режима `walkthrough` в выбранном разговоре панели (нет
   его - новый в проекте, в режиме новых вкладок), IDE сама спрашивает «что показать?», у правого
-  края экрана встаёт панель инструментов. Реплики уходят с пометкой показа (`voiceNote` с
+  края экрана встаёт панель с маркером. Разговору на время показа ставится уровень рассуждений из
+  Settings → Voice (`voice/call-effort.ts`, по умолчанию высокий), по концу - прежний. Реплики уходят с пометкой показа (`voiceNote` с
   `walkthrough`, с `drawn` - сколько пометок нарисовано), и звонок сразу отзывается коротким
   «хорошо, секунду» (`call-show.ts`), пока модель думает.
 - **Такт с голосом** (`main/walkthrough/walkthrough-desk.ts`): фраза подсветки встаёт в голос
@@ -905,9 +924,9 @@ Computer Use (везде, Chrome тоже; Browser - только прочита
   - на одном дисплее. Окно меток (`walkthrough-window.ts`, `walkthrough.html`,
     `features/walkthrough/WalkthroughMarks`): прозрачное во весь дисплей, ступенью ниже капсулы,
     закрыто от захвата; затемнение `--color-backdrop` с вырезами и каймой, вырез переезжает плавно
-    (переход по `d`); с инструментом в руке ловит мышь и рисует пометку. Панель
-    (`walkthrough-panel.ts`, `walkthrough-panel.html`, `features/walkthrough/WalkthroughPanel`):
-    обвести, подчеркнуть, стрелка, стереть. Каналы `walkthrough:view`, `walkthrough:marks`,
+    (переход по `d`); с маркером в руке ловит мышь и рисует пометку - полупрозрачной линией по
+    сглаженному пути руки. Панель (`walkthrough-panel.ts`, `walkthrough-panel.html`,
+    `features/walkthrough/WalkthroughPanel`): маркер и «стереть». Каналы `walkthrough:view`, `walkthrough:marks`,
     `walkthrough:panel`, `walkthrough:panelChanged`, `walkthrough:pick`, `walkthrough:erase`,
     `walkthrough:stroke`.
 - **Ожидание человека** (`walkthrough-listen.ts`): `ask` задаёт вопрос своим ходом голоса и ждёт;
@@ -916,7 +935,8 @@ Computer Use (везде, Chrome тоже; Browser - только прочита
   ждут, звонок слушает (`VoiceCall.listen`): «да» - ответ, а не поддакивание; реплику забирает
   ожидание, а не чат.
 - **Пометки человека модели** - `user_marks` (`walkthrough-user-marks.ts`): свежий снимок дисплея,
-  пометки словами в его пикселях (`ComputerAgent.pixelsOf`) и крупные планы.
+  пометки словами в его пикселях (`ComputerAgent.pixelsOf`) и крупные планы. Обвёл, подчеркнул или
+  закрасил - по форме пути (`shapeOf` в `walkthrough-marks.ts`).
 - **Конец** - по любой причине (finish, трубка, тишина, сбой): метки и панель уходят, IDE выходит
   вперёд с этим чатом (`WalkthroughDesk.backToChat`, ставит `computer-chats.ts`). Пока показ
   идёт, возврат к чату после Computer Use (ADR 0130) молчит.

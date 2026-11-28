@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next'
 
-import { FAST_REASON_KEYS } from '../NoticeRow.constants'
+import { FAST_REASON_KEYS, BACKGROUND_OUTCOMES } from '../NoticeRow.constants'
 import styles from '../NoticeRow.module.scss'
 import type { NoticeItemProps } from '../NoticeRow.types'
 import { formatClock } from '../../panel.utils'
@@ -12,7 +12,7 @@ import { LabelRow } from './LabelRow'
  * выбранный аккаунт: чьи имена, без значений. CONNECTORS - процесс поднялся без
  * коннекторов IDE. BACKGROUND - фоновая команда, наблюдатель или будильник агента погибли с
  * процессом: их чип пропал, а агент, который ждал отчёта, события или пробуждения, иначе ждал
- * бы молча.
+ * бы молча; у Kimi он же - отчёт фоновой задачи, которым агент сам начал ход.
  */
 export const NoticeLabelRow = ({ item }: NoticeItemProps) => {
   const { t } = useTranslation()
@@ -53,6 +53,19 @@ export const NoticeLabelRow = ({ item }: NoticeItemProps) => {
             <span className={styles.modelTo}>{item.detail}</span>
           </>
         )}
+      </LabelRow>
+    )
+  }
+
+  if (item.code === 'background-report') {
+    const outcome = BACKGROUND_OUTCOMES.find((one) => one === item.subject) ?? 'other'
+
+    return (
+      <LabelRow
+        label={t('agentPanel.notice.commandLost.label')}
+        tone={outcome === 'completed' ? 'neutral' : 'warning'}>
+        {t(`agentPanel.notice.backgroundReport.${outcome}`)}{' '}
+        <span className={styles.modelTo}>{item.detail}</span>
       </LabelRow>
     )
   }

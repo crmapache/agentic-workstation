@@ -369,12 +369,29 @@ export type NoticeCode =
   | 'monitor-lost'
   /** Будильник агента пропал с процессом CLI: detail - его срок (мс), subject - как у command-lost. */
   | 'wakeup-lost'
+  /**
+   * Отчёт фоновой задачи агента, которым агент сам начал ход (Kimi повторяет его в истории
+   * словами человека): detail - что за задача, его словами; subject - чем кончилась (completed,
+   * failed, lost, timed_out, killed).
+   */
+  | 'background-report'
   /** Голосовой звонок начался (ADR 0104): detail - откуда (desktop, phone). */
   | 'voice-started'
   /** Голосовой звонок кончился: detail - чем (VoiceCallEnd). */
   | 'voice-ended'
   /** Человек перебил ответ голосом: detail - что он успел услышать. */
   | 'voice-heard'
+  /**
+   * Реплика звонка не на его языке или неразборчивая (ADR 0138): агенту не ушла и его не прервала.
+   * detail - что услышано.
+   */
+  | 'voice-aside'
+
+/** Отметки голосового звонка (ADR 0104, 0138): их ставит звонок, а не сборщик ленты. */
+export type VoiceNoticeCode = Extract<
+  NoticeCode,
+  'voice-started' | 'voice-ended' | 'voice-heard' | 'voice-aside'
+>
 
 export type NoticeFeedItem = FeedItemBase & {
   kind: 'notice'

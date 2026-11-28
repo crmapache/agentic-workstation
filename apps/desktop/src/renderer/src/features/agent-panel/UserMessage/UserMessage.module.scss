@@ -27,15 +27,29 @@
   padding-right: calc(var(--size-control-sm) * 3);
 }
 
+// Кто сказал и как - одна пара, теснее, чем до времени: микрофон уточняет подпись, а не
+// стоит третьим словом наравне с ней. Базовая линия пары - у подписи, время встаёт по ней.
+.who {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+// Коробка подписи - ровно высота заглавных: середина строки у капса ниже середины букв, и
+// иконка, выровненная по строке, смотрелась задранной.
 .label {
   @include caps-label;
 
   color: var(--color-fg-subtle);
+  text-box: trim-both cap alphabetic;
 }
 
+// Иконка в тексте растёт с кеглем, как буквы рядом, и чуть выше заглавных - на глаз ровно.
 .voice {
-  flex-shrink: 0;
-  align-self: center;
+  display: block;
+  flex: none;
+  width: var(--font-size-sm);
+  height: var(--font-size-sm);
   color: var(--color-fg-subtle);
 }
 

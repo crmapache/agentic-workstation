@@ -13,7 +13,7 @@ import { closeUpOf, strokeText } from '../../../walkthrough/walkthrough-marks'
 const MARKS_MAX = 4
 
 const NOTHING =
-  'The user has not drawn anything on the screen. They draw with the pens on the walkthrough panel at the right edge of the screen.'
+  'The user has not drawn anything on the screen. They draw with the marker on the walkthrough panel at the right edge of the screen.'
 
 /** Область, прижатая к дисплею: крупный план у края не уходит за экран. */
 const insideOf = (box: MarkBox, display: Rect): [MarkPoint, MarkPoint] => {
@@ -56,14 +56,14 @@ export const userMarksOutput = async (
     const pixels = api.computer.pixelsOf(conversationId, stroke.points)
     const corners = api.computer.pixelsOf(
       conversationId,
-      insideOf(closeUpOf(stroke.pen, stroke.points), marks.display.bounds),
+      insideOf(closeUpOf(stroke.points), marks.display.bounds),
     )
 
     if (!pixels || !corners) continue
 
     const [from, to] = corners
 
-    lines.push(`${index + 1}) The user ${strokeText(stroke.pen, pixels)}.`)
+    lines.push(`${index + 1}) The user ${strokeText(pixels)}.`)
 
     if (!from || !to) continue
 

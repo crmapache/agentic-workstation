@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 
 import type { PermissionMode, RequestResponse } from '@shared/conversation'
 
+import type { AcpFollowFrom } from '../acp-follow'
 import type { AcpProcess } from '../client/acp-process'
 import { errorTextOf, isAuthError } from '../client/acp-process'
 import { ACP_PROMPT_TIMEOUT_MS, ACP_SESSION_TIMEOUT_MS } from '../client/acp.constants'
@@ -19,10 +20,12 @@ import { draftTitle, isSlashCommand } from '../../agents/conversation/conversati
 import { editorNote } from '../../agents/conversation/editor-note'
 import type { Outgoing } from '../../agents/conversation/outbox'
 import { voiceNote } from '../../agents/conversation/voice-note'
+import { awaitsBackground } from '../../agents/feed/background-work'
 import { takeReleasedFrame } from '../../agents/history/released-runs'
 import { rankOf } from '../../agents/tabs/tab-names'
 import { acpOf } from './acp-conversation'
 import { applySettings } from './acp-options'
+import { AcpOwnTurns } from './acp-own-turns'
 import type { AcpHeld } from './acp-requests'
 import { replyOf, isAcpHeld, dismissedReply } from './acp-requests'
 import { routeUpdate, routeRequest } from './acp-router'
@@ -50,6 +53,8 @@ export class AcpSession implements AgentSession {
    * написанное во время хода, ждёт в очереди разговора и уходит само после хода.
    */
   readonly steers = false
+  /** Свои ходы агента мимо ACP и его фоновые задачи (ADR 0137); null - агент так не умеет. */
+  own: AcpOwnTurns | null = null
 
   constructor(
     readonly runtime: ConversationRuntime,
@@ -85,6 +90,10 @@ export class AcpSession implements AgentSession {
     this.init = init
 
     if (meta.sessionId && sessions.resume) {
+      // Журнал - с конца до продолжения: при подъёме агент сам дописывает отчёты о задачах,
+      // погибших с прошлым процессом, и они должны встать в ленту.
+      await this.follow(meta.sessionId, 'end')
+
       const resumed = await this.process
         .request('session/resume', { ...base, sessionId: meta.sessionId }, ACP_SESSION_TIMEOUT_MS)
         .catch((error: unknown) => {
@@ -120,6 +129,7 @@ export class AcpSession implements AgentSession {
 
       this.sessionId = created.sessionId
       this.runtime.update({ sessionId: created.sessionId })
+      await this.follow(created.sessionId, 'start')
       void host.agent.notePlace?.(created.sessionId, meta.projectPath)
       this.noteSetup(created)
     }
@@ -213,18 +223,30 @@ export class AcpSession implements AgentSession {
     held.reply(dismissedReply(held))
   }
 
-  /** Stop: `session/cancel`; ход кончится ответом агента с `cancelled`. */
+  /**
+   * Stop: `session/cancel`; ход кончится ответом агента с `cancelled`. Свой ход агента (ADR 0137)
+   * `session/cancel` не снимает - процесс перезапускается, следующее сообщение продолжит разговор.
+   */
   interrupt(): Promise<void> {
+    if (this.own?.busy) {
+      void this.process.stop()
+
+      return Promise.resolve()
+    }
+
     this.process.notify('session/cancel', { sessionId: this.sessionId })
 
     return Promise.resolve()
   }
 
   stop(): Promise<void> {
+    this.own?.dispose()
+
     return this.process.stop()
   }
 
   kill(): void {
+    this.own?.dispose()
     this.process.kill()
   }
 
@@ -242,6 +264,8 @@ export class AcpSession implements AgentSession {
 
   /** Процесс вышел: посреди хода - обрыв строкой, иначе тихо. */
   handleExit(code: number | null, stderrTail: string): void {
+    this.own?.dispose()
+
     if (!this.isCurrent) return
 
     const { runtime } = this
@@ -254,7 +278,10 @@ export class AcpSession implements AgentSession {
     )
   }
 
-  /** Ход: блоки сообщения, настройки сессии, `session/prompt`; конец - ответом агента. */
+  /**
+   * Ход: блоки сообщения, настройки сессии, `session/prompt`; конец - ответом агента. Свои ходы
+   * агента, начатые за это время, встают в ленту после конца этого (ADR 0137).
+   */
   private async prompt(message: Outgoing): Promise<void> {
     const { runtime } = this
     const kit = acpOf(runtime)
@@ -265,17 +292,25 @@ export class AcpSession implements AgentSession {
       await applySettings(this)
 
       const sentAt = Date.now()
+
+      this.own?.follower.prompting()
+
       const result = (await this.process.request(
         'session/prompt',
         { sessionId: this.sessionId, prompt: this.blocksOf(message) },
         ACP_PROMPT_TIMEOUT_MS,
       )) as AcpPromptResult
+
+      if (await this.queuedBehindOwn(message)) return this.own?.queuedPerson()
+
       const failure = await hiddenFailure(kit.host.agent, result.stopReason, this.sessionId, sentAt)
 
       if (!this.isCurrent) return
 
       this.turnEnded(result.stopReason, failure)
     } catch (error) {
+      await this.own?.follower.prompted()
+
       if (!this.isCurrent || !this.process.isAlive) return
 
       // Вход истёк посреди разговора: строка «войдите» с кнопкой входа, ход - с ошибкой, очередь
@@ -289,7 +324,37 @@ export class AcpSession implements AgentSession {
       }
 
       this.turnEnded('end_turn', errorTextOf(error))
+    } finally {
+      this.own?.follower.release()
     }
+  }
+
+  /**
+   * Агент ответил «готово» сразу, не начав ход: он занят своим ходом, и сообщение встало к нему в
+   * очередь (Kimi 2.7). Ход вкладки тогда не кончается - его закроет ход, который ответит на
+   * сообщение. Команда «/» хода не начинает и в очередь не встаёт.
+   */
+  private async queuedBehindOwn(message: Outgoing): Promise<boolean> {
+    const queued = (await this.own?.follower.prompted()) ?? false
+
+    return queued && !isSlashCommand(message.text)
+  }
+
+  /** Слежение за ходами агента мимо ACP (ADR 0137), если драйвер его умеет. */
+  private async follow(sessionId: string, from: AcpFollowFrom): Promise<void> {
+    const { agent } = acpOf(this.runtime).host
+
+    this.own?.follower.stop()
+    this.own = null
+
+    if (!agent.follow) return
+
+    const own: { turns: AcpOwnTurns | null } = { turns: null }
+    const follower = agent.follow(sessionId, from, (event) => own.turns?.handle(event))
+
+    own.turns = new AcpOwnTurns(this, follower)
+    this.own = own.turns
+    await follower.ready
   }
 
   /** Текст с рамкой снятого прогона, выводом команд `!` и заметкой о редакторе; картинки. */
@@ -320,20 +385,29 @@ export class AcpSession implements AgentSession {
     ]
   }
 
-  /**
-   * Ход кончился: лента, свободная вкладка, исход, зов; потом очередь и сон, как у всех. error -
-   * текст сбоя (пусто - сбой уже объяснён строкой ленты), null - ход кончился сам.
-   */
+  /** Ход клиента кончился ответом агента: строка хода в ленте, потом вкладка. */
   private turnEnded(stopReason: string, error: string | null): void {
+    acpOf(this.runtime).feed.builder.turnCompleted({ stopReason, error: error ?? '' })
+    this.settle(stopReason, error)
+  }
+
+  /**
+   * Ход вкладки кончился (ход клиента или свой ход агента): свободная вкладка, исход, зов; потом
+   * очередь и сон, как у всех. error - текст сбоя (пусто - сбой уже объяснён строкой ленты), null -
+   * ход кончился сам. worked false - ход агента без работы (отчёт задачи без ответа) не зовёт; идут
+   * фоновые задачи агента - «готово» тоже не звучит: их конец разбудит агента.
+   */
+  settle(stopReason: string, error: string | null, worked = true): void {
     const { runtime } = this
     const { feed, host } = acpOf(runtime)
     const interrupted = stopReason === 'cancelled' || runtime.meta.stopRequestedAt !== null
     const isError = error !== null
 
-    feed.builder.turnCompleted({ stopReason, error: error ?? '' })
     runtime.settleTurn({ interrupted, isError, usage: runtime.meta.usage })
 
-    if (!interrupted) host.onCall(runtime.meta.id, isError ? 'error' : 'turnDone')
+    if (!interrupted && worked && (isError || !awaitsBackground(feed.builder))) {
+      host.onCall(runtime.meta.id, isError ? 'error' : 'turnDone')
+    }
     runtime.afterTurn(!interrupted && !isError)
   }
 

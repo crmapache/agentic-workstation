@@ -1,3 +1,5 @@
+import type { ConversationRuntime } from '../conversation/conversation-runtime'
+
 /** Фон процесса CLI, который переживает ход: что о нём знает сборщик ленты провайдера. */
 export type BackgroundSource = {
   readonly hasBackgroundWork: boolean
@@ -16,3 +18,27 @@ export type BackgroundSource = {
  */
 export const awaitsBackground = (source: BackgroundSource): boolean =>
   source.hasBackgroundWork || source.hasBackgroundCommands || source.hasWakeup
+
+/**
+ * Фон начал или кончил работу - точка вкладки говорит «работает» и после хода. Кончился между
+ * ходами - агент тут же будит себя ходом с отчётом (CLI Claude, Kimi), и вкладка ждёт этого хода
+ * graceMs, а не мигает «готово» на миг между ними (и коннекторы не убирают курсор агента, который
+ * сейчас вернётся). Хода нет и через паузу - фон остановил человек: работа встала, часы «Worked»
+ * закрыты.
+ */
+export const noteBackground = (
+  runtime: ConversationRuntime,
+  source: BackgroundSource,
+  graceMs: number,
+): void => {
+  const awaits = awaitsBackground(source)
+
+  if (runtime.meta.backgroundWork === awaits) return
+  if (awaits || runtime.turnActive) return runtime.update({ backgroundWork: awaits })
+
+  setTimeout(() => {
+    const settled = runtime.meta.backgroundWork && !awaitsBackground(source)
+
+    if (!runtime.isDisposed && !runtime.turnActive && settled) runtime.syncStatus()
+  }, graceMs).unref()
+}

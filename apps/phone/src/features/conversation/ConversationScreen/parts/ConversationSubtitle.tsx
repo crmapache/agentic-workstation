@@ -23,7 +23,7 @@ export const ConversationSubtitle = ({
   const { t } = useTranslation()
   const badge = conversationBadge(conversation)
   const text = [
-    modeShortLabel(t, conversation.permissionMode),
+    modeShortLabel(t, conversation.provider, conversation.permissionMode),
     model,
     conversation.effort &&
       t(`effort.${conversation.effort}`, { defaultValue: conversation.effort }),

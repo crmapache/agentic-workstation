@@ -46,12 +46,14 @@ export const ErrorRow = ({ item }: NoticeItemProps) => {
           <span className={styles.errorNote}>{t('agentPanel.notice.sampling')}</span>
         )}
       </div>
-      <IconButton
-        icon={X}
-        size="sm"
-        label={t('agentPanel.notice.dismiss')}
-        onClick={handleDismiss}
-      />
+      <span className={styles.errorClose}>
+        <IconButton
+          icon={X}
+          size="sm"
+          label={t('agentPanel.notice.dismiss')}
+          onClick={handleDismiss}
+        />
+      </span>
     </div>
   )
 }

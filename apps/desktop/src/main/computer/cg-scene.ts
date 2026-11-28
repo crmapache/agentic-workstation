@@ -8,6 +8,7 @@ import {
   ANY_INPUT_EVENT,
   CF_NUMBER_DOUBLE,
   HID_SYSTEM_STATE,
+  ACTING_INPUT_EVENTS,
   WINDOW_SHARING_NONE,
   CORE_FOUNDATION_PATH,
   WINDOW_LIST_ON_SCREEN,
@@ -22,6 +23,7 @@ type Ref = unknown
 type SceneNative = {
   windows: () => RawWindow[]
   idleSeconds: () => number
+  actedSeconds: () => number
 }
 
 /** Поля словаря окна (CGWindow.h): значения ключей - их же имена. */
@@ -119,6 +121,8 @@ const loadScene = (): SceneNative => {
       }
     },
     idleSeconds: () => Number(sinceInput(HID_SYSTEM_STATE, ANY_INPUT_EVENT)),
+    actedSeconds: () =>
+      Math.min(...ACTING_INPUT_EVENTS.map((type) => Number(sinceInput(HID_SYSTEM_STATE, type)))),
   }
 }
 
@@ -131,10 +135,12 @@ export const macWindows = (): RawWindow[] => loaded().windows()
 
 /**
  * Свидетель экрана мака: окна сверху вниз без своих окон, закрытых от захвата, и сколько назад
- * был последний ввод. Счётчик ввода общий у человека и руки ИИ (ADR 0057): события руки его тоже
- * сбрасывают - поэтому агент сравнивает время ввода со снимком, а не с нулём.
+ * был последний ввод - любой и тот, что меняет экран. Счётчик ввода общий у человека и руки ИИ
+ * (ADR 0057): события руки его тоже сбрасывают - поэтому агент сравнивает время ввода со снимком, а
+ * не с нулём.
  */
 export const macWitness: ScreenWitness = {
   scene: () => sceneOf(macWindows(), process.pid),
   idleMs: () => loaded().idleSeconds() * 1000,
+  actedMs: () => loaded().actedSeconds() * 1000,
 }

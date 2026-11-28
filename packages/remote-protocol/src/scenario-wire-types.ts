@@ -35,6 +35,11 @@ export type ScenarioWire = ShelfScenarioWire & {
   updatedAt: number
   head: {
     briefing: string
+    /**
+     * Провайдер, под которого написан сценарий: режимы головы и карточек называются его словами.
+     * Нет поля - IDE старше: общие слова.
+     */
+    provider?: string | undefined
     model: string
     effort: string
     permissionMode: string

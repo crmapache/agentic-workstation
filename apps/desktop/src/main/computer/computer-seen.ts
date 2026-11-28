@@ -5,8 +5,15 @@ import type { Point } from './computer.types'
 import { stackAt, isSameStack } from './screen-scene'
 import type { Scene, ScreenWitness } from './screen-scene'
 
-/** Что известно об экране помимо картинки: когда был последний ввод (часы now) и какие окна. */
-export type Glance = { inputAt: number | null; scene: Scene | null }
+/**
+ * Что известно об экране помимо картинки: когда был последний ввод (часы now), когда последний
+ * ввод, меняющий экран (нажатие, клавиша, колесо; undefined - система не различает), и какие окна.
+ */
+export type Glance = {
+  inputAt: number | null
+  actedAt?: number | null | undefined
+  scene: Scene | null
+}
 
 /**
  * Последний снимок разговора - то, что модель видела, когда называла точки (ADR 0129): кадр,
@@ -25,7 +32,8 @@ const PAUSED_SINCE = 'The user paused you after your latest screenshot.'
 const LAYOUT_CHANGED =
   'The displays changed after your latest screenshot (one was connected, removed or resized).'
 
-const USER_INPUT = 'The user used the mouse or keyboard after your latest screenshot.'
+const USER_INPUT =
+  'The user clicked, typed or scrolled after your latest screenshot, so the screen may have changed.'
 
 const WINDOWS_MOVED =
   'The windows where you aimed changed after your latest screenshot: one opened, closed, moved ' +
@@ -71,8 +79,15 @@ export const glance = (witness: ScreenWitness, now: number): Glance => {
     }
   }
   const idle = read('the last input time', witness.idleMs)
+  const { actedMs } = witness
+  const acted = actedMs ? read('the last acting input time', actedMs) : undefined
+  const at = (ms: number | null) => (ms === null ? null : now - ms)
 
-  return { inputAt: idle === null ? null : now - idle, scene: read('the windows', witness.scene) }
+  return {
+    inputAt: at(idle),
+    ...(acted === undefined ? {} : { actedAt: at(acted) }),
+    scene: read('the windows', witness.scene),
+  }
 }
 
 /**
@@ -94,21 +109,36 @@ export const outdated = (
   return isSameDisplay(seen.frame.display, display) ? null : LAYOUT_CHANGED
 }
 
+/** Ввод позже того, что был при снимке, - больше сдвига часов. Не знаем одного из двух - нет. */
+const isLater = (before: number | null, after: number | null): boolean =>
+  before !== null && after !== null && after - before > INPUT_JITTER_MS
+
 /**
  * Человек трогал мышь или клавиатуру после снимка: последний ввод позже того, что был при снимке.
  * Свои события рука шлёт до снимка после действия, так что после снимка ввод - чужой. Свидетель не
  * знает - false.
  */
 export const isTouchedSince = (seen: Glance, now: Glance): boolean =>
-  seen.inputAt !== null && now.inputAt !== null && now.inputAt - seen.inputAt > INPUT_JITTER_MS
+  isLater(seen.inputAt, now.inputAt)
 
 /**
- * Что поменялось на экране после снимка, прямо перед действием (ADR 0129): человек трогал мышь
- * или клавиатуру - или окна в точках действия (points), а у клавиатуры (точек нет) - окна перед
+ * Человек нажимал мышь, клавиши или крутил колесо после снимка - экран мог измениться. Просто
+ * движение мыши снимок не старит (ADR 0138): человек водит курсором, пока слушает показ, а экран
+ * стоит, и отказ стоил модели лишнего круга. Система не различает виды ввода (Windows) - считается
+ * любой, как в isTouchedSince.
+ */
+export const isActedSince = (seen: Glance, now: Glance): boolean =>
+  seen.actedAt !== undefined && now.actedAt !== undefined
+    ? isLater(seen.actedAt, now.actedAt)
+    : isTouchedSince(seen, now)
+
+/**
+ * Что поменялось на экране после снимка, прямо перед действием (ADR 0129, 0138): человек нажимал
+ * мышь, клавиши или крутил колесо - или окна в точках действия (points), а у клавиатуры (точек нет) - окна перед
  * ней. Ничего - null. Чего свидетель не знает, то не сверяется.
  */
 export const changedSince = (seen: Seen, now: Glance, points: readonly Point[]): string | null =>
-  isTouchedSince(seen, now) ? USER_INPUT : windowsChangedAt(seen, now, points)
+  isActedSince(seen, now) ? USER_INPUT : windowsChangedAt(seen, now, points)
 
 /**
  * Только окна: в точках (points) или, без точек, перед клавиатурой. Метке показа Walkthrough

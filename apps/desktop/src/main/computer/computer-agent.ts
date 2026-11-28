@@ -69,6 +69,9 @@ export type ComputerPort = {
 
 const MISMATCH_NEXT = 'Look at this screenshot before you click again.'
 
+/** Начало подписи снимка в ответе: до неё - что сделано (кусок показа Walkthrough берёт эту часть). */
+export const SHOT_CAPTION = 'Screenshot of display'
+
 /** Клавиатуре точка не нужна: под капсулой она не бьёт никогда, а сверяются окна перед ней. */
 const NOWHERE = (): Point[] => []
 
@@ -145,7 +148,7 @@ export class ComputerAgent {
     const target = (frame: ShotFrame) => [toScreen(frame, at.x, at.y)]
 
     return this.act(call, target, async (frame, signal) => {
-      await this.port.hand.moveTo(toScreen(frame, at.x, at.y), frame.display.bounds, signal)
+      await this.port.hand.hover(toScreen(frame, at.x, at.y), frame.display.bounds, signal)
 
       return `The pointer is at (${at.x}, ${at.y}).`
     })
@@ -480,7 +483,7 @@ export class ComputerAgent {
       picture: shot,
       text: [
         said,
-        `Screenshot of display ${number} of ${displays.length}, ${shot.frame.width}x${shot.frame.height} px: ` +
+        `${SHOT_CAPTION} ${number} of ${displays.length}, ${shot.frame.width}x${shot.frame.height} px: ` +
           'coordinates of your actions are pixels of this picture.',
         pointer
           ? `The mouse pointer (not drawn) is at (${pointer.x}, ${pointer.y}).`

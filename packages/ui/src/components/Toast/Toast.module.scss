@@ -119,11 +119,11 @@ $dot-lane: calc(var(--size-status-dot) + var(--space-2));
 
 // Значки по первой строке - тоже по середине строчных, как кнопки в углу ответа.
 .tools {
+  @include control-on-line;
+
   display: inline-flex;
   flex-shrink: 0;
   gap: var(--space-0-5);
-  margin-block: calc((1lh - var(--size-control-sm)) / 2 + var(--offset-lowercase))
-    calc((1lh - var(--size-control-sm)) / 2 - var(--offset-lowercase));
 }
 
 .close {

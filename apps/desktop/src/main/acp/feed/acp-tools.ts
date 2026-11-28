@@ -1,8 +1,9 @@
-import type { PatchHunk, ToolAction, ToolResult } from '@shared/conversation-feed'
+import type { PatchHunk, ToolAction, ToolResult, ToolFeedItem } from '@shared/conversation-feed'
 
 import type { AcpToolCall, AcpToolContent } from '../protocol/acp-types'
 import { lineDiff } from '../../agents/changes/line-diff'
 import { hunkCounts } from '../../agents/feed/unified-diff'
+import type { AcpToolLens, AcpToolView } from './acp-feed-options'
 
 /**
  * Вызов ACP в ленте (ADR 0092): `kind` по схеме - вид действия, драйвер агента уточняет его
@@ -153,4 +154,49 @@ export const mergeToolCall = (known: AcpToolCall | undefined, update: AcpToolCal
   }
 
   return merged
+}
+
+/**
+ * Вызов ACP элементом ленты: вид - драйвер агента (lens) поверх разбора по общим полям, статус -
+ * по ходу вызова. previous - каким вызов уже стоит в ленте, at - сейчас (мс).
+ */
+export const acpToolItem = (
+  id: string,
+  call: AcpToolCall,
+  previous: ToolFeedItem | null,
+  lens: AcpToolLens,
+  at: number,
+): ToolFeedItem => {
+  // Имя инструмента - из первого сообщения о вызове: у Kimi `title` потом становится
+  // описанием («Reading README.md»), у `agy` имя - в незаявленном поле `name`.
+  const base: AcpToolView = {
+    name: typeof call['name'] === 'string' ? call['name'] : previous?.name || (call.title ?? ''),
+    input: inputOf(call),
+    action: acpToolAction(call),
+  }
+  const view = lens(call, base)
+  const ended = call.status === 'completed' || call.status === 'failed'
+  const result = ended ? acpToolResult(call, call.status === 'failed') : null
+
+  return {
+    kind: 'tool',
+    id,
+    parentToolUseId: null,
+    name: view.name,
+    input: view.input,
+    action: view.action,
+    // Отказ человека остаётся отказом: следом агент шлёт «failed».
+    status:
+      previous?.status === 'denied'
+        ? 'denied'
+        : !ended
+          ? 'running'
+          : result?.isError
+            ? 'error'
+            : 'done',
+    result: result ?? previous?.result ?? null,
+    startedAt: previous?.startedAt ?? at,
+    endedAt: ended ? at : 0,
+    closedReason: null,
+  }
 }

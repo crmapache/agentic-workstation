@@ -1,9 +1,10 @@
+import type { TFunction } from 'i18next'
 import { it, expect, describe } from 'vitest'
 
 import type { ProviderModel } from '@shared/providers'
 
 import { MAIN_MODELS } from './EditorModal.constants'
-import { modelMenu } from './EditorModal.utils'
+import { modelMenu, modeOptions } from './EditorModal.utils'
 
 const model = (value: string, custom = false, description = ''): ProviderModel => ({
   value,
@@ -30,5 +31,25 @@ describe('меню MODEL из моделей провайдера', () => {
 
   it('моделей нет (провайдер ещё не ответил) - пустое меню, а не выдуманные', () => {
     expect(modelMenu([])).toEqual({ main: [], older: [], custom: [] })
+  })
+})
+
+describe('меню MODE сценария', () => {
+  /** Подстановка вместо переводов провайдера: видно, какой ключ взят. */
+  const words = ((key: string) => key) as unknown as TFunction
+
+  it('режимы - словами из меню MODE панели провайдера сценария', () => {
+    const options = modeOptions(words, null, 'default', ['default', 'plan', 'bypassPermissions'])
+
+    expect(options.map((option) => option.label)).toEqual([
+      'agentPanel.modes.labels.default',
+      'agentPanel.modes.labels.plan',
+      'agentPanel.modes.labels.bypassPermissions',
+    ])
+    expect(options[2]?.description).toBe('agentPanel.modes.hints.bypassPermissions')
+  })
+
+  it('режим из файла, которого меню не даёт, остаётся своим пунктом', () => {
+    expect(modeOptions(words, null, 'auto').map((option) => option.id)).toContain('auto')
   })
 })

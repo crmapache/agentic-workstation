@@ -488,3 +488,147 @@ describe('computer hand', () => {
     expect(pieces('a\n😀', 1)).toEqual(['a', '\n', '😀'])
   })
 })
+
+/**
+ * Ввод мака со своей стрелкой ИИ (ADR 0139): путь идёт картинкой (aim), курсор одалживается на
+ * миг нажатия - borrow помнит, где курсор был, и возвращает его туда, как настоящий.
+ */
+const borrowedInput = (start: Point = { x: 10, y: 10 }) => {
+  const fake = fakeInput(start)
+  const aimed: Point[] = []
+  const moves: Point[] = []
+  const input: InputDriver = {
+    ...fake.input,
+    mouse: (motion, at, button, clicks, flags) => {
+      if (motion === 'move' || motion === 'drag') moves.push({ ...at })
+      fake.input.mouse(motion, at, button, clicks, flags)
+    },
+    aim: (at) => aimed.push({ ...at }),
+    borrow: async (work) => {
+      const home = { ...fake.state.at }
+
+      fake.events.push('borrow')
+
+      try {
+        return await work()
+      } finally {
+        fake.state.at = home
+        fake.events.push('return')
+      }
+    },
+  }
+
+  return { ...fake, input, aimed, moves }
+}
+
+describe('ComputerHand with its own pointer (ADR 0139)', () => {
+  it('glides only its pointer and borrows the cursor just for the press', async () => {
+    const { input, events, aimed, moves, state } = borrowedInput({ x: 10, y: 10 })
+    const hand = new ComputerHand(input, instant())
+
+    await hand.click(
+      { x: 400, y: 300 },
+      AREA,
+      { button: 'left', count: 1, modifiers: [] },
+      signal(),
+    )
+
+    expect(aimed.length).toBeGreaterThan(3)
+    expect(aimed.at(-1)).toEqual({ x: 400, y: 300 })
+    // Курсор человека ехал одним шагом в точку нажатия - и вернулся домой.
+    expect(moves).toEqual([{ x: 400, y: 300 }])
+    expect(events).toEqual(['borrow', 'down:left:1', 'up:left:1', 'return'])
+    expect(state.at).toEqual({ x: 10, y: 10 })
+    expect(hand.cursor()).toEqual({ x: 400, y: 300 })
+  })
+
+  it('does not stop when the person moves their own mouse meanwhile', async () => {
+    const { input, events, state } = borrowedInput()
+    const hand = new ComputerHand(
+      input,
+      instant(() => {
+        state.at = { x: state.at.x + 7, y: state.at.y + 3 }
+      }),
+    )
+
+    await hand.click(
+      { x: 300, y: 200 },
+      AREA,
+      { button: 'left', count: 1, modifiers: [] },
+      signal(),
+    )
+    await hand.waitForStill(signal())
+
+    expect(events).toContain('down:left:1')
+  })
+
+  it('still waits while the person holds a mouse button, but not for their moves', async () => {
+    const { input, state } = borrowedInput()
+    let sleeps = 0
+    const now = { value: 0 }
+    const hand = new ComputerHand(input, {
+      random: () => 0.5,
+      now: () => now.value,
+      sleep: (ms) => {
+        sleeps += 1
+        now.value += Math.max(ms, 0)
+        state.at = { x: state.at.x + 10, y: state.at.y }
+        if (sleeps === 3) state.button = false
+
+        return Promise.resolve()
+      },
+    })
+
+    state.button = true
+    await hand.waitForStill(signal())
+
+    expect(sleeps).toBeGreaterThan(3)
+  })
+
+  it('drags with one borrow and lets go at the target', async () => {
+    const { input, events, moves, state } = borrowedInput({ x: 50, y: 50 })
+    const hand = new ComputerHand(input, instant())
+
+    await hand.drag({ x: 100, y: 100 }, { x: 300, y: 120 }, AREA, signal())
+
+    expect(events).toEqual(['borrow', 'down:left:1', 'up:left:1', 'return'])
+    expect(moves.at(-1)).toEqual({ x: 300, y: 120 })
+    expect(state.at).toEqual({ x: 50, y: 50 })
+  })
+
+  it('scrolls under its pointer and hovers by a borrow that leaves no click', async () => {
+    const { input, events } = borrowedInput()
+    const hand = new ComputerHand(input, instant())
+
+    await hand.scroll({ x: 200, y: 200 }, AREA, 300, 0, signal())
+    await hand.hover({ x: 250, y: 220 }, AREA, signal())
+
+    expect(events[0]).toBe('borrow')
+    expect(events.filter((event) => event.startsWith('scroll')).length).toBeGreaterThan(0)
+    expect(events.slice(-2)).toEqual(['borrow', 'return'])
+  })
+
+  it('gives the cursor back when the press is refused', async () => {
+    const { input, events, state } = borrowedInput({ x: 5, y: 5 })
+    const hand = new ComputerHand(
+      {
+        ...input,
+        elementAt: () => ({
+          element: { role: 'button', name: 'Delete', app: 'Mail', isActionable: true },
+        }),
+      },
+      instant(),
+    )
+
+    await expect(
+      hand.click(
+        { x: 100, y: 100 },
+        AREA,
+        { button: 'left', count: 1, modifiers: [], expect: 'Save' },
+        signal(),
+      ),
+    ).rejects.toBeInstanceOf(ComputerError)
+    expect(events).toEqual(['borrow', 'return'])
+    expect(state.at).toEqual({ x: 5, y: 5 })
+  })
+})

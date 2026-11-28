@@ -276,9 +276,9 @@ export class WalkthroughStage {
       const now = this.ports.glance()
       const moved = [
         ...this.lit.map(({ box, glance }) => ({ glance, anchors: boxAnchors(box) })),
-        ...this.strokes.map(({ pen, points, glance }) => ({
+        ...this.strokes.map(({ points, glance }) => ({
           glance,
-          anchors: strokeAnchors(pen, points),
+          anchors: strokeAnchors(points),
         })),
       ].some(({ glance, anchors }) => windowsChangedAt(glance, now, anchors) !== null)
 

@@ -119,6 +119,99 @@
       "description": "Nothing asks. Only where mistakes are cheap"
     }
   },
+  "providerModes": {
+    "claude": {
+      "default": {
+        "description": "Claude asks before editing files or running commands"
+      },
+      "plan": {
+        "description": "Claude explores and plans, changes nothing"
+      },
+      "auto": {
+        "description": "Claude decides what is safe to run on its own"
+      }
+    },
+    "codex": {
+      "default": {
+        "label": "Ask every time",
+        "description": "Codex asks before anything not known to be safe"
+      },
+      "acceptEdits": {
+        "label": "Auto",
+        "short": "Auto",
+        "description": "Works in the project folder on its own, asks to step outside it"
+      },
+      "readOnly": {
+        "description": "Codex reads and answers, asks before changing anything"
+      },
+      "plan": {
+        "description": "Codex explores and plans, changes nothing"
+      },
+      "bypassPermissions": {
+        "label": "Full access",
+        "short": "Full",
+        "description": "No sandbox, no questions, network on. Only where mistakes are cheap"
+      }
+    },
+    "antigravity": {
+      "default": {
+        "label": "Default",
+        "description": "Antigravity asks before edits and commands"
+      },
+      "acceptEdits": {
+        "description": "File edits in the project go through, commands still ask"
+      },
+      "auto": {
+        "description": "Edits and safe commands go through, irreversible actions ask"
+      },
+      "plan": {
+        "label": "Plan",
+        "description": "Antigravity plans carefully before doing anything"
+      },
+      "bypassPermissions": {
+        "label": "Skip permissions",
+        "short": "Skip",
+        "description": "Nothing asks except denylisted commands. Only where mistakes are cheap"
+      }
+    },
+    "kimi": {
+      "default": {
+        "label": "Default",
+        "description": "Edits in the project go through, commands and connectors ask"
+      },
+      "auto": {
+        "label": "YOLO",
+        "short": "YOLO",
+        "description": "Everything goes through, dangerous commands still ask"
+      },
+      "plan": {
+        "label": "Plan",
+        "description": "Kimi explores and plans, changes nothing"
+      },
+      "bypassPermissions": {
+        "label": "Auto",
+        "short": "Auto"
+      }
+    },
+    "opencode": {
+      "default": {
+        "label": "Ask every time"
+      },
+      "acceptEdits": {
+        "label": "Auto",
+        "short": "Auto",
+        "description": "Edits files on its own, asks before commands and the web"
+      },
+      "readOnly": {
+        "description": "OpenCode reads and answers, asks before changing anything"
+      },
+      "bypassPermissions": {
+        "label": "Full access",
+        "short": "Full",
+        "description": "No questions at all. Only where mistakes are cheap"
+      }
+    }
+  },
   "time": {
     "justNow": "just now",
     "seconds": "{{count}}s",
@@ -469,9 +562,11 @@
       "command-lost": "A background command stopped with the agent",
       "monitor-lost": "A monitor stopped with the agent",
       "wakeup-lost": "The wakeup the agent set was lost with it",
+      "background-report": "A background task reported back",
       "voice-started": "Voice call started",
       "voice-ended": "Voice call ended",
-      "voice-heard": "Cut off here, you heard up to"
+      "voice-heard": "Cut off here, you heard up to",
+      "voice-aside": "Not sent to the agent, unclear or not in the call language"
     },
     "tooBig": "Too large to show on the phone. It is in full in the IDE.",
     "kinds": {
@@ -485,6 +580,13 @@
     },
     "loadingEarlier": "Loading earlier messages",
     "rewind": "Rewind",
+    "backgroundReport": {
+      "completed": "A background task finished",
+      "failed": "A background task failed",
+      "lost": "A background task was lost when the agent stopped",
+      "timed_out": "A background task ran out of time",
+      "killed": "A background task was stopped"
+    },
     "voiceFrom": {
       "desktop": "from the panel",
       "phone": "from the phone"

@@ -44,7 +44,7 @@ export const ScenarioView = ({ scenario }: { scenario: ScenarioWire }) => {
           description={stageRepeat(t, stage) || undefined}>
           <div className={styles.cards}>
             {stage.cards.map((card) => (
-              <CardItem key={card.id} card={card} />
+              <CardItem key={card.id} card={card} provider={scenario.head.provider ?? ''} />
             ))}
           </div>
         </Section>

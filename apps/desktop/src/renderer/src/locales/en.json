@@ -194,6 +194,12 @@
       "region_global": "Global",
       "region_eu": "EU",
       "stillHere": "Soft tone while the agent works silently",
+      "walkthroughEffort": "Reasoning during a walkthrough",
+      "walkthroughEffortHint": "Lower is faster between steps. The chat gets its own level back when the walkthrough ends.",
+      "walkthroughEffort_chat": "Same as the chat",
+      "walkthroughEffort_low": "Low",
+      "walkthroughEffort_medium": "Medium",
+      "walkthroughEffort_high": "High",
       "nextCall": "Language and voices apply from the next call.",
       "voiceFor": "{{language}} voice",
       "keyRefused_malformed": "This does not look like a Deepgram key",
@@ -1729,22 +1735,6 @@
           "xhigh": "Deep work on hard problems",
           "max": "Everything it has, slowest",
           "ultra": "Beyond max, for the hardest problems"
-        },
-        "modes": {
-          "default": "Ask before edits",
-          "acceptEdits": "Accept edits",
-          "readOnly": "Read only",
-          "plan": "Plan mode",
-          "auto": "Auto",
-          "bypassPermissions": "Bypass permissions"
-        },
-        "modeHints": {
-          "default": "Asks before editing files or running commands",
-          "acceptEdits": "File edits go through, commands still ask",
-          "readOnly": "Reads and answers, asks before changing anything",
-          "plan": "Explores and plans, changes nothing",
-          "auto": "Decides what is safe to run on its own",
-          "bypassPermissions": "Nothing asks. Only where mistakes are cheap"
         }
       },
       "inputs": {
@@ -2768,6 +2758,14 @@
         "restarted": "{{cli}} was restarted here, and the wakeup the agent set for {{clock}} was lost with it.",
         "exited": "{{cli}} stopped, and the wakeup the agent set for {{clock}} was lost with it."
       },
+      "backgroundReport": {
+        "completed": "A background task finished:",
+        "failed": "A background task failed:",
+        "lost": "{{cli}} stopped, and this background task was lost with it:",
+        "timed_out": "A background task ran out of time:",
+        "killed": "A background task was stopped:",
+        "other": "A background task reported back:"
+      },
       "voice": {
         "label": "VOICE",
         "started": {
@@ -2782,7 +2780,8 @@
           "deepgram": "Deepgram was not answering",
           "shutdown": "the IDE closed"
         },
-        "heard": "Cut off here. You heard up to: “{{heard}}”"
+        "heard": "Cut off here. You heard up to: “{{heard}}”",
+        "aside": "Not sent to the agent: unclear or not in the call language. Heard: “{{heard}}”"
       }
     },
     "permission": {
@@ -3953,7 +3952,7 @@
         "default": "Ask me in Notifications",
         "acceptEdits": "Accept file edits",
         "readOnly": "Read only (no file edits)",
-        "auto": "Auto (Claude decides what is safe)",
+        "auto": "Auto ({{agent}} decides what is safe)",
         "bypassPermissions": "Allow everything"
       },
       "enabled": "Run on schedule",
@@ -4867,10 +4866,8 @@
     "statusName": "Walkthrough",
     "barState": "Walkthrough · {{state}}",
     "panel": {
-      "label": "Walkthrough pens",
-      "outline": "Circle",
-      "underline": "Underline",
-      "arrow": "Arrow",
+      "label": "Walkthrough marker",
+      "marker": "Marker",
       "erase": "Clear"
     }
   },

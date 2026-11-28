@@ -47,7 +47,7 @@ export const voiceNote = ({ lang, heard, walkthrough, drawn }: VoiceOutgoing): s
     walkthrough
       ? '- Start every reply with one short sentence of what you are about to do, before any tool call: the user is looking at another app and waits for your voice.'
       : '- Before long work, say in one short sentence what you are about to do.',
-    '- If the words look like a speech recognition mistake, ask again instead of guessing.',
+    '- If the words look like a speech recognition mistake, do not ask the user to repeat: go on with what you were doing, they repeat it if it mattered.',
   ]
 
   if (drawn) {

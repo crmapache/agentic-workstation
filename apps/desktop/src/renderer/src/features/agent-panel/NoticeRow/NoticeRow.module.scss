@@ -152,15 +152,30 @@
   font-size: var(--font-size-xs);
 }
 
-// Ошибка - красная плашка с крестиком: текст CLI как есть, адреса в нём - ссылки.
+// Ошибка - красная плашка с крестиком: текст CLI как есть, адреса в нём - ссылки. Крестик стоит
+// по первой строке и не раздувает её (control-on-line) - по середине строчных букв, поэтому и
+// поля сверху и снизу сдвинуты на ту же поправку: середина строчных и крестик приходятся ровно
+// на середину однострочной плашки, а глаз центрирует текст по строчным. Справа поле узкое: у
+// крестика своё поле вокруг значка. Кегль и межстрочный - здесь, чтобы крестик мерил ту же
+// строку, что и текст.
 .error {
   @include tinted-plaque(var(--color-danger));
 
   display: flex;
   align-items: flex-start;
   gap: var(--space-2);
-  padding: var(--space-2) var(--space-1) var(--space-2) var(--space-3);
+  padding: calc(var(--space-3) - var(--offset-lowercase)) var(--space-1)
+    calc(var(--space-3) + var(--offset-lowercase)) var(--space-3);
   border-radius: var(--radius-md);
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-snug);
+}
+
+.errorClose {
+  @include control-on-line;
+
+  display: flex;
+  flex-shrink: 0;
 }
 
 .errorBody {
@@ -172,14 +187,11 @@
 }
 
 .errorTitle {
-  font-size: var(--font-size-sm);
   font-weight: var(--font-weight-medium);
 }
 
 .errorText {
   color: var(--color-fg);
-  font-size: var(--font-size-sm);
-  line-height: var(--line-height-snug);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   user-select: text;

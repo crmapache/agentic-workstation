@@ -2,21 +2,12 @@ import { numberArg, stringArg, ToolOutput, NativeSource } from '../native-tools'
 import type { NativeTool } from '../native-tools'
 import type { ComputerAgent, ComputerAnswer } from '../../../computer/computer-agent'
 import { ComputerError } from '../../../computer/computer-error'
-import { WAIT_MAX_S, WHEEL_NOTCH_PX, WHEEL_NOTCHES_MAX } from '../../../computer/computer.constants'
-import {
-  schema,
-  stepOf,
-  chordArg,
-  deskCall,
-  oneOfArg,
-  pointArg,
-  typeArgs,
-  expectArg,
-  POINT_PROPERTIES,
-} from './computer-args'
+import { WAIT_MAX_S, WHEEL_NOTCHES_MAX } from '../../../computer/computer.constants'
+import { BUTTONS, DIRECTIONS, COMPUTER_ACTIONS } from './computer-actions'
+import { schema, stepOf, deskCall, pointArg, POINT_PROPERTIES } from './computer-args'
 
 /** Снимок с подписью - картинкой и текстом, как его отдаёт MCP. */
-const answer = ({ picture, text, isRefusal }: ComputerAnswer) =>
+export const answer = ({ picture, text, isRefusal }: ComputerAnswer) =>
   new ToolOutput({
     content: [
       { type: 'image', data: picture.data, mimeType: picture.mimeType },
@@ -26,10 +17,6 @@ const answer = ({ picture, text, isRefusal }: ComputerAnswer) =>
   })
 
 const AFTER = 'Returns a fresh screenshot.'
-
-const DIRECTIONS = ['up', 'down', 'left', 'right'] as const
-
-const BUTTONS = ['left', 'right', 'middle'] as const
 
 /**
  * Инструменты Computer Use (ADR 0057): снимок и его область - чтение, действия мышью и
@@ -119,23 +106,14 @@ export const COMPUTER_TOOLS: NativeTool<ComputerAgent>[] = [
       },
       ['x', 'y'],
     ),
-    run: async (args, agent, call) =>
-      answer(
-        await agent.click(deskCall(call, stepOf(args, 'click')), pointArg(args), {
-          button: oneOfArg(args, 'button', BUTTONS, 'left'),
-          count: numberArg(args, 'clicks', { min: 1, max: 3, fallback: 1 }),
-          chord: chordArg(stringArg(args, 'modifiers')),
-          ...expectArg(args),
-        }),
-      ),
+    run: async (args, agent, call) => answer(await COMPUTER_ACTIONS.click(args, agent, call)),
   },
   {
     name: 'move',
     description: `Move the mouse to a point without clicking: hover menus, tooltips. ${AFTER}`,
     access: 'write',
     inputSchema: schema(POINT_PROPERTIES, ['x', 'y']),
-    run: async (args, agent, call) =>
-      answer(await agent.move(deskCall(call, stepOf(args, 'move')), pointArg(args))),
+    run: async (args, agent, call) => answer(await COMPUTER_ACTIONS.move(args, agent, call)),
   },
   {
     name: 'drag',
@@ -149,14 +127,7 @@ export const COMPUTER_TOOLS: NativeTool<ComputerAgent>[] = [
       },
       ['x', 'y', 'to_x', 'to_y'],
     ),
-    run: async (args, agent, call) =>
-      answer(
-        await agent.drag(
-          deskCall(call, stepOf(args, 'drag')),
-          pointArg(args),
-          pointArg(args, 'to_x', 'to_y'),
-        ),
-      ),
+    run: async (args, agent, call) => answer(await COMPUTER_ACTIONS.drag(args, agent, call)),
   },
   {
     name: 'scroll',
@@ -173,20 +144,7 @@ export const COMPUTER_TOOLS: NativeTool<ComputerAgent>[] = [
       },
       ['x', 'y', 'direction'],
     ),
-    run: async (args, agent, call) => {
-      const direction = oneOfArg(args, 'direction', DIRECTIONS, 'down')
-      const amount = numberArg(args, 'amount', { min: 1, max: WHEEL_NOTCHES_MAX, fallback: 5 })
-      const pixels = amount * WHEEL_NOTCH_PX
-      const sign = direction === 'up' || direction === 'left' ? -1 : 1
-      const isVertical = direction === 'up' || direction === 'down'
-
-      return answer(
-        await agent.scroll(deskCall(call, stepOf(args, 'scroll', direction)), pointArg(args), {
-          down: isVertical ? sign * pixels : 0,
-          right: isVertical ? 0 : sign * pixels,
-        }),
-      )
-    },
+    run: async (args, agent, call) => answer(await COMPUTER_ACTIONS.scroll(args, agent, call)),
   },
   {
     // Перевод строки - Shift+Return, многострочный текст с submit - отказ (ADR 0095): сообщение
@@ -201,11 +159,7 @@ export const COMPUTER_TOOLS: NativeTool<ComputerAgent>[] = [
       },
       ['text'],
     ),
-    run: async (args, agent, call) => {
-      const { text, submit } = typeArgs(args)
-
-      return answer(await agent.type(deskCall(call, stepOf(args, 'type')), text, submit))
-    },
+    run: async (args, agent, call) => answer(await COMPUTER_ACTIONS.type(args, agent, call)),
   },
   {
     name: 'key',
@@ -218,16 +172,7 @@ export const COMPUTER_TOOLS: NativeTool<ComputerAgent>[] = [
       },
       ['keys'],
     ),
-    run: async (args, agent, call) => {
-      const keys = stringArg(args, 'keys', true)
-      const chord = chordArg(keys)
-
-      if (!chord) throw new ComputerError('failed', '"keys" is empty.')
-
-      const repeat = numberArg(args, 'repeat', { min: 1, max: 20, fallback: 1 })
-
-      return answer(await agent.key(deskCall(call, stepOf(args, 'key', keys)), chord, keys, repeat))
-    },
+    run: async (args, agent, call) => answer(await COMPUTER_ACTIONS.key(args, agent, call)),
   },
   {
     name: 'open_app',

@@ -59,8 +59,8 @@ export const useFadingLit = (
 
 /**
  * Рисунок пометки инструментом в руке человека: нажал - ведёт, отпустил - пометка уходит главному
- * процессу (точки окна). Обводка - путь руки, подчёркивание и стрелка - начало и конец. Правая
- * кнопка - отложить инструмент: клавиатуры у окна без фокуса нет, Escape не дойдёт.
+ * процессу (точки окна) - путь руки маркером. Правая кнопка - отложить инструмент: клавиатуры у
+ * окна без фокуса нет, Escape не дойдёт.
  */
 export const usePenDrawing = (pen: WalkthroughPen | null) => {
   const [live, setLive] = useState<Drawing | null>(null)
@@ -91,7 +91,7 @@ export const usePenDrawing = (pen: WalkthroughPen | null) => {
 
     drawing.current = {
       pen: current.pen,
-      points: nextPoints(current.points, point, current.pen !== 'outline'),
+      points: nextPoints(current.points, point),
     }
     setLive(drawing.current)
   }

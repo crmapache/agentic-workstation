@@ -1,6 +1,6 @@
 import type { ToolAction } from '@shared/conversation-feed'
 
-import type { AcpToolLens } from '../acp/feed/acp-feed-builder'
+import type { AcpToolLens } from '../acp/feed/acp-feed-options'
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)

@@ -100,13 +100,16 @@ export class AcpCatalog {
   replay(sessionId: string, projectPath: string): Promise<FeedItem[] | null> {
     return this.run(async (process) => {
       const init = await process.initialized
-      const builder = new AcpFeedBuilder(
-        undefined,
-        Date.now,
-        this.options.agent.lens([]),
-        this.options.agent.toolId,
-        'p1-',
-      )
+      const { agent } = this.options
+      // Когда написаны сообщения, ACP при повторе не говорит - знает журнал агента (Kimi).
+      const timeOf = await agent.historyTimes?.(sessionId).catch(() => undefined)
+      const builder = new AcpFeedBuilder({
+        lens: agent.lens([]),
+        toolId: agent.toolId,
+        ...(agent.prompts && { prompts: agent.prompts }),
+        ...(timeOf && { timeOf }),
+        idPrefix: 'p1-',
+      })
 
       if (!init.agentCapabilities?.loadSession) return null
 

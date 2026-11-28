@@ -87,6 +87,8 @@ export class ComputerRuntime {
       cursor: () => input.cursor(),
       system: systemCursor(),
       mark: this.pointerWindow,
+      // Мак: своя стрелка ИИ, курсор человека рука одалживает на миг нажатия (ADR 0139).
+      isSeparate: input.borrow !== undefined,
     })
     // Мышь у ИИ, пока стол держит компьютер; на паузе она у человека.
     this.desk = new ComputerDesk((view) => {
@@ -119,6 +121,7 @@ export class ComputerRuntime {
 
     this.walkthrough = new WalkthroughDesk({
       computer: this.agent,
+      sharesMouse: input.borrow === undefined,
       stage: new WalkthroughStage({
         windows: { marks: this.marks, panel: this.panel },
         glance: () => this.agent.glance(),

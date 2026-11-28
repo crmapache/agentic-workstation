@@ -1,6 +1,6 @@
 import { it, expect, describe } from 'vitest'
 
-import { asQuestion, WALKTHROUGH_TOOLS } from './walkthrough-tools'
+import { asQuestion, WALKTHROUGH_TOOLS, WALKTHROUGH_READ_TOOLS } from './walkthrough-tools'
 
 describe('walkthrough tools (ADR 0135)', () => {
   // Синтез произносит вопрос вопросом только со знаком вопроса в конце (замер 2026-11-26).
@@ -14,8 +14,26 @@ describe('walkthrough tools (ADR 0135)', () => {
   it('highlights instead of the marker, and every highlight has its words', () => {
     const names = WALKTHROUGH_TOOLS.map((tool) => tool.name)
 
-    expect(names).toEqual(['highlight', 'clear', 'ask', 'wait_for_user', 'user_marks', 'finish'])
+    expect(names).toEqual([
+      'highlight',
+      'show',
+      'clear',
+      'ask',
+      'wait_for_user',
+      'user_marks',
+      'finish',
+    ])
     expect(WALKTHROUGH_TOOLS[0]?.inputSchema['required']).toContain('say')
-    expect(WALKTHROUGH_TOOLS.every((tool) => tool.access === 'read')).toBe(true)
+  })
+
+  // ADR 0138: кусок показа нажимает и печатает - спрашивается, как Computer Use; прочее - нет.
+  it('asks before a piece of the show, and never before the rest', () => {
+    const writes = WALKTHROUGH_TOOLS.filter((tool) => tool.access !== 'read').map(
+      (tool) => tool.name,
+    )
+
+    expect(writes).toEqual(['show'])
+    expect(WALKTHROUGH_READ_TOOLS).not.toContain('show')
+    expect(WALKTHROUGH_READ_TOOLS).toContain('highlight')
   })
 })

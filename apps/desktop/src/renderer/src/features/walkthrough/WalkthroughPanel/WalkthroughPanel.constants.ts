@@ -1,10 +1,8 @@
-import { Eraser, Pencil, Underline, MoveUpRight } from 'lucide-react'
+import { Eraser, Highlighter } from 'lucide-react'
 
-/** Инструменты панели по порядку: значок и ключ подписи (ADR 0135). */
+/** Инструменты панели по порядку: значок и ключ подписи (ADR 0138 - один маркер). */
 export const PEN_TOOLS = [
-  { pen: 'outline', icon: Pencil, labelKey: 'walkthrough.panel.outline' },
-  { pen: 'underline', icon: Underline, labelKey: 'walkthrough.panel.underline' },
-  { pen: 'arrow', icon: MoveUpRight, labelKey: 'walkthrough.panel.arrow' },
+  { pen: 'marker', icon: Highlighter, labelKey: 'walkthrough.panel.marker' },
 ] as const
 
 /** Кнопка «стереть мои пометки» под инструментами. */

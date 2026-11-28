@@ -21,6 +21,7 @@ import type {
 import type { VoiceReadRefusal } from '@shared/voice-reading'
 
 import type { ConversationsPort } from '../remote/bridge/bridge-ports'
+import { lendEffort } from './call-effort'
 import { previewVoice } from './voice-preview'
 import type { VoiceSamples } from './voice-samples'
 import type { VoiceStore } from './voice-store'
@@ -77,7 +78,8 @@ export const realTimer: Timer = (run, ms) => {
  * положат; лента и состояние панелей доходят до него отсюда.
  */
 export class VoiceService {
-  private active: { call: VoiceCall; provider: ProviderId } | null = null
+  /** Звонок и его панель; restore - вернуть разговору уровень рассуждений после показа. */
+  private active: { call: VoiceCall; provider: ProviderId; restore?: () => void } | null = null
   /**
    * Звонок поднимается (разговор ещё открывается): бронь ставится до первого ожидания, иначе два
    * старта в одну секунду (двойное нажатие, панель и телефон) открыли бы два звонка.
@@ -301,7 +303,10 @@ export class VoiceService {
     try {
       call.start(feed?.items ?? [])
       call.conversation(conversationOf(port.getState(), conversationId))
-      if (mode === 'walkthrough') this.deps.walkthrough?.started(conversationId)
+      if (mode === 'walkthrough') {
+        this.deps.walkthrough?.started(conversationId)
+        this.active.restore = lendEffort(port, conversationId, settings.walkthroughEffort)
+      }
     } catch (error) {
       // Звонок не поднялся (Deepgram не принял соединение) - он не должен висеть «занято».
       console.warn('Voice: the call did not start', error)
@@ -349,6 +354,7 @@ export class VoiceService {
   private ended(call: VoiceCall, reason: VoiceCallEnd): void {
     if (this.active?.call !== call) return
 
+    this.active.restore?.()
     this.active = null
     if (call.mode === 'walkthrough') this.deps.walkthrough?.ended(call.conversationId, reason)
     this.deps.onEnded?.(call.view, reason)

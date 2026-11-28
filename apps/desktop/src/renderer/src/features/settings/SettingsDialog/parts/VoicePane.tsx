@@ -9,7 +9,12 @@ import { Slider } from '@agentic-workstation/ui/Slider'
 import { Switch } from '@agentic-workstation/ui/Switch'
 
 import styles from '../SettingsDialog.module.scss'
-import { regionChoices, bargeInChoices, permissionChoices } from '../../voice-settings.utils'
+import {
+  regionChoices,
+  bargeInChoices,
+  permissionChoices,
+  walkthroughEffortChoices,
+} from '../../voice-settings.utils'
 import { providerChoices } from '../../../../lib/provider-choices'
 import { useProviders } from '../../../../state/providers.queries'
 import { useVoice, useSetVoiceSettings } from '../../../../state/voice.queries'
@@ -21,7 +26,8 @@ import { VoiceLanguageCard } from './VoiceLanguageCard'
 /**
  * Раздел «Voice» (ADR 0104): включить голосовой режим и ключ Deepgram - первыми, как велит
  * спецификация; язык и голоса; поведение звонка - скорость, перебивание, разрешения, провайдер,
- * регион. Скорость и перебивание - со следующей фразы, остальное - со следующего звонка.
+ * регион, уровень рассуждений показа. Скорость и перебивание - со следующей фразы, остальное - со
+ * следующего звонка.
  */
 export const VoicePane = () => {
   const { t } = useTranslation()
@@ -103,6 +109,18 @@ export const VoicePane = () => {
             options={regionChoices(t)}
             onPick={(region) =>
               handleChange({ ...settings, region: region as VoiceSettings['region'] })
+            }
+          />
+          <PickRow
+            label={t('settings.voice.walkthroughEffort')}
+            description={t('settings.voice.walkthroughEffortHint')}
+            value={settings.walkthroughEffort}
+            options={walkthroughEffortChoices(t)}
+            onPick={(level) =>
+              handleChange({
+                ...settings,
+                walkthroughEffort: level as VoiceSettings['walkthroughEffort'],
+              })
             }
           />
           <SettingRow label={t('settings.voice.stillHere')}>

@@ -6,7 +6,7 @@ import { POINTER_WATCH_MS, POINTER_MOTION_GRACE_MS } from './computer.constants'
 import type { Point, InputDriver } from './computer.types'
 
 /** Мышь, системная стрелка, окно стрелки ИИ и часы - подставные, с журналом вызовов. */
-const setup = (options: { canHide?: boolean } = {}) => {
+const setup = (options: { canHide?: boolean; isSeparate?: boolean } = {}) => {
   const log: string[] = []
   const mouse: { at: Point } = { at: { x: 100, y: 100 } }
   let now = 0
@@ -39,6 +39,7 @@ const setup = (options: { canHide?: boolean } = {}) => {
       hide: () => log.push('mark hide'),
     },
     clock,
+    isSeparate: options.isSeparate,
   })
 
   /** Время идёт, проверки мыши срабатывают по расписанию. */
@@ -184,5 +185,50 @@ describe('ввод со стрелкой', () => {
 
     expect(events).toEqual(['move', 'down', 'drag', 'up'])
     expect(log.slice(2)).toEqual(['mark move 5,6', 'mark press', 'mark move 7,8'])
+  })
+})
+
+describe('своя стрелка ИИ на маке (ADR 0139)', () => {
+  it('системную стрелку не прячет никогда: синяя едет за рукой, мышь человека ей не помеха', () => {
+    const { pointer, log, mouse, pass, isWatching } = setup({ isSeparate: true })
+
+    pointer.setActive(true)
+    pointer.moved({ x: 300, y: 200 })
+    mouse.at = { x: 900, y: 700 }
+    pass(POINTER_MOTION_GRACE_MS * 4)
+    pointer.pressed()
+    pointer.setActive(false)
+
+    expect(log).toEqual(['mark show 100,100', 'mark move 300,200', 'mark press', 'mark hide'])
+    expect(isWatching()).toBe(false)
+  })
+
+  it('после паузы синяя встаёт там, где рука её оставила, а не у курсора человека', () => {
+    const { pointer, log, mouse } = setup({ isSeparate: true })
+
+    pointer.setActive(true)
+    pointer.moved({ x: 300, y: 200 })
+    pointer.setActive(false)
+    mouse.at = { x: 900, y: 700 }
+    pointer.setActive(true)
+
+    expect(log.at(-1)).toBe('mark show 300,200')
+  })
+
+  it('путь картинкой (aim) - только со своей стрелкой', () => {
+    const { pointer } = setup({ isSeparate: true })
+    const base: InputDriver = {
+      cursor: () => ({ x: 0, y: 0 }),
+      mouse: () => undefined,
+      key: () => undefined,
+      text: () => undefined,
+      typing: { chunk: 1, holdMs: 0, gapMs: 0 },
+      scroll: () => undefined,
+      heldFlags: () => 0,
+      isButtonHeld: () => false,
+    }
+
+    expect(withPointer(base, pointer).aim).toBeUndefined()
+    expect(withPointer({ ...base, borrow: (work) => work() }, pointer).aim).toBeTypeOf('function')
   })
 })

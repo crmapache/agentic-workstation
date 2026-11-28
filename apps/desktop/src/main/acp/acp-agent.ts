@@ -3,8 +3,9 @@ import type { CliNeed, ModelInfo, EffortLevel, PermissionMode } from '@shared/co
 import type { ProviderId } from '@shared/providers'
 
 import type { Environment } from '../process/shell-env'
+import type { AcpFollower, AcpOwnEvent, AcpFollowFrom } from './acp-follow'
 import type { AcpLogin } from './acp-sign-in'
-import type { AcpToolId, AcpToolLens } from './feed/acp-feed-builder'
+import type { AcpToolId, AcpToolLens, AcpPromptReader } from './feed/acp-feed-options'
 import type { AcpConfigOption, AcpSessionSetup } from './protocol/acp-types'
 
 /** Найденный CLI агента: путь и окружение оболочки входа человека. */
@@ -52,6 +53,26 @@ export type AcpAgent = {
   lens: (servers: readonly string[]) => AcpToolLens
   /** Устойчивая часть id вызова (у Kimi номер до двоеточия меняется при повторе). */
   toolId: AcpToolId
+  /**
+   * Что агент при повторе истории отдаёт сообщением человека, хотя писал не человек (Kimi: отчёты
+   * фоновых задач, загруженный скилл, ход цели). Нет - всё повторённое считается словами человека.
+   */
+  prompts?: AcpPromptReader
+  /**
+   * Ходы, которые агент начинает сам и по ACP не присылает, и его фоновые задачи (ADR 0137, Kimi
+   * 2.7: отчёт фоновой задачи, ход цели, сообщение из его очереди) - драйвер читает их из журнала
+   * агента. Нет - всё, что делает агент, приходит по ACP.
+   */
+  follow?: (
+    sessionId: string,
+    from: AcpFollowFrom,
+    emit: (event: AcpOwnEvent) => void,
+  ) => AcpFollower
+  /**
+   * Когда написаны сообщения разговора (ACP повторяет историю без времени): ответ - время куска
+   * сообщения человека по его тексту, null - не известно. Нет - время повтора.
+   */
+  historyTimes?: (sessionId: string) => Promise<(text: string) => number | null>
   /** Указания IDE панели (acp-briefing.ts): где агент работает и как человек ему отвечает. */
   briefing: string
   /**

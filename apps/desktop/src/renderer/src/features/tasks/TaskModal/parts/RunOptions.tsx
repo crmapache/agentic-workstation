@@ -8,6 +8,7 @@ import { Switch } from '@agentic-workstation/ui/Switch'
 import type { RunOptionsProps } from '../TaskModal.types'
 import { switchedTo, taskModesOf, taskEffortsOf } from '../TaskModal.utils'
 import { modelChoices, providerChoices } from '../../../../lib/provider-choices'
+import { providerI18n } from '../../../../lib/provider-i18n'
 import { useProviders } from '../../../../state/providers.queries'
 
 /**
@@ -30,9 +31,11 @@ export const RunOptions = ({ draft, onChange }: RunOptionsProps) => {
       description: t(`tasks.form.effortHints.${level}`),
     })),
   ]
+  // Режим - словами провайдера задания: YOLO у Kimi - не «Claude решает, что безопасно».
+  const words = providerI18n(draft.provider).t
   const modeChoices = taskModesOf(provider).map((mode) => ({
     value: mode,
-    label: t(`tasks.form.modes.${mode}`),
+    label: words(`tasks.form.modes.${mode}`),
   }))
   // Ритм и наверстывание - только у задания по расписанию: поручение живёт до результата.
   const scheduled = draft.kind === 'schedule' && draft.schedule.repeat !== 'manual'

@@ -101,6 +101,14 @@ export class AcpTurnTranslator {
     if (update.sessionUpdate === 'tool_call') this.closeMessage()
   }
 
+  /**
+   * Сообщение модели кончилось, хотя вызова не было: кусок ответа из журнала агента приходит
+   * целым, и свой ход агента посреди хода прогона - уже другое сообщение (ADR 0137).
+   */
+  breakMessage(): void {
+    this.closeMessage()
+  }
+
   /** Ответ агента на ход: причина остановки (и расход, если агент его дал). */
   ended(result: AcpPromptResult): void {
     this.closeMessage()

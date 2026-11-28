@@ -76,10 +76,22 @@ describe('what changed on the screen since the screenshot', () => {
 
   it('the user touched the mouse or keyboard after the screenshot', () => {
     expect(changedSince(seen(), now({ inputAt: 7400 }), [{ x: 100, y: 100 }])).toMatch(
-      /used the mouse or keyboard/,
+      /clicked, typed or scrolled/,
     )
     // Те же «сколько назад», прочитанные дважды, расходятся на миллисекунды - это не ввод.
     expect(changedSince(seen(), now({ inputAt: 5020 }), [])).toBeNull()
+  })
+
+  // ADR 0138: водить мышью, пока слушаешь показ, - не повод отказывать в действии.
+  it('lets the action go when the user only moved the mouse, where the system tells moves apart', () => {
+    const before = seen({ actedAt: 1000 })
+
+    expect(
+      changedSince(before, now({ inputAt: 7400, actedAt: 1000 }), [{ x: 100, y: 100 }]),
+    ).toBeNull()
+    expect(
+      changedSince(before, now({ inputAt: 7400, actedAt: 7400 }), [{ x: 100, y: 100 }]),
+    ).toMatch(/clicked, typed or scrolled/)
   })
 
   it('a window opened over the point - but not one opened elsewhere', () => {

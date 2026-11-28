@@ -42,7 +42,7 @@ const turn = async (make: (root: string) => AcpAgent, extraEnv: Record<string, s
   const root = await mkdtemp(join(base, 'run-'))
   const project = join(root, 'project')
   const agent = make(root)
-  const builder = new AcpFeedBuilder(undefined, Date.now, agent.lens([]), agent.toolId)
+  const builder = new AcpFeedBuilder({ lens: agent.lens([]), toolId: agent.toolId })
 
   await mkdir(project, { recursive: true })
   await agent.prepare?.()

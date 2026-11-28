@@ -1,4 +1,4 @@
-import { rm, mkdir, mkdtemp } from 'node:fs/promises'
+import { rm, mkdir, mkdtemp, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -81,6 +81,33 @@ describe('процесс-каталог ACP', () => {
     expect(callsOf(await fakeCalls(dir), 'session/close').at(-1)?.params).toEqual({
       sessionId: 'session_1',
     })
+  })
+
+  it('повтор Kimi: время сообщения - из журнала сессии, а не миг повтора', async () => {
+    await sessionsIn(project)
+
+    const home = join(dir, 'kimi-root', 'home')
+    const session = join(home, 'sessions', 'wd', 'session_1')
+    const at = Date.UTC(2026, 10, 27, 23, 57)
+
+    await mkdir(join(session, 'agents', 'main'), { recursive: true })
+    await writeFile(
+      join(home, 'session_index.jsonl'),
+      `${JSON.stringify({ sessionId: 'session_1', sessionDir: session, workDir: project })}\n`,
+    )
+    await writeFile(
+      join(session, 'agents', 'main', 'wire.jsonl'),
+      `${JSON.stringify({
+        type: 'context.append_message',
+        agentId: 'main',
+        message: { role: 'user', content: [{ type: 'text', text: 'hello session_1' }] },
+        time: at,
+      })}\n`,
+    )
+
+    const items = await catalog.replay('session_1', project)
+
+    expect(items?.[0]).toMatchObject({ kind: 'user', text: 'hello session_1', time: at })
   })
 
   it('форк спящего разговора: новый id, форк отпущен для вкладки', async () => {

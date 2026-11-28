@@ -1,5 +1,5 @@
 import type { Conversation, PendingRequest } from '@shared/conversation'
-import type { FeedItem, FeedPatch } from '@shared/conversation-feed'
+import type { FeedItem, FeedPatch, VoiceNoticeCode } from '@shared/conversation-feed'
 import type { VoiceLanguage, VoiceOutgoing } from '@shared/voice'
 
 import type { CallMouth } from './call-mouth'
@@ -15,7 +15,7 @@ export type CallAgent = {
   send: (text: string, voice: VoiceOutgoing) => Promise<unknown>
   interrupt: () => unknown
   /** Отметка звонка в ленте: начался, кончился, что человек услышал из перебитого ответа. */
-  notice: (code: 'voice-started' | 'voice-ended' | 'voice-heard', detail: string) => void
+  notice: (code: VoiceNoticeCode, detail: string) => void
 }
 
 export type CallBrainOptions = {

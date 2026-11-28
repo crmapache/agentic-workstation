@@ -75,5 +75,12 @@
         }
       }
     }
+  },
+  "tasks": {
+    "form": {
+      "modes": {
+        "acceptEdits": "Auto (works in the project folder on its own)"
+      }
+    }
   }
 }

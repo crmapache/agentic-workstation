@@ -28,12 +28,12 @@ export class AcpFeedSync implements AgentFeed {
     private readonly history: () => Promise<FeedItem[] | null> | null,
     private readonly fork: () => ForkOrigin | null = () => null,
   ) {
-    this.builder = new AcpFeedBuilder(
+    this.builder = new AcpFeedBuilder({
       thumbnail,
-      Date.now,
-      (call, base) => agent.lens(servers())(call, base),
-      agent.toolId,
-    )
+      lens: (call, base) => agent.lens(servers())(call, base),
+      toolId: agent.toolId,
+      ...(agent.prompts && { prompts: agent.prompts }),
+    })
   }
 
   /** Прошлые ходы - один раз за жизнь разговора; новый разговор - сразу. */

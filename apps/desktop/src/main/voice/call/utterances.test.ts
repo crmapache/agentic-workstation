@@ -25,6 +25,7 @@ const turn = (
 const desk = (busy = false) => {
   const heard: string[] = []
   const said: Utterance[] = []
+  const aside: string[] = []
   const timers: Array<{ run: () => void; ms: number }> = []
   const clock = { now: 0 }
   const subject = new UtteranceDesk({
@@ -39,12 +40,13 @@ const desk = (busy = false) => {
     now: () => clock.now,
     onHeard: (text) => heard.push(text),
     onUtterance: (utterance) => said.push(utterance),
+    onAside: (text) => aside.push(text),
     isAgentBusy: () => busy,
   })
   /** Человек молчит, пока не кончится пауза: то, что ждало, уходит. */
   const pause = () => timers.shift()?.run()
 
-  return { subject, heard, said, timers, clock, pause }
+  return { subject, heard, said, aside, timers, clock, pause }
 }
 
 describe('UtteranceDesk', () => {
@@ -177,6 +179,76 @@ describe('UtteranceDesk', () => {
     pause()
 
     expect(said.map((utterance) => utterance.language)).toEqual(['en', 'en'])
+  })
+
+  // ADR 0138: язык звонка задаёт первая реплика, чужая речь агенту не уходит.
+  it('keeps the call language of the first line and sets aside lines in another', () => {
+    const { subject, said, aside, pause } = desk()
+
+    subject.turn(turn('EndOfTurn', 'Открой приложение шахматы и покажи мне'))
+    pause()
+    subject.turn(turn('EndOfTurn', 'pony seven two e six', 0.9, ['en']))
+    pause()
+    subject.turn(turn('EndOfTurn', 'A massa muscular seu dez por zura', 0.9, ['pt']))
+    pause()
+
+    expect(said.map((utterance) => utterance.language)).toEqual(['ru'])
+    expect(aside).toEqual(['pony seven two e six', 'A massa muscular seu dez por zura'])
+  })
+
+  it('switches the call language only when asked to', () => {
+    const { subject, said, aside, pause } = desk()
+
+    subject.turn(turn('EndOfTurn', 'Покажи встречи на завтра'))
+    pause()
+    subject.turn(turn('EndOfTurn', 'Давай по-английски'))
+    pause()
+    subject.turn(turn('EndOfTurn', 'Now show me the last one', 0.95, ['en']))
+    pause()
+    subject.turn(turn('EndOfTurn', 'А теперь покажи почту', 0.95, ['ru']))
+    pause()
+
+    expect(said).toEqual([
+      { text: 'Покажи встречи на завтра', language: 'ru' },
+      { text: 'Давай по-английски', language: 'en' },
+      { text: 'Now show me the last one', language: 'en' },
+    ])
+    expect(aside).toEqual(['А теперь покажи почту'])
+  })
+
+  it('sets aside an unclear line of any length instead of sending it', () => {
+    const { subject, said, aside, pause } = desk()
+
+    subject.turn(turn('EndOfTurn', 'Покажи где здесь настройки звука', 0.4))
+    pause()
+
+    expect(said).toEqual([])
+    expect(aside).toEqual(['Покажи где здесь настройки звука'])
+  })
+
+  it('keeps the call language it was given when the call comes back after a pause', () => {
+    const heard: string[] = []
+    const said: Utterance[] = []
+    const aside: string[] = []
+    const subject = new UtteranceDesk({
+      mode: 'multi',
+      language: 'ru',
+      timer: (run) => {
+        run()
+
+        return () => undefined
+      },
+      now: () => 0,
+      onHeard: (text) => heard.push(text),
+      onUtterance: (utterance) => said.push(utterance),
+      onAside: (text) => aside.push(text),
+      isAgentBusy: () => false,
+    })
+
+    subject.turn(turn('EndOfTurn', 'Te voy a decir algo', 0.95, ['es']))
+
+    expect(said).toEqual([])
+    expect(aside).toEqual(['Te voy a decir algo'])
   })
 
   it('flushes what waits when the call ends', () => {

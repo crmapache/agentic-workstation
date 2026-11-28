@@ -154,7 +154,11 @@ describe('GatewayHost', () => {
     const a = (await host.open('/p/a'))!
 
     expect(Object.keys(await serversIn(a.path))).toContain('walkthrough')
-    expect(a.allowed).toContain('mcp__walkthrough')
+    // ADR 0138: без вопроса - подсветка, вопросы, ожидание; кусок показа нажимает и спрашивается.
+    expect(a.allowed).toContain('mcp__walkthrough__highlight')
+    expect(a.allowed).toContain('mcp__walkthrough__ask')
+    expect(a.allowed).not.toContain('mcp__walkthrough')
+    expect(a.allowed).not.toContain('mcp__walkthrough__show')
     expect(await names('/p/b')).not.toContain('walkthrough')
 
     await registry.update('cu', { enabled: false })

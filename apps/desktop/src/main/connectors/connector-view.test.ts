@@ -246,7 +246,7 @@ describe('instructionsFor', () => {
     expect(text).toContain('Look and act with Computer Use everywhere, Chrome too')
     expect(text).toContain('Show each thing with highlight and explain it in its say')
     expect(text).toContain('Ask only with ask, never end your turn on a question')
-    expect(text).toContain('The user may take the mouse or draw with the pens for a moment')
+    expect(text).toContain('The user may take the mouse or draw with the marker for a moment')
     expect(text).toContain(description)
   })
 

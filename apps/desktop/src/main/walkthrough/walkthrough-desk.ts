@@ -25,6 +25,11 @@ export type WalkthroughPorts = {
   stage: WalkthroughStage
   timer: Timer
   now: () => number
+  /**
+   * Мышь у человека и ИИ одна (Windows) - ИИ ждёт, пока человек её двигает. Своя стрелка ИИ (мак,
+   * ADR 0139) - false: курсор рука одалживает на миг, движение человека ей не мешает.
+   */
+  sharesMouse?: boolean | undefined
 }
 
 /** Ответ подсветки: не встала (почему; look - модели нужен свежий снимок) или встала в такт. */
@@ -306,15 +311,17 @@ export class WalkthroughDesk {
   }
 
   /**
-   * Пока человек показывает сам (инструмент в руке, свежая пометка) или двигает мышь, ИИ ждёт -
-   * но не дольше USER_HOLD_MAX_MS.
+   * Пока человек показывает сам (инструмент в руке, свежая пометка) или двигает общую с ИИ мышь,
+   * ИИ ждёт - но не дольше USER_HOLD_MAX_MS. Своя стрелка ИИ движения человека не ждёт.
    */
   private async whileUserHolds(conversationId: string, signal: AbortSignal): Promise<void> {
-    const { computer, stage, now } = this.ports
+    const { computer, stage, now, sharesMouse = true } = this.ports
     const started = now()
     const holds = () =>
       stage.isDrawing ||
-      (computer.touched(conversationId) && (computer.quietMs() ?? USER_QUIET_MS) < USER_QUIET_MS)
+      (sharesMouse &&
+        computer.touched(conversationId) &&
+        (computer.quietMs() ?? USER_QUIET_MS) < USER_QUIET_MS)
 
     while (holds() && now() - started <= USER_HOLD_MAX_MS) {
       await abortable(

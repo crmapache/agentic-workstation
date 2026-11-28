@@ -9,7 +9,6 @@ import { Tooltip } from '@agentic-workstation/ui/Tooltip'
 import { chipLabel } from '../chips.utils'
 import { useFeedScope } from '../feed-scope.context'
 import { useMessageDraft } from '../message.hooks'
-import { ROW_ICON_SIZE } from '../panel.constants'
 import type { PictureSource } from '../picture.types'
 import { autoWhy } from '../CarryOnRow/CarryOnRow.utils'
 import { PictureLightbox } from '../PictureLightbox/PictureLightbox'
@@ -41,22 +40,26 @@ export const UserMessage = memo(({ item }: UserMessageProps) => {
   return (
     <div className={styles.userMessage}>
       <div className={styles.head}>
-        {/* Написала панель (продолжение оборванной работы) - PANEL, причина в подсказке. */}
-        <Tooltip label={why} disabled={!why} placement="top">
-          <span className={styles.label}>
-            {item.auto ? t('agentPanel.carryOn.label') : author || t('agentPanel.message.you')}
-          </span>
-        </Tooltip>
-        {/* Сказано голосом в звонке (ADR 0104): микрофон, язык - в подсказке. */}
-        {item.voice && (
-          <Tooltip label={t('agentPanel.message.voice', { lang: item.voice.lang })} placement="top">
-            <Mic
-              className={styles.voice}
-              size={ROW_ICON_SIZE}
-              aria-label={t('agentPanel.message.voice', { lang: item.voice.lang })}
-            />
+        {/* Кто и как сказал - одна пара: микрофон уточняет «YOU», а время стоит отдельно. */}
+        <span className={styles.who}>
+          {/* Написала панель (продолжение оборванной работы) - PANEL, причина в подсказке. */}
+          <Tooltip label={why} disabled={!why} placement="top">
+            <span className={styles.label}>
+              {item.auto ? t('agentPanel.carryOn.label') : author || t('agentPanel.message.you')}
+            </span>
           </Tooltip>
-        )}
+          {/* Сказано голосом в звонке (ADR 0104): микрофон, язык - в подсказке. */}
+          {item.voice && (
+            <Tooltip
+              label={t('agentPanel.message.voice', { lang: item.voice.lang })}
+              placement="top">
+              <Mic
+                className={styles.voice}
+                aria-label={t('agentPanel.message.voice', { lang: item.voice.lang })}
+              />
+            </Tooltip>
+          )}
+        </span>
         <span className={styles.time}>{formatClock(item.time)}</span>
       </div>
       <MessageActions item={item} draft={draft} />

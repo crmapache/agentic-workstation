@@ -328,7 +328,7 @@ describe('WalkthroughDesk: actions', () => {
   it('waits while the person holds a pen, and goes on once it is put down', async () => {
     const h = harness()
 
-    h.desk.pick('outline')
+    h.desk.pick('marker')
 
     let isDone = false
     const acting = h.desk.beforeAct('c1', new AbortController().signal).then(() => {
@@ -349,8 +349,8 @@ describe('WalkthroughDesk: actions', () => {
   it('waits a little for the words about marks the person just drew', async () => {
     const h = harness()
 
-    h.desk.pick('underline')
-    h.desk.stroke('underline', [
+    h.desk.pick('marker')
+    h.desk.stroke('marker', [
       { x: 10, y: 100 },
       { x: 200, y: 100 },
     ])
@@ -385,10 +385,10 @@ describe('WalkthroughDesk: actions', () => {
     await settle()
     h.line.hear()
     await vi.advanceTimersByTimeAsync(1000)
-    h.desk.pick('outline')
+    h.desk.pick('marker')
     h.touch(0, 10_000)
     await vi.advanceTimersByTimeAsync(16_000)
-    h.desk.stroke('outline', [
+    h.desk.stroke('marker', [
       { x: 10, y: 10 },
       { x: 90, y: 60 },
     ])
@@ -405,14 +405,14 @@ describe('WalkthroughDesk: actions', () => {
   it('refuses an action once when the person drew and spoke while it waited, and keeps the marks', async () => {
     const h = harness()
 
-    h.desk.pick('outline')
+    h.desk.pick('marker')
 
     const acting = h.desk.beforeAct('c1', new AbortController().signal)
     const refused = expect(acting).rejects.toThrow('Call user_marks')
 
     await settle()
     h.line.hear()
-    h.desk.stroke('outline', [
+    h.desk.stroke('marker', [
       { x: 10, y: 10 },
       { x: 90, y: 60 },
     ])
@@ -435,7 +435,7 @@ describe('WalkthroughDesk: actions', () => {
   it('puts a forgotten pen down before it acts: the marks window would catch its click', async () => {
     const h = harness()
 
-    h.desk.pick('outline')
+    h.desk.pick('marker')
 
     const acting = h.desk.beforeAct('c1', new AbortController().signal)
 
@@ -520,11 +520,11 @@ describe('WalkthroughDesk: waiting for the person', () => {
     await settle()
     h.line.speak()
     await vi.advanceTimersByTimeAsync(2000)
-    h.desk.pick('arrow')
+    h.desk.pick('marker')
     await vi.advanceTimersByTimeAsync(ASK_SILENCE_MS * 2)
     expect(h.line.cues).toEqual([])
 
-    h.desk.stroke('arrow', [
+    h.desk.stroke('marker', [
       { x: 100, y: 100 },
       { x: 300, y: 200 },
     ])
@@ -567,8 +567,8 @@ describe('WalkthroughDesk: waiting for the person', () => {
   it('tells the model to look at the marks the person drew with the answer, and puts the pen down', async () => {
     const h = harness()
 
-    h.desk.pick('arrow')
-    h.desk.stroke('arrow', [
+    h.desk.pick('marker')
+    h.desk.stroke('marker', [
       { x: 100, y: 100 },
       { x: 300, y: 200 },
     ])
@@ -582,22 +582,22 @@ describe('WalkthroughDesk: waiting for the person', () => {
 
     await expect(asking).resolves.toContain('call user_marks')
     expect(h.desk.panelView()).toEqual({ pen: null, hasStrokes: true })
-    expect(h.desk.userMarks('c1')?.strokes).toMatchObject([{ pen: 'arrow', told: true }])
+    expect(h.desk.userMarks('c1')?.strokes).toMatchObject([{ pen: 'marker', told: true }])
   })
 })
 
-describe('WalkthroughDesk: pens and the end', () => {
-  it('shows the pen panel for the walkthrough and draws what the person marks', () => {
+describe('WalkthroughDesk: the marker and the end', () => {
+  it('shows the marker panel for the walkthrough and draws what the person marks', () => {
     const h = harness()
 
     expect(h.panels.at(-1)).toEqual({ pen: null, hasStrokes: false })
 
-    h.desk.pick('outline')
-    expect(h.frames.at(-1)).toMatchObject({ pen: 'outline', strokes: [] })
+    h.desk.pick('marker')
+    expect(h.frames.at(-1)).toMatchObject({ pen: 'marker', strokes: [] })
 
     // Случайный щелчок - не пометка.
-    h.desk.stroke('outline', [{ x: 5, y: 5 }])
-    h.desk.stroke('outline', [
+    h.desk.stroke('marker', [{ x: 5, y: 5 }])
+    h.desk.stroke('marker', [
       { x: 10, y: 10 },
       { x: 80, y: 40 },
       { x: 20, y: 60 },

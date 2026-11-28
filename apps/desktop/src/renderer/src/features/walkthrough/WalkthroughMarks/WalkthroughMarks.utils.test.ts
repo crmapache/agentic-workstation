@@ -1,11 +1,11 @@
 import { it, expect, describe } from 'vitest'
 
-import { CUTOUT_PAD, POINT_STEP, ARROW_STROKE } from './WalkthroughMarks.constants'
+import { CUTOUT_PAD, POINT_STEP } from './WalkthroughMarks.constants'
 import {
   cutoutOf,
-  arrowShape,
   nextPoints,
   smoothPath,
+  steadyPoints,
   spotlightPath,
 } from './WalkthroughMarks.utils'
 
@@ -23,15 +23,22 @@ describe('walkthrough marks drawing', () => {
     ).toBe('M0 0 Q10 0 10 5 L10 10')
   })
 
-  it('points the arrow head at the tip and keeps the shaft behind it, like Shotter', () => {
-    const tip = { x: 400, y: 300 }
-    const shape = arrowShape({ x: 200, y: 400 }, tip, ARROW_STROKE)
+  // ADR 0138: маркер ведёт путь руки без дрожи, но с теми же началом и концом.
+  it('steadies the hand path and keeps where it starts and ends', () => {
+    const hand = [
+      { x: 0, y: 0 },
+      { x: 10, y: 4 },
+      { x: 20, y: -4 },
+      { x: 30, y: 0 },
+    ]
+    const steady = steadyPoints(hand)
 
-    expect(shape.head[0]).toEqual(tip)
-    expect(shape.tail.center).toEqual({ x: 200, y: 400 })
-    expect(shape.tail.radius).toBeCloseTo(Math.max(1.2, ARROW_STROKE * 0.38) / 2)
-    for (const point of shape.shaft)
-      expect(Math.hypot(point.x - tip.x, point.y - tip.y)).toBeGreaterThan(10)
+    expect(steady[0]).toEqual(hand[0])
+    expect(steady.at(-1)).toEqual(hand.at(-1))
+    expect(steady.length).toBeGreaterThan(hand.length)
+    expect(Math.max(...steady.map((point) => Math.abs(point.y)))).toBeLessThan(4)
+    expect(steadyPoints(hand.slice(0, 2))).toEqual(hand.slice(0, 2))
+    expect(steadyPoints([])).toEqual([])
   })
 
   it('dims the whole window but a rounded hole around each highlight', () => {
@@ -56,24 +63,11 @@ describe('walkthrough marks drawing', () => {
     expect(cutoutOf(BOX)).toMatchObject({ x: 90, y: 190, width: 140, height: 50 })
   })
 
-  it('keeps the hand path sparse, and only the ends of a straight mark', () => {
+  it('keeps the hand path sparse', () => {
     const start = [{ x: 0, y: 0 }]
 
-    expect(nextPoints(start, { x: POINT_STEP - 1, y: 0 }, false)).toEqual(start)
-    expect(nextPoints(start, { x: POINT_STEP + 1, y: 0 }, false)).toHaveLength(2)
-    expect(
-      nextPoints(
-        [
-          { x: 0, y: 0 },
-          { x: 5, y: 5 },
-        ],
-        { x: 40, y: 2 },
-        true,
-      ),
-    ).toEqual([
-      { x: 0, y: 0 },
-      { x: 40, y: 2 },
-    ])
-    expect(nextPoints([], { x: 1, y: 1 }, true)).toEqual([{ x: 1, y: 1 }])
+    expect(nextPoints(start, { x: POINT_STEP - 1, y: 0 })).toEqual(start)
+    expect(nextPoints(start, { x: POINT_STEP + 1, y: 0 })).toHaveLength(2)
+    expect(nextPoints([], { x: 1, y: 1 })).toEqual([{ x: 1, y: 1 }])
   })
 })

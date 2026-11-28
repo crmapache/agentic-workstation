@@ -9,6 +9,7 @@ import { grantedServer } from './gateway/granted'
 import { GatewayLaunches } from './gateway/launches'
 import type { Launch, McpLaunch, LaunchGrant, GatewayLaunch } from './gateway/launches'
 import type { GatewayEntry } from './gateway/mcp-config'
+import { WALKTHROUGH_READ_TOOLS } from './kinds/walkthrough/walkthrough-tools'
 import { WORKSTATION_READ_TOOLS } from './kinds/workstation/workstation-tools'
 
 /**
@@ -182,14 +183,18 @@ export class GatewayHost {
           connector.enabled && entries.some((entry) => entry.name === connector.serverName),
       )
       .flatMap((connector) => {
-        // Показ (ADR 0134) рисует поверх экрана и ждёт человека в звонке, который тот начал сам.
-        if (connector.kind === 'notifications' || connector.kind === 'walkthrough') {
-          return [`mcp__${connector.serverName}`]
-        }
+        if (connector.kind === 'notifications') return [`mcp__${connector.serverName}`]
 
-        if (connector.kind !== 'workstation') return []
+        // Показ (ADR 0134, 0138) рисует поверх экрана и ждёт человека в звонке, который тот начал
+        // сам, - без вопроса; кусок показа (show) нажимает и печатает и спрашивается, как Computer Use.
+        const tools =
+          connector.kind === 'walkthrough'
+            ? WALKTHROUGH_READ_TOOLS
+            : connector.kind === 'workstation'
+              ? WORKSTATION_READ_TOOLS
+              : []
 
-        return WORKSTATION_READ_TOOLS.map((tool) => `mcp__${connector.serverName}__${tool}`)
+        return tools.map((tool) => `mcp__${connector.serverName}__${tool}`)
       })
     // Свои серверы IDE работают на сам разговор и разрешены без вопроса, как уведомления.
     const all = [...own, ...entries]

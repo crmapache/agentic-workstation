@@ -1,8 +1,12 @@
 import { mkdir, rename, readFile, writeFile, appendFile } from 'node:fs/promises'
 import { join } from 'node:path'
 
-/** Кто сказал строку журнала: движок, модель, вызов инструмента, сбой. */
-export type JournalSpeaker = 'prompt' | 'model' | 'tool' | 'error'
+/**
+ * Кто сказал строку журнала: движок, модель, вызов инструмента, сбой. background - отчёт фоновой
+ * задачи, которым агент сам начал ход (Kimi, ADR 0137): текст - исход задачи и через пробел её
+ * описание.
+ */
+export type JournalSpeaker = 'prompt' | 'model' | 'tool' | 'error' | 'background'
 
 /** Первая строка журнала: чей это разговор у провайдера и где он идёт. */
 type JournalHead = { native: string; cwd: string }

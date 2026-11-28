@@ -7,7 +7,7 @@ import type { GatewayLaunch } from '../../../connectors/gateway/launches'
 
 /**
  * Поддельный `kimi acp` по формам живой записи Kimi 2.7 (acp/__fixtures__/kimi-session.ndjson):
- * JSON-RPC 2.0 построчно, всё пришедшее - в calls.json рядом. Разговоры - в sessions.json, так
+ * JSON-RPC 2.0 построчно, всё пришедшее - в calls.jsonl рядом. Разговоры - в sessions.jsonl, так
  * что второй процесс продолжает разговор первого (`session/resume`). Файл signed-out - отказ
  * `-32000 Authentication required` на `session/new`. Ход по словам сообщения:
  * - «json» - ответ JSON кусками;
@@ -24,8 +24,13 @@ const readline = require('node:readline')
 const fs = require('node:fs')
 const path = require('node:path')
 const file = (name) => path.join(__dirname, name)
-const read = (name, empty) => (fs.existsSync(file(name)) ? JSON.parse(fs.readFileSync(file(name), 'utf8')) : empty)
-const record = (message) => fs.writeFileSync(file('calls.json'), JSON.stringify([...read('calls.json', []), message]))
+// Состояние - строками, которые только дописываются: процесс разговора и процесс-каталог панели
+// пишут одновременно, и перезапись файла целиком теряла бы строки или роняла читающего.
+const lines = (name) => (fs.existsSync(file(name)) ? fs.readFileSync(file(name), 'utf8').split('\n').filter(Boolean).map((line) => JSON.parse(line)) : [])
+const append = (name, value) => fs.appendFileSync(file(name), JSON.stringify(value) + '\n')
+const sessions = () => lines('sessions.jsonl')
+const places = () => Object.fromEntries(lines('places.jsonl').map((one) => [one.id, one.cwd]))
+const record = (message) => append('calls.jsonl', message)
 const out = (value) => process.stdout.write(JSON.stringify({ jsonrpc: '2.0', ...value }) + '\n')
 const state = { model: 'k3', thinking: 'on', mode: 'default' }
 const select = (id, category, values) => ({ type: 'select', id, name: id, category, currentValue: state[id], options: values.map((value) => ({ value, name: value })) })
@@ -91,12 +96,12 @@ readline.createInterface({ input: process.stdin }).on('line', (line) => {
       return reply({ protocolVersion: 1, agentCapabilities: { loadSession: true, sessionCapabilities: { list: {}, resume: {}, close: {}, delete: {}, fork: {} }, mcpCapabilities: { http: true } } })
     case 'session/new':
       if (fs.existsSync(file('signed-out'))) return out({ id: message.id, error: { code: -32000, message: 'Authentication required' } })
-      sid = 'session_' + (read('sessions.json', []).length + 1)
-      fs.writeFileSync(file('sessions.json'), JSON.stringify([...read('sessions.json', []), sid]))
-      fs.writeFileSync(file('places.json'), JSON.stringify({ ...read('places.json', {}), [sid]: message.params.cwd }))
+      sid = 'session_' + (sessions().length + 1)
+      append('sessions.jsonl', sid)
+      append('places.jsonl', { id: sid, cwd: message.params.cwd })
       return reply({ sessionId: sid, configOptions: config() })
     case 'session/list': {
-      const all = read('sessions.json', []).map((id, at) => ({ sessionId: id, cwd: read('places.json', {})[id] || '/elsewhere', title: 'Chat ' + id, updatedAt: new Date(Date.UTC(2026, 10, 19, 0, at)).toISOString() }))
+      const all = sessions().map((id, at) => ({ sessionId: id, cwd: places()[id] || '/elsewhere', title: 'Chat ' + id, updatedAt: new Date(Date.UTC(2026, 10, 19, 0, at)).toISOString() }))
       const from = Number(message.params.cursor || 0)
       return reply({ sessions: all.slice(from, from + 2), nextCursor: from + 2 < all.length ? String(from + 2) : null })
     }
@@ -107,11 +112,11 @@ readline.createInterface({ input: process.stdin }).on('line', (line) => {
       return reply({ configOptions: config() })
     case 'session/fork': {
       const forked = message.params.sessionId + '-fork'
-      fs.writeFileSync(file('sessions.json'), JSON.stringify([...read('sessions.json', []), forked]))
+      append('sessions.jsonl', forked)
       return reply({ sessionId: forked, configOptions: config() })
     }
     case 'session/resume':
-      if (!read('sessions.json', []).includes(message.params.sessionId)) return out({ id: message.id, error: { code: -32002, message: 'Session not found' } })
+      if (!sessions().includes(message.params.sessionId)) return out({ id: message.id, error: { code: -32002, message: 'Session not found' } })
       sid = message.params.sessionId
       return reply({ configOptions: config() })
     case 'session/set_config_option':
@@ -150,7 +155,10 @@ export type FakeCall = {
 }
 
 export const fakeCalls = async (dir: string): Promise<FakeCall[]> =>
-  JSON.parse(await readFile(join(dir, 'calls.json'), 'utf8').catch(() => '[]')) as FakeCall[]
+  (await readFile(join(dir, 'calls.jsonl'), 'utf8').catch(() => ''))
+    .split('\n')
+    .filter(Boolean)
+    .map((line) => JSON.parse(line) as FakeCall)
 
 /** Запросы агенту одним методом, по порядку. */
 export const callsOf = (calls: readonly FakeCall[], method: string): FakeCall[] =>

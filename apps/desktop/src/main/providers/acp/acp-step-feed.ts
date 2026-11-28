@@ -28,7 +28,7 @@ const entryOf = (line: string): { at: number; who: string; text: string } | null
 export const journalFeed = async (path: string): Promise<FeedItem[]> => {
   const lines = (await readFile(path, 'utf8').catch(() => '')).split('\n').slice(1)
   let at = 0
-  const builder = new AcpFeedBuilder(undefined, () => at, undefined, undefined, 'j-')
+  const builder = new AcpFeedBuilder({ now: () => at, idPrefix: 'j-' })
   let calls = 0
   let previous = ''
 
@@ -49,6 +49,11 @@ export const journalFeed = async (path: string): Promise<FeedItem[]> => {
       const text = previous === 'model' ? `\n\n${entry.text}` : entry.text
 
       builder.update({ sessionUpdate: 'agent_message_chunk', content: { type: 'text', text } })
+    } else if (entry.who === 'background') {
+      // Свой ход агента по отчёту фоновой задачи: «исход описание» - отметкой, а не словами человека.
+      const [status = '', ...what] = entry.text.split(' ')
+
+      builder.ownTurn({ status, what: what.join(' ') })
     } else if (entry.who === 'tool') {
       calls += 1
       builder.update({

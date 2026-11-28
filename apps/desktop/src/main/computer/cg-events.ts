@@ -3,6 +3,8 @@ import { createRequire } from 'node:module'
 import type * as Koffi from 'koffi'
 
 import { macElementAt } from './ax-element'
+import { createBorrow } from './cg-borrow'
+import { macCursor } from './cg-cursor'
 import {
   EVENT,
   MOUSE_BUTTON,
@@ -32,6 +34,8 @@ type Native = {
   /** koffi отдаёт 64-битное число обычным, пока оно точное, и BigInt - когда нет. */
   flagsState: (state: number) => number | bigint
   buttonState: (state: number, button: number) => boolean
+  warp: (at: Point) => number
+  associate: (connected: boolean) => number
   release: (ref: EventRef) => void
 }
 
@@ -68,6 +72,8 @@ const loadNative = (): Native => {
     post: cg.func('void CGEventPost(uint32_t tap, void *event)'),
     flagsState: cg.func('uint64_t CGEventSourceFlagsState(int32_t state)'),
     buttonState: cg.func('bool CGEventSourceButtonState(int32_t state, uint32_t button)'),
+    warp: cg.func('int32_t CGWarpMouseCursorPosition(CGPoint at)'),
+    associate: cg.func('int32_t CGAssociateMouseAndMouseCursorPosition(bool connected)'),
     release: cf.func('void CFRelease(void *ref)'),
   }
 }
@@ -90,20 +96,23 @@ let native: Native | null = null
 
 const loaded = (): Native => (native ??= loadNative())
 
+/** Где курсор: событие-пустышка CoreGraphics знает его место. */
+const cursorAt = (): Point => {
+  const lib = loaded()
+  const probe = lib.create(null)
+  const at = lib.location(probe)
+
+  lib.release(probe)
+
+  return { x: at.x, y: at.y }
+}
+
 /**
  * Настоящие мышь и клавиатура мака. Без разрешения «Универсальный доступ» система молча
  * выбрасывает события - поэтому до первого действия разрешение проверяет computer-access.
  */
 export const macInput: InputDriver = {
-  cursor: () => {
-    const lib = loaded()
-    const probe = lib.create(null)
-    const at = lib.location(probe)
-
-    lib.release(probe)
-
-    return { x: at.x, y: at.y }
-  },
+  cursor: cursorAt,
   mouse: (motion, at, button, clicks, flags) => {
     const lib = loaded()
     const event = lib.mouse(null, MOUSE_TYPES[button][motion], at, MOUSE_BUTTON[button])
@@ -144,6 +153,19 @@ export const macInput: InputDriver = {
   },
   // Что под точкой - доступность macOS (ADR 0119): рука спрашивает перед каждым нажатием.
   elementAt: macElementAt,
+  // Своя стрелка ИИ (ADR 0139): курсор человека одалживается только на миг нажатия. Перенос
+  // курсора без событий macOS отмечает паузой ввода в 250 мс - привязка мыши к курсору её снимает,
+  // иначе после каждого клика ИИ мышь человека на четверть секунды «залипала» бы.
+  borrow: createBorrow({
+    cursor: cursorAt,
+    warp: (at) => {
+      const lib = loaded()
+
+      lib.warp(at)
+      lib.associate(true)
+    },
+    system: macCursor,
+  }),
   // Флаги модификаторов - в младших 24 битах: Number не теряет их ни из числа, ни из BigInt.
   heldFlags: () => Number(loaded().flagsState(HID_SYSTEM_STATE)) & MODIFIER_FLAGS,
   isButtonHeld: () => {

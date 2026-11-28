@@ -73,9 +73,7 @@ describe('лента ACP по живой записи', () => {
   })
 
   it('kimi: размышление и ответ кусками, правка с диффом из «in_progress», план', () => {
-    const builder = new AcpFeedBuilder(undefined, undefined, undefined, (id) =>
-      id.slice(id.indexOf(':') + 1),
-    )
+    const builder = new AcpFeedBuilder({ toolId: (id) => id.slice(id.indexOf(':') + 1) })
 
     replayLive('kimi-session.ndjson', builder)
 
@@ -91,7 +89,7 @@ describe('лента ACP по живой записи', () => {
 
 describe('повтор истории ACP', () => {
   it('session/load: сообщения человека, ходы и вызовы в конечном статусе', () => {
-    const builder = new AcpFeedBuilder(undefined, undefined, undefined, undefined, 'p1-')
+    const builder = new AcpFeedBuilder({ idPrefix: 'p1-' })
     let after = false
 
     for (const row of rows('agy-session.ndjson')) {
@@ -113,7 +111,7 @@ describe('повтор истории ACP', () => {
   })
 
   it('kimi: служебные вставки агента не становятся словами человека', () => {
-    const builder = new AcpFeedBuilder(undefined, undefined, undefined, undefined, 'p1-')
+    const builder = new AcpFeedBuilder({ idPrefix: 'p1-' })
     let after = false
     let prompts = 0
 
@@ -138,5 +136,52 @@ describe('повтор истории ACP', () => {
       users.every((item) => item.kind === 'user' && !item.text.includes('system-reminder')),
     ).toBe(true)
     expect(users.length).toBe(prompts)
+  })
+
+  it('ход, начатый агентом: отметка отчёта вместо сообщения человека, без пустого хода', () => {
+    const builder = new AcpFeedBuilder({
+      idPrefix: 'p1-',
+      prompts: (text) =>
+        text.startsWith('<report')
+          ? { kind: 'agent', report: { status: 'lost', what: 'Studio on :3028' } }
+          : { kind: 'person', text },
+    })
+    const say = (text: string) =>
+      builder.update({ sessionUpdate: 'user_message_chunk', content: { type: 'text', text } })
+    const answer = (text: string) =>
+      builder.update({ sessionUpdate: 'agent_message_chunk', content: { type: 'text', text } })
+
+    say('Check the page')
+    answer('Working on it')
+    // Kimi упал посреди хода, при подъёме дописал отчёт задачи без ответа модели.
+    say('<report lost>')
+    say('Go on')
+    answer('Done')
+    say('<report lost>')
+    answer('The studio is gone, restarting it')
+    builder.finishReplay()
+
+    expect(builder.items.map((item) => item.kind)).toEqual([
+      'user',
+      'assistant',
+      'turn',
+      'notice',
+      'user',
+      'assistant',
+      'turn',
+      'notice',
+      'assistant',
+      'turn',
+    ])
+    expect(builder.items.find((item) => item.kind === 'notice')).toMatchObject({
+      code: 'background-report',
+      detail: 'Studio on :3028',
+      subject: 'lost',
+      replayed: true,
+    })
+    expect(builder.items.flatMap((item) => (item.kind === 'user' ? [item.text] : []))).toEqual([
+      'Check the page',
+      'Go on',
+    ])
   })
 })

@@ -11,7 +11,7 @@ type Row = { from: string; message: { method?: string; params?: { update: AcpSes
 
 /** Живой поток записи `agy` (до перезапуска пробника) - в ленту с линзой Antigravity. */
 const liveFeed = () => {
-  const builder = new AcpFeedBuilder(undefined, undefined, antigravityLens(['probe']))
+  const builder = new AcpFeedBuilder({ lens: antigravityLens(['probe']) })
   const lines = readFileSync(
     join(__dirname, '..', 'acp', '__fixtures__', 'agy-session.ndjson'),
     'utf8',

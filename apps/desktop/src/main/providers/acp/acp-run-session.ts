@@ -1,9 +1,13 @@
 import { setTimeout as delay } from 'node:timers/promises'
 
-import type { AcpProcess } from '../../acp/client/acp-process'
-import { isAuthError } from '../../acp/client/acp-process'
-import { ACP_SESSION_TIMEOUT_MS } from '../../acp/client/acp.constants'
+import type { PermissionMode } from '@shared/conversation'
+
+import type { AcpCli } from '../../acp/acp-agent'
+import type { AcpProcessEvents } from '../../acp/client/acp-process'
+import { AcpProcess, isAuthError } from '../../acp/client/acp-process'
+import { ACP_SESSION_TIMEOUT_MS, ACP_CLIENT_CAPABILITIES } from '../../acp/client/acp.constants'
 import type { AcpMcpServer, AcpSessionSetup } from '../../acp/protocol/acp-types'
+import type { AcpRunHost } from './acp-run-host'
 
 /**
  * Сколько раз и с какой паузой продолжать разговор, который держит другой процесс: у Kimi одна
@@ -15,6 +19,32 @@ const OCCUPIED_PAUSE_MS = 1_500
 /** Kimi: «This session is in use by another Kimi Code process» (SESSION_OCCUPIED). */
 const isOccupied = (error: unknown): boolean =>
   error instanceof Error && /in use by another/i.test(error.message)
+
+/**
+ * Процесс агента для прогона: CLI агента в папке прогона, запуск под режим прогона (у `agy` «без
+ * вопросов» - флаг запуска), окружение оболочки входа человека и своё агента.
+ */
+export const startRunAgent = (
+  host: Pick<AcpRunHost, 'agent' | 'version'>,
+  cli: AcpCli,
+  mode: PermissionMode,
+  cwd: string,
+  events: AcpProcessEvents,
+): AcpProcess => {
+  const launch = host.agent.launch(mode)
+
+  return new AcpProcess(
+    {
+      binary: cli.binary,
+      args: launch.args,
+      cwd,
+      env: { ...cli.env, ...launch.env },
+      capabilities: ACP_CLIENT_CAPABILITIES,
+      version: host.version,
+    },
+    events,
+  )
+}
 
 /** Сессия прогона у агента: её id, настройки и новая ли она (тогда бриф едет первым сообщением). */
 export type AcpRunSession = { sessionId: string; setup: AcpSessionSetup; fresh: boolean }

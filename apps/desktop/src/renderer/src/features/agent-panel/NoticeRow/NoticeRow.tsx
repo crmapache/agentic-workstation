@@ -79,10 +79,12 @@ export const NoticeRow = memo(({ item }: NoticeRowProps) => {
     case 'command-lost':
     case 'monitor-lost':
     case 'wakeup-lost':
+    case 'background-report':
       return <NoticeLabelRow item={item} />
     case 'voice-started':
     case 'voice-ended':
     case 'voice-heard':
+    case 'voice-aside':
       return <VoiceNoticeRow item={item} />
     // Лог мода CLI и судьба выбора модели (panel/): свои строки рядом.
     case 'mod':

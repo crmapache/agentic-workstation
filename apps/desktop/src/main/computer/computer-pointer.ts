@@ -23,6 +23,12 @@ export type PointerPort = {
   system: SystemCursor
   mark: PointerMark
   clock?: PointerClock | undefined
+  /**
+   * Своя стрелка ИИ (ADR 0139): курсор - человека, рука его лишь одалживает на миг нажатия.
+   * Системная стрелка тогда не прячется никогда, а синяя стоит там, где рука ИИ, пока стол держит
+   * компьютер.
+   */
+  isSeparate?: boolean | undefined
 }
 
 const LIVE_CLOCK: PointerClock = {
@@ -37,6 +43,9 @@ const LIVE_CLOCK: PointerClock = {
  * рукой) - сразу его системная стрелка, а синяя возвращается со следующим шагом руки. Пауза,
  * Stop и конец работы - тоже системная. Система не дала спрятать стрелку - синей нет вовсе:
  * две стрелки сразу хуже ни одной своей.
+ *
+ * Своя стрелка ИИ (isSeparate, ADR 0139, мак): стрелок две по устройству - у человека своя, у ИИ
+ * своя. Системная не прячется, синяя видна, пока стол держит компьютер, и стоит там, где рука ИИ.
  */
 export class ComputerPointer {
   private readonly clock: PointerClock
@@ -69,7 +78,8 @@ export class ComputerPointer {
     if (isActive) {
       this.isHandLast = true
       this.isRefused = false
-      this.placed = this.read()
+      // Своя стрелка ИИ встаёт там, где рука её оставила; в первый раз - где курсор человека.
+      this.placed = (this.port.isSeparate && this.placed) || this.read()
       this.previous = null
     }
 
@@ -99,6 +109,8 @@ export class ComputerPointer {
   }
 
   private update(): void {
+    if (this.port.isSeparate) return this.updateSeparate()
+
     const isWanted = this.isActive && this.isHandLast && !this.isRefused && this.placed !== null
 
     if (isWanted === this.isShown) return
@@ -122,6 +134,18 @@ export class ComputerPointer {
     this.port.mark.hide()
     this.port.system.show()
     this.isShown = false
+  }
+
+  /** Своя стрелка ИИ: синяя видна, пока стол держит компьютер; системную она не трогает. */
+  private updateSeparate(): void {
+    const isWanted = this.isActive && this.placed !== null
+
+    if (isWanted === this.isShown) return
+
+    if (isWanted && this.placed) this.port.mark.show(this.placed)
+    else this.port.mark.hide()
+
+    this.isShown = isWanted
   }
 
   /**
@@ -157,6 +181,8 @@ export class ComputerPointer {
  */
 export const withPointer = (input: InputDriver, pointer: ComputerPointer): InputDriver => ({
   ...input,
+  // Своя стрелка ИИ едет картинкой (ADR 0139): этот путь - только её.
+  ...(input.borrow ? { aim: (at: Point) => pointer.moved(at) } : {}),
   mouse: (motion, at, button, clicks, flags) => {
     input.mouse(motion, at, button, clicks, flags)
 

@@ -36,6 +36,24 @@ export const effortOptions = (
 ]
 
 /**
+ * Слово режима у провайдера - как в меню MODE его панели в окне IDE: один и тот же режим у
+ * провайдеров зовётся по-разному («без вопросов» у Kimi - Auto, у Codex - Full access). Своих
+ * слов нет (провайдер новее телефона) - общие.
+ */
+export const modeWord = (
+  t: TFunction,
+  provider: string,
+  mode: string,
+  field: 'label' | 'short' | 'description',
+): string => {
+  const general = t(`modes.${mode}.${field}`, { defaultValue: field === 'description' ? '' : mode })
+
+  return provider
+    ? t(`providerModes.${provider}.${mode}.${field}`, { defaultValue: general })
+    : general
+}
+
+/**
  * Режимы разрешений провайдера - словами меню MODE окна IDE (ADR 0076). Что IDE гасит
  * (unavailable: bypass под запретом настроек, auto после отказа CLI), видно погашенным; текущий
  * режим разговора (current) не гасится и у окна. Старая IDE погашенного не шлёт - тогда
@@ -49,8 +67,8 @@ export const modeOptions = (
 ): OptionItem<string>[] =>
   provider.permissionModes.map((mode) => ({
     value: mode,
-    label: t(`modes.${mode}.label`, { defaultValue: mode }),
-    description: t(`modes.${mode}.description`, { defaultValue: '' }),
+    label: modeWord(t, provider.id, mode, 'label'),
+    description: modeWord(t, provider.id, mode, 'description'),
     disabled: mode !== current && unavailable.includes(mode),
   }))
 
@@ -68,12 +86,12 @@ export const newModeOptions = (
 ]
 
 /**
- * Режим разговора коротко, как на индикаторе под полем окна (Ask, Plan, Auto, Bypass…), - для
- * строки под заголовком. Обычный «спрашивать» не называется: виден только режим, в котором
- * разговор оставили работать сам.
+ * Режим разговора коротко, как на индикаторе под полем окна (Ask, Plan, Auto, Bypass…) у этого
+ * провайдера, - для строки под заголовком. Обычный «спрашивать» не называется: виден только
+ * режим, в котором разговор оставили работать сам.
  */
-export const modeShortLabel = (t: TFunction, mode: string): string | null =>
-  mode === 'default' ? null : t(`modes.${mode}.short`, { defaultValue: mode })
+export const modeShortLabel = (t: TFunction, provider: string, mode: string): string | null =>
+  mode === 'default' ? null : modeWord(t, provider, mode, 'short')
 
 /**
  * Провайдеры для работы без человека, которую ставит телефон (прогон сценария, час расписания):

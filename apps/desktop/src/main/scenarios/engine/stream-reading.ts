@@ -93,6 +93,13 @@ const isCommand = (task: Record<string, unknown>) =>
   isLive(task) && stringField(task, 'task_type') === 'local_bash'
 
 /**
+ * Команду ждём, как команду помощника: её запустил помощник, или её конец сам будит агента
+ * (`wakes_agent`, Kimi: фоновая задача отчитывается агенту новым ходом, ADR 0137).
+ */
+const isAwaitedCommand = (task: Record<string, unknown>) =>
+  isCommand(task) && (flag(task, 'owned_by_subagent') || flag(task, 'wakes_agent'))
+
+/**
  * Фоновые помощники карточки (BackgroundWork в ACC): конец хода, пока они работают, - ещё не
  * ответ, их отчёты поднимут следующий ход сами. Набор `background_tasks_changed` главнее пар
  * `task_started`/`task_notification`: им заменяют свой набор, а не сводят.
@@ -132,9 +139,13 @@ export class BackgroundWork {
       this.commands.clear()
       for (const task of tasks.filter(waitedFor)) this.going.add(stringField(task, 'task_id'))
       for (const task of tasks.filter(isCommand)) this.commands.add(stringField(task, 'task_id'))
+      for (const task of tasks.filter(isAwaitedCommand)) {
+        const taskId = stringField(task, 'task_id')
+
+        if (!this.helpersCommands.has(taskId)) this.helpersCommands.set(taskId, now)
+      }
     } else if (message.subtype === 'task_started') {
-      if (isCommand(message) && flag(message, 'owned_by_subagent'))
-        this.helpersCommands.set(id, now)
+      if (isAwaitedCommand(message)) this.helpersCommands.set(id, now)
       if (this.levels) return
       if (waitedFor(message)) this.going.add(id)
       if (isCommand(message)) this.commands.add(id)

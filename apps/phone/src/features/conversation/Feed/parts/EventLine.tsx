@@ -23,16 +23,25 @@ const noticeDetail = (
 }
 
 /**
+ * Отметка словами: у отчёта фоновой задачи (Kimi) - чем она кончилась, у прочих - их код.
+ */
+const noticeLabel = (t: ReturnType<typeof useTranslation>['t'], item: FeedItemWire): string => {
+  const code = text(item, 'code')
+  const general = t(`feed.notice.${code}`, { defaultValue: code })
+
+  return code === 'background-report'
+    ? t(`feed.backgroundReport.${text(item, 'subject')}`, { defaultValue: general })
+    : general
+}
+
+/**
  * Строка одного события ленты словами: отметка IDE, сжатие, повтор, лимит, модель. Конец хода -
  * своя строка (TurnLine): у неё цветные итоги правок.
  */
 const eventText = (t: ReturnType<typeof useTranslation>['t'], item: FeedItemWire): string => {
   switch (item.kind) {
     case 'notice':
-      return [
-        t(`feed.notice.${text(item, 'code')}`, { defaultValue: text(item, 'code') }),
-        noticeDetail(t, text(item, 'code'), text(item, 'detail')),
-      ]
+      return [noticeLabel(t, item), noticeDetail(t, text(item, 'code'), text(item, 'detail'))]
         .filter(Boolean)
         .join(': ')
     case 'compact':

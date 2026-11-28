@@ -1,9 +1,12 @@
+import i18next from 'i18next'
 import type { TFunction } from 'i18next'
 import { it, expect, describe } from 'vitest'
 
 import type { ProviderCaps } from '@agentic-workstation/remote-protocol/wire-types'
 
+import en from '../locales/en.json'
 import {
+  modeWord,
   effortsOf,
   modeOptions,
   effortOptions,
@@ -16,6 +19,16 @@ import {
 /** Подстановка вместо i18next: видно, какой ключ взят. */
 const t = ((key: string) => key) as unknown as TFunction
 
+/** Настоящие слова телефона: у режимов важно, какие слова выходят, а не какой ключ. */
+const words = i18next.createInstance()
+
+void words.init({
+  lng: 'en',
+  initAsync: false,
+  resources: { en: { translation: en } },
+  interpolation: { escapeValue: false },
+})
+
 const provider: ProviderCaps = {
   id: 'claude',
   label: 'Claude Code',
@@ -26,7 +39,7 @@ const provider: ProviderCaps = {
 }
 
 const offOf = (unavailable?: readonly string[], current?: string) =>
-  modeOptions(t, provider, unavailable, current)
+  modeOptions(words.t, provider, unavailable, current)
     .filter((option) => option.disabled)
     .map((option) => option.value)
 
@@ -68,14 +81,42 @@ describe('усилие на телефоне - уровнями модели п�
 
 describe('режимы разрешений на телефоне (ADR 0076)', () => {
   it('все режимы провайдера словами окна, погашено то, что гасит IDE', () => {
-    expect(modeOptions(t, provider).map((option) => option.label)).toEqual([
-      'modes.default.label',
-      'modes.acceptEdits.label',
-      'modes.plan.label',
-      'modes.auto.label',
-      'modes.bypassPermissions.label',
+    expect(modeOptions(words.t, provider).map((option) => option.label)).toEqual([
+      'Ask before edits',
+      'Accept edits',
+      'Plan mode',
+      'Auto',
+      'Bypass permissions',
     ])
     expect(offOf(['auto', 'bypassPermissions'])).toEqual(['auto', 'bypassPermissions'])
+  })
+
+  it('один режим у провайдеров зовётся по-своему: у Kimi «без вопросов» - Auto, а не Bypass', () => {
+    const kimi: ProviderCaps = {
+      ...provider,
+      id: 'kimi',
+      permissionModes: ['default', 'auto', 'plan', 'bypassPermissions'],
+    }
+
+    expect(modeOptions(words.t, kimi).map((option) => option.label)).toEqual([
+      'Default',
+      'YOLO',
+      'Plan',
+      'Auto',
+    ])
+    expect(modeOptions(words.t, kimi)[1]?.description).toBe(
+      'Everything goes through, dangerous commands still ask',
+    )
+    expect(modeShortLabel(words.t, 'kimi', 'bypassPermissions')).toBe('Auto')
+    expect(modeShortLabel(words.t, 'codex', 'bypassPermissions')).toBe('Full')
+  })
+
+  it('провайдер новее телефона - общими словами', () => {
+    expect(modeWord(words.t, 'future', 'plan', 'label')).toBe('Plan mode')
+    expect(modeWord(words.t, '', 'auto', 'description')).toBe(
+      'The model decides what is safe to run on its own',
+    )
+    expect(modeWord(words.t, 'kimi', 'warp', 'label')).toBe('warp')
   })
 
   it('у нового разговора первым - «как в IDE», и оно не гасится', () => {
@@ -97,9 +138,9 @@ describe('режимы разрешений на телефоне (ADR 0076)', (
   })
 
   it('в строке под заголовком - только режим, в котором разговор оставили работать сам', () => {
-    expect(modeShortLabel(t, 'default')).toBeNull()
-    expect(modeShortLabel(t, 'bypassPermissions')).toBe('modes.bypassPermissions.short')
-    expect(modeShortLabel(t, 'plan')).toBe('modes.plan.short')
+    expect(modeShortLabel(words.t, 'claude', 'default')).toBeNull()
+    expect(modeShortLabel(words.t, 'claude', 'bypassPermissions')).toBe('Bypass')
+    expect(modeShortLabel(words.t, 'claude', 'plan')).toBe('Plan')
   })
 })
 

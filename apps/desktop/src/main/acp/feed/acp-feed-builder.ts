@@ -4,10 +4,8 @@ import type {
   TaskEntry,
   NoticeCode,
   StopReason,
-  ToolAction,
   NoticeExtra,
   ClosedReason,
-  ToolFeedItem,
   UserFeedItem,
   ShellFeedItem,
 } from '@shared/conversation-feed'
@@ -18,28 +16,20 @@ import { FeedStore } from '../../agents/feed/feed-store'
 import { toolTurnChanges } from '../../agents/feed/tool-turn-changes'
 import { TurnTracker } from '../../agents/feed/turn-tracker'
 import { WorkClock } from '../../agents/feed/work-clock'
+import { compactItem } from './acp-compaction'
 import { failureCodeOf } from './acp-failures'
-import { inputOf, acpToolAction, acpToolResult, mergeToolCall } from './acp-tools'
-
-/** Как вызов выглядит в ленте: имя инструмента, вход, вид действия. */
-export type AcpToolView = { name: string; input: Record<string, unknown>; action: ToolAction }
-
-/**
- * Что агент знает о своих вызовах сверх схемы ACP (драйвер): имя инструмента, коннектор MCP,
- * вопрос, артефакт. base - разбор по общим полям.
- */
-export type AcpToolLens = (call: AcpToolCall, base: AcpToolView) => AcpToolView
-
-/** Устойчивая часть id вызова: у Kimi в живом потоке и при повторе разный номер до двоеточия. */
-export type AcpToolId = (toolCallId: string) => string
+import type { AcpFeedOptions, AcpBackgroundReport } from './acp-feed-options'
+import { FEED_DEFAULTS } from './acp-feed-options'
+import { acpToolItem, mergeToolCall } from './acp-tools'
 
 /** Чем кончился ход ACP: причина остановки и ошибка запроса, если была. */
 export type AcpTurnEnd = { stopReason: string; error: string }
 
-const plainId: AcpToolId = (id) => id
-
 /** Служебная вставка агента в «сообщении человека» при повторе истории. */
 const SYSTEM_REMINDER = /<system-reminder>[\s\S]*?<\/system-reminder>/g
+
+/** Элементы, которые значат, что ход идёт: отметки (отчёт фоновой задачи) ход не начинают. */
+const TURN_WORK: ReadonlySet<FeedItem['kind']> = new Set(['user', 'assistant', 'thinking', 'tool'])
 
 /**
  * Лента разговора ACP (ADR 0092): обновления сессии (`session/update`) - в общие элементы ленты.
@@ -59,18 +49,13 @@ export class AcpFeedBuilder implements AgentFeedBuilder {
   private open: { kind: 'assistant' | 'thinking' | 'user'; id: string } | null = null
   private taskEntries: TaskEntry[] = []
   private tasksChanged = false
+  private backgroundTasks = 0
 
-  /**
-   * idPrefix - у ленты повтора истории: её элементы не совпадут с живыми. lens и toolId -
-   * своё агента (драйвер).
-   */
-  constructor(
-    private readonly thumbnail: (image: ImageAttachment) => string = () => '',
-    private readonly now: () => number = Date.now,
-    private readonly lens: AcpToolLens = (_call, base) => base,
-    private readonly toolId: AcpToolId = plainId,
-    private readonly idPrefix = '',
-  ) {}
+  private readonly own: Required<AcpFeedOptions>
+
+  constructor(options: AcpFeedOptions = {}) {
+    this.own = { ...FEED_DEFAULTS, ...options }
+  }
 
   get items(): readonly FeedItem[] {
     return this.store.items
@@ -84,8 +69,9 @@ export class AcpFeedBuilder implements AgentFeedBuilder {
     return false
   }
 
+  /** Фоновые задачи агента, о которых ACP молчит (Kimi - из журнала): их конец будит агента. */
   get hasBackgroundCommands(): boolean {
-    return false
+    return this.backgroundTasks > 0
   }
 
   get hasWakeup(): boolean {
@@ -99,7 +85,7 @@ export class AcpFeedBuilder implements AgentFeedBuilder {
     steering: boolean,
     extra: Pick<UserFeedItem, 'draft' | 'editor' | 'auto' | 'voice'> = {},
   ): void {
-    const time = this.now()
+    const time = this.own.now()
 
     this.closeText()
     if (!steering) this.work.begin(time)
@@ -111,7 +97,7 @@ export class AcpFeedBuilder implements AgentFeedBuilder {
       parentToolUseId: null,
       text,
       time,
-      images: images.map((image) => ({ thumbnail: this.thumbnail(image) })),
+      images: images.map((image) => ({ thumbnail: this.own.thumbnail(image) })),
       steering,
       ...extra,
     })
@@ -135,7 +121,7 @@ export class AcpFeedBuilder implements AgentFeedBuilder {
   }
 
   turnStarted(): void {
-    this.turnStartedAt = this.now()
+    this.turnStartedAt = this.own.now()
     this.stopReason = null
   }
 
@@ -168,10 +154,10 @@ export class AcpFeedBuilder implements AgentFeedBuilder {
 
   /** Вызов не разрешён (ответ «нет» на вопрос разрешения): следом агент шлёт «failed». */
   toolDenied(toolCallId: string): void {
-    this.store.update(this.toolId(toolCallId), 'tool', (tool) => ({
+    this.store.update(this.own.toolId(toolCallId), 'tool', (tool) => ({
       ...tool,
       status: 'denied',
-      endedAt: this.now(),
+      endedAt: this.own.now(),
     }))
   }
 
@@ -180,7 +166,7 @@ export class AcpFeedBuilder implements AgentFeedBuilder {
    * повтора истории времени нет (ACP его не повторяет): строка хода - без него, а не с нулём.
    */
   turnCompleted(end: AcpTurnEnd, replayed = false): void {
-    const at = this.now()
+    const at = this.own.now()
     const interrupted = end.stopReason === 'cancelled' || this.stopReason !== null
 
     this.closeOpenWork(interrupted ? 'stopped' : 'turnEnded', at)
@@ -209,7 +195,7 @@ export class AcpFeedBuilder implements AgentFeedBuilder {
   }
 
   abortTurn(code: NoticeCode, detail: string): void {
-    this.closeOpenWork(code === 'interrupted' ? 'stopped' : 'exited', this.now())
+    this.closeOpenWork(code === 'interrupted' ? 'stopped' : 'exited', this.own.now())
     this.addNotice(
       code,
       this.stopReason === 'account' && code === 'interrupted' ? 'account' : detail,
@@ -218,14 +204,43 @@ export class AcpFeedBuilder implements AgentFeedBuilder {
   }
 
   abortBackground(reason: ClosedReason = 'exited'): void {
-    this.closeOpenWork(reason, this.now())
+    this.closeOpenWork(reason, this.own.now())
+  }
+
+  /** Сколько фоновых задач агента идёт сейчас (ADR 0137). */
+  noteBackgroundTasks(count: number): void {
+    this.backgroundTasks = count
+  }
+
+  /** Свой ход агента вживую (ADR 0137): прошлый закрыт, часы работы идут, отчёт - отметкой. */
+  ownTurn(report: AcpBackgroundReport | null): void {
+    const at = this.own.now()
+
+    this.agentTurn(report, false)
+    this.work.begin(at)
+    this.turnStartedAt = at
+    this.stopReason = null
+  }
+
+  /**
+   * Свой ход агента кончился. Без работы и без сбоя (Kimi только записал отчёт задачи) строки хода
+   * нет; ответ - встала ли она.
+   */
+  ownTurnCompleted(end: AcpTurnEnd): boolean {
+    if (!end.error && !this.turnWorked()) {
+      this.closeText()
+
+      return false
+    }
+
+    this.turnCompleted(end)
+
+    return true
   }
 
   /** Повтор истории кончился: последний ход закрыт строкой хода, текст - законченным. */
   finishReplay(): void {
-    if (this.store.items.some((item) => item.kind === 'user')) {
-      this.turnCompleted({ stopReason: 'end_turn', error: '' }, true)
-    }
+    this.closeReplayedTurn()
     this.closeText()
   }
 
@@ -258,74 +273,81 @@ export class AcpFeedBuilder implements AgentFeedBuilder {
   }
 
   /**
-   * Сообщение человека из повтора истории: куски подряд - одно сообщение. Новое сообщение
-   * закрывает прошлый ход строкой хода.
+   * Сообщение человека из повтора истории: куски подряд - одно сообщение, новое закрывает прошлый
+   * ход строкой хода. Своё, что агент повторил так же, разбирает драйвер (prompts).
    */
   private replayedUser(chunk: string): void {
-    // Служебные вставки агента (Kimi повторяет свои `<system-reminder>` кусками человека) - не
-    // слова человека: вырезаются, кусок только из них не начинает сообщения.
-    const delta = chunk.replace(SYSTEM_REMINDER, '')
+    // `<system-reminder>` - вставки агента (Kimi повторяет их кусками человека): вырезаются, кусок
+    // только из них не начинает сообщения.
+    const cleaned = chunk.replace(SYSTEM_REMINDER, '')
+    const prompt = cleaned.trim() ? this.own.prompts(cleaned) : null
 
-    if (!delta.trim()) return
+    if (prompt?.kind === 'agent') return this.agentTurn(prompt.report, true)
+    if (prompt?.kind !== 'person') return
 
     if (this.open?.kind === 'user') {
       const known = this.store.get(this.open.id)
 
-      if (known?.kind === 'user') this.store.put({ ...known, text: known.text + delta })
+      if (known?.kind === 'user') this.store.put({ ...known, text: known.text + prompt.text })
 
       return
     }
 
-    if (this.store.items.some((item) => item.kind === 'user')) {
-      this.turnCompleted({ stopReason: 'end_turn', error: '' }, true)
-    }
+    this.closeReplayedTurn()
 
     const id = this.nextId('user')
+    const at = this.own.timeOf(chunk)
 
-    this.addUserMessage(id, delta, [], false)
+    this.addUserMessage(id, prompt.text, [], false)
     this.open = { kind: 'user', id }
+    if (at !== null) this.store.update(id, 'user', (user) => ({ ...user, time: at }))
+  }
+
+  /**
+   * Ход, который агент начал сам, без слов человека (Kimi: отчёт фоновой задачи, цель): прошлый
+   * ход закрыт, отчёт - отметкой BACKGROUND, а не сообщением человека с тегами.
+   */
+  private agentTurn(report: AcpBackgroundReport | null, replayed: boolean): void {
+    if (this.turnWorked()) this.turnCompleted({ stopReason: 'end_turn', error: '' }, replayed)
+    this.closeText()
+    this.turns.begin('', false)
+    if (!report) return
+
+    this.store.put({
+      kind: 'notice',
+      id: this.nextId('notice'),
+      parentToolUseId: null,
+      code: 'background-report',
+      detail: report.what,
+      subject: report.status,
+      replayed,
+    })
+  }
+
+  /** Ход открыт, пока после его строки хода есть работа: отметки его не открывают. */
+  private turnWorked(): boolean {
+    const items = this.store.items
+    const since = items.findLastIndex((item) => item.kind === 'turn') + 1
+
+    return items.slice(since).some((item) => TURN_WORK.has(item.kind))
+  }
+
+  /** Ход повтора, в котором была работа, - закрыт строкой хода без времени. */
+  private closeReplayedTurn(): void {
+    if (this.turnWorked()) this.turnCompleted({ stopReason: 'end_turn', error: '' }, true)
   }
 
   private toolUpdate(update: AcpToolCall): void {
     this.closeText()
 
-    const id = this.toolId(update.toolCallId)
+    const id = this.own.toolId(update.toolCallId)
     const call = mergeToolCall(this.calls.get(id), update)
     const known = this.store.get(id)
-    const previous = known?.kind === 'tool' ? known : null
-    // Имя инструмента - из первого сообщения о вызове: у Kimi `title` потом становится
-    // описанием («Reading README.md»), у `agy` имя - в незаявленном поле `name`.
-    const base: AcpToolView = {
-      name: typeof call['name'] === 'string' ? call['name'] : previous?.name || (call.title ?? ''),
-      input: inputOf(call),
-      action: acpToolAction(call),
-    }
-    const view = this.lens(call, base)
-    const ended = call.status === 'completed' || call.status === 'failed'
-    const result = ended ? acpToolResult(call, call.status === 'failed') : null
 
     this.calls.set(id, call)
-    this.store.put({
-      kind: 'tool',
-      id,
-      parentToolUseId: null,
-      name: view.name,
-      input: view.input,
-      action: view.action,
-      // Отказ человека остаётся отказом: следом агент шлёт «failed».
-      status:
-        previous?.status === 'denied'
-          ? 'denied'
-          : !ended
-            ? 'running'
-            : result?.isError
-              ? 'error'
-              : 'done',
-      result: result ?? previous?.result ?? null,
-      startedAt: previous?.startedAt ?? this.now(),
-      endedAt: ended ? this.now() : 0,
-      closedReason: null,
-    } satisfies ToolFeedItem)
+    this.store.put(
+      acpToolItem(id, call, known?.kind === 'tool' ? known : null, this.own.lens, this.own.now()),
+    )
   }
 
   private plan(entries: readonly AcpPlanEntry[]): void {
@@ -340,32 +362,14 @@ export class AcpFeedBuilder implements AgentFeedBuilder {
 
   /** Сжатие разговора: карточка по id сжатия, неудачное - строкой ошибки. */
   private compaction(compactionId: string, status: string, error: string): void {
-    const id = `${this.idPrefix}compact-${compactionId}`
+    const id = `${this.own.idPrefix}compact-${compactionId}`
     const known = this.store.get(id)
-    const startedAt = known?.kind === 'compact' ? known.startedAt : this.now()
 
     this.closeText()
 
-    if (status === 'failed') {
-      if (known) this.store.removeOne(id)
-      this.addNotice('cli-error', error)
-
-      return
-    }
-
-    const done = status === 'completed'
-
-    this.store.put({
-      kind: 'compact',
-      id,
-      parentToolUseId: null,
-      pending: !done,
-      startedAt,
-      trigger: 'manual',
-      preTokens: 0,
-      postTokens: 0,
-      durationMs: done ? this.now() - startedAt : 0,
-    })
+    if (status !== 'failed') return this.store.put(compactItem(id, known, status, this.own.now()))
+    if (known) this.store.removeOne(id)
+    this.addNotice('cli-error', error)
   }
 
   private closeText(): void {
@@ -396,6 +400,6 @@ export class AcpFeedBuilder implements AgentFeedBuilder {
   private nextId(prefix: string): string {
     this.sequence += 1
 
-    return `${this.idPrefix}${prefix}-${this.sequence}`
+    return `${this.own.idPrefix}${prefix}-${this.sequence}`
   }
 }

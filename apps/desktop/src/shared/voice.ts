@@ -48,6 +48,14 @@ export type VoiceBargeIn = 'high' | 'medium' | 'low' | 'button'
 
 export const VOICE_BARGE_INS: readonly VoiceBargeIn[] = ['high', 'medium', 'low', 'button']
 
+/**
+ * Уровень рассуждений разговора на время показа Walkthrough (ADR 0138): chat - какой стоит у
+ * разговора; иначе IDE ставит этот уровень, пока идёт показ, и возвращает прежний после.
+ */
+export type WalkthroughEffort = 'chat' | 'low' | 'medium' | 'high'
+
+export const WALKTHROUGH_EFFORTS: readonly WalkthroughEffort[] = ['chat', 'low', 'medium', 'high']
+
 /** Где обрабатывает Deepgram: api.deepgram.com или api.eu.deepgram.com. */
 export type VoiceRegion = 'global' | 'eu'
 
@@ -70,6 +78,8 @@ export type VoiceSettings = {
   region: VoiceRegion
   /** Тихий сигнал «я ещё тут», пока агент долго работает молча. */
   stillHere: boolean
+  /** Уровень рассуждений разговора, пока идёт показ Walkthrough. */
+  walkthroughEffort: WalkthroughEffort
 }
 
 export const VOICE_SPEED_MIN = 0.5
@@ -105,6 +115,7 @@ export const DEFAULT_VOICE_SETTINGS: VoiceSettings = {
   provider: 'claude',
   region: 'global',
   stillHere: true,
+  walkthroughEffort: 'high',
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -149,6 +160,9 @@ export const parseVoiceSettings = (value: unknown): VoiceSettings => {
     provider: isProviderId(raw['provider']) ? raw['provider'] : 'claude',
     region: raw['region'] === 'eu' ? 'eu' : 'global',
     stillHere: raw['stillHere'] !== false,
+    walkthroughEffort:
+      WALKTHROUGH_EFFORTS.find((level) => level === raw['walkthroughEffort']) ??
+      DEFAULT_VOICE_SETTINGS.walkthroughEffort,
   }
 }
 

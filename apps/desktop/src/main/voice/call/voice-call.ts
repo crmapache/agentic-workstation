@@ -70,7 +70,6 @@ export class VoiceCall {
   private paused = false
   private troubled = false
   private ended = false
-  private language: VoiceLanguage | null
   /** Настройки звонка: скорость и перебивание меняются на лету, остальное - с ним же до конца. */
   private settings: VoiceSettings
   private readonly alarms: CallAlarms
@@ -81,13 +80,10 @@ export class VoiceCall {
   readonly show: CallShow
 
   constructor(private readonly options: VoiceCallOptions) {
-    const { languageMode } = options.settings
-
     this.settings = options.settings
     this.alarms = new CallAlarms(options.timer)
-    this.language = languageMode === 'multi' ? null : languageMode
     this.mouth = this.newMouth()
-    this.ears = this.newEars()
+    this.ears = this.newEars(null)
     this.brain = new CallBrain({
       agent: options.agent,
       mouth: () => this.mouth,
@@ -120,7 +116,7 @@ export class VoiceCall {
       tool: this.work.tool,
       heard: this.heard,
       muted: this.muted,
-      language: this.language,
+      language: this.ears.lastLanguage,
       agentBusy: this.work.state !== 'idle',
     }
   }
@@ -211,7 +207,8 @@ export class VoiceCall {
 
     this.mouth = this.newMouth(epoch)
     this.options.endpoint.cue({ kind: 'stopPlayback', epoch })
-    this.ears = this.newEars()
+    // Язык звонка переживает паузу: новые уши начинают с него, а не с первой новой реплики.
+    this.ears = this.newEars(this.ears.lastLanguage)
     this.ears.start()
     this.mouth.warm(this.replyLanguage)
     this.brain.release()
@@ -252,7 +249,7 @@ export class VoiceCall {
   }
 
   private get replyLanguage(): VoiceLanguage {
-    return this.ears.lastLanguage ?? this.language ?? this.settings.expected[0] ?? 'en'
+    return this.ears.lastLanguage ?? this.settings.expected[0] ?? 'en'
   }
 
   private get state(): VoiceCallState {
@@ -284,7 +281,7 @@ export class VoiceCall {
     })
   }
 
-  private newEars(): CallEars {
+  private newEars(language: VoiceLanguage | null): CallEars {
     const { key, dial, timer, now } = this.options
     const { settings } = this
 
@@ -305,8 +302,9 @@ export class VoiceCall {
         if (text) this.watchSilence()
         this.changed()
       },
+      language,
+      onAside: (text) => this.options.agent.notice('voice-aside', text),
       onUtterance: (utterance) => {
-        this.language = utterance.language
         // «Стоп» и сейчас останавливает работу; остальное может быть ответом ожидания показа.
         if (isStopOnly(utterance.text)) return this.brain.utterance(utterance)
         if (this.mode === 'walkthrough') this.show.acknowledge(utterance.language)
