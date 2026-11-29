@@ -47,8 +47,8 @@ describe('переводы панели провайдера', () => {
     expect(providerI18n('antigravity').t('agentPanel.cliMissingTitle')).toBe(
       'Antigravity CLI is not installed',
     )
-    expect(providerI18n('kimi').t('agentPanel.modes.labels.auto')).toBe('YOLO')
-    expect(providerI18n('kimi').t('agentPanel.modes.labels.bypassPermissions')).toBe('Auto')
+    expect(providerI18n('kimi').t('agentPanel.modes.labels.auto')).toBe('Ask When Needed')
+    expect(providerI18n('kimi').t('agentPanel.modes.labels.bypassPermissions')).toBe('Never Ask')
   })
 
   it('форма задания называет режим словами его провайдера, а не Claude', () => {
@@ -56,9 +56,11 @@ describe('переводы панели провайдера', () => {
       'Auto (Antigravity decides what is safe)',
     )
     expect(providerI18n('kimi').t('tasks.form.modes.auto')).toBe(
-      'YOLO (only dangerous commands ask)',
+      'Ask When Needed (risky commands ask)',
     )
-    expect(providerI18n('kimi').t('tasks.form.modes.bypassPermissions')).toBe('Auto (nothing asks)')
+    expect(providerI18n('kimi').t('tasks.form.modes.bypassPermissions')).toBe(
+      'Never Ask (nothing asks)',
+    )
     expect(providerI18n('codex').t('tasks.form.modes.default')).toBe('Ask me in Notifications')
   })
 })

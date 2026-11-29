@@ -31,7 +31,7 @@ export const RunOptions = ({ draft, onChange }: RunOptionsProps) => {
       description: t(`tasks.form.effortHints.${level}`),
     })),
   ]
-  // Режим - словами провайдера задания: YOLO у Kimi - не «Claude решает, что безопасно».
+  // Режим - словами провайдера задания: у Kimi «Ask When Needed», а не «Claude решает сам».
   const words = providerI18n(draft.provider).t
   const modeChoices = taskModesOf(provider).map((mode) => ({
     value: mode,

@@ -62,13 +62,23 @@ export class AcpConversation {
       host.thumbnail,
       host.agent,
       () => this.servers,
-      () =>
-        runtime.meta.sessionId
-          ? host.replay(runtime.meta.sessionId, runtime.meta.projectPath)
-          : null,
+      () => this.history(),
       () => runtime.meta.fork,
     )
     this.shells = new ShellRuns(this.feed)
+  }
+
+  /**
+   * Прошлые ходы для ленты - повтором у агента, только у разговора из прошлого: новый (ещё без id
+   * у агента) читать нечего, а разговор, который уже поднимала вкладка, лента ведёт вживую. Повтор
+   * живого разговора вторым процессом у Kimi ломал его: «Session was updated by another client».
+   */
+  private history(): Promise<FeedItem[] | null> {
+    const { sessionId, projectPath } = this.runtime.meta
+
+    if (!sessionId || this.session) return Promise.resolve([])
+
+    return this.host.replay(sessionId, projectPath)
   }
 
   /** Живая сессия разговора; null - сессии нет или она уже заменена. */

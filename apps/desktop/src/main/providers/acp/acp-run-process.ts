@@ -4,6 +4,7 @@ import type { EnginePrompt } from '../run-stream/claude-stream'
 import { enginePromptOf } from '../run-stream/claude-stream'
 import { RunJournal } from '../run-stream/run-journal'
 import { runModeOf } from '../run-stream/run-modes'
+import { holdAcpSession, releaseAcpSession } from '../../acp/client/acp-held-sessions'
 import type { AcpProcess } from '../../acp/client/acp-process'
 import { isAuthError, unsupported } from '../../acp/client/acp-process'
 import { ACP_PROMPT_TIMEOUT_MS } from '../../acp/client/acp.constants'
@@ -30,7 +31,7 @@ import { followRunOwnTurns } from './acp-run-own'
 import { AcpRunQuestions } from './acp-run-questions'
 import type { AcpRunRules } from './acp-run-rules'
 import { servedMode } from './acp-run-rules'
-import { startRunAgent, holdRunSession, openRunSession, releaseRunSession } from './acp-run-session'
+import { startRunAgent, openRunSession } from './acp-run-session'
 import { runChoice, noteRunMode, runSettings } from './acp-run-settings'
 import { AcpTurnTranslator } from './acp-run-turns'
 
@@ -89,6 +90,7 @@ export class AcpRunProcess implements SessionProcess {
       mode,
       rules: () => this.rules,
       seen: (call) => this.seen(call),
+      follower: () => this.own?.follower ?? null,
       ask: (request) => {
         if (!this.dead) wires.onControlRequest(request)
       },
@@ -209,7 +211,7 @@ export class AcpRunProcess implements SessionProcess {
     this.briefInPrompt = opened.fresh && !brief && spec.briefing !== ''
     this.sessionId = opened.sessionId
     this.holding = true
-    holdRunSession(opened.sessionId)
+    holdAcpSession(opened.sessionId)
     // Свои ходы агента мимо ACP (ADR 0137): движок слышит их ходами, фоновые задачи - помощниками.
     this.own = await followRunOwnTurns(host.agent, opened, this.ownPort(), () => !this.dead)
     if (this.dead) this.own?.dispose()
@@ -361,7 +363,7 @@ export class AcpRunProcess implements SessionProcess {
 
   /** Ключ шлюза и разговор отпущены; зовут и выход процесса, и stop - разговор отпускается раз. */
   private release(): void {
-    if (this.holding) releaseRunSession(this.sessionId)
+    if (this.holding) releaseAcpSession(this.sessionId)
     this.holding = false
     this.connectors?.launch?.release()
   }

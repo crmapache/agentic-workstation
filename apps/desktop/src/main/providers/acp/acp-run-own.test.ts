@@ -7,6 +7,7 @@ import { it, expect, describe, afterEach, beforeEach } from 'vitest'
 
 import { journalPath } from '../run-stream/run-journal'
 import type { CliMessage } from '../../claude/cli/cli-messages'
+import type { CardAsk } from '../../scenarios/engine/run-mail'
 import type { SessionSpec } from '../../scenarios/engine/scenario-session'
 import { ScenarioSession } from '../../scenarios/engine/scenario-session'
 import { BackgroundWork } from '../../scenarios/engine/stream-reading'
@@ -39,6 +40,7 @@ const session = (spec: Partial<SessionSpec> = {}) => {
   const heard: CliMessage[] = []
   const ended: CliMessage[] = []
   const errors: string[] = []
+  const asks: CardAsk[] = []
   let started = 0
   const engine = new ScenarioSession(
     (full, wires) =>
@@ -57,14 +59,14 @@ const session = (spec: Partial<SessionSpec> = {}) => {
       onMessage: (message) => heard.push(message),
       onTurnStarted: () => (started += 1),
       onTurnEnded: (result) => ended.push(result),
-      onAsk: () => undefined,
+      onAsk: (ask) => asks.push(ask),
       onWithdrawn: () => undefined,
       onError: (message) => errors.push(message),
       onCrashed: () => errors.push('crashed'),
     },
   )
 
-  return { engine, heard, ended, errors, started: () => started }
+  return { engine, heard, ended, errors, asks, started: () => started }
 }
 
 /** Журнал сессии агента, как его завёл бы Kimi: поддельный агент называет первую `session_1`. */
@@ -122,6 +124,21 @@ const line = {
     event: { type: 'content.part', turnId: String(turnId), part: { type: 'text', text } },
   }),
   ended: (turnId: number) => ({ type: 'turn.ended', agentId: 'main', turnId, reason: 'completed' }),
+  /** Kimi спросил разрешения на команду: в журнале она целиком, в вопросе ACP - обрезана. */
+  approval: (turnId: number, toolCallId: string, command: string) => ({
+    type: 'interaction.request',
+    agentId: 'main',
+    id: `approval_${toolCallId}`,
+    kind: 'approval',
+    toolCallId,
+    request: {
+      turnId,
+      toolCallId,
+      toolName: 'Bash',
+      action: `Running: ${command.slice(0, 40)}…`,
+      display: { kind: 'command', command, cwd: dir, language: 'bash' },
+    },
+  }),
 }
 
 /** Прогон после первого хода: сессия у агента есть, её журнал под наблюдением. */
@@ -226,5 +243,18 @@ describe('свои ходы Kimi в прогоне', { timeout: 30_000 }, () => 
     expect(run.errors).toEqual([])
     expect(callsOf(await fakeCalls(dir), 'session/resume')).toHaveLength(1)
     run.engine.stop()
+  })
+
+  it('вопрос разрешения без входа: движок спрашивает о команде целиком - из журнала Kimi', async () => {
+    const run = await afterFirstTurn()
+    const command = 'rm -rf -- /tmp/pdf-doc.Yn4MB9 /var/folders/k9/T/pdf-doc-preview.JF379Y'
+
+    write(line.approval(5, 'tool_rm', command))
+    run.engine.sendPrompt('silent')
+    await expect.poll(() => run.asks.length, POLL).toBe(1)
+
+    expect(run.asks[0]).toMatchObject({ toolName: 'Bash', input: { command } })
+    run.engine.answer(run.asks[0]?.requestId ?? '', true, '', {})
+    await expect.poll(() => results(run).at(-1), POLL).toContain('Removed.')
   })
 })

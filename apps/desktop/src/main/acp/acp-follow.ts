@@ -1,5 +1,5 @@
 import type { AcpBackgroundReport } from './feed/acp-feed-options'
-import type { AcpStopReason, AcpSessionUpdate } from './protocol/acp-types'
+import type { AcpToolCall, AcpStopReason, AcpSessionUpdate } from './protocol/acp-types'
 
 /**
  * Что агент сделал сам, мимо ACP (ADR 0137). Kimi 2.7 по ACP шлёт только ход, начатый клиентом, а
@@ -35,6 +35,12 @@ export type AcpFollower = {
   prompted: () => Promise<boolean>
   /** Отдать события, накопленные за ход клиента. */
   release: () => void
+  /**
+   * Вызов, о котором агент спрашивает разрешения (id - как в вопросе ACP), по его журналу: вопрос
+   * ACP у Kimi не несёт входа, а в свой ход агента вызов до ответа и не приходит. null - журнал
+   * о таком вопросе не знает.
+   */
+  approval: (toolCallId: string) => Promise<AcpToolCall | null>
   stop: () => void
 }
 

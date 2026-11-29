@@ -14,6 +14,7 @@ import type {
   AcpElicitationRequest,
 } from '../protocol/acp-types'
 import type { HeldRequest } from '../../agents/conversation/agent-parts'
+import { hasInput, isPlanRequest } from './acp-approval'
 
 /**
  * Вопросы агента ACP к человеку (ADR 0092): разрешение (`session/request_permission`), одобрение
@@ -62,14 +63,6 @@ const contentText = (request: AcpPermissionRequest): string =>
   (request.toolCall.content ?? [])
     .map((one) => (one.type === 'content' && one.content.type === 'text' ? one.content.text : ''))
     .join('\n')
-
-/**
- * Вопрос - про план: у Kimi это `ExitPlanMode` с вариантами `plan_*` - `plan_approve` или
- * подходы `plan_opt_N` на выбор, `plan_revise`, `plan_reject_and_exit`.
- */
-const isPlanRequest = (request: AcpPermissionRequest): boolean =>
-  request.toolCall.title === 'ExitPlanMode' ||
-  request.options.some((option) => option.optionId.startsWith('plan_'))
 
 /** План с несколькими подходами: выбор подхода - вопросом с вариантами, а не «да / нет». */
 const approachesOf = (request: AcpPermissionRequest) =>
@@ -148,7 +141,8 @@ export const holdPermission = (
     input: view?.input ?? {},
     action: view?.action ?? { kind: 'other', target: title, path: '' },
     description: title,
-    reason: '',
+    // Входа не знаем (журнала нет или он промолчал) - хотя бы слова агента о вопросе.
+    reason: hasInput(view) ? '' : contentText(request),
     alwaysKind: optionOf(request.options, 'allow_always') ? 'rule' : null,
     mode,
   }

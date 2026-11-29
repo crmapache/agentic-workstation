@@ -25,7 +25,7 @@ export class AcpFeedSync implements AgentFeed {
     thumbnail: (image: ImageAttachment) => string,
     agent: AcpAgent,
     servers: () => readonly string[],
-    private readonly history: () => Promise<FeedItem[] | null> | null,
+    private readonly history: () => Promise<FeedItem[] | null>,
     private readonly fork: () => ForkOrigin | null = () => null,
   ) {
     this.builder = new AcpFeedBuilder({
@@ -100,7 +100,8 @@ export class AcpFeedSync implements AgentFeed {
     try {
       const items = await this.history()
 
-      // Повтор не вышел (каталог упал, агент занят): лента прочитается в следующий раз.
+      // Повтор не вышел (каталог упал, разговор держит живой процесс): лента прочитается в
+      // следующий раз. Пустой список - читать нечего, второго раза не будет.
       if (items === null) this.loading = null
       if (items && items.length > 0) this.builder.prepend(withForkSeam(items, this.fork()))
     } catch (error) {

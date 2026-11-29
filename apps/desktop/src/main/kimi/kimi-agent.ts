@@ -23,9 +23,9 @@ const MINIMUM = '2.0.0'
 const BRIEFING = sharedBriefing('Kimi Code')
 
 /**
- * Режимы IDE → режимы Kimi (по коду Kimi 2.7, документация путает): `yolo` - обычное без
- * вопросов, опасные команды спрашивает (наш «auto»); `auto` Kimi - не спрашивает ничего (наш
- * «без вопросов»).
+ * Режимы IDE → режимы Kimi (по коду Kimi 2.7, описания ACP путают): `yolo` - обычное без
+ * вопросов, рискованные команды и старт цели спрашивает (наш «auto», в окне Kimi - «Ask When
+ * Needed»); `auto` Kimi - не спрашивает ничего (наш «без вопросов», у Kimi - «Never Ask»).
  */
 const MODES: Partial<Record<PermissionMode, string>> = {
   default: 'default',

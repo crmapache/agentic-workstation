@@ -5,6 +5,7 @@ import type { FeedItem } from '@shared/conversation-feed'
 
 import type { AcpCli, AcpAgent } from '../acp-agent'
 import { forkIn } from '../client/acp-fork-in'
+import { isAcpSessionHeld } from '../client/acp-held-sessions'
 import { AcpProcess, isAuthError } from '../client/acp-process'
 import { ACP_SESSION_TIMEOUT_MS, ACP_CLIENT_CAPABILITIES } from '../client/acp.constants'
 import { AcpFeedBuilder } from '../feed/acp-feed-builder'
@@ -95,10 +96,17 @@ export class AcpCatalog {
 
   /**
    * Прошлый разговор лентой: повтор истории в сборщик с префиксом id. Повтор ничего не дал, а
-   * разговора нет в списке - null (`agy` отвечает успехом и на чужой id).
+   * разговора нет в списке - null (`agy` отвечает успехом и на чужой id). Разговор ведёт живой
+   * процесс IDE - тоже null, и процесс-каталог даже не поднимается: второй процесс на сессии у
+   * Kimi ломает её первому (acp-held-sessions.ts).
    */
   replay(sessionId: string, projectPath: string): Promise<FeedItem[] | null> {
+    if (isAcpSessionHeld(sessionId)) return Promise.resolve(null)
+
     return this.run(async (process) => {
+      // Пока ждали очереди каталога, разговор мог подняться у вкладки или прогона.
+      if (isAcpSessionHeld(sessionId)) return null
+
       const init = await process.initialized
       const { agent } = this.options
       // Когда написаны сообщения, ACP при повторе не говорит - знает журнал агента (Kimi).

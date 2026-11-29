@@ -1,6 +1,6 @@
 import type { AcpOwnEvent } from '../acp/acp-follow'
-import type { AcpStopReason } from '../acp/protocol/acp-types'
-import { updatesOf } from './kimi-journal-updates'
+import type { AcpToolCall, AcpStopReason } from '../acp/protocol/acp-types'
+import { updatesOf, approvalCallOf } from './kimi-journal-updates'
 import { kimiPrompts } from './kimi-replay'
 
 type Entry = Record<string, unknown>
@@ -28,7 +28,12 @@ const WANTED = new Set([
   'task.started',
   'task.terminated',
   'prompt.steered',
+  'interaction.request',
+  'interaction.resolved',
 ])
+
+/** Сколько неотвеченных вопросов разрешения помнить: на вопрос отвечают, и он забывается. */
+const MAX_APPROVALS = 32
 
 /** Как кончился ход у Kimi - причина остановки ACP, как `turnEndReasonToStopReason` у Kimi. */
 const stopReasonOf = (reason: string): AcpStopReason => {
@@ -67,6 +72,8 @@ export class KimiJournal {
   private readonly tasks = new Map<string, string>()
   /** События своих ходов, пришедшие за ход клиента: отдаются после его ответа. */
   private held: AcpOwnEvent[] = []
+  /** Неотвеченные вопросы разрешения: id вопроса Kimi → вызов ACP, о котором спрашивают. */
+  private readonly approvals = new Map<string, AcpToolCall>()
 
   constructor(private readonly emit: (event: AcpOwnEvent) => void) {}
 
@@ -88,6 +95,15 @@ export class KimiJournal {
     this.drivenSeen = false
 
     return queued
+  }
+
+  /** Вызов, о котором Kimi спрашивает разрешения (id - как в вопросе ACP); null - не встречался. */
+  approval(toolCallId: string): AcpToolCall | null {
+    for (const call of this.approvals.values()) {
+      if (call.toolCallId === toolCallId) return call
+    }
+
+    return null
   }
 
   release(): void {
@@ -116,6 +132,11 @@ export class KimiJournal {
         return this.ended(entry)
       case 'prompt.steered':
         return this.steered(entry)
+      case 'interaction.request':
+        return this.asked(entry)
+      case 'interaction.resolved':
+        this.approvals.delete(text(entry['id']))
+        return
       default:
         return this.task(kind, isRecord(entry['info']) ? entry['info'] : {})
     }
@@ -181,6 +202,23 @@ export class KimiJournal {
           ? text(error['message']) || text(error['name']) || 'The turn failed.'
           : '',
     })
+  }
+
+  /** Kimi спросил разрешения: запомнить, о каком вызове, - вопрос ACP придёт без входа. */
+  private asked(entry: Entry): void {
+    const request = isRecord(entry['request']) ? entry['request'] : {}
+    const call = entry['kind'] === 'approval' ? approvalCallOf(request) : null
+
+    if (!call) return
+
+    this.approvals.set(text(entry['id']), call)
+
+    // Ответ, которого журнал не увидел (процесс упал), не держит память вечно.
+    for (const id of this.approvals.keys()) {
+      if (this.approvals.size <= MAX_APPROVALS) break
+
+      this.approvals.delete(id)
+    }
   }
 
   private steered(entry: Entry): void {

@@ -131,6 +131,24 @@ const journal = {
     }),
   ended: (turnId: number) =>
     JSON.stringify({ type: 'turn.ended', agentId: 'main', turnId, reason: 'completed' }),
+  /** Kimi спросил разрешения на команду: в журнале она целиком, в вопросе ACP - обрезана. */
+  approval: (turnId: number, toolCallId: string, command: string) =>
+    JSON.stringify({
+      type: 'interaction.request',
+      agentId: 'main',
+      id: `approval_${toolCallId}`,
+      kind: 'approval',
+      toolCallId,
+      request: {
+        id: `approval_${toolCallId}`,
+        agentId: 'main',
+        turnId,
+        toolCallId,
+        toolName: 'Bash',
+        action: `Running: ${command.slice(0, 40)}…`,
+        display: { kind: 'command', command, cwd: '/p/a3', language: 'bash' },
+      },
+    }),
 }
 
 /** Kimi дописал журнал: строки - в конец файла, как пишет он сам. */
@@ -284,5 +302,47 @@ describe('свои ходы Kimi мимо ACP', { timeout: 30_000 }, () => {
     expect(callsOf(calls, 'session/resume')).toHaveLength(1)
     expect(runtime.meta.queue).toEqual([])
     expect(await textsOf(tabs, id)).toContain('user:urgent')
+  })
+
+  it('вопрос разрешения без входа: команда целиком - из журнала Kimi, а не «Bash {}»', async () => {
+    const { tabs, id, runtime } = await afterFirstTurn()
+    const command =
+      'rm -rf -- /tmp/pdf-doc.Yn4MB9 /var/folders/k9/T/pdf-doc-preview.JF379Y && pgrep -f pdf-doc'
+
+    write(journal.approval(5, 'tool_rm', command))
+    await runtime.send({ text: 'silent', images: [] })
+    await vi.waitFor(() => expect(runtime.meta.pending?.kind).toBe('permission'), WAIT)
+
+    const pending = runtime.meta.pending
+
+    if (pending?.kind !== 'permission') throw new Error('нет вопроса разрешения')
+
+    expect(pending.action).toEqual({ kind: 'command', command, description: '' })
+    expect(pending.input).toEqual({ command, cwd: '/p/a3' })
+    expect(pending.reason).toBe('')
+
+    tabs.actions.respond(id, pending.requestId, {
+      kind: 'permission',
+      decision: { behavior: 'allow' },
+    })
+    await vi.waitFor(
+      async () => expect(await textsOf(tabs, id)).toContain('assistant:Removed.'),
+      WAIT,
+    )
+  })
+
+  it('журнал о вопросе молчит - карточка несёт хотя бы слова агента о нём', async () => {
+    const { runtime } = await afterFirstTurn()
+
+    await runtime.send({ text: 'silent', images: [] })
+    await vi.waitFor(() => expect(runtime.meta.pending?.kind).toBe('permission'), WAIT)
+
+    const pending = runtime.meta.pending
+
+    if (pending?.kind !== 'permission') throw new Error('нет вопроса разрешения')
+
+    expect(pending.reason).toBe(
+      'Requesting approval to Running: rm -rf -- /tmp/pdf-doc.Yn4MB9 /var/fold…',
+    )
   })
 })

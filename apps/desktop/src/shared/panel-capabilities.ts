@@ -212,8 +212,9 @@ export const ANTIGRAVITY_CAPABILITIES: PanelCapabilities = {
 }
 
 /**
- * Kimi Code (`kimi acp`): «Default» спрашивает команды, правки в проекте - нет; «YOLO» (auto)
- * спрашивает только опасные команды; «Auto» Kimi (без вопросов) - ничего; план.
+ * Kimi Code (`kimi acp`): «Default» спрашивает команды, правки в проекте - нет; «Ask When Needed»
+ * (auto, `yolo` у Kimi) спрашивает только рискованные команды и старт цели; «Never Ask»
+ * (bypassPermissions, `auto` у Kimi) - ничего; план. Имена - как в окне самого Kimi (ADR 0149).
  */
 export const KIMI_CAPABILITIES: PanelCapabilities = {
   ...ACP_BASE,

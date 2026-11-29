@@ -1,6 +1,7 @@
 import { isAbsolute } from 'node:path'
 
 import type {
+  AcpToolCall,
   AcpToolKind,
   AcpPlanEntry,
   AcpToolContent,
@@ -184,5 +185,50 @@ export const updatesOf = (turnId: string, event: Entry): AcpSessionUpdate[] => {
       return [toolResultOf(turnId, event)]
     default:
       return []
+  }
+}
+
+/**
+ * Поля показа, которые не вход вызова: вид блока, язык подсветки, тексты файла до и после (они
+ * уходят диффом).
+ */
+const NOT_INPUT = new Set(['kind', 'language', 'before', 'after'])
+
+/** Вход вызова из показа вопроса: у `generic` - сам вход (`detail`), у прочих - поля показа. */
+const approvalInput = (display: Entry): Entry => {
+  if (display['kind'] === 'generic' && isRecord(display['detail'])) return display['detail']
+
+  return Object.fromEntries(Object.entries(display).filter(([key]) => !NOT_INPUT.has(key)))
+}
+
+/**
+ * Вопрос разрешения из журнала (`interaction.request` вида `approval`) - вызовом ACP с полным
+ * входом. По ACP Kimi 2.7 шлёт в вопросе только имя и строку «Requesting approval to …» с
+ * обрезанной командой, а в свой ход (цель, отчёт задачи) не шлёт и самого вызова: что именно
+ * разрешают (команда целиком, цель, дифф правки), видно только в журнале. id - как у Kimi в
+ * вопросе: `<ход>:<вызов>`.
+ */
+export const approvalCallOf = (request: Entry): AcpToolCall | null => {
+  const name = text(request['toolName'])
+  const raw = text(request['toolCallId']) || name
+  const turn = request['turnId']
+  const display = isRecord(request['display']) ? request['display'] : {}
+
+  if (!raw) return null
+
+  const input = approvalInput(display)
+  const diff = diffOf(display)
+  const location = locationOf(name, input, display)
+
+  return {
+    toolCallId: typeof turn === 'number' || typeof turn === 'string' ? `${turn}:${raw}` : raw,
+    title: name,
+    kind: kindOf(name),
+    rawInput: input,
+    ...(location && { locations: [{ path: location }] }),
+    content: [
+      ...(diff ? [diff] : []),
+      { type: 'content', content: { type: 'text', text: JSON.stringify(input) } },
+    ],
   }
 }

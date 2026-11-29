@@ -13,6 +13,9 @@ import type { GatewayLaunch } from '../../../connectors/gateway/launches'
  * - «json» - ответ JSON кусками;
  * - «command» - «Let me look.», вызов Bash и вопрос разрешения (у вопроса нет `kind`, как у Kimi),
  *   после ответа - «Listed.» или «Refused.»; с «long» ход ждёт `session/cancel`;
+ * - «silent» - вопрос разрешения Bash без вызова перед ним и с обрезанной командой (так Kimi
+ *   спрашивает в свой ход; что именно разрешают, знает только его журнал), после ответа -
+ *   «Removed.» или «Kept.»;
  * - «plan» - `ExitPlanMode` вопросом с вариантами `plan_*` и текстом плана;
  * - «edit» - правка вопросом, следом выход из плана, ответ «Stayed.»;
  * - «question» - `elicitation/create` с формой, ответ называет выбранное;
@@ -61,6 +64,12 @@ const turn = (text) => {
       const ok = chosen(reply) === 'approve_once'
       update({ sessionUpdate: 'tool_call_update', toolCallId: '1:call_bash', status: ok ? 'completed' : 'failed' })
       say(ok ? 'Listed.' : 'Refused.')
+      end()
+    })
+  }
+  if (text.includes('silent')) {
+    return permission('5:tool_rm', 'Bash', TOOL, 'Requesting approval to Running: rm -rf -- /tmp/pdf-doc.Yn4MB9 /var/fold…', (reply) => {
+      say(chosen(reply) === 'approve_once' ? 'Removed.' : 'Kept.')
       end()
     })
   }

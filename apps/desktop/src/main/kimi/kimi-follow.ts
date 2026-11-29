@@ -2,8 +2,10 @@ import type { FSWatcher } from 'node:fs'
 import { watch } from 'node:fs'
 import { open, stat, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import { setTimeout as delay } from 'node:timers/promises'
 
 import type { AcpFollower, AcpOwnEvent, AcpFollowFrom } from '../acp/acp-follow'
+import type { AcpToolCall } from '../acp/protocol/acp-types'
 import { KimiJournal } from './kimi-journal'
 import { sessionDirOf } from './kimi-turn-failure'
 
@@ -12,6 +14,13 @@ import { sessionDirOf } from './kimi-turn-failure'
  * а журнал новой сессии появляется не сразу после её создания.
  */
 const POLL_MS = 1000
+
+/**
+ * Сколько ждать в журнале строки вопроса разрешения, когда вопрос ACP уже пришёл: Kimi пишет её
+ * раньше, чем спрашивает, но запись на диск может отстать на миг.
+ */
+const APPROVAL_TRIES = 10
+const APPROVAL_PAUSE_MS = 50
 
 /** Сколько байт журнала читается за раз: строка с картинкой в сообщении бывает в мегабайты. */
 const CHUNK_BYTES = 4 * 1024 * 1024
@@ -73,6 +82,20 @@ class KimiFollow implements AcpFollower {
 
   release(): void {
     this.journal.release()
+  }
+
+  async approval(toolCallId: string): Promise<AcpToolCall | null> {
+    await this.ready
+
+    for (let tries = 1; ; tries += 1) {
+      await this.read()
+
+      const call = this.journal.approval(toolCallId)
+
+      if (call || tries >= APPROVAL_TRIES || this.stopped) return call
+
+      await delay(APPROVAL_PAUSE_MS)
+    }
   }
 
   stop(): void {

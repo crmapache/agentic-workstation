@@ -3,7 +3,9 @@ import type { PermissionMode } from '@shared/conversation'
 import { toolQuestion, engineAnswerOf, questionWithdrawn } from '../run-stream/claude-stream'
 import { responseOf, engineQuestionOf } from '../run-stream/engine-questions'
 import type { AcpAgent } from '../../acp/acp-agent'
+import type { AcpFollower } from '../../acp/acp-follow'
 import { unsupported } from '../../acp/client/acp-process'
+import { journalApproval } from '../../acp/conversation/acp-approval'
 import type { AcpHeld } from '../../acp/conversation/acp-requests'
 import {
   replyOf,
@@ -34,6 +36,8 @@ export type AcpRunAsker = {
   rules: () => AcpRunRules
   /** Вызов, которого ещё не было в обновлениях, встал из вопроса: журналу. */
   seen: (call: AcpToolCall) => void
+  /** Журнал агента, который знает, о каком вызове вопрос (свои ходы, ADR 0137); null - нет. */
+  follower: () => AcpFollower | null
   /** Движку - вопрос или что вопрос снят. */
   ask: (request: ControlRequest) => void
   /** Движок одобрил план: из плана агент выходит молча. */
@@ -58,20 +62,7 @@ export class AcpRunQuestions {
     if (!isRecord(params)) return unsupported(method)
 
     if (method === 'session/request_permission') {
-      const request = params as AcpPermissionRequest
-      const { toolCallId } = request.toolCall
-      const { calls, agent, mode } = this.run
-
-      // Вызова, о котором спрашивают, ещё не было в обновлениях - он встаёт из самого вопроса.
-      if (!calls.view(toolCallId)) this.run.seen(request.toolCall)
-
-      const view = calls.view(toolCallId)
-      const toolUseId = agent.toolId(toolCallId)
-
-      return this.hold(
-        (requestId, reply) => holdPermission(requestId, request, toolUseId, view, mode, reply),
-        calls.kind(toolCallId),
-      )
+      return this.permission(params as AcpPermissionRequest)
     }
 
     if (method === 'elicitation/create') {
@@ -112,6 +103,30 @@ export class AcpRunQuestions {
     }
 
     this.held.clear()
+  }
+
+  /**
+   * Вопрос разрешения - движку. Вызова ещё не было в обновлениях - он встаёт из самого вопроса, а
+   * вход, которого вопрос не несёт (Kimi), - из журнала агента: иначе движок спрашивал бы
+   * человека «можно Bash?» без команды.
+   */
+  private async permission(request: AcpPermissionRequest): Promise<unknown> {
+    const { toolCallId } = request.toolCall
+    const { calls, agent, mode } = this.run
+
+    if (!calls.view(toolCallId)) this.run.seen(request.toolCall)
+
+    const known = await journalApproval(this.run.follower(), request, calls.view(toolCallId))
+
+    if (known) this.run.seen(known)
+
+    const view = calls.view(toolCallId)
+    const toolUseId = agent.toolId(toolCallId)
+
+    return this.hold(
+      (requestId, reply) => holdPermission(requestId, request, toolUseId, view, mode, reply),
+      calls.kind(toolCallId),
+    )
   }
 
   private hold(

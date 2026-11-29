@@ -196,3 +196,63 @@ describe('журнал Kimi: свои ходы мимо ACP', () => {
     ])
   })
 })
+
+/** Вопрос разрешения в журнале Kimi 2.7 (форма - из журнала сессии владельца, 2026-11-29). */
+const approvalLine = (toolCallId: string, toolName: string, display: Record<string, unknown>) =>
+  JSON.stringify({
+    type: 'interaction.request',
+    agentId: 'main',
+    id: `approval_${toolCallId}`,
+    kind: 'approval',
+    toolCallId,
+    request: { turnId: 0, toolCallId, toolName, action: 'Creating a goal', display },
+  })
+
+describe('журнал Kimi: о чём вопрос разрешения', () => {
+  it('цель - её текст и критерий, правка - дифф, вход MCP - как есть; ответ вопрос забывает', () => {
+    const { journal } = setup()
+    const goal = { objective: 'Finish the A3 trainer', completionCriterion: '120 questions work' }
+
+    journal.line(approvalLine('tool_goal', 'CreateGoal', { kind: 'goal_start', ...goal }))
+    journal.line(
+      approvalLine('tool_edit', 'Edit', {
+        kind: 'diff',
+        path: '/p/a.txt',
+        before: 'a',
+        after: 'b',
+      }),
+    )
+    journal.line(
+      approvalLine('tool_mcp', 'mcp__notion__search', {
+        kind: 'generic',
+        summary: 'Approve mcp__notion__search',
+        detail: { query: 'roadmap' },
+      }),
+    )
+
+    expect(journal.approval('0:tool_goal')).toMatchObject({
+      title: 'CreateGoal',
+      kind: 'other',
+      rawInput: goal,
+    })
+    expect(journal.approval('0:tool_edit')).toMatchObject({
+      kind: 'edit',
+      rawInput: { path: '/p/a.txt' },
+      locations: [{ path: '/p/a.txt' }],
+      content: [{ type: 'diff', path: '/p/a.txt', oldText: 'a', newText: 'b' }, expect.anything()],
+    })
+    expect(journal.approval('0:tool_mcp')).toMatchObject({ rawInput: { query: 'roadmap' } })
+
+    journal.line(
+      JSON.stringify({
+        type: 'interaction.resolved',
+        agentId: 'main',
+        id: 'approval_tool_goal',
+        response: { decision: 'approved' },
+      }),
+    )
+
+    expect(journal.approval('0:tool_goal')).toBeNull()
+    expect(journal.approval('0:tool_edit')).not.toBeNull()
+  })
+})

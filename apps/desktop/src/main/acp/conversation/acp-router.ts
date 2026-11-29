@@ -7,8 +7,17 @@ import type {
   AcpElicitationRequest,
 } from '../protocol/acp-types'
 import { outranks } from '../../agents/tabs/tab-names'
+import { journalApproval } from './acp-approval'
 import { acpOf } from './acp-conversation'
-import { viewOf, replyOf, holdForm, isAllowed, planTextOf, holdPermission } from './acp-requests'
+import {
+  viewOf,
+  replyOf,
+  holdForm,
+  CANCELLED,
+  isAllowed,
+  planTextOf,
+  holdPermission,
+} from './acp-requests'
 import type { AcpSession } from './acp-session'
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -95,6 +104,85 @@ export const routeUpdate = (session: AcpSession, params: unknown): void => {
 let questions = 0
 
 /**
+ * Вопрос разрешения - карточкой человеку. Вызов, о котором спрашивают, - в ленту: из потока, из
+ * самого вопроса, а чего не сказали ни тот, ни другой (вход вызова у Kimi), - из журнала агента.
+ */
+const askPermission = async (
+  session: AcpSession,
+  requestId: string,
+  request: AcpPermissionRequest,
+): Promise<unknown> => {
+  const { runtime } = session
+  const { feed, host } = acpOf(runtime)
+  const { toolCallId } = request.toolCall
+  const toolUseId = host.agent.toolId(toolCallId)
+
+  const diffs = (request.toolCall.content ?? []).filter((one) => one.type === 'diff')
+
+  // Вызова, о котором спрашивают, ещё нет в ленте - он встаёт из самого вопроса. Есть - в него
+  // ложится дифф из вопроса (`agy` шлёт его только здесь): карточка покажет правку, а не вход.
+  if (!feed.builder.items.some((item) => item.id === toolUseId)) {
+    feed.builder.update({ sessionUpdate: 'tool_call', ...request.toolCall })
+    feed.schedule()
+  } else if (diffs.length > 0) {
+    feed.builder.update({ sessionUpdate: 'tool_call_update', toolCallId, content: diffs })
+    feed.schedule()
+  }
+
+  const plan = planTextOf(request)
+
+  // План Kimi лежит только в тексте вопроса (вход `ExitPlanMode` - «{}»): карточке плана - в
+  // вызов ленты.
+  if (plan) {
+    feed.builder.update({
+      sessionUpdate: 'tool_call_update',
+      toolCallId,
+      kind: 'switch_mode',
+      rawInput: { plan },
+    })
+    feed.schedule()
+  }
+
+  // Что именно разрешают - из журнала агента, если вопрос и поток промолчали: иначе карточка
+  // спрашивала бы «можно Bash?» с пустым «{}» вместо команды.
+  const known = await journalApproval(
+    session.own?.follower,
+    request,
+    viewOf(feed.builder.items, toolUseId),
+  )
+
+  if (known) {
+    feed.builder.update({ sessionUpdate: 'tool_call_update', ...known })
+    feed.schedule()
+  }
+
+  // Пока читали журнал, процесс сменился: спрашивать уже некому отвечать.
+  if (!session.isCurrent) return CANCELLED
+
+  const view = viewOf(feed.builder.items, toolUseId)
+
+  return new Promise((reply) => {
+    const held = holdPermission(
+      requestId,
+      request,
+      toolUseId,
+      view,
+      runtime.meta.permissionMode,
+      reply,
+    )
+
+    // Свои серверы IDE, которые человек не спрашивает (уведомления, чтение IDE), - сразу «да».
+    if (isAllowed(acpOf(runtime).allowed, view?.action)) {
+      reply(replyOf(held, { kind: 'permission', decision: { behavior: 'allow' } }))
+
+      return
+    }
+
+    void runtime.hold(held)
+  })
+}
+
+/**
  * Запрос агента к клиенту: разрешение и форма - вопросом человеку, ответ - когда он решит;
  * файлы и терминал клиента IDE не объявляет - отказ.
  */
@@ -104,67 +192,13 @@ export const routeRequest = (
   params: unknown,
 ): Promise<unknown> => {
   const { runtime } = session
-  const { feed, host } = acpOf(runtime)
 
   questions += 1
 
   const requestId = `acp-${session.epoch}-${questions}`
 
   if (method === 'session/request_permission' && isRecord(params)) {
-    const request = params as AcpPermissionRequest
-    const toolUseId = host.agent.toolId(request.toolCall.toolCallId)
-
-    const diffs = (request.toolCall.content ?? []).filter((one) => one.type === 'diff')
-
-    // Вызова, о котором спрашивают, ещё нет в ленте - он встаёт из самого вопроса. Есть - в него
-    // ложится дифф из вопроса (`agy` шлёт его только здесь): карточка покажет правку, а не вход.
-    if (!feed.builder.items.some((item) => item.id === toolUseId)) {
-      feed.builder.update({ sessionUpdate: 'tool_call', ...request.toolCall })
-      feed.schedule()
-    } else if (diffs.length > 0) {
-      feed.builder.update({
-        sessionUpdate: 'tool_call_update',
-        toolCallId: request.toolCall.toolCallId,
-        content: diffs,
-      })
-      feed.schedule()
-    }
-
-    const plan = planTextOf(request)
-
-    // План Kimi лежит только в тексте вопроса (вход `ExitPlanMode` - «{}»): карточке плана - в
-    // вызов ленты.
-    if (plan) {
-      feed.builder.update({
-        sessionUpdate: 'tool_call_update',
-        toolCallId: request.toolCall.toolCallId,
-        kind: 'switch_mode',
-        rawInput: { plan },
-      })
-      feed.schedule()
-    }
-
-    const view = viewOf(feed.builder.items, toolUseId)
-
-    return new Promise((reply) => {
-      const held = holdPermission(
-        requestId,
-        request,
-        toolUseId,
-        view,
-        runtime.meta.permissionMode,
-        reply,
-      )
-
-      // Свои серверы IDE, которые человек не спрашивает (уведомления, чтение IDE), - сразу «да».
-      if (isAllowed(acpOf(runtime).allowed, view?.action)) {
-        reply(replyOf(held, { kind: 'permission', decision: { behavior: 'allow' } }))
-
-        return
-      }
-
-      void runtime.hold(held)
-    })
+    return askPermission(session, requestId, params as AcpPermissionRequest)
   }
 
   if (method === 'elicitation/create' && isRecord(params)) {

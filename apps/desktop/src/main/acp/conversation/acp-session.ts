@@ -4,6 +4,7 @@ import type { PermissionMode, RequestResponse } from '@shared/conversation'
 import { isSlashCommand } from '@shared/slash-catalog'
 
 import type { AcpFollowFrom } from '../acp-follow'
+import { holdAcpSession, releaseAcpSession } from '../client/acp-held-sessions'
 import type { AcpProcess } from '../client/acp-process'
 import { errorTextOf, isAuthError } from '../client/acp-process'
 import { ACP_PROMPT_TIMEOUT_MS, ACP_SESSION_TIMEOUT_MS } from '../client/acp.constants'
@@ -58,6 +59,8 @@ export class AcpSession implements AgentSession {
   readonly steers = false
   /** Свои ходы агента мимо ACP и его фоновые задачи (ADR 0137); null - агент так не умеет. */
   own: AcpOwnTurns | null = null
+  /** Какой разговор агента процесс держит своим (acp-held-sessions.ts); пусто - никакой. */
+  private holding = ''
 
   constructor(
     readonly runtime: ConversationRuntime,
@@ -93,6 +96,8 @@ export class AcpSession implements AgentSession {
     this.init = init
 
     if (meta.sessionId && sessions.resume) {
+      // Разговор - свой ещё до ответа агента: каталог не должен повторять его в эту секунду.
+      this.hold(meta.sessionId)
       // Журнал - с конца до продолжения: при подъёме агент сам дописывает отчёты о задачах,
       // погибших с прошлым процессом, и они должны встать в ленту.
       await this.follow(meta.sessionId, 'end')
@@ -130,6 +135,7 @@ export class AcpSession implements AgentSession {
 
       if (!created.sessionId) throw new Error(`${host.agent.tag}: сессия без id`)
 
+      this.hold(created.sessionId)
       this.sessionId = created.sessionId
       this.runtime.update({ sessionId: created.sessionId })
       await this.follow(created.sessionId, 'start')
@@ -265,9 +271,10 @@ export class AcpSession implements AgentSession {
     return routeRequest(this, method, params)
   }
 
-  /** Процесс вышел: посреди хода - обрыв строкой, иначе тихо. */
+  /** Процесс вышел: разговор агента больше не его; посреди хода - обрыв строкой, иначе тихо. */
   handleExit(code: number | null, stderrTail: string): void {
     this.own?.dispose()
+    this.hold('')
 
     if (!this.isCurrent) return
 
@@ -386,6 +393,15 @@ export class AcpSession implements AgentSession {
         mimeType: image.mediaType,
       })),
     ]
+  }
+
+  /** Держать разговор агента своим (пусто - отпустить прежний): один разговор на процесс. */
+  private hold(sessionId: string): void {
+    if (this.holding === sessionId) return
+    if (this.holding) releaseAcpSession(this.holding)
+
+    this.holding = sessionId
+    if (sessionId) holdAcpSession(sessionId)
   }
 
   /** Ход клиента кончился ответом агента: строка хода в ленте, потом вкладка. */

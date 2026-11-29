@@ -303,7 +303,12 @@ Antigravity, коннекторы, вопросы). Записи живого п
 `kimi/kimi-follow.ts`), ядро ведёт их ходом вкладки (`conversation/acp-own-turns.ts`), прогон -
 ходом движка (`providers/acp/acp-run-own.ts`); время
 сообщений и служебные вставки при повторе истории - оттуда же (`historyTimes`, `prompts`,
-[ADR 0137](adr/0137-kimi-own-turns-from-journal.md)). Antigravity работает только в своём чате: работа без человека - по правилу провайдера
+[ADR 0137](adr/0137-kimi-own-turns-from-journal.md)). Сессию агента пишет один процесс: вкладка и
+прогон держат свою в реестре (`client/acp-held-sessions.ts`), каталог такую не повторяет, а лента
+вкладки повторяет историю только у разговора из прошлого и до подъёма сессии; вход вопроса
+разрешения, которого вопрос не несёт (у Kimi), - из журнала (`AcpFollower.approval`,
+`conversation/acp-approval.ts`, [ADR 0149](adr/0149-kimi-one-writer-approval-from-journal.md)).
+Antigravity работает только в своём чате: работа без человека - по правилу провайдера
 (`worksUnattended`, [ADR 0094](adr/0094-background-work-per-provider.md)).
 
 **Claude Code** (зона 7, [ADR 0009](adr/0009-claude-code-gui.md)) - своя реализация, а

@@ -102,24 +102,3 @@ export const openRunSession = async (
 
   return { sessionId: created.sessionId, setup: created, fresh: true }
 }
-
-/**
- * Разговоры агента, которые сейчас держат процессы прогонов: журнал шага такой сессии читает
- * журнал прогона, а не повтор у агента - второй процесс на ней получил бы отказ (Kimi) и только
- * шумел бы им каждые три секунды, пока карточка идёт.
- */
-const held = new Map<string, number>()
-
-/** Счётом, а не флагом: новый процесс того же разговора поднимается, пока старый гаснет. */
-export const holdRunSession = (sessionId: string): void => {
-  held.set(sessionId, (held.get(sessionId) ?? 0) + 1)
-}
-
-export const releaseRunSession = (sessionId: string): void => {
-  const left = (held.get(sessionId) ?? 0) - 1
-
-  if (left > 0) held.set(sessionId, left)
-  else held.delete(sessionId)
-}
-
-export const isRunSessionHeld = (sessionId: string): boolean => held.has(sessionId)

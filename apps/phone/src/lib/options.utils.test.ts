@@ -91,7 +91,7 @@ describe('режимы разрешений на телефоне (ADR 0076)', (
     expect(offOf(['auto', 'bypassPermissions'])).toEqual(['auto', 'bypassPermissions'])
   })
 
-  it('один режим у провайдеров зовётся по-своему: у Kimi «без вопросов» - Auto, а не Bypass', () => {
+  it('один режим у провайдеров зовётся по-своему: у Kimi «без вопросов» - Never Ask, а не Bypass', () => {
     const kimi: ProviderCaps = {
       ...provider,
       id: 'kimi',
@@ -100,14 +100,14 @@ describe('режимы разрешений на телефоне (ADR 0076)', (
 
     expect(modeOptions(words.t, kimi).map((option) => option.label)).toEqual([
       'Default',
-      'YOLO',
+      'Ask When Needed',
       'Plan',
-      'Auto',
+      'Never Ask',
     ])
     expect(modeOptions(words.t, kimi)[1]?.description).toBe(
-      'Everything goes through, dangerous commands still ask',
+      'Routine edits and commands go through. Risky commands and starting a goal still ask',
     )
-    expect(modeShortLabel(words.t, 'kimi', 'bypassPermissions')).toBe('Auto')
+    expect(modeShortLabel(words.t, 'kimi', 'bypassPermissions')).toBe('Never ask')
     expect(modeShortLabel(words.t, 'codex', 'bypassPermissions')).toBe('Full')
   })
 

@@ -4,21 +4,21 @@
     "modes": {
       "labels": {
         "default": "Default",
-        "auto": "YOLO",
+        "auto": "Ask When Needed",
         "plan": "Plan",
-        "bypassPermissions": "Auto"
+        "bypassPermissions": "Never Ask"
       },
       "short": {
         "default": "Ask",
-        "auto": "YOLO",
+        "auto": "Ask if risky",
         "plan": "Plan",
-        "bypassPermissions": "Auto"
+        "bypassPermissions": "Never ask"
       },
       "hints": {
         "default": "Edits in the project go through, commands and connectors ask",
-        "auto": "Everything goes through, dangerous commands still ask",
+        "auto": "Routine edits and commands go through. Risky commands and starting a goal still ask",
         "plan": "Kimi explores and plans, changes nothing",
-        "bypassPermissions": "Nothing asks. Only where mistakes are cheap"
+        "bypassPermissions": "Nothing asks, Kimi decides on its own. Only where mistakes are cheap"
       }
     },
     "permission": {
@@ -41,8 +41,8 @@
   "tasks": {
     "form": {
       "modes": {
-        "auto": "YOLO (only dangerous commands ask)",
-        "bypassPermissions": "Auto (nothing asks)"
+        "auto": "Ask When Needed (risky commands ask)",
+        "bypassPermissions": "Never Ask (nothing asks)"
       }
     }
   }

@@ -11,10 +11,10 @@ import { setRunJournals } from '../run-stream/run-history'
 import { RunJournal, journalPath } from '../run-stream/run-journal'
 import { SINGLE_ACCOUNT } from '../run-stream/single-account'
 import type { AcpPanel } from '../../acp/acp-panel'
+import { isAcpSessionHeld } from '../../acp/client/acp-held-sessions'
 import { releaseHead } from '../../agents/history/released-runs'
 import { askAcpOnce } from './acp-ask'
 import { AcpRunProcess } from './acp-run-process'
-import { isRunSessionHeld } from './acp-run-session'
 import { AcpStepFeed, journalFeed } from './acp-step-feed'
 
 /** Папка журналов сессий прогонов агента ACP в данных IDE (run-journal.ts). */
@@ -59,8 +59,9 @@ export const acpScenarioProvider = (
     spawn: (spec, place, wires) => new AcpRunProcess(host, spec, place, wires),
     transcriptDirs: () => Promise.resolve([journalDir]),
     chatIdOf: nativeOf,
-    // Журнал шага - повтором разговора у агента, как лента вкладки. Разговор держит идущий
-    // прогон (у Kimi одна сессия - один писатель) или агент его не отдал - журналом прогона.
+    // Журнал шага - повтором разговора у агента, как лента вкладки. Разговор держит живой процесс
+    // IDE, прогон или вкладка (у Kimi одна сессия - один писатель), или агент его не отдал -
+    // журналом прогона.
     stepFeed: async (cwd, sessionId) => {
       const native = await nativeOf(sessionId)
 
@@ -68,7 +69,7 @@ export const acpScenarioProvider = (
         ? new AcpStepFeed(
             sessionId,
             async () =>
-              (!isRunSessionHeld(native) && (await panel.catalog.replay(native, cwd))) ||
+              (!isAcpSessionHeld(native) && (await panel.catalog.replay(native, cwd))) ||
               journalFeed(journalPath(journalDir, sessionId)),
           )
         : null
