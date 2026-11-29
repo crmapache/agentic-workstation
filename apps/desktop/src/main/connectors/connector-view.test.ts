@@ -33,8 +33,11 @@ const connector: StoredConnector = {
 
 const live = { signedIn: true, signingIn: false, failure: null }
 
-/** Сколько знаков пояснения сервера Claude Code отдаёт модели, остальное обрезает. */
-const CLAUDE_INSTRUCTIONS_MAX = 2048
+/**
+ * Сколько знаков пояснения сервера Claude Code отдаёт модели, остальное обрезает. Так режет 2.1.331,
+ * версии 2.1.293 и раньше - на 2048 (ADR 0145).
+ */
+const CLAUDE_INSTRUCTIONS_MAX = 4096
 
 describe('statusOf', () => {
   it('выключен - главнее всего, дальше вход, потом сбой', () => {
@@ -178,9 +181,9 @@ describe('instructionsFor', () => {
     )
   })
 
-  // Claude Code режет пояснение сервера до 2048 знаков: описание человека любой длины должно
+  // Claude Code режет пояснение сервера до 4096 знаков: описание человека любой длины должно
   // доходить до модели целиком.
-  it('Browser и Computer Use с описанием предельной длины укладываются в 2048 знаков', () => {
+  it('Browser и Computer Use с описанием предельной длины укладываются в предел Claude Code', () => {
     const description = 'x'.repeat(CONNECTOR_DESCRIPTION_MAX)
 
     for (const kind of ['browser', 'computer'] as const) {
@@ -215,7 +218,7 @@ describe('instructionsFor', () => {
 
   // Пояснение самой IDE растёт с каждой её областью (трекер - строкой): описание человека всё равно
   // должно доходить целиком.
-  it('пояснение самой IDE с описанием предельной длины укладывается в 2048 знаков', () => {
+  it('пояснение самой IDE с описанием предельной длины укладывается в предел Claude Code', () => {
     const description = 'x'.repeat(CONNECTOR_DESCRIPTION_MAX)
     const text = instructionsFor(
       { ...connector, kind: 'workstation', label: '', account: null, tools: [], description },
@@ -229,10 +232,13 @@ describe('instructionsFor', () => {
     expect(text).toContain('Steps of one job are tasks of one group')
     expect(text).toContain('suggest a new flow and wait for a yes')
     expect(text).toContain('aw://tracker/card/<id> is a tracker card')
+    // Сценарии - только инструментами IDE (ADR 0146): генератор их файлов затёр бы правки из панели.
+    expect(text).toContain('create and change them only with save_scenario')
+    expect(text).toContain('Never edit their files on disk or generate them with scripts.')
     expect(text).toContain(description)
   })
 
-  it('пояснение Walkthrough с описанием предельной длины укладывается в 2048 знаков', () => {
+  it('пояснение Walkthrough с описанием предельной длины укладывается в предел Claude Code', () => {
     const description = 'x'.repeat(CONNECTOR_DESCRIPTION_MAX)
     const text = instructionsFor(
       { ...connector, kind: 'walkthrough', label: 'Voice', account: null, tools: [], description },

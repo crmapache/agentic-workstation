@@ -1,7 +1,7 @@
 /**
  * Пояснение сервера `notifications` (ADR 0069): что это лента уведомлений самого человека в IDE,
- * когда в неё писать и как работают кнопки. Коротко - в пределе 2048 знаков пояснения Claude Code
- * вместе с описанием человека.
+ * когда в неё писать и как работают кнопки. Коротко - в пределе 4096 знаков пояснения Claude Code
+ * вместе с описанием человека (ADR 0145).
  */
 export const NOTIFICATIONS_GUIDE = [
   'This is the notifications panel of the person themself, not a way to message other people. They see each notification in the IDE (and as a system banner when the IDE is in the background) and press its buttons.',

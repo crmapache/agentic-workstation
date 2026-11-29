@@ -16,8 +16,8 @@
  * Клик (ADR 0119): 24 ноября 2026 агент нажал «Aceptar» в Outlook по точке со снимка, а под ней
  * уже была «Rechazar». Инструмент теперь сверяет попадание сам, а правило здесь - чтобы кнопки,
  * которые что-то отправляют или отменяют, модель жала только по ref и сверяла ответ clicked.
- * Пояснение режет Claude Code на 2048 знаках вместе с описанием человека (держит тест), поэтому
- * слова сжаты.
+ * Пояснение режет Claude Code на 4096 знаках вместе с описанием человека (ADR 0145, держит тест),
+ * поэтому слова сжаты.
  */
 export const BROWSER_GUIDE = [
   "The user watches your pointer click and type in their Chrome like a fast person. Act on a page only with click, type, fill, select, press, hover and scroll; a whole form - one fill call. Use evaluate only to read or compute, never to click, type, tick, pick or submit: a script acts invisibly, the user can't follow it, and sites take it for a bot.",
@@ -29,7 +29,7 @@ export const BROWSER_GUIDE = [
 /**
  * Граница с Computer Use (ADR 0057): страница - здесь, сам Chrome и окна системы - там. Только
  * когда в проекте есть Computer Use, и после слов человека: Claude Code режет пояснение сервера
- * до 2048 знаков, и описание коннектора не должно уходить под нож из-за этой заметки.
+ * до 4096 знаков (ADR 0145), и описание коннектора не должно уходить под нож из-за этой заметки.
  */
 export const BROWSER_COMPUTER_NOTE =
   "Chrome itself is out of these tools' reach: chrome:// pages, settings, the extensions menu, pinning tabs, permission and file dialogs. Do those with the computer tools of the Computer Use connector (server computer), then come back here for the page."
