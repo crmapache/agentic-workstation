@@ -59,10 +59,18 @@ export type VoiceServiceDeps = {
   samples: VoiceSamples
   checkKey: (key: string, region: VoiceRegion) => Promise<VoiceKeyCheck>
   onView: (view: VoiceView) => void
-  /** Звонок кончился: телефону - пуш, когда агент доделает (ADR 0104). */
+  /**
+   * Звонок кончился, с последним видом (шёл ли показ) и причиной: работа ИИ на экране кончается с
+   * ним (ADR 0150).
+   */
   onEnded?: ((call: VoiceCallView, reason: VoiceCallEnd) => void) | undefined
   /** Показ на экране (ADR 0134, 0140); нет - звонки только голосом. */
   walkthrough?: WalkthroughHooks | undefined
+  /**
+   * Звонок поменялся или кончился (null): Computer Use держит паузу звонка и показывает его кнопки
+   * в капсуле (ADR 0150).
+   */
+  onCall?: ((call: VoiceCallView | null) => void) | undefined
 }
 
 /** Таймер на setTimeout: отмена - функцией. */
@@ -331,6 +339,19 @@ export class VoiceService {
     this.call(id)?.end(reason)
   }
 
+  /**
+   * Пауза звонка с компьютера (ADR 0150) - кнопка в капсуле и в полосе звонка. Звонок с телефона
+   * ставит её сам, погасшим экраном, и снимает первым же звуком микрофона: кнопка ему не нужна.
+   */
+  pause(id: string, on: boolean): void {
+    const call = this.call(id)
+
+    if (call?.view.origin !== 'desktop') return
+
+    if (on) call.pause()
+    else call.resume()
+  }
+
   feed(patch: FeedPatch): void {
     this.active?.call.feed(patch)
   }
@@ -360,6 +381,7 @@ export class VoiceService {
   private changed(): VoiceView {
     const view = this.view()
 
+    this.deps.onCall?.(view.call)
     if (view.call?.screen) this.deps.walkthrough?.viewed(view.call)
     this.deps.onView(view)
 

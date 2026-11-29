@@ -20,7 +20,7 @@ export type CallAgent = {
 
 export type CallBrainOptions = {
   agent: CallAgent
-  /** Рот звонка сейчас: после паузы он новый. */
+  /** Рот звонка: на паузе он сам держит ответы до продолжения (ADR 0150). */
   mouth: () => Pick<CallMouth, 'answer' | 'say' | 'isSpeaking' | 'cut'>
   /** Язык ответа сейчас: последней реплики или выбранный. */
   language: () => VoiceLanguage
@@ -65,31 +65,10 @@ export class CallBrain {
   private writing = false
   private waiting: Utterance[] = []
   private heard: string | null = null
-  /** Звонок на паузе: ответы и вопросы копятся и звучат после возврата, а не в пустоту. */
-  private holding = false
-  private readonly held = new Map<string, { text: string; streaming: boolean }>()
   /** Кто ждёт, пока лента покажет идущий инструмент (toolStarted). */
   private toolWaiters: (() => void)[] = []
 
   constructor(private readonly options: CallBrainOptions) {}
-
-  /** Пауза: всё, что агент скажет, - копить. */
-  hold(): void {
-    this.holding = true
-  }
-
-  /** Возврат: накопленное за паузу - новому рту, по порядку. */
-  release(): void {
-    this.holding = false
-
-    const language = this.options.language()
-
-    for (const [id, { text, streaming }] of this.held) {
-      this.options.mouth().answer(id, text, streaming, language)
-    }
-
-    this.held.clear()
-  }
 
   /** Агент говорит, пишет или работает: поддакивание тогда не реплика. */
   get isBusy(): boolean {
@@ -207,8 +186,7 @@ export class CallBrain {
   }
 
   private speak(id: string, text: string, streaming: boolean): void {
-    if (this.holding) this.held.set(id, { text, streaming })
-    else this.options.mouth().answer(id, text, streaming, this.options.language())
+    this.options.mouth().answer(id, text, streaming, this.options.language())
   }
 
   private wakeToolWaiters(): void {

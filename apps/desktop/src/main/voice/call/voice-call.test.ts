@@ -7,6 +7,7 @@ import { DEFAULT_VOICE_SETTINGS } from '@shared/voice'
 
 import type { DeepgramDial, DeepgramHandlers } from '../deepgram/deepgram-link'
 import { PLAY_BYTES_PER_MS } from '../deepgram/flux-speak'
+import { SILENCE_MS } from './call-alarms'
 import type { SpokenAnswer } from './call-mouth'
 import { PAUSE_MS } from './utterances'
 import type { Utterance } from './utterances'
@@ -376,6 +377,205 @@ const RUSSIAN_LINE =
   'Ok, a теперь посмотри за последние десять минут в WhatsApp были какие-нибудь сообщения?'
 const RUSSIAN_ANSWER =
   'За последние десять минут в WhatsApp была только переписка с Бьянкой. В 22:39 ты написал ей «hmm poquito», а в 22:40 она ответила с улыбкой, что ты заработаешь больше нежности поцелуями, и прислала эмодзи с поцелуем. Больше сообщений не было.'
+
+describe('VoiceCall: the pause button (ADR 0150)', () => {
+  const speeches = (h: ReturnType<typeof harness>) =>
+    h.says(h.speak()).filter((message) => message.type === 'Speak' || message.type === 'Flush')
+
+  it('goes quiet at once and says the cut sentence again from its start on resume', async () => {
+    const h = harness()
+
+    h.call.start([])
+    await settle()
+    h.state('running')
+    h.call.feed(h.answer('Первое предложение тут. Второе предложение здесь.', false))
+    h.speak()?.handlers.text(JSON.stringify({ type: 'SpeechStarted' }))
+    h.speak()?.handlers.audio(Buffer.alloc(PLAY_BYTES_PER_MS * 2000))
+    h.speak()?.handlers.text(JSON.stringify({ type: 'SpeechMetadata' }))
+    // Четыре слова из шести прозвучали: второе предложение оборвано на середине.
+    h.call.played(0, 1400)
+
+    h.call.pause()
+
+    expect(h.cues).toContainEqual({ kind: 'stopPlayback', epoch: 1 })
+    expect(h.lastState()).toMatchObject({ call: { state: 'paused' } })
+
+    const listenSent = h.listen()?.sent.length
+
+    h.call.mic(new Uint8Array(10))
+    expect(h.listen()?.sent.length).toBe(listenSent)
+
+    h.call.resume()
+    await settle()
+
+    expect(h.cues).toContainEqual({ kind: 'stopPlayback', epoch: 2 })
+    expect(speeches(h)).toEqual([
+      { type: 'Speak', text: 'Второе предложение здесь. ' },
+      { type: 'Flush' },
+    ])
+  })
+
+  it('says a streaming answer from its start when its sound had not all come yet', async () => {
+    const h = harness()
+
+    h.call.start([])
+    await settle()
+    h.state('running')
+    h.call.feed(h.answer('Раз два. Три четыре. Пять', true))
+    h.speak()?.handlers.text(JSON.stringify({ type: 'SpeechStarted' }))
+    h.speak()?.handlers.audio(Buffer.alloc(PLAY_BYTES_PER_MS * 600))
+    h.call.played(0, 600)
+    h.call.pause()
+
+    // Модель дописала ответ, пока звонок стоял: синтез не открывается до продолжения.
+    const sockets = h.sockets.length
+
+    h.call.feed(h.answer('Раз два. Три четыре. Пять шесть.', false))
+    expect(h.sockets).toHaveLength(sockets)
+
+    h.call.resume()
+    await settle()
+
+    expect(speeches(h)).toEqual([
+      { type: 'Speak', text: 'Раз два. ' },
+      { type: 'Speak', text: 'Три четыре. ' },
+      { type: 'Speak', text: 'Пять шесть. ' },
+      { type: 'Flush' },
+    ])
+  })
+
+  it('does not say again an answer heard to its end before the pause', async () => {
+    const h = harness()
+
+    h.call.start([])
+    await settle()
+    h.state('running')
+    h.call.feed(h.answer('Готово.', false))
+    h.speak()?.handlers.text(JSON.stringify({ type: 'SpeechStarted' }))
+    h.speak()?.handlers.audio(Buffer.alloc(PLAY_BYTES_PER_MS * 500))
+    h.speak()?.handlers.text(JSON.stringify({ type: 'SpeechMetadata' }))
+    h.call.played(0, 480)
+    h.call.pause()
+    h.call.resume()
+    await settle()
+
+    expect(speeches(h)).toEqual([])
+  })
+
+  it('keeps a walkthrough phrase waiting through the pause and hears it out after', async () => {
+    const h = harness('ready')
+
+    h.call.start([])
+    await settle()
+
+    const { spoken } = h.call.show.say('Это меню настроек.')
+    let heard: boolean | null = null
+
+    void spoken.then((value) => {
+      heard = value
+    })
+    h.speak()?.handlers.text(JSON.stringify({ type: 'SpeechStarted' }))
+    h.speak()?.handlers.audio(Buffer.alloc(PLAY_BYTES_PER_MS * 800))
+    h.call.played(0, 200)
+    h.call.pause()
+    await settle()
+    expect(heard).toBeNull()
+
+    // Фраза инструмента за паузу встаёт во рот, а не пропадает.
+    const later = h.call.show.say('А это кнопка выхода.')
+
+    h.call.resume()
+    await settle()
+    expect(speeches(h)).toEqual([
+      { type: 'Speak', text: 'Это меню настроек. ' },
+      { type: 'Flush' },
+      { type: 'Speak', text: 'А это кнопка выхода. ' },
+      { type: 'Flush' },
+    ])
+
+    h.speak()?.handlers.text(JSON.stringify({ type: 'SpeechStarted' }))
+    h.speak()?.handlers.audio(Buffer.alloc(PLAY_BYTES_PER_MS * 300))
+    h.speak()?.handlers.text(JSON.stringify({ type: 'SpeechMetadata' }))
+    h.call.played(2, 300)
+    await settle()
+    expect(heard).toBe(true)
+
+    h.speak()?.handlers.text(JSON.stringify({ type: 'SpeechStarted' }))
+    h.speak()?.handlers.audio(Buffer.alloc(PLAY_BYTES_PER_MS * 300))
+    h.speak()?.handlers.text(JSON.stringify({ type: 'SpeechMetadata' }))
+    h.call.played(2, 600)
+    await expect(later.spoken).resolves.toBe(true)
+  })
+
+  it('lets live() wait for the resume, and for the end of the call', async () => {
+    const h = harness('ready')
+    const done: string[] = []
+
+    h.call.start([])
+    await settle()
+    await h.call.live()
+
+    h.call.pause()
+    void h.call.live().then(() => done.push('resumed'))
+    await settle()
+    expect(done).toEqual([])
+
+    h.call.resume()
+    await settle()
+    expect(done).toEqual(['resumed'])
+
+    h.call.pause()
+    void h.call.live().then(() => done.push('ended'))
+    h.call.end('hangup')
+    await settle()
+    expect(done).toEqual(['resumed', 'ended'])
+  })
+
+  it('drops the half-said line on pause and lets the finished one go to the chat', async () => {
+    const h = harness('ready')
+
+    h.call.start([])
+    await settle()
+    h.turn('EndOfTurn', 'Открой настройки')
+    h.turn('Update', 'А потом ещё')
+    expect(h.lastState()).toMatchObject({ call: { heard: 'Открой настройки А потом ещё' } })
+
+    h.call.pause()
+
+    expect(h.sent).toEqual([
+      { text: 'Открой настройки', voice: { lang: 'ru', heard: null, screen: 'ready' } },
+    ])
+    expect(h.lastState()).toMatchObject({ call: { heard: '', state: 'paused' } })
+    expect(h.call.show.hearing()).toBe(false)
+  })
+
+  it('does not count the pause as silence of the call', async () => {
+    const h = harness()
+
+    h.call.start([])
+    await settle()
+    h.call.pause()
+    expect(h.timers.some((timer) => timer.ms === SILENCE_MS)).toBe(false)
+
+    h.call.resume()
+    await settle()
+    expect(h.timers.filter((timer) => timer.ms === SILENCE_MS)).toHaveLength(1)
+  })
+
+  it('does not answer a line on its own while paused', async () => {
+    const h = harness('ready')
+
+    h.call.start([])
+    await settle()
+    h.call.show.showing(true)
+    h.call.pause()
+    h.call.show.acknowledge('ru')
+    h.call.resume()
+    await settle()
+
+    expect(speeches(h)).toEqual([])
+  })
+})
 
 describe('VoiceCall: the voice of an answer', () => {
   it('speaks a Russian answer with a Spanish quote in the Russian voice after a line Flux called pt', async () => {

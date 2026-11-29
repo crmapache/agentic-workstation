@@ -21,7 +21,8 @@ const CONNECTED_TONE_HZ = 880
  * Звук звонка из окна, пока он идёт: тон «соединено», микрофон - кадрами в главный процесс,
  * ответ - в динамик, сигналы звонка - приглушить, сбросить, тон, а в конце - сигнал «трубку
  * положили» (ADR 0140). Звонок с телефона окно не озвучивает: его звук на телефоне. Микрофон не
- * дался - трубка кладётся, а не висит немой.
+ * дался - трубка кладётся, а не висит немой. На паузе звонка (ADR 0150) микрофон отпущен совсем:
+ * звонок не слушает, и macOS гасит знак записи.
  */
 export const useDesktopCallAudio = () => {
   const { t } = useTranslation()
@@ -29,6 +30,7 @@ export const useDesktopCallAudio = () => {
   const call = useVoice()?.call
   const callId = call?.origin === 'desktop' ? call.id : null
   const muted = call?.muted ?? false
+  const isPaused = call?.state === 'paused'
   const player = useRef<AnswerPlayer | null>(null)
   const mic = useRef<MicCapture | null>(null)
   const mutedNow = useRef(muted)
@@ -41,13 +43,24 @@ export const useDesktopCallAudio = () => {
   useEffect(() => {
     if (!callId) return
 
-    let ended = false
     const answers = new AnswerPlayer(
       (epoch, ms) => void invoke('voice:played', { callId, epoch, ms }),
     )
 
     player.current = answers
     answers.tone(CONNECTED_TONE_HZ)
+
+    return () => {
+      answers.close()
+      player.current = null
+    }
+  }, [callId])
+
+  useEffect(() => {
+    if (!callId || isPaused) return
+
+    let ended = false
+
     startMicCapture((pcm) => void invoke('voice:mic', { callId, pcm }))
       .then((capture) => {
         if (ended) return capture.stop()
@@ -64,10 +77,8 @@ export const useDesktopCallAudio = () => {
       ended = true
       mic.current?.stop()
       mic.current = null
-      answers.close()
-      player.current = null
     }
-  }, [callId])
+  }, [callId, isPaused])
 
   useIpcEvent('voice:audio', ({ epoch, pcm }) => player.current?.play(epoch, pcm))
   useIpcEvent('voice:cue', (cue) => {

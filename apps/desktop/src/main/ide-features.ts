@@ -138,7 +138,8 @@ export const startIdeFeatures = async (setup: {
   const { runners } = setup
   // Общие настройки IDE и Commit and push: сообщение коммита пишет цепочка из Settings → Git.
   const idePrefs = await IdePrefsService.open(setup.dataDir)
-  const { walkthrough } = setup.connectors.computer
+  const { computer } = setup.connectors
+  const { walkthrough } = computer
   const voice = await startVoice({
     dataDir: setup.dataDir,
     workspace,
@@ -152,7 +153,15 @@ export const startIdeFeatures = async (setup: {
       drawn: (conversationId) => walkthrough.drawn(conversationId),
       ended: (conversationId, reason) => walkthrough.ended(conversationId, reason),
     },
+    onCall: (call) => computer.callChanged(call),
+    onEnded: (call, reason) => computer.callEnded(call, reason),
   })
+
+  // Пауза и микрофон звонка - кнопки капсулы Computer Use (ADR 0150).
+  computer.callButtons = {
+    pause: (callId, on) => voice.service.pause(callId, on),
+    mute: (callId, on) => voice.service.call(callId)?.mute(on),
+  }
 
   // Показ Walkthrough внутри звонка (ADR 0134, 0135, 0140): подсветка, вопросы и действия Computer
   // Use - в такт голосу звонка, кнопки пульта - ему же.
@@ -167,8 +176,14 @@ export const startIdeFeatures = async (setup: {
         cue: (cue) => call.show.cue(cue),
         listen: (on) => call.show.listen(on),
         hearing: () => call.show.hearing(),
+        deaf: () => {
+          const { state, muted } = call.view
+
+          return state === 'paused' || muted
+        },
+        paused: () => call.view.state === 'paused',
+        live: () => call.live(),
         showing: (on) => call.show.showing(on),
-        mute: (on) => call.mute(on),
         hangUp: () => call.end('hangup'),
       }
     )
@@ -182,7 +197,7 @@ export const startIdeFeatures = async (setup: {
       .catch((error: unknown) => console.warn('[walkthrough] the skill was not written:', error))
   }
   // Звонок с экраном по скиллу walkthrough (ADR 0142): то же, что микрофон в поле ввода этого чата.
-  setup.connectors.computer.dial.start = (conversationId) =>
+  computer.dial.start = (conversationId) =>
     dialWalkthrough(conversationId, {
       ownerOf: (id) => {
         for (const port of panelsPort(claude, setup.panels).list()) {
@@ -247,7 +262,7 @@ export const startIdeFeatures = async (setup: {
   const providers = new ProviderWatch((list) => broadcast('providers:changed', list), setup.panels)
 
   // Stop в капсуле и конец работы на компьютере - к чату панели, где она шла (ADR 0060, 0130).
-  wireComputerChats(setup.connectors.computer, {
+  wireComputerChats(computer, {
     panels: setup.panels,
     workspace,
     getWindow: setup.getWindow,
@@ -318,7 +333,7 @@ export const startIdeFeatures = async (setup: {
       // видит, о чём (ADR 0057).
       const saying = latestSaying(patch)
 
-      if (saying) setup.connectors.computer.heard(patch.conversationId, saying)
+      if (saying) computer.heard(patch.conversationId, saying)
     },
     observeCall: (call) => remote.called(call),
     projectsChanged: () => {

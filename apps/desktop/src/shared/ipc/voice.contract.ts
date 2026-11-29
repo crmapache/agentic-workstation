@@ -39,8 +39,11 @@ export type VoiceInvokeContract = {
    */
   'voice:start': { request: VoiceStart; response: { outcome: VoiceStartOutcome; view: VoiceView } }
   'voice:end': { request: CallRequest; response: VoiceView }
-  /** Кнопка «Стоп»: агент замолкает и останавливает работу. */
-  'voice:stop': { request: CallRequest; response: VoiceView }
+  /**
+   * Пауза звонка с компьютера (ADR 0150): true - звонок не слышит, молчит и ничего не делает на
+   * экране, false - продолжение. Звонку с телефона кнопка не нужна: его пауза - погасший экран.
+   */
+  'voice:pause': { request: CallRequest & { on: boolean }; response: VoiceView }
   'voice:mute': { request: CallRequest & { on: boolean }; response: VoiceView }
   /** Кадр микрофона, 80 мс PCM16 16 кГц. */
   'voice:mic': { request: CallRequest & { pcm: Uint8Array }; response: void }
@@ -75,7 +78,7 @@ export const VOICE_CHANNELS = {
   'voice:preview': true,
   'voice:start': true,
   'voice:end': true,
-  'voice:stop': true,
+  'voice:pause': true,
   'voice:mute': true,
   'voice:mic': true,
   'voice:played': true,

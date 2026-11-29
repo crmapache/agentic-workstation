@@ -101,11 +101,11 @@ export type WalkthroughMarksView = {
 /** Инструменты человека в показе: что у него в руке и есть ли что стереть. */
 export type WalkthroughTools = { pen: WalkthroughPen | null; hasStrokes: boolean }
 
-/** Звонок на пульте: что он делает сейчас, каким инструментом и выключен ли микрофон. */
-export type WalkthroughPanelCall = { state: VoiceCallState; tool: string | null; muted: boolean }
+/** Звонок на пульте: что он делает сейчас и каким инструментом. */
+export type WalkthroughPanelCall = { state: VoiceCallState; tool: string | null }
 
 /**
- * Пульт звонка сбоку экрана (ADR 0140): что делает звонок, микрофон и трубка; call null - звонок
+ * Пульт звонка сбоку экрана (ADR 0140, 0150): что делает звонок и трубка; call null - звонок
  * только что кончился, пульт пишет об этом и уходит. Пока идёт показ (tools), ниже - маркер и
  * «стереть».
  */

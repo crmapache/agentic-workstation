@@ -96,6 +96,7 @@ export class WalkthroughListen {
       glance: () => computer.glance(),
       quietMs: () => computer.quietMs(),
       isHolding: () => this.ports.isDrawing(),
+      isPaused: () => call.paused(),
       timer,
       limitMs,
       done: wait.done,
@@ -127,12 +128,13 @@ export class WalkthroughListen {
     let stopSilence = (): void => undefined
     // Ответ может прийти и пока звучит вопрос: человек перебил - его слова и есть ответ.
     const answerOr = (spoken: Promise<boolean>) =>
-      Promise.race([wait.move, boundedSpeech(spoken, timer).then(() => null)])
+      Promise.race([wait.move, boundedSpeech(spoken, timer, call).then(() => null)])
     const silence = () =>
       new Promise<UserMove>((resolve) => {
         stopSilence = waitForSilence({
-          // Человек рисует ответ - это не молчание, так же как пока он говорит.
-          isHearing: () => call.hearing() || this.ports.isDrawing(),
+          // Человек рисует ответ - это не молчание, так же как пока он говорит. Звонок его не
+          // слышит (пауза, выключенный микрофон) - его молчание тоже не ответ (ADR 0150).
+          isHearing: () => call.hearing() || call.deaf() || this.ports.isDrawing(),
           timer,
           ms: question.critical ? CRITICAL_SILENCE_MS : ASK_SILENCE_MS,
           done: () => resolve({ kind: 'timeout' }),
@@ -168,7 +170,7 @@ export class WalkthroughListen {
         }
       }
 
-      await boundedSpeech(call.cue({ kind: 'giveUp' }).spoken, timer)
+      await boundedSpeech(call.cue({ kind: 'giveUp' }).spoken, timer, call)
       this.ports.endShow(conversationId)
 
       return GAVE_UP

@@ -1,6 +1,6 @@
 import { join } from 'node:path'
 
-import type { VoiceSettings } from '@shared/voice'
+import type { VoiceCallEnd, VoiceCallView, VoiceSettings } from '@shared/voice'
 
 import { broadcast } from '../ipc/broadcast'
 import { ELECTRON_CIPHER } from '../storage/electron-cipher'
@@ -32,6 +32,10 @@ export const startVoice = async (setup: {
   panels: () => readonly ConversationsPort[]
   /** Показ Walkthrough (ADR 0134): готовность в проекте, ожидание шага человека, конец. */
   walkthrough: WalkthroughHooks
+  /** Звонок поменялся или кончился: его пауза и кнопки - Computer Use (ADR 0150). */
+  onCall: (call: VoiceCallView | null) => void
+  /** Звонок кончился: с ним кончается работа ИИ на экране (ADR 0150). */
+  onEnded: (call: VoiceCallView, reason: VoiceCallEnd) => void
 }): Promise<VoiceRuntime> => {
   const store = await VoiceStore.load(
     new JsonFile<VoiceSettings>(join(setup.dataDir, 'voice.json')),
@@ -49,6 +53,8 @@ export const startVoice = async (setup: {
     samples,
     checkKey: (key, region) => checkDeepgramKey(key, region),
     walkthrough: setup.walkthrough,
+    onCall: setup.onCall,
+    onEnded: setup.onEnded,
     onView: (view) => {
       broadcast('voice:changed', view)
       runtime.changed()

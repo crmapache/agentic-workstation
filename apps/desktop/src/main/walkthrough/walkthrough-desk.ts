@@ -25,7 +25,7 @@ export type WalkthroughPorts = {
     handOver: (key: string) => void
   }
   stage: WalkthroughStage
-  /** Пульт звонка сбоку экрана (ADR 0140): звонок, микрофон, трубка и инструменты показа. */
+  /** Пульт звонка сбоку экрана (ADR 0140): звонок, трубка и инструменты показа. */
   remote: WalkthroughRemote
   timer: Timer
   now: () => number
@@ -120,24 +120,17 @@ export class WalkthroughDesk {
     this.away(this.ports.isAway?.() ?? this.isAway)
   }
 
-  /** Звонок поменялся (что делает, микрофон): пульту. */
+  /** Звонок поменялся (что делает): пульту. */
   viewed(call: VoiceCallView): void {
     if (call.conversationId !== this.active) return
 
-    this.ports.remote.callChanged({ state: call.state, tool: call.tool, muted: call.muted })
+    this.ports.remote.callChanged({ state: call.state, tool: call.tool })
   }
 
   /** Окно IDE ушло из фокуса или вернулось: пульт звонка виден, пока человек вне IDE. */
   away(isAway: boolean): void {
     this.isAway = isAway
     this.ports.remote.away(isAway)
-  }
-
-  /** Кнопка микрофона на пульте. */
-  mute(on: boolean): WalkthroughPanelView {
-    if (this.active) this.call(this.active)?.mute(on)
-
-    return this.ports.remote.view()
   }
 
   /** Кнопка «положить трубку» на пульте. */
@@ -173,10 +166,18 @@ export class WalkthroughDesk {
     const narration = call.say(say)
     const { generation } = this
 
+    const isStale = () =>
+      generation !== this.generation || this.call(conversationId)?.id !== call.id
+
     this.enqueue(async () => {
-      if (generation !== this.generation || this.call(conversationId)?.id !== call.id) return
+      if (isStale()) return
 
       if (!(await prior)) return this.spokenOver()
+
+      // Звонок встал на паузу, когда слова уже прозвучали: подсветка ждёт продолжения (ADR 0150).
+      await call.live()
+
+      if (isStale()) return
 
       if (windowsChangedAt(glance, this.ports.computer.glance(), boxAnchors(box))) {
         this.notes.set(conversationId, SKIPPED)
@@ -187,7 +188,7 @@ export class WalkthroughDesk {
       this.ports.stage.light(aim.display, box, glance, keep)
 
       // Подсветка держится, пока звучит её фраза: следующая встанет после неё.
-      if (!(await boundedSpeech(narration.spoken, this.ports.timer))) this.spokenOver()
+      if (!(await boundedSpeech(narration.spoken, this.ports.timer, call))) this.spokenOver()
     })
 
     return { note: `${this.takeNote(conversationId)}${WILL_SHOW}` }
@@ -231,6 +232,8 @@ export class WalkthroughDesk {
     }
 
     await this.whileUserHolds(conversationId, signal)
+    // Звонок на паузе: рука не действует до продолжения (ADR 0150).
+    await abortable(call.live(), signal)
 
     const { stage } = this.ports
 
@@ -442,7 +445,7 @@ export class WalkthroughDesk {
   private async spokenSoFar(call: WalkthroughCall): Promise<{ spoken: Promise<boolean> }> {
     const { spoken } = await call.speechSoFar()
 
-    return { spoken: boundedSpeech(spoken, this.ports.timer) }
+    return { spoken: boundedSpeech(spoken, this.ports.timer, call) }
   }
 
   private enqueue(job: () => Promise<void>): void {

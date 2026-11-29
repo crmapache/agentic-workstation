@@ -10,12 +10,14 @@ const watch = (limitMs = 60_000) => {
   let glance: Glance = { inputAt: 100, scene: WINDOWS }
   let quiet: number | null = 0
   let holding = false
+  let paused = false
   const timers: Array<{ run: () => void; ms: number }> = []
   const moves: UserMove[] = []
   const stop = watchForUser({
     glance: () => glance,
     quietMs: () => quiet,
     isHolding: () => holding,
+    isPaused: () => paused,
     // Сработавший таймер уходит из списка, как настоящий setTimeout.
     timer: (run, ms) => {
       const drop = () => {
@@ -49,6 +51,9 @@ const watch = (limitMs = 60_000) => {
     },
     hold: (on: boolean) => {
       holding = on
+    },
+    pause: (on: boolean) => {
+      paused = on
     },
     look: () => [...timers].filter((timer) => timer.ms === 400).forEach((timer) => timer.run()),
   }
@@ -97,6 +102,36 @@ describe('waiting for the person to do a step', () => {
     h.timers.find((timer) => timer.ms === 30_000)?.run()
 
     expect(h.moves).toEqual([{ kind: 'timeout' }])
+  })
+
+  // ADR 0150: пауза звонка срок шага не ест, и сделанное за паузу модель увидит после неё.
+  it('does not count the call pause in the limit and takes no step while paused', () => {
+    const h = watch(1200)
+
+    h.pause(true)
+    h.see({ inputAt: 900, scene: WINDOWS }, SETTLED_MS)
+    h.look()
+    h.look()
+    h.timers.find((timer) => timer.ms === 1200)?.run()
+    expect(h.moves).toEqual([])
+
+    // Простояли на паузе 800 мс - столько ещё ждать после продолжения.
+    h.pause(false)
+    h.timers.find((timer) => timer.ms === 800)?.run()
+    expect(h.moves).toEqual([{ kind: 'timeout' }])
+  })
+
+  it('sees what the person did during the pause once the call goes on', () => {
+    const h = watch()
+
+    h.pause(true)
+    h.see({ inputAt: 900, scene: WINDOWS }, SETTLED_MS)
+    h.look()
+    expect(h.moves).toEqual([])
+
+    h.pause(false)
+    h.look()
+    expect(h.moves).toEqual([{ kind: 'acted' }])
   })
 
   it('stops quietly when asked', () => {

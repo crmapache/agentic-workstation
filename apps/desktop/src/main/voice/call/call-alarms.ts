@@ -1,5 +1,12 @@
 import type { Timer } from './utterances'
 
+/** После стольких минут тишины звонок спрашивает «ты ещё тут?» (spec, «Долго никто не говорит»). */
+export const SILENCE_MS = 10 * 60_000
+/** Столько ждать ответа на «ты ещё тут?», потом положить трубку. */
+const GOODBYE_MS = 60_000
+/** Агент работает молча дольше этого - тихий сигнал «я ещё тут», и так же дальше. */
+const STILL_HERE_MS = 15_000
+
 /**
  * Будильники звонка: долгая тишина, прощание после «ты ещё тут?», тихий сигнал, пока агент
  * работает молча, и ожидание пропавшей связи.
@@ -37,5 +44,75 @@ export class CallAlarms {
     for (const cancel of this.cancels.values()) cancel()
 
     this.cancels.clear()
+  }
+}
+
+export type CallWatchOptions = {
+  alarms: CallAlarms
+  /** Агент свободен и звонок не на паузе: только тогда долгая тишина - повод спросить. */
+  isIdle: () => boolean
+  /** Агент работает молча (думает или выполняет), и тихий сигнал включён в настройках. */
+  needsTone: () => boolean
+  /** Спросить вслух «ты ещё тут?». */
+  askStillThere: () => void
+  /** Положить трубку по тишине. */
+  hangUp: () => void
+  /** Тихий сигнал конечной точке. */
+  tone: () => void
+}
+
+/**
+ * Сторожа звонка на его будильниках: долгая тишина - «ты ещё тут?», потом трубка; агент работает
+ * молча - тихий сигнал раз в STILL_HERE_MS. Пауза звонка (ADR 0150) тишину не копит.
+ */
+export class CallWatch {
+  constructor(private readonly options: CallWatchOptions) {}
+
+  /** Человек заговорил, звонок начался или продолжился: тишина считается заново. */
+  silence(): void {
+    const { alarms, isIdle, askStillThere, hangUp } = this.options
+
+    alarms.disarm('goodbye')
+    alarms.arm(
+      'silence',
+      () => {
+        if (!isIdle()) return this.silence()
+
+        askStillThere()
+        alarms.arm('goodbye', hangUp, GOODBYE_MS)
+      },
+      SILENCE_MS,
+    )
+  }
+
+  /** Пауза звонка: тишина на ней - не тишина звонка, ни вопроса, ни трубки по ней. */
+  rest(): void {
+    this.options.alarms.disarm('silence')
+    this.options.alarms.disarm('goodbye')
+  }
+
+  /**
+   * Звонок поменялся: тихий сигнал, пока агент работает молча; заговорил или освободился - сигнал
+   * не нужен.
+   */
+  work(): void {
+    const { alarms, needsTone, tone } = this.options
+
+    if (!needsTone()) {
+      alarms.disarm('tone')
+
+      return
+    }
+
+    if (alarms.has('tone')) return
+
+    alarms.arm(
+      'tone',
+      () => {
+        tone()
+        this.work()
+      },
+      STILL_HERE_MS,
+    )
   }
 }

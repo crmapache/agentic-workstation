@@ -19,10 +19,11 @@ export type RemotePorts = {
 }
 
 /**
- * Пульт звонка сбоку экрана (ADR 0140): звонок с экраном виден человеку и вне IDE - что он делает,
- * микрофон и трубка. Пульт стоит, пока идёт показ (тогда ниже маркер и «стереть») или пока окно
- * IDE не в фокусе; внутри IDE звонок видно в поле ввода. Кончился звонок, пока пульт на экране, -
- * пульт ещё ENDED_SHOWN_MS пишет об этом: молча пропавший пульт человек не заметил бы.
+ * Пульт звонка сбоку экрана (ADR 0140): звонок с экраном виден человеку и вне IDE - что он делает
+ * и трубка (пауза и микрофон - в капсуле внизу, ADR 0150). Пульт стоит, пока идёт показ (тогда
+ * ниже маркер и «стереть») или пока окно IDE не в фокусе; внутри IDE звонок видно в поле ввода.
+ * Кончился звонок, пока пульт на экране, - пульт ещё ENDED_SHOWN_MS пишет об этом: молча
+ * пропавший пульт человек не заметил бы.
  *
  * Сцена показа говорит с пультом тем же видом, каким говорила с окном панели: show - показ идёт на
  * этом дисплее с такими инструментами, hide - показа нет.
@@ -37,6 +38,14 @@ export class WalkthroughRemote {
 
   constructor(private readonly ports: RemotePorts) {}
 
+  /**
+   * Пульт стоит со звонком: идёт показ или человек вне IDE. Тогда и капсула звонка внизу - его
+   * пауза и микрофон (ADR 0150).
+   */
+  get isUp(): boolean {
+    return this.call !== null && (this.tools !== null || this.isAway)
+  }
+
   /** Что показывает пульт сейчас: звонок null - он кончился, пульт пишет об этом. */
   view(): WalkthroughPanelView {
     if (this.stopEnded) return { call: null, tools: null }
@@ -44,7 +53,7 @@ export class WalkthroughRemote {
     return { call: this.call, tools: this.tools?.view ?? null }
   }
 
-  /** Звонок с экраном поменялся (состояние, микрофон) или начался. */
+  /** Звонок с экраном поменялся (что делает) или начался. */
   callChanged(call: WalkthroughPanelCall): void {
     this.stopEnded?.()
     this.stopEnded = null
@@ -92,7 +101,7 @@ export class WalkthroughRemote {
   }
 
   private isVisible(): boolean {
-    return this.stopEnded !== null || (this.call !== null && (this.tools !== null || this.isAway))
+    return this.stopEnded !== null || this.isUp
   }
 
   private render(): void {

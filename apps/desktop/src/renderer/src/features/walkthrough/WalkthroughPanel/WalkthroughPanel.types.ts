@@ -23,10 +23,9 @@ export type PenButtonProps = Omit<ToolButtonProps, 'onPress'> & {
 /** Что делает звонок - значком над подписью. */
 export type CallStateProps = { state: VoiceCallState }
 
-/** Звонок на пульте: состояние, микрофон и трубка. */
+/** Звонок на пульте: состояние и трубка. */
 export type CallControlsProps = {
   call: WalkthroughPanelCall
-  onMute: (on: boolean) => void
   onHangUp: () => void
 }
 

@@ -22,12 +22,14 @@ export type ShowHooks = { intercept: (utterance: Utterance) => boolean; drawn: (
 export type Spoken = { spoken: Promise<boolean> }
 
 export type CallShowOptions = {
-  /** Рот звонка сейчас: после паузы он новый. */
+  /** Рот звонка: на паузе он держит фразы до продолжения (ADR 0150). */
   mouth: () => Pick<CallMouth, 'say' | 'drained' | 'isSpeaking'>
   /** Язык ответа сейчас: последней реплики или выбранный. */
   language: () => VoiceLanguage
-  /** Звонок слышен: не на паузе и не кончился. Иначе фраза пропала бы в пустоту. */
-  isLive: () => boolean
+  /** Звонок кончился: фраза пропала бы в пустоту. */
+  isEnded: () => boolean
+  /** Звонок на паузе: фразы ждут продолжения во рту, отклика на реплику нет - звонок не слышит. */
+  isPaused: () => boolean
   /** Человек сейчас говорит: живой текст реплики не пуст. */
   hearing: () => boolean
   /** Ожидание человека началось или кончилось: состояние звонка поменялось. */
@@ -104,9 +106,11 @@ export class CallShow {
    * голое обещание: вызывающий ждёт только снятия мерки, а не самого голоса.
    */
   async speechSoFar(): Promise<Spoken> {
-    if (this.options.isLive()) await this.options.toolStarted(TOOL_IN_FEED_MS)
+    if (this.options.isEnded()) return NOT_SPOKEN
 
-    return this.options.isLive() ? { spoken: this.options.mouth().drained() } : NOT_SPOKEN
+    await this.options.toolStarted(TOOL_IN_FEED_MS)
+
+    return this.options.isEnded() ? NOT_SPOKEN : { spoken: this.options.mouth().drained() }
   }
 
   /** Фраза модели своим ходом голоса: голос - по языку её текста, как у ответа (ADR 0106). */
@@ -135,7 +139,9 @@ export class CallShow {
    * слов проходят секунды). Рот ещё говорит - реплика его не оборвала, и отклик встал бы в хвост.
    */
   acknowledge(language: VoiceLanguage): void {
-    if (!this.options.isLive() || this.options.mouth().isSpeaking) return
+    const { isEnded, isPaused, mouth } = this.options
+
+    if (isEnded() || isPaused() || mouth().isSpeaking) return
 
     const { heard } = phrasesOf(language)
     const text = heard[this.acks % heard.length] ?? ''
@@ -145,7 +151,7 @@ export class CallShow {
   }
 
   private speak(id: string, text: string, language: VoiceLanguage): Spoken {
-    if (!this.options.isLive()) return NOT_SPOKEN
+    if (this.options.isEnded()) return NOT_SPOKEN
 
     const mouth = this.options.mouth()
 

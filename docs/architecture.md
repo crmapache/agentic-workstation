@@ -959,10 +959,11 @@ Computer Use (везде, Chrome тоже; Browser - только прочита
     (переход по `d`); с маркером в руке ловит мышь и рисует пометку - полупрозрачной линией по
     сглаженному пути руки. Пульт звонка (`walkthrough-remote.ts` решает, когда и что; окно -
     `walkthrough-panel.ts`, `walkthrough-panel.html`, `features/walkthrough/WalkthroughPanel`):
-    состояние звонка, микрофон и трубка, а в показе - маркер и «стереть». Стоит, пока идёт показ
-    или окно IDE не в фокусе; кончился звонок - 2,5 с пишет «Call ended». Каналы `walkthrough:view`,
-    `walkthrough:marks`, `walkthrough:panel`, `walkthrough:panelChanged`, `walkthrough:mute`,
-    `walkthrough:hangUp`, `walkthrough:pick`, `walkthrough:erase`, `walkthrough:stroke`.
+    состояние звонка и трубка, а в показе - маркер и «стереть». Стоит, пока идёт показ или окно IDE
+    не в фокусе; кончился звонок - 2,5 с пишет «Call ended». Каналы `walkthrough:view`,
+    `walkthrough:marks`, `walkthrough:panel`, `walkthrough:panelChanged`, `walkthrough:hangUp`,
+    `walkthrough:pick`, `walkthrough:erase`, `walkthrough:stroke`. Пока стоит пульт, стоит и
+    капсула звонка внизу - пауза звонка и микрофон (ADR 0150, ниже).
 - **Ожидание человека** (`walkthrough-listen.ts`): `ask` задаёт вопрос своим ходом голоса и ждёт;
   тишина (пока человек не говорит) на обычный вопрос - «да», на важный - повтор и конец показа.
   `wait_for_user` отдаёт мышь (`ComputerAgent.handOver`) и ждёт шага (`walkthrough-wait.ts`). Пока
@@ -975,7 +976,18 @@ Computer Use (везде, Chrome тоже; Browser - только прочита
   инструменты уходят, IDE выходит вперёд с этим чатом (`WalkthroughDesk.backToChat`, ставит
   `computer-chats.ts`), звонок идёт дальше. **Конец звонка** (кладёт только человек; тишина, сбой) -
   то же, а IDE выходит вперёд, только если человек был вне IDE или шёл показ. Пока звонок с экраном
-  идёт, возврат к чату после Computer Use (ADR 0130) молчит (`WalkthroughDesk.inCall`).
+  идёт, возврат к чату после Computer Use (ADR 0130) молчит (`WalkthroughDesk.inCall`). Шёл показ
+  или ИИ держал мышь - трубка человека (или по тишине) кончает и его работу на экране: ход
+  прерывается, Computer Use останавливается (`endsScreenWork` в `computer-call.ts`, ADR 0150); сбой
+  связи работу не трогает.
+- **Пауза звонка** (ADR 0150) - у звонка, а не у мыши ИИ: кнопка в капсуле или в полосе звонка в
+  чате (`voice:pause`), у телефона - погасший экран. Звонок не слышит (Deepgram закрыт, окно
+  отпускает микрофон) и молчит сразу; рот (`CallMouth.pause`, `mouth-answer.ts`) держит ответы с
+  начала оборванного предложения и договаривает с продолжения. Стол Computer Use держит вызовы
+  разговора (`ComputerDesk.holdFor`, конец хода её не снимает), показ ждёт `VoiceCall.live()`:
+  подсветки, действия, вопросы; молчание на паузе и с выключенным микрофоном - не ответ. Капсула
+  собирается из стола и звонка (`capsuleOf`): в звонке с компьютера её кнопки - пауза звонка и
+  микрофон, без Stop.
 
 ## Части кода и кто кого импортирует
 

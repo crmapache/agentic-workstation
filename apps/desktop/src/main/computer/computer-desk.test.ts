@@ -1,9 +1,7 @@
 import { it, expect, describe } from 'vitest'
 
-import type { CapsuleView } from '@shared/computer'
-
 import { ComputerDesk } from './computer-desk'
-import type { DeskClock } from './computer-desk'
+import type { DeskView, DeskClock } from './computer-desk'
 
 /** Таймеры, которые срабатывают только по команде теста. */
 const manualClock = () => {
@@ -25,7 +23,7 @@ const manualClock = () => {
 }
 
 const setup = () => {
-  const views: (CapsuleView | null)[] = []
+  const views: (DeskView | null)[] = []
   const { clock, fireAll } = manualClock()
   const desk = new ComputerDesk((view) => views.push(view), clock)
 
@@ -157,6 +155,67 @@ describe('computer desk', () => {
       code: 'stopped',
     })
     await expect(desk.run(call('a'), () => Promise.resolve(3))).resolves.toBe(3)
+  })
+
+  // ADR 0150: пауза звонка живёт со звонком - конец хода и простой её не снимают.
+  it('a paused call holds its calls through the end of the turn until the call goes on', async () => {
+    const { desk } = setup()
+    let isWorked = false
+
+    await desk.run(call('a'), () => Promise.resolve(1))
+    desk.holdFor('a')
+    expect(desk.view()).toEqual({ state: 'paused', activity: null })
+
+    desk.idle('a')
+    expect(desk.view()).toBeNull()
+
+    const next = desk.run(call('a'), () => {
+      isWorked = true
+
+      return Promise.resolve(2)
+    })
+
+    await settle()
+    expect(isWorked).toBe(false)
+    expect(desk.view()).toEqual({ state: 'paused', activity: null })
+
+    desk.holdFor(null)
+    await expect(next).resolves.toBe(2)
+  })
+
+  it('a paused call waits as long as the call stays paused, with no limit', async () => {
+    const { desk, fireAll } = setup()
+    let isSettled = false
+
+    await desk.run(call('a'), () => Promise.resolve(1))
+    desk.holdFor('a')
+
+    const waiting = desk
+      .run(call('a'), () => Promise.resolve(2))
+      .finally(() => {
+        isSettled = true
+      })
+
+    await settle()
+    fireAll()
+    await settle()
+    expect(isSettled).toBe(false)
+
+    desk.holdFor(null)
+    await expect(waiting).resolves.toBe(2)
+  })
+
+  it('a paused call stops its running action but not the calls of another chat', async () => {
+    const { desk } = setup()
+    const first = held()
+    const running = desk.run(call('a'), first.work)
+
+    await settle()
+    desk.holdFor('a')
+    await expect(running).rejects.toMatchObject({ code: 'paused' })
+
+    desk.idle('a')
+    await expect(desk.run(call('b'), () => Promise.resolve(3))).resolves.toBe(3)
   })
 
   it('turning the connector off during a pause cuts the waiting call before it works', async () => {

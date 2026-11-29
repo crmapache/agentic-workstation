@@ -1,11 +1,9 @@
 import type { LucideIcon } from 'lucide-react'
 import {
   Ear,
-  Mic,
   Brain,
   Pause,
   Eraser,
-  MicOff,
   Wrench,
   WifiOff,
   PhoneOff,
@@ -25,10 +23,6 @@ export const PEN_TOOLS = [
 
 /** Кнопка «стереть мои пометки» под инструментами. */
 export const ERASE_ICON = Eraser
-
-/** Микрофон звонка на пульте: включён и выключен. */
-export const MIC_ICON = Mic
-export const MIC_OFF_ICON = MicOff
 
 /** Положить трубку - и знак кончившегося звонка. */
 export const HANG_UP_ICON = PhoneOff

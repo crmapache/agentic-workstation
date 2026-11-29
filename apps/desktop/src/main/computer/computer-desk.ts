@@ -6,6 +6,9 @@ import { HOLD_IDLE_MS, PAUSE_WAIT_MAX_MS } from './computer.constants'
 /** Шаг вызова для строки капсулы: слова модели о нём или само действие. */
 export type DeskStep = Exclude<CapsuleActivity, { kind: 'said' }>
 
+/** Капсула глазами стола: звонок к ней добавляет ComputerRuntime (capsuleOf, ADR 0150). */
+export type DeskView = Omit<CapsuleView, 'call'>
+
 /**
  * Чей вызов: ключ разговора (его процесса без разговора), подпись разговора для отказа «занято»
  * (проект) и шаг для строки капсулы.
@@ -59,6 +62,8 @@ const LIVE_CLOCK: DeskClock = {
  * одному. Держит, пока работает: минуту без вызовов - отпускает, и капсула гаснет. Человек в
  * капсуле ставит паузу (идущее действие обрывается, следующий вызов ждёт продолжения) и
  * останавливает (разговор узнаёт об этом и больше компьютер не берёт, пока его не попросят).
+ * Пауза звонка (ADR 0150) держит вызовы своего разговора так же, но живёт со звонком: конец хода и
+ * простой её не снимают.
  *
  * У каждого вызова свой билет: остановка, конец разговора и выключение коннектора обрывают
  * билеты сразу - и идущий вызов, и ждущий паузы, и стоящий в очереди. Иначе разбуженный вызов
@@ -67,6 +72,8 @@ const LIVE_CLOCK: DeskClock = {
 export class ComputerDesk {
   private holder: Holder | null = null
   private isPaused = false
+  /** Разговор, чей звонок на паузе (ADR 0150): его вызовы ждут, пока звонок не продолжится. */
+  private callHeld: string | null = null
   private isWorking = false
   /** Шаг, который идёт, - строка капсулы, пока рука действует. */
   private step: DeskStep | null = null
@@ -88,7 +95,7 @@ export class ComputerDesk {
   private tail: Promise<unknown> = Promise.resolve()
 
   constructor(
-    private readonly onView: (view: CapsuleView | null) => void,
+    private readonly onView: (view: DeskView | null) => void,
     private readonly clock: DeskClock = LIVE_CLOCK,
   ) {}
 
@@ -96,10 +103,10 @@ export class ComputerDesk {
    * Что показывает капсула; компьютер свободен - null. Действует - шаг, думает - его последняя
    * фраза после шага (нет - только состояние), на паузе - только состояние.
    */
-  view(): CapsuleView | null {
+  view(): DeskView | null {
     if (!this.holder) return null
 
-    if (this.isPaused) return { state: 'paused', activity: null }
+    if (this.isPausedFor(this.holder.key)) return { state: 'paused', activity: null }
 
     if (this.isWorking) return { state: 'working', activity: this.step }
 
@@ -174,6 +181,25 @@ export class ComputerDesk {
   }
 
   /**
+   * Звонок разговора key встал на паузу (ADR 0150) или продолжился (null): его идущее действие
+   * обрывается, следующие вызовы ждут, как на паузе капсулы. Снимает её только звонок.
+   */
+  holdFor(key: string | null): void {
+    if (this.callHeld === key) return
+
+    this.callHeld = key
+
+    if (key !== null && this.holder?.key === key) {
+      this.pauseCount += 1
+      this.action?.abort(abortReason('paused', PAUSED))
+    }
+
+    if (key === null) this.wake()
+
+    this.changed()
+  }
+
+  /**
    * Остановка человеком. Идущий или ждущий вызов узнаёт о ней сам; если разговор был между
    * вызовами - узнает следующий, один раз. Компьютер свободен.
    */
@@ -241,9 +267,9 @@ export class ComputerDesk {
     const pausedFrom = Date.now()
     let pausedMs = 0
 
-    if (this.isPaused) {
+    if (this.isPausedFor(call.key)) {
       // Пауза могла прийти снова, пока вызов ждал продолжения.
-      while (this.isPaused) await this.whilePaused(signal)
+      while (this.isPausedFor(call.key)) await this.whilePaused(signal, this.isPaused)
 
       pausedMs = Date.now() - pausedFrom
     }
@@ -277,10 +303,11 @@ export class ComputerDesk {
   }
 
   /**
-   * Ждать продолжения. Обрыв вызова (отмена, остановка) и потолок паузы - отказ со своей
-   * причиной; уборка подписок - одна на все исходы.
+   * Ждать продолжения. Обрыв вызова (отмена, остановка) и потолок паузы капсулы (capped) - отказ
+   * со своей причиной; пауза звонка потолка не имеет, её снимает звонок или трубка (ADR 0150).
+   * Уборка подписок - одна на все исходы.
    */
-  private whilePaused(signal: AbortSignal): Promise<void> {
+  private whilePaused(signal: AbortSignal, capped: boolean): Promise<void> {
     return new Promise<void>((resolve, reject) => {
       const cleanup = () => {
         this.waiters.delete(resumed)
@@ -295,16 +322,22 @@ export class ComputerDesk {
         cleanup()
         reject(asComputerError(signal))
       }
-      const timer = this.clock.setTimeout(() => {
-        cleanup()
-        reject(new ComputerError('paused', STILL_PAUSED))
-      }, PAUSE_WAIT_MAX_MS)
+      const timer = capped
+        ? this.clock.setTimeout(() => {
+            cleanup()
+            reject(new ComputerError('paused', STILL_PAUSED))
+          }, PAUSE_WAIT_MAX_MS)
+        : null
 
       if (signal.aborted) return aborted()
 
       this.waiters.add(resumed)
       signal.addEventListener('abort', aborted, { once: true })
     })
+  }
+
+  private isPausedFor(key: string): boolean {
+    return this.isPaused || this.callHeld === key
   }
 
   private hasCalls(key: string): boolean {

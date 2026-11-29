@@ -13,25 +13,20 @@ import type {
 import type { DeepgramDial } from '../deepgram/deepgram-link'
 import type { ListenTrouble } from '../deepgram/flux-listen'
 import { DUCK_LEVEL } from './barge-in'
-import { CallAlarms } from './call-alarms'
+import { CallWatch, CallAlarms } from './call-alarms'
 import type { AgentWork, CallAgent } from './call-brain'
 import { CallBrain } from './call-brain'
 import type { BargeIn } from './call-ears'
 import { CallEars } from './call-ears'
 import type { SpokenAnswer } from './call-mouth'
 import { CallMouth } from './call-mouth'
+import { CallPause } from './call-pause'
 import { CallShow, type ShowHooks } from './call-show'
 import type { Timer } from './utterances'
 import type { VoiceEndpoint } from './voice-endpoint'
 import { phrasesOf } from './voice-phrases'
 import { isStopOnly } from './voice-words'
 
-/** После стольких минут тишины звонок спрашивает «ты ещё тут?» (spec, «Долго никто не говорит»). */
-export const SILENCE_MS = 10 * 60_000
-/** Столько ждать ответа на «ты ещё тут?», потом положить трубку. */
-const GOODBYE_MS = 60_000
-/** Агент работает молча дольше этого - тихий сигнал «я ещё тут», и так же дальше. */
-const STILL_HERE_MS = 15_000
 /** Связь с телефоном потеряна - сессия ждёт его столько (spec: 60 с). */
 export const LINE_LOST_MS = 60_000
 
@@ -59,22 +54,27 @@ export type VoiceCallOptions = {
 /**
  * Звонок (ADR 0104): уши (Flux STT), рот (Flux TTS) и мозг (разговор панели) вокруг одной
  * конечной точки. Состояние звонка выводится из них: пауза, переподключение, говорю,
- * выполняю, думаю, слушаю. Пауза (телефон заблокирован) закрывает Deepgram - минуты не идут,
- * разговор не трогается; возобновление открывает его заново.
+ * выполняю, думаю, слушаю. Пауза (кнопка звонка, телефон заблокирован, ADR 0150) - звонок не
+ * слышит и молчит сразу, Deepgram закрыт и минуты не идут; разговор не трогается, что агент
+ * скажет за паузу, ждёт во рту. Продолжение открывает Deepgram заново, рот договаривает с
+ * оборванного предложения.
  */
 export class VoiceCall {
   private ears: CallEars
-  private mouth: CallMouth
+  private readonly mouth: CallMouth
   private readonly brain: CallBrain
   private work: AgentWork = { state: 'idle', tool: null }
   private heard = ''
   private muted = false
-  private paused = false
   private troubled = false
   private ended = false
   /** Настройки звонка: скорость и перебивание меняются на лету, остальное - с ним же до конца. */
   private settings: VoiceSettings
   private readonly alarms: CallAlarms
+  /** Сторожа тишины и тихого сигнала на будильниках звонка. */
+  private readonly watch: CallWatch
+  /** Пауза звонка и кто ждёт продолжения: показ и действия на экране стоят (ADR 0150). */
+  private readonly pausing = new CallPause()
   /**
    * Голос показа Walkthrough (ADR 0135): фразы инструментов своим ходом голоса, отклик на реплику,
    * ожидание ответа человека. Им пользуется показ (ide-features).
@@ -84,6 +84,19 @@ export class VoiceCall {
   constructor(private readonly options: VoiceCallOptions) {
     this.settings = options.settings
     this.alarms = new CallAlarms(options.timer)
+    this.watch = new CallWatch({
+      alarms: this.alarms,
+      isIdle: () => this.work.state === 'idle' && !this.pausing.isOn,
+      needsTone: () =>
+        this.settings.stillHere && (this.state === 'working' || this.state === 'thinking'),
+      askStillThere: () => {
+        const language = this.replyLanguage
+
+        this.mouth.say(`still-there:${Date.now()}`, phrasesOf(language).stillThere, language)
+      },
+      hangUp: () => this.end('silence'),
+      tone: () => this.options.endpoint.cue({ kind: 'tone' }),
+    })
     this.mouth = this.newMouth()
     this.ears = this.newEars(null)
     this.brain = new CallBrain({
@@ -100,7 +113,8 @@ export class VoiceCall {
     this.show = new CallShow({
       mouth: () => this.mouth,
       language: () => this.replyLanguage,
-      isLive: () => !this.paused && !this.ended,
+      isEnded: () => this.ended,
+      isPaused: () => this.pausing.isOn,
       hearing: () => this.heard !== '',
       onChange: () => this.changed(),
       toolStarted: (limitMs) => this.brain.toolStarted(limitMs, options.timer),
@@ -128,6 +142,11 @@ export class VoiceCall {
     return this.options.conversationId
   }
 
+  /** Звонок не на паузе: сразу, с продолжения или с концом звонка (ADR 0150). */
+  live(): Promise<void> {
+    return this.ended ? Promise.resolve() : this.pausing.passed()
+  }
+
   /**
    * Экран в звонке (ADR 0140): может показывать (ready), показ идёт (showing); звонок только
    * голосом - null.
@@ -147,12 +166,12 @@ export class VoiceCall {
     this.brain.seed(items)
     this.ears.start()
     this.mouth.warm(this.replyLanguage)
-    this.watchSilence()
+    this.watch.silence()
     this.changed()
   }
 
   mic(pcm: Uint8Array): void {
-    if (!this.paused && !this.ended) this.ears.mic(pcm)
+    if (!this.pausing.isOn && !this.ended) this.ears.mic(pcm)
   }
 
   played(epoch: number, ms: number): void {
@@ -195,32 +214,28 @@ export class VoiceCall {
   }
 
   pause(): void {
-    if (this.paused || this.ended) return
+    if (this.ended || !this.pausing.start()) return
 
-    this.paused = true
-    // Deepgram закрыт, пока звонок на паузе; что агент скажет за это время, мозг копит.
-    this.brain.hold()
-    this.mouth.stop()
+    // Сказанное до паузы уходит, недоговорённое - нет: человек прервал себя кнопкой.
+    this.ears.flush()
+    this.heard = ''
+    // Deepgram закрыт, пока звонок на паузе; что агент скажет за это время, ждёт во рту.
+    this.mouth.pause()
     this.ears.stop()
     this.troubled = false
+    this.watch.rest()
     this.changed()
   }
 
   resume(): void {
-    if (!this.paused || this.ended) return
+    if (this.ended || !this.pausing.stop()) return
 
-    this.paused = false
-    // Новый рот - с новой эпохи: проигрыватель конечной точки мог уйти вперёд после перебивания,
-    // и кадры прежней эпохи он бы выкинул.
-    const epoch = this.mouth.currentEpoch + 1
-
-    this.mouth = this.newMouth(epoch)
-    this.options.endpoint.cue({ kind: 'stopPlayback', epoch })
     // Язык звонка переживает паузу: новые уши начинают с него, а не с первой новой реплики.
     this.ears = this.newEars(this.ears.lastLanguage)
     this.ears.start()
+    this.mouth.resume()
     this.mouth.warm(this.replyLanguage)
-    this.brain.release()
+    this.watch.silence()
     this.changed()
   }
 
@@ -252,6 +267,7 @@ export class VoiceCall {
       this.mouth.stop()
 
       this.alarms.clear()
+      this.pausing.release()
       this.options.endpoint.cue({ kind: 'ended', reason, conversationId: this.conversationId })
       this.options.onEnded(reason)
     }
@@ -262,7 +278,7 @@ export class VoiceCall {
   }
 
   private get state(): VoiceCallState {
-    if (this.paused) return 'paused'
+    if (this.pausing.isOn) return 'paused'
     if (this.troubled) return 'reconnecting'
     if (this.mouth.isSpeaking) return 'speaking'
     // Показ ждёт человека: агент работает инструментом, а звонок слушает.
@@ -271,12 +287,11 @@ export class VoiceCall {
     return 'listening'
   }
 
-  private newMouth(epoch = 0): CallMouth {
+  private newMouth(): CallMouth {
     const { key, dial, timer, endpoint } = this.options
     const { settings } = this
 
     return new CallMouth({
-      epoch,
       key,
       region: settings.region,
       speed: settings.speed,
@@ -308,7 +323,7 @@ export class VoiceCall {
       isAgentBusy: () => !this.show.listening && this.brain.isBusy,
       onHeard: (text) => {
         this.heard = text
-        if (text) this.watchSilence()
+        if (text) this.watch.silence()
         this.changed()
       },
       language,
@@ -344,49 +359,10 @@ export class VoiceCall {
     this.end(check === 'invalid' ? 'keyRejected' : 'deepgram')
   }
 
-  /** Тишина: агент свободен и человек молчит 10 минут - спросить, потом положить трубку. */
-  private watchSilence(): void {
-    this.alarms.disarm('goodbye')
-    this.alarms.arm(
-      'silence',
-      () => {
-        if (this.work.state !== 'idle' || this.paused) return this.watchSilence()
-
-        const language = this.replyLanguage
-
-        this.mouth.say(`still-there:${Date.now()}`, phrasesOf(language).stillThere, language)
-        this.alarms.arm('goodbye', () => this.end('silence'), GOODBYE_MS)
-      },
-      SILENCE_MS,
-    )
-  }
-
-  /** Тихий сигнал, пока агент работает молча; заговорил или освободился - сигнал не нужен. */
-  private watchWork(): void {
-    const silentWork = this.state === 'working' || this.state === 'thinking'
-
-    if (!silentWork || !this.settings.stillHere) {
-      this.alarms.disarm('tone')
-
-      return
-    }
-
-    if (this.alarms.has('tone')) return
-
-    this.alarms.arm(
-      'tone',
-      () => {
-        this.options.endpoint.cue({ kind: 'tone' })
-        this.watchWork()
-      },
-      STILL_HERE_MS,
-    )
-  }
-
   private changed(): void {
     if (this.ended) return
 
-    this.watchWork()
+    this.watch.work()
     this.options.endpoint.cue({ kind: 'state', call: this.view })
     this.options.onView(this.view)
   }

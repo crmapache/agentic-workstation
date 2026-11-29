@@ -187,7 +187,7 @@
       "bargeIn_high": "By voice, high sensitivity",
       "bargeIn_medium": "By voice, medium sensitivity",
       "bargeIn_low": "By voice, low sensitivity",
-      "bargeIn_button": "Only with the Stop button",
+      "bargeIn_button": "Only by saying \"stop\", or with Stop on the phone",
       "permissionMode": "Permissions in calls from the phone",
       "provider": "Who answers calls from the phone",
       "region": "Deepgram region",
@@ -693,11 +693,11 @@
       },
       "computer": {
         "title": "Computer Use",
-        "text": "On a Mac, Accessibility lets the IDE move the mouse and type in other apps, and Screen Recording lets it take screenshots for the AI. macOS asks for both once, in System Settings → Privacy & Security, and may ask you to reopen the IDE after Screen Recording. Windows asks for nothing, but it keeps everyone's mouse and keyboard out of apps running as administrator, the AI's too. There the AI pastes text through the clipboard and puts back what you had copied right after.\n\nOne conversation uses the computer at a time. While it works, a capsule at the bottom center of the screen shows its project. Pause stops the current action and holds the next one until you resume; Stop ends computer use, and the AI asks you before it takes the computer again. Moving the mouse yourself also stops the current action.\n\nWeb pages stay with Browser Use: it works in the background and doesn't take your mouse. Turn the connector off or limit it to some projects to keep the AI off your computer."
+        "text": "On a Mac, Accessibility lets the IDE move the mouse and type in other apps, and Screen Recording lets it take screenshots for the AI. macOS asks for both once, in System Settings → Privacy & Security, and may ask you to reopen the IDE after Screen Recording. Windows asks for nothing, but it keeps everyone's mouse and keyboard out of apps running as administrator, the AI's too. There the AI pastes text through the clipboard and puts back what you had copied right after.\n\nOne conversation uses the computer at a time. While it works, a capsule at the bottom center of the screen shows its project. Pause stops the current action and holds the next one until you resume; Stop ends computer use, and the AI asks you before it takes the computer again. Moving the mouse yourself also stops the current action. During a voice call the capsule has the call's Pause and microphone instead, and you end everything by hanging up.\n\nWeb pages stay with Browser Use: it works in the background and doesn't take your mouse. Turn the connector off or limit it to some projects to keep the AI off your computer."
       },
       "walkthrough": {
         "title": "Walkthrough",
-        "text": "Start a voice call with the microphone in the chat field and ask the AI to show or explain something on your screen: work it just did, an app you are learning, a page or a dashboard. The call runs in that chat, so the AI knows what it did there. Or type /walkthrough and what to show, like \"/walkthrough how the tracker works\": the AI starts the call itself and begins showing. The IDE keeps this skill for Claude Code and Codex in your skills folder.\n\nThe AI talks while it works with the real mouse and keyboard, like Computer Use, in every app and in Chrome too. To show a thing, it dims the whole screen except that place and says what it is; then the light moves to the next one. A click waits for its words.\n\nInterrupt any time with a question: it stops, answers, and goes on. When it asks you something and you stay silent, it takes that as a yes and says it goes on. Before anything that can't be undone, like sending or paying, it asks twice; with no answer it stops showing.\n\nWhile it shows, the panel at the right edge of the screen has a marker. Take it, circle or underline what you mean and say it out loud: the AI sees your marks. Press the marker again or right-click to put it down. While you hold the marker or move the mouse, the AI waits and goes on when you let go. It can also ask you to do a step yourself and check it on the screen.\n\nWhen the showing is done, the marks go away and the IDE comes back with this chat (unless Settings → Chat says otherwise), but the call goes on. Only you hang up: with the microphone in the chat field, in the call bar, or on the panel at the right edge, which stays on screen while you are outside the IDE."
+        "text": "Start a voice call with the microphone in the chat field and ask the AI to show or explain something on your screen: work it just did, an app you are learning, a page or a dashboard. The call runs in that chat, so the AI knows what it did there. Or type /walkthrough and what to show, like \"/walkthrough how the tracker works\": the AI starts the call itself and begins showing. The IDE keeps this skill for Claude Code and Codex in your skills folder.\n\nThe AI talks while it works with the real mouse and keyboard, like Computer Use, in every app and in Chrome too. To show a thing, it dims the whole screen except that place and says what it is; then the light moves to the next one. A click waits for its words.\n\nInterrupt any time with a question: it stops, answers, and goes on. When it asks you something and you stay silent, it takes that as a yes and says it goes on. Before anything that can't be undone, like sending or paying, it asks twice; with no answer it stops showing.\n\nWhile it shows, the panel at the right edge of the screen has a marker. Take it, circle or underline what you mean and say it out loud: the AI sees your marks. Press the marker again or right-click to put it down. While you hold the marker or move the mouse, the AI waits and goes on when you let go. It can also ask you to do a step yourself and check it on the screen.\n\nThe capsule at the bottom of the screen has Pause and the microphone, and the call bar in the chat has them too. Pause stops the whole call: the AI goes quiet at once, stops listening and does nothing on the screen, and its questions wait too. When you resume, it says the cut sentence again and goes on. Turn off the microphone to talk to someone else: the AI goes on showing, and it does not take your silence for a yes.\n\nWhen the showing is done, the marks go away and the IDE comes back with this chat (unless Settings → Chat says otherwise), but the call goes on. Only you hang up: with the microphone in the chat field, in the call bar, or on the panel at the right edge, which stays on screen while you are outside the IDE. Hanging up during a showing also stops the AI on the screen."
       },
       "outside": {
         "title": "Control from outside",
@@ -4844,7 +4844,8 @@
     },
     "statusLine": "{{origin}} · {{state}}",
     "end": "End call",
-    "stop": "Stop the agent: it goes quiet and stops working",
+    "pause": "Pause the call: the AI stops listening, talking and acting until you resume",
+    "resume": "Resume the call",
     "mute": "Mute microphone",
     "unmute": "Unmute microphone",
     "ended": {
@@ -4872,8 +4873,6 @@
     "barState": "Showing on screen · {{state}}",
     "panel": {
       "label": "Voice call",
-      "mute": "Mute",
-      "unmute": "Unmute",
       "hangUp": "End",
       "ended": "Call ended",
       "tools": "Your marks on the screen",

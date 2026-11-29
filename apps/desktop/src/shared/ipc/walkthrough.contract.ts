@@ -8,16 +8,15 @@ import type {
 /**
  * Часть контракта (contract.ts) про показ Walkthrough (ADR 0134, 0135, 0140): окно меток поверх
  * экрана спрашивает, что рисовать, когда открылось, получает каждую перемену и отдаёт пометки
- * человека; пульт звонка выключает микрофон, кладёт трубку, а в показе берёт и откладывает
- * инструмент и стирает пометки. Звонок начинает канал голоса (voice:start), показ - модель в нём.
+ * человека; пульт звонка кладёт трубку, а в показе берёт и откладывает инструмент и стирает
+ * пометки. Пауза и микрофон звонка - в капсуле (computer:control, ADR 0150). Звонок начинает канал
+ * голоса (voice:start), показ - модель в нём.
  */
 export type WalkthroughInvokeContract = {
   /** Что окно меток рисует сейчас: страница только открылась. */
   'walkthrough:view': { request: void; response: WalkthroughMarksView }
   /** Что показывает пульт: страница только открылась. */
   'walkthrough:panel': { request: void; response: WalkthroughPanelView }
-  /** Выключить (true) или включить микрофон звонка с пульта. */
-  'walkthrough:mute': { request: { on: boolean }; response: WalkthroughPanelView }
   /** Положить трубку с пульта. */
   'walkthrough:hangUp': { request: void; response: WalkthroughPanelView }
   /** Взять инструмент (тот же ещё раз или null - отложить). */
@@ -39,7 +38,6 @@ export type WalkthroughEventContract = {
 export const WALKTHROUGH_CHANNELS = {
   'walkthrough:view': true,
   'walkthrough:panel': true,
-  'walkthrough:mute': true,
   'walkthrough:hangUp': true,
   'walkthrough:pick': true,
   'walkthrough:erase': true,
