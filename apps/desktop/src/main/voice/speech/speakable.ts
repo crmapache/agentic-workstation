@@ -1,7 +1,10 @@
+import { expandAbbreviations, endsWithAbbreviation } from './abbreviations'
+
 /**
  * Текст ответа для озвучки (spec, «Фильтр перед озвучкой»): поверх голосовой пометки IDE сама
- * убирает то, что вслух звучит мусором, - блоки кода, таблицы, ссылки, разметку Markdown. В
- * чате текст остаётся полным.
+ * убирает то, что вслух звучит мусором, - блоки кода, таблицы, ссылки, разметку Markdown, -
+ * раскрывает сокращения и ставит конец фразы, где его нет (ADR 0141). В чате текст остаётся
+ * полным.
  */
 
 const FENCE = /^\s*(```|~~~)/
@@ -21,6 +24,10 @@ const BULLET = /^\s*(?:[-*+]|\d+[.)])\s+/
 const EMPHASIS = /(\*\*|__|\*|_|~~)(?=\S)([\s\S]*?\S)\1/g
 const TABLE_ROW = /^\s*\|.*\|\s*$/
 const RULE = /^\s*(?:[-*_]\s*){3,}$/
+/** Строка уже кончается знаком фразы (кавычка или скобка после него - тоже конец). */
+const LINE_END = /[.!?…:;,]["»”'’)\]]*$/
+/** Строка ведёт к следующей («Вот что сделал:»): что за ней - ещё не известно. */
+const LEADS_ON = /:\s*$/
 
 const inline = (line: string): string =>
   line
@@ -34,8 +41,16 @@ const inline = (line: string): string =>
     .trim()
 
 /**
- * Строки, которые стоит сказать: без кода, таблиц, линий и меток списка. Конец пункта списка
- * без точки - тоже конец фразы: строки возвращаются по одной.
+ * Строка как фраза: заголовок, пункт списка и последняя строка без точки получают её. Flux без
+ * знака в конце тянет интонацию дальше, будто фраза не кончилась (документация Deepgram:
+ * «каждую фразу - точкой»).
+ */
+const asSentence = (line: string): string => (LINE_END.test(line) ? line : `${line}.`)
+
+/**
+ * Строки, которые стоит сказать: без кода, таблиц, линий и меток списка, со сказанными словами
+ * вместо сокращений. Конец пункта списка без точки - тоже конец фразы: строки возвращаются по
+ * одной и с точкой.
  */
 export const speakableLines = (text: string): string[] => {
   const lines: string[] = []
@@ -49,29 +64,63 @@ export const speakableLines = (text: string): string[] => {
 
     if (inFence || TABLE_ROW.test(raw) || RULE.test(raw)) continue
 
-    const line = inline(raw.replace(HEADING, '').replace(QUOTE, '').replace(BULLET, ''))
+    const line = expandAbbreviations(
+      inline(raw.replace(HEADING, '').replace(QUOTE, '').replace(BULLET, '')),
+    )
 
-    if (/[\p{L}\p{N}]/u.test(line)) lines.push(line)
+    if (/[\p{L}\p{N}]/u.test(line)) lines.push(asSentence(line))
   }
+
+  // За последним «Запусти так:» ничего не прозвучит (код и таблица выкинуты) - фраза кончается
+  // точкой, а не тянущейся интонацией.
+  const last = lines.at(-1)
+
+  if (last && LEADS_ON.test(last)) lines[lines.length - 1] = last.replace(LEADS_ON, '.')
 
   return lines
 }
 
-/** Конец фразы внутри строки: знак конца и пробел. «2.1» и «т.е.» без пробела не режут. */
-const SENTENCE_END = /(?<=[.!?…])\s+(?=\S)/
+/** Сколько знаков перед точкой хватает, чтобы узнать сокращение («напр» и буква до него). */
+const ABBREVIATION_REACH = 8
+
+/**
+ * Конец ли фразы знак at: за ним пробел, и это не точка сокращения или инициала («т.» из «т. е.»,
+ * «А. С. Пушкин»). «2.1» и «т.е.» без пробела не режут. Смотрит лишь несколько знаков назад:
+ * поток зовёт это на каждый знак растущего ответа.
+ */
+const endsSentenceAt = (text: string, at: number, from: number): boolean =>
+  /[.!?…]/.test(text[at] ?? '') &&
+  /\s/.test(text[at + 1] ?? '') &&
+  !(
+    text[at] === '.' &&
+    endsWithAbbreviation(text.slice(Math.max(from, at - ABBREVIATION_REACH), at))
+  )
+
+/** Фразы одной строки - по концам фраз. */
+const sentencesOf = (line: string): string[] => {
+  const sentences: string[] = []
+  let start = 0
+
+  for (let at = 0; at < line.length; at += 1) {
+    if (!endsSentenceAt(line, at, start)) continue
+
+    sentences.push(line.slice(start, at + 1))
+    start = at + 1
+  }
+
+  sentences.push(line.slice(start))
+
+  return sentences.map((sentence) => sentence.trim()).filter(Boolean)
+}
 
 /** Фразы для озвучки из готового куска текста. */
 export const speakableSentences = (text: string): string[] =>
-  speakableLines(text).flatMap((line) =>
-    line
-      .split(SENTENCE_END)
-      .map((sentence) => sentence.trim())
-      .filter(Boolean),
-  )
+  speakableLines(text).flatMap(sentencesOf)
 
 /**
  * Где кончается законченная часть текста, который ещё пишется: после последнего конца фразы
- * или строки вне незакрытого блока кода. Начатая фраза и начатый блок кода ждут.
+ * или строки вне незакрытого блока кода. Начатая фраза и начатый блок кода ждут. Строка с
+ * двоеточием в конце ждёт следующей: если за ней только код, она скажется с точкой.
  */
 export const settledEnd = (text: string): number => {
   let inFence = false
@@ -82,13 +131,15 @@ export const settledEnd = (text: string): number => {
     const char = text[at]
 
     if (char === '\n') {
-      if (FENCE.test(text.slice(lineStart, at))) inFence = !inFence
-      if (!inFence) settled = at + 1
+      const line = text.slice(lineStart, at)
+
+      if (FENCE.test(line)) inFence = !inFence
+      if (!inFence && !LEADS_ON.test(line)) settled = at + 1
       lineStart = at + 1
       continue
     }
 
-    if (!inFence && /[.!?…]/.test(char ?? '') && /\s/.test(text[at + 1] ?? '')) settled = at + 1
+    if (!inFence && endsSentenceAt(text, at, lineStart)) settled = at + 1
   }
 
   return settled

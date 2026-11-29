@@ -20,8 +20,12 @@ export const SHELL_TASK_TYPES = new Set(['local_bash', 'monitor_ws'])
 export const BACKGROUND_LAUNCH =
   /^(Async agent launched successfully|Workflow launched in background)/
 
-/** Имя задачи в подтверждении запуска workflow: «… Task ID: abc123». */
-export const LAUNCHED_TASK_ID = /Task ID:\s*([\w-]+)/
+/**
+ * Имя задачи в подтверждении запуска: у workflow «… Task ID: abc123», у агента
+ * «agentId: a1b2c3» (он же task_id событий). По нему агента, которого модель продолжила
+ * сообщением (SendMessage), находит и лента из транскрипта, где событий task_* нет.
+ */
+export const LAUNCHED_TASK_ID = /(?:Task ID|agentId):\s*([\w-]+)/
 
 /**
  * Сколько шагов из task_progress держать у агента: долгий субагент иначе рос бы без
@@ -36,6 +40,8 @@ export const NOTIFIED_TOOL_USE = /<tool-use-id>([\s\S]*?)<\/tool-use-id>/
 export const NOTIFIED_TASK = /<task-id>([\s\S]*?)<\/task-id>/
 export const NOTIFIED_STATUS = /<status>([\s\S]*?)<\/status>/
 export const NOTIFIED_SUMMARY = /<summary>([\s\S]*?)<\/summary>/
+/** Отчёт агента в уведомлении транскрипта; <summary> там - лишь «Agent "…" finished» (2.1.331). */
+export const NOTIFIED_RESULT = /<result>([\s\S]*?)<\/result>/
 
 /**
  * Бюджеты разговора агента флота (как в ACC): задание агента ревью несёт весь список

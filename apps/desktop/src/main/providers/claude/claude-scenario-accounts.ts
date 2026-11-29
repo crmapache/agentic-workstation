@@ -42,6 +42,7 @@ export const scenarioAccounts = (claude: ClaudeService): EngineAccounts => {
     },
     same,
     noteRefused: (id, until) => claude.panel.noteRefusal(id, until),
+    noteLimitEvent: (id, message) => claude.usage.noteLimitEvent(id, message),
   }
 }
 

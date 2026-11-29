@@ -65,6 +65,11 @@ export type ProviderCaps = {
    * окна). Старая IDE называет только default, acceptEdits и plan.
    */
   permissionModes: string[]
+  /**
+   * Сообщение посреди хода модель читает на следующем шаге. false - агент слов посреди хода не
+   * берёт (Kimi, Antigravity): «отправить сейчас» останавливает ход. Нет поля - IDE старше флага.
+   */
+  steering?: boolean | undefined
   /** Вопрос сбоку (/btw). */
   aside?: boolean | undefined
   /** Быстрый режим разговора. */

@@ -20,6 +20,7 @@ import { StopButton } from './StopButton'
  */
 export const ConversationFooter = ({
   conversation,
+  steering,
   draftKey,
   offset,
   screen,
@@ -28,6 +29,8 @@ export const ConversationFooter = ({
   onSend,
 }: {
   conversation: ConversationWire | undefined
+  /** Провайдер читает сообщение посреди хода (ProviderCaps.steering). */
+  steering: boolean
   draftKey: string
   /** Насколько часы IDE впереди часов телефона. */
   offset: number
@@ -52,7 +55,9 @@ export const ConversationFooter = ({
           onDismiss={commands.handleDismiss}
         />
       )}
-      {conversation && <QueuedMessages conversation={conversation} commands={commands} />}
+      {conversation && (
+        <QueuedMessages conversation={conversation} steering={steering} commands={commands} />
+      )}
       {conversation?.carryOn && (
         <CarryOnRow
           carryOn={conversation.carryOn}

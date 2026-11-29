@@ -23,6 +23,7 @@ export const QueueRow = ({
   onGrab,
   onTakeOut,
   onSendNow,
+  sendStopsTurn,
   onRemove,
   rowRef,
   conversationId,
@@ -54,7 +55,7 @@ export const QueueRow = ({
       <IconButton
         icon={ArrowUp}
         size="sm"
-        label={t('agentPanel.queue.sendNow')}
+        label={t(sendStopsTurn ? 'agentPanel.queue.stopAndSend' : 'agentPanel.queue.sendNow')}
         onClick={onSendNow}
       />
       <IconButton icon={X} size="sm" label={t('agentPanel.queue.remove')} onClick={onRemove} />

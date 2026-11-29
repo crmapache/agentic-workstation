@@ -22,18 +22,21 @@ describe('walkthrough tools (ADR 0135)', () => {
       'wait_for_user',
       'user_marks',
       'finish',
+      'start',
     ])
     expect(WALKTHROUGH_TOOLS[0]?.inputSchema['required']).toContain('say')
   })
 
-  // ADR 0138: кусок показа нажимает и печатает - спрашивается, как Computer Use; прочее - нет.
-  it('asks before a piece of the show, and never before the rest', () => {
+  // ADR 0138: кусок показа нажимает и печатает - спрашивается, как Computer Use; ADR 0142: start
+  // открывает микрофон - без вопроса только из скилла walkthrough; прочее - нет.
+  it('asks before a piece of the show and before a call, and never before the rest', () => {
     const writes = WALKTHROUGH_TOOLS.filter((tool) => tool.access !== 'read').map(
       (tool) => tool.name,
     )
 
-    expect(writes).toEqual(['show'])
+    expect(writes).toEqual(['show', 'start'])
     expect(WALKTHROUGH_READ_TOOLS).not.toContain('show')
+    expect(WALKTHROUGH_READ_TOOLS).not.toContain('start')
     expect(WALKTHROUGH_READ_TOOLS).toContain('highlight')
   })
 })

@@ -452,7 +452,7 @@ describe('Remote Control: IDE, релей и телефон', () => {
       expect(order.payload.toString('latin1')).not.toContain('secret-client')
 
       // Разговор Codex упёрся в лимит (зов его панели) - второй пуш, со своим провайдером.
-      second.called({ conversationId: codex, reason: 'limit' })
+      second.called({ conversationId: codex, reason: 'limit', at: Date.now() })
 
       const limit = await phone.openPush((await until(() => orders[1], 'a Codex push')).payload)
 

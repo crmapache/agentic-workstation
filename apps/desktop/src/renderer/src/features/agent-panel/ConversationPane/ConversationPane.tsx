@@ -37,12 +37,16 @@ export const ConversationPane = ({ project, conversation }: ConversationPaneProp
   const isWorking = conversation !== null && isAnythingRunning(conversation, items)
   const feedRef = useRef<HTMLDivElement>(null)
   const voiceCall = useVoice()?.call ?? null
-  const { keys, handleKeyDown } = usePaneKeys(project, conversation, draftKey)
+  const { keys, paneRef, handleKeyDown } = usePaneKeys(project, conversation, draftKey)
 
   return (
     <PaneKeysContext value={keys}>
       {/* Нажатие в ленте отдаёт фокус панели - и клавиши панели работают и оттуда. */}
-      <div className={styles.conversationPane} tabIndex={-1} onKeyDown={handleKeyDown}>
+      <div
+        ref={paneRef}
+        className={styles.conversationPane}
+        tabIndex={-1}
+        onKeyDown={handleKeyDown}>
         {isEmpty ? (
           <Welcome />
         ) : conversation ? (

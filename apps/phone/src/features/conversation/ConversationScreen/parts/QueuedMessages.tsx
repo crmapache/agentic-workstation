@@ -6,24 +6,29 @@ import { IconButton } from '@agentic-workstation/ui/IconButton'
 
 import type { useConversationCommands } from '../ConversationScreen.hooks'
 import styles from '../ConversationScreen.module.scss'
+import { isCliCommand } from '../../../../lib/slash.utils'
 
 /**
  * Очередь сообщений в IDE над полем: каждое можно переставить (если их больше одного), отдать
- * модели сейчас (во время хода она прочтёт его на следующем шаге) или убрать. Текст обрезается,
- * кнопки остаются под палец. Если очередь стоит при свободном разговоре - короткая строка, чего
- * она ждёт.
+ * модели сейчас (во время хода она прочтёт его на следующем шаге; агент без слов посреди хода и
+ * команда «/» - после остановки хода) или убрать. Текст обрезается, кнопки остаются под палец.
+ * Если очередь стоит при свободном разговоре - короткая строка, чего она ждёт.
  */
 export const QueuedMessages = ({
   conversation,
+  steering,
   commands,
 }: {
   conversation: ConversationWire
+  /** Провайдер читает сообщение посреди хода (ProviderCaps.steering); у старой IDE - да. */
+  steering: boolean
   commands: ReturnType<typeof useConversationCommands>
 }) => {
   const { t } = useTranslation()
   const { queue, queueHold } = conversation
   const movable = queue.length > 1
   const busy = commands.isQueueBusy
+  const running = conversation.status !== 'idle'
 
   if (queue.length === 0) return null
 
@@ -62,7 +67,11 @@ export const QueuedMessages = ({
             <IconButton
               icon={SendHorizontal}
               size="touch"
-              label={t('conversation.sendNow')}
+              label={
+                running && (!steering || isCliCommand(queued.text))
+                  ? t('conversation.stopAndSend')
+                  : t('conversation.sendNow')
+              }
               disabled={busy}
               onClick={() => commands.handleSendQueued(queued.id)}
             />

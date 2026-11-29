@@ -1,6 +1,6 @@
 import { it, expect, describe } from 'vitest'
 
-import { queueHintKey, queuePictures } from './QueueList.utils'
+import { queueHintKey, queuePictures, sendStopsTurn } from './QueueList.utils'
 
 describe('картинки очереди', () => {
   it('вставленная без файла - по месту среди вставленных; с файлом и выбранная - файлом', () => {
@@ -40,5 +40,18 @@ describe('подпись очереди', () => {
     expect(queueHintKey(false, 'paused')).toBe('agentPanel.queue.afterYou')
     expect(queueHintKey(false, 'blocked')).toBe('agentPanel.queue.held')
     expect(queueHintKey(false, undefined)).toBe('agentPanel.queue.held')
+  })
+})
+
+describe('«отправить сейчас» и идущий ход', () => {
+  it('агент без слов посреди хода (Kimi) - ход останавливается; без хода - просто уходит', () => {
+    expect(sendStopsTurn(true, false, 'save the password')).toBe(true)
+    expect(sendStopsTurn(false, false, 'save the password')).toBe(false)
+  })
+
+  it('Claude читает посреди хода, а команду «/» - только после остановки', () => {
+    expect(sendStopsTurn(true, true, 'also check the tests')).toBe(false)
+    expect(sendStopsTurn(true, true, '  /compact')).toBe(true)
+    expect(sendStopsTurn(true, true, '/ not a command')).toBe(false)
   })
 })

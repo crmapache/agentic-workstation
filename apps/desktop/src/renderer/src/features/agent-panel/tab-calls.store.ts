@@ -6,7 +6,10 @@ type TabCallsStore = {
   /** Позвавшие вкладки и чем позвали - светятся, пока не ответили (tab-calls.hooks.ts). */
   calls: Record<string, TabCall>
   addCall: (conversationId: string, call: TabCall) => void
-  /** Ответили (открыли вкладку, что-то сделали в ней) или её закрыли - свет гаснет. */
+  /**
+   * Ответили (открыли вкладку, что-то сделали в ней), разговор пошёл дальше сам (новый ход,
+   * снятый вопрос - tab-calls.utils.ts) или вкладку закрыли - свет гаснет.
+   */
   answerCalls: (conversationIds: readonly string[]) => void
 }
 

@@ -1,3 +1,4 @@
+import { app } from 'electron'
 import type { BrowserWindow } from 'electron'
 
 import type { AgentPanelState } from '@shared/conversation'
@@ -7,6 +8,7 @@ import type { ProviderId } from '@shared/providers'
 import { SECOND_MS } from '@shared/time-units'
 import { isWalkthroughReady } from '@shared/walkthrough'
 
+import { PROFILE_DIR_ENV } from './app-profile'
 import type { CalendarRuntime } from './calendar/calendar-setup'
 import { startCalendar } from './calendar/calendar-setup'
 import type { ClaudeService } from './claude/claude-service'
@@ -38,8 +40,11 @@ import type { TaskService } from './tasks/task-service'
 import { startTasks } from './tasks/tasks-setup'
 import type { TrackerRuntime } from './tracker/tracker-setup'
 import { startTracker } from './tracker/tracker-setup'
+import { desktopEndpoint, microphoneAllowed } from './voice/desktop-endpoint'
 import type { VoiceRuntime } from './voice/voice-setup'
 import { startVoice } from './voice/voice-setup'
+import { dialWalkthrough } from './walkthrough/walkthrough-dial'
+import { skillPlaces, installWalkthroughSkill } from './walkthrough/walkthrough-skill'
 import type { WorkspaceService } from './workspace/workspace-service'
 import { workstationPorts } from './workstation/workstation-ports'
 import type { PanelRegistry } from './agents/panel/panel-registry'
@@ -141,6 +146,7 @@ export const startIdeFeatures = async (setup: {
     walkthrough: {
       isReady: (path) => isWalkthroughReady(setup.connectors.getState().connectors, path),
       started: (conversationId) => walkthrough.started(conversationId),
+      viewed: (call) => walkthrough.viewed(call),
       intercept: (conversationId, utterance) =>
         walkthrough.intercept(conversationId, utterance.text),
       drawn: (conversationId) => walkthrough.drawn(conversationId),
@@ -148,10 +154,10 @@ export const startIdeFeatures = async (setup: {
     },
   })
 
-  // Показ Walkthrough (ADR 0134, 0135): подсветка, вопросы и действия Computer Use - в такт голосу
-  // его звонка.
+  // Показ Walkthrough внутри звонка (ADR 0134, 0135, 0140): подсветка, вопросы и действия Computer
+  // Use - в такт голосу звонка, кнопки пульта - ему же.
   walkthrough.call = (conversationId) => {
-    const call = voice.service.walkthroughIn(conversationId)
+    const call = voice.service.callIn(conversationId)
 
     return (
       call && {
@@ -161,10 +167,38 @@ export const startIdeFeatures = async (setup: {
         cue: (cue) => call.show.cue(cue),
         listen: (on) => call.show.listen(on),
         hearing: () => call.show.hearing(),
-        end: (reason = 'hangup') => call.end(reason),
+        showing: (on) => call.show.showing(on),
+        mute: (on) => call.mute(on),
+        hangUp: () => call.end('hangup'),
       }
     )
   }
+  // Скилл walkthrough (ADR 0142) - в папки скиллов человека, только из собранной IDE: dev, копия
+  // окна и проверки со своим профилем их не трогают - иначе dev и установленная переписывали бы
+  // текст друг друга.
+  if (app.isPackaged && !process.env[PROFILE_DIR_ENV]) {
+    void skillPlaces()
+      .then(installWalkthroughSkill)
+      .catch((error: unknown) => console.warn('[walkthrough] the skill was not written:', error))
+  }
+  // Звонок с экраном по скиллу walkthrough (ADR 0142): то же, что микрофон в поле ввода этого чата.
+  setup.connectors.computer.dial.start = (conversationId) =>
+    dialWalkthrough(conversationId, {
+      ownerOf: (id) => {
+        for (const port of panelsPort(claude, setup.panels).list()) {
+          const conversation = port.getState().conversations.find((one) => one.id === id)
+
+          if (conversation)
+            return { provider: port.provider, projectPath: conversation.projectPath }
+        }
+
+        return null
+      },
+      isReady: (path) => isWalkthroughReady(setup.connectors.getState().connectors, path),
+      voice: () => voice.service.view(),
+      microphone: microphoneAllowed,
+      start: (request) => voice.service.start(desktopEndpoint, request),
+    })
   const commitPush = new CommitPushDesk({
     ask: askProviderOf(claude, runners),
     chain: () => idePrefs.value.commitAi,
@@ -218,7 +252,7 @@ export const startIdeFeatures = async (setup: {
     workspace,
     getWindow: setup.getWindow,
     isReturnOn: () => idePrefs.value.returnAfterComputer,
-    isShowing: (key) => walkthrough.isShowing(key),
+    inCall: (key) => walkthrough.inCall(key),
   })
   // Календарь - после Stop капсулы: его чтение по экрану гаснет тем же Stop.
   const calendar = await startCalendar({ ...setup, inbox: automation.inbox })

@@ -16,7 +16,9 @@ import type { GatewayLaunch } from '../../../connectors/gateway/launches'
  * - «plan» - `ExitPlanMode` вопросом с вариантами `plan_*` и текстом плана;
  * - «edit» - правка вопросом, следом выход из плана, ответ «Stayed.»;
  * - «question» - `elicitation/create` с формой, ответ называет выбранное;
+ * - «wait» - «Working.» и ход ждёт `session/cancel`;
  * - иначе - размышление и «Done.» кусками.
+ * Второй `session/prompt` посреди хода - отказ `turn.agent_busy`, как у Kimi 2.7 (`assertNoActiveTurn`).
  * Список - страницами по два, повтор - сообщение человека и «Done.», форк - id с «-fork».
  */
 const FAKE_AGENT = String.raw`#!/usr/bin/env node
@@ -50,6 +52,7 @@ const permission = (toolCallId, title, options, text, then) => ask('session/requ
 const chosen = (reply) => (reply.result && reply.result.outcome && reply.result.outcome.optionId) || 'cancelled'
 const turn = (text) => {
   if (text.includes('json')) { say('{"message":"Hi",'); say('"ok":true}'); return end() }
+  if (text.includes('wait')) return say('Working.')
   if (text.includes('command')) {
     say('Let me look.')
     call('1:call_bash', 'Bash', 'execute', { command: 'ls -1', description: 'List files' })
@@ -123,6 +126,7 @@ readline.createInterface({ input: process.stdin }).on('line', (line) => {
       state[message.params.configId] = message.params.value
       return reply({ configOptions: config() })
     case 'session/prompt':
+      if (prompt !== null) return out({ id: message.id, error: { code: -32600, message: 'another turn is already in progress', data: { code: 'turn.agent_busy' } } })
       prompt = message.id
       return turn(message.params.prompt.map((block) => block.text || '').join('\n'))
     case 'session/cancel':

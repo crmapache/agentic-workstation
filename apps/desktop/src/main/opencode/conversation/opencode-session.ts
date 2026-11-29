@@ -1,12 +1,13 @@
 import { randomUUID } from 'node:crypto'
 
 import type { RequestResponse } from '@shared/conversation'
+import { isSlashCommand } from '@shared/slash-catalog'
 
 import type { OpenCodeEvent, OpenCodeServer } from '../server/opencode-server'
 import { dataOf, OpenCodeReplyError } from '../server/opencode-server'
 import type { HeldRequest, AgentSession } from '../../agents/conversation/agent-parts'
 import type { ConversationRuntime } from '../../agents/conversation/conversation-runtime'
-import { draftTitle, isSlashCommand } from '../../agents/conversation/conversation.utils'
+import { draftTitle } from '../../agents/conversation/conversation.utils'
 import { editorNote } from '../../agents/conversation/editor-note'
 import type { Outgoing } from '../../agents/conversation/outbox'
 import { voiceNote } from '../../agents/conversation/voice-note'

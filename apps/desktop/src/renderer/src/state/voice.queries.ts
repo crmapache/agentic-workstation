@@ -1,8 +1,8 @@
 import type {
   VoiceView,
+  VoiceStart,
   VoiceKeyCheck,
   VoiceSettings,
-  WalkthroughStart,
   VoiceStartOutcome,
   VoiceSetKeyOutcome,
 } from '@shared/voice'
@@ -60,33 +60,19 @@ export const useSetVoiceKey = (): ((key: string | null) => Promise<VoiceSetKeyOu
 export const checkVoiceKey = (key: string | null): Promise<VoiceKeyCheck> =>
   invoke('voice:checkKey', { key })
 
-/** Начать звонок из панели; ответ - звонок или причина отказа, состояние - в кэш. */
+/**
+ * Начать звонок из поля ввода чата (ADR 0140): в этом разговоре, а пустая вкладка - в новом
+ * разговоре проекта; ответ - звонок или причина отказа, состояние - в кэш.
+ */
 export const useStartVoiceCall = () => {
   const queryClient = useQueryClient()
   const start = useMutation({
-    mutationFn: () => invoke('voice:start'),
+    mutationFn: (request: VoiceStart) => invoke('voice:start', request),
     onSuccess: ({ view }) => queryClient.setQueryData(QUERY_KEYS.voice, view),
   })
 
   return {
-    start: async (): Promise<VoiceStartOutcome> => (await start.mutateAsync()).outcome,
-    isStarting: start.isPending,
-  }
-}
-
-/**
- * Начать показ Walkthrough из панели (ADR 0134): звонок в выбранном разговоре проекта; ответ -
- * звонок или причина отказа, состояние - в кэш.
- */
-export const useStartWalkthrough = () => {
-  const queryClient = useQueryClient()
-  const start = useMutation({
-    mutationFn: (request: WalkthroughStart) => invoke('voice:startWalkthrough', request),
-    onSuccess: ({ view }) => queryClient.setQueryData(QUERY_KEYS.voice, view),
-  })
-
-  return {
-    start: async (request: WalkthroughStart): Promise<VoiceStartOutcome> =>
+    start: async (request: VoiceStart): Promise<VoiceStartOutcome> =>
       (await start.mutateAsync(request)).outcome,
     isStarting: start.isPending,
   }

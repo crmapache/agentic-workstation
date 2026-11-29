@@ -27,6 +27,12 @@ export type PanelCapabilities = {
    * вместе с разговором (его снимки), поэтому «только код» у него не предлагается.
    */
   rewindScopes: readonly RewindScope[]
+  /**
+   * Сообщение посреди хода модель читает на следующем шаге (Claude, Codex, OpenCode). Нет -
+   * агент слов посреди хода не берёт (ACP, его сессия - `steers: false`): сообщение ждёт конца хода
+   * в очереди, а «отправить сейчас» останавливает ход.
+   */
+  steering: boolean
   /** Вопрос сбоку (/btw), быстрый режим, остановка фоновой задачи. */
   sideQuestion: boolean
   fastMode: boolean
@@ -77,6 +83,7 @@ export const CLAUDE_CAPABILITIES: PanelCapabilities = {
   rewind: true,
   rewindFiles: true,
   rewindScopes: ['conversation', 'code', 'both'],
+  steering: true,
   sideQuestion: true,
   fastMode: true,
   stopTask: true,
@@ -109,6 +116,7 @@ export const CODEX_CAPABILITIES: PanelCapabilities = {
   rewind: true,
   rewindFiles: true,
   rewindScopes: ['conversation', 'code', 'both'],
+  steering: true,
   sideQuestion: false,
   fastMode: true,
   stopTask: false,
@@ -142,6 +150,7 @@ export const OPENCODE_CAPABILITIES: PanelCapabilities = {
   rewind: true,
   rewindFiles: true,
   rewindScopes: ['conversation', 'both'],
+  steering: true,
   sideQuestion: false,
   fastMode: false,
   stopTask: false,
@@ -172,6 +181,7 @@ const ACP_BASE: Omit<PanelCapabilities, 'provider' | 'modes' | 'efforts'> = {
   rewind: true,
   rewindFiles: true,
   rewindScopes: ['code'],
+  steering: false,
   sideQuestion: false,
   fastMode: false,
   stopTask: false,

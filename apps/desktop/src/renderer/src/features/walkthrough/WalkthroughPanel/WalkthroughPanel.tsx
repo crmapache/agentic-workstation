@@ -1,19 +1,21 @@
 import { useTranslation } from 'react-i18next'
 
-import { PEN_TOOLS, ERASE_ICON } from './WalkthroughPanel.constants'
+import { IconPlaque } from '@agentic-workstation/ui/IconPlaque'
+
+import { HANG_UP_ICON } from './WalkthroughPanel.constants'
 import { usePanel } from './WalkthroughPanel.hooks'
 import styles from './WalkthroughPanel.module.scss'
-import { PenButton } from './parts/PenButton'
-import { ToolButton } from './parts/ToolButton'
+import { CallControls } from './parts/CallControls'
+import { ShowTools } from './parts/ShowTools'
 
 /**
- * Панель инструментов человека в показе Walkthrough (ADR 0135, 0138) у правого края экрана:
- * маркер и «стереть» свои пометки. Человек обводит, подчёркивает или закрашивает маркером и
- * говорит, о чём это: модель видит пометки. Пока маркер в руке, ИИ мышь не трогает.
+ * Пульт звонка у правого края экрана (ADR 0135, 0138, 0140): что делает звонок, микрофон и трубка,
+ * а пока идёт показ - ниже маркер и «стереть». Стоит, пока идёт показ или человек вне IDE;
+ * кончился звонок - пульт ещё миг пишет об этом, чтобы конец не прошёл незаметно.
  */
 export const WalkthroughPanel = () => {
   const { t } = useTranslation()
-  const { view, pick, erase } = usePanel()
+  const { view, pick, erase, mute, hangUp } = usePanel()
 
   return (
     <div
@@ -21,23 +23,17 @@ export const WalkthroughPanel = () => {
       role="toolbar"
       aria-orientation="vertical"
       aria-label={t('walkthrough.panel.label')}>
-      {PEN_TOOLS.map(({ pen, icon, labelKey }) => (
-        <PenButton
-          key={pen}
-          pen={pen}
-          icon={icon}
-          label={t(labelKey)}
-          active={view.pen === pen}
-          onPick={pick}
-        />
-      ))}
-      <span className={styles.divider} aria-hidden />
-      <ToolButton
-        icon={ERASE_ICON}
-        label={t('walkthrough.panel.erase')}
-        disabled={!view.hasStrokes}
-        onPress={erase}
-      />
+      {view.call ? (
+        <>
+          <CallControls call={view.call} onMute={mute} onHangUp={hangUp} />
+          {view.tools && <ShowTools tools={view.tools} onPick={pick} onErase={erase} />}
+        </>
+      ) : (
+        <div className={styles.tool} role="status">
+          <IconPlaque icon={HANG_UP_ICON} />
+          <span className={styles.caption}>{t('walkthrough.panel.ended')}</span>
+        </div>
+      )}
     </div>
   )
 }

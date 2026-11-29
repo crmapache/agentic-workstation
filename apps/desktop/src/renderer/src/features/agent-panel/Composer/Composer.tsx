@@ -6,7 +6,6 @@ import { FIT_SPACER, useToolsFit } from '../composer-fit.hooks'
 import { fitSteps } from '../composer-fit.utils'
 import { carriesFiles } from '../field-clipboard.utils'
 import { usePanelCapabilities } from '../panel.queries'
-import { useSearchStore } from '../search.store'
 import { EditorChip } from '../EditorChip/EditorChip'
 import { useEditorFit } from '../EditorChip/EditorChip.hooks'
 import { FieldChips } from '../FieldChips/FieldChips'
@@ -23,20 +22,19 @@ import { WritingTools } from './parts/WritingTools'
 
 /**
  * Поле ввода разговора, раскладка ACC: над рамкой - подсказка; в рамке - текст с чипами,
- * ряд кнопок: скрепка и «/», лупа, кольцо контекста, чип открытого файла, справа Stop,
+ * ряд кнопок: скрепка и «/», микрофон, кольцо контекста, чип открытого файла, справа Stop,
  * Queue и Send. Узкая панель ряд не переносит, а ужимает. Контекст - кольцом в ряду, а не
  * полосой над текстом: ленте остаётся строка.
  */
 export const Composer = (props: ComposerProps) => {
-  const { conversation, draftKey } = props
+  const { project, conversation, draftKey } = props
   const { t } = useTranslation()
   const boxRef = useRef<HTMLDivElement>(null)
   const rowRef = useRef<HTMLDivElement>(null)
   const listId = useId()
   const [isDropping, setIsDropping] = useState(false)
-  const openSearch = useSearchStore((store) => store.openSearch)
-  const canSearch = usePanelCapabilities().search
   const composer = useComposer(props)
+  const { steering } = usePanelCapabilities()
   const { field, suggest, handlers } = composer
   const { fieldRef, registry, handleInput, handleCompositionEnd, handleMouseDown } = field
   const editorFit = useEditorFit(draftKey, composer.editor)
@@ -96,7 +94,7 @@ export const Composer = (props: ComposerProps) => {
           className={styles.field}
           data-shell={composer.isShell || undefined}
           data-placeholder={
-            composer.draft.tokens.length > 0 ? undefined : t(placeholderKey(conversation))
+            composer.draft.tokens.length > 0 ? undefined : t(placeholderKey(conversation, steering))
           }
           contentEditable
           suppressContentEditableWarning
@@ -115,10 +113,11 @@ export const Composer = (props: ComposerProps) => {
         <div className={styles.toolbar}>
           <div ref={rowRef} className={styles.toolRow}>
             <WritingTools
+              projectPath={project.rootPath}
+              conversationId={conversation?.id ?? null}
               canSlash={composer.canSlash}
               onAttach={handlers.handleAttach}
               onSlash={handlers.handleSlash}
-              onSearch={canSearch ? () => openSearch(conversation?.id ?? null) : null}
               dropped={dropped}
             />
             {conversation && <ContextMeter conversation={conversation} />}

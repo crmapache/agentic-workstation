@@ -1,9 +1,11 @@
 import type { ConnectorAvailability } from './connector-availability'
 import { isAvailableIn } from './connector-availability'
 import type { ConnectorKind } from './connectors'
+import type { VoiceCallState } from './voice'
 
 /**
- * Walkthrough (ADR 0134, 0135): голосовой показ на экране. Модель говорит звонком (ADR 0104),
+ * Walkthrough (ADR 0134, 0135, 0140): показ на экране внутри голосового звонка - по просьбе
+ * человека, когда в проекте готов этот коннектор. Модель говорит звонком (ADR 0104),
  * смотрит и действует Computer Use (ADR 0057), а куда смотреть - подсвечивает, затемняя всё
  * остальное в прозрачном окне поверх экрана; человек отвечает голосом и своими пометками. Общие
  * типы окна IDE, окна меток, панели инструментов и главного процесса.
@@ -41,7 +43,8 @@ export const walkthroughMissing = (
 
 /**
  * Готов ли показ в проекте: сам Walkthrough добавлен, включён и виден в нём, и всё, без чего
- * его нет, - тоже. Так решают и шлюз (отдать ли сервер процессу), и кнопка в шапке панели.
+ * его нет, - тоже. Так решают и шлюз (отдать ли сервер процессу), и звонок (может ли он
+ * показывать на экране), и подсказка микрофона в поле ввода.
  */
 export const isWalkthroughReady = (
   connectors: readonly ConnectorLike[],
@@ -95,8 +98,21 @@ export type WalkthroughMarksView = {
   pen: WalkthroughPen | null
 }
 
-/** Панель инструментов человека: что у него в руке и есть ли что стереть. */
-export type WalkthroughPanelView = { pen: WalkthroughPen | null; hasStrokes: boolean }
+/** Инструменты человека в показе: что у него в руке и есть ли что стереть. */
+export type WalkthroughTools = { pen: WalkthroughPen | null; hasStrokes: boolean }
+
+/** Звонок на пульте: что он делает сейчас, каким инструментом и выключен ли микрофон. */
+export type WalkthroughPanelCall = { state: VoiceCallState; tool: string | null; muted: boolean }
+
+/**
+ * Пульт звонка сбоку экрана (ADR 0140): что делает звонок, микрофон и трубка; call null - звонок
+ * только что кончился, пульт пишет об этом и уходит. Пока идёт показ (tools), ниже - маркер и
+ * «стереть».
+ */
+export type WalkthroughPanelView = {
+  call: WalkthroughPanelCall | null
+  tools: WalkthroughTools | null
+}
 
 /** Сколько точек одной пометки окно меток шлёт главному процессу, не больше. */
 export const STROKE_POINTS_MAX = 2000

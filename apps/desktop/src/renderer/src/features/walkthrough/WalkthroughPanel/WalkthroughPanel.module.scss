@@ -37,6 +37,15 @@
   color: var(--color-fg-disabled);
 }
 
+// Инструменты показа - тем же столбиком под звонком.
+.group {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1);
+  width: 100%;
+}
+
 .divider {
   width: 100%;
   height: var(--border-width);

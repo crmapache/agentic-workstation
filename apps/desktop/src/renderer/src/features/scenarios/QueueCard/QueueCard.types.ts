@@ -52,14 +52,20 @@ export type QueueItemRunsOnProps = { provider: ProviderId; runsOn: readonly Runs
 export type QueueItemMenuProps = {
   queue: ScenarioQueue
   item: QueueItem
-  /** Прогон идущего элемента; null - элемент ждёт или сводка прогона ещё не пришла. */
-  runId: string | null
   /** Первый и последний среди ждущих: выше и ниже двигать некуда. */
   isFirst: boolean
   isLast: boolean
 }
 
-export type QueueRunningProps = { queue: ScenarioQueue; live: RunSummary }
+export type QueueRunningProps = {
+  queue: ScenarioQueue
+  /** Идущий элемент: в его строке и рисуется прогон. */
+  item: QueueItem
+  /** Сводка прогона; нет - прогон только поднимается, и показывать пока нечего, кроме кнопок. */
+  live: RunSummary | undefined
+}
+
+export type RunControlsProps = QueueRunningProps
 
 export type RunReadingsProps = { live: RunSummary }
 
@@ -71,7 +77,7 @@ export type QueueTurnProps = { queue: ScenarioQueue; wait: FolderWait }
 
 export type AlongsideDialogProps = { queue: ScenarioQueue; wait: FolderWait; onClose: () => void }
 
-export type QueueControlsProps = { queue: ScenarioQueue; live: RunSummary | undefined }
+export type QueueAddProps = { queueId: string }
 
 export type StopRunDialogProps = {
   queue: ScenarioQueue

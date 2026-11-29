@@ -62,11 +62,11 @@ const readAloud = (request: ReadRequest, whole: boolean) => {
 
 const voice = {
   capability: { available: true },
-  start: (endpoint: VoiceEndpoint) => {
+  startHome: (endpoint: VoiceEndpoint) => {
     call = new VoiceCall({
       id: 'call1',
       conversationId: CONVERSATION_ID,
-      view: { provider: 'claude', origin: 'phone', mode: 'call', startedAt: Date.now() },
+      view: { provider: 'claude', origin: 'phone', screen: null, startedAt: Date.now() },
       settings: { ...DEFAULT_VOICE_SETTINGS, enabled: true },
       key: 'k',
       dial: deepgram.dial,

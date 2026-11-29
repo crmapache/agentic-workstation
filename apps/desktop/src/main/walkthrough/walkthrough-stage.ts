@@ -3,8 +3,8 @@ import type {
   MarkPoint,
   WalkthroughLit,
   WalkthroughPen,
+  WalkthroughTools,
   WalkthroughStroke,
-  WalkthroughPanelView,
 } from '@shared/walkthrough'
 
 import type { Rect, Display } from '../computer/computer-geometry'
@@ -16,7 +16,10 @@ import { isDrawn, boxAnchors, strokeAnchors } from './walkthrough-marks'
 /** Что рисует окно меток: в точках окна (origin - его левый верхний угол на экране). */
 export type StageDrawing = { lit: WalkthroughLit[]; strokes: WalkthroughStroke[] }
 
-/** Окна показа: метки во весь дисплей и панель инструментов человека сбоку. */
+/**
+ * Окна показа: метки во весь дисплей и инструменты человека на пульте звонка сбоку (ADR 0140,
+ * WalkthroughRemote): show - показ идёт на этом дисплее, hide - показа нет.
+ */
 export type StageWindows = {
   marks: {
     show: (
@@ -26,7 +29,7 @@ export type StageWindows = {
     ) => void
     hide: () => void
   }
-  panel: { show: (display: Display, view: WalkthroughPanelView) => void; hide: () => void }
+  panel: { show: (display: Display, tools: WalkthroughTools) => void; hide: () => void }
 }
 
 export type StagePorts = {
@@ -170,7 +173,7 @@ export class WalkthroughStage {
   }
 
   /** Человек взял инструмент на панели; тот же ещё раз или null - отложил. */
-  pick(pen: WalkthroughPen | null): WalkthroughPanelView {
+  pick(pen: WalkthroughPen | null): WalkthroughTools {
     if (this.owner) this.pen = pen === this.pen ? null : pen
 
     this.penAt = this.ports.now()
@@ -193,7 +196,7 @@ export class WalkthroughStage {
   }
 
   /** Кнопка «стереть» на панели: пометки человека уходят, подсветка модели остаётся. */
-  erase(): WalkthroughPanelView {
+  erase(): WalkthroughTools {
     this.strokes = []
     this.render()
 
@@ -233,7 +236,7 @@ export class WalkthroughStage {
     return { display: this.display, strokes }
   }
 
-  panelView(): WalkthroughPanelView {
+  panelView(): WalkthroughTools {
     return { pen: this.pen, hasStrokes: this.strokes.length > 0 }
   }
 

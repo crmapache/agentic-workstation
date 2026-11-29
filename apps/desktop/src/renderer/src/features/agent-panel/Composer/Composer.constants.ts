@@ -43,5 +43,5 @@ export const PAPERCLIP_GLYPH: LucideIcon = createLucideIcon({
 /** Пустая история отправленного - один и тот же объект: селектор не будит перерисовку. */
 export const NO_SENT: readonly never[] = []
 
-/** Квадратные кнопки ряда, которые поле может отдать на узкой панели. */
-export const ROW_SQUARES: ReadonlySet<FitStep> = new Set(['slash', 'search'])
+/** Квадратные кнопки ряда, которые поле может отдать на узкой панели: микрофон не уходит. */
+export const ROW_SQUARES: ReadonlySet<FitStep> = new Set(['slash'])

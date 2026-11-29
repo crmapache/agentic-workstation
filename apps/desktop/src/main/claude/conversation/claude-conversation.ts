@@ -3,7 +3,7 @@ import type { FeedPatch } from '@shared/conversation-feed'
 
 import { TurnRevert } from '../changes/turn-revert'
 import type { ClaudeCli } from '../cli/cli-locator'
-import type { CliTap } from '../cli/cli-messages'
+import type { CliTap, CliMessage } from '../cli/cli-messages'
 import type { CliProcess } from '../cli/cli-process'
 import type { AgentFeed, AgentHost } from '../../agents/conversation/agent-parts'
 import type { ConversationRuntime } from '../../agents/conversation/conversation-runtime'
@@ -22,8 +22,11 @@ export type ClaudeHost = AgentHost &
     onFeedPatch: (patch: FeedPatch) => void
     onModels: (models: ModelInfo[]) => void
     knownCommands: (projectPath: string) => SlashCommand[]
-    /** Ход кончился или CLI сказал о лимите: процесс знает свежий расход аккаунта. */
-    onUsageHint: (runtime: ConversationRuntime) => void
+    /**
+     * Ход кончился (event нет) или CLI сказал о лимите (event - строка `rate_limit_event`):
+     * процесс знает свежий расход аккаунта, а строка - упёрлось ли окно.
+     */
+    onUsageHint: (runtime: ConversationRuntime, event?: CliMessage) => void
     /**
      * Конфиг коннекторов IDE для нового процесса в проекте (ADR 0029); коннекторов нет -
      * null. Не записался - отказ: процесс поднимется без них.

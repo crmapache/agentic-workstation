@@ -2,18 +2,14 @@ import { it, expect, describe } from 'vitest'
 
 import { nextFit, fitSteps, firstLetter } from './composer-fit.utils'
 
-const all = new Set(['slash', 'search'] as const)
+const all = new Set(['slash'] as const)
 
 describe('шаги ряда кнопок', () => {
-  it('имя чипа редактора - первым, потом «/» и лупа', () => {
-    expect(fitSteps('named', all)).toEqual(['editorName', 'slash', 'search'])
-    expect(fitSteps('named', new Set(['search', 'slash']))).toEqual([
-      'editorName',
-      'slash',
-      'search',
-    ])
-    expect(fitSteps('muted', all)).toEqual(['editorChip', 'slash', 'search'])
-    expect(fitSteps(null, new Set(['search']))).toEqual(['search'])
+  it('имя чипа редактора - первым, потом «/»; микрофон не уходит', () => {
+    expect(fitSteps('named', all)).toEqual(['editorName', 'slash'])
+    expect(fitSteps('muted', all)).toEqual(['editorChip', 'slash'])
+    expect(fitSteps(null, all)).toEqual(['slash'])
+    expect(fitSteps(null, new Set())).toEqual([])
   })
 })
 

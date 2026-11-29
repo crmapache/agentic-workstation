@@ -6,11 +6,22 @@ import { stepOf, deskCall, pointArg } from '../computer/computer-args'
 import type { ComputerAgent } from '../../../computer/computer-agent'
 import { ComputerError } from '../../../computer/computer-error'
 import type { MarkOutcome, WalkthroughDesk } from '../../../walkthrough/walkthrough-desk'
+import type { WalkthroughDial } from '../../../walkthrough/walkthrough-dial'
 import { SHOW_TOOL } from './walkthrough-show'
 import { userMarksOutput } from './walkthrough-user-marks'
 
-/** Показ и Computer Use, на котором он стоит: подсветка ложится по его снимкам. */
-export type WalkthroughApi = { desk: WalkthroughDesk; computer: ComputerAgent }
+/**
+ * Показ и Computer Use, на котором он стоит: подсветка ложится по его снимкам. dial - звонок с
+ * экраном по скиллу walkthrough (ADR 0142).
+ */
+export type WalkthroughApi = {
+  desk: WalkthroughDesk
+  computer: ComputerAgent
+  dial: WalkthroughDial
+}
+
+/** Голос ещё не поднялся: IDE стартует или закрывается. */
+const NO_VOICE_YET = 'Agentic Workstation is starting or closing: try again in a moment.'
 
 /** Ожидание шага человека по умолчанию и потолок: успеть сделать шаг, но не висеть вечно. */
 const WAIT_DEFAULT_S = 120
@@ -70,10 +81,12 @@ const answer = async (outcome: MarkOutcome, api: WalkthroughApi, call: NativeCal
 }
 
 /**
- * Инструменты показа Walkthrough (ADR 0134, 0135, 0138). Без вопроса человеку - все, кроме куска
- * показа (show): они подсвечивают его экран, спрашивают его голосом, ждут его шага или кладут
- * трубку звонка, который он сам начал, и ничего в его данных не меняют. show нажимает и печатает,
- * как инструменты Computer Use, - и спрашивается так же.
+ * Инструменты показа Walkthrough (ADR 0134, 0135, 0138, 0140, 0142). Без вопроса человеку - все,
+ * кроме куска показа (show) и начала звонка (start): они подсвечивают его экран, спрашивают его
+ * голосом, ждут его шага или кончают показ в звонке, который он сам начал, и ничего в его данных
+ * не меняют. show нажимает и печатает, как инструменты Computer Use, - и спрашивается так же;
+ * start открывает микрофон человека - без вопроса только из скилла walkthrough, который человек
+ * вызвал сам (allowed-tools скилла).
  */
 export const WALKTHROUGH_TOOLS: NativeTool<WalkthroughApi>[] = [
   {
@@ -112,7 +125,7 @@ export const WALKTHROUGH_TOOLS: NativeTool<WalkthroughApi>[] = [
   {
     name: 'ask',
     description:
-      'Ask the user a question out loud and wait for the answer: it is the only way to ask in a walkthrough, never end your turn on a question. Silence means yes and you go on; for a critical step (submit, send, buy, pay, delete) set critical: the question is asked twice, and silence ends the walkthrough.',
+      'Ask the user a question out loud and wait for the answer: it is the only way to ask in a walkthrough, never end your turn on a question. Silence means yes and you go on; for a critical step (submit, send, buy, pay, delete) set critical: the question is asked twice, and silence ends the showing (the call goes on).',
     access: 'read',
     inputSchema: {
       type: 'object',
@@ -168,10 +181,19 @@ export const WALKTHROUGH_TOOLS: NativeTool<WalkthroughApi>[] = [
   {
     name: 'finish',
     description:
-      'End the walkthrough: the voice call hangs up once your last words have been spoken, and the IDE comes back to this chat. Then write a short recap in the chat.',
+      'End the showing once your last words have been spoken: the highlights and the marker panel go away and the IDE comes back to this chat, but the voice call goes on. Then keep talking with the user.',
     access: 'read',
     inputSchema: { type: 'object', properties: {} },
     run: async (_args, api, call) => text(await api.desk.finish(conversationOf(call), call.signal)),
+  },
+  {
+    name: 'start',
+    description:
+      "Start a voice call with the screen in this chat, only when the user asked for a walkthrough (the /walkthrough skill). It opens the user's microphone; everything you write after it is spoken. A call already on in this chat is kept.",
+    access: 'write',
+    inputSchema: { type: 'object', properties: {} },
+    run: async (_args, api, call) =>
+      text(api.dial.start ? await api.dial.start(conversationOf(call)) : NO_VOICE_YET),
   },
 ]
 

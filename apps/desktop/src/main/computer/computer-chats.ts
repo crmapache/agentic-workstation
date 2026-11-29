@@ -29,10 +29,10 @@ export const wireComputerChats = (
     /** Возврат включён в Settings → Chat - спрашивается в момент возврата. */
     isReturnOn: () => boolean
     /**
-     * Идёт показ Walkthrough в этом разговоре (ADR 0134): IDE не выходит вперёд - модель спросила
-     * «понятно?», а показываемое приложение должно остаться перед человеком.
+     * Идёт звонок с экраном в этом разговоре (ADR 0134, 0140): IDE не выходит вперёд - человек
+     * говорит с ИИ голосом, а показываемое приложение должно остаться перед ним.
      */
-    isShowing: (key: string) => boolean
+    inCall: (key: string) => boolean
   },
 ): void => {
   const chatOf = (key: string) => {
@@ -63,7 +63,7 @@ export const wireComputerChats = (
 
   computer.stopped = (key) => chatOf(key)?.panel.actions.interrupt(key)
   computer.finished = (key) => {
-    if (!ide.isShowing(key)) backToChat(key)
+    if (!ide.inCall(key)) backToChat(key)
   }
   computer.walkthrough.backToChat = backToChat
 }

@@ -1,9 +1,10 @@
+import { isSlashCommand } from '@shared/slash-catalog'
+
 import type { JournalSpeaker } from '../run-stream/run-journal'
 import type { AcpAgent } from '../../acp/acp-agent'
 import type { AcpFollower, AcpOwnEvent, AcpBackgroundTask } from '../../acp/acp-follow'
 import type { AcpBackgroundReport } from '../../acp/feed/acp-feed-options'
 import type { AcpStopReason, AcpPromptResult, AcpSessionUpdate } from '../../acp/protocol/acp-types'
-import { isSlashCommand } from '../../agents/conversation/conversation.utils'
 import type { CliMessage } from '../../claude/cli/cli-messages'
 import type { AcpTurnTranslator } from './acp-run-turns'
 

@@ -93,6 +93,20 @@ export const firstUnanswered = (
 ): number =>
   questions.findIndex((_, index) => index > after && answerFor(draft, index).length === 0)
 
+/**
+ * Куда ведёт Enter после вопроса from, когда ответили не на всё: к следующему неотвеченному,
+ * а если дальше всё отвечено - к первому неотвеченному сверху (его пропустили).
+ */
+export const nextUnanswered = (
+  questions: readonly Question[],
+  draft: AskDraft,
+  from: number,
+): number => {
+  const after = firstUnanswered(questions, draft, from)
+
+  return after >= 0 ? after : Math.max(firstUnanswered(questions, draft), 0)
+}
+
 /** Ответы для CLI по тексту вопроса. */
 export const askAnswers = (questions: readonly Question[], draft: AskDraft): QuestionAnswers =>
   Object.fromEntries(

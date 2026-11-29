@@ -9,7 +9,7 @@ import { claudeOf } from './claude-conversation'
 import { takeControlRequest } from './control-requests'
 import { exitNotice } from './exit-notice'
 import { answerFor, isClaudeHeld, modeFromAlways } from './pending-requests'
-import { routeMessage } from './process-router'
+import { flushWake, routeMessage } from './process-router'
 import { answerInChat, writeUserMessage } from './user-message'
 
 /** Отказ на вопрос, снятый остановкой хода: модель видит, что остановил человек. */
@@ -91,7 +91,11 @@ export class ClaudeSession implements AgentSession {
 
   /** Управляющий запрос CLI: вопрос разрешения, снятый вопрос, незнакомое. */
   handleControlRequest(request: ControlRequest): void {
-    if (this.isCurrent) takeControlRequest(this.runtime, this.process, request)
+    if (!this.isCurrent) return
+
+    // Вопрос сразу за init хода, который CLI начал сам, - ход настоящий (wake-gate.ts).
+    flushWake(this.runtime)
+    takeControlRequest(this.runtime, this.process, request)
   }
 
   /**
@@ -100,6 +104,8 @@ export class ClaudeSession implements AgentSession {
    */
   handleExit(code: number | null, stderrTail: string): void {
     if (!this.isCurrent) return
+
+    flushWake(this.runtime)
 
     const claude = claudeOf(this.runtime)
     const notice = exitNotice(

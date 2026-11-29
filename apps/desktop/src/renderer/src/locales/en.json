@@ -85,7 +85,7 @@
       "description": "How an agent calls you when it finishes or needs you",
       "help": {
         "label": "About sounds",
-        "text": "An agent in any project calls you with a sound: when it finishes, asks for something, hits a limit or breaks. Its chat tab glows in the colour of the reason, and the project tab gets a dot of the same colour, until you open that chat.\n\nA muted sound doesn't call at all: no glow and no dot. While you look right at a chat, it stays quiet. Of sounds that come at once, only the more important one plays.\n\nMute all sounds (here or with the speaker in the status bar, next to the phone) silences the whole IDE at once - chats, notifications and system banners - but keeps the glow and the dots. Your settings per sound stay as they are and come back when you turn sounds on again."
+        "text": "An agent in any project calls you with a sound: when it finishes, asks for something, hits a limit or breaks. Its chat tab glows in the colour of the reason, and the project tab gets a dot of the same colour, until you open that chat or it moves on by itself (a new turn after a limit or an account switch, a question answered from the phone).\n\nA muted sound doesn't call at all: no glow and no dot. While you look right at a chat, it stays quiet. Of sounds that come at once, only the more important one plays.\n\nMute all sounds (here or with the speaker in the status bar, next to the phone) silences the whole IDE at once - chats, notifications and system banners - but keeps the glow and the dots. Your settings per sound stay as they are and come back when you turn sounds on again."
       },
       "events": {
         "turnDone": {
@@ -141,7 +141,7 @@
       "returnOn": "When AI finishes work on your computer, the IDE comes to the front with that chat",
       "returnOff": "The IDE stays behind when AI finishes work on your computer",
       "returnHelpLabel": "About coming back to the chat",
-      "returnHelp": "AI works in other apps through Computer Use, and the IDE goes behind them. When that work ends, the IDE opens the project and the tab of its chat and comes to the front. It stays behind if you used the mouse or keyboard after the last step of AI, or pressed Pause or Stop: you are working yourself then, and the IDE does not take your keyboard. Scenarios and scheduled tasks never bring the window up.\n\nA walkthrough brings you back to its chat whenever it ends, even though you moved the mouse during it."
+      "returnHelp": "AI works in other apps through Computer Use, and the IDE goes behind them. When that work ends, the IDE opens the project and the tab of its chat and comes to the front. It stays behind if you used the mouse or keyboard after the last step of AI, or pressed Pause or Stop: you are working yourself then, and the IDE does not take your keyboard. Scenarios and scheduled tasks never bring the window up.\n\nDuring a voice call the IDE stays behind, so the app you talk about stays in front. When a walkthrough ends, or the call ends while you are in another app, you come back to its chat, even though you moved the mouse."
     },
     "git": {
       "description": "The Commit and push button next to the line counts in the header",
@@ -188,18 +188,12 @@
       "bargeIn_medium": "By voice, medium sensitivity",
       "bargeIn_low": "By voice, low sensitivity",
       "bargeIn_button": "Only with the Stop button",
-      "permissionMode": "Permissions in voice chats",
-      "provider": "Who answers",
+      "permissionMode": "Permissions in calls from the phone",
+      "provider": "Who answers calls from the phone",
       "region": "Deepgram region",
       "region_global": "Global",
       "region_eu": "EU",
       "stillHere": "Soft tone while the agent works silently",
-      "walkthroughEffort": "Reasoning during a walkthrough",
-      "walkthroughEffortHint": "Lower is faster between steps. The chat gets its own level back when the walkthrough ends.",
-      "walkthroughEffort_chat": "Same as the chat",
-      "walkthroughEffort_low": "Low",
-      "walkthroughEffort_medium": "Medium",
-      "walkthroughEffort_high": "High",
       "nextCall": "Language and voices apply from the next call.",
       "voiceFor": "{{language}} voice",
       "keyRefused_malformed": "This does not look like a Deepgram key",
@@ -683,7 +677,7 @@
         "import": "Your MCP servers from Claude Code settings become connectors with the same names. Keys move into the IDE vault; Claude Code settings stay as they are.",
         "browser": "The AI works in your real Chrome, with your sign-ins: it opens tabs in its own orange tab group in the background, or takes a tab you share with Copy tab reference for AI (right-click on a page). While it works you see an orange frame and its cursor; your current tab and focus stay yours.\n\nAdd the connector, then install the extension in Chrome once - the steps are in the connector window. Each Chrome profile with the extension connects on its own.",
         "computer": "The AI works on your computer with the real mouse and keyboard, looking at screenshots: other apps, system settings, and the parts of Chrome the extension can't reach. While it acts, the mouse is its; a capsule at the bottom of the screen shows that and lets you pause or stop it.\n\nAdd the connector. On a Mac, then allow Accessibility and Screen Recording for Agentic Workstation - the buttons are in the connector window. Windows asks for nothing.",
-        "walkthrough": "Walkthrough works on top of Computer Use and Browser Use, so add those first. It also needs voice mode with a Deepgram key (Settings → Voice): a walkthrough is a voice call.\n\nOnce it's on in a project, the chat header there gets a Walkthrough button next to the microphone."
+        "walkthrough": "Walkthrough works on top of Computer Use and Browser Use, so add those first. It also needs voice mode with a Deepgram key (Settings → Voice): a walkthrough happens inside a voice call.\n\nOnce it's on in a project, start a call there with the microphone in the chat field and ask the AI to show you something, or type /walkthrough and what to show."
       },
       "type": {
         "title": "Custom connector",
@@ -703,7 +697,7 @@
       },
       "walkthrough": {
         "title": "Walkthrough",
-        "text": "Press Walkthrough in the chat header and say what to show or explain: work the AI just did, an app you are learning, a page or a dashboard. The walkthrough runs in that chat, so the AI knows what it did there.\n\nThe AI answers right away and talks while it works with the real mouse and keyboard, like Computer Use, in every app and in Chrome too. To show a thing, it dims the whole screen except that place and says what it is; then the light moves to the next one. A click waits for its words.\n\nInterrupt any time with a question: it stops, answers, and goes on. When it asks you something and you stay silent, it takes that as a yes and says it goes on. Before anything that can't be undone, like sending or paying, it asks twice; with no answer it ends the walkthrough.\n\nTo point at something yourself, take a pen on the panel at the right edge of the screen: circle, underline or arrow. Draw, then say what you mean - the AI sees your marks. Press the pen again or right-click to put it down. While you hold a pen or move the mouse, the AI waits and goes on when you let go. It can also ask you to do a step yourself and check it on the screen.\n\nAt the end it hangs up, the IDE comes back with this chat (unless Settings → Chat says otherwise), and a short recap is there. You can hang up yourself any time in the call bar."
+        "text": "Start a voice call with the microphone in the chat field and ask the AI to show or explain something on your screen: work it just did, an app you are learning, a page or a dashboard. The call runs in that chat, so the AI knows what it did there. Or type /walkthrough and what to show, like \"/walkthrough how the tracker works\": the AI starts the call itself and begins showing. The IDE keeps this skill for Claude Code and Codex in your skills folder.\n\nThe AI talks while it works with the real mouse and keyboard, like Computer Use, in every app and in Chrome too. To show a thing, it dims the whole screen except that place and says what it is; then the light moves to the next one. A click waits for its words.\n\nInterrupt any time with a question: it stops, answers, and goes on. When it asks you something and you stay silent, it takes that as a yes and says it goes on. Before anything that can't be undone, like sending or paying, it asks twice; with no answer it stops showing.\n\nWhile it shows, the panel at the right edge of the screen has a marker. Take it, circle or underline what you mean and say it out loud: the AI sees your marks. Press the marker again or right-click to put it down. While you hold the marker or move the mouse, the AI waits and goes on when you let go. It can also ask you to do a step yourself and check it on the screen.\n\nWhen the showing is done, the marks go away and the IDE comes back with this chat (unless Settings → Chat says otherwise), but the call goes on. Only you hang up: with the microphone in the chat field, in the call bar, or on the panel at the right edge, which stays on screen while you are outside the IDE."
       },
       "outside": {
         "title": "Control from outside",
@@ -1138,7 +1132,14 @@
       "cut": "Cut",
       "copy": "Copy",
       "paste": "Paste",
-      "commandPalette": "Command Palette"
+      "commandPalette": "Command Palette",
+      "previewLabel": "Preview actions",
+      "sendFileToChat": "Send File to Chat",
+      "copyLink": "Copy Link",
+      "copyCode": "Copy Code",
+      "copyMarkdown": "Copy as Markdown",
+      "selectAll": "Select All",
+      "showInEditor": "Show in Editor"
     },
     "markdown": {
       "layout": "Markdown view",
@@ -1316,7 +1317,6 @@
         "moveDown": "Move down",
         "stopAfter": "Stop after this",
         "keepGoing": "Don't stop after this",
-        "stop": "Stop now…",
         "remove": "Remove from queue"
       },
       "running": {
@@ -2359,7 +2359,6 @@
     },
     "search": {
       "title": "Search",
-      "button": "Search the conversations",
       "close": "Close the search",
       "tabsLabel": "Where to search",
       "tabs": {
@@ -2457,6 +2456,7 @@
       "placeholder": "Ask {{agent}} to build, fix or explain something…",
       "placeholderPlan": "Describe what to plan…",
       "placeholderRunning": "Add to the conversation - {{agent}} reads it at its next step",
+      "placeholderQueued": "Queue a message - {{agent}} gets it when this turn ends",
       "placeholderWaiting": "Or answer in your own words…",
       "send": "Send",
       "queue": "Queue",
@@ -2769,7 +2769,7 @@
       "voice": {
         "label": "VOICE",
         "started": {
-          "desktop": "Voice call started from the panel",
+          "desktop": "Voice call started from the chat field",
           "phone": "Voice call started from the phone"
         },
         "ended": "Voice call ended",
@@ -2826,6 +2826,7 @@
       "title": "Queued",
       "hint": "{{count}} will fire in order when the run finishes · drag to reorder",
       "sendNow": "Send now",
+      "stopAndSend": "Stop the turn and send now",
       "remove": "Remove from queue",
       "images_one": "+ {{count}} image",
       "images_other": "+ {{count}} images",
@@ -3198,6 +3199,10 @@
         "history": {
           "label": "History",
           "sub": "Past conversations of this project"
+        },
+        "search": {
+          "label": "Search",
+          "sub": "This chat, all chats, or ask the AI"
         },
         "plugins": {
           "label": "Plugins",
@@ -4807,8 +4812,10 @@
     }
   },
   "voice": {
-    "start": "Voice call",
-    "startTitle": "Voice call - a new chat in Home",
+    "startTitle": "Voice call in this chat",
+    "startTitleShow": "Voice call in this chat - you can ask the AI to show things on your screen",
+    "endTitle": "End the voice call",
+    "busyElsewhere": "A voice call is already going in another chat",
     "unavailable": {
       "off": "Turn on voice mode in Settings → Voice",
       "noKey": "Add a Deepgram key in Settings → Voice"
@@ -4819,8 +4826,7 @@
       "busy": "A voice call is already going",
       "noProvider": "The provider for voice calls is not available",
       "microphone": "No microphone access. Allow it in System Settings → Privacy & Security → Microphone.",
-      "failed": "The voice call did not start",
-      "walkthroughOff": "Walkthrough isn't ready in this project: turn on the Walkthrough, Computer Use and Browser Use connectors here"
+      "failed": "The voice call did not start"
     },
     "state": {
       "connecting": "Connecting",
@@ -4862,11 +4868,15 @@
     }
   },
   "walkthrough": {
-    "startTitle": "Walkthrough - the AI shows and explains on your screen by voice",
-    "statusName": "Walkthrough",
-    "barState": "Walkthrough · {{state}}",
+    "statusName": "Showing on screen",
+    "barState": "Showing on screen · {{state}}",
     "panel": {
-      "label": "Walkthrough marker",
+      "label": "Voice call",
+      "mute": "Mute",
+      "unmute": "Unmute",
+      "hangUp": "End",
+      "ended": "Call ended",
+      "tools": "Your marks on the screen",
       "marker": "Marker",
       "erase": "Clear"
     }

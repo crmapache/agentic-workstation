@@ -19,6 +19,8 @@ export type QueueRowProps = {
   onGrab: (event: PointerEvent<HTMLElement>) => void
   onTakeOut: () => void
   onSendNow: () => void
+  /** «Отправить сейчас» остановит идущий ход: агент не берёт слов посреди хода или это команда. */
+  sendStopsTurn: boolean
   onRemove: () => void
   rowRef: (row: HTMLDivElement | null) => void
   /** Разговор очереди: картинка без файла берётся из его очереди в главном процессе. */

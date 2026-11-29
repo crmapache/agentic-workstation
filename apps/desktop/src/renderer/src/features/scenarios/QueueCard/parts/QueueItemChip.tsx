@@ -19,12 +19,15 @@ import { ScenarioFormsAnswers } from '../../ScenarioFormsAnswers/ScenarioFormsAn
 import { ScenarioStatePill } from '../../ScenarioStatePill/ScenarioStatePill'
 import { QueueItemMenu } from './QueueItemMenu'
 import { QueueItemRunsOn } from './QueueItemRunsOn'
+import { QueueRunning } from './QueueRunning'
 
 /**
  * Один сценарий очереди строкой во всю ширину: место, имя, состояние, на какой модели и с каким
- * усилием идёт, метка «встанет после него», ответы. С прогоном строка нажимается вся и открывает его (клавиатуре - кнопка имени). Ждущий
- * носит меню у правого края: сдвинуть, остановить после, убрать; идущий - там же остановить после
- * или оборвать сейчас. Упавший или остановленный носит там же «Mark done»: работу
+ * усилием идёт, метка «встанет после него», ответы. С прогоном строка нажимается вся и открывает
+ * его (клавиатуре - кнопка имени). Идущий раскрывается в карточку: под шапкой его прогон с
+ * дорогой, цифрами и кнопками паузы и остановки (QueueRunning), меню ему не нужно. Ждущий
+ * носит меню у правого края: сдвинуть, остановить после, убрать. Упавший или остановленный носит
+ * там же «Mark done»: работу
  * доделали руками (в разговоре головы), и очередь должна считать её сделанной. Последний из них,
  * если полоса остановки не зовёт к тому же, - ещё и «Continue»: прогон, оборванный
  * перезапуском IDE, продолжается с места прямо со строки. Отказ старта - под
@@ -70,84 +73,87 @@ export const QueueItemChip = ({ queue, item, number, live }: QueueItemChipProps)
     <li
       className={clsx(
         styles.item,
-        item.state === 'running' && styles.itemRunning,
+        isRunning && styles.itemRunning,
         item.runId && styles.itemPressable,
         item.placeholder && styles.itemPlaceholder,
       )}
       onClick={item.runId ? handleAreaClick : undefined}>
-      <div className={styles.itemHead}>
-        {/* Порядок скринридеру говорит сам список; число - для глаза. */}
-        <span className={styles.itemNumber} aria-hidden>
-          {number}
-        </span>
-        {item.runId ? (
-          <Tooltip label={t('scenarios.queues.items.open')}>
-            <button type="button" className={styles.itemOpen} onClick={handleOpen}>
-              {item.scenarioName}
-            </button>
-          </Tooltip>
-        ) : (
-          <span className={styles.itemName}>{item.scenarioName}</span>
-        )}
-        {item.placeholder || item.state === 'skipped' ? (
-          <ScenarioStatePill of="step" state="skipped" />
-        ) : item.state === 'running' ? (
-          <ScenarioStatePill
-            of="run"
-            state={live?.state ?? 'starting'}
-            limited={(live?.limit ?? null) !== null}
-          />
-        ) : item.state === 'waiting' ? (
-          <ScenarioStatePill of="step" state="waiting" />
-        ) : (
-          <ScenarioStatePill of="run" state={item.state} />
-        )}
-        {item.runsOn && <QueueItemRunsOn provider={item.provider} runsOn={item.runsOn} />}
-        {isMarked && (
-          <Tooltip label={t('scenarios.queues.items.stopMark')}>
-            <OctagonPause
-              className={styles.mark}
-              size={MARK_ICON_SIZE}
-              role="img"
-              aria-label={t('scenarios.queues.items.stopMark')}
+      {/* Порядок скринридеру говорит сам список; число - для глаза. Своей колонкой: всё, что под
+          шапкой, встаёт ровно под именем. */}
+      <span className={styles.itemNumber} aria-hidden>
+        {number}
+      </span>
+      <div className={styles.itemMain}>
+        <div className={styles.itemHead}>
+          {item.runId ? (
+            <Tooltip label={t('scenarios.queues.items.open')}>
+              <button type="button" className={styles.itemOpen} onClick={handleOpen}>
+                {item.scenarioName}
+              </button>
+            </Tooltip>
+          ) : (
+            <span className={styles.itemName}>{item.scenarioName}</span>
+          )}
+          {item.placeholder || item.state === 'skipped' ? (
+            <ScenarioStatePill of="step" state="skipped" />
+          ) : item.state === 'running' ? (
+            <ScenarioStatePill
+              of="run"
+              state={live?.state ?? 'starting'}
+              limited={(live?.limit ?? null) !== null}
             />
-          </Tooltip>
-        )}
-        {canMarkDone && (
-          <span className={styles.itemEnd}>
-            {canCarryOn && (
-              <Tooltip label={t('scenarios.run.carryOnHint')}>
-                <Button size="sm" variant="primary" icon={Play} onClick={handleCarryOn}>
-                  {t('scenarios.queues.items.carryOn')}
+          ) : item.state === 'waiting' ? (
+            <ScenarioStatePill of="step" state="waiting" />
+          ) : (
+            <ScenarioStatePill of="run" state={item.state} />
+          )}
+          {item.runsOn && <QueueItemRunsOn provider={item.provider} runsOn={item.runsOn} />}
+          {isMarked && (
+            <Tooltip label={t('scenarios.queues.items.stopMark')}>
+              <OctagonPause
+                className={styles.mark}
+                size={MARK_ICON_SIZE}
+                role="img"
+                aria-label={t('scenarios.queues.items.stopMark')}
+              />
+            </Tooltip>
+          )}
+          {canMarkDone && (
+            <span className={styles.itemEnd}>
+              {canCarryOn && (
+                <Tooltip label={t('scenarios.run.carryOnHint')}>
+                  <Button size="sm" variant="primary" icon={Play} onClick={handleCarryOn}>
+                    {t('scenarios.queues.items.carryOn')}
+                  </Button>
+                </Tooltip>
+              )}
+              <Tooltip label={t('scenarios.queues.items.markDoneHint')}>
+                <Button size="sm" variant="ghost" icon={CheckCheck} onClick={handleMarkDone}>
+                  {t('scenarios.queues.items.markDone')}
                 </Button>
               </Tooltip>
-            )}
-            <Tooltip label={t('scenarios.queues.items.markDoneHint')}>
-              <Button size="sm" variant="ghost" icon={CheckCheck} onClick={handleMarkDone}>
-                {t('scenarios.queues.items.markDone')}
-              </Button>
-            </Tooltip>
-          </span>
-        )}
-        {(isWaiting || isRunning) && (
-          <span className={styles.itemEnd}>
-            <QueueItemMenu
-              queue={queue}
-              item={item}
-              runId={isRunning ? (live?.id ?? null) : null}
-              isFirst={place === 0}
-              isLast={place === waiting.length - 1}
-            />
-          </span>
-        )}
-      </div>
-      {refusal && <ScenarioAlert tone="danger">{refusal}</ScenarioAlert>}
-      {(condition || hasAnswers) && (
-        <div className={styles.itemMeta}>
-          {condition && <span className={styles.condition}>{condition}</span>}
-          <ScenarioFormsAnswers inputs={item.inputs} />
+            </span>
+          )}
+          {isWaiting && (
+            <span className={styles.itemEnd}>
+              <QueueItemMenu
+                queue={queue}
+                item={item}
+                isFirst={place === 0}
+                isLast={place === waiting.length - 1}
+              />
+            </span>
+          )}
         </div>
-      )}
+        {refusal && <ScenarioAlert tone="danger">{refusal}</ScenarioAlert>}
+        {(condition || hasAnswers) && (
+          <div className={styles.itemMeta}>
+            {condition && <span className={styles.condition}>{condition}</span>}
+            <ScenarioFormsAnswers inputs={item.inputs} />
+          </div>
+        )}
+        {isRunning && <QueueRunning queue={queue} item={item} live={live} />}
+      </div>
     </li>
   )
 }

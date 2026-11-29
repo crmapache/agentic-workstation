@@ -7,6 +7,12 @@ import type { CommandHint } from './message-draft'
  * панели, телефон - свои (их выполняет он сам).
  */
 
+/**
+ * Команда CLI («/compact»): посреди хода CLI проглотил бы её как обычный текст, поэтому она ждёт
+ * конца хода. Одно правило у очереди главного процесса и у её кнопок в окне.
+ */
+export const isSlashCommand = (text: string): boolean => /^\/[\w:.-]+/.test(text.trimStart())
+
 /** Откуда команда: панель выполняет сама, встроенная в CLI, своя или проекта с диска. */
 export type CommandGroup = 'panel' | 'built-in' | 'project'
 

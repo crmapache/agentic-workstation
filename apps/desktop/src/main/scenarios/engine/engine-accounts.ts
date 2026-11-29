@@ -203,6 +203,8 @@ export const noticeLimit = (e: EngineCore, session: ScenarioSession, message: Cl
   if (e.head !== session && e.card !== session) return
 
   if (message.type === 'rate_limit_event') {
+    e.host.accounts.noteLimitEvent?.(e.accountId, message)
+
     const info = recordField(message, 'rate_limit_info')
     const resetsAt = numberField(info, 'resetsAt') * 1000
     const status = stringField(info, 'status').toLowerCase()

@@ -1,7 +1,7 @@
 import { OWN_TITLE_MAX } from '@shared/conversation'
+import { isSlashCommand } from '@shared/slash-catalog'
 
 import type { ConversationRuntime } from '../../agents/conversation/conversation-runtime'
-import { isSlashCommand } from '../../agents/conversation/conversation.utils'
 import type { StoredPanel } from '../../agents/panel/panel-state'
 import { rankOf, outranks } from '../../agents/tabs/tab-names'
 import { acpOf } from './acp-conversation'

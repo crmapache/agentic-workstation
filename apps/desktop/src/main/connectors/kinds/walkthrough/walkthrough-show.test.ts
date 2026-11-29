@@ -71,7 +71,7 @@ const harness = (options: { pictures?: string[]; refuse?: string; menuAfter?: nu
     },
   } as unknown as WalkthroughDesk
 
-  return { api: { desk, computer }, did }
+  return { api: { desk, computer, dial: { start: null } }, did }
 }
 
 const textOf = (output: Awaited<ReturnType<typeof showOutput>>) =>

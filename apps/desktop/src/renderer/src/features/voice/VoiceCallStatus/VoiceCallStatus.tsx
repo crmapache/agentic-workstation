@@ -26,7 +26,7 @@ export const VoiceCallStatus = () => {
       <Badge tone="accent">
         {t('voice.statusLine', {
           origin:
-            call.mode === 'walkthrough'
+            call.screen === 'showing'
               ? t('walkthrough.statusName')
               : t(`voice.origin.${call.origin}`),
           state: callStateText(t, call),

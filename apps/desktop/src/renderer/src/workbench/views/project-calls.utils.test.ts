@@ -12,10 +12,10 @@ const conversations = [
 ]
 
 const calls: Record<string, TabCall> = {
-  a: { reason: 'turnDone', tone: 'success', at: 30, provider: 'claude' },
-  b: { reason: 'permission', tone: 'attention', at: 10, provider: 'claude' },
-  c: { reason: 'error', tone: 'danger', at: 20, provider: 'claude' },
-  gone: { reason: 'turnDone', tone: 'success', at: 5, provider: 'claude' },
+  a: { reason: 'turnDone', tone: 'success', at: 30, provider: 'claude', asking: false },
+  b: { reason: 'permission', tone: 'attention', at: 10, provider: 'claude', asking: false },
+  c: { reason: 'error', tone: 'danger', at: 20, provider: 'claude', asking: false },
+  gone: { reason: 'turnDone', tone: 'success', at: 5, provider: 'claude', asking: false },
 }
 
 const run = (id: string, patch: Partial<CallingRun> = {}): CallingRun => ({

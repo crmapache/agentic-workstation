@@ -43,6 +43,7 @@ export const OwnAnswerField = ({
         aria-label={label}
         className={styles.ownAnswer}
         data-placeholder={props.tokens.length > 0 ? undefined : placeholder}
+        data-own-answer
         data-typed-field
         contentEditable
         suppressContentEditableWarning

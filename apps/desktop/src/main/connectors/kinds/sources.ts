@@ -108,7 +108,11 @@ export const createSource = (
     const { computer } = deps
 
     return computer
-      ? createWalkthroughSource({ desk: computer.walkthrough, computer: computer.agent })
+      ? createWalkthroughSource({
+          desk: computer.walkthrough,
+          computer: computer.agent,
+          dial: computer.dial,
+        })
       : new NativeSource([], null, [])
   }
 

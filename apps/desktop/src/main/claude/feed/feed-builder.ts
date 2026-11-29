@@ -377,7 +377,7 @@ export class FeedBuilder {
 
     if (!replay) return
 
-    this.agents.applyReplayedNotification(recordField(message, 'message')['content'], at)
+    this.agents.applyReplayed(message, at)
 
     const replayed = replayedUser(
       message,

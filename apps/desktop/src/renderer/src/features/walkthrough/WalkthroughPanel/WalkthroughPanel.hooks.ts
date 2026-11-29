@@ -5,12 +5,13 @@ import type { WalkthroughPen, WalkthroughPanelView } from '@shared/walkthrough'
 import { invoke } from '../../../lib/ipc'
 import { useIpcEvent } from '../../../lib/ipc.hooks'
 
-const NONE: WalkthroughPanelView = { pen: null, hasStrokes: false }
+const NONE: WalkthroughPanelView = { call: null, tools: null }
 
 /**
- * Панель инструментов человека (ADR 0135): что у него в руке и есть ли пометки - из главного
- * процесса, когда страница открылась, и дальше каждая перемена. Отдельная страница без кэша
- * запросов, как окно меток: данные живут в главном процессе, здесь - только что показать сейчас.
+ * Пульт звонка (ADR 0135, 0140): что делает звонок, микрофон, а в показе - что у человека в руке
+ * и есть ли пометки - из главного процесса, когда страница открылась, и дальше каждая перемена.
+ * Отдельная страница без кэша запросов, как окно меток: данные живут в главном процессе, здесь -
+ * только что показать сейчас.
  */
 export const usePanel = () => {
   const [view, setView] = useState(NONE)
@@ -33,5 +34,9 @@ export const usePanel = () => {
 
   const erase = () => void invoke('walkthrough:erase').then(setView)
 
-  return { view, pick, erase }
+  const mute = (on: boolean) => void invoke('walkthrough:mute', { on }).then(setView)
+
+  const hangUp = () => void invoke('walkthrough:hangUp').then(setView)
+
+  return { view, pick, erase, mute, hangUp }
 }

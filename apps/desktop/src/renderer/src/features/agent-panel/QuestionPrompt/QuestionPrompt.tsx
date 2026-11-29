@@ -1,3 +1,4 @@
+import { useRef } from 'react'
 import { X, ChevronUp, ChevronDown, MessageCircleQuestion } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
@@ -12,17 +13,19 @@ import { QuestionBlock } from './parts/QuestionBlock'
 
 /**
  * Вопрос модели с вариантами (AskUserQuestion) над полем ввода, как в ACC: цифры
- * выбирают вариант, Enter отправляет или ведёт к следующему вопросу; карточку можно
- * свернуть, × - ответить своими словами в поле. Ход ждёт ответа сколько угодно.
+ * выбирают вариант, Enter - и в поле своего ответа - отправляет или ведёт к следующему
+ * вопросу; карточку можно свернуть, × - ответить своими словами в поле. Ход ждёт ответа
+ * сколько угодно.
  */
 export const QuestionPrompt = (props: QuestionPromptProps) => {
   const { request } = props
   const { t } = useTranslation()
-  const question = useQuestion(props)
+  const rootRef = useRef<HTMLDivElement>(null)
+  const question = useQuestion(props, rootRef)
   const total = request.questions.length
 
   return (
-    <div className={styles.questionPrompt}>
+    <div ref={rootRef} className={styles.questionPrompt}>
       <Card
         tone="accent"
         icon={MessageCircleQuestion}
@@ -75,6 +78,7 @@ export const QuestionPrompt = (props: QuestionPromptProps) => {
                     question.openOther(index)
                   }}
                   onOwnAnswer={(tokens) => question.writeOwn(index, tokens)}
+                  onOwnEnter={() => question.enterFrom(index)}
                   onFocus={() => question.setActive(index)}
                 />
               ))}

@@ -14,7 +14,8 @@ import { ImageLightbox } from './ImageLightbox'
  * ленты: файл во вкладке (`#L10` - на строку) и в дереве, папка - в дереве, картинка -
  * крупно поверх окна. Путь точный: ссылки, которой нет, нет и у нас - одноимённый файл
  * из другой папки не откроется. Остальное (mailto, file, javascript) - текст. Страница
- * окна по ссылке не уходит никогда.
+ * окна по ссылке не уходит никогда. Адрес, как он написан в файле, - в `data-href`: его
+ * копирует меню правой кнопки (PreviewContextMenu).
  */
 export const PreviewLink = ({ projectId, filePath, href, children }: PreviewLinkProps) => {
   const openFile = useOpenFileAction()
@@ -44,17 +45,33 @@ export const PreviewLink = ({ projectId, filePath, href, children }: PreviewLink
 
   if (target.kind === 'web') {
     return (
-      <a className={styles.link} href={target.url} target="_blank" rel="noreferrer">
+      <a
+        className={styles.link}
+        href={target.url}
+        target="_blank"
+        rel="noreferrer"
+        data-href={href}>
         {children}
       </a>
     )
   }
 
-  if (target.kind === 'none') return <span className={styles.inertLink}>{children}</span>
+  if (target.kind === 'none') {
+    return (
+      <span className={styles.inertLink} data-href={href}>
+        {children}
+      </span>
+    )
+  }
 
   return (
     <>
-      <a className={styles.link} href="#" onClick={handleClick} onAuxClick={handleAuxClick}>
+      <a
+        className={styles.link}
+        href="#"
+        data-href={href}
+        onClick={handleClick}
+        onAuxClick={handleAuxClick}>
         {children}
       </a>
       {zoomed && <ImageLightbox projectId={projectId} path={zoomed} onClose={handleZoomClose} />}

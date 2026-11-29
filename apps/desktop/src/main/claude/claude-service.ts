@@ -293,9 +293,10 @@ export class ClaudeService extends AgentPanel {
     knownCommands: (projectPath) => [...this.cli.commands, ...this.commands.of(projectPath)],
     thumbnail: makeThumbnail,
     accountId: () => this.accounts.current,
-    onUsageHint: (runtime) => {
+    onUsageHint: (runtime, event) => {
       const { process } = claudeOf(runtime)
 
+      if (event) this.usage.noteLimitEvent(runtime.accountId, event)
       if (process?.isAlive) this.usage.fromProcess(runtime.accountId, process)
     },
     onCall: (conversationId, reason, key) => this.calls.add(conversationId, reason, key),

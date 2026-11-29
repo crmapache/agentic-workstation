@@ -1,6 +1,7 @@
 import type { Conversation } from '@shared/conversation'
 import type { FeedItem, FeedPatch } from '@shared/conversation-feed'
 import type {
+  VoiceScreen,
   VoiceCallEnd,
   VoiceCallView,
   VoiceKeyCheck,
@@ -37,7 +38,8 @@ export const LINE_LOST_MS = 60_000
 export type VoiceCallOptions = {
   id: string
   conversationId: string
-  view: Pick<VoiceCallView, 'provider' | 'origin' | 'startedAt' | 'mode'>
+  /** screen - может ли звонок показывать на экране: 'ready' или null (ADR 0140). */
+  view: Pick<VoiceCallView, 'provider' | 'origin' | 'startedAt' | 'screen'>
   settings: VoiceSettings
   key: string
   dial: DeepgramDial
@@ -50,7 +52,7 @@ export type VoiceCallOptions = {
   onEnded: (reason: VoiceCallEnd) => void
   /** Ответ прозвучал целиком: его звук - в запас «Прочитать вслух» (ADR 0106). */
   onSpoken?: ((spoken: SpokenAnswer) => void) | undefined
-  /** Звонок показа Walkthrough: что показ забирает у реплик человека (ADR 0134, 0135). */
+  /** Звонок с экраном: что показ забирает у реплик человека (ADR 0134, 0135, 0140). */
   show?: ShowHooks | undefined
 }
 
@@ -92,7 +94,7 @@ export class VoiceCall {
         this.work = work
         this.changed()
       },
-      walkthrough: options.view.mode === 'walkthrough',
+      screen: () => this.screen,
       drawn: options.show?.drawn,
     })
     this.show = new CallShow({
@@ -112,6 +114,7 @@ export class VoiceCall {
       id,
       conversationId,
       ...view,
+      screen: this.screen,
       state: this.state,
       tool: this.work.tool,
       heard: this.heard,
@@ -125,19 +128,25 @@ export class VoiceCall {
     return this.options.conversationId
   }
 
-  get mode(): VoiceCallView['mode'] {
-    return this.options.view.mode
+  /**
+   * Экран в звонке (ADR 0140): может показывать (ready), показ идёт (showing); звонок только
+   * голосом - null.
+   */
+  get screen(): VoiceScreen | null {
+    if (this.options.view.screen === null) return null
+
+    return this.show.isShowing ? 'showing' : 'ready'
   }
 
+  /**
+   * Начать: звонок слушает молча - о подключении человеку говорит сигнал конечной точки, а показ
+   * на экране начнёт модель, когда он попросит.
+   */
   start(items: readonly FeedItem[]): void {
     this.options.agent.notice('voice-started', this.options.view.origin)
     this.brain.seed(items)
     this.ears.start()
-
-    // Показ начинает IDE сама: человек нажал кнопку и ещё не сказал, что показать.
-    if (this.mode === 'walkthrough') this.show.hello()
-    else this.mouth.warm(this.replyLanguage)
-
+    this.mouth.warm(this.replyLanguage)
     this.watchSilence()
     this.changed()
   }
@@ -307,7 +316,7 @@ export class VoiceCall {
       onUtterance: (utterance) => {
         // «Стоп» и сейчас останавливает работу; остальное может быть ответом ожидания показа.
         if (isStopOnly(utterance.text)) return this.brain.utterance(utterance)
-        if (this.mode === 'walkthrough') this.show.acknowledge(utterance.language)
+        if (this.show.isShowing) this.show.acknowledge(utterance.language)
         if (this.options.show?.intercept(utterance)) return
         this.brain.utterance(utterance)
       },

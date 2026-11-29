@@ -16,19 +16,14 @@ export const isFinalState = (state: string): boolean =>
   state === 'completed' || state === 'cancelled'
 
 /**
- * Пустой итог, которым свежий процесс отвечает на старт (--resume), - рукопожатие, а не
- * конец хода: ноль шагов, ни текста, ни ошибки, и ни к какому нашему сообщению он не
- * привязан. Ответ на локальную команду (/compact, /clear) выглядит так же пусто, но несёт
- * её имя (`local_command`) и uuid нашего сообщения - это настоящий конец хода, и спутать
- * их нельзя: принятый за рукопожатие, он оставлял ход «в работе» навсегда, а Stop ждал итога,
- * которого CLI уже не пришлёт. Остановленный ход тоже кончается так, а не рукопожатием.
+ * Итог, за которым не было хода: ноль шагов, ни текста, ни ошибки, и ни к какому нашему
+ * сообщению он не привязан. Ответ на локальную команду (/compact, /clear) выглядит так же пусто,
+ * но несёт её имя (`local_command`) и uuid нашего сообщения - это настоящий конец хода.
  */
-export const isStartupResult = (result: CliMessage, fresh: boolean, stopping: boolean): boolean => {
+export const isEmptyResult = (result: CliMessage): boolean => {
   const answered = result['user_message_uuids']
 
   return (
-    fresh &&
-    !stopping &&
     numberField(result, 'num_turns') === 0 &&
     !stringField(result, 'result') &&
     result['is_error'] !== true &&
@@ -37,3 +32,12 @@ export const isStartupResult = (result: CliMessage, fresh: boolean, stopping: bo
     !(Array.isArray(answered) && answered.length > 0)
   )
 }
+
+/**
+ * Пустой итог (isEmptyResult), которым свежий процесс отвечает на старт (--resume), -
+ * рукопожатие, а не конец хода. Итог /compact и /clear спутать с ним нельзя: принятый за
+ * рукопожатие, он оставлял ход «в работе» навсегда, а Stop ждал итога, которого CLI уже не
+ * пришлёт. Остановленный ход тоже кончается так, а не рукопожатием.
+ */
+export const isStartupResult = (result: CliMessage, fresh: boolean, stopping: boolean): boolean =>
+  fresh && !stopping && isEmptyResult(result)

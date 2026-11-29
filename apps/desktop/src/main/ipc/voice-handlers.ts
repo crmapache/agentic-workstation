@@ -24,14 +24,12 @@ const isFiniteNumber = (value: unknown): value is number =>
   typeof value === 'number' && Number.isFinite(value)
 
 /**
- * Каналы голосового режима (ADR 0104): окну не верим - строки, кадры и числа проверяются, а
+ * Каналы голосового режима (ADR 0104, 0140): окну не верим - строки, кадры и числа проверяются, а
  * ключ Deepgram и соединения с ним остаются в сервисе.
  */
 export const createVoiceHandlers = (
   voice: VoiceService,
-  /** Звонок из панели начался: окно - к проекту Home, где его разговор. */
-  showHome: () => Promise<unknown>,
-  /** Открыт ли проект с этой папкой: показ (ADR 0134) идёт только в проекте вкладкой. */
+  /** Открыт ли проект с этой папкой: звонок из поля ввода идёт только в проекте вкладкой. */
   isOpenProject: (path: string) => boolean,
 ): Pick<InvokeHandlers, VoiceChannels> => ({
   'voice:get': () => voice.view(),
@@ -57,18 +55,7 @@ export const createVoiceHandlers = (
 
     return pcm ? { pcm } : null
   },
-  'voice:start': async () => {
-    if (!(await microphoneAllowed())) {
-      return { outcome: { ok: false, reason: 'microphone' }, view: voice.view() }
-    }
-
-    const outcome = await voice.start(desktopEndpoint)
-
-    if (outcome.ok) await showHome()
-
-    return { outcome, view: voice.view() }
-  },
-  'voice:startWalkthrough': async ({ provider, projectPath, conversationId }) => {
+  'voice:start': async ({ provider, projectPath, conversationId }) => {
     if (!isProviderId(provider)) throw new Error('Недопустимый провайдер')
     assertString(projectPath, 'projectPath')
     if (conversationId !== null) assertString(conversationId, 'conversationId')
@@ -78,7 +65,7 @@ export const createVoiceHandlers = (
       return { outcome: { ok: false, reason: 'microphone' }, view: voice.view() }
     }
 
-    const outcome = await voice.startWalkthrough(desktopEndpoint, {
+    const outcome = await voice.start(desktopEndpoint, {
       provider,
       projectPath,
       conversationId,

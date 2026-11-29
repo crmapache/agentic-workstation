@@ -80,6 +80,11 @@ export type EngineAccounts = {
   /** Один и тот же вход под двумя именами - переезд между ними ничего не меняет. */
   same: (left: string, right: string) => boolean
   noteRefused: (id: string, until: number) => void
+  /**
+   * Строка CLI о лимите (`rate_limit_event`) у процесса прогона: упёршееся окно аккаунта видно и
+   * на экране аккаунтов. Нет - провайдер так о лимите не говорит.
+   */
+  noteLimitEvent?: (id: string, message: CliMessage) => void
 }
 
 /** Что движку нужно от IDE. */

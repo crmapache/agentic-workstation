@@ -1,6 +1,6 @@
 import type { Conversation, PendingRequest } from '@shared/conversation'
 import type { FeedItem, FeedPatch, VoiceNoticeCode } from '@shared/conversation-feed'
-import type { VoiceLanguage, VoiceOutgoing } from '@shared/voice'
+import type { VoiceScreen, VoiceLanguage, VoiceOutgoing } from '@shared/voice'
 
 import type { CallMouth } from './call-mouth'
 import type { Utterance } from './utterances'
@@ -25,8 +25,11 @@ export type CallBrainOptions = {
   /** Язык ответа сейчас: последней реплики или выбранный. */
   language: () => VoiceLanguage
   onWork: (work: AgentWork) => void
-  /** Звонок - показ Walkthrough (ADR 0134): реплики уходят с его пометкой. */
-  walkthrough?: boolean | undefined
+  /**
+   * Экран в звонке сейчас (ADR 0140): может показывать или показ идёт - реплики уходят с этой
+   * пометкой; null или нет - звонок только голосом.
+   */
+  screen?: (() => VoiceScreen | null) | undefined
   /**
    * Сколько пометок человек нарисовал с прошлой реплики (ADR 0135); забирает их - следующей
    * реплике они уже не новость.
@@ -234,11 +237,12 @@ export class CallBrain {
     const heard = this.heard
 
     this.heard = null
-    const drawn = this.options.walkthrough ? (this.options.drawn?.() ?? 0) : 0
+    const screen = this.options.screen?.() ?? null
+    const drawn = screen === 'showing' ? (this.options.drawn?.() ?? 0) : 0
     const voice = {
       lang: last.language,
       heard,
-      ...(this.options.walkthrough ? { walkthrough: true } : {}),
+      ...(screen ? { screen } : {}),
       ...(drawn > 0 ? { drawn } : {}),
     }
 

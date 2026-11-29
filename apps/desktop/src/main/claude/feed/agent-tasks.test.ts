@@ -3,8 +3,8 @@ import { it, expect, describe } from 'vitest'
 import type { ToolFeedItem } from '@shared/conversation-feed'
 
 import type { CliMessage } from '../cli/cli-messages'
-import { withStep } from './agent-tasks'
 import { MAX_AGENT_STEPS } from './agent-tasks.constants'
+import { withStep } from './cli-task'
 import { FeedBuilder } from './feed-builder'
 
 const clock = () => {

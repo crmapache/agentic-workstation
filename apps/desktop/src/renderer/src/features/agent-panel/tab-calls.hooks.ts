@@ -1,43 +1,56 @@
 import { useRef, useState, useEffect } from 'react'
 
+import type { AgentPanelState } from '@shared/conversation'
 import { useQueryClient } from '@tanstack/react-query'
 
 import { useIpcEvent } from '../../lib/ipc.hooks'
+import { QUERY_KEYS } from '../../state/query-keys'
 import { currentCallView } from './call-view'
 import { isWatched } from './sounds.utils'
 import { useTabCallsStore } from './tab-calls.store'
+import { isAskingCall, settledCalls } from './tab-calls.utils'
 import { callTone } from './ConversationTabs/ConversationTabs.utils'
 
 /**
  * Свет вкладки, которая позвала (событие agent:call): фоновая светится цветом повода,
- * пока её не откроют; открытая - только если позвала, пока на неё не смотрели (окно не
- * впереди, панель закрыта), и гаснет от первого действия в панели. Звук решает так же
- * (sounds.hooks.ts). Закрытые вкладки свет уносят с собой. Подписка одна на окно.
+ * пока её не откроют или разговор не пойдёт дальше (новый ход, снятый вопрос); открытая -
+ * только если позвала, пока на неё не смотрели (окно не впереди, панель закрыта), и гаснет
+ * от первого действия в панели. Звук решает так же (sounds.hooks.ts). Закрытые вкладки свет
+ * уносят с собой. Подписка одна на окно.
  */
 export const useTabCallsSync = () => {
   const queryClient = useQueryClient()
 
   useIpcEvent('agent:call', ({ provider: owner, call }) => {
-    if (isWatched(call, currentCallView(queryClient, owner))) return
+    const { addCall, answerCalls } = useTabCallsStore.getState()
 
-    useTabCallsStore.getState().addCall(call.conversationId, {
+    // Смотрит прямо на вкладку - новый зов не светит, а прежний свет той же вкладки уже увиден.
+    if (isWatched(call, currentCallView(queryClient, owner))) {
+      answerCalls([call.conversationId])
+
+      return
+    }
+
+    const conversation = queryClient
+      .getQueryData<AgentPanelState>(QUERY_KEYS.agentState(owner))
+      ?.conversations.find((item) => item.id === call.conversationId)
+
+    addCall(call.conversationId, {
       reason: call.reason,
       tone: callTone(call.reason),
-      at: Date.now(),
+      at: call.at,
       provider: owner,
+      asking: isAskingCall(call.reason, conversation),
     })
   })
 
-  // Закрытые вкладки уносят свет - вкладки той панели, чьё это состояние: у другой панели
-  // свои разговоры, и её свет так не гасится.
+  // Новое состояние панели гасит свет её вкладок, которые закрыли или чей разговор пошёл
+  // дальше без человека в панели: аккаунт сменили, лимит переждали, ответили с телефона. У
+  // другой панели свои разговоры, и её свет это состояние не трогает.
   useIpcEvent('agent:state', ({ provider, state }) => {
     const { calls, answerCalls } = useTabCallsStore.getState()
-    const open = new Set(state.conversations.map((conversation) => conversation.id))
-    const gone = Object.entries(calls).filter(
-      ([id, call]) => call.provider === provider && !open.has(id),
-    )
 
-    answerCalls(gone.map(([id]) => id))
+    answerCalls(settledCalls(calls, provider, state.conversations))
   })
 }
 

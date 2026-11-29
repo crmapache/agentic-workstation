@@ -113,6 +113,80 @@ describe('лимиты аккаунтов', () => {
     vi.useRealTimers()
   })
 
+  it('подставленные цифры живого процесса - на момент его хода и не перекрывают ответ сервера', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+
+    const fromServer = {
+      rate_limits: {
+        limits: [{ group: 'weekly', percent: 100, resets_at: '2026-12-03T11:00:00Z' }],
+      },
+    }
+    // Сервер отбил вопрос (429): CLI отвечает заголовками последнего хода, без списка limits.
+    const fromHeaders = {
+      rate_limits: { seven_day: { utilization: 93, resets_at: '2026-12-03T11:00:00Z' } },
+    }
+    const control = vi.fn(() => Promise.resolve<object>(fromServer))
+    const live = { control } as unknown as CliProcess
+    const service = makeService(live)
+    const heard = Date.now()
+
+    service.fromProcess('', live)
+    await vi.waitFor(() => expect(percentOf(service, '')).toBe(100))
+
+    // Через полминуты сервер отбивает частый вопрос, и процесс отвечает тем, что слышал в ходе.
+    control.mockResolvedValue(fromHeaders)
+    vi.setSystemTime(heard + 30_000)
+    await service.refresh([''])
+
+    expect(control).toHaveBeenCalledTimes(2)
+    expect(percentOf(service, '')).toBe(100)
+
+    // Нового ответа сервера нет - подставленные цифры встают, но с датой хода, а не вопроса.
+    const fresh = makeService(live)
+
+    fresh.fromProcess('', live)
+    await vi.waitFor(() => expect(percentOf(fresh, '')).toBe(93))
+
+    expect(fresh.view['']?.fetchedAt).toBe(heard + 30_000)
+    vi.useRealTimers()
+  })
+
+  it('отказ лимита по неделе - неделя полная до сброса, «можно» снимает', () => {
+    const changes = { count: 0 }
+    const service = new UsageService({
+      cli: () => Promise.resolve(null),
+      drawerOf: () => null,
+      liveProcess: () => liveProcess(93),
+      dir: '/data/claude-accounts',
+      onChange: () => {
+        changes.count += 1
+      },
+    })
+    const resetsAt = Math.round(Date.now() / 1000) + 3600
+    const refusal = (status: string) => ({
+      type: 'rate_limit_event',
+      rate_limit_info: {
+        status,
+        resetsAt,
+        rateLimitType: 'seven_day',
+        unifiedWindows: { seven_day: { utilization: 0.93, resetsAt, status } },
+      },
+    })
+
+    service.noteLimitEvent('', refusal('rejected'))
+    service.noteLimitEvent('', refusal('rejected'))
+
+    expect(service.view['']?.windows).toEqual([
+      { group: 'weekly', model: '', percent: 100, resetsAt: resetsAt * 1000, severity: 'critical' },
+    ])
+    expect(changes.count).toBe(1)
+
+    service.noteLimitEvent('', refusal('allowed'))
+
+    expect(service.view['']).toBeUndefined()
+    expect(changes.count).toBe(2)
+  })
+
   it('чужой id - ничего не спрашивается', async () => {
     await makeService().refresh(['ffffffffffffffff'])
 

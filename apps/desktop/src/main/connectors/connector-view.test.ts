@@ -247,12 +247,15 @@ describe('instructionsFor', () => {
     )
 
     expect(text.length).toBeLessThanOrEqual(CLAUDE_INSTRUCTIONS_MAX)
-    // Решения владельца (ADR 0134, 0135): везде Computer Use, Browser - только прочитать; каждая
+    // Решения владельца (ADR 0134, 0135, 0140): везде Computer Use, Browser - только прочитать; каждая
     // подсветка - со своим пояснением, вопрос - только ask, взятая человеком мышь - не конец.
     expect(text).toContain('Look and act with Computer Use everywhere, Chrome too')
     expect(text).toContain('Show each thing with highlight and explain it in its say')
     expect(text).toContain('Ask only with ask, never end your turn on a question')
     expect(text).toContain('The user may take the mouse or draw with the marker for a moment')
+    // ADR 0140: показ - внутри звонка по просьбе человека, finish его кончает, трубку кладёт человек.
+    expect(text).toContain('In a voice call, when the user asks to show or walk them through')
+    expect(text).toContain('Never hang up: the user does.')
     expect(text).toContain(description)
   })
 

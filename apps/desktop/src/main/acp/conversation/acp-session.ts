@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 
 import type { PermissionMode, RequestResponse } from '@shared/conversation'
+import { isSlashCommand } from '@shared/slash-catalog'
 
 import type { AcpFollowFrom } from '../acp-follow'
 import type { AcpProcess } from '../client/acp-process'
@@ -16,7 +17,7 @@ import type {
 } from '../protocol/acp-types'
 import type { HeldRequest, AgentSession } from '../../agents/conversation/agent-parts'
 import type { ConversationRuntime } from '../../agents/conversation/conversation-runtime'
-import { draftTitle, isSlashCommand } from '../../agents/conversation/conversation.utils'
+import { draftTitle } from '../../agents/conversation/conversation.utils'
 import { editorNote } from '../../agents/conversation/editor-note'
 import type { Outgoing } from '../../agents/conversation/outbox'
 import { voiceNote } from '../../agents/conversation/voice-note'
@@ -49,8 +50,10 @@ export class AcpSession implements AgentSession {
   /** Режим, с которым поднят процесс: по нему видно, нужен ли новый процесс для нового режима. */
   launchedMode: PermissionMode = 'default'
   /**
-   * Слова посреди хода ACP не принимает (у `agy` второй промпт вытесняет первый): сообщение,
-   * написанное во время хода, ждёт в очереди разговора и уходит само после хода.
+   * Слова посреди хода ACP не принимает (у `agy` второй промпт вытесняет первый, Kimi 2.7 его
+   * отклоняет: «another turn is already in progress»): сообщение, написанное во время хода, ждёт
+   * в очереди разговора и уходит само после хода, а «отправить сейчас» останавливает ход. Окно
+   * знает это по `PanelCapabilities.steering`.
    */
   readonly steers = false
   /** Свои ходы агента мимо ACP и его фоновые задачи (ADR 0137); null - агент так не умеет. */

@@ -2,7 +2,7 @@ import { it, vi, expect, describe } from 'vitest'
 
 import type { Conversation } from '@shared/conversation'
 import type { FeedPatch } from '@shared/conversation-feed'
-import type { VoiceCue, VoiceCallEnd, VoiceCallMode, VoiceOutgoing } from '@shared/voice'
+import type { VoiceCue, VoiceScreen, VoiceCallEnd, VoiceOutgoing } from '@shared/voice'
 import { DEFAULT_VOICE_SETTINGS } from '@shared/voice'
 
 import type { DeepgramDial, DeepgramHandlers } from '../deepgram/deepgram-link'
@@ -15,7 +15,7 @@ import { VoiceCall } from './voice-call'
 type Socket = { url: string; handlers: DeepgramHandlers; sent: Array<string | Uint8Array> }
 
 const harness = (
-  mode: VoiceCallMode = 'call',
+  screen: VoiceScreen | null = null,
   intercept?: (utterance: Utterance) => boolean,
   drawn?: () => number,
 ) => {
@@ -40,7 +40,7 @@ const harness = (
   const call = new VoiceCall({
     id: 'call',
     conversationId: 'c1',
-    view: { provider: 'claude', origin: 'desktop', mode, startedAt: 0 },
+    view: { provider: 'claude', origin: 'desktop', screen, startedAt: 0 },
     settings: { ...DEFAULT_VOICE_SETTINGS, enabled: true },
     key: 'k',
     dial,
@@ -473,7 +473,7 @@ describe('VoiceCall: Stop and the kept answer', () => {
   })
 })
 
-describe('VoiceCall in a walkthrough (ADR 0134)', () => {
+describe('VoiceCall with the screen: a walkthrough inside the call (ADR 0134, 0140)', () => {
   const tool = (status: 'running' | 'done', id = 't1'): FeedPatch => ({
     conversationId: 'c1',
     upserts: [
@@ -487,27 +487,32 @@ describe('VoiceCall in a walkthrough (ADR 0134)', () => {
     ],
   })
 
-  it('asks what to show first and sends lines marked as a walkthrough', async () => {
-    const h = harness('walkthrough')
+  it('starts quiet and marks lines with the screen: ready, then showing', async () => {
+    const h = harness('ready')
 
     h.call.start([])
     await settle()
 
-    expect(h.speak()?.url).toContain('model=flux-olga-ru')
-    expect(h.says(h.speak())).toContainEqual({
-      type: 'Speak',
-      text: 'Что показать или объяснить? ',
-    })
+    // Звонок не спрашивает сам, что показать: показ начнёт модель по просьбе человека.
+    expect(h.says(h.speak())).toEqual([])
+    expect(h.lastState()).toMatchObject({ call: { screen: 'ready' } })
 
     h.turn('EndOfTurn', 'Покажи, что ты сделал')
     h.pause()
+    h.call.show.showing(true)
+    expect(h.lastState()).toMatchObject({ call: { screen: 'showing' } })
+    h.state('idle')
+    h.turn('EndOfTurn', 'А это что')
+    h.pause()
+
     expect(h.sent).toEqual([
-      { text: 'Покажи, что ты сделал', voice: { lang: 'ru', heard: null, walkthrough: true } },
+      { text: 'Покажи, что ты сделал', voice: { lang: 'ru', heard: null, screen: 'ready' } },
+      { text: 'А это что', voice: { lang: 'ru', heard: null, screen: 'showing' } },
     ])
   })
 
   it('answers when the words said before a tool call have been heard, not the ones after', async () => {
-    const h = harness('walkthrough')
+    const h = harness('ready')
 
     h.call.start([])
     await settle()
@@ -524,24 +529,21 @@ describe('VoiceCall in a walkthrough (ADR 0134)', () => {
 
     // Модель уже пишет следующую фразу - её такт этой метки не ждёт.
     h.call.feed(h.answer('Она публикует проект. ', true, 'a2'))
-    const [greeting] = h.speakers()
+    const [voice] = h.speakers()
 
-    greeting?.handlers.text(JSON.stringify({ type: 'SpeechStarted' }))
-    greeting?.handlers.audio(Buffer.alloc(PLAY_BYTES_PER_MS * 300))
-    greeting?.handlers.text(JSON.stringify({ type: 'SpeechMetadata' }))
-    greeting?.handlers.text(JSON.stringify({ type: 'SpeechStarted' }))
-    greeting?.handlers.audio(Buffer.alloc(PLAY_BYTES_PER_MS * 400))
-    greeting?.handlers.text(JSON.stringify({ type: 'SpeechMetadata' }))
+    voice?.handlers.text(JSON.stringify({ type: 'SpeechStarted' }))
+    voice?.handlers.audio(Buffer.alloc(PLAY_BYTES_PER_MS * 400))
+    voice?.handlers.text(JSON.stringify({ type: 'SpeechMetadata' }))
     await settle()
     expect(heard).toBeNull()
 
-    h.call.played(0, 700)
+    h.call.played(0, 400)
     await settle()
     expect(heard).toBe(true)
   })
 
   it('reports cut words when the person talks over them', async () => {
-    const h = harness('walkthrough')
+    const h = harness('ready')
 
     h.call.start([])
     await settle()
@@ -557,7 +559,7 @@ describe('VoiceCall in a walkthrough (ADR 0134)', () => {
   })
 
   it('does not wait for the feed forever when the tool call is not shown in it', async () => {
-    const h = harness('walkthrough')
+    const h = harness('ready')
 
     h.call.start([])
     await settle()
@@ -571,7 +573,7 @@ describe('VoiceCall in a walkthrough (ADR 0134)', () => {
 
   it('gives a line to a walkthrough that waits for the person instead of the chat', async () => {
     const taken: string[] = []
-    const h = harness('walkthrough', (utterance) => {
+    const h = harness('ready', (utterance) => {
       taken.push(utterance.text)
 
       return true
@@ -586,12 +588,18 @@ describe('VoiceCall in a walkthrough (ADR 0134)', () => {
     expect(h.sent).toEqual([])
   })
 
-  // ADR 0135: человек договорил - звонок отзывается сразу, а не молчит, пока модель думает.
-  it('answers a line at once while the model thinks', async () => {
-    const h = harness('walkthrough')
+  // ADR 0135: человек договорил - звонок в показе отзывается сразу, а не молчит, пока модель думает.
+  it('answers a line at once while the model thinks during the showing', async () => {
+    const h = harness('ready')
 
     h.call.start([])
     await settle()
+    h.turn('EndOfTurn', 'Покажи настройки')
+    h.pause()
+    // До показа звонок обычный: отвечает модель, своих откликов нет.
+    expect(h.says(h.speak())).toEqual([])
+
+    h.call.show.showing(true)
     h.turn('EndOfTurn', 'Покажи настройки')
     h.pause()
 
@@ -613,10 +621,11 @@ describe('VoiceCall in a walkthrough (ADR 0134)', () => {
     expect(plain.sockets.filter((socket) => socket.url.includes('/v2/speak'))).toHaveLength(1)
     expect(plain.says(plain.speak())).toEqual([])
 
-    const show = harness('walkthrough')
+    const show = harness('ready')
 
     show.call.start([])
     await settle()
+    show.call.show.showing(true)
     show.turn('EndOfTurn', 'Стоп')
     expect(show.says(show.speak()).map((message) => message.text)).not.toContain(
       'Хорошо, секунду. ',
@@ -624,7 +633,7 @@ describe('VoiceCall in a walkthrough (ADR 0134)', () => {
   })
 
   it('speaks a tool phrase on its own turn and says when it was heard', async () => {
-    const h = harness('walkthrough')
+    const h = harness('ready')
 
     h.call.start([])
     await settle()
@@ -647,7 +656,7 @@ describe('VoiceCall in a walkthrough (ADR 0134)', () => {
   // Пока показ ждёт ответа, короткое «да» - ответ, а не поддакивание работающему агенту.
   it('takes a short yes for an answer while the walkthrough listens', async () => {
     const taken: string[] = []
-    const h = harness('walkthrough', (utterance) => {
+    const h = harness('ready', (utterance) => {
       taken.push(utterance.text)
 
       return true
@@ -670,19 +679,23 @@ describe('VoiceCall in a walkthrough (ADR 0134)', () => {
     expect(h.lastState()).toMatchObject({ call: { state: 'thinking' } })
   })
 
-  it('tells the model how many marks the person drew with the line', async () => {
-    const h = harness('walkthrough', undefined, () => 2)
+  it('tells the model how many marks the person drew with the line, only while showing', async () => {
+    const drawn = vi.fn(() => 2)
+    const h = harness('ready', undefined, drawn)
 
     h.call.start([])
     await settle()
+    h.turn('EndOfTurn', 'Привет')
+    h.pause()
+    expect(drawn).not.toHaveBeenCalled()
+
+    h.call.show.showing(true)
     h.turn('EndOfTurn', 'Что это такое')
     h.pause()
 
-    expect(h.sent).toEqual([
-      {
-        text: 'Что это такое',
-        voice: { lang: 'ru', heard: null, walkthrough: true, drawn: 2 },
-      },
-    ])
+    expect(h.sent.at(-1)).toEqual({
+      text: 'Что это такое',
+      voice: { lang: 'ru', heard: null, screen: 'showing', drawn: 2 },
+    })
   })
 })

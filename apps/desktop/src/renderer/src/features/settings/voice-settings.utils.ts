@@ -2,7 +2,7 @@ import type { TFunction } from 'i18next'
 
 import type { PermissionMode } from '@shared/conversation'
 import type { VoiceLanguage, VoiceSettings } from '@shared/voice'
-import { VOICE_BARGE_INS, VOICE_LANGUAGES, WALKTHROUGH_EFFORTS } from '@shared/voice'
+import { VOICE_BARGE_INS, VOICE_LANGUAGES } from '@shared/voice'
 import { VOICE_CATALOG } from '@shared/voice-catalog'
 
 import type { ChoiceOption } from '@agentic-workstation/ui/ChoiceField.types'
@@ -28,13 +28,6 @@ export const voiceChoices = (language: VoiceLanguage): ChoiceOption[] =>
 
 export const bargeInChoices = (t: TFunction): ChoiceOption[] =>
   VOICE_BARGE_INS.map((level) => ({ value: level, label: t(`settings.voice.bargeIn_${level}`) }))
-
-/** Уровень рассуждений на время показа (ADR 0138): как в разговоре или свой. */
-export const walkthroughEffortChoices = (t: TFunction): ChoiceOption[] =>
-  WALKTHROUGH_EFFORTS.map((level) => ({
-    value: level,
-    label: t(`settings.voice.walkthroughEffort_${level}`),
-  }))
 
 export const permissionChoices = (t: TFunction): ChoiceOption[] =>
   VOICE_MODES.map((mode) => ({ value: mode, label: t(`agentPanel.modes.labels.${mode}`) }))

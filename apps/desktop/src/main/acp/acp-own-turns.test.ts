@@ -190,7 +190,10 @@ describe('свои ходы Kimi мимо ACP', { timeout: 30_000 }, () => {
     write(journal.result(2, 'Serving on 3028'), journal.ended(2))
     await vi.waitFor(() => expect(runtime.meta.status).toBe('idle'), WAIT)
     await vi.waitFor(
-      () => expect(calls).toEqual([{ conversationId: id, reason: 'turnDone' }]),
+      () =>
+        expect(calls).toEqual([
+          { conversationId: id, reason: 'turnDone', at: expect.any(Number) as number },
+        ]),
       WAIT,
     )
 
@@ -260,5 +263,26 @@ describe('свои ходы Kimi мимо ACP', { timeout: 30_000 }, () => {
     await vi.waitFor(() => expect(runtime.meta.outcome).toBe('done'), WAIT)
 
     expect(callsOf(await fakeCalls(dir), 'session/resume')).toHaveLength(1)
+  })
+
+  it('«отправить сейчас» во время своего хода Kimi: процесс перезапускается, сообщение уходит сразу', async () => {
+    const { tabs, id, runtime } = await afterFirstTurn()
+
+    write(journal.report(2, 'bash-1'), journal.say(2, 'Working.'))
+    await vi.waitFor(() => expect(runtime.meta.status).toBe('running'), WAIT)
+    await runtime.enqueue({ text: 'urgent', images: [] })
+    await tabs.actions.sendQueued(id, runtime.meta.queue[0]?.id ?? '')
+
+    await vi.waitFor(async () => {
+      expect(callsOf(await fakeCalls(dir), 'session/prompt')).toHaveLength(2)
+    }, WAIT)
+    await vi.waitFor(() => expect(runtime.meta.outcome).toBe('done'), WAIT)
+
+    const calls = await fakeCalls(dir)
+
+    expect(callsOf(calls, 'session/cancel')).toEqual([])
+    expect(callsOf(calls, 'session/resume')).toHaveLength(1)
+    expect(runtime.meta.queue).toEqual([])
+    expect(await textsOf(tabs, id)).toContain('user:urgent')
   })
 })

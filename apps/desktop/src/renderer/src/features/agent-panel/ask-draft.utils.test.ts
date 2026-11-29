@@ -6,6 +6,7 @@ import {
   askAnswered,
   openOwnAnswer,
   ownAnswerText,
+  nextUnanswered,
   writeOwnAnswer,
   EMPTY_ASK_DRAFT,
   firstUnanswered,
@@ -30,6 +31,16 @@ describe('ответы на вопрос', () => {
 
     expect(firstUnanswered([single, multi], draft)).toBe(1)
     expect(askAnswered([single, multi], draft)).toBe(false)
+  })
+
+  it('Enter ведёт к следующему неотвеченному, а с последнего - к пропущенному сверху', () => {
+    const third = { ...single, question: 'Third?' }
+    const questions = [single, multi, third]
+    const secondDone = togglePick(EMPTY_ASK_DRAFT, multi, 1, 'x')
+
+    expect(nextUnanswered(questions, EMPTY_ASK_DRAFT, 0)).toBe(1)
+    expect(nextUnanswered(questions, secondDone, 0)).toBe(2)
+    expect(nextUnanswered(questions, togglePick(secondDone, third, 2, 'A'), 2)).toBe(0)
   })
 
   it('свой ответ - текстом: файл и картинка ссылкой на путь, незаписанная вставка - без ссылки', () => {

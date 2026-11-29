@@ -32,14 +32,15 @@ export type GhostHintProps = {
   boxRef: RefObject<HTMLDivElement | null>
 }
 
-/** Кнопки ряда под полем, которые что-то делают с сообщением: скрепка, «/» и лупа. */
+/** Кнопки ряда под полем: скрепка и «/» - к сообщению, микрофон - звонок в этом чате. */
 export type WritingToolsProps = {
+  projectPath: string
+  /** null - разговора ещё нет: звонок откроет новый. */
+  conversationId: string | null
   canSlash: boolean
   onAttach: () => void
   onSlash: () => void
-  /** Лупа - окно поиска по разговорам над панелью; null - провайдер поиска не умеет. */
-  onSearch: (() => void) | null
-  /** Что ряд отдал на узкой панели: «/» и лупу (composer-fit.utils.ts). */
+  /** Что ряд отдал на узкой панели: «/» (composer-fit.utils.ts). */
   dropped: ReadonlySet<FitStep>
 }
 

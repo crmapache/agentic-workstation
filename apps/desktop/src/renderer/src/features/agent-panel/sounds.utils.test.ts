@@ -19,7 +19,7 @@ describe('звуки подряд', () => {
 })
 
 describe('смотрит ли человек на вкладку', () => {
-  const call = { conversationId: 'c1', reason: 'turnDone' as const }
+  const call = { conversationId: 'c1', reason: 'turnDone' as const, at: 0 }
   const view = { activeConversationId: 'c1', panelShown: true, windowFocused: true }
 
   it('открытая вкладка в окне впереди - звать незачем', () => {

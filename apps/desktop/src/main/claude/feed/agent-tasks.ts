@@ -1,13 +1,12 @@
 import type { CliTask, ClosedReason, ToolFeedItem, CliTaskOutcome } from '@shared/conversation-feed'
 
 import type { CliMessage } from '../cli/cli-messages'
-import { isRecord, stringField } from '../cli/cli-messages'
+import { recordField, stringField } from '../cli/cli-messages'
 import type { FeedStore } from '../../agents/feed/feed-store'
 import {
   AGENT_CALLS,
-  MONITOR_CALL,
   NOTIFIED_TASK,
-  MAX_AGENT_STEPS,
+  NOTIFIED_RESULT,
   NOTIFIED_STATUS,
   LAUNCHED_TASK_ID,
   NOTIFIED_SUMMARY,
@@ -16,89 +15,24 @@ import {
   NOTIFIED_TOOL_USE,
   NOTIFICATION_BLOCK,
 } from './agent-tasks.constants'
+import type { ShellKind } from './cli-task'
+import {
+  tagOf,
+  textOf,
+  newTask,
+  withStep,
+  outcomeOf,
+  shellName,
+  kindOfCall,
+  isShellTask,
+  shellKindOf,
+  isBackgroundCommand,
+} from './cli-task'
 import { claudeToolAction } from './tool-action'
 import { fleetOf } from './workflow-fleet'
 
-const newTask = (
-  taskId: string,
-  kind: CliTask['kind'],
-  background: boolean,
-  startedAt: number,
-): CliTask => ({
-  taskId,
-  kind,
-  background,
-  startedAt,
-  endedAt: 0,
-  activity: '',
-  steps: [],
-  trimmed: 0,
-  fleet: null,
-  outcome: null,
-  summary: '',
-})
-
-const outcomeOf = (status: string): CliTaskOutcome =>
-  status === 'failed'
-    ? 'failed'
-    : status === 'stopped' || status === 'killed'
-      ? 'stopped'
-      : 'completed'
-
-const kindOfCall = (name: string): CliTask['kind'] => (name === 'Workflow' ? 'workflow' : 'agent')
-
-/** Задача за процессом CLI, а не за агентом: фоновая команда или наблюдатель. */
-type ShellKind = Extract<CliTask['kind'], 'command' | 'monitor'>
-
 /** Фоновая задача, погибшая с процессом: лента скажет о ней отметкой своего вида. */
 export type LostTask = { kind: ShellKind; name: string }
-
-/** Фоновая команда - Bash с run_in_background; долгая обычная идёт тем же каналом, но видна своей карточкой. */
-const isBackgroundCommand = (call: ToolFeedItem) =>
-  call.name === 'Bash' && call.input['run_in_background'] === true
-
-/** Чья задача local_bash или monitor_ws: наблюдателя, фоновой команды или ничья из наших. */
-const shellKindOf = (call: ToolFeedItem): ShellKind | null => {
-  if (call.name === MONITOR_CALL) return 'monitor'
-
-  return isBackgroundCommand(call) ? 'command' : null
-}
-
-/** Задача команды или наблюдателя: шагов агента у неё нет, конец закрывает задачу, а не карточку. */
-const isShellTask = (task: CliTask | undefined) =>
-  task?.kind === 'command' || task?.kind === 'monitor'
-
-/** Как назвать фоновую задачу в ленте: её описание, без него - сама команда или адрес. */
-const shellName = ({ action }: ToolFeedItem) => {
-  if (action.kind === 'command') return action.description || action.command
-  if (action.kind === 'monitor') return action.description || action.command || action.url
-
-  return ''
-}
-
-const tagOf = (pattern: RegExp, text: string) => pattern.exec(text)?.[1]?.trim() ?? ''
-
-/** Текст сообщения транскрипта: строка или текстовые блоки. */
-const textOf = (content: unknown): string => {
-  if (typeof content === 'string') return content
-  if (!Array.isArray(content)) return ''
-
-  return content
-    .filter(isRecord)
-    .filter((block) => block['type'] === 'text')
-    .map((block) => stringField(block, 'text'))
-    .join('\n')
-}
-
-/** Шаг в журнал агента: старые срезаются пределом, срезанные считаются числом. */
-export const withStep = (task: CliTask, step: string): Pick<CliTask, 'steps' | 'trimmed'> => {
-  const steps = [...task.steps, step]
-  const over = steps.length - MAX_AGENT_STEPS
-
-  return over > 0
-    ? { steps: steps.slice(over), trimmed: task.trimmed + over }
-    : { steps, trimmed: task.trimmed }
-}
 
 /**
  * Задачи CLI (события task_*): субагенты, флоты workflow, фоновые команды и наблюдатели
@@ -106,6 +40,8 @@ export const withStep = (task: CliTask, step: string): Pick<CliTask, 'steps' | '
  * приходит двумя путями (вызов в ответе модели и системные события), переживает ход,
  * который её поднял, и находится по двум именам (tool_use_id и task_id). Агента,
  * поднятого скиллом, вызова Task в потоке нет вовсе - для него заводится свой вызов.
+ * Агент, которого модель продолжила сообщением (SendMessage), приходит новым task_started
+ * с прежним task_id - и снова идёт в своей карточке (запись - `__fixtures__/agent-resume.ndjson`).
  * Всё узнанное ложится в поле task вызова; учёт фонового - здесь.
  */
 export class AgentTasks {
@@ -224,12 +160,25 @@ export class AgentTasks {
   }
 
   /**
-   * Уведомление о задаче из транскрипта: живьём конец приходит своим событием, а в
-   * транскрипте его хранит только сообщение, которое CLI пишет агенту от имени человека.
-   * Только для replay - иначе итог лёг бы в карточку дважды.
+   * Строка транскрипта о фоновой задаче, только для replay: живьём конец приходит своим
+   * событием, и итог лёг бы в карточку дважды. Уведомление CLI пишет агенту от имени человека,
+   * отчёт агента в нём - <result>. В режиме Auto отчёт приходит раньше служебной строкой
+   * (SubagentHandback, `origin.handback`), а уведомление вместо него отсылает к ней.
    */
-  applyReplayedNotification(content: unknown, at: number): void {
-    for (const block of textOf(content).match(NOTIFICATION_BLOCK) ?? []) {
+  applyReplayed(message: CliMessage, at: number): void {
+    const origin = recordField(message, 'origin')
+
+    if (origin['handback'] === true) {
+      const card = this.agentCardOf(stringField(origin, 'senderTaskId'))
+
+      if (card) this.report(card, stringField(origin, 'handbackReportText'), at)
+
+      return
+    }
+
+    for (const block of textOf(recordField(message, 'message')['content']).match(
+      NOTIFICATION_BLOCK,
+    ) ?? []) {
       const call = this.tool(tagOf(NOTIFIED_TOOL_USE, block))
 
       if (!call) continue
@@ -237,8 +186,9 @@ export class AgentTasks {
       const outcome = outcomeOf(tagOf(NOTIFIED_STATUS, block))
       const summary = tagOf(NOTIFIED_SUMMARY, block)
 
-      if (AGENT_CALLS.has(call.name)) this.finish(call, outcome, summary, at)
-      else if (isBackgroundCommand(call)) {
+      if (AGENT_CALLS.has(call.name)) {
+        this.finish(call, outcome, tagOf(NOTIFIED_RESULT, block) || summary, at)
+      } else if (isBackgroundCommand(call)) {
         const task = call.task ?? newTask(tagOf(NOTIFIED_TASK, block), 'command', true, 0)
 
         this.setTask(call, { ...task, outcome, summary, endedAt: at })
@@ -271,6 +221,12 @@ export class AgentTasks {
 
       return this.setTask(call, { ...task, taskId, startedAt: at })
     }
+
+    // Агента продолжили сообщением (SendMessage): task_id прежний, а tool_use_id - вызова
+    // SendMessage. Это тот же агент: оживает его карточка, а не встаёт новая или ничего.
+    const known = this.agentCardOf(taskId)
+
+    if (known) return this.resume(known, message, taskId, at)
 
     this.startOwnCall(
       message,
@@ -320,6 +276,36 @@ export class AgentTasks {
     })
   }
 
+  /**
+   * Агент снова в работе по сообщению модели - после своего отчёта, обрыва процесса или из
+   * ленты транскрипта: карточка снова идёт с нового запуска и держит работу разговора, конец
+   * придёт уведомлением. Строки агента CLI и дальше пишет с tool_use_id первого запуска, так
+   * что журнал продолжается в той же карточке. Прежний отчёт виден, пока не придёт новый.
+   */
+  private resume(card: ToolFeedItem, message: CliMessage, taskId: string, at: number) {
+    const task = card.task ?? newTask(taskId, 'agent', true, at)
+    const activity = stringField(message, 'description') || task.activity
+
+    this.cards.set(taskId, card.id)
+    this.background.add(card.id)
+    this.store.put({
+      ...card,
+      status: 'running',
+      startedAt: at,
+      endedAt: 0,
+      closedReason: null,
+      task: {
+        ...task,
+        taskId,
+        background: true,
+        startedAt: at,
+        endedAt: 0,
+        outcome: null,
+        activity,
+      },
+    })
+  }
+
   private progress(message: CliMessage, taskId: string) {
     const call = this.cardOf(taskId, message)
     const task = call?.task
@@ -343,7 +329,10 @@ export class AgentTasks {
 
   private notified(message: CliMessage, taskId: string, at: number) {
     const outcome = outcomeOf(stringField(message, 'status'))
-    const summary = stringField(message, 'summary')
+    // В режиме Auto отчёт пришёл сообщением (SubagentHandback), summary лишь отсылает к нему, а
+    // сам отчёт уведомление несёт отдельно (2.1.331, `__fixtures__/agent-handback.ndjson`).
+    const handback = stringField(recordField(message, 'handback_report'), 'text')
+    const summary = handback || stringField(message, 'summary')
     const commandId = this.commands.get(taskId)
     const call = commandId ? this.tool(commandId) : this.cardOf(taskId, message)
 
@@ -357,6 +346,20 @@ export class AgentTasks {
     }
 
     if (AGENT_CALLS.has(call.name)) this.finish(call, outcome, summary, at)
+  }
+
+  /**
+   * Отчёт агента сообщением из транскрипта (режим Auto): итог карточки, идущая закрывается. Он
+   * важнее и итога закрытой: продолженный агент отчитывается каждым запуском, видно последний.
+   */
+  private report(card: ToolFeedItem, text: string, at: number) {
+    if (!text) return
+
+    this.finish(card, 'completed', text, at)
+
+    const closed = this.tool(card.id)
+
+    if (closed) this.store.put({ ...closed, result: { text, isError: false, truncated: false } })
   }
 
   /** Конец агента по уведомлению. Идущий вызов закрывается им; закрытый результатом - только итог задачи. */
@@ -386,6 +389,20 @@ export class AgentTasks {
       this.tool(this.cards.get(taskId) ?? '') ??
       this.tool(stringField(message, 'tool_use_id')) ??
       this.tool(taskId)
+    )
+  }
+
+  /**
+   * Карточка агента по task_id: из учёта, а когда учёт забыт (перезапуск процесса, лента из
+   * транскрипта) - по задаче в самой ленте: её имя карточка хранит.
+   */
+  private agentCardOf(taskId: string): ToolFeedItem | undefined {
+    return (
+      this.tool(this.cards.get(taskId) ?? '') ??
+      this.store.items.findLast(
+        (item): item is ToolFeedItem =>
+          item.kind === 'tool' && AGENT_CALLS.has(item.name) && item.task?.taskId === taskId,
+      )
     )
   }
 

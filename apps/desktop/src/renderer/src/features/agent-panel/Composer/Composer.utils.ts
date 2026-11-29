@@ -4,11 +4,17 @@ import type { Conversation, QueuedMessage } from '@shared/conversation'
 import type { FeedItem } from '@shared/conversation-feed'
 import type { DraftToken } from '@shared/message-draft'
 
-/** Подсказка в пустом поле: ждёт ответа на вопрос, идёт ход, режим плана или обычная. */
-export const placeholderKey = (conversation: Conversation | null): ParseKeys => {
+/**
+ * Подсказка в пустом поле: ждёт ответа на вопрос, идёт ход, режим плана или обычная. Посреди хода
+ * агент без слов посреди хода (steering - PanelCapabilities) прочтёт сообщение только после хода.
+ */
+export const placeholderKey = (conversation: Conversation | null, steering: boolean): ParseKeys => {
   if (conversation?.pending) return 'agentPanel.composer.placeholderWaiting'
-  if (conversation && conversation.status !== 'idle')
-    return 'agentPanel.composer.placeholderRunning'
+  if (conversation && conversation.status !== 'idle') {
+    return steering
+      ? 'agentPanel.composer.placeholderRunning'
+      : 'agentPanel.composer.placeholderQueued'
+  }
   if (conversation?.permissionMode === 'plan') return 'agentPanel.composer.placeholderPlan'
 
   return 'agentPanel.composer.placeholder'

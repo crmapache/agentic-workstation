@@ -11,8 +11,8 @@ import { canStopCall, callStateText } from '../../../state/voice.utils'
 import styles from './VoiceCallBar.module.scss'
 
 /**
- * Полоса голосового звонка над полем его разговора (ADR 0104): что звонок делает, живой текст
- * реплики, пока человек говорит, и кнопки - микрофон (у звонка из панели), «Стоп» (агент
+ * Полоса голосового звонка над полем его разговора (ADR 0104, 0140): что звонок делает (и идёт ли
+ * показ на экране), живой текст реплики, пока человек говорит, и кнопки - микрофон (у звонка из панели), «Стоп» (агент
  * замолкает и останавливается; гаснет, пока звонок только слушает) и положить трубку. Звонок с
  * телефона виден и здесь.
  */
@@ -27,7 +27,7 @@ export const VoiceCallBar = ({ call }: { call: VoiceCallView }) => {
   return (
     <div className={styles.callBar}>
       <Badge tone={call.state === 'reconnecting' ? 'warning' : 'accent'}>
-        {call.mode === 'walkthrough'
+        {call.screen === 'showing'
           ? t('walkthrough.barState', { state: callStateText(t, call) })
           : callStateText(t, call)}
       </Badge>

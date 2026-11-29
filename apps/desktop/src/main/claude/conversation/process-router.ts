@@ -10,6 +10,7 @@ import { COMMAND_RESULT_GRACE_MS, BACKGROUND_WAKE_GRACE_MS } from './conversatio
 import { forgetTitle } from './session-title'
 import { lifecycleOf, isFinalState, isStartupResult } from './turn-command'
 import { usageFromResult, liveContextTokens, usageFromContextReply } from './usage'
+import { gateWake, releaseWake } from './wake-gate'
 
 let modelsAsked = false
 
@@ -144,10 +145,25 @@ const applyLifecycle = (runtime: ConversationRuntime, uuid: string, state: strin
 }
 
 /**
- * Строка потока CLI - в ленту и в состояние разговора. Субагенты (`parent_tool_use_id`)
- * и их init ход не начинают и цифры контекста не трогают.
+ * Строка потока CLI - в ленту и в состояние разговора. Ход, который CLI начал сам, становится
+ * ходом со следующей строкой, а пустой подъём не становится вовсе (wake-gate.ts).
  */
 export const routeMessage = (runtime: ConversationRuntime, message: CliMessage): void => {
+  for (const line of gateWake(runtime, message)) routeLine(runtime, line)
+}
+
+/** Придержанный init хода, который CLI начал сам, - в разговор сейчас (вопрос, выход процесса). */
+export const flushWake = (runtime: ConversationRuntime): void => {
+  const init = releaseWake(runtime)
+
+  if (init) routeLine(runtime, init)
+}
+
+/**
+ * Строка потока, прошедшая придержку. Субагенты (`parent_tool_use_id`) и их init ход не
+ * начинают и цифры контекста не трогают.
+ */
+const routeLine = (runtime: ConversationRuntime, message: CliMessage): void => {
   const { meta } = runtime
   const { feed, host } = claudeOf(runtime)
   const isMain = !message['parent_tool_use_id']
@@ -181,7 +197,7 @@ export const routeMessage = (runtime: ConversationRuntime, message: CliMessage):
   callFromMessage(runtime, message, isMain)
 
   // Картина лимита поменялась (CLI шлёт это, когда окно подходит к пределу или упёрлось).
-  if (message.type === 'rate_limit_event') host.onUsageHint(runtime)
+  if (message.type === 'rate_limit_event') host.onUsageHint(runtime, message)
 
   // Лента держит дифф правки обрезанным для показа - точные правки хода копит откат; их же
   // видит локальная история (ADR 0045): «до» правки агента, если её снимок опоздал.

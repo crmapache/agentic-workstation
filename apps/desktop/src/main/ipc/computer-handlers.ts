@@ -43,8 +43,8 @@ const assertStroke = (
 
 /**
  * Каналы Computer Use (ADR 0057): кнопки капсулы, запрос разрешений macOS, метки показа
- * Walkthrough поверх экрана (ADR 0134) и инструменты человека в нём (ADR 0135) - его окна
- * Computer Use держит само.
+ * Walkthrough поверх экрана (ADR 0134) и пульт звонка с инструментами человека (ADR 0135, 0140) -
+ * его окна Computer Use держит само.
  */
 export const createComputerHandlers = (
   computer: ComputerRuntime,
@@ -55,6 +55,8 @@ export const createComputerHandlers = (
     askComputerPermission(assertOneOf(permission, PERMISSIONS, 'permission')),
   'walkthrough:view': () => computer.walkthroughView(),
   'walkthrough:panel': () => computer.walkthroughPanel(),
+  'walkthrough:mute': ({ on }) => computer.walkthrough.mute(on === true),
+  'walkthrough:hangUp': () => computer.walkthrough.hangUp(),
   'walkthrough:pick': ({ pen }) =>
     computer.walkthrough.pick(pen === null ? null : assertOneOf(pen, WALKTHROUGH_PENS, 'pen')),
   'walkthrough:erase': () => computer.walkthrough.erase(),

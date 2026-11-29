@@ -11,15 +11,17 @@ import { useIpcEvent } from '../../../lib/ipc.hooks'
 import { useActionNoticeStore } from '../../../state/action-notice.store'
 import { useReadAloudStore } from '../../../state/read-aloud.store'
 import { useVoice } from '../../../state/voice.queries'
+import { playHangUpTone } from './hang-up-tone'
 import { ENDED_NOTICES } from './VoiceHost.constants'
 
 /** Тон «соединено»: звонок готов слушать (spec, «Соединено»). */
 const CONNECTED_TONE_HZ = 880
 
 /**
- * Звук звонка из панели, пока он идёт: микрофон - кадрами в главный процесс, ответ - в динамик,
- * сигналы звонка - приглушить, сбросить, тон. Звонок с телефона окно не озвучивает: его звук
- * на телефоне. Микрофон не дался - трубка кладётся, а не висит немой.
+ * Звук звонка из окна, пока он идёт: тон «соединено», микрофон - кадрами в главный процесс,
+ * ответ - в динамик, сигналы звонка - приглушить, сбросить, тон, а в конце - сигнал «трубку
+ * положили» (ADR 0140). Звонок с телефона окно не озвучивает: его звук на телефоне. Микрофон не
+ * дался - трубка кладётся, а не висит немой.
  */
 export const useDesktopCallAudio = () => {
   const { t } = useTranslation()
@@ -74,6 +76,8 @@ export const useDesktopCallAudio = () => {
     else if (cue.kind === 'tone') player.current?.tone()
     else if (cue.kind === 'ended') {
       const notice = ENDED_NOTICES[cue.reason]
+
+      if (cue.reason !== 'shutdown') playHangUpTone()
 
       if (notice) showNotice({ tone: 'danger', title: t(notice) })
     }

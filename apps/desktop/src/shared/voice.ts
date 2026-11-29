@@ -5,9 +5,9 @@ import { isProviderId } from './providers'
 import { VOICE_CATALOG } from './voice-catalog'
 
 /**
- * Голосовой режим (ADR 0104): живой разговор с агентом IDE голосом - с телефона или из панели.
- * Речь распознаёт и озвучивает Deepgram (Flux STT и Flux TTS) из главного процесса, думает
- * обычный разговор панели в проекте Home.
+ * Голосовой режим (ADR 0104, 0140): живой разговор с агентом IDE голосом - из поля ввода чата или с
+ * телефона. Речь распознаёт и озвучивает Deepgram (Flux STT и Flux TTS) из главного процесса,
+ * думает разговор панели: из окна - тот чат, где нажат микрофон, с телефона - новый чат в Home.
  */
 
 /**
@@ -30,8 +30,11 @@ export type VoiceMark = { lang: VoiceLanguage }
  */
 export type VoiceOutgoing = VoiceMark & {
   heard?: string | null | undefined
-  /** Реплика показа Walkthrough (ADR 0134): пометка говорит модели, что она показывает на экране. */
-  walkthrough?: boolean | undefined
+  /**
+   * Экран в звонке (ADR 0140): ready - модель может показывать на экране, если её попросят;
+   * showing - показ идёт. Нет - звонок без экрана (с телефона или без коннектора Walkthrough).
+   */
+  screen?: VoiceScreen | undefined
   /** Сколько пометок человек нарисовал на экране к этой реплике (ADR 0135): модели их смотреть. */
   drawn?: number | undefined
 }
@@ -48,14 +51,6 @@ export type VoiceBargeIn = 'high' | 'medium' | 'low' | 'button'
 
 export const VOICE_BARGE_INS: readonly VoiceBargeIn[] = ['high', 'medium', 'low', 'button']
 
-/**
- * Уровень рассуждений разговора на время показа Walkthrough (ADR 0138): chat - какой стоит у
- * разговора; иначе IDE ставит этот уровень, пока идёт показ, и возвращает прежний после.
- */
-export type WalkthroughEffort = 'chat' | 'low' | 'medium' | 'high'
-
-export const WALKTHROUGH_EFFORTS: readonly WalkthroughEffort[] = ['chat', 'low', 'medium', 'high']
-
 /** Где обрабатывает Deepgram: api.deepgram.com или api.eu.deepgram.com. */
 export type VoiceRegion = 'global' | 'eu'
 
@@ -69,17 +64,16 @@ export type VoiceSettings = {
   speed: number
   bargeIn: VoiceBargeIn
   /**
-   * Режим разрешений голосового разговора. Распознавание иногда ошибается, а Home - широкая
-   * папка: по умолчанию спрашивать перед записью и командами.
+   * Режим разрешений звонка с телефона - его новый чат в Home. Распознавание иногда ошибается, а
+   * Home - широкая папка: по умолчанию спрашивать перед записью и командами. Звонок из окна идёт в
+   * открытом чате с его режимом.
    */
   permissionMode: PermissionMode
-  /** Чья панель думает за звонок. */
+  /** Чья панель думает за звонок с телефона; звонок из окна - панель того чата. */
   provider: ProviderId
   region: VoiceRegion
   /** Тихий сигнал «я ещё тут», пока агент долго работает молча. */
   stillHere: boolean
-  /** Уровень рассуждений разговора, пока идёт показ Walkthrough. */
-  walkthroughEffort: WalkthroughEffort
 }
 
 export const VOICE_SPEED_MIN = 0.5
@@ -115,7 +109,6 @@ export const DEFAULT_VOICE_SETTINGS: VoiceSettings = {
   provider: 'claude',
   region: 'global',
   stillHere: true,
-  walkthroughEffort: 'high',
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -136,7 +129,10 @@ export const clampVoiceSpeed = (value: unknown): number => {
   return Math.round(clamped / VOICE_SPEED_STEP) * VOICE_SPEED_STEP
 }
 
-/** Настройки с диска или из окна: негодное поле - умолчание, а не ошибка. */
+/**
+ * Настройки с диска или из окна: негодное поле - умолчание, а не ошибка; чужое поле (например,
+ * walkthroughEffort до ADR 0140) - отбрасывается.
+ */
 export const parseVoiceSettings = (value: unknown): VoiceSettings => {
   const raw = isRecord(value) ? value : {}
   const voices = isRecord(raw['voices']) ? raw['voices'] : {}
@@ -160,9 +156,6 @@ export const parseVoiceSettings = (value: unknown): VoiceSettings => {
     provider: isProviderId(raw['provider']) ? raw['provider'] : 'claude',
     region: raw['region'] === 'eu' ? 'eu' : 'global',
     stillHere: raw['stillHere'] !== false,
-    walkthroughEffort:
-      WALKTHROUGH_EFFORTS.find((level) => level === raw['walkthroughEffort']) ??
-      DEFAULT_VOICE_SETTINGS.walkthroughEffort,
   }
 }
 
@@ -181,17 +174,10 @@ export type VoiceView = {
 }
 
 /**
- * Почему звонок не начался: голос недоступен, уже идёт другой звонок, нет провайдера из
- * настроек, macOS не дала микрофон, разговор не открылся.
+ * Почему звонок не начался: голос недоступен, уже идёт другой звонок, нет панели провайдера,
+ * macOS не дала микрофон, разговор не открылся.
  */
-export type VoiceStartRefusal =
-  | VoiceUnavailable
-  | 'busy'
-  | 'noProvider'
-  | 'microphone'
-  | 'failed'
-  /** Показ Walkthrough (ADR 0134) не готов в проекте: нет коннектора, Computer Use или Browser. */
-  | 'walkthroughOff'
+export type VoiceStartRefusal = VoiceUnavailable | 'busy' | 'noProvider' | 'microphone' | 'failed'
 
 export type VoiceStartOutcome =
   { ok: true; call: VoiceCallView } | { ok: false; reason: VoiceStartRefusal }
@@ -226,16 +212,16 @@ export type VoiceCallState =
 export type VoiceOrigin = 'desktop' | 'phone'
 
 /**
- * Что за звонок: разговор голосом (новый чат в Home, ADR 0104) или показ Walkthrough на экране в
- * выбранном чате панели (ADR 0134).
+ * Экран в звонке (ADR 0140): ready - модель покажет на экране, если её попросят, showing - показ
+ * идёт. Звонок только голосом (с телефона, или в проекте не готов Walkthrough) экрана не имеет.
  */
-export type VoiceCallMode = 'call' | 'walkthrough'
+export type VoiceScreen = 'ready' | 'showing'
 
 /**
- * Начать показ Walkthrough из панели провайдера: в выбранном разговоре проекта, а нет его - в
- * новом разговоре этого проекта.
+ * Звонок из поля ввода чата (ADR 0140): в этом разговоре панели провайдера, а пустая вкладка без
+ * разговора - в новом разговоре проекта.
  */
-export type WalkthroughStart = {
+export type VoiceStart = {
   provider: ProviderId
   projectPath: string
   conversationId: string | null
@@ -253,7 +239,8 @@ export type VoiceCallView = {
   conversationId: string
   provider: ProviderId
   origin: VoiceOrigin
-  mode: VoiceCallMode
+  /** Экран в звонке (ADR 0140); null - звонок только голосом. */
+  screen: VoiceScreen | null
   state: VoiceCallState
   /** Имя инструмента, пока агент работает (state working); иначе null. */
   tool: string | null

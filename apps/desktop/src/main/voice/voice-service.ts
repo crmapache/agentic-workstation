@@ -5,15 +5,14 @@ import type { FeedPatch } from '@shared/conversation-feed'
 import type { ProviderId } from '@shared/providers'
 import type {
   VoiceView,
+  VoiceStart,
   VoiceOrigin,
   VoiceRegion,
   VoiceCallEnd,
-  VoiceCallMode,
   VoiceCallView,
   VoiceKeyCheck,
   VoiceLanguage,
   VoiceCapability,
-  WalkthroughStart,
   VoiceStartOutcome,
   VoiceStartRefusal,
   VoiceSetKeyOutcome,
@@ -21,7 +20,6 @@ import type {
 import type { VoiceReadRefusal } from '@shared/voice-reading'
 
 import type { ConversationsPort } from '../remote/bridge/bridge-ports'
-import { lendEffort } from './call-effort'
 import { previewVoice } from './voice-preview'
 import type { VoiceSamples } from './voice-samples'
 import type { VoiceStore } from './voice-store'
@@ -34,13 +32,15 @@ import type { ReadRequest } from './reading/voice-reader'
 import { VoiceReader } from './reading/voice-reader'
 
 /**
- * Показ Walkthrough (ADR 0134, 0135) для звонка: готов ли он в проекте (коннектор, Computer Use и
- * Browser), начало (панель инструментов человека), забрать ли реплику человека в ответ ожиданию
- * агента, сколько пометок он нарисовал к реплике и конец показа - убрать метки, вернуть к чату.
+ * Экран в звонке (ADR 0134, 0135, 0140): готов ли показ в проекте (коннектор, Computer Use и
+ * Browser) - тогда звонок может показывать на экране; начало звонка с экраном, каждая перемена его
+ * состояния (пульт сбоку экрана), забрать ли реплику человека в ответ ожиданию агента, сколько
+ * пометок он нарисовал к реплике и конец звонка - убрать показ и пульт, вернуть к чату.
  */
 export type WalkthroughHooks = {
   isReady: (projectPath: string) => boolean
   started: (conversationId: string) => void
+  viewed: (call: VoiceCallView) => void
   intercept: (conversationId: string, utterance: Utterance) => boolean
   drawn: (conversationId: string) => number
   ended: (conversationId: string, reason: VoiceCallEnd) => void
@@ -61,7 +61,7 @@ export type VoiceServiceDeps = {
   onView: (view: VoiceView) => void
   /** Звонок кончился: телефону - пуш, когда агент доделает (ADR 0104). */
   onEnded?: ((call: VoiceCallView, reason: VoiceCallEnd) => void) | undefined
-  /** Показ на экране (ADR 0134); нет - кнопка показа отвечает «не готов». */
+  /** Показ на экране (ADR 0134, 0140); нет - звонки только голосом. */
   walkthrough?: WalkthroughHooks | undefined
 }
 
@@ -73,13 +73,13 @@ export const realTimer: Timer = (run, ms) => {
 }
 
 /**
- * Голосовой режим IDE (ADR 0104): настройки, ключ и звонок. Звонок один на IDE: из панели или
- * с телефона. Он открывает новый разговор в Home у провайдера из настроек и живёт, пока его не
- * положат; лента и состояние панелей доходят до него отсюда.
+ * Голосовой режим IDE (ADR 0104, 0140): настройки, ключ и звонок. Звонок один на IDE: из поля ввода
+ * чата - в этом чате, с телефона - в новом разговоре Home у провайдера из настроек. Живёт, пока его
+ * не положит человек; лента и состояние панелей доходят до него отсюда.
  */
 export class VoiceService {
-  /** Звонок и его панель; restore - вернуть разговору уровень рассуждений после показа. */
-  private active: { call: VoiceCall; provider: ProviderId; restore?: () => void } | null = null
+  /** Звонок и его панель. */
+  private active: { call: VoiceCall; provider: ProviderId } | null = null
   /**
    * Звонок поднимается (разговор ещё открывается): бронь ставится до первого ожидания, иначе два
    * старта в одну секунду (двойное нажатие, панель и телефон) открыли бы два звонка.
@@ -168,8 +168,8 @@ export class VoiceService {
     return this.deps.checkKey(candidate, this.deps.store.settings.region)
   }
 
-  /** Начать звонок с этой конечной точкой: новый разговор в Home, Deepgram, «слушаю». */
-  async start(endpoint: VoiceEndpoint): Promise<VoiceStartOutcome> {
+  /** Звонок с телефона (ADR 0104): новый разговор в Home, Deepgram, «слушаю». Экрана у него нет. */
+  async startHome(endpoint: VoiceEndpoint): Promise<VoiceStartOutcome> {
     const { store, panels, homePath } = this.deps
     const ready = this.readyToCall()
 
@@ -185,26 +185,22 @@ export class VoiceService {
     const conversation = () =>
       port.newConversation(home, { permissionMode: settings.permissionMode })
 
-    return this.dial(conversation, { endpoint, port, key: ready.key, mode: 'call' })
+    return this.dial(conversation, { endpoint, port, key: ready.key, canShow: false })
   }
 
   /**
-   * Показ Walkthrough (ADR 0134) с этой конечной точкой: звонок в выбранном разговоре панели, а
-   * нет его - в новом разговоре проекта в режиме новых вкладок человека. Показ не готов в проекте
-   * (нет коннектора, Computer Use или Browser) - отказ.
+   * Звонок из поля ввода чата (ADR 0140): в этом разговоре панели, а пустая вкладка - в новом
+   * разговоре проекта в режиме новых вкладок человека. Готов в проекте Walkthrough (коннектор,
+   * Computer Use и Browser) - звонок может показывать на экране, когда человек попросит.
    */
-  async startWalkthrough(
-    endpoint: VoiceEndpoint,
-    request: WalkthroughStart,
-  ): Promise<VoiceStartOutcome> {
+  async start(endpoint: VoiceEndpoint, request: VoiceStart): Promise<VoiceStartOutcome> {
     const ready = this.readyToCall()
 
     if (!ready.ok) return ready
 
     const { projectPath, conversationId } = request
-
-    if (!this.deps.walkthrough?.isReady(projectPath)) return { ok: false, reason: 'walkthroughOff' }
-
+    const canShow =
+      endpoint.origin === 'desktop' && (this.deps.walkthrough?.isReady(projectPath) ?? false)
     const port = this.deps.panels().find((candidate) => candidate.provider === request.provider)
 
     if (!port?.info()) return { ok: false, reason: 'noProvider' }
@@ -220,14 +216,14 @@ export class VoiceService {
       return port.newConversation(projectPath, permissionMode ? { permissionMode } : {})
     }
 
-    return this.dial(conversation, { endpoint, port, key: ready.key, mode: 'walkthrough' })
+    return this.dial(conversation, { endpoint, port, key: ready.key, canShow })
   }
 
-  /** Звонок показа Walkthrough в этом разговоре; нет его - null. */
-  walkthroughIn(conversationId: string): VoiceCall | null {
+  /** Звонок этого разговора, который может показывать на экране; нет такого - null. */
+  callIn(conversationId: string): VoiceCall | null {
     const call = this.active?.call
 
-    return call?.mode === 'walkthrough' && call.conversationId === conversationId ? call : null
+    return call?.screen && call.conversationId === conversationId ? call : null
   }
 
   /** Можно ли звонить сейчас: голос доступен, ключ есть, другого звонка нет. */
@@ -265,12 +261,17 @@ export class VoiceService {
   }
 
   private async open(line: CallLine, conversationId: string): Promise<VoiceStartOutcome> {
-    const { endpoint, port, key, mode } = line
+    const { endpoint, port, key, canShow } = line
     const { settings } = this.deps.store
     const call = new VoiceCall({
       id: randomUUID(),
       conversationId,
-      view: { provider: port.provider, origin: endpoint.origin, startedAt: this.deps.now(), mode },
+      view: {
+        provider: port.provider,
+        origin: endpoint.origin,
+        startedAt: this.deps.now(),
+        screen: canShow ? 'ready' : null,
+      },
       settings,
       key,
       dial: this.deps.dial,
@@ -286,14 +287,13 @@ export class VoiceService {
       onView: () => this.changed(),
       onEnded: (reason) => this.ended(call, reason),
       onSpoken: (spoken) => this.reader.keep(spoken),
-      show:
-        mode === 'walkthrough'
-          ? {
-              intercept: (utterance) =>
-                this.deps.walkthrough?.intercept(conversationId, utterance) ?? false,
-              drawn: () => this.deps.walkthrough?.drawn(conversationId) ?? 0,
-            }
-          : undefined,
+      show: canShow
+        ? {
+            intercept: (utterance) =>
+              this.deps.walkthrough?.intercept(conversationId, utterance) ?? false,
+            drawn: () => this.deps.walkthrough?.drawn(conversationId) ?? 0,
+          }
+        : undefined,
     })
 
     const feed = await port.getFeed(conversationId).catch(() => null)
@@ -303,10 +303,7 @@ export class VoiceService {
     try {
       call.start(feed?.items ?? [])
       call.conversation(conversationOf(port.getState(), conversationId))
-      if (mode === 'walkthrough') {
-        this.deps.walkthrough?.started(conversationId)
-        this.active.restore = lendEffort(port, conversationId, settings.walkthroughEffort)
-      }
+      if (canShow) this.deps.walkthrough?.started(conversationId)
     } catch (error) {
       // Звонок не поднялся (Deepgram не принял соединение) - он не должен висеть «занято».
       console.warn('Voice: the call did not start', error)
@@ -354,9 +351,8 @@ export class VoiceService {
   private ended(call: VoiceCall, reason: VoiceCallEnd): void {
     if (this.active?.call !== call) return
 
-    this.active.restore?.()
     this.active = null
-    if (call.mode === 'walkthrough') this.deps.walkthrough?.ended(call.conversationId, reason)
+    if (call.screen) this.deps.walkthrough?.ended(call.conversationId, reason)
     this.deps.onEnded?.(call.view, reason)
     this.changed()
   }
@@ -364,6 +360,7 @@ export class VoiceService {
   private changed(): VoiceView {
     const view = this.view()
 
+    if (view.call?.screen) this.deps.walkthrough?.viewed(view.call)
     this.deps.onView(view)
 
     return view
@@ -372,12 +369,15 @@ export class VoiceService {
 
 const FAILED: VoiceStartOutcome = { ok: false, reason: 'failed' }
 
-/** С кем и как звонить: конечная точка, панель провайдера, ключ Deepgram, разговор или показ. */
+/**
+ * С кем и как звонить: конечная точка, панель провайдера, ключ Deepgram и может ли звонок
+ * показывать на экране (ADR 0140).
+ */
 type CallLine = {
   endpoint: VoiceEndpoint
   port: ConversationsPort
   key: string
-  mode: VoiceCallMode
+  canShow: boolean
 }
 
 const conversationOf = (state: AgentPanelState, id: string) =>

@@ -9,23 +9,25 @@ import { SEND_KEY_HINT } from '../composer.constants'
 import { useComposerStore } from '../composer.store'
 import { useConversationActions } from '../conversation-actions.hooks'
 import { ROW_ICON_SIZE, ROW_ICON_STROKE } from '../panel.constants'
+import { usePanelCapabilities } from '../panel.queries'
 import type { PictureSource } from '../picture.types'
 import { PictureLightbox } from '../PictureLightbox/PictureLightbox'
 import { useTakeOut, useQueueDrag } from './QueueList.hooks'
 import styles from './QueueList.module.scss'
 import type { OpenedPicture, QueueListProps } from './QueueList.types'
-import { editingIndex, queueHintKey } from './QueueList.utils'
+import { editingIndex, queueHintKey, sendStopsTurn } from './QueueList.utils'
 import { QueueRow } from './parts/QueueRow'
 
 /**
  * Очередь над полем, как в ACC: «QUEUED n will fire in order…», строки с номером, ручкой
  * для перестановки и сообщением чипами; стрелка возвращает сообщение в поле поправить, и
  * на его месте - пунктир, пока его правят. Send now - отправить сразу (во время хода
- * модель прочтёт на следующем шаге), × - убрать.
+ * модель прочтёт на следующем шаге; то, что ход не возьмёт, - после его остановки), × - убрать.
  */
 export const QueueList = ({ conversation }: QueueListProps) => {
   const { t } = useTranslation()
   const { removeQueued, sendQueued } = useConversationActions()
+  const { steering } = usePanelCapabilities()
   const editing = useComposerStore((store) => store.queueEdits[conversation.id])
   const { drag, grab, rowRef } = useQueueDrag(conversation)
   const takeOut = useTakeOut(conversation)
@@ -73,6 +75,7 @@ export const QueueList = ({ conversation }: QueueListProps) => {
             onGrab={grab(index)}
             onTakeOut={() => void takeOut(item.id)}
             onSendNow={() => void sendQueued(conversation.id, item.id)}
+            sendStopsTurn={sendStopsTurn(isRunning, steering, item.text)}
             onRemove={() => void removeQueued(conversation.id, item.id)}
             rowRef={rowRef(index)}
             conversationId={conversation.id}

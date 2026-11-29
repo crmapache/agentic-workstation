@@ -149,14 +149,8 @@ export const createInvokeHandlers = (services: Services): InvokeHandlers => {
     ...createSoundsHandlers(services.sounds),
     ...createMemorySaverHandlers(services.memorySaver),
     ...createServiceAiHandlers(services.serviceAi),
-    ...createVoiceHandlers(
-      services.voice.service,
-      () => {
-        const home = services.workspace.getState().projects.find((project) => project.home)
-
-        return home ? services.workspace.activateProject(home.id) : Promise.resolve()
-      },
-      (path) => services.workspace.getState().projects.some((project) => project.rootPath === path),
+    ...createVoiceHandlers(services.voice.service, (path) =>
+      services.workspace.getState().projects.some((project) => project.rootPath === path),
     ),
     ...createIdePrefsHandlers(services.idePrefs),
     ...createCommitPushHandlers(workspace, services.commitPush),

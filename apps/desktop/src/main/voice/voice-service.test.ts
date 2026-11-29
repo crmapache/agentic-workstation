@@ -78,11 +78,11 @@ const endpoint = { origin: 'phone' as const, play: () => undefined, cue: () => u
 
 describe('VoiceService', () => {
   it('refuses a call while voice mode is off or there is no key', async () => {
-    expect(await (await setup({ enabled: false }, 'k')).service.start(endpoint)).toEqual({
+    expect(await (await setup({ enabled: false }, 'k')).service.startHome(endpoint)).toEqual({
       ok: false,
       reason: 'off',
     })
-    expect(await (await setup({ enabled: true }, null)).service.start(endpoint)).toEqual({
+    expect(await (await setup({ enabled: true }, null)).service.startHome(endpoint)).toEqual({
       ok: false,
       reason: 'noKey',
     })
@@ -90,7 +90,7 @@ describe('VoiceService', () => {
 
   it('opens a new conversation in Home with the voice permission mode', async () => {
     const { service, panel } = await setup({ enabled: true, permissionMode: 'default' }, 'k')
-    const outcome = await service.start(endpoint)
+    const outcome = await service.startHome(endpoint)
 
     expect(panel.newConversation).toHaveBeenCalledWith('/home/.agentic-workstation/home', {
       permissionMode: 'default',
@@ -105,14 +105,14 @@ describe('VoiceService', () => {
   it('keeps one call at a time', async () => {
     const { service } = await setup({ enabled: true }, 'k')
 
-    await service.start(endpoint)
+    await service.startHome(endpoint)
 
-    expect(await service.start(endpoint)).toEqual({ ok: false, reason: 'busy' })
+    expect(await service.startHome(endpoint)).toEqual({ ok: false, reason: 'busy' })
   })
 
   it('forgets the call when it ends', async () => {
     const { service } = await setup({ enabled: true }, 'k')
-    const outcome = await service.start(endpoint)
+    const outcome = await service.startHome(endpoint)
 
     if (!outcome.ok) throw new Error('no call')
     service.end(outcome.call.id)
@@ -122,7 +122,10 @@ describe('VoiceService', () => {
 
   it('lets only one of two starts in the same moment through', async () => {
     const { service, panel } = await setup({ enabled: true }, 'k')
-    const [first, second] = await Promise.all([service.start(endpoint), service.start(endpoint)])
+    const [first, second] = await Promise.all([
+      service.startHome(endpoint),
+      service.startHome(endpoint),
+    ])
 
     expect([first.ok, second.ok]).toEqual([true, false])
     expect(second).toEqual({ ok: false, reason: 'busy' })
@@ -135,7 +138,7 @@ describe('VoiceService', () => {
     expect(await service.setKey('Token abc 123')).toEqual({ ok: false, reason: 'malformed' })
 
     vi.spyOn(store, 'setKey').mockResolvedValue({ ok: true })
-    await service.start(endpoint)
+    await service.startHome(endpoint)
     await service.setKey(null)
 
     expect(service.view().call).toBeNull()
@@ -144,7 +147,7 @@ describe('VoiceService', () => {
   it('ends a panel call when the window is gone, not a phone one', async () => {
     const { service } = await setup({ enabled: true }, 'k')
 
-    await service.start(endpoint)
+    await service.startHome(endpoint)
     service.endFrom('desktop')
     expect(service.view().call).not.toBeNull()
 
@@ -160,64 +163,72 @@ describe('VoiceService', () => {
   })
 })
 
-describe('VoiceService: walkthrough (ADR 0134)', () => {
+describe('VoiceService: a call from the chat field (ADR 0140)', () => {
   const hooks = (isReady = true) => ({
     isReady: vi.fn(() => isReady),
     started: vi.fn(),
+    viewed: vi.fn(),
     intercept: vi.fn(() => false),
     drawn: vi.fn(() => 0),
     ended: vi.fn(),
   })
+  const desktop = { origin: 'desktop' as const, play: () => undefined, cue: () => undefined }
   const request = { provider: 'claude' as const, projectPath: '/work/app', conversationId: null }
-
-  it('refuses a walkthrough the project is not ready for', async () => {
-    const { service, panel } = await setup({ enabled: true }, 'k', hooks(false))
-
-    expect(await service.startWalkthrough(endpoint, request)).toEqual({
-      ok: false,
-      reason: 'walkthroughOff',
-    })
-    expect(panel.newConversation).not.toHaveBeenCalled()
-  })
 
   it('calls into the chosen conversation, and into a new one of the project without it', async () => {
     const walkthrough = hooks()
     const { service, panel } = await setup({ enabled: true }, 'k', walkthrough)
-    const fresh = await service.startWalkthrough(endpoint, request)
+    const fresh = await service.start(desktop, request)
 
     expect(panel.newConversation).toHaveBeenCalledWith('/work/app', {})
-    expect(fresh).toMatchObject({ ok: true, call: { conversationId: 'c1', mode: 'walkthrough' } })
-    expect(service.walkthroughIn('c1')).not.toBeNull()
-    // Панель инструментов человека встаёт с началом показа (ADR 0135), конец знает причину.
+    expect(fresh).toMatchObject({ ok: true, call: { conversationId: 'c1', screen: 'ready' } })
+    expect(service.callIn('c1')).not.toBeNull()
+    // Звонок с экраном знает показ с начала: пульт и такт действий; конец знает причину.
     expect(walkthrough.started).toHaveBeenCalledWith('c1')
+    expect(walkthrough.viewed).toHaveBeenCalledWith(
+      expect.objectContaining({ conversationId: 'c1' }),
+    )
 
-    service.walkthroughIn('c1')?.end('hangup')
+    service.callIn('c1')?.end('hangup')
     expect(walkthrough.ended).toHaveBeenCalledWith('c1', 'hangup')
-    expect(service.walkthroughIn('c1')).toBeNull()
+    expect(service.callIn('c1')).toBeNull()
 
-    const again = await service.startWalkthrough(endpoint, { ...request, conversationId: 'c1' })
+    const again = await service.start(desktop, { ...request, conversationId: 'c1' })
 
     expect(panel.newConversation).toHaveBeenCalledTimes(1)
     expect(again).toMatchObject({ ok: true, call: { conversationId: 'c1' } })
   })
 
+  it('a project without Walkthrough gets a voice-only call', async () => {
+    const walkthrough = hooks(false)
+    const { service } = await setup({ enabled: true }, 'k', walkthrough)
+    const outcome = await service.start(desktop, request)
+
+    expect(outcome).toMatchObject({ ok: true, call: { screen: null } })
+    expect(service.callIn('c1')).toBeNull()
+    expect(walkthrough.started).not.toHaveBeenCalled()
+
+    if (!outcome.ok) throw new Error('no call')
+    service.end(outcome.call.id)
+    expect(walkthrough.ended).not.toHaveBeenCalled()
+  })
+
   it('does not call into a conversation that is gone', async () => {
     const { service } = await setup({ enabled: true }, 'k', hooks())
 
-    expect(
-      await service.startWalkthrough(endpoint, { ...request, conversationId: 'gone' }),
-    ).toEqual({
+    expect(await service.start(desktop, { ...request, conversationId: 'gone' })).toEqual({
       ok: false,
       reason: 'failed',
     })
   })
 
-  it('keeps a plain call out of the walkthrough', async () => {
-    const { service } = await setup({ enabled: true }, 'k', hooks())
+  it('a call from the phone has no screen', async () => {
+    const walkthrough = hooks()
+    const { service } = await setup({ enabled: true }, 'k', walkthrough)
 
-    await service.start(endpoint)
-
-    expect(service.walkthroughIn('c1')).toBeNull()
+    expect(await service.startHome(endpoint)).toMatchObject({ ok: true, call: { screen: null } })
+    expect(service.callIn('c1')).toBeNull()
+    expect(walkthrough.started).not.toHaveBeenCalled()
   })
 })
 
@@ -231,7 +242,7 @@ describe('VoiceService: reading aloud', () => {
 
     const { service } = await setup({ enabled: true }, 'k')
 
-    await service.start(endpoint)
+    await service.startHome(endpoint)
     expect(service.read(request)).toBe('call')
   })
 

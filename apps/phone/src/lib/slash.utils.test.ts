@@ -2,7 +2,7 @@ import { it, expect, describe } from 'vitest'
 
 import type { SlashCommandWire } from '@agentic-workstation/remote-protocol/conversation-wire-types'
 
-import { slashQuery, slashState, localCommand, matchCommands } from './slash.utils'
+import { slashQuery, slashState, isCliCommand, localCommand, matchCommands } from './slash.utils'
 
 const command = (name: string, hint = ''): SlashCommandWire => ({
   name,
@@ -71,5 +71,14 @@ describe('подсказка «/» телефона', () => {
     expect(localCommand('/btw', local)).toEqual({ name: 'btw', argument: '' })
     expect(localCommand('/review this', local)).toBeNull()
     expect(localCommand('tell me /model', local)).toBeNull()
+  })
+})
+
+describe('команда CLI в очереди', () => {
+  it('как в IDE: имя после «/» - команда, «/» с пробелом и текст - нет', () => {
+    expect(isCliCommand('  /compact')).toBe(true)
+    expect(isCliCommand('/review:pr 12')).toBe(true)
+    expect(isCliCommand('/ not a command')).toBe(false)
+    expect(isCliCommand('save it')).toBe(false)
   })
 })

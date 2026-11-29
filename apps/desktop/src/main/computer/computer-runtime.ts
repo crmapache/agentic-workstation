@@ -1,6 +1,6 @@
 import { join } from 'node:path'
 
-import { app, screen } from 'electron'
+import { app, screen, BrowserWindow } from 'electron'
 
 import type { CapsuleView, CapsuleAction, ComputerState } from '@shared/computer'
 import type {
@@ -12,7 +12,9 @@ import type {
 
 import { IS_WINDOWS } from '../platform'
 import { WalkthroughDesk } from '../walkthrough/walkthrough-desk'
+import type { WalkthroughDial } from '../walkthrough/walkthrough-dial'
 import { WalkthroughPanel } from '../walkthrough/walkthrough-panel'
+import { WalkthroughRemote } from '../walkthrough/walkthrough-remote'
 import { WalkthroughStage } from '../walkthrough/walkthrough-stage'
 import { WalkthroughWindow } from '../walkthrough/walkthrough-window'
 import { macCursor } from './cg-cursor'
@@ -63,9 +65,11 @@ export class ComputerRuntime {
    * действий с голосом звонка.
    */
   readonly walkthrough: WalkthroughDesk
+  /** Звонок с экраном по скиллу walkthrough (ADR 0142): ручку ставит ide-features вслед за голосом. */
+  readonly dial: WalkthroughDial = { start: null }
   /** Окно меток показа: накладное, как капсула и стрелка, и так же не попадает в снимок модели. */
   private readonly marks: WalkthroughWindow
-  /** Панель инструментов человека в показе (ADR 0135): тоже накладная и вне снимков. */
+  /** Пульт звонка с инструментами человека в показе (ADR 0135, 0140): тоже накладной и вне снимков. */
   private readonly panel: WalkthroughPanel
   private readonly desk: ComputerDesk
   private readonly capsule: ComputerCapsule
@@ -119,25 +123,37 @@ export class ComputerRuntime {
       return () => clearTimeout(handle)
     }
 
+    const displayAtCursor = () => {
+      const { id } = screen.getDisplayNearestPoint(screen.getCursorScreenPoint())
+
+      return listDisplays().find((display) => display.id === id) ?? null
+    }
+    const remote = new WalkthroughRemote({ panel: this.panel, displayAtCursor, timer })
+
     this.walkthrough = new WalkthroughDesk({
       computer: this.agent,
       sharesMouse: input.borrow === undefined,
       stage: new WalkthroughStage({
-        windows: { marks: this.marks, panel: this.panel },
+        windows: { marks: this.marks, panel: remote },
         glance: () => this.agent.glance(),
-        displayAtCursor: () => {
-          const { id } = screen.getDisplayNearestPoint(screen.getCursorScreenPoint())
-
-          return listDisplays().find((display) => display.id === id) ?? null
-        },
+        displayAtCursor,
         timer,
         now: () => Date.now(),
       }),
+      remote,
       timer,
       now: () => Date.now(),
+      // Накладки фокус не берут: нет окна в фокусе - человек вне IDE.
+      isAway: () => BrowserWindow.getFocusedWindow() === null,
     })
 
-    app.on('browser-window-focus', () => this.recheck())
+    // Окна-накладки фокус не берут: фокус и его потеря - это окно IDE. Пульт звонка виден, пока
+    // человек вне IDE (ADR 0140).
+    app.on('browser-window-focus', () => {
+      this.recheck()
+      this.walkthrough.away(false)
+    })
+    app.on('browser-window-blur', () => this.walkthrough.away(true))
   }
 
   state(): ComputerState {
@@ -170,7 +186,7 @@ export class ComputerRuntime {
     return this.marks.current()
   }
 
-  /** Что показывает панель инструментов человека (ADR 0135) - её странице, когда она открылась. */
+  /** Что показывает пульт звонка (ADR 0135, 0140) - его странице, когда она открылась. */
   walkthroughPanel(): WalkthroughPanelView {
     return this.panel.current()
   }

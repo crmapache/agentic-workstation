@@ -6,19 +6,18 @@ import { queueRest } from '../scenarios-queue-hours.utils'
 import { queueStatus, runningItemOf } from '../scenarios-queues.utils'
 import styles from './QueueCard.module.scss'
 import type { QueueCardProps } from './QueueCard.types'
-import { QueueControls } from './parts/QueueControls'
+import { QueueAdd } from './parts/QueueAdd'
 import { QueueHeader } from './parts/QueueHeader'
 import { QueueHold } from './parts/QueueHold'
 import { QueueItems } from './parts/QueueItems'
 import { QueueRest } from './parts/QueueRest'
-import { QueueRunning } from './parts/QueueRunning'
 import { QueueTurn } from './parts/QueueTurn'
 
 /**
  * Очередь сценариев полосой: имя, где работает, что делает (пока элемент идёт, это говорит метка
- * его строки - второй такой же в шапке нет); элементы по порядку, идущий - с дорогой карточек
- * и часами; почему встала и как её пустить, почему спит вне рабочих часов и когда пойдёт сама,
- * кого ждёт в папке проекта (ADR 0128); пауза, остановка после текущего, добавить.
+ * его строки - второй такой же в шапке нет); элементы по порядку, идущий - прямо в своей строке
+ * с дорогой карточек, цифрами, паузой и остановкой; почему встала и как её пустить, почему спит
+ * вне рабочих часов и когда пойдёт сама, кого ждёт в папке проекта (ADR 0128); внизу - добавить.
  * Ждущий человека прогон красит карточку акцентом: это единственное, что ждёт ответа.
  */
 export const QueueCard = ({ queue, live, wait = null }: QueueCardProps) => {
@@ -42,8 +41,7 @@ export const QueueCard = ({ queue, live, wait = null }: QueueCardProps) => {
         {rest && <QueueRest queueId={queue.id} why={rest} />}
         {wait && <QueueTurn queue={queue} wait={wait} />}
         <QueueItems queue={queue} live={live} />
-        {isGoing && live && <QueueRunning queue={queue} live={live} />}
-        {!isClosed && <QueueControls queue={queue} live={live} />}
+        {!isClosed && <QueueAdd queueId={queue.id} />}
       </div>
     </Card>
   )

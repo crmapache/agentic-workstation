@@ -3,10 +3,10 @@ import { randomUUID } from 'node:crypto'
 import type { QueueHold, QueuedMessage, ImageAttachment } from '@shared/conversation'
 import type { EditorRef, TakenQueued, MessageDraft } from '@shared/message-draft'
 import type { CarryOnReason } from '@shared/panel-extras'
+import { isSlashCommand } from '@shared/slash-catalog'
 import type { VoiceOutgoing } from '@shared/voice'
 
 import type { ConversationRuntime } from './conversation-runtime'
-import { isSlashCommand } from './conversation.utils'
 import { withImageData } from './message-draft'
 
 /**
@@ -47,6 +47,8 @@ export class ConversationOutbox {
    * незачем, не ушедшее ждёт снятия причины. Окно видит это в подписи очереди.
    */
   private holdValue: QueueHold | null
+  /** Сообщение очереди, ради которого человек остановил ход кнопкой «отправить сейчас». */
+  private cutIn: string | null = null
 
   constructor(private readonly runtime: ConversationRuntime) {
     // Очередь, пережившая перезапуск IDE, - сообщения, которые так и не ушли. Разговор
@@ -156,25 +158,33 @@ export class ConversationOutbox {
     this.runtime.update({ queue })
   }
 
-  /** Отправить отложенное сейчас: во время хода модель прочтёт его на следующем шаге. */
+  /**
+   * Отправить отложенное сейчас: во время хода модель прочтёт его на следующем шаге. Сообщение,
+   * которое ход не возьмёт (команда «/», сессия без слов посреди хода - агенты ACP), «сейчас»
+   * останавливает ход и уходит первым, как только он кончится: иначе кнопка молча возвращала бы
+   * его на место в очереди.
+   */
   sendQueued(queuedId: string): Promise<void> {
     const item = this.runtime.meta.queue.find((entry) => entry.id === queuedId)
 
     if (!item) return Promise.resolve()
+    if (this.waitsForTurnEnd(item)) return this.cutInto(item)
 
-    const message = this.messageOf(item)
-
-    this.remove(queuedId)
-
-    return this.sendInOrder(message, 'head')
+    return this.sendOut(item)
   }
 
-  /** Ход кончился: чистый - очередь идёт дальше, остановка или ошибка - ждёт человека. */
+  /**
+   * Ход кончился: чистый - очередь идёт дальше, остановка или ошибка - ждёт человека. Ход,
+   * остановленный ради сообщения из очереди, - не «стоп» человека: сообщение уходит первым, а
+   * остальная очередь идёт за ним, как шла бы за ходом.
+   */
   afterTurn(isClean: boolean): Promise<void> {
-    if (isClean) this.hold = null
-    else if (this.runtime.meta.queue.length > 0) this.hold = 'paused'
+    const cutIn = this.takeCutIn()
 
-    return this.drain()
+    if (isClean) this.hold = null
+    else if (this.runtime.meta.queue.length > 0 && !cutIn) this.hold = 'paused'
+
+    return cutIn ? this.sendOut(cutIn) : this.drain()
   }
 
   /** Причину, которая держала очередь, сняли: ждавшие сообщения уходят. */
@@ -191,6 +201,47 @@ export class ConversationOutbox {
     if (!next || this.hold !== null || !this.runtime.isFree) return Promise.resolve()
 
     return this.sendQueued(next.id)
+  }
+
+  /** Вынуть из очереди и отправить, на место головы, если не уйдёт. */
+  private sendOut(item: QueuedMessage): Promise<void> {
+    const message = this.messageOf(item)
+
+    this.remove(item.id)
+
+    return this.sendInOrder(message, 'head')
+  }
+
+  /** Идущий ход это сообщение не возьмёт: команда CLI или сессия без слов посреди хода. */
+  private waitsForTurnEnd(item: QueuedMessage): boolean {
+    const { runtime } = this
+
+    return runtime.turnActive && (isSlashCommand(item.text) || runtime.session?.steers === false)
+  }
+
+  /**
+   * Сообщение встаёт головой очереди и ждёт конца хода, а ход останавливается. Stop уже нажат -
+   * ход и так кончается, вторая остановка ничего не добавит.
+   */
+  private cutInto(item: QueuedMessage): Promise<void> {
+    const { runtime } = this
+    const others = runtime.meta.queue.filter((entry) => entry.id !== item.id)
+
+    this.cutIn = item.id
+    runtime.update({ queue: [item, ...others] })
+
+    if (runtime.meta.stopRequestedAt === null) runtime.interrupt()
+
+    return Promise.resolve()
+  }
+
+  /** Сообщение, ради которого остановлен ход, - если оно ещё в очереди (его могли убрать). */
+  private takeCutIn(): QueuedMessage | null {
+    const id = this.cutIn
+
+    this.cutIn = null
+
+    return this.runtime.meta.queue.find((entry) => entry.id === id) ?? null
   }
 
   /** Сообщение очереди целиком: текст, куски и то, что держится здесь в памяти. */

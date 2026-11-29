@@ -35,6 +35,15 @@ describe('повод позвать по концу хода', () => {
 
     expect(callForResult(limit, live)).toBe('limit')
     expect(callForResult(tooMany, live)).toBe('limit')
+    // Нынешние слова CLI - и без кода 429 это лимит, а не поломка.
+    for (const said of [
+      "You've hit your session limit · resets 8:10pm (America/Costa_Rica)",
+      "You've hit your weekly limit · resets Dec 3 at 5am",
+      "You've hit your 5-hour limit · resets 4pm",
+      'You hit your limit',
+    ]) {
+      expect(callForResult(result({ is_error: true, result: said }), live)).toBe('limit')
+    }
     expect(callForResult(broken, { ...live, stillWorking: true })).toBe('error')
   })
 
@@ -91,9 +100,10 @@ describe('поводы по вкладкам', () => {
     tracker.add('b', 'question')
     vi.advanceTimersByTime(CALL_SETTLE_MS)
 
+    // Время зова - первого повода вкладки за такт, часами главного процесса (ADR 0143).
     expect(calls).toEqual([
-      { conversationId: 'a', reason: 'error' },
-      { conversationId: 'b', reason: 'question' },
+      { conversationId: 'a', reason: 'error', at: Date.now() - CALL_SETTLE_MS },
+      { conversationId: 'b', reason: 'question', at: Date.now() - CALL_SETTLE_MS },
     ])
   })
 

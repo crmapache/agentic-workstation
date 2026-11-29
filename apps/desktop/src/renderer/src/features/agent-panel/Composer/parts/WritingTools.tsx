@@ -1,5 +1,4 @@
 import type { MouseEvent } from 'react'
-import { Search } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
 import { IconButton } from '@agentic-workstation/ui/IconButton'
@@ -9,20 +8,22 @@ import styles from '../Composer.module.scss'
 import type { WritingToolsProps } from '../Composer.types'
 import { fitStepMark } from '../../composer-fit.hooks'
 import type { FitStep } from '../../composer-fit.utils'
+import { CallButton } from '../../CallButton/CallButton'
 
 /** Нажатие кнопки не уводит фокус из поля: «/» встаёт в место каретки. */
 const keepCaret = (event: MouseEvent) => event.preventDefault()
 
 /**
- * Что делают с сообщением, в порядке ACC: группа вложений - скрепка (файлы, картинки,
- * папки) и «/», потом лупа - поиск по разговорам. На узкой панели ряд отдаёт «/» и лупу
- * (dropped); скрепка остаётся.
+ * Что делают с сообщением: группа вложений - скрепка (файлы, картинки, папки) и «/», потом
+ * микрофон - голосовой звонок в этом чате (ADR 0140). На узкой панели ряд отдаёт «/»
+ * (dropped); скрепка и микрофон остаются. Поиск по разговорам - в меню панели и по ⌘F.
  */
 export const WritingTools = ({
+  projectPath,
+  conversationId,
   canSlash,
   onAttach,
   onSlash,
-  onSearch,
   dropped,
 }: WritingToolsProps) => {
   const { t } = useTranslation()
@@ -49,17 +50,9 @@ export const WritingTools = ({
           />
         )}
       </div>
-      {onSearch && isShown('search') && (
-        <div className={styles.toolGroup}>
-          <IconButton
-            {...fitStepMark('search')}
-            icon={Search}
-            size="sm"
-            label={t('agentPanel.search.button')}
-            onClick={onSearch}
-          />
-        </div>
-      )}
+      <div className={styles.toolGroup}>
+        <CallButton projectPath={projectPath} conversationId={conversationId} />
+      </div>
     </div>
   )
 }

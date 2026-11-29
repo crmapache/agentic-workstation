@@ -3,8 +3,12 @@ import { createContext } from 'react'
 /** Слушатель клавиш панели разговора; true - клавиша его, дальше не идёт. */
 export type PaneKeyListener = (event: KeyboardEvent, composerEmpty: boolean) => boolean
 
-/** Регистрация слушателя клавиш панели; возвращает отписку. */
-export type PaneKeys = { register: (listener: PaneKeyListener) => () => void }
+/**
+ * Регистрация слушателя клавиш панели (возвращает отписку) и фокус на саму панель: поле
+ * своего ответа отдаёт его, когда Enter ведёт к вопросу с вариантами, - цифры и Enter снова
+ * у карточек, а не буквы в поле.
+ */
+export type PaneKeys = { register: (listener: PaneKeyListener) => () => void; focus: () => void }
 
 /**
  * Клавиши всей панели разговора (как в ACC - по окну плагина): цифры и Enter карточек

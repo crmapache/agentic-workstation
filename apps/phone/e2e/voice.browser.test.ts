@@ -29,7 +29,7 @@ const VIEW: VoiceCallView = {
   conversationId: CONVERSATION_ID,
   provider: 'claude',
   origin: 'phone',
-  mode: 'call',
+  screen: null,
   state: 'listening',
   tool: null,
   heard: '',
@@ -63,7 +63,7 @@ const call = {
 
 const voice = {
   capability: { available: true },
-  start: (given: VoiceEndpoint) => {
+  startHome: (given: VoiceEndpoint) => {
     endpoint = given
     given.cue({ kind: 'state', call: VIEW })
 

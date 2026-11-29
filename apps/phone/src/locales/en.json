@@ -430,6 +430,7 @@
       "mode": "Mode"
     },
     "sendNow": "Send now",
+    "stopAndSend": "Stop the turn and send now",
     "unqueue": "Remove from queue",
     "moveUp": "Move up",
     "moveDown": "Move down",

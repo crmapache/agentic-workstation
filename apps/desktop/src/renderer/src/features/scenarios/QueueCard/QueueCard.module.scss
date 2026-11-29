@@ -1,7 +1,8 @@
 @use '@agentic-workstation/ui/mixins' as *;
 @use '../scenarios' as *;
 
-// Полоса очереди внутри карточки: шапка, остановка, элементы, идущий, кнопки - сверху вниз.
+// Полоса очереди внутри карточки: шапка, остановка, элементы (идущий - со своим прогоном внутри),
+// «добавить» - сверху вниз.
 .lane {
   display: flex;
   flex-direction: column;
@@ -115,14 +116,25 @@
   list-style: none;
 }
 
+// Номер - своей колонкой, всё остальное - во второй: строки под шапкой (ответы, отказ, прогон
+// идущего) встают ровно под именем. Номер стоит на базовой линии имени, а не по центру колонки,
+// которая у идущего вырастает в целую карточку.
 .item {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  align-items: baseline;
+  column-gap: var(--space-1-5);
   min-width: 0;
   padding: var(--space-1) var(--space-1-5) var(--space-1) var(--space-2);
   border: var(--border-width) solid var(--color-border);
   border-radius: var(--radius-md);
+}
+
+.itemMain {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
 }
 
 // Идущий - подложкой и рамкой поярче: глаз находит его в ряду сразу.
@@ -218,25 +230,39 @@
   font-size: var(--font-size-xs);
 }
 
-// Идущий подробно.
+// Прогон идущего внутри его строки: этап, дорога с цифрами, вопрос, кнопки. Отступ снизу -
+// кнопки не липнут к рамке строки.
 .running {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
   min-width: 0;
+  padding-bottom: var(--space-1);
 }
 
+// Этап тише имени сценария над ним: это часть строки, а не второй заголовок.
 .stage {
   @include truncate;
 
-  color: var(--color-fg);
+  color: var(--color-fg-muted);
   font-size: var(--font-size-sm);
+}
+
+// Дорога и цифры одной строкой, как в окне прогона; тесно - цифры уходят под дорогу целиком.
+.runFacts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+  min-width: 0;
 }
 
 .progress {
   display: flex;
+  flex: 1 1 var(--size-text-narrow);
   align-items: center;
   gap: var(--space-2);
+  min-width: 0;
 }
 
 // Сколько карточек готово рядом с полосой - показание, как цифры прогона.
@@ -273,6 +299,7 @@
   min-width: 0;
 }
 
+// Кнопки идущего прогона в его строке.
 .controls {
   display: flex;
   flex-wrap: wrap;
@@ -280,8 +307,10 @@
   gap: var(--space-2);
 }
 
-.controlsEnd {
-  margin-left: auto;
+// «Добавить» - у правого края под списком, там же, где была всегда.
+.add {
+  display: flex;
+  justify-content: flex-end;
 }
 
 // Текст вопросов «остановить», «закрыть»: строки одна под другой.

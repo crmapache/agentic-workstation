@@ -2,6 +2,7 @@ import type { ParseKeys } from 'i18next'
 
 import type { QueueHold } from '@shared/conversation'
 import type { DraftToken } from '@shared/message-draft'
+import { isSlashCommand } from '@shared/slash-catalog'
 
 import { pastedOrdinals } from '../message.utils'
 import type { PictureSource } from '../picture.types'
@@ -44,6 +45,14 @@ export const queueHintKey = (isRunning: boolean, hold: QueueHold | undefined): P
 
   return 'agentPanel.queue.held'
 }
+
+/**
+ * Остановит ли «отправить сейчас» идущий ход: сообщение, которое ход не возьмёт (агент без слов
+ * посреди хода, команда «/»), уходит первым только после остановки - как решает очередь главного
+ * процесса (outbox.ts).
+ */
+export const sendStopsTurn = (isRunning: boolean, steering: boolean, text: string): boolean =>
+  isRunning && (!steering || isSlashCommand(text))
 
 /**
  * Картинка за каждым чипом сообщения очереди (null - не картинка). Вставленная без файла

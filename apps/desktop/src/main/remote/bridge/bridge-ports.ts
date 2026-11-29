@@ -257,7 +257,7 @@ export type WorkspacePort = {
  */
 export type VoicePort = Pick<
   VoiceService,
-  'capability' | 'start' | 'call' | 'end' | 'read' | 'stopReading'
+  'capability' | 'startHome' | 'call' | 'end' | 'read' | 'stopReading'
 >
 
 export type BridgePorts = {

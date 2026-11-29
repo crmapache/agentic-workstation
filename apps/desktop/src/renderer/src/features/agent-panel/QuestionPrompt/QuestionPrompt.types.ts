@@ -25,6 +25,8 @@ export type QuestionBlockProps = {
   onPick: (label: string) => void
   onOther: () => void
   onOwnAnswer: (tokens: DraftToken[]) => void
+  /** Enter в поле своего ответа: отправить ответы или перейти к следующему вопросу. */
+  onOwnEnter: () => void
   onFocus: () => void
 }
 
@@ -35,5 +37,7 @@ export type OwnAnswerFieldProps = {
   placeholder: string
   autoFocus: boolean
   onChange: (tokens: DraftToken[]) => void
+  /** Enter без Shift: ответ готов - дальше решает карточка. */
+  onEnter: () => void
   onFocus: () => void
 }

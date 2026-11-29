@@ -324,20 +324,30 @@ describe('очередь и вопросы', () => {
     expect(queueTexts(runtime)).toEqual(['/compact'])
   })
 
-  it('«отправить сейчас» для команды посреди хода оставляет её первой', async () => {
+  it('«отправить сейчас» для команды посреди хода останавливает ход, и команда уходит первой', async () => {
     const runtime = makeRuntime({ value: true })
     const fake = fakeProcess()
 
     nextProcess(fake)
     await runtime.send(msg('hello'))
-    await runtime.enqueue(msg('/compact'))
     await runtime.enqueue(msg('task'))
+    await runtime.enqueue(msg('/compact'))
 
-    const [command] = runtime.meta.queue
+    const command = runtime.meta.queue.find((item) => item.text === '/compact')
 
     await runtime.sendQueued(command?.id ?? '')
 
+    // Команда посреди хода пропала бы - она ждёт головой очереди конца остановленного хода.
     expect(queueTexts(runtime)).toEqual(['/compact', 'task'])
+    expect(runtime.meta.stopRequestedAt).not.toBeNull()
+    expect(fake.texts).toEqual(['hello'])
+
+    receive(runtime, fake, { type: 'result', num_turns: 1, result: '', total_cost_usd: 0 })
+
+    await vi.waitFor(() => expect(fake.texts).toEqual(['hello', '/compact']))
+    expect(queueTexts(runtime)).toEqual(['task'])
+    // Остановка ради команды - не «стоп» человека: остальная очередь не придержана.
+    expect(runtime.meta.queueHold).toBeUndefined()
   })
 })
 
@@ -450,8 +460,9 @@ describe('откат', () => {
     await rewind(runtime, fake.uuids[0] ?? '', 'conversation')
     // Поздний итог отрезанного хода - лишний.
     receive(runtime, fake, { type: 'result', num_turns: 1, result: 'cut', total_cost_usd: 0 })
-    // Фоновый агент кончился, CLI начал новый ход сам.
+    // Фоновый агент кончился, CLI начал новый ход сам (ходом он становится со следующей строки).
     receive(runtime, fake, { type: 'system', subtype: 'init', session_id: 's1' })
+    receive(runtime, fake, { type: 'system', subtype: 'status', status: 'requesting' })
 
     expect(runtime.meta.status).toBe('running')
 
@@ -1035,5 +1046,85 @@ describe('«готово» - когда работа встала целиком
     receive(runtime, fake, { type: 'result', num_turns: 1, result: 'deployed', total_cost_usd: 0 })
 
     expect(doneCalls(onCall)).toBe(1)
+  })
+
+  it('режим Auto: отчёт агента сообщением и уведомление вдогонку - пустой подъём CLI вкладку не трогает', async () => {
+    const runtime = makeRuntime({ value: true })
+    const fake = fakeProcess()
+    const onCall = vi.spyOn(runtime.host, 'onCall')
+    // Настоящая запись CLI 2.1.331 в режиме Auto: агент и два его продолжения, каждый отчёт -
+    // сообщением SubagentHandback, в конце - подъём на уведомление без шагов.
+    const lines = recorded('../feed/__fixtures__/agent-handback.ndjson')
+    const emptyWake = lines.findLastIndex((line) => line['subtype'] === 'init')
+    const turns = () => claudeOf(runtime).feed.builder.items.filter((item) => item.kind === 'turn')
+
+    nextProcess(fake)
+    await runtime.send(msg('probe'))
+
+    for (const line of lines.slice(0, emptyWake)) receive(runtime, fake, line)
+
+    const settled = { turns: turns().length, turnStartedAt: runtime.meta.turnStartedAt }
+
+    expect(doneCalls(onCall)).toBe(1)
+    expect(runtime.meta).toMatchObject({
+      status: 'idle',
+      backgroundWork: false,
+      workStartedAt: null,
+    })
+
+    for (const line of lines.slice(emptyWake)) receive(runtime, fake, line)
+
+    // Хода не было: ни итога «Worked 0.0s», ни второго «готово», ни метки нового хода, которая
+    // погасила бы свет вкладки.
+    expect(turns()).toHaveLength(settled.turns)
+    expect(doneCalls(onCall)).toBe(1)
+    expect(runtime.meta).toMatchObject({
+      status: 'idle',
+      turnStartedAt: settled.turnStartedAt,
+      workStartedAt: null,
+    })
+  })
+
+  it('ход, который CLI начал сам, идёт со следующей строки, а умерший на init процесс застаёт его идущим', async () => {
+    const runtime = makeRuntime({ value: true })
+    const fake = fakeProcess()
+
+    nextProcess(fake)
+    await runtime.send(msg('hello'))
+    receive(runtime, fake, { type: 'result', num_turns: 1, result: 'hi', total_cost_usd: 0 })
+    receive(runtime, fake, { type: 'system', subtype: 'init', session_id: 's1' })
+
+    expect(runtime.meta.status).toBe('idle')
+
+    receive(runtime, fake, { type: 'system', subtype: 'status', status: 'requesting' })
+
+    expect(runtime.meta.status).toBe('running')
+
+    receive(runtime, fake, { type: 'result', num_turns: 1, result: 'woke', total_cost_usd: 0 })
+    receive(runtime, fake, { type: 'system', subtype: 'init', session_id: 's1' })
+    sessionOf(fake).handleExit(1, 'boom')
+
+    expect(claudeOf(runtime).feed.builder.items.at(-1)).toMatchObject({
+      kind: 'notice',
+      code: 'process-exited',
+      detail: 'boom',
+    })
+  })
+
+  it('вопрос разрешения сразу за init хода, который CLI начал сам, застаёт ход идущим - Stop его останавливает', async () => {
+    const runtime = makeRuntime({ value: true })
+    const fake = fakeProcess()
+
+    nextProcess(fake)
+    await runtime.send(msg('hello'))
+    receive(runtime, fake, { type: 'result', num_turns: 1, result: 'hi', total_cost_usd: 0 })
+    receive(runtime, fake, { type: 'system', subtype: 'init', session_id: 's1' })
+    askPermission(runtime, fake, 'r1')
+
+    expect(runtime.meta).toMatchObject({ status: 'waiting', pending: { kind: 'permission' } })
+
+    runtime.interrupt()
+
+    expect(fake.control).toHaveBeenCalledWith({ subtype: 'interrupt' })
   })
 })

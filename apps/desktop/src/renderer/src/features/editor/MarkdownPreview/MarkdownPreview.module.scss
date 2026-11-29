@@ -4,6 +4,8 @@
 
 // Просмотр рядом с кодом или вместо него: полоса о картинках с сайтов сверху, под ней лист.
 .markdownPreview {
+  // Якорь меню правой кнопки (PreviewContextMenu) считается от угла просмотра.
+  position: relative;
   display: flex;
   flex: 1;
   flex-direction: column;

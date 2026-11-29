@@ -12,10 +12,11 @@ import { numberField, recordField, stringField } from '../cli/cli-messages'
 /**
  * Лимит, узнанный по тексту отказа. Главная дорога другая - событие лимита CLI, но
  * лимит приходит и простым отказом хода, словами CLI. Ошибиться здесь дёшево: промах -
- * прозвучит «что-то сломалось», а не тишина.
+ * прозвучит «что-то сломалось», а не тишина. Нынешние слова CLI - «You've hit your session
+ * limit», «5-hour limit», «weekly limit» (транскрипты 2026-11).
  */
 const LIMIT_PATTERN =
-  /(rate|usage|quota)[ -]?limit|limit (reached|exceeded|is used up)|out of (usage|credits)/i
+  /(rate|usage|quota)[ -]?limit|limit (reached|exceeded|is used up)|out of (usage|credits)|hit your (?:[\w-]+ )?limit/i
 
 /** Сервер ответил «слишком много запросов» - это лимит, а не поломка. */
 const TOO_MANY_REQUESTS = 429

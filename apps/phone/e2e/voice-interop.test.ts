@@ -23,7 +23,7 @@ const VIEW: VoiceCallView = {
   conversationId: 'c1',
   provider: 'claude',
   origin: 'phone',
-  mode: 'call',
+  screen: null,
   state: 'listening',
   tool: null,
   heard: '',
@@ -38,7 +38,7 @@ const fakeVoice = () => {
   let endpoint: VoiceEndpoint | null = null
   const voice = {
     capability: { available: true },
-    start: (given: VoiceEndpoint) => {
+    startHome: (given: VoiceEndpoint) => {
       endpoint = given
 
       return Promise.resolve({ ok: true as const, call: VIEW })

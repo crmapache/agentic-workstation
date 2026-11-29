@@ -1,10 +1,10 @@
 import type {
   VoiceCue,
   VoiceView,
+  VoiceStart,
   VoiceKeyCheck,
   VoiceLanguage,
   VoiceSettings,
-  WalkthroughStart,
   VoiceStartOutcome,
   VoiceSetKeyOutcome,
 } from '../voice'
@@ -16,8 +16,8 @@ type CallRequest = { callId: string }
 export type VoiceAudio = { epoch: number; frame: number; pcm: Uint8Array }
 
 /**
- * Часть контракта (contract.ts) про голосовой режим (ADR 0104): настройки и ключ Deepgram
- * (Settings → Voice), звонок из панели. Окно - конечная точка звонка: пишет микрофон кадрами
+ * Часть контракта (contract.ts) про голосовой режим (ADR 0104, 0140): настройки и ключ Deepgram
+ * (Settings → Voice), звонок из поля ввода чата. Окно - конечная точка звонка: пишет микрофон кадрами
  * PCM16 16 кГц и играет ответ; Deepgram и ключ - только в главном процессе.
  */
 export type VoiceInvokeContract = {
@@ -33,16 +33,11 @@ export type VoiceInvokeContract = {
     request: { language: VoiceLanguage; voice: string }
     response: { pcm: Uint8Array } | null
   }
-  /** Звонок из панели: новый разговор в Home; ответ - итог и состояние голоса после него. */
-  'voice:start': { request: void; response: { outcome: VoiceStartOutcome; view: VoiceView } }
   /**
-   * Показ Walkthrough из панели (ADR 0134): звонок в выбранном разговоре проекта, а нет его - в
-   * новом; ответ - итог и состояние голоса после него.
+   * Звонок из поля ввода чата (ADR 0140): в этом разговоре, а пустая вкладка - в новом разговоре
+   * проекта; ответ - итог и состояние голоса после него.
    */
-  'voice:startWalkthrough': {
-    request: WalkthroughStart
-    response: { outcome: VoiceStartOutcome; view: VoiceView }
-  }
+  'voice:start': { request: VoiceStart; response: { outcome: VoiceStartOutcome; view: VoiceView } }
   'voice:end': { request: CallRequest; response: VoiceView }
   /** Кнопка «Стоп»: агент замолкает и останавливает работу. */
   'voice:stop': { request: CallRequest; response: VoiceView }
@@ -79,7 +74,6 @@ export const VOICE_CHANNELS = {
   'voice:checkKey': true,
   'voice:preview': true,
   'voice:start': true,
-  'voice:startWalkthrough': true,
   'voice:end': true,
   'voice:stop': true,
   'voice:mute': true,

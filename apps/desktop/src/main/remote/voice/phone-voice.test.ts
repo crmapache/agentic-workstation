@@ -15,7 +15,7 @@ const VIEW: VoiceCallView = {
   conversationId: 'c1',
   provider: 'claude',
   origin: 'phone',
-  mode: 'call',
+  screen: null,
   state: 'listening',
   tool: null,
   heard: '',
@@ -43,7 +43,7 @@ const setup = (outcome: VoiceStartOutcome = { ok: true, call: VIEW }) => {
   let endpoint: VoiceEndpoint | null = null
   const voice = {
     capability: { available: true },
-    start: vi.fn((given: VoiceEndpoint) => {
+    startHome: vi.fn((given: VoiceEndpoint) => {
       endpoint = given
 
       return Promise.resolve(outcome)
@@ -95,7 +95,7 @@ describe('PhoneVoiceDesk', () => {
     desk.message('phone', start)
     await settle()
 
-    expect(voice.start).toHaveBeenCalledTimes(1)
+    expect(voice.startHome).toHaveBeenCalledTimes(1)
     expect(sent.at(-1)?.event).toMatchObject({ kind: 'started', ref: 'r1' })
   })
 

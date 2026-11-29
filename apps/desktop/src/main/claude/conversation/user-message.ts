@@ -1,13 +1,14 @@
 import { randomUUID } from 'node:crypto'
 
 import type { EditorRef } from '@shared/message-draft'
+import { isSlashCommand } from '@shared/slash-catalog'
 import type { VoiceOutgoing } from '@shared/voice'
 
 import type { CliProcess } from '../cli/cli-process'
 import { parseCarryOn } from '../panel/carry-on-words'
 import { nameAfterPerson } from '../tabs/tab-rename'
 import type { ConversationRuntime } from '../../agents/conversation/conversation-runtime'
-import { draftTitle, isSlashCommand } from '../../agents/conversation/conversation.utils'
+import { draftTitle } from '../../agents/conversation/conversation.utils'
 import type { Outgoing } from '../../agents/conversation/outbox'
 import { voiceNote } from '../../agents/conversation/voice-note'
 import { takeReleasedFrame } from '../../agents/history/released-runs'

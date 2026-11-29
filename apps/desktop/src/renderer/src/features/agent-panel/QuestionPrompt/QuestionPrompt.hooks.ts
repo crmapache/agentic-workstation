@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import type { DragEvent, KeyboardEvent } from 'react'
+import { use, useState } from 'react'
+import type { DragEvent, RefObject, KeyboardEvent } from 'react'
 
 import type { DraftToken } from '@shared/message-draft'
 import type { CommandEntry } from '@shared/slash-catalog'
@@ -10,6 +10,7 @@ import {
   togglePick,
   askAnswered,
   openOwnAnswer,
+  nextUnanswered,
   writeOwnAnswer,
   EMPTY_ASK_DRAFT,
   firstUnanswered,
@@ -18,9 +19,11 @@ import { useComposerStore } from '../composer.store'
 import { useConversationActions } from '../conversation-actions.hooks'
 import { useFieldClipboard } from '../field-clipboard.hooks'
 import { carriesFiles } from '../field-clipboard.utils'
+import { takeKeyboard } from '../field-dom'
 import { useFieldInsert } from '../field-insert.hooks'
 import { fieldOwnKey } from '../field-keys.utils'
 import { useField } from '../field.hooks'
+import { PaneKeysContext } from '../pane-keys.context'
 import { usePaneKey } from '../pane-keys.hooks'
 import { typedInto } from '../pane-keys.utils'
 import { useIdePrefs } from '../../../state/ide-prefs.queries'
@@ -34,10 +37,16 @@ const NO_COMMANDS: readonly CommandEntry[] = []
  * Вопрос с вариантами (как в ACC): черновик ответов - вне карточки (смена вкладки её
  * пересобирает), цифры 1-9 выбирают вариант текущего вопроса, «Other» - на следующей
  * цифре; одиночный выбор сам ведёт к следующему вопросу, множественный - по Enter.
- * Enter: всё отвечено - отправить, иначе - дальше. Чужие поля и черновик в поле не трогаем.
+ * Enter: всё отвечено - отправить, иначе - к следующему неотвеченному; так же и из поля
+ * своего ответа (rootRef - карточка: в ней ищется поле следующего вопроса). Чужие поля и
+ * черновик в поле сообщения не трогаем.
  */
-export const useQuestion = ({ conversation, request }: QuestionPromptProps) => {
+export const useQuestion = (
+  { conversation, request }: QuestionPromptProps,
+  rootRef: RefObject<HTMLDivElement | null>,
+) => {
   const { respond } = useConversationActions()
+  const paneKeys = use(PaneKeysContext)
   const { questions } = request
   const draft = useComposerStore((store) => store.askDrafts[request.requestId] ?? EMPTY_ASK_DRAFT)
   const setAskDraft = useComposerStore((store) => store.setAskDraft)
@@ -47,19 +56,51 @@ export const useQuestion = ({ conversation, request }: QuestionPromptProps) => {
   const answered = askAnswered(questions, draft)
 
   /** Черновик в моменте: два нажатия за кадр строятся одно на другом, а не на старом. */
+  const draftNow = () => useComposerStore.getState().askDrafts[request.requestId] ?? EMPTY_ASK_DRAFT
+
   const write = (change: (current: AskDraft) => AskDraft) =>
-    setAskDraft(
-      request.requestId,
-      change(useComposerStore.getState().askDrafts[request.requestId] ?? EMPTY_ASK_DRAFT),
-    )
+    setAskDraft(request.requestId, change(draftNow()))
 
   const submit = () => {
-    const current = useComposerStore.getState().askDrafts[request.requestId] ?? EMPTY_ASK_DRAFT
-
     void respond(conversation.id, request.requestId, {
       kind: 'question',
-      answers: askAnswers(questions, current),
+      answers: askAnswers(questions, draftNow()),
     }).then(() => setAskDraft(request.requestId, null))
+  }
+
+  /** Enter после вопроса from: всё отвечено - отправить, иначе - дальше. Куда перешли; null - отправили. */
+  const advance = (from: number): number | null => {
+    const current = draftNow()
+
+    if (askAnswered(questions, current)) {
+      submit()
+
+      return null
+    }
+
+    const next = nextUnanswered(questions, current, from)
+
+    setActive(next)
+
+    return next
+  }
+
+  /**
+   * Enter в поле своего ответа: клавиатура - следующему вопросу. Его поле своего ответа открыто -
+   * в это поле, иначе - панели: цифры выбирают его варианты, а не пишутся в оставленное поле.
+   */
+  const enterFrom = (index: number) => {
+    const next = advance(index)
+
+    if (next === null || next === index) return
+
+    const field = rootRef.current?.querySelector<HTMLElement>(
+      `[data-question-index="${next}"] [data-own-answer]`,
+    )
+
+    if (field?.isContentEditable) takeKeyboard(field, null)
+    else if (field) field.focus()
+    else paneKeys?.focus()
   }
 
   const openOther = (index: number) => {
@@ -80,11 +121,7 @@ export const useQuestion = ({ conversation, request }: QuestionPromptProps) => {
 
     if (question.multiSelect) return
 
-    const next = firstUnanswered(
-      questions,
-      useComposerStore.getState().askDrafts[request.requestId] ?? EMPTY_ASK_DRAFT,
-      index,
-    )
+    const next = firstUnanswered(questions, draftNow(), index)
 
     if (next >= 0) setActive(next)
   }
@@ -98,9 +135,7 @@ export const useQuestion = ({ conversation, request }: QuestionPromptProps) => {
 
     if (event.key === 'Enter' && !event.shiftKey) {
       event.preventDefault()
-
-      if (answered) submit()
-      else setActive((index) => Math.max(firstUnanswered(questions, draft, index), index))
+      advance(active)
 
       return true
     }
@@ -133,6 +168,7 @@ export const useQuestion = ({ conversation, request }: QuestionPromptProps) => {
     openOther,
     writeOwn: (index: number, tokens: DraftToken[]) =>
       write((current) => writeOwnAnswer(current, index, tokens)),
+    enterFrom,
     submit,
     dismiss: () =>
       void respond(conversation.id, request.requestId, {
@@ -144,11 +180,16 @@ export const useQuestion = ({ conversation, request }: QuestionPromptProps) => {
 
 /**
  * Поле своего ответа - то же поле с чипами, что у сообщения: файл и картинка из буфера, Finder и
- * дерева встают чипами, а не путями, длинная вставка сворачивается, отмена - своя. Ответ одной
- * строкой, как прежде: Enter строку не переносит, Shift+Enter - переносит.
+ * дерева встают чипами, а не путями, длинная вставка сворачивается, отмена - своя. Enter - как
+ * Enter карточки (отправить ответы или к следующему вопросу), Shift+Enter - перенос строки.
  */
 export const useOwnAnswerField = (
-  { projectId, tokens, onChange }: Pick<OwnAnswerFieldProps, 'projectId' | 'tokens' | 'onChange'>,
+  {
+    projectId,
+    tokens,
+    onChange,
+    onEnter,
+  }: Pick<OwnAnswerFieldProps, 'projectId' | 'tokens' | 'onChange' | 'onEnter'>,
   chipClassName: string,
 ) => {
   const { pasteCollapse } = useIdePrefs()
@@ -171,6 +212,7 @@ export const useOwnAnswerField = (
 
     // Перенос - командой браузера, как у поля сообщения: свой узел через Range теряет каретку.
     if (event.shiftKey) document.execCommand('insertLineBreak')
+    else onEnter()
   }
 
   // Бросить сюда можно только файлы: брошенный текст браузер ставит в точку броска сам.

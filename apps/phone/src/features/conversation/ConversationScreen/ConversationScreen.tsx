@@ -146,6 +146,7 @@ export const ConversationScreen = ({ route }: { route: RouteOf<'conversation'> }
       footer={
         <ConversationFooter
           conversation={conversation}
+          steering={provider?.steering !== false}
           draftKey={draftKey}
           offset={offset}
           screen={screen}

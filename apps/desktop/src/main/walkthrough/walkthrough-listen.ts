@@ -21,6 +21,8 @@ export type ListenPorts = {
   }
   /** Человек показывает сам: инструмент в руке или свежая пометка - он рисует, а не молчит. */
   isDrawing: () => boolean
+  /** Кончить показ - звонок идёт дальше (ADR 0140): человек дважды промолчал на важный вопрос. */
+  endShow: (conversationId: string) => void
   timer: Timer
 }
 
@@ -36,7 +38,7 @@ const GO_ON =
   'No answer: the IDE told the user you take the silence as a yes and go on. Go on now, without saying that again.'
 
 const GAVE_UP =
-  'No answer to this critical question, asked twice: the walkthrough call ended, and the user comes back to this chat. Do not do this step. In the chat, write in one line what is left to do.'
+  'No answer to this critical question, asked twice: the IDE ended the showing and brought the user back to this chat, the voice call goes on. Do not do this step. Say in one short sentence what is left to do.'
 
 const answerText = (move: UserMove): string => {
   switch (move.kind) {
@@ -45,7 +47,7 @@ const answerText = (move: UserMove): string => {
     case 'replaced':
       return 'You started waiting for the user again, so this question ended.'
     case 'ended':
-      return 'The walkthrough ended.'
+      return 'The showing ended.'
     case 'acted':
     case 'timeout':
       return GO_ON
@@ -63,7 +65,7 @@ const stepText = (move: UserMove, limitMs: number): string => {
     case 'replaced':
       return 'You started waiting for the user again, so this wait ended.'
     case 'ended':
-      return 'The walkthrough ended.'
+      return 'The showing ended.'
   }
 }
 
@@ -111,7 +113,8 @@ export class WalkthroughListen {
   /**
    * Вопрос человеку: звонок задаёт его своим ходом голоса (вопросительной интонацией) и ждёт ответа.
    * Тишина на обычный вопрос - согласие: звонок говорит, что идёт дальше. На важный - повторяет
-   * вопрос, а после второй тишины прощается и кладёт трубку: IDE возвращает человека к чату.
+   * вопрос, а после второй тишины говорит, что кончает показ: IDE возвращает человека к чату, а
+   * звонок идёт дальше (ADR 0140).
    */
   async forAnswer(
     conversationId: string,
@@ -166,7 +169,7 @@ export class WalkthroughListen {
       }
 
       await boundedSpeech(call.cue({ kind: 'giveUp' }).spoken, timer)
-      call.end('silence')
+      this.ports.endShow(conversationId)
 
       return GAVE_UP
     } finally {

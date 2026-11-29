@@ -154,7 +154,7 @@ export class PhoneVoiceDesk {
       lost: false,
       cancelSilence: null,
     }
-    const outcome = await this.deps.voice.start(this.endpoint(deviceId, pending))
+    const outcome = await this.deps.voice.startHome(this.endpoint(deviceId, pending))
 
     if (!outcome.ok) return this.event(deviceId, { kind: 'refused', ref, reason: outcome.reason })
 

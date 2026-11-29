@@ -76,6 +76,7 @@ const capsOf = (info: ProviderInfo, state: AgentPanelState): ProviderCaps => {
     models: (info.models ?? []).map((model) => modelWire(model, fast.get(model.value))),
     efforts: [...info.efforts],
     permissionModes: [...info.modes],
+    steering: capabilities.steering,
     aside: capabilities.sideQuestion,
     fastMode: capabilities.fastMode,
     stopTask: capabilities.stopTask,

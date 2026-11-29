@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import type { KeyboardEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Badge } from '@agentic-workstation/ui/Badge'
@@ -13,8 +14,8 @@ import { answersOf, togglePick, answersAtOnce } from '../../inbox.utils'
 
 /**
  * Ответ на вопросы AskUserQuestion прогона: варианты кнопками. Один вопрос с одним ответом
- * уходит нажатием варианта, иначе - выбранное кнопкой «Send answer». Своё слово вместо
- * вариантов - полем под вопросом: на него модель и рассчитывает.
+ * уходит нажатием варианта, иначе - выбранное кнопкой «Send answer» или Enter в поле. Своё
+ * слово вместо вариантов - полем под вопросом: на него модель и рассчитывает.
  */
 export const QuestionAnswer = ({ item }: ItemPartProps) => {
   const { t } = useTranslation()
@@ -40,6 +41,14 @@ export const QuestionAnswer = ({ item }: ItemPartProps) => {
 
   const handleOwn = (question: string) => (value: string) =>
     setOwn((current) => ({ ...current, [question]: value }))
+
+  // Enter в своём слове - как кнопка: ответы готовы - уходят.
+  const handleOwnKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing || !ready) return
+
+    event.preventDefault()
+    send(ready)
+  }
 
   return (
     <div className={styles.questions}>
@@ -75,6 +84,7 @@ export const QuestionAnswer = ({ item }: ItemPartProps) => {
             placeholder={t('inbox.question.otherPlaceholder')}
             value={own[question] ?? ''}
             onChange={handleOwn(question)}
+            onKeyDown={handleOwnKeyDown}
           />
         </div>
       ))}

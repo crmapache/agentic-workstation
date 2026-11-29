@@ -27,12 +27,14 @@ export const usePaneKeys = (
   draftKey: string,
 ) => {
   const [listeners] = useState(() => new Set<PaneKeyListener>())
+  const paneRef = useRef<HTMLDivElement>(null)
   const [keys] = useState<PaneKeys>(() => ({
     register: (listener) => {
       listeners.add(listener)
 
       return () => listeners.delete(listener)
     },
+    focus: () => paneRef.current?.focus(),
   }))
   const { interrupt, setOptions } = useConversationActions()
   const queryClient = useQueryClient()
@@ -73,7 +75,7 @@ export const usePaneKeys = (
     }
   }
 
-  return { keys, handleKeyDown }
+  return { keys, paneRef, handleKeyDown }
 }
 
 /**

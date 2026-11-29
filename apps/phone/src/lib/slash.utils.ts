@@ -140,6 +140,12 @@ export const slashState = (
 }
 
 /**
+ * Команда CLI («/compact») - то же правило, что у очереди IDE (`isSlashCommand` в её
+ * shared/slash-catalog.ts): посреди хода она ждёт его конца.
+ */
+export const isCliCommand = (text: string): boolean => /^\/[\w:.-]+/.test(text.trimStart())
+
+/**
  * Команда, которую выполняет телефон, а не CLI: имя из своих (local) и что набрано после него.
  * Вопрос сбоку - проза: переводы строк в нём остаются. Остальное уходит CLI текстом.
  */

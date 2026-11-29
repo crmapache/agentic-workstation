@@ -1,3 +1,4 @@
+import type { KeyboardEvent } from 'react'
 import { PenLine } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
@@ -32,6 +33,7 @@ export const QuestionBlock = ({
   onPick,
   onOther,
   onOwnAnswer,
+  onOwnEnter,
   onFocus,
 }: QuestionBlockProps) => {
   const { t } = useTranslation()
@@ -40,8 +42,15 @@ export const QuestionBlock = ({
   const ownOnly = question.options.length === 0
   const own = draft.custom[index] ?? (ownOnly ? [] : undefined)
 
+  const handleSecretKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing) return
+
+    event.preventDefault()
+    onOwnEnter()
+  }
+
   return (
-    <div className={styles.question} data-keyed={isKeyed || undefined}>
+    <div className={styles.question} data-keyed={isKeyed || undefined} data-question-index={index}>
       {(question.header || question.multiSelect) && (
         <div className={styles.questionHead}>
           {question.header && (
@@ -89,7 +98,9 @@ export const QuestionBlock = ({
           value={plainText(own)}
           placeholder={t('agentPanel.question.otherPlaceholder')}
           onChange={(value) => onOwnAnswer(value ? [{ kind: 'text', value }] : [])}
+          onKeyDown={handleSecretKeyDown}
           onFocus={onFocus}
+          data-own-answer
         />
       )}
       {own !== undefined && !question.secret && (
@@ -100,6 +111,7 @@ export const QuestionBlock = ({
           placeholder={t('agentPanel.question.otherPlaceholder')}
           autoFocus={grabsFocus || ownOnly}
           onChange={onOwnAnswer}
+          onEnter={onOwnEnter}
           onFocus={onFocus}
         />
       )}
