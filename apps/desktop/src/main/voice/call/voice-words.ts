@@ -80,12 +80,29 @@ const STOP_WORDS = new Set([
   'погоди',
   'остановись',
   'отмена',
+  // Как человек на самом деле останавливает говорящего (ADR 0151): «стой, стой, слушай меня».
+  'стой',
+  'стойте',
+  'постой',
+  'постойте',
+  'подождите',
+  'погодите',
+  'секунду',
+  'секундочку',
+  'минутку',
+  'прекрати',
   'stop',
   'wait',
+  'hold',
   'cancel',
   'enough',
   'para',
   'espera',
+  'espere',
+  'espérame',
+  'espéreme',
+  'momento',
+  'alto',
   'basta',
   'pare',
   'arrête',
@@ -99,6 +116,32 @@ const STOP_WORDS = new Set([
   'रुको',
   'ストップ',
   '待って',
+])
+
+/**
+ * Слова обращения: «слушай», «oye», «listen» (ADR 0151). Человек зовёт ИИ - ответ обрывается на
+ * любом языке, кроме уровня «только кнопкой», а реплика уходит агенту, даже если она не на языке
+ * звонка. Работу агента они не останавливают: это не «стоп», а «послушай меня».
+ */
+const ATTENTION_WORDS = new Set([
+  'слушай',
+  'слушайте',
+  'послушай',
+  'послушайте',
+  'эй',
+  'listen',
+  'hey',
+  'oye',
+  'oiga',
+  'escucha',
+  'escuche',
+  'escúchame',
+  'escuchame',
+  'escúcheme',
+  'escucheme',
+  'olha',
+  'escuta',
+  'ouça',
 ])
 
 /** Слова реплики без регистра и знаков препинания вокруг. */
@@ -121,6 +164,18 @@ export const hasStopWord = (text: string): boolean =>
   wordsOf(text)
     .slice(0, 3)
     .some((word) => STOP_WORDS.has(word))
+
+/** Есть ли в реплике слово обращения («слушай», «oye») - не дальше третьего слова. */
+export const hasAttentionWord = (text: string): boolean =>
+  wordsOf(text)
+    .slice(0, 3)
+    .some((word) => ATTENTION_WORDS.has(word))
+
+/**
+ * Реплика обращена к ИИ словами - остановки или обращения: это человек, а не чужая речь рядом, на
+ * каком бы языке он ни говорил (ADR 0151).
+ */
+export const isAddressed = (text: string): boolean => hasStopWord(text) || hasAttentionWord(text)
 
 /** Реплика - одни слова остановки («стоп», «подожди»): её дело - остановить, а не уйти в чат. */
 export const isStopOnly = (text: string): boolean => hasStopWord(text) && wordsOf(text).length <= 2

@@ -6,12 +6,17 @@ export const SILENCE_MS = 10 * 60_000
 const GOODBYE_MS = 60_000
 /** Агент работает молча дольше этого - тихий сигнал «я ещё тут», и так же дальше. */
 const STILL_HERE_MS = 15_000
+/**
+ * После показа столько тишины после слов ИИ - и звонок кладёт трубку сам (ADR 0151): показ
+ * кончился, ИИ договорил, а человек молчит - разговор окончен, а не ждёт десять минут.
+ */
+export const AFTER_SHOW_MS = 5_000
 
 /**
  * Будильники звонка: долгая тишина, прощание после «ты ещё тут?», тихий сигнал, пока агент
- * работает молча, и ожидание пропавшей связи.
+ * работает молча, ожидание пропавшей связи и тишина после показа.
  */
-export type CallAlarm = 'silence' | 'goodbye' | 'tone' | 'line'
+export type CallAlarm = 'silence' | 'goodbye' | 'tone' | 'line' | 'afterShow'
 
 /** Будильники звонка по имени: у каждого не больше одного, сработавший забывается сам. */
 export class CallAlarms {
@@ -59,11 +64,19 @@ export type CallWatchOptions = {
   hangUp: () => void
   /** Тихий сигнал конечной точке. */
   tone: () => void
+  /**
+   * Звонок после показа и сейчас тих (ADR 0151): показ кончился, агент свободен и договорил,
+   * человек молчит, звонок его слышит (не пауза, микрофон включён), реплика не ждёт агента.
+   */
+  isQuietAfterShow: () => boolean
+  /** Положить трубку после показа. */
+  showDone: () => void
 }
 
 /**
  * Сторожа звонка на его будильниках: долгая тишина - «ты ещё тут?», потом трубка; агент работает
- * молча - тихий сигнал раз в STILL_HERE_MS. Пауза звонка (ADR 0150) тишину не копит.
+ * молча - тихий сигнал раз в STILL_HERE_MS; после показа - трубка через AFTER_SHOW_MS тишины.
+ * Пауза звонка (ADR 0150) тишину не копит.
  */
 export class CallWatch {
   constructor(private readonly options: CallWatchOptions) {}
@@ -89,6 +102,24 @@ export class CallWatch {
   rest(): void {
     this.options.alarms.disarm('silence')
     this.options.alarms.disarm('goodbye')
+  }
+
+  /**
+   * Звонок поменялся, а показ уже был (ADR 0151): всё тихо - через AFTER_SHOW_MS трубка; кто-то
+   * заговорил, агент взялся за работу или звонок встал на паузу - срок снимается и начнётся заново.
+   */
+  afterShow(): void {
+    const { alarms, isQuietAfterShow, showDone } = this.options
+
+    if (!isQuietAfterShow()) {
+      alarms.disarm('afterShow')
+
+      return
+    }
+
+    if (alarms.has('afterShow')) return
+
+    alarms.arm('afterShow', () => (isQuietAfterShow() ? showDone() : undefined), AFTER_SHOW_MS)
   }
 
   /**

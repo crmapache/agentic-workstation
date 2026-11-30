@@ -41,10 +41,19 @@ describe('call language (ADR 0138)', () => {
     expect(isForeign('Do it with the knight', ['es'], 'en')).toBe(false)
   })
   it('does not let foreign speech cut the answer, from the first Latin word in a Russian call', () => {
-    expect(isForeignSpeech('pony', ['en'], 'ru')).toBe(true)
-    expect(isForeignSpeech('Ok, а теперь', ['ru'], 'ru')).toBe(false)
-    expect(isForeignSpeech('стоп', ['ru'], 'en')).toBe(false)
-    expect(isForeignSpeech('stop', ['en'], 'ru')).toBe(false)
-    expect(isForeignSpeech('Te voy', ['es'], 'en')).toBe(false)
+    expect(isForeignSpeech('pony', ['en'], ['ru'])).toBe(true)
+    expect(isForeignSpeech('Ok, а теперь', ['ru'], ['ru'])).toBe(false)
+    expect(isForeignSpeech('стоп', ['ru'], ['en'])).toBe(false)
+    expect(isForeignSpeech('stop', ['en'], ['ru'])).toBe(false)
+    expect(isForeignSpeech('Te voy', ['es'], ['en'])).toBe(false)
+  })
+
+  // ADR 0151: человек перебил по-русски в испанском звонке - русский теперь и его язык.
+  it('takes speech in any language of the person in the call, and a call to the AI in any', () => {
+    expect(isForeignSpeech('вернись на шаг назад', ['ru'], ['es'])).toBe(true)
+    expect(isForeignSpeech('вернись на шаг назад', ['ru'], ['es', 'ru'])).toBe(false)
+    expect(isForeignSpeech('Стой, стой, слушай меня', ['ru'], ['es'])).toBe(false)
+    expect(isForeignSpeech('Слушай, покажи ещё раз', ['ru'], ['es'])).toBe(false)
+    expect(isForeignSpeech('pony seven two', ['en'], [])).toBe(false)
   })
 })

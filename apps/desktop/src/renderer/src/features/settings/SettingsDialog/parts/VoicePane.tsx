@@ -13,6 +13,7 @@ import { regionChoices, bargeInChoices, permissionChoices } from '../../voice-se
 import { providerChoices } from '../../../../lib/provider-choices'
 import { useProviders } from '../../../../state/providers.queries'
 import { useVoice, useSetVoiceSettings } from '../../../../state/voice.queries'
+import { MicrophoneCard } from './MicrophoneCard'
 import { PickRow } from './PickRow'
 import { SettingRow } from './SettingRow'
 import { VoiceKeyRow } from './VoiceKeyRow'
@@ -20,9 +21,9 @@ import { VoiceLanguageCard } from './VoiceLanguageCard'
 
 /**
  * Раздел «Voice» (ADR 0104): включить голосовой режим и ключ Deepgram - первыми, как велит
- * спецификация; язык и голоса; поведение звонка - скорость, перебивание, разрешения, провайдер,
- * регион, уровень рассуждений показа. Скорость и перебивание - со следующей фразы, остальное - со
- * следующего звонка.
+ * спецификация; микрофон (ADR 0154); язык и голоса; поведение звонка - скорость, перебивание,
+ * разрешения, провайдер, регион. Микрофон - сразу, скорость и перебивание - со следующей фразы,
+ * остальное - со следующего звонка.
  */
 export const VoicePane = () => {
   const { t } = useTranslation()
@@ -53,6 +54,7 @@ export const VoicePane = () => {
         </div>
         <p className={styles.footnote}>{t('settings.voice.keyHelp')}</p>
       </Card>
+      <MicrophoneCard settings={settings} onChange={handleChange} />
       <VoiceLanguageCard settings={settings} onChange={handleChange} />
       <Card>
         <div className={styles.rows}>

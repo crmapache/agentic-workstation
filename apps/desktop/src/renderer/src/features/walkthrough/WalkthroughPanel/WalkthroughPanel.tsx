@@ -9,9 +9,9 @@ import { CallControls } from './parts/CallControls'
 import { ShowTools } from './parts/ShowTools'
 
 /**
- * Пульт звонка у правого края экрана (ADR 0135, 0138, 0140): что делает звонок и трубка, а пока
- * идёт показ - ниже маркер и «стереть». Пауза и микрофон - в капсуле внизу (ADR 0150). Стоит, пока
- * идёт показ или человек вне IDE; кончился звонок - пульт ещё миг пишет об этом, чтобы конец не
+ * Пульт звонка у правого края экрана (ADR 0135, 0140, 0153): столбик значков, как капсула внизу, -
+ * что делает звонок, трубка, а ниже маркер и «стереть» на весь звонок с экраном. Пауза и микрофон -
+ * в капсуле (ADR 0150). Кончился звонок - пульт ещё миг стоит с красной трубкой, чтобы конец не
  * прошёл незаметно.
  */
 export const WalkthroughPanel = () => {
@@ -30,9 +30,8 @@ export const WalkthroughPanel = () => {
           {view.tools && <ShowTools tools={view.tools} onPick={pick} onErase={erase} />}
         </>
       ) : (
-        <div className={styles.tool} role="status">
-          <IconPlaque icon={HANG_UP_ICON} />
-          <span className={styles.caption}>{t('walkthrough.panel.ended')}</span>
+        <div className={styles.slot} role="status" aria-label={t('walkthrough.panel.ended')}>
+          <IconPlaque icon={HANG_UP_ICON} tone="danger" />
         </div>
       )}
     </div>

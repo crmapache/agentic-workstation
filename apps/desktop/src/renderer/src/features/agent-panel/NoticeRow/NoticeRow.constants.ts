@@ -63,11 +63,12 @@ export const ERROR_TITLE_KEYS: Partial<Record<NoticeCode, ParseKeys>> = {
 export const VOICE_END_KEYS: Readonly<
   Record<
     string,
-    `agentPanel.notice.voice.endedWhy.${'lostLine' | 'silence' | 'keyRejected' | 'deepgram' | 'shutdown'}`
+    `agentPanel.notice.voice.endedWhy.${'lostLine' | 'silence' | 'showDone' | 'keyRejected' | 'deepgram' | 'shutdown'}`
   >
 > = {
   lostLine: 'agentPanel.notice.voice.endedWhy.lostLine',
   silence: 'agentPanel.notice.voice.endedWhy.silence',
+  showDone: 'agentPanel.notice.voice.endedWhy.showDone',
   keyRejected: 'agentPanel.notice.voice.endedWhy.keyRejected',
   deepgram: 'agentPanel.notice.voice.endedWhy.deepgram',
   shutdown: 'agentPanel.notice.voice.endedWhy.shutdown',

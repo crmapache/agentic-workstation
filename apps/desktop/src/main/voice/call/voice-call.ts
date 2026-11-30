@@ -18,6 +18,7 @@ import type { AgentWork, CallAgent } from './call-brain'
 import { CallBrain } from './call-brain'
 import type { BargeIn } from './call-ears'
 import { CallEars } from './call-ears'
+import { earsLine, mouthLine } from './call-line'
 import type { SpokenAnswer } from './call-mouth'
 import { CallMouth } from './call-mouth'
 import { CallPause } from './call-pause'
@@ -68,6 +69,8 @@ export class VoiceCall {
   private muted = false
   private troubled = false
   private ended = false
+  /** В звонке уже был показ (ADR 0151): после него тишина кладёт трубку. */
+  private showed = false
   /** Настройки звонка: скорость и перебивание меняются на лету, остальное - с ним же до конца. */
   private settings: VoiceSettings
   private readonly alarms: CallAlarms
@@ -96,9 +99,11 @@ export class VoiceCall {
       },
       hangUp: () => this.end('silence'),
       tone: () => this.options.endpoint.cue({ kind: 'tone' }),
+      isQuietAfterShow: () => this.isQuietAfterShow,
+      showDone: () => this.end('showDone'),
     })
     this.mouth = this.newMouth()
-    this.ears = this.newEars(null)
+    this.ears = this.newEars(null, [])
     this.brain = new CallBrain({
       agent: options.agent,
       mouth: () => this.mouth,
@@ -230,8 +235,8 @@ export class VoiceCall {
   resume(): void {
     if (this.ended || !this.pausing.stop()) return
 
-    // Язык звонка переживает паузу: новые уши начинают с него, а не с первой новой реплики.
-    this.ears = this.newEars(this.ears.lastLanguage)
+    // Языки звонка переживают паузу: новые уши начинают с них, а не с первой новой реплики.
+    this.ears = this.newEars(this.ears.lastLanguage, this.ears.learned)
     this.ears.start()
     this.mouth.resume()
     this.mouth.warm(this.replyLanguage)
@@ -273,6 +278,24 @@ export class VoiceCall {
     }
   }
 
+  /**
+   * Показ уже кончился, и всё тихо (ADR 0151): агент свободен, реплика человека не ждёт его
+   * ответа, звонок слушает (договорил, не пауза, не переподключение), человек молчит и микрофон
+   * включён. Тогда через AFTER_SHOW_MS звонок кладёт трубку сам.
+   */
+  private get isQuietAfterShow(): boolean {
+    const isIdle = this.work.state === 'idle' && !this.brain.owesReply
+
+    return (
+      this.showed &&
+      !this.show.isShowing &&
+      isIdle &&
+      this.state === 'listening' &&
+      !this.heard &&
+      !this.muted
+    )
+  }
+
   private get replyLanguage(): VoiceLanguage {
     return this.ears.lastLanguage ?? this.settings.expected[0] ?? 'en'
   }
@@ -288,36 +311,17 @@ export class VoiceCall {
   }
 
   private newMouth(): CallMouth {
-    const { key, dial, timer, endpoint } = this.options
-    const { settings } = this
-
     return new CallMouth({
-      key,
-      region: settings.region,
-      speed: settings.speed,
-      voices: settings.voices,
-      dial,
-      timer,
-      endpoint,
+      ...mouthLine(this.options, this.settings),
       onSpeaking: () => this.changed(),
       onCut: (_, spoken) => this.brain.cut(spoken),
       onSpoken: this.options.onSpoken,
     })
   }
 
-  private newEars(language: VoiceLanguage | null): CallEars {
-    const { key, dial, timer, now } = this.options
-    const { settings } = this
-
+  private newEars(language: VoiceLanguage | null, also: readonly VoiceLanguage[]): CallEars {
     return new CallEars({
-      key,
-      region: settings.region,
-      mode: settings.languageMode,
-      hints: settings.expected,
-      bargeIn: settings.bargeIn,
-      dial,
-      timer,
-      now,
+      ...earsLine(this.options, this.settings),
       isSpeaking: () => this.mouth.isSpeaking,
       recentlySaid: () => this.mouth.recentlySaid,
       isAgentBusy: () => !this.show.listening && this.brain.isBusy,
@@ -327,6 +331,7 @@ export class VoiceCall {
         this.changed()
       },
       language,
+      also,
       onAside: (text) => this.options.agent.notice('voice-aside', text),
       onUtterance: (utterance) => {
         // «Стоп» и сейчас останавливает работу; остальное может быть ответом ожидания показа.
@@ -362,7 +367,10 @@ export class VoiceCall {
   private changed(): void {
     if (this.ended) return
 
+    if (this.show.isShowing) this.showed = true
+
     this.watch.work()
+    this.watch.afterShow()
     this.options.endpoint.cue({ kind: 'state', call: this.view })
     this.options.onView(this.view)
   }

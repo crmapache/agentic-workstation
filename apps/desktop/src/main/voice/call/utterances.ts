@@ -5,7 +5,7 @@ import type { FluxTurn, FluxWord } from '../deepgram/flux-turn'
 import { confidenceOf } from '../deepgram/flux-turn'
 import { readLanguage } from '../speech/text-language'
 import { isForeign, askedLanguage } from './call-language'
-import { wordsOf, isStopOnly, isBackchannel } from './voice-words'
+import { wordsOf, isStopOnly, isAddressed, isBackchannel } from './voice-words'
 
 /** Реплика человека, готовая уйти в чат. */
 export type Utterance = { text: string; language: VoiceLanguage }
@@ -50,12 +50,18 @@ export const pickLanguage = (
 
 export type Timer = (run: () => void, ms: number) => () => void
 
-type Held = { text: string; words: FluxWord[]; languages: string[] }
+/**
+ * Реплика, ждущая паузы. addressed - обращена к ИИ: начата словом остановки или обращения или
+ * перебила его ответ (ADR 0151) - это человек, на каком бы языке он ни говорил.
+ */
+type Held = { text: string; words: FluxWord[]; languages: string[]; addressed: boolean }
 
 export type UtteranceDeskOptions = {
   mode: VoiceLanguageMode
   /** Язык звонка, если он уже есть (звонок возобновился после паузы); нет - его даст первая реплика. */
   language?: VoiceLanguage | null | undefined
+  /** Другие языки, на которых человек уже обращался к ИИ в этом звонке (ADR 0151). */
+  also?: readonly VoiceLanguage[] | undefined
   timer: Timer
   now: () => number
   /** Живой текст реплики, пока человек говорит; пусто - замолчал. */
@@ -72,23 +78,46 @@ const join = (...parts: string[]) => parts.filter(Boolean).join(' ')
 /**
  * Ходы Flux в реплики чата: живой текст, пока человек говорит, склейка ходов до паузы после
  * последнего слова, отсев шума и поддакивания, язык звонка: его задаёт первая реплика, а меняет
- * только явная просьба (ADR 0138).
+ * только явная просьба (ADR 0138). Реплика на другом языке уходит агенту, только если это язык
+ * человека в звонке: на нём он уже обращался к ИИ (ADR 0151); отвечает ИИ на языке звонка.
  */
 export class UtteranceDesk {
   private held: Held | null = null
   private dropHold: (() => void) | null = null
   private language: VoiceLanguage | null = null
+  /** Языки, на которых человек обращался к ИИ, кроме языка звонка. */
+  private readonly also: VoiceLanguage[]
+  /** Этот ход Flux перебил ответ агента - его сказал человек. */
+  private cutIn = false
   /** Слова текущего хода Flux и когда среди них появилось последнее новое. */
   private turnWords = ''
   private heardAt = 0
 
   constructor(private readonly options: UtteranceDeskOptions) {
     this.language = options.language ?? (options.mode === 'multi' ? null : options.mode)
+    this.also = [...(options.also ?? [])]
   }
 
   /** Язык звонка: последней реплики, ушедшей в чат. */
   get lastLanguage(): VoiceLanguage | null {
     return this.language
+  }
+
+  /** Языки человека в звонке: язык звонка и те, на которых он обращался к ИИ; пока нет - пусто. */
+  get languages(): readonly VoiceLanguage[] {
+    const call = this.language
+
+    return call ? [call, ...this.also.filter((language) => language !== call)] : []
+  }
+
+  /** Языки, на которых человек обращался к ИИ, кроме языка звонка: переживают паузу. */
+  get learned(): readonly VoiceLanguage[] {
+    return this.also
+  }
+
+  /** Идущий ход перебил ответ агента: это человек, его реплика - агенту на любом языке. */
+  cutsIn(): void {
+    this.cutIn = true
   }
 
   turn(turn: FluxTurn): void {
@@ -108,7 +137,10 @@ export class UtteranceDesk {
       text: join(this.held?.text ?? '', turn.transcript.trim()),
       words: [...(this.held?.words ?? []), ...turn.words],
       languages: turn.languages.length > 0 ? turn.languages : (this.held?.languages ?? []),
+      addressed: (this.held?.addressed ?? false) || this.cutIn || isAddressed(turn.transcript),
     }
+
+    this.cutIn = false
 
     this.held = held
 
@@ -137,6 +169,7 @@ export class UtteranceDesk {
    */
   skip(): void {
     this.turnWords = ''
+    this.cutIn = false
     this.options.onHeard(this.held?.text ?? '')
     if (this.held) this.waitForPause()
   }
@@ -198,22 +231,38 @@ export class UtteranceDesk {
     const asked = askedLanguage(held.text)
     const call = this.language
 
-    if (!asked && call && isForeign(held.text, held.languages, call)) {
-      this.options.onAside(held.text)
-
-      return
-    }
-
     if (!asked && confidence < UNCLEAR_CONFIDENCE) {
       this.options.onAside(held.text)
 
       return
     }
 
+    const known = this.languages
+    const isForeignToAll =
+      !asked &&
+      known.length > 0 &&
+      known.every((language) => isForeign(held.text, held.languages, language))
+
+    if (isForeignToAll && !held.addressed) {
+      this.options.onAside(held.text)
+
+      return
+    }
+
+    // Человек обратился к ИИ на другом своём языке: дальше этот язык - тоже его (ADR 0151).
+    if (isForeignToAll) this.learn(pickLanguage('multi', held.languages, held.text, null))
+
     const language =
       asked ?? call ?? pickLanguage(this.options.mode, held.languages, held.text, null)
 
+    // Человек попросил другой язык: прежний остаётся его языком - на нём он говорил с ИИ.
+    if (call && language !== call && !this.also.includes(call)) this.also.push(call)
+
     this.language = language
     this.options.onUtterance({ text: held.text, language })
+  }
+
+  private learn(language: VoiceLanguage): void {
+    if (language !== this.language && !this.also.includes(language)) this.also.push(language)
   }
 }

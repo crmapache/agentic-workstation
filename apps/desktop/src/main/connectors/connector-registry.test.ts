@@ -16,6 +16,7 @@ const connector = (id: string): StoredConnector => ({
   label: id,
   typeId: null,
   description: '',
+  aliases: [],
   serverName: `gmail-${id}`,
   url: null,
   auth: null,

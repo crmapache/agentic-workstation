@@ -12,6 +12,7 @@ const connector = (id: string): StoredConnector => ({
   label: id,
   typeId: null,
   description: '',
+  aliases: [],
   serverName: `notion-${id}`,
   url: null,
   auth: null,

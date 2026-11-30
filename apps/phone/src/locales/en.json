@@ -596,6 +596,7 @@
     "voiceEnd": {
       "lostLine": "the line was lost",
       "silence": "after a long silence",
+      "showDone": "after the walkthrough, when nobody spoke",
       "keyRejected": "Deepgram rejected the key",
       "deepgram": "Deepgram was not answering",
       "shutdown": "the IDE closed"

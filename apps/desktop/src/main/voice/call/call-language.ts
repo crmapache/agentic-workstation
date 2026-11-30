@@ -2,7 +2,7 @@ import type { VoiceLanguage } from '@shared/voice'
 import { isVoiceLanguage } from '@shared/voice'
 
 import { readLanguage } from '../speech/text-language'
-import { wordsOf, hasStopWord } from './voice-words'
+import { wordsOf, isAddressed } from './voice-words'
 
 /**
  * Язык звонка (ADR 0138): его задаёт первая реплика, дальше он не скачет за каждой фразой.
@@ -97,11 +97,17 @@ export const isForeign = (
 /**
  * Чужая речь поверх ответа агента: она не должна его обрывать. Решать надо с первых слов, пока
  * голос агента ещё звучит, поэтому язык с письмом (русский) судится с одного слова: латиница без
- * кириллицы - не человек на языке звонка. Латинские языки - как реплика, с трёх слов.
+ * кириллицы - не человек на языке звонка. Латинские языки - как реплика, с трёх слов. Языков
+ * человека в звонке бывает несколько (ADR 0151): чужая - речь не на одном из них. Обращение
+ * («стой», «слушай») - не чужая речь ни на каком языке.
  */
 export const isForeignSpeech = (
   text: string,
   labels: readonly string[],
-  call: VoiceLanguage,
+  languages: readonly VoiceLanguage[],
 ): boolean =>
-  !hasStopWord(text) && isForeign(text, labels, call, BY_SCRIPT.has(call) ? 1 : JUDGED_MIN_WORDS)
+  languages.length > 0 &&
+  !isAddressed(text) &&
+  languages.every((call) =>
+    isForeign(text, labels, call, BY_SCRIPT.has(call) ? 1 : JUDGED_MIN_WORDS),
+  )

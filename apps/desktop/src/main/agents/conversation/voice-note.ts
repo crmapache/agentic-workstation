@@ -41,11 +41,11 @@ const RUSSIAN_YO = '- Write ё wherever it belongs (всё, её, ещё, идё
 
 /** Звонок с экраном, показа ещё нет (ADR 0140): модель может начать его, когда попросят. */
 const CAN_SHOW =
-  "- You can also show things on the user's screen: when they ask you to show, explain on the screen or walk them through something, start showing with the walkthrough tools (highlight or show) and follow the walkthrough server rules. When the showing is done, call its finish: the call goes on."
+  "- You can also show things on the user's screen: when they ask you to show, explain on the screen or walk them through something, start showing with the walkthrough tools (highlight or show) and follow the walkthrough server rules. When the showing is done, call its finish and wrap up in a sentence or two: the call goes on while the user talks, and the IDE hangs up after 5 seconds of their silence."
 
 /** Показ идёт (ADR 0134, 0135): правила показа и его конец. */
 const SHOWING =
-  "- Walkthrough: you are showing things on the user's screen. Follow the rules of the walkthrough server: highlight with its tools, look and act with Computer Use, ask questions only with its ask tool, speak in short plain sentences, no Markdown. When the showing is done, call its finish: the call goes on."
+  "- Walkthrough: you are showing things on the user's screen. Follow the rules of the walkthrough server: highlight with its tools, look and act with Computer Use, ask questions only with its ask tool, speak in short plain sentences, no Markdown. When the showing is done, call its finish and wrap up in a sentence or two: the call goes on while the user talks, and the IDE hangs up after 5 seconds of their silence."
 
 /**
  * Текст пометки. heard - что человек успел услышать из прошлого ответа, когда перебил его:
@@ -101,7 +101,7 @@ export const callStartedNote = (): string =>
     '- In Russian, write ё wherever it belongs (всё, её, ещё, идёт).',
     '- Do not read out code, file paths, tables or links: put them in the chat and say that the details are in the chat.',
     '- Show what they asked right away by the walkthrough server rules: one short sentence of what you show, then highlight it. Nothing asked - ask with the ask tool what to show.',
-    '- When the showing is done, call finish: the call goes on. Never hang up: the user does.',
+    '- When the showing is done, call finish and wrap up in a sentence or two: the call goes on while the user talks, and the IDE hangs up after 5 seconds of their silence. Never hang up yourself.',
   ].join('\n')
 
 const LANGUAGE =

@@ -193,7 +193,7 @@ const harness = (options: { aim?: Aim; showing?: boolean; away?: boolean } = {})
   desk.backToChat = backToChat
   desk.started('c1')
   desk.viewed(CALL_VIEW)
-  if (options.showing !== false) stage.open('c1')
+  if (options.showing !== false) desk.beginShow('c1')
 
   return {
     desk,
@@ -742,7 +742,7 @@ describe('WalkthroughDesk: the marker and the end', () => {
     expect(h.desk.erase()).toMatchObject({ tools: { pen: null, hasStrokes: false } })
   })
 
-  // ADR 0140: finish кончает показ, а не звонок - трубку кладёт только человек.
+  // ADR 0140: finish кончает показ, а не звонок; ADR 0151: трубку кладёт IDE по тишине человека.
   it('ends the showing once the last words are spoken, and the call goes on', async () => {
     const h = harness()
     const finishing = h.desk.finish('c1')
@@ -750,7 +750,7 @@ describe('WalkthroughDesk: the marker and the end', () => {
     await settle()
     h.line.hear()
 
-    await expect(finishing).resolves.toContain('The voice call goes on')
+    await expect(finishing).resolves.toContain('The voice call goes on while the user talks')
     expect(h.line.hangUp).not.toHaveBeenCalled()
     expect(h.line.showing.at(-1)).toBe(false)
     expect(h.panels.at(-1)).toBeNull()
@@ -765,7 +765,7 @@ describe('WalkthroughDesk: the marker and the end', () => {
     h.line.hear(false)
 
     await expect(finishing).resolves.toContain('the showing goes on')
-    expect(h.line.showing).toEqual([])
+    expect(h.line.showing).toEqual([true])
     expect(h.panels.at(-1)).toMatchObject({ tools: { pen: null } })
   })
 
@@ -834,7 +834,7 @@ describe('WalkthroughDesk: a showing inside the call (ADR 0140)', () => {
     h.desk.away(true)
     expect(h.panels.at(-1)).toEqual({
       call: { state: 'listening', tool: null },
-      tools: null,
+      tools: { pen: null, hasStrokes: false },
     })
 
     h.desk.viewed({ ...CALL_VIEW, state: 'speaking' })
@@ -847,7 +847,10 @@ describe('WalkthroughDesk: a showing inside the call (ADR 0140)', () => {
   it('a call that starts while the person is outside the IDE shows the remote at once', () => {
     const h = harness({ showing: false, away: true })
 
-    expect(h.panels.at(-1)).toMatchObject({ call: { state: 'listening' }, tools: null })
+    expect(h.panels.at(-1)).toMatchObject({
+      call: { state: 'listening' },
+      tools: { pen: null, hasStrokes: false },
+    })
   })
 
   it('the remote hangs up the call', () => {
@@ -870,5 +873,83 @@ describe('WalkthroughDesk: a showing inside the call (ADR 0140)', () => {
     away.desk.away(true)
     away.desk.ended('c1', 'hangup')
     expect(away.backToChat).toHaveBeenCalledWith('c1')
+  })
+})
+
+describe('WalkthroughDesk: the marker for the whole call (ADR 0153)', () => {
+  const MARK = [
+    { x: 10, y: 10 },
+    { x: 80, y: 40 },
+    { x: 20, y: 60 },
+  ]
+
+  it('gives the person the marker without a showing and keeps the remote up while they mark', () => {
+    const h = harness({ showing: false })
+
+    expect(h.panels.filter(Boolean)).toEqual([])
+
+    // Маркер из полосы звонка в IDE: пульт встаёт, чтобы маркер можно было отложить и стереть.
+    expect(h.desk.pick('marker')).toMatchObject({
+      call: { state: 'listening' },
+      tools: { pen: 'marker', hasStrokes: false },
+    })
+    expect(h.frames.at(-1)).toMatchObject({ pen: 'marker' })
+
+    h.desk.stroke('marker', MARK)
+    expect(h.desk.drawn('c1')).toBe(1)
+    // Сказал о пометке - маркер отложен, а пометка и пульт остаются.
+    expect(h.panels.at(-1)).toMatchObject({ tools: { pen: null, hasStrokes: true } })
+    expect(h.line.showing).toEqual([])
+
+    expect(h.desk.userMarks('c1')?.strokes).toHaveLength(1)
+
+    h.desk.erase()
+    expect(h.panels.at(-1)).toBeNull()
+    expect(h.frames.at(-1)).toBeNull()
+  })
+
+  it('keeps the marker on the remote after the showing ends', async () => {
+    const h = harness({ away: true })
+
+    h.desk.pick('marker')
+    h.desk.stroke('marker', MARK)
+
+    const finishing = h.desk.finish('c1')
+
+    await settle()
+    h.line.hear()
+    await finishing
+
+    // Пометки показа ушли вместе с ним, маркер - на пульте, пока человек вне IDE.
+    expect(h.frames.at(-1)).toBeNull()
+    expect(h.panels.at(-1)).toMatchObject({
+      call: { state: 'listening' },
+      tools: { pen: null, hasStrokes: false },
+    })
+  })
+
+  it('stops an action of the AI until it looks at what the person marked outside a showing', async () => {
+    const h = harness({ showing: false })
+
+    h.desk.pick('marker')
+    h.desk.stroke('marker', MARK)
+    h.desk.drawn('c1')
+
+    const acting = h.desk.beforeAct('c1', new AbortController().signal)
+
+    await settle()
+    h.line.hear()
+
+    await expect(acting).rejects.toThrow('Call user_marks')
+  })
+
+  it('a call without the screen has no marker', () => {
+    const h = harness({ showing: false })
+
+    h.desk.ended('c1', 'hangup')
+    h.desk.pick('marker')
+
+    expect(h.frames.filter(Boolean)).toEqual([])
+    expect(h.desk.userMarks('c1')).toBeNull()
   })
 })

@@ -8,7 +8,6 @@ import type {
   AddToTypeRequest,
   AddConnectorError,
   UpdateTypeRequest,
-  ConnectorInProject,
   AddConnectorOutcome,
   AddConnectorRequest,
 } from '@shared/connectors'
@@ -21,7 +20,6 @@ import { ConnectorAccess } from './connector-access'
 import { newConnector } from './connector-add'
 import type { NewConnector } from './connector-add'
 import { addRefusal, storeSecrets } from './connector-adding'
-import { withInProject } from './connector-in-project'
 import { migrateRegistry } from './connector-migrate'
 import { GoalConnectors } from './connector-probe'
 import { ConnectorRegistry } from './connector-registry'
@@ -31,6 +29,7 @@ import { parseStoredConnectors } from './connector-store'
 import { ConnectorTypeDesk } from './connector-type-desk'
 import { typeView } from './connector-types'
 import { connectorViews } from './connector-view'
+import { ConnectorWords } from './connector-words'
 import type { ConnectorsEvents, ConnectorsPlaces } from './connectors-service.types'
 import { GatewayHost } from './gateway-host'
 import { LiveConnectors } from './live-connectors'
@@ -67,6 +66,8 @@ export class ConnectorsService {
   readonly calendar: CalendarConnectors
   /** Входы по кнопкам окна: войти, выйти, ключ, свой клиент Google. */
   readonly signIns: ConnectorSignIns
+  /** Что человек говорит модели о коннекторе: описание, алиасы, инструкции по проектам. */
+  readonly words: ConnectorWords
 
   private constructor(
     private readonly registry: ConnectorRegistry,
@@ -108,6 +109,11 @@ export class ConnectorsService {
       access: this.access,
       state: () => this.getState(),
       broadcast: () => this.broadcast(),
+      changedServer: (id) => this.changedServer(id),
+    })
+    this.words = new ConnectorWords({
+      registry,
+      state: () => this.getState(),
       changedServer: (id) => this.changedServer(id),
     })
 
@@ -307,39 +313,6 @@ export class ConnectorsService {
     await this.types.afterRemoved(connector.typeId)
 
     return this.broadcast()
-  }
-
-  /**
-   * Описание человека. Модель читает его в пояснении сервера при подключении, поэтому
-   * живые разговоры переподключают сервер - как при смене инструментов.
-   */
-  async setDescription(id: string, description: string): Promise<ConnectorsState> {
-    const connector = this.registry.find(id)
-
-    if (!connector || connector.description === description) return this.getState()
-
-    await this.registry.update(id, { description })
-
-    return this.changedServer(id)
-  }
-
-  /**
-   * Инструкции и профиль Chrome коннектора в проекте (ADR 0053). Модель читает их в пояснении
-   * сервера, как описание, - живые разговоры переподключают сервер. Пустые - запись стирается.
-   */
-  async setInProject(
-    id: string,
-    projectPath: string,
-    settings: ConnectorInProject,
-  ): Promise<ConnectorsState> {
-    const connector = this.registry.find(id)
-    const inProjects = connector && withInProject(connector.inProjects, projectPath, settings)
-
-    if (!inProjects) return this.getState()
-
-    await this.registry.update(id, { inProjects })
-
-    return this.changedServer(id)
   }
 
   /** В каких проектах коннектор виден: перезапуск - только там, где это поменялось. */

@@ -33,6 +33,8 @@ export type CallEarsOptions = {
   onAside: (text: string) => void
   /** Язык звонка, который уже есть (возобновление после паузы). */
   language: VoiceLanguage | null
+  /** Другие языки человека в звонке, которые уже есть (ADR 0151). */
+  also?: readonly VoiceLanguage[] | undefined
   onBargeIn: (action: BargeIn) => void
   /** В ходе прозвучало слово остановки: агент замолкает и останавливается, не дожидаясь паузы. */
   onStopWord: () => void
@@ -65,6 +67,7 @@ export class CallEars {
       now: options.now,
       onHeard: options.onHeard,
       language: options.language,
+      also: options.also,
       onUtterance: options.onUtterance,
       onAside: options.onAside,
       isAgentBusy: options.isAgentBusy,
@@ -83,6 +86,11 @@ export class CallEars {
 
   get lastLanguage(): VoiceLanguage | null {
     return this.desk.lastLanguage
+  }
+
+  /** Другие языки, на которых человек обращался к ИИ: новые уши после паузы начнут с них. */
+  get learned(): readonly VoiceLanguage[] {
+    return this.desk.learned
   }
 
   start(): void {
@@ -118,17 +126,18 @@ export class CallEars {
       return
     }
 
-    // Чужая речь (приложение озвучивает ходы, человек говорит не с ИИ) ответ не обрывает (ADR 0138).
-    const call = this.desk.lastLanguage
-    const verdict =
-      call && isForeignSpeech(turn.transcript, turn.languages, call)
-        ? 'wait'
-        : judgeBargeIn(this.bargeIn, turn, this.options.recentlySaid())
+    // Чужая речь (приложение озвучивает ходы, человек говорит не с ИИ) ответ не обрывает (ADR
+    // 0138); чужая - не на одном из языков человека в звонке (ADR 0151).
+    const verdict = isForeignSpeech(turn.transcript, turn.languages, this.desk.languages)
+      ? 'wait'
+      : judgeBargeIn(this.bargeIn, turn, this.options.recentlySaid())
 
     if (verdict === 'stop') {
       this.endWindow()
       this.options.onBargeIn('stop')
-      // Агент замолчал - реплика идёт обычным путём: живой текст и чат.
+      // Агент замолчал - реплика идёт обычным путём: живой текст и чат. Перебил - значит, это
+      // человек: реплика уйдёт агенту и не на языке звонка (ADR 0151).
+      this.desk.cutsIn()
       this.desk.turn(turn)
 
       return

@@ -1,3 +1,4 @@
+import { builtInAliasesOf } from '@shared/connector-aliases'
 import type {
   Connector,
   ConnectorTool,
@@ -75,6 +76,7 @@ export const connectorView = (
     name: type?.name ?? null,
     label: connector.label,
     description: connector.description,
+    aliases: connector.aliases,
     serverName: connector.serverName,
     account: live.account ?? connector.account,
     url: connector.spec?.baseUrl ?? connector.url,
@@ -207,14 +209,31 @@ const projectNotes = (connector: StoredConnector, projectPath: string | null): s
 }
 
 /**
- * Пояснение для модели при подключении к серверу: что это за коннектор, чей он, что
- * человек запретил, как с ним работать, как человек сам его описал и что сказал про него в
- * проекте разговора (projectPath), и что ему поручают соседние коннекторы проекта (neighbours).
- * Модель видит его у каждого сервера - по нему она отличает рабочую почту от своей, выбирает
- * нужный из похожих и не пытается обойти выключенную отправку. outbound - правило отправки
- * поручения (ADR 0080), у обычного разговора null. Claude Code режет пояснение до 4096 знаков
- * (версии 2.1.293 и раньше - до 2048, ADR 0145): слова человека идут раньше заметок о соседях,
- * чтобы под нож уходили заметки.
+ * Как человек называет коннектор в чате (ADR 0152): зашитые алиасы вида и свои, в кавычках - модель
+ * узнаёт «cu» в «сделай через cu». Нет алиасов - ничего.
+ */
+const aliasNote = (connector: StoredConnector): string => {
+  const names = [...builtInAliasesOf(connector.kind), ...connector.aliases].map(
+    (name) => `"${name}"`,
+  )
+  const last = names.pop()
+
+  if (!last) return ''
+
+  const listed = names.length > 0 ? `${names.join(', ')} or ${last}` : last
+
+  return `When the user says ${listed}, in any letter case, they mean this connector.`
+}
+
+/**
+ * Пояснение для модели при подключении к серверу: что это за коннектор, чей он, как человек его
+ * называет (алиасы, ADR 0152), что человек запретил, как с ним работать, как человек сам его
+ * описал и что сказал про него в проекте разговора (projectPath), и что ему поручают соседние
+ * коннекторы проекта (neighbours). Модель видит его у каждого сервера - по нему она отличает
+ * рабочую почту от своей, выбирает нужный из похожих и не пытается обойти выключенную отправку.
+ * outbound - правило отправки поручения (ADR 0080), у обычного разговора null. Claude Code режет
+ * пояснение до 4096 знаков (версии 2.1.293 и раньше - до 2048, ADR 0145): слова человека и
+ * алиасы идут раньше заметок о соседях, чтобы под нож уходили заметки.
  */
 export const instructionsFor = (
   connector: StoredConnector,
@@ -230,6 +249,7 @@ export const instructionsFor = (
 
   return [
     stateFor(connector, live, name, outbound),
+    aliasNote(connector),
     guide ?? '',
     note ? `The user describes this connector: ${note}` : '',
     ...(isWorking ? neighbourNotes(connector.kind, neighbours) : []),

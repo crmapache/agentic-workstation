@@ -63,6 +63,14 @@ export type ConnectorsInvokeContract = {
     response: ConnectorsState
   }
   /**
+   * Свои алиасы коннектора (ADR 0152). Пустые, повторы, длинные и уже чужие главный процесс
+   * отбрасывает; модель получает алиасы в пояснении сервера, как описание.
+   */
+  'connectors:setAliases': {
+    request: ConnectorRequest & { aliases: string[] }
+    response: ConnectorsState
+  }
+  /**
    * Инструкции модели и профиль Chrome коннектора в проекте (ADR 0053): пустое - стереть. Живые
    * разговоры переподключают сервер и видят новое, как с описанием.
    */
@@ -162,6 +170,7 @@ export const CONNECTORS_CHANNELS = {
   'connectors:refresh': true,
   'connectors:setToken': true,
   'connectors:setDescription': true,
+  'connectors:setAliases': true,
   'connectors:setInProject': true,
   'connectors:setAvailability': true,
   'connectors:importCandidates': true,

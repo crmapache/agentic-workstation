@@ -29,10 +29,22 @@ export type FluxListenOptions = {
 }
 
 /**
- * Адрес Flux STT: всегда `flux-general-multi` - у выбранного языка одна подсказка, у мультирежима
- * - ожидаемые языки (spec, таблица «Режим»). Звук - linear16 16 кГц без перекодирования. Ход Flux
- * закрывает не позже паузы, после которой реплика уходит в чат (PAUSE_MS): иначе на неуверенном
- * конце фразы он ждал бы свои 5 с по умолчанию, и человек ждал бы ответа дольше паузы.
+ * Подсказки языка Flux: у мультирежима - языки человека, у выбранного языка - он первым и языки
+ * человека за ним (ADR 0151). С одной подсказкой Flux русскую речь в испанском звонке не слышит
+ * вовсе: «Стой, стой, слушай меня» - ни одного хода (замер `bench/barge-in-language`), и человек
+ * не мог перебить ИИ на своём языке. Испанская речь с русской подсказкой распознаётся так же.
+ */
+export const hintsOf = (
+  mode: VoiceLanguageMode,
+  hints: readonly VoiceLanguage[],
+): readonly VoiceLanguage[] =>
+  mode === 'multi' ? hints : [mode, ...hints.filter((hint) => hint !== mode)]
+
+/**
+ * Адрес Flux STT: всегда `flux-general-multi` с подсказками языка (hintsOf). Звук - linear16
+ * 16 кГц без перекодирования. Ход Flux закрывает не позже паузы, после которой реплика уходит в
+ * чат (PAUSE_MS): иначе на неуверенном конце фразы он ждал бы свои 5 с по умолчанию, и человек
+ * ждал бы ответа дольше паузы.
  */
 export const listenUrl = (
   region: VoiceRegion,
@@ -46,7 +58,7 @@ export const listenUrl = (
     eot_timeout_ms: String(PAUSE_MS),
   })
 
-  for (const hint of mode === 'multi' ? hints : [mode]) params.append('language_hint', hint)
+  for (const hint of hintsOf(mode, hints)) params.append('language_hint', hint)
 
   return `wss://${deepgramHost(region)}/v2/listen?${params.toString()}`
 }

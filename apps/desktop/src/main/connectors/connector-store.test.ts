@@ -31,6 +31,7 @@ describe('parseStoredConnectors', () => {
         ...gmail,
         typeId: null,
         description: '',
+        aliases: [],
         url: null,
         auth: null,
         transport: null,
@@ -42,6 +43,16 @@ describe('parseStoredConnectors', () => {
         tools: [{ name: 'search_threads', description: 'Search', access: 'read' }],
       },
     ])
+  })
+
+  // ADR 0152: файл мог править кто угодно - алиасы чистятся по тем же правилам, что из окна.
+  it('читает свои алиасы без повторов, зашитых и длинных', () => {
+    const computer = { ...gmail, kind: 'computer', serverName: 'computer' }
+    const { connectors } = parseStoredConnectors({
+      connectors: [{ ...computer, aliases: ['комп', 'cu', 'КОМП', 'x'.repeat(40), 7, ' мак '] }],
+    })
+
+    expect(connectors[0]?.aliases).toEqual(['комп', 'мак'])
   })
 
   it('повтор имени сервера и свой MCP без адреса отбрасываются', () => {

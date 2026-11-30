@@ -67,12 +67,22 @@ export class CallBrain {
   private heard: string | null = null
   /** Кто ждёт, пока лента покажет идущий инструмент (toolStarted). */
   private toolWaiters: (() => void)[] = []
+  /** Сколько реплик сейчас в пути к разговору. */
+  private sending = 0
 
   constructor(private readonly options: CallBrainOptions) {}
 
   /** Агент говорит, пишет или работает: поддакивание тогда не реплика. */
   get isBusy(): boolean {
     return this.status !== 'idle' || this.options.mouth().isSpeaking
+  }
+
+  /**
+   * Реплика человека ещё не дошла до агента: в пути или ждёт конца его хода. Звонок тогда не
+   * тих - агент вот-вот ответит (ADR 0151).
+   */
+  get owesReply(): boolean {
+    return this.sending > 0 || this.waiting.length > 0
   }
 
   /** Что было в ленте до звонка - не озвучивается. */
@@ -216,7 +226,8 @@ export class CallBrain {
 
     this.heard = null
     const screen = this.options.screen?.() ?? null
-    const drawn = screen === 'showing' ? (this.options.drawn?.() ?? 0) : 0
+    // Маркер у человека весь звонок с экраном, а не только в показе (ADR 0153).
+    const drawn = screen ? (this.options.drawn?.() ?? 0) : 0
     const voice = {
       lang: last.language,
       heard,
@@ -224,9 +235,18 @@ export class CallBrain {
       ...(drawn > 0 ? { drawn } : {}),
     }
 
-    await this.options.agent.send(text, voice).catch((error: unknown) => {
+    this.sending += 1
+    // Звонок узнаёт сразу: реплика в пути - он не тих (ADR 0151).
+    this.report()
+
+    try {
+      await this.options.agent.send(text, voice)
+    } catch (error) {
       console.warn('Voice: the line did not reach the conversation', error)
-    })
+    } finally {
+      this.sending -= 1
+      this.report()
+    }
   }
 
   private report(): void {

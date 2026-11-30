@@ -22,8 +22,9 @@ import { SettingRow } from './SettingRow'
 import { VoicePreviewButton } from './VoicePreviewButton'
 
 /**
- * Язык и голоса звонка (Settings → Voice): мультиязык или один язык, ожидаемые языки - подсказка
- * Flux, голос на каждый язык с пробой. Язык и голоса встают со следующего звонка.
+ * Язык и голоса звонка (Settings → Voice): мультиязык или один язык, языки человека - подсказка
+ * Flux при любом режиме (ADR 0151: с выбранным языком звонок слышит и их - иначе человек не мог
+ * перебить ИИ на своём языке), голос на каждый язык с пробой. Встают со следующего звонка.
  */
 export const VoiceLanguageCard = ({ settings, onChange }: VoiceCardProps) => {
   const { t } = useTranslation()
@@ -41,28 +42,32 @@ export const VoiceLanguageCard = ({ settings, onChange }: VoiceCardProps) => {
             onChange({ ...settings, languageMode: mode as VoiceSettings['languageMode'] })
           }
         />
-        {settings.languageMode === 'multi' && (
-          <SettingRow
-            label={t('settings.voice.expected')}
-            description={t('settings.voice.expectedHint')}>
-            <div className={styles.chips}>
-              {VOICE_LANGUAGES.map((language) => (
-                <ToggleChip
-                  key={language}
-                  label={languageName(language)}
-                  pressed={settings.expected.includes(language)}
-                  size="sm"
-                  onChange={(on) =>
-                    onChange({
-                      ...settings,
-                      expected: toggleExpected(settings.expected, language, on),
-                    })
-                  }
-                />
-              ))}
-            </div>
-          </SettingRow>
-        )}
+        <SettingRow
+          label={t('settings.voice.expected')}
+          description={
+            settings.languageMode === 'multi'
+              ? t('settings.voice.expectedHint')
+              : t('settings.voice.expectedHintFixed', {
+                  language: languageName(settings.languageMode),
+                })
+          }>
+          <div className={styles.chips}>
+            {VOICE_LANGUAGES.map((language) => (
+              <ToggleChip
+                key={language}
+                label={languageName(language)}
+                pressed={settings.expected.includes(language)}
+                size="sm"
+                onChange={(on) =>
+                  onChange({
+                    ...settings,
+                    expected: toggleExpected(settings.expected, language, on),
+                  })
+                }
+              />
+            ))}
+          </div>
+        </SettingRow>
         {voicedLanguages(settings).map((language) => (
           <SettingRow
             key={language}

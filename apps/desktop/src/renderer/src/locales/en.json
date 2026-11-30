@@ -177,8 +177,9 @@
       "keyHelp": "The key is stored encrypted on this computer and goes only to Deepgram. Your phone and the relay never get it.",
       "language": "Language",
       "languageMulti": "Multilingual (detect)",
-      "expected": "Expected languages",
-      "expectedHint": "Hints for the multilingual mode. None ticked - all ten.",
+      "expected": "Languages you speak",
+      "expectedHint": "The call hears you in these. None ticked - all ten.",
+      "expectedHintFixed": "The call answers in {{language}} and hears you in these too.",
       "preview": "Listen",
       "previewStop": "Stop",
       "previewFailed": "Could not play a sample - check the key",
@@ -194,6 +195,17 @@
       "region_global": "Global",
       "region_eu": "EU",
       "stillHere": "Soft tone while the agent works silently",
+      "microphone": "Microphone",
+      "microphoneHint": "Calls from this computer listen with it. When it is not connected, they use the system one and switch back when it returns.",
+      "microphoneSystem": "System microphone",
+      "microphoneUnnamed": "Microphone {{number}}",
+      "microphoneAway": "Not connected now",
+      "micCheck": "Check the microphone",
+      "micCheckHint": "Say something: the bar moves when calls hear you.",
+      "micCheckFailed": "The microphone did not open. Allow it for Agentic Workstation in System Settings, Privacy & Security, Microphone.",
+      "micCheckStart": "Check",
+      "micCheckStop": "Stop checking",
+      "micLevel": "Microphone level",
       "nextCall": "Language and voices apply from the next call.",
       "voiceFor": "{{language}} voice",
       "keyRefused_malformed": "This does not look like a Deepgram key",
@@ -631,6 +643,14 @@
       "title": "Description",
       "placeholder": "What it is and when to use it"
     },
+    "aliases": {
+      "label": "Aliases",
+      "placeholder": "Short names you call it in chat, comma-separated",
+      "builtIn": "Always: {{aliases}}",
+      "taken": "“{{alias}}” is already an alias of {{connector}}",
+      "tooLong": "“{{alias}}” is too long: up to {{max}} characters",
+      "tooMany": "Up to {{max}} aliases, the rest are not saved"
+    },
     "help": {
       "label": "Help",
       "page": {
@@ -642,8 +662,8 @@
         "text": "Each item is a conversation with the AI about one new connector. It goes on when you close the window or switch views, and stays after an IDE restart.\n\nOpen an item to see what the AI searches and reads. Write to it at any time: point it to the docs, answer its question, ask for other tools. It picks up your words while it works.\n\nWhen the connector is ready and needs nothing from you, the IDE adds it to Your connectors by itself and the item leaves the list. If it needs your key, or its address isn't on the docs site you gave, the item waits: open it, check it on the right and add it. Stop ends the current step, and you can go on by writing again. The trash icon removes the whole conversation."
       },
       "description": {
-        "title": "Description",
-        "text": "Your own words about this connector: what it is and when to use it.\n\nThe AI gets the description together with the connector, so it can tell similar connectors apart and pick the right one - say, which Playwright server is for which project.\n\nIt saves as you type."
+        "title": "Description and aliases",
+        "text": "Your own words about this connector: what it is and when to use it.\n\nThe AI gets the description together with the connector, so it can tell similar connectors apart and pick the right one - say, which Playwright server is for which project.\n\nAliases are short names you call the connector in chat: say \"open it with CU\" and the AI knows you mean Computer Use. Write them comma-separated; letter case doesn't matter. Some connectors come with aliases that are always there: AW, IDE and ADE for Agentic Workstation itself, WT for Walkthrough, CU for Computer Use, BU for Browser Use. Yours go next to them. One name belongs to one connector, so an alias another connector already has isn't saved.\n\nBoth save as you type."
       },
       "projects": {
         "title": "Projects",
@@ -2776,6 +2796,7 @@
         "endedWhy": {
           "lostLine": "the phone lost the line",
           "silence": "after a long silence",
+          "showDone": "after the walkthrough, when nobody spoke",
           "keyRejected": "Deepgram rejected the key",
           "deepgram": "Deepgram was not answering",
           "shutdown": "the IDE closed"
@@ -4873,11 +4894,12 @@
     "barState": "Showing on screen · {{state}}",
     "panel": {
       "label": "Voice call",
-      "hangUp": "End",
+      "hangUp": "End call",
       "ended": "Call ended",
       "tools": "Your marks on the screen",
       "marker": "Marker",
-      "erase": "Clear"
+      "markerHint": "Mark something on the screen for the AI",
+      "erase": "Clear my marks"
     }
   },
   "calendar": {

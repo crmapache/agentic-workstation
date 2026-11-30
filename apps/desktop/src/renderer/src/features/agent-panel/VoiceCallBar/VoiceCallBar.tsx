@@ -1,4 +1,4 @@
-import { Mic, Play, Pause, MicOff, PhoneOff } from 'lucide-react'
+import { Mic, Play, Pause, MicOff, PhoneOff, Highlighter } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
 import type { VoiceCallView } from '@shared/voice'
@@ -14,7 +14,9 @@ import styles from './VoiceCallBar.module.scss'
  * Полоса голосового звонка над полем его разговора (ADR 0104, 0140): что звонок делает (и идёт ли
  * показ на экране), живой текст реплики, пока человек говорит, и кнопки. У звонка с компьютера -
  * микрофон и пауза (ADR 0150: звонок не слышит, молчит и ничего не делает на экране, пока её не
- * снимут); у всех - положить трубку. Звонок с телефона виден и здесь, пауза у него своя.
+ * снимут), а со звонком с экраном - маркер (ADR 0153): показать ИИ место и в самой IDE, где пульта
+ * нет; взятый маркер ставит пульт, там его откладывают. У всех - положить трубку. Звонок с
+ * телефона виден и здесь, пауза у него своя.
  */
 export const VoiceCallBar = ({ call }: { call: VoiceCallView }) => {
   const { t } = useTranslation()
@@ -24,6 +26,7 @@ export const VoiceCallBar = ({ call }: { call: VoiceCallView }) => {
   const handleMute = () => void actions.mute(!call.muted)
   const handlePause = () => void actions.pause(!isPaused)
   const handleEnd = () => void actions.end()
+  const handleMark = () => actions.mark()
 
   return (
     <div className={styles.callBar}>
@@ -35,6 +38,14 @@ export const VoiceCallBar = ({ call }: { call: VoiceCallView }) => {
       <span className={styles.heard}>{call.heard}</span>
       {call.origin === 'desktop' && (
         <>
+          {call.screen && (
+            <IconButton
+              icon={Highlighter}
+              label={t('walkthrough.panel.markerHint')}
+              size="sm"
+              onClick={handleMark}
+            />
+          )}
           <IconButton
             icon={call.muted ? MicOff : Mic}
             label={call.muted ? t('voice.unmute') : t('voice.mute')}

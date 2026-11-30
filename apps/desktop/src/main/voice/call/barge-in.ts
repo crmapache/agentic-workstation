@@ -2,7 +2,7 @@ import type { VoiceBargeIn } from '@shared/voice'
 
 import type { FluxTurn } from '../deepgram/flux-turn'
 import { confidenceOf } from '../deepgram/flux-turn'
-import { isEcho, wordsOf, hasStopWord, isBackchannel } from './voice-words'
+import { isEcho, wordsOf, hasStopWord, isBackchannel, hasAttentionWord } from './voice-words'
 
 /**
  * Окно проверки после StartOfTurn (spec, «Перебивание», шаг 2): за это время слова должны
@@ -17,14 +17,16 @@ export type BargeVerdict = 'stop' | 'wait' | 'ignore'
 
 /**
  * Перебил ли человек агента (spec, таблица «Чувствительность»): слово остановки - всегда да;
- * «только кнопкой» - голосом нет; поддакивание и эхо своего ответа - ещё нет; дальше - по числу
- * слов и уверенности уровня. spoken - что агент сказал за последние секунды.
+ * «только кнопкой» - голосом нет; слово обращения («слушай», ADR 0151) - да; поддакивание и эхо
+ * своего ответа - ещё нет; дальше - по числу слов и уверенности уровня. spoken - что агент
+ * сказал за последние секунды.
  */
 export const judgeBargeIn = (level: VoiceBargeIn, turn: FluxTurn, spoken: string): BargeVerdict => {
   const text = turn.transcript
 
   if (hasStopWord(text)) return 'stop'
   if (level === 'button') return 'ignore'
+  if (hasAttentionWord(text)) return 'stop'
   if (isBackchannel(text) || isEcho(text, spoken)) return 'wait'
 
   const count = Math.max(wordsOf(text).length, turn.words.length)

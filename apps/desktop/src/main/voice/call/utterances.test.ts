@@ -1,10 +1,12 @@
 import { it, expect, describe } from 'vitest'
 
+import type { VoiceLanguage } from '@shared/voice'
+
 import type { FluxTurn } from '../deepgram/flux-turn'
 import { judgeBargeIn } from './barge-in'
 import type { Utterance } from './utterances'
 import { PAUSE_MS, pickLanguage, UtteranceDesk } from './utterances'
-import { isEcho, isStopOnly, hasStopWord, isBackchannel } from './voice-words'
+import { isEcho, isStopOnly, hasStopWord, isAddressed, isBackchannel } from './voice-words'
 
 const turn = (
   event: FluxTurn['event'],
@@ -196,6 +198,7 @@ describe('UtteranceDesk', () => {
     expect(aside).toEqual(['pony seven two e six', 'A massa muscular seu dez por zura'])
   })
 
+  // ADR 0151: прежний язык остаётся языком человека - реплика на нём уходит, ответ - на новом.
   it('switches the call language only when asked to', () => {
     const { subject, said, aside, pause } = desk()
 
@@ -207,13 +210,16 @@ describe('UtteranceDesk', () => {
     pause()
     subject.turn(turn('EndOfTurn', 'А теперь покажи почту', 0.95, ['ru']))
     pause()
+    subject.turn(turn('EndOfTurn', 'Agora mostra o correio', 0.95, ['pt']))
+    pause()
 
     expect(said).toEqual([
       { text: 'Покажи встречи на завтра', language: 'ru' },
       { text: 'Давай по-английски', language: 'en' },
       { text: 'Now show me the last one', language: 'en' },
+      { text: 'А теперь покажи почту', language: 'en' },
     ])
-    expect(aside).toEqual(['А теперь покажи почту'])
+    expect(aside).toEqual(['Agora mostra o correio'])
   })
 
   it('sets aside an unclear line of any length instead of sending it', () => {
@@ -312,6 +318,14 @@ describe('judgeBargeIn', () => {
     expect(judgeBargeIn('low', turn('Update', 'Не надо так', 0.75), spoken)).toBe('stop')
     expect(judgeBargeIn('button', turn('Update', 'Не надо так'), spoken)).toBe('ignore')
   })
+
+  // ADR 0151: так человек на самом деле перебивает говорящего.
+  it('stops on «стой» at any level and on a call to listen unless only the button stops', () => {
+    expect(judgeBargeIn('button', turn('Update', 'Стой, стой'), spoken)).toBe('stop')
+    expect(judgeBargeIn('low', turn('Update', 'Слушай'), spoken)).toBe('stop')
+    expect(judgeBargeIn('low', turn('Update', 'Oye, para', 0.9, ['es']), spoken)).toBe('stop')
+    expect(judgeBargeIn('button', turn('Update', 'Слушай'), spoken)).toBe('ignore')
+  })
 })
 
 describe('voice words', () => {
@@ -324,5 +338,75 @@ describe('voice words', () => {
     expect(isStopOnly('Стоп, покажи только первую')).toBe(false)
     expect(isEcho('КАЛЕНДАРЬ на', 'твой календарь на завтра')).toBe(true)
     expect(isEcho('', 'что угодно')).toBe(false)
+    expect(isAddressed('Стой, стой, слушай меня')).toBe(true)
+    expect(isAddressed('Escúchame un momento')).toBe(true)
+    expect(isAddressed('вернись на шаг назад')).toBe(false)
+  })
+})
+
+describe('UtteranceDesk: the languages of the person (ADR 0151)', () => {
+  const spanish = (also: VoiceLanguage[] = []) => {
+    const said: Utterance[] = []
+    const aside: string[] = []
+    const timers: Array<() => void> = []
+    const subject = new UtteranceDesk({
+      mode: 'es',
+      also,
+      timer: (run) => {
+        timers.push(run)
+
+        return () => undefined
+      },
+      now: () => 0,
+      onHeard: () => undefined,
+      onUtterance: (utterance) => said.push(utterance),
+      onAside: (text) => aside.push(text),
+      isAgentBusy: () => false,
+    })
+    const line = (text: string, languages = ['ru']) => {
+      subject.turn(turn('EndOfTurn', text, 0.95, languages))
+      timers.shift()?.()
+    }
+
+    return { subject, said, aside, line }
+  }
+
+  it('leaves a line in another language aside until the person calls the AI in it', () => {
+    const { subject, said, aside, line } = spanish()
+
+    line('вернись на шаг назад')
+    expect(aside).toEqual(['вернись на шаг назад'])
+
+    line('Слушай, покажи ещё раз')
+    line('вернись на шаг назад')
+
+    // Отвечает ИИ на языке звонка: язык реплики - испанский.
+    expect(said).toEqual([
+      { text: 'Слушай, покажи ещё раз', language: 'es' },
+      { text: 'вернись на шаг назад', language: 'es' },
+    ])
+    expect(subject.languages).toEqual(['es', 'ru'])
+    expect(subject.learned).toEqual(['ru'])
+  })
+
+  it('sends a line that cut the answer in any language and keeps the languages it learned', () => {
+    const { subject, said, line } = spanish()
+
+    subject.cutsIn()
+    line('нет, не туда')
+    expect(said).toEqual([{ text: 'нет, не туда', language: 'es' }])
+
+    const resumed = spanish(['ru'])
+
+    resumed.line('а теперь покажи сумму')
+    expect(resumed.said).toHaveLength(1)
+  })
+
+  it('keeps the old language of the call as the person’s after they ask for another', () => {
+    const { subject, line } = spanish()
+
+    line('Habla en ruso, por favor', ['es'])
+    expect(subject.lastLanguage).toBe('ru')
+    expect(subject.languages).toEqual(['ru', 'es'])
   })
 })

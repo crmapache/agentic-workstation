@@ -1,5 +1,6 @@
 import { isAbsolute } from 'node:path'
 
+import { CONNECTOR_ALIAS_MAX, CONNECTOR_ALIASES_MAX } from '@shared/connector-aliases'
 import type { ConnectorAvailability } from '@shared/connector-availability'
 import type { HttpConnectorSpec, GenerateConnectorRequest } from '@shared/connector-spec'
 import type {
@@ -69,6 +70,18 @@ export const assertAvailability = (value: unknown): ConnectorAvailability => {
   return record['remembered'] === undefined
     ? { mode }
     : { mode, remembered: paths(record['remembered'], 'remembered') }
+}
+
+/**
+ * Свои алиасы из окна (ADR 0152): список строк с запасом над потолками поля - что сверх, отбросит
+ * разбор сервиса, а сюда приходит только мусор.
+ */
+export const assertAliases = (value: unknown): string[] => {
+  if (!Array.isArray(value) || value.length > CONNECTOR_ALIASES_MAX * 4) {
+    throw new Error('Алиасы - не список или слишком длинный')
+  }
+
+  return value.map((alias) => field(alias, 'alias', CONNECTOR_ALIAS_MAX * 4))
 }
 
 /** Описание коннектора: без пробелов по краям, не длиннее потолка, который держит и поле. */

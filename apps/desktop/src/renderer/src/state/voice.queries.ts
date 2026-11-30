@@ -78,7 +78,10 @@ export const useStartVoiceCall = () => {
   }
 }
 
-/** Действия звонка, который идёт: положить трубку, пауза (ADR 0150), микрофон; ответ - в кэш. */
+/**
+ * Действия звонка, который идёт: положить трубку, пауза (ADR 0150), микрофон - ответ в кэш; взять
+ * маркер звонка с экраном (ADR 0153) - его состояние живёт на пульте, кэшу окна оно не нужно.
+ */
 export const useVoiceCallActions = (callId: string) => {
   const queryClient = useQueryClient()
   const put = (view: VoiceView) => queryClient.setQueryData(QUERY_KEYS.voice, view)
@@ -87,5 +90,6 @@ export const useVoiceCallActions = (callId: string) => {
     end: () => void invoke('voice:end', { callId }).then(put),
     pause: (on: boolean) => void invoke('voice:pause', { callId, on }).then(put),
     mute: (on: boolean) => void invoke('voice:mute', { callId, on }).then(put),
+    mark: () => void invoke('walkthrough:pick', { pen: 'marker' }),
   }
 }

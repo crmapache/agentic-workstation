@@ -3,7 +3,7 @@ import type { LucideIcon } from 'lucide-react'
 import type { VoiceCallState } from '@shared/voice'
 import type { WalkthroughPen, WalkthroughTools, WalkthroughPanelCall } from '@shared/walkthrough'
 
-/** Кнопка пульта: значок над подписью; у инструмента - взят ли он сейчас. */
+/** Кнопка пульта - значок; у инструмента - взят ли он сейчас. */
 export type ToolButtonProps = {
   icon: LucideIcon
   label: string
@@ -20,7 +20,7 @@ export type PenButtonProps = Omit<ToolButtonProps, 'onPress'> & {
   onPick: (pen: WalkthroughPen) => void
 }
 
-/** Что делает звонок - значком над подписью. */
+/** Что делает звонок - значком тоном состояния. */
 export type CallStateProps = { state: VoiceCallState }
 
 /** Звонок на пульте: состояние и трубка. */
@@ -29,7 +29,7 @@ export type CallControlsProps = {
   onHangUp: () => void
 }
 
-/** Инструменты человека в показе: маркер и «стереть». */
+/** Инструменты человека в звонке с экраном: маркер и «стереть». */
 export type ShowToolsProps = {
   tools: WalkthroughTools
   onPick: (pen: WalkthroughPen) => void
