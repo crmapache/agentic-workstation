@@ -27,6 +27,7 @@ import { applyReplayFacts } from './conversation/replay-facts'
 import { answerReopened } from './conversation/replay-facts'
 import { rewind, previewRewind } from './conversation/rewind'
 import { loadFleetTranscript } from './feed/fleet-files'
+import { eraseClaudeSession } from './history/session-erase'
 import { listHistory, transcriptName } from './history/transcript-files'
 import { claudeHome, findTranscript } from './history/transcript-paths'
 import { readTranscriptImage } from './images/transcript-images'
@@ -275,6 +276,11 @@ export class ClaudeService extends AgentPanel {
     }),
     feedLoaded: (runtime) => applyReplayFacts(runtime),
     recheckCli: async () => (await this.cli.recheck()) !== null,
+    deleteSession: (projectPath, sessionId) => eraseClaudeSession(projectPath, sessionId),
+    forgetConversation: (conversationId) => {
+      this.panel.aside.forget(conversationId)
+      this.panel.carryOn.forget(conversationId)
+    },
   }
 
   protected readonly host: ClaudeHost = {

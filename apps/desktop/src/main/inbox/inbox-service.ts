@@ -17,7 +17,7 @@ import type { TaskService, TaskInboxPort } from '../tasks/task-service'
 import type { CardAsk } from '../scenarios/engine/run-mail'
 import { askItem, blankItem, finishItem, goalWaitsItem } from './inbox-items'
 import { BODY_MAX, TITLE_MAX } from './inbox-notice'
-import { itemOf, closeItem, pruneItems, settleStale } from './inbox-rules'
+import { itemOf, closeItem, isFromChat, pruneItems, settleStale } from './inbox-rules'
 
 export type StoredInbox = { items: InboxItem[] }
 
@@ -170,6 +170,16 @@ export class InboxService implements TaskInboxPort {
     this.changed()
 
     return this.view()
+  }
+
+  /** Разговор панели удалён насовсем (ADR 0155): его уведомления уходят - в них его слова. */
+  forgetChat(chat: Parameters<typeof isFromChat>[1]): void {
+    const kept = this.items.filter((item) => !isFromChat(item, chat))
+
+    if (kept.length === this.items.length) return
+
+    this.items = kept
+    this.changed()
   }
 
   remind(request: InboxReminderRequest): InboxOutcome {

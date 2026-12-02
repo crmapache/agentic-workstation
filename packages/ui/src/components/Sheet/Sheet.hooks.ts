@@ -1,16 +1,26 @@
-import type { UIEvent } from 'react'
+import type { UIEvent, RefObject } from 'react'
 import { useRef, useEffect, useLayoutEffect } from 'react'
 
 /**
  * Esc внутри открытого листа: шаг назад или закрытие. Ловится на погружении и дальше не
- * идёт - ниже по странице та же клавиша значит другое (остановить ход агента).
+ * идёт - ниже по странице та же клавиша значит другое (остановить ход агента). Модальное окно
+ * поверх листа («точно?» из его строки) Esc забирает себе: закроется оно, а лист останется
+ * на своём экране.
  */
-export const useSheetEscape = (open: boolean, onEscape: () => void) => {
+export const useSheetEscape = (
+  open: boolean,
+  onEscape: () => void,
+  sheetRef: RefObject<HTMLElement | null>,
+) => {
   useEffect(() => {
     if (!open) return
 
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'Escape' || event.defaultPrevented) return
+
+      const modal = document.querySelector('dialog:modal')
+
+      if (modal && !modal.contains(sheetRef.current)) return
 
       event.preventDefault()
       event.stopPropagation()
@@ -20,7 +30,7 @@ export const useSheetEscape = (open: boolean, onEscape: () => void) => {
     window.addEventListener('keydown', handleKeyDown, true)
 
     return () => window.removeEventListener('keydown', handleKeyDown, true)
-  }, [open, onEscape])
+  }, [open, onEscape, sheetRef])
 }
 
 /**

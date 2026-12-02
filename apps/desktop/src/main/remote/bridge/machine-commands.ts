@@ -42,9 +42,9 @@ export class MachineCommands {
         const account = this.account(command.args.accountId)
 
         if (!account) return fail('notFound')
-        // Аккаунт без входа увёл бы все разговоры на экран входа, который с телефона не пройти.
-        if (account.signedIn === false) return fail('refused', 'notSignedIn')
 
+        // Любой аккаунт, как в окне: вышедший тоже - телефон спросил «точно?» и предупредил, что
+        // войти в него можно только за Mac (ADR 0041).
         accounts.use(account.id)
 
         return this.accounts(false)
@@ -99,9 +99,14 @@ export class MachineCommands {
     return done()
   }
 
-  /** Список аккаунтов; fresh - сначала освежить лимиты вошедших, но не дольше терпения. */
+  /**
+   * Список аккаунтов; fresh - сначала, как экран аккаунтов окна при открытии, спросить каждое
+   * хранилище, вошёл ли CLI, и освежить лимиты, но не дольше терпения. Без вопроса о входе
+   * аккаунт, которого окно ещё не проверяло, приходил телефону «неизвестно каким».
+   */
   private async accounts(fresh: boolean): Promise<Outcome> {
-    const state = () => this.ports.accounts.state()
+    const { accounts } = this.ports
+    const state = () => accounts.state()
 
     if (fresh) {
       const signedIn = state()
@@ -111,9 +116,14 @@ export class MachineCommands {
       const patience = new AbortController()
 
       await Promise.race([
-        this.ports.accounts.refreshUsage(signedIn).catch((error: unknown) => {
-          console.warn('[remote] лимиты аккаунтов не освежились:', error)
-        }),
+        Promise.all([
+          accounts.refreshStatus().catch((error: unknown) => {
+            console.warn('[remote] вход аккаунтов не проверился:', error)
+          }),
+          accounts.refreshUsage(signedIn).catch((error: unknown) => {
+            console.warn('[remote] лимиты аккаунтов не освежились:', error)
+          }),
+        ]),
         delay(USAGE_PATIENCE_MS, undefined, { signal: patience.signal }).catch(() => undefined),
       ])
       patience.abort()

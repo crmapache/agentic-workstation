@@ -159,6 +159,15 @@ export const createAgentHandlers = (
         ),
     'agent:closeConversation': ({ provider, conversationId, hasDraft }) =>
       panels.get(provider).tabs.close(id(conversationId), hasDraft === true),
+    'agent:deleteConversation': ({ provider, conversationId }) =>
+      panels.get(provider).deleteConversation(id(conversationId)),
+    'agent:deleteHistory': ({ provider, projectId, sessionId }) =>
+      panels.get(provider).deleteHistory(root(projectId), assertAgentSessionId(sessionId)),
+    'agent:deleteClosed': ({ provider, projectId, closedId }) => {
+      assertString(closedId, 'closedId')
+
+      return panels.get(provider).deleteClosed(root(projectId), closedId)
+    },
     'agent:reopenClosed': ({ provider, projectId, closedId }) =>
       panels.get(provider).tabs.reopen(root(projectId), idOrNull(closedId, 'closedId')),
     'agent:rename': ({ provider, conversationId, title }) => {

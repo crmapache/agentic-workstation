@@ -4,6 +4,7 @@ import type {
 } from '@agentic-workstation/remote-protocol/wire-types'
 
 import type { useConversationSheets, useConversationCommands } from '../ConversationScreen.hooks'
+import type { useDeleteConversation } from '../../conversation-delete.hooks'
 import { AsideSheet } from '../../AsideSheet/AsideSheet'
 import { ConversationSettings } from '../../ConversationSettings/ConversationSettings'
 import { RewindSheet } from '../../RewindSheet/RewindSheet'
@@ -26,6 +27,7 @@ export const ConversationSheets = ({
   commands,
   capsules,
   offset,
+  deletion,
 }: {
   route: RouteOf<'conversation'>
   conversation: ConversationWire
@@ -35,6 +37,8 @@ export const ConversationSheets = ({
   capsules: Capsule[]
   /** Насколько часы IDE впереди часов телефона. */
   offset: number
+  /** Удаление разговора насовсем (ADR 0155): умеет ли IDE и как удалить. */
+  deletion: ReturnType<typeof useDeleteConversation>
 }) => {
   const { agentId, conversationId } = route
   const capsule = capsules.find((one) => one.id === sheets.openCapsule) ?? null
@@ -51,6 +55,8 @@ export const ConversationSheets = ({
           agentId={agentId}
           conversation={conversation}
           provider={provider}
+          canDelete={deletion.canDelete}
+          onDelete={deletion.handleDelete}
           onClose={() => sheets.setIsSettingsOpen(false)}
         />
       )}

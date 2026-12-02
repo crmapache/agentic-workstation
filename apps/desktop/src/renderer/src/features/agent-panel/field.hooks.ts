@@ -2,6 +2,7 @@ import { useRef, useState, useEffect, useLayoutEffect } from 'react'
 
 import type { DraftToken } from '@shared/message-draft'
 
+import { snapCaret, anchorLineStarts } from './field-anchors'
 import { headText, chipBesideCaret, scrollCaretIntoView } from './field-caret'
 import { removeChip, ChipRegistry, relabelImages, relabelQuotes } from './field-chips'
 import {
@@ -12,9 +13,11 @@ import {
   placeCaretBefore,
   placeCaretBeside,
 } from './field-dom'
-import { dragSelection, caretAboveFirstLine } from './field-pointer'
+import { edgeKey } from './field-keys.utils'
+import { pickChip, chipUnder, dragSelection, caretAboveFirstLine } from './field-pointer'
 import { MODIFIER_KEYS, UNDO_COALESCE_MS } from './field.constants'
 import type { Field, FieldOptions } from './field.types'
+import { usePickedChips } from './picked-chips.hooks'
 import { captureCommand } from './slash-capture.utils'
 
 const isComposing = (event: Event) => event instanceof InputEvent && event.isComposing
@@ -41,6 +44,21 @@ export const useField = (options: FieldOptions): Field => {
   useLayoutEffect(() => {
     latest.current = options
   })
+
+  usePickedChips(fieldRef, `.${CSS.escape(options.chipClassName)}`)
+
+  /**
+   * Опоры каретки перед чипами в начале строк - после каждой правки, кроме набора иероглифа;
+   * каретка, оставшаяся перед опорой (заглушку под ней убрали), - за неё.
+   */
+  const settle = () => {
+    const root = fieldRef.current
+
+    if (!root) return
+
+    anchorLineStarts(root, (node) => !!registry.chipOf(node))
+    snapCaret(root)
+  }
 
   const readTokens = () => {
     const root = fieldRef.current
@@ -93,6 +111,7 @@ export const useField = (options: FieldOptions): Field => {
     // Пересборка сдвинула бы запомненную каретку в начало поля: после неё - конец.
     lastCaret.current = null
     rebuildDom(root, tokens, registry.make)
+    settle()
     relabelImages(root, latest.current.imageBase, registry)
     relabelQuotes(root, registry)
     registry.prune()
@@ -149,6 +168,7 @@ export const useField = (options: FieldOptions): Field => {
     const root = fieldRef.current
 
     if (!root) return
+    if (!composing) settle()
 
     const next = readTokens()
 
@@ -186,9 +206,14 @@ export const useField = (options: FieldOptions): Field => {
 
   // Выделение на странице одно: выделили текст в ленте - каретка поля пропала. Запоминаем её
   // живым Range (он сам едет за правками вокруг), чтобы цитата встала туда, а не в конец.
+  // Каретку перед опорой (field-anchors) - сначала за её букву: там её видно и набор встанет
+  // перед чипом.
   useEffect(() => {
     const remember = () => {
       const root = fieldRef.current
+
+      if (root) snapCaret(root)
+
       const selection = window.getSelection()
       const range = selection && selection.rangeCount > 0 ? selection.getRangeAt(0) : null
 
@@ -201,6 +226,30 @@ export const useField = (options: FieldOptions): Field => {
 
     return () => document.removeEventListener('selectionchange', remember)
   }, [])
+
+  // Нажатие по чипу (не по его кнопкам) выделяет его целиком, протяжка от него держит его в
+  // выделении (field-pointer). Слушатель - узла, а не React: содержимое чипа - портал, и его
+  // нажатие React ведёт по своему дереву, мимо onMouseDown поля.
+  useEffect(() => {
+    const root = fieldRef.current
+    const onChipDown = (event: MouseEvent) => {
+      const chip = root ? chipUnder(root, event.target, registry.chipOf) : null
+      const onButton = event.target instanceof Element && event.target.closest('button') !== null
+
+      if (!root || !chip || onButton || event.button !== 0) return
+      if (event.ctrlKey || event.metaKey || event.altKey) return
+
+      event.preventDefault()
+      clearChipSelection()
+      root.focus({ preventScroll: true })
+      pickChip(root, chip, event.shiftKey)
+      dragSelection(root, registry.chipOf, chip)
+    }
+
+    root?.addEventListener('mousedown', onChipDown)
+
+    return () => root?.removeEventListener('mousedown', onChipDown)
+  })
 
   // Отмена из меню (Edit → Undo, контекстное меню) запускает браузерную: уводим в свою.
   useEffect(() => {
@@ -228,6 +277,12 @@ export const useField = (options: FieldOptions): Field => {
     const selected = selectedChip.current
 
     if (!root || MODIFIER_KEYS.includes(event.key)) return false
+
+    if (!selected && edgeKey(root, event, registry)) {
+      clearChipSelection()
+
+      return true
+    }
 
     if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) {
       clearChipSelection()
@@ -313,7 +368,10 @@ export const useField = (options: FieldOptions): Field => {
       if (fieldRef.current) takeKeyboard(fieldRef.current, lastCaret.current)
     },
     applyTokens,
-    commit: (boundary = true) => report(readTokens(), boundary),
+    commit: (boundary = true) => {
+      settle()
+      report(readTokens(), boundary)
+    },
     refresh: () => {
       const next = readTokens()
 

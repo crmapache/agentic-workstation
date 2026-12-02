@@ -3,6 +3,7 @@ import type {
   AgentPanelState,
   ImageAttachment,
   RequestResponse,
+  ConversationDeleted,
   ConversationOptions,
 } from '../conversation'
 import type { FeedItem, FeedPatch, ConversationFeed } from '../conversation-feed'
@@ -214,6 +215,27 @@ export type AgentInvokeContract = {
     response: AgentPanelState
   }
   /**
+   * Удалить разговор насовсем (ADR 0155): вкладка уходит без «Recently closed» (и закреплённая -
+   * человек подтвердил), процесс гаснет, сессия стирается с диска у провайдера и из записей IDE.
+   */
+  'agent:deleteConversation': {
+    request: PanelRequest & ConversationRequest
+    response: ConversationDeleted
+  }
+  /**
+   * Удалить прошлый разговор прямо из истории (ADR 0155): только тот, что в истории проекта и
+   * есть; открыт вкладкой - как agent:deleteConversation.
+   */
+  'agent:deleteHistory': {
+    request: PanelRequest & ProjectRequest & { sessionId: string }
+    response: ConversationDeleted
+  }
+  /** Удалить закрытую вкладку из «Recently closed» вместе с её разговором (ADR 0155). */
+  'agent:deleteClosed': {
+    request: PanelRequest & ProjectRequest & { closedId: string }
+    response: ConversationDeleted
+  }
+  /**
    * Вернуть закрытую вкладку на прежнее место, в прежнюю группу и под прежним id.
    * closedId null - последнюю закрытую.
    */
@@ -265,6 +287,11 @@ export type AgentEventContract = {
   'agent:feed': { provider: ProviderId; patch: FeedPatch }
   /** Разговор панели провайдера позвал человека (звук, свечение вкладки). */
   'agent:call': { provider: ProviderId; call: ConversationCall }
+  /**
+   * Разговоры удалены насовсем - из окна, с телефона (ADR 0155): окно забывает их черновики,
+   * закреплённое и ленты. Сам разговор и нерождённые форки, которые смотрели в него.
+   */
+  'agent:deleted': { provider: ProviderId; conversationIds: string[] }
 }
 
 export const AGENT_CHANNELS = {
@@ -307,6 +334,9 @@ export const AGENT_CHANNELS = {
   'agent:rewind': true,
   'agent:fork': true,
   'agent:closeConversation': true,
+  'agent:deleteConversation': true,
+  'agent:deleteHistory': true,
+  'agent:deleteClosed': true,
   'agent:reopenClosed': true,
   'agent:rename': true,
   'agent:moveTab': true,
@@ -321,4 +351,5 @@ export const AGENT_EVENTS = {
   'agent:state': true,
   'agent:feed': true,
   'agent:call': true,
+  'agent:deleted': true,
 } as const satisfies Record<keyof AgentEventContract, true>

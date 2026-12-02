@@ -162,6 +162,13 @@ export const fakeIde = () => {
 
       return Promise.resolve(null)
     },
+    // Как удаление панели: разговора больше нет; сессия стёрлась целиком.
+    delete: (id) => {
+      record('delete', id)
+      state.conversations = state.conversations.filter((one) => one.id !== id)
+
+      return Promise.resolve(true)
+    },
     setOptions: (id, options) => record('setOptions', id, options),
     // Чтение файлов настроек, а не действие: в calls не пишется.
     bypassDisabled: () => Promise.resolve(settings.bypassDisabled),

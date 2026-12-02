@@ -450,6 +450,14 @@
       "title": "Force stop the agent?",
       "text": "The agent did not stop, so its process is ended. The unfinished work of this turn is lost."
     },
+    "delete": {
+      "button": "Delete chat",
+      "title": "Delete this chat?",
+      "text": "It closes and is erased from the computer for good, with everything the AI and the IDE kept about it. Forks that already have their own messages stay.",
+      "done": "Chat deleted",
+      "leftovers": "Chat deleted, but some of its files stayed",
+      "leftoversText": "The AI provider did not erase everything. Open the chat from History and delete it again."
+    },
     "fast": {
       "label": "Fast mode",
       "states": {
@@ -809,6 +817,7 @@
     "empty": "No past conversations yet",
     "more": "Older conversations are in the IDE.",
     "open": "Open",
+    "delete": "Delete conversation",
     "untitled": "Untitled conversation",
     "retry": "Try again",
     "notOpen": "The project is not open in the IDE. Open it to continue one of these."
@@ -1102,6 +1111,7 @@
     "use": "Use this account",
     "useTitle": "Use {{name}}?",
     "useText": "Conversations restart on this account as they become free.",
+    "useSignedOutText": "This account is signed out. Conversations switch to it and wait until you sign in with a browser at the Mac.",
     "rename": "Rename",
     "renameTitle": "Rename account",
     "alias": "Name",

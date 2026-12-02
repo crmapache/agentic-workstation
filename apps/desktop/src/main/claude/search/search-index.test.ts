@@ -243,6 +243,26 @@ describe('индекс разговоров проекта', () => {
     expect(text).toContain('## a1 2026-08-14T09:13:00.000Z claude\nThrough the ledger.')
     expect(await readFile(join(folder, 'sessions.txt'), 'utf8')).toContain('c1 | ')
   })
+
+  it('удалённый разговор забывается сразу: слова, копия, манифест и корпус', async () => {
+    await writeFile(transcript('c1'), userLine('u1', 'secret plans'))
+    await writeFile(transcript('c2'), userLine('u2', 'public notes'))
+
+    const index = newIndex()
+    const folder = await index.corpus()
+
+    await rm(transcript('c1'))
+    await index.forget('c1')
+
+    expect(await found(index, 'secret')).toEqual([])
+    expect(await found(index, 'public')).toEqual(['u2'])
+    expect(await stat(join(folder, 'c1.txt')).catch(() => null)).toBeNull()
+    expect(await readFile(join(folder, 'sessions.txt'), 'utf8')).not.toContain('c1 | ')
+    expect(await readFile(join(copies, MANIFEST_FILE), 'utf8')).not.toContain('c1')
+
+    // Следующий запуск IDE его тоже не знает.
+    expect(await found(newIndex(), 'secret')).toEqual([])
+  })
 })
 
 describe('корпус текстом', () => {

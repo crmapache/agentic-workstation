@@ -99,3 +99,18 @@ export const writeCorpus = async (
 
   for (const id of [...written.keys()]) if (!wanted.has(`${id}.txt`)) written.delete(id)
 }
+
+/**
+ * Убрать удалённый разговор из корпуса, если его уже выписывали (ADR 0155): его текст и строку
+ * списка - сразу, а не при следующем вопросе модели. Остальные файлы не переписываются.
+ */
+export const dropFromCorpus = async (
+  folder: string,
+  id: string,
+  conversations: readonly CorpusConversation[],
+): Promise<void> => {
+  if (!(await stat(folder).catch(() => null))) return
+
+  await rm(join(folder, `${id}.txt`), { force: true })
+  await writeFile(join(folder, SESSIONS_FILE), sessionsText(conversations), 'utf8')
+}

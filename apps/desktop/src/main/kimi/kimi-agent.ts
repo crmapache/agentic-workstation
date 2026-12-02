@@ -7,6 +7,7 @@ import { sharedBriefing } from '../acp/acp-briefing'
 import { acpCli } from '../acp/acp-locator'
 import { withLocalTime } from '../agents/conversation/local-time-briefing'
 import { readKimiAccess } from './kimi-access'
+import { forgetKimiSession } from './kimi-erase'
 import { kimiFollow } from './kimi-follow'
 import { kimiHistoryTimes } from './kimi-history-times'
 import { kimiLineup } from './kimi-lineup'
@@ -75,6 +76,8 @@ export const kimiAgent = (root: string): AcpAgent => {
       needsCode: false,
       urlPattern: /https:\/\/\S*kimi\.\S*\/authorize_device\S*/,
     }),
+    // После `session/delete` в индексе Kimi остаётся строка с папками сессии и проекта.
+    forget: (sessionId) => forgetKimiSession(home, sessionId),
     modes: ['default', 'auto', 'plan', 'bypassPermissions'],
     modeOf: (mode) => MODES[mode] ?? 'default',
     modeFrom: (agentMode) =>

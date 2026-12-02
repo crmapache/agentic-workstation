@@ -17,8 +17,10 @@
     vertical-align: top;
   }
 
-  // Стрелка остановилась на чипе: Backspace уберёт именно его.
-  &[data-selected] > * {
+  // Стрелка остановилась на чипе (Backspace уберёт именно его) или его задело выделение -
+  // мышью, нажатием по нему, Shift со стрелками (picked-chips.hooks): одно кольцо на оба.
+  &[data-selected] > *,
+  &[data-picked] > * {
     outline: var(--focus-ring-width) solid var(--color-focus);
   }
 }

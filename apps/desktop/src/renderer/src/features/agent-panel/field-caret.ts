@@ -1,5 +1,6 @@
 import type { DraftToken } from '@shared/message-draft'
 
+import { withoutAnchors } from './field-anchors'
 import type { ChipOf } from './field-dom'
 import { blockText } from './field-dom'
 
@@ -221,7 +222,7 @@ export const headText = (root: HTMLElement, chipOf: ChipOf): string | null => {
 
   if (current?.nodeType === Node.TEXT_NODE) head += (current.textContent ?? '').slice(0, offset)
 
-  return head
+  return withoutAnchors(head)
 }
 
 /** Поле, разрезанное выделением: что внутри, что осталось и где встанет каретка. */
@@ -235,7 +236,12 @@ export const splitTokens = (root: HTMLElement, range: Range, chipOf: ChipOf) => 
     if (token) rest.push(token)
     if (before) caret = rest.length
   }
-  const asText = (value: string): DraftToken | null => (value ? { kind: 'text', value } : null)
+  // Опора каретки (field-anchors) - разметка поля: в копию и в оставшееся она не идёт.
+  const asText = (value: string): DraftToken | null => {
+    const visible = withoutAnchors(value)
+
+    return visible ? { kind: 'text', value: visible } : null
+  }
   const asBlock = (value: string, into: DraftToken[]) =>
     asText(blockText(value, into.length > 0) ?? '')
 

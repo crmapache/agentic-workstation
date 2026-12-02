@@ -9,6 +9,7 @@ import { SECOND_MS } from '@shared/time-units'
 import { isWalkthroughReady } from '@shared/walkthrough'
 
 import { PROFILE_DIR_ENV } from './app-profile'
+import { eraseChatTraces } from './chat-traces'
 import type { CalendarRuntime } from './calendar/calendar-setup'
 import { startCalendar } from './calendar/calendar-setup'
 import type { ClaudeService } from './claude/claude-service'
@@ -303,6 +304,7 @@ export const startIdeFeatures = async (setup: {
   }
   taps.onRun = (run) => remote.runChanged(run)
   statistics.observe('claude', claude.getState())
+  eraseChatTraces({ ...setup, stats: statistics.stats, inbox: automation.inbox })
 
   return {
     scenarios,

@@ -1,6 +1,12 @@
 import { it, expect, describe } from 'vitest'
 
-import { modelsFromList, accountFromRead, historyFromList, usageFromLimits } from './catalog-shapes'
+import {
+  modelsFromList,
+  accountFromRead,
+  historyFromList,
+  usageFromLimits,
+  childrenFromList,
+} from './catalog-shapes'
 
 describe('каталог Codex в формы панели', () => {
   it('модели: свои уровни усилия, по умолчанию, скрытые не в меню', () => {
@@ -117,5 +123,27 @@ describe('каталог Codex в формы панели', () => {
       { sessionId: 't1', title: 'Fix login', updatedAt: 10_000, isOpen: false },
       { sessionId: 't2', title: 'Add tests', updatedAt: 20_000, isOpen: true },
     ])
+  })
+
+  it('подагенты потока: только его дети, курсор следующей страницы', () => {
+    expect(
+      childrenFromList(
+        {
+          data: [
+            { id: 's1', parentThreadId: 't1' },
+            { id: 's2', parentThreadId: 't2' },
+            { id: 't1' },
+            { id: '', parentThreadId: 't1' },
+          ],
+          nextCursor: 'page-2',
+        },
+        't1',
+      ),
+    ).toEqual({ children: ['s1'], next: 'page-2' })
+    expect(childrenFromList({ data: [], nextCursor: null }, 't1')).toEqual({
+      children: [],
+      next: null,
+    })
+    expect(childrenFromList(null, 't1')).toEqual({ children: [], next: null })
   })
 })

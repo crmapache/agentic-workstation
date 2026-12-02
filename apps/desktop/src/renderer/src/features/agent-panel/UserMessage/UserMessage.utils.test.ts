@@ -54,7 +54,7 @@ describe('pickedTokens', () => {
 
     range.selectNodeContents(root)
 
-    expect(pickedTokens(root, range, TOKENS)).toEqual(TOKENS)
+    expect(pickedTokens(root, range, TOKENS)).toEqual({ tokens: TOKENS, sources: [-1, 1, -1] })
   })
 
   it('выделение с середины слова - набранное в его границах, задетый чип - целиком', () => {
@@ -65,11 +65,10 @@ describe('pickedTokens', () => {
     range.setStart(run!, 1)
     range.setEnd(now!, 2)
 
-    expect(pickedTokens(root, range, TOKENS)).toEqual([
-      { kind: 'text', value: 'un ' },
-      COMMAND,
-      { kind: 'text', value: ' n' },
-    ])
+    expect(pickedTokens(root, range, TOKENS)).toEqual({
+      tokens: [{ kind: 'text', value: 'un ' }, COMMAND, { kind: 'text', value: ' n' }],
+      sources: [-1, 1, -1],
+    })
   })
 
   it('без чипов, внутри одного вложения или за краем сообщения - копирует браузер', () => {

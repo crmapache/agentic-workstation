@@ -32,6 +32,7 @@ import { safeVault } from './store/safe-vault'
 export const accountsPort = (claude: ClaudeService): AccountsPort => ({
   state: () => claude.getState().accounts,
   refreshUsage: (accountIds) => claude.usage.refresh(accountIds),
+  refreshStatus: () => claude.accounts.refresh(),
   use: (accountId) => {
     claude.accounts.select(accountId)
     // Выбор того же аккаунта тоже переводит всё: вкладка могла отстать на старом входе.

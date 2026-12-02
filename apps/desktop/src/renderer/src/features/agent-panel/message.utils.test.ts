@@ -11,6 +11,8 @@ import {
   quoteSource,
   messageDraft,
   answersBefore,
+  messageTokens,
+  copiedPictures,
   pastedOrdinals,
   reusableMessage,
   messageClipboard,
@@ -171,5 +173,45 @@ describe('отправленное сообщение', () => {
       endColumn: 29,
     })
     expect(rangePlace('lines 3 to 4')).toEqual({})
+  })
+})
+
+describe('копия отправленного сообщения в другой чат', () => {
+  const said = { provider: 'claude' as const, conversationId: 'c1', messageId: 'u1' }
+
+  it('цитаты сверху строками «> », дальше куски - как в тексте копии', () => {
+    const tokens = messageTokens(draft)
+
+    expect(tokens[0]).toEqual({ kind: 'text', value: '> the cache line\n' })
+    expect(tokens.slice(1)).toEqual(draft.tokens)
+    expect(messageTokens({ tokens: draft.tokens, quotes: [] })).toEqual(draft.tokens)
+  })
+
+  it('у вставленных картинок без байтов - место в журнале: номер среди картинок сообщения', () => {
+    const tokens = messageTokens(draft)
+
+    expect(copiedPictures(tokens, pastedOrdinals(tokens), said)).toEqual([
+      { at: 5, ...said, image: 0 },
+      { at: 7, ...said, image: 1 },
+    ])
+  })
+
+  it('выделена часть: номер - по месту в сообщении, а не в выделении', () => {
+    const picked = draft.tokens.slice(6)
+    const ordinals = pastedOrdinals(draft.tokens).slice(6)
+
+    expect(copiedPictures(picked, ordinals, said)).toEqual([{ at: 0, ...said, image: 1 }])
+  })
+
+  it('с байтами, выбранная файлом, без разговора или сообщения - места нет', () => {
+    const tokens = [
+      { kind: 'chip', chip: { kind: 'img', value: 'Image #1', data: 'data:image/png;base64,AA' } },
+      { kind: 'chip', chip: { kind: 'img', value: 'shots/a.png' } },
+    ] as const
+
+    expect(copiedPictures(tokens, pastedOrdinals(tokens), said)).toEqual([])
+    expect(
+      copiedPictures(draft.tokens, pastedOrdinals(draft.tokens), { ...said, messageId: '' }),
+    ).toEqual([])
   })
 })

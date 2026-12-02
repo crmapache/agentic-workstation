@@ -23,8 +23,9 @@ import type { MirroredInventory } from '../../../state/remote.types'
  * Разговор: подписка у IDE (состояние и лента), команды хода, ранние сообщения по просьбе и
  * прилипание ленты к низу - пока человек сам не пролистал вверх. Страница выше встаёт над лентой,
  * а то, что человек читал, остаётся на месте: в iOS Safari якоря прокрутки нет, место держит
- * расстояние до низа. Пока ход идёт (или ждёт ответа), сообщение встаёт в очередь IDE, как Enter
- * в панели: уйдёт по концу хода, а «Send now» отдаст его модели сразу.
+ * расстояние до низа. Сообщение уходит сразу, как Send в панели IDE: посреди хода модель прочтёт
+ * его на следующем шаге, при вопросе IDE кладёт его перед отказом. В очередь IDE его ставит сама,
+ * только если ход его не возьмёт (команда «/», провайдер без слов посреди хода).
  */
 export const useConversationScreen = (route: RouteOf<'conversation'>) => {
   const { agentId, conversationId } = route
@@ -33,7 +34,6 @@ export const useConversationScreen = (route: RouteOf<'conversation'>) => {
   const inventory = useInventory(agentId).data
   const earlier = useLoadEarlier(agentId, conversationId)
   const send = useCommand(agentId, 'conversation.send')
-  const enqueue = useCommand(agentId, 'conversation.enqueue')
   const respond = useCommand(agentId, 'conversation.respond')
   const interrupt = useCommand(agentId, 'conversation.interrupt')
   const bodyRef = useRef<HTMLDivElement>(null)
@@ -78,10 +78,8 @@ export const useConversationScreen = (route: RouteOf<'conversation'>) => {
   const handleSend = async (message: OutgoingMessage): Promise<boolean> => {
     const args = { conversationId, text: message.text, ...attachmentArgs(message) }
 
-    // Пока идёт ход - в очередь IDE, она уйдёт после него. Пока висит вопрос - сразу, как Send
-    // окна: IDE кладёт слова человека перед отказом, и модель их прочтёт, а не будет ждать.
     try {
-      await (conversation?.status === 'running' ? enqueue : send).mutateAsync(args)
+      await send.mutateAsync(args)
       isStuck.current = true
 
       return true

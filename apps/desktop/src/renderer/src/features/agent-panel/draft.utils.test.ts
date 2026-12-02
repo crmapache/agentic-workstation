@@ -4,7 +4,12 @@ import type { DraftToken } from '@shared/message-draft'
 import { cardChip } from '@shared/tracker-link'
 
 import { chipLabel, chipTitle, collapsesPaste, truncateMiddle } from './chips.utils'
-import { clipboardHtml, clipboardTextOf, clipboardTokens } from './draft-clipboard.utils'
+import {
+  clipboardHtml,
+  clipboardTextOf,
+  clipboardTokens,
+  clipboardPictures,
+} from './draft-clipboard.utils'
 import {
   appendChip,
   tokensText,
@@ -14,6 +19,7 @@ import {
   imageAttachments,
   trimTrailingSpace,
 } from './draft.utils'
+import { missesPictures } from './field-clipboard.utils'
 import { replayedDraft } from './message-replay.utils'
 
 const PNG = 'data:image/png;base64,AAAA'
@@ -156,6 +162,30 @@ describe('буфер обмена', () => {
     )
     expect(clipboardTokens(clipboardHtml(tokens))).toEqual(tokens)
     expect(clipboardTokens('<b>someone else</b>')).toBeNull()
+  })
+
+  it('картинка отправленного сообщения едет местом в журнале, чужое и битое место - прочь', () => {
+    const sent: DraftToken[] = [
+      { kind: 'chip', chip: { kind: 'img', value: 'Image #1', path: '/tmp/p.png' } },
+      { kind: 'text', value: ' look' },
+      { kind: 'chip', chip: { kind: 'img', value: 'Image #2', data: PNG } },
+    ]
+    const place = { provider: 'codex', conversationId: 'c1', messageId: 'u1', image: 0 } as const
+    const html = clipboardHtml(sent, [
+      { at: 0, ...place },
+      // Не картинка без байтов, неизвестный провайдер, пустое сообщение - не места.
+      { at: 1, ...place },
+      { at: 2, ...place },
+      { at: 0, ...place, provider: 'someone' as 'codex' },
+      { at: 0, ...place, messageId: '' },
+    ])
+
+    expect(clipboardTokens(html)).toEqual(sent)
+    expect(clipboardPictures(html, sent)).toEqual([{ at: 0, ...place }])
+    expect(clipboardPictures(clipboardHtml(sent), sent)).toEqual([])
+    // Без байтов картинка ушла бы модели «@Image #1» - вставка достаёт байты.
+    expect(missesPictures(sent)).toBe(true)
+    expect(missesPictures(tokens)).toBe(false)
   })
 
   it('карточка в тексте буфера - ссылка на неё', () => {

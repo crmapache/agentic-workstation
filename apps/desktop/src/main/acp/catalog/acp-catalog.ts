@@ -179,7 +179,10 @@ export class AcpCatalog {
           } else if (sessions?.close) {
             await process.request('session/close', { sessionId: id }).catch(() => undefined)
           }
-          await this.options.agent.forget?.(id)
+          // Остатки пробной сессии на диске - не повод терять ответ о входе.
+          await this.options.agent
+            .forget?.(id)
+            .catch((error: unknown) => console.warn(`[${this.options.agent.tag}] проба:`, error))
         }
 
         return { setup, signedOut: false }
@@ -212,14 +215,26 @@ export class AcpCatalog {
     }, null)
   }
 
-  /** Удалить прошлый разговор у агента; не умеет - false. */
-  delete(sessionId: string): Promise<boolean> {
+  /**
+   * Стереть разговор насовсем (ADR 0155): `session/delete`, где агент его объявил, и то, что
+   * агент оставляет на диске после него или без него, - силами драйвера (forget). Сессию, которую
+   * держит живой процесс IDE (прогон сценария), не трогать: у неё один писатель. true - стёрто.
+   */
+  erase(sessionId: string): Promise<boolean> {
+    if (isAcpSessionHeld(sessionId)) return Promise.resolve(false)
+
+    const { forget } = this.options.agent
+
     return this.run(async (process) => {
       const init = await process.initialized
 
-      if (!init.agentCapabilities?.sessionCapabilities?.delete) return false
+      if (init.agentCapabilities?.sessionCapabilities?.delete) {
+        await process.request('session/delete', { sessionId })
+      } else if (!forget) {
+        return false
+      }
 
-      await process.request('session/delete', { sessionId })
+      await forget?.(sessionId)
 
       return true
     }, false)

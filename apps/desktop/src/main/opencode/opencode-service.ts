@@ -363,6 +363,7 @@ export class OpenModelsService extends AgentPanel {
 
       return this.cliStatus === 'found'
     },
+    deleteSession: (_projectPath, sessionId) => this.catalog.delete(sessionId),
   }
 
   /** Своё OpenCode у действий над разговором: чего OpenCode не умеет, окно не показывает. */

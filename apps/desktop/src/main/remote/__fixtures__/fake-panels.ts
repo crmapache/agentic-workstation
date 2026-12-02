@@ -138,6 +138,16 @@ export const addPanel = (ide: ReturnType<typeof fakeIde>, provider: CoreProvider
       return Promise.resolve(`${provider}-new`)
     },
     close: (conversationId) => Promise.resolve(record('close', conversationId)),
+    delete: (conversationId) => {
+      record('delete', conversationId)
+
+      return Promise.resolve(conversationId !== 'leftovers')
+    },
+    deleteHistory: (projectPath, sessionId) => {
+      record('deleteHistory', projectPath, sessionId)
+
+      return Promise.resolve(sessionId.endsWith('past') ? true : null)
+    },
     setOptions: (conversationId, options) => record('setOptions', conversationId, options),
     rename: (conversationId, title) => Promise.resolve(record('rename', conversationId, title)),
     history: (projectPath) => Promise.resolve(projectPath === PROJECT_PATH ? history : []),

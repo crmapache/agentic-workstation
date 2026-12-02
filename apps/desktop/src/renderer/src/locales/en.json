@@ -2361,7 +2361,9 @@
         "pin": "Pin",
         "pinHint": "Keeps it first and stops it from closing",
         "unpin": "Unpin",
-        "unpinHint": "It can be closed and moved again"
+        "unpinHint": "It can be closed and moved again",
+        "delete": "Delete…",
+        "deleteHint": "Erases it from this computer for good"
       },
       "closeWorking": {
         "title": "Close a tab that is still working?",
@@ -2454,8 +2456,18 @@
       }
     },
     "closeChat": "Close {{title}}",
+    "deleteChat": {
+      "title": "Delete this chat?",
+      "note": "It closes and is erased from this computer for good, with everything the AI and the IDE kept about it. Forks that already have their own messages stay.",
+      "submit": "Delete",
+      "done": "Chat deleted",
+      "leftovers": "Chat deleted, but some of its files stayed",
+      "leftoversDetails": "The AI provider did not erase everything. Open the chat from History and delete it again.",
+      "failed": "The chat was not deleted"
+    },
     "history": "Past conversations",
     "historySearch": "Search past conversations",
+    "historyDelete": "Delete {{title}}",
     "historyEmpty": "No past conversations in this project yet.",
     "historyNothingFound": "Nothing found",
     "historyToday": "Today",

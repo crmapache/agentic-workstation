@@ -8,6 +8,7 @@ import {
   itemOf,
   closeItem,
   DONE_KEPT,
+  isFromChat,
   pruneItems,
   settleStale,
   OPEN_READ_KEPT,
@@ -111,5 +112,38 @@ describe('finishItem', () => {
     expect(
       finishItem(run({ state: 'stopped', failure: 'ideClosed' }), undefined)?.actions[0]?.kind,
     ).toBe('resume')
+  })
+})
+
+describe('isFromChat', () => {
+  const chat = { provider: 'claude' as const, conversationIds: ['tab-1'], sessionId: 'ses-1' }
+  const from = (
+    origin: Partial<{ provider: 'claude' | 'codex'; conversationId: string; sessionId: string }>,
+  ) =>
+    blankItem({
+      kind: 'message',
+      title: 'Done',
+      origin: {
+        kind: 'chat',
+        provider: 'claude',
+        conversationId: 'tab-x',
+        sessionId: 'ses-x',
+        ...origin,
+      },
+    })
+
+  it('узнаёт уведомление разговора по вкладке и по сессии провайдера', () => {
+    expect(isFromChat(from({ conversationId: 'tab-1' }), chat)).toBe(true)
+    expect(isFromChat(from({ sessionId: 'ses-1' }), chat)).toBe(true)
+  })
+
+  it('чужой разговор, другой провайдер, задание и напоминание - не его', () => {
+    expect(isFromChat(from({}), chat)).toBe(false)
+    expect(isFromChat(from({ provider: 'codex', conversationId: 'tab-1' }), chat)).toBe(false)
+    expect(isFromChat(blankItem({ kind: 'reminder', title: 'Call' }), chat)).toBe(false)
+  })
+
+  it('разговор без сессии не забирает чужие уведомления с пустой сессией', () => {
+    expect(isFromChat(from({ sessionId: '' }), { ...chat, sessionId: '' })).toBe(false)
   })
 })

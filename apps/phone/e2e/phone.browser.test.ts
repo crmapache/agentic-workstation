@@ -17,6 +17,7 @@ import {
   PROJECT_PATH,
   CONVERSATION_ID,
 } from '../../desktop/src/main/remote/__fixtures__/fake-ide'
+import { PAST_SESSION } from '../../desktop/src/main/remote/__fixtures__/fake-reads'
 import { pointCameraAt } from './fake-camera'
 import type { Harness } from './ide-harness'
 import { until, permissionOf, startHarness } from './ide-harness'
@@ -685,13 +686,11 @@ describe('телефон в мобильном Chromium против насто�
     await page.getByRole('textbox', { name: 'Message' }).fill('Here is the photo')
     await page.getByRole('button', { name: 'Send' }).click()
 
-    // Ход идёт (ответ на вопрос его продолжил) - сообщение с фото встаёт в очередь IDE.
+    // Ход идёт (ответ на вопрос его продолжил) - сообщение с фото всё равно уходит сразу.
     const sent = await until(
       () =>
         ide.ide.calls.find(
-          (call) =>
-            (call.name === 'send' || call.name === 'enqueue') &&
-            JSON.stringify(call.args).includes('Here is the photo'),
+          (call) => call.name === 'send' && JSON.stringify(call.args).includes('Here is the photo'),
         ),
       'the photo at the IDE',
     )
@@ -717,9 +716,7 @@ describe('телефон в мобильном Chromium против насто�
     const withFile = await until(
       () =>
         ide.ide.calls.find(
-          (call) =>
-            (call.name === 'send' || call.name === 'enqueue') &&
-            JSON.stringify(call.args).includes('Read the report'),
+          (call) => call.name === 'send' && JSON.stringify(call.args).includes('Read the report'),
         ),
       'the file at the IDE',
     )
@@ -742,6 +739,8 @@ describe('телефон в мобильном Chromium против насто�
       steering: false,
       parentToolUseId: null,
     })
+    // Сообщение с фото выше тоже в ленте (ушло сразу): «последнее фото» - только когда это встало.
+    await page.getByText('This is what I see').waitFor()
     await page.getByRole('button', { name: 'Open photo 1' }).last().click()
     await page.getByText('Reduced to fit the phone. The original is in the IDE.').waitFor()
     expect(
@@ -853,10 +852,15 @@ describe('телефон в мобильном Chromium против насто�
     const called = (name: string, what = name) =>
       until(() => ide.ide.calls.find((call) => call.name === name), what)
 
-    // Аккаунты: почта целиком, лимиты числами; выбрать другой - с «точно?».
+    // Аккаунты: почта целиком, лимиты числами; выбрать любой другой, как в окне, - с «точно?»,
+    // вышедший тоже, со словами, что войти в него можно только за Mac.
     await page.getByRole('button', { name: /Accounts/ }).click()
     await page.getByText('mzpizote@gmail.com', { exact: true }).waitFor()
     await shot('30-accounts')
+    expect(await page.getByRole('button', { name: 'Use this account' }).count()).toBe(2)
+    await page.getByRole('button', { name: 'Use this account' }).last().click()
+    await page.getByRole('dialog').getByText('wait until you sign in').waitFor()
+    await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click()
     await page.getByRole('button', { name: 'Use this account' }).first().click()
     await page.getByRole('dialog').getByRole('button', { name: 'Use this account' }).click()
     expect((await called('accounts.use')).args).toEqual(['0123456789abcdef'])
@@ -889,20 +893,23 @@ describe('телефон в мобильном Chromium против насто�
       .click()
     await page.getByText('Hi! How can I help?').waitFor()
 
-    // Ход идёт: сообщение встаёт в очередь IDE; переставить, убрать, отдать сейчас.
+    // Ход идёт: сообщение уходит сразу, как Send окна, - модель прочтёт его на следующем шаге.
     ide.update({ status: 'running', turnStartedAt: Date.now(), workStartedAt: Date.now() })
-    await page.getByRole('textbox', { name: 'Queue a message' }).waitFor()
+    await page.getByRole('button', { name: 'Stop', exact: true }).waitFor()
+    await page.getByRole('textbox', { name: 'Message' }).fill('Mid-turn note')
+    await page.getByRole('button', { name: 'Send', exact: true }).click()
+    await until(
+      () =>
+        ide.ide.calls.find(
+          (call) => call.name === 'send' && JSON.stringify(call.args).includes('Mid-turn note'),
+        ),
+      'sent mid-turn',
+    )
+    expect(ide.ide.calls.some((call) => call.name === 'enqueue')).toBe(false)
 
+    // Очередь, поставленная в окне IDE: переставить, убрать, отдать сейчас.
     for (const text of ['After this turn', 'And then this']) {
-      await page.getByRole('textbox', { name: 'Queue a message' }).fill(text)
-      await page.getByRole('button', { name: 'Send', exact: true }).click()
-      await until(
-        () =>
-          ide.ide.calls.find(
-            (call) => call.name === 'enqueue' && JSON.stringify(call.args).includes(text),
-          ),
-        `queued "${text}"`,
-      )
+      await ide.ide.claude.enqueue(CONVERSATION_ID, { text, images: [] })
     }
 
     await page.getByRole('button', { name: 'Move up' }).last().waitFor()
@@ -1145,6 +1152,44 @@ describe('телефон в мобильном Chromium против насто�
     await page.getByRole('button', { name: 'Open in the IDE' }).click()
     expect((await called('workspace.openRecent')).args).toEqual([RECENT_PATH])
     await page.getByRole('button', { name: 'New conversation' }).waitFor()
+
+    // Удалить разговор насовсем (ADR 0155): кнопка внизу настроек, «точно?» с последствием; IDE
+    // стёрла - экран уходит к проекту, в списке разговора нет.
+    await page.goto(projectUrl)
+    await page
+      .getByRole('button', { name: /Fix the login bug/ })
+      .first()
+      .click()
+    await page.getByRole('button', { name: 'Conversation settings' }).click()
+    await page.getByRole('button', { name: 'Delete chat' }).click()
+
+    const confirm = page.getByRole('dialog', { name: 'Delete this chat?' })
+
+    await confirm.getByText('erased from the computer for good').waitFor()
+    await shot('43-delete-chat')
+    await confirm.getByRole('button', { name: 'Delete chat' }).click()
+    expect((await called('delete')).args).toEqual([CONVERSATION_ID])
+    ide.service.panelChanged()
+    await page.getByText('Chat deleted').waitFor()
+    await page.getByRole('button', { name: 'New conversation' }).waitFor()
+    await page.getByRole('button', { name: /Fix the login bug/ }).waitFor({ state: 'detached' })
+    expect(page.url()).toBe(projectUrl)
+
+    // Удалить прошлый разговор прямо из истории: корзина у строки, «точно?», строки больше нет.
+    await page.getByRole('button', { name: /Past conversations/ }).click()
+
+    const pastRow = page.getByRole('listitem').filter({ hasText: 'Refactor' })
+
+    await pastRow.waitFor()
+    await shot('44-history-delete')
+    await pastRow.getByRole('button', { name: 'Delete conversation' }).click()
+    await page
+      .getByRole('dialog', { name: 'Delete this chat?' })
+      .getByRole('button', { name: 'Delete chat' })
+      .click()
+    expect((await called('deleteHistory')).args).toEqual([PROJECT_PATH, PAST_SESSION])
+    await page.getByText('Chat deleted').first().waitFor()
+    await pastRow.waitFor({ state: 'detached' })
 
     expect(errors).toEqual([])
   }, 240_000)

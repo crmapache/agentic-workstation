@@ -7,8 +7,9 @@ import type { MessageBodyProps } from '../UserMessage.types'
 import { pickedTokens, messagePictures, splitParagraphs } from '../UserMessage.utils'
 import { clipboardHtml, clipboardTextOf } from '../../draft-clipboard.utils'
 import { useFeedScope } from '../../feed-scope.context'
-import { pastedOrdinals } from '../../message.utils'
+import { copiedPictures, pastedOrdinals } from '../../message.utils'
 import { LinkedText } from '../../LinkedText/LinkedText'
+import { usePanelProvider } from '../../../../state/panel-provider.context'
 import { PastedText } from './PastedText'
 import { SentChip } from './SentChip'
 
@@ -17,10 +18,11 @@ import { SentChip } from './SentChip'
  * и пути - живыми ссылками, вложения - чипами на своих местах в тексте. Картинка
  * открывается крупно тем же, что показывает под курсором. Выделенное с чипами копируется
  * как из поля ввода: команда и путь текстом, без разрывов строк вокруг плашки, а вставленное
- * обратно в поле снова становится чипами.
+ * обратно в поле (и в поле другого чата) снова становится чипами, картинка - с байтами из журнала.
  */
 export const MessageBody = ({ tokens, messageId, onOpenPicture }: MessageBodyProps) => {
   const { conversationId } = useFeedScope()
+  const provider = usePanelProvider()
   // Номер картинки среди вставленных и что за каждым чипом - раз на сообщение, а не на чип.
   const ordinals = useMemo(() => pastedOrdinals(tokens), [tokens])
   const pictures = useMemo(
@@ -38,9 +40,15 @@ export const MessageBody = ({ tokens, messageId, onOpenPicture }: MessageBodyPro
 
     if (!picked) return
 
+    const pictures = copiedPictures(
+      picked.tokens,
+      picked.sources.map((source) => ordinals[source] ?? -1),
+      { provider, conversationId, messageId },
+    )
+
     event.preventDefault()
-    event.clipboardData.setData('text/plain', clipboardTextOf(picked))
-    event.clipboardData.setData('text/html', clipboardHtml(picked))
+    event.clipboardData.setData('text/plain', clipboardTextOf(picked.tokens))
+    event.clipboardData.setData('text/html', clipboardHtml(picked.tokens, pictures))
   }
 
   return (

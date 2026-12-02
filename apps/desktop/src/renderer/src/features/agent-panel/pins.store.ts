@@ -14,7 +14,10 @@ type PinsStore = {
   /** Снять закрепы с ушедших элементов: откат унёс сообщение - уходит и его закреп. */
   unpin: (conversationId: string, itemIds: readonly string[]) => void
   /** Забыть разговоры, которых больше нет: закрытая вкладка уносит свои закрепы. */
-  keepOnly: (conversationIds: readonly string[]) => void
+  keepOnly: (
+    conversationIds: readonly string[],
+  ) => void /** Разговоры удалены насовсем (ADR 0155): их закрепы - прочь сразу. */
+  forget: (conversationIds: readonly string[]) => void
 }
 
 const NO_PINS: readonly string[] = []
@@ -53,6 +56,16 @@ export const usePinsStore = create<PinsStore>()(
             ? state
             : { pins: Object.fromEntries(kept) }
         }),
+      forget: (conversationIds) =>
+        set((state) =>
+          conversationIds.some((id) => id in state.pins)
+            ? {
+                pins: Object.fromEntries(
+                  Object.entries(state.pins).filter(([id]) => !conversationIds.includes(id)),
+                ),
+              }
+            : state,
+        ),
     }),
     { name: PINS_STORAGE_KEY },
   ),

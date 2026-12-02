@@ -1,5 +1,7 @@
 import type { DraftChip, DraftToken } from '@shared/message-draft'
 
+import { isAnchor, withoutAnchors } from './field-anchors'
+
 /**
  * DOM поля ввода: текст и чипы одной лентой символов (как в ACC, composerDom). Это не
  * работа React: contentEditable правит браузер на каждую букву, а чипы - живые узлы,
@@ -104,9 +106,13 @@ export const placeCaretBeside = (node: Node, side: 'before' | 'after'): void => 
   select(range)
 }
 
-/** Каретка перед ребёнком с этим номером - на месте вырезанного или подставленного. */
+/**
+ * Каретка перед куском с этим номером - на месте вырезанного или подставленного. Номер - куска,
+ * а не ребёнка: опору каретки перед чипом (field-anchors) правка ставит после пересборки, и
+ * детей становится больше, чем кусков.
+ */
 export const placeCaretBefore = (root: HTMLElement, index: number): void => {
-  const node = root.childNodes[index]
+  const node = Array.from(root.childNodes).filter((child) => !isAnchor(child))[index]
 
   if (node) placeCaretBeside(node, 'before')
   else placeCaretAtEnd(root)
@@ -176,23 +182,39 @@ export const takeKeyboard = (root: HTMLElement, kept: Range | null): void => {
   root.focus()
 }
 
-/** Текст узла рядом с местом вставки; не текст (чип, <br>) или нет узла - пусто. */
-const textOf = (node: Node | null | undefined): string =>
-  node?.nodeType === Node.TEXT_NODE ? (node.textContent ?? '') : ''
+/**
+ * Ближайший видимый символ соседних текстовых узлов в сторону side (опоры и пустой текст -
+ * насквозь); вложение (чип, <br>) или край поля - пусто.
+ */
+const nearestChar = (node: Node | null | undefined, side: 'before' | 'after'): string => {
+  for (let current = node; current;) {
+    if (current.nodeType !== Node.TEXT_NODE) return ''
+
+    const text = withoutAnchors(current.textContent ?? '')
+
+    if (text) return side === 'before' ? text.slice(-1) : text.charAt(0)
+
+    current = side === 'before' ? current.previousSibling : current.nextSibling
+  }
+
+  return ''
+}
 
 /**
  * Символ перед свёрнутым диапазоном; вложение или начало поля - пусто. Смотрит и через край
  * узла, как в ACC: текст поля лежит в нескольких узлах, и на краю своего узла чип в начале строки
- * вставал вплотную к слову перед ним.
+ * вставал вплотную к слову перед ним. Опора каретки (field-anchors) - не символ: за ней - перенос.
  */
 export const charBefore = (range: Range): string => {
   const { startContainer: container, startOffset: offset } = range
 
-  if (container.nodeType !== Node.TEXT_NODE)
-    return textOf(container.childNodes[offset - 1]).slice(-1)
-  if (offset > 0) return (container.textContent ?? '').charAt(offset - 1)
+  if (container.nodeType !== Node.TEXT_NODE) {
+    return nearestChar(container.childNodes[offset - 1], 'before')
+  }
 
-  return textOf(container.previousSibling).slice(-1)
+  const own = withoutAnchors((container.textContent ?? '').slice(0, offset))
+
+  return own ? own.slice(-1) : nearestChar(container.previousSibling, 'before')
 }
 
 /**
@@ -202,11 +224,12 @@ export const charBefore = (range: Range): string => {
 export const charAfter = (range: Range): string => {
   const { startContainer: container, startOffset: offset } = range
 
-  if (container.nodeType !== Node.TEXT_NODE) return textOf(container.childNodes[offset]).charAt(0)
+  if (container.nodeType !== Node.TEXT_NODE)
+    return nearestChar(container.childNodes[offset], 'after')
 
-  const text = container.textContent ?? ''
+  const own = withoutAnchors((container.textContent ?? '').slice(offset))
 
-  return offset < text.length ? text.charAt(offset) : textOf(container.nextSibling).charAt(0)
+  return own ? own.charAt(0) : nearestChar(container.nextSibling, 'after')
 }
 
 /** Перед вложением пробел нужен, только если там не пробел и не начало поля. */
@@ -251,9 +274,10 @@ export const extractTokens = (root: HTMLElement, chipOf: ChipOf): DraftToken[] =
       continue
     }
 
+    // Опора каретки - разметка поля, не текст человека.
     const value =
       node.nodeType === Node.TEXT_NODE
-        ? node.textContent || null
+        ? withoutAnchors(node.textContent ?? '') || null
         : node instanceof HTMLElement
           ? blockText(node.textContent ?? '', tokens.length > 0)
           : null

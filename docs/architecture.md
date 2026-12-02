@@ -284,7 +284,13 @@ Code, открытые модели. Общее только
 IDE называет пояс человека и просит писать время в нём, UTC - только по делу
 (`agents/conversation/local-time-briefing.ts`, [ADR 0132](adr/0132-person-local-time-for-models.md)):
 сессии без вкладки получают строку обёрткой исполнителей в `runProviders`, панели - каждая своим
-способом передать указания.
+способом передать указания. Удалить разговор насовсем ([ADR 0155](adr/0155-delete-chat-for-good.md)) -
+`AgentPanel.deleteConversation`: вкладка мимо «Recently closed», сессию стирает драйвер провайдера
+(`PanelDriver.deleteSession`: свой способ программы, где он есть, и файлы, которые она оставляет),
+следы у самой IDE - `main/chat-traces.ts` (поиск, статистика, уведомления), у окна - событие
+`agent:deleted`. Дороги - вкладка, корзина у строк истории и «Recently closed» (`deleteHistory`,
+`deleteClosed`, общий стиратель `agents/panel/conversation-erase.ts`); с телефона - команды
+`conversation.delete` и `conversation.deleteHistory`.
 
 **Агенты ACP** (Google Antigravity и Kimi Code, [ADR 0092](adr/0092-acp-providers-antigravity-kimi.md)) -
 одно ядро клиента ACP в `main/acp/`: процесс агента и JSON-RPC 2.0 (`client/`), лента из

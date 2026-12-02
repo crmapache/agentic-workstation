@@ -85,9 +85,20 @@
   white-space: pre-wrap;
 }
 
-// Вложение в теле - своей коробки нет: метка куска для копии не меняет раскладку.
+// Вложение в теле - своей коробки нет: метка куска для копии не меняет раскладку. Задетое
+// выделением - кольцом, как чип в поле (picked-chips.hooks): краска выделения легла бы только на
+// подпись внутри плашки, и плашка не выглядела бы выбранной.
 .token {
   display: contents;
+
+  &[data-picked] [data-kind],
+  &[data-picked] > .pasteBlock {
+    outline: var(--focus-ring-width) solid var(--color-focus);
+  }
+
+  &[data-picked] [data-kind] ::selection {
+    background: transparent;
+  }
 }
 
 // Обычный поток, а не flex: чипы стоят в тексте как слова, переносы набранного целы.

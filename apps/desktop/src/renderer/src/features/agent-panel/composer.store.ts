@@ -28,7 +28,11 @@ type ComposerStore = {
   setEditorOnce: (key: string, once: EditorOnce | null) => void
   /** Собранные ответы на вопрос с вариантами - по id вопроса CLI, вне карточки. */
   askDrafts: Record<string, AskDraft>
-  setAskDraft: (requestId: string, draft: AskDraft | null) => void
+  setAskDraft: (
+    requestId: string,
+    draft: AskDraft | null,
+  ) => void /** Разговоры удалены насовсем (ADR 0155): их черновики и всё, что поле о них помнит, - прочь. */
+  forget: (keys: readonly string[]) => void
 }
 
 /** Ни одного куска и ни одной цитаты. */
@@ -39,6 +43,9 @@ const without = <T>(record: Record<string, T>, key: string): Record<string, T> =
 
   return rest
 }
+
+const withoutAll = <T>(record: Record<string, T>, keys: readonly string[]): Record<string, T> =>
+  Object.fromEntries(Object.entries(record).filter(([key]) => !keys.includes(key)))
 
 const put = <T>(record: Record<string, T>, key: string, value: T | null): Record<string, T> =>
   value === null ? without(record, key) : { ...record, [key]: value }
@@ -75,6 +82,13 @@ export const useComposerStore = create<ComposerStore>()(
       askDrafts: {},
       setAskDraft: (requestId, draft) =>
         set((state) => ({ askDrafts: put(state.askDrafts, requestId, draft) })),
+      forget: (keys) =>
+        set((state) => ({
+          drafts: withoutAll(state.drafts, keys),
+          sent: withoutAll(state.sent, keys),
+          queueEdits: withoutAll(state.queueEdits, keys),
+          editorOnce: withoutAll(state.editorOnce, keys),
+        })),
     }),
     {
       name: COMPOSER_STORAGE_KEY,

@@ -18,7 +18,7 @@ import {
   readManifest,
   writeManifest,
 } from './search-copy'
-import { writeCorpus } from './search-corpus'
+import { writeCorpus, dropFromCorpus } from './search-corpus'
 import { CORPUS_DIR, REFRESH_INTERVAL_MS } from './search.constants'
 import type { Found, SearchOptions, IndexedMessage } from './search.types'
 import { TextIndex } from './text-index'
@@ -142,20 +142,37 @@ export class SearchIndex {
       await this.update(true, Date.now())
 
       const folder = join(this.dir, CORPUS_DIR)
-      const list = [...this.conversations.values()].map((item) => ({
-        ...item,
-        title: titleOf(item),
-      }))
 
-      await writeCorpus(folder, list, this.corpusWritten)
+      await writeCorpus(folder, this.corpusList(), this.corpusWritten)
 
       return folder
+    })
+  }
+
+  /**
+   * Забыть удалённый разговор сразу, а не на следующем обновлении (ADR 0155): слова в памяти,
+   * копию, строку манифеста и его текст в корпусе для модели.
+   */
+  forget(id: string): Promise<void> {
+    return this.exclusive(async () => {
+      await this.load()
+      this.conversations.delete(id)
+      this.corpusWritten.delete(id)
+      this.index.removeConversation(id)
+      await removeCopy(this.dir, id).catch(() => undefined)
+      await this.storeManifest()
+      await dropFromCorpus(join(this.dir, CORPUS_DIR), id, this.corpusList())
     })
   }
 
   /** Сколько сообщений в индексе - для тестов, не слова. */
   get size(): number {
     return this.index.size
+  }
+
+  /** Разговоры для корпуса модели: с именем, каким его показывает список. */
+  private corpusList() {
+    return [...this.conversations.values()].map((item) => ({ ...item, title: titleOf(item) }))
   }
 
   private exclusive<T>(work: () => Promise<T>): Promise<T> {

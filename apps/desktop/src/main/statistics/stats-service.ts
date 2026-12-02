@@ -139,6 +139,14 @@ export class StatsService {
     this.note({ kind: 'scenarioRun', note: summary })
   }
 
+  /** Разговор удалён насовсем (ADR 0155): забыть его записи; итоги за период пересчитаются. */
+  async forgetSession(provider: ProviderId, uuid: string): Promise<void> {
+    if (!this.link) return
+
+    await this.link.request({ op: 'forget', provider, uuid })
+    this.changed()
+  }
+
   async close(): Promise<void> {
     if (this.timer) clearInterval(this.timer)
     if (this.changedTimer) clearTimeout(this.changedTimer)

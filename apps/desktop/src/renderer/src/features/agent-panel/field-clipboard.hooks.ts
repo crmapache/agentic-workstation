@@ -1,19 +1,34 @@
 import type { DragEvent, ClipboardEvent } from 'react'
 
+import type { DraftToken } from '@shared/message-draft'
 import type { CommandEntry } from '@shared/slash-catalog'
 
+import type { ClipboardPicture } from '../../lib/draft-clipboard'
 import { invoke, pathForFile } from '../../lib/ipc'
 import { readProjectPaths } from '../../lib/project-drag'
 import { collapsesPaste } from './chips.utils'
-import { clipboardHtml, clipboardTextOf, clipboardTokens } from './draft-clipboard.utils'
+import {
+  clipboardHtml,
+  clipboardTextOf,
+  clipboardTokens,
+  clipboardPictures,
+} from './draft-clipboard.utils'
 import { tokensText, countImages } from './draft.utils'
 import { headText, splitTokens, wrappedLineCount } from './field-caret'
 import { notePastedPath } from './field-chips'
-import { base64Of, chipOfPath, carriesFiles, chipOfProjectPath } from './field-clipboard.utils'
+import {
+  base64Of,
+  chipOfPath,
+  carriesFiles,
+  missesPictures,
+  chipOfProjectPath,
+} from './field-clipboard.utils'
 import { placeCaretAtEnd, placeCaretBefore } from './field-dom'
 import type { Field, ChipSpot, FieldInsert } from './field.types'
 import { MAX_IMAGES } from './images.constants'
 import { prepareImage } from './images.utils'
+import { useSaidPicture } from './message.hooks'
+import { pastedOrdinals, reusableMessage } from './message.utils'
 import { captureWrittenCommand } from './slash-capture.utils'
 
 type ClipboardOptions = {
@@ -34,6 +49,7 @@ type ClipboardOptions = {
  */
 export const useFieldClipboard = (options: ClipboardOptions) => {
   const { field, insert } = options
+  const saidPicture = useSaidPicture()
 
   /** Текст из буфера; целиком вставленная команда в конце поля - сразу чип. */
   const pasteText = (text: string) => {
@@ -121,14 +137,43 @@ export const useFieldClipboard = (options: ClipboardOptions) => {
     }
   }
 
+  /**
+   * Копия отправленного сообщения: у его картинок байтов в окне нет, они - в журнале провайдера по
+   * месту из буфера (тот же путь, что «вернуть в поле»). Не нашлась - файлом, куда её записали,
+   * иначе выпадает: подпись «Image #1» ушла бы модели ссылкой на картинку, которой нет.
+   */
+  const pasteWithPictures = async (
+    tokens: readonly DraftToken[],
+    pictures: readonly ClipboardPicture[],
+  ) => {
+    const ordinals = pastedOrdinals(tokens)
+    const bytes: (string | null)[] = []
+
+    await Promise.all(
+      pictures.map(async ({ at, ...place }) => {
+        const ordinal = ordinals[at] ?? -1
+
+        if (ordinal >= 0) bytes[ordinal] = await saidPicture(place)
+      }),
+    )
+
+    const live = reusableMessage({ tokens: [...tokens], quotes: [] }, bytes).draft.tokens
+
+    if (live.length > 0) insert.insertTokens(live)
+  }
+
   const handlePaste = (event: ClipboardEvent<HTMLDivElement>) => {
     const data = event.clipboardData
-    const restored = clipboardTokens(data.getData('text/html'))
+    const html = data.getData('text/html')
+    const restored = clipboardTokens(html)
     const files = Array.from(data.files)
     const text = data.getData('text/plain')
 
     event.preventDefault()
 
+    if (restored && missesPictures(restored)) {
+      return void pasteWithPictures(restored, clipboardPictures(html, restored))
+    }
     if (restored) return insert.insertTokens(restored)
     if (files.length > 0) {
       void attachFiles(files, 'caret')

@@ -1,6 +1,7 @@
 import type { FeedItem, UserFeedItem } from '@shared/conversation-feed'
 import type { DraftChip, DraftToken, MessageDraft } from '@shared/message-draft'
 
+import type { ClipboardPicture } from '../../lib/draft-clipboard'
 import type { FilePlace } from '../../state/selection.store'
 import { chipLabel, pasteLineCount } from './chips.utils'
 import { clipboardTextOf } from './draft-clipboard.utils'
@@ -76,6 +77,33 @@ export const messageClipboard = ({ tokens, quotes }: MessageDraft): string =>
   [...quotes.map((quote) => `> ${quote}`), clipboardTextOf(tokens)]
     .filter((part) => part !== '')
     .join('\n')
+
+/** Сообщение кусками для буфера: цитаты - строками «> » сверху, как в messageClipboard. */
+export const messageTokens = ({ tokens, quotes }: MessageDraft): DraftToken[] =>
+  quotes.length > 0
+    ? [{ kind: 'text', value: `${quotes.map((quote) => `> ${quote}`).join('\n')}\n` }, ...tokens]
+    : [...tokens]
+
+/**
+ * Вставленные картинки копии сообщения - местами в журнале провайдера, по ним вставка в поле
+ * достанет байты (в ленте их нет). ordinals - номер каждого куска копии среди вставленных
+ * картинок сообщения, -1 - не картинка; said - чьё сообщение. Без разговора и сообщения - пусто.
+ */
+export const copiedPictures = (
+  tokens: readonly DraftToken[],
+  ordinals: readonly number[],
+  said: Omit<ClipboardPicture, 'at' | 'image'>,
+): ClipboardPicture[] => {
+  if (!said.conversationId || !said.messageId) return []
+
+  return tokens.flatMap((token, at) => {
+    const image = ordinals[at] ?? -1
+
+    return token.kind === 'chip' && isPastedImage(token.chip) && !token.chip.data && image >= 0
+      ? [{ at, ...said, image }]
+      : []
+  })
+}
 
 /** Сообщение одной строкой подписями чипов - напоминание, как его видели на экране. */
 export const messageLine = ({ tokens, quotes }: MessageDraft): string =>

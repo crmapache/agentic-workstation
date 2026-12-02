@@ -24,6 +24,7 @@ import { PANEL_PROVIDERS } from '../../state/layout.constants'
 import { usePanelProvider } from '../../state/panel-provider.context'
 import { QUERY_KEYS } from '../../state/query-keys'
 import { useActiveProject } from '../../state/workspace.queries'
+import { useDeletedChatsSync } from './chat-delete.hooks'
 import { effortLevels } from './models.utils'
 import { touchesFiles, finishedTurnProjects } from './panel.utils'
 import { useCallSounds } from './sounds.hooks'
@@ -181,6 +182,8 @@ export const usePanelsSync = () => {
   useCallSounds()
   // И свет позвавшей вкладки цветом повода - пока её не откроют.
   useTabCallsSync()
+  // Удалённый разговор (из окна или с телефона) забывается и в окне: черновик, закрепы, лента.
+  useDeletedChatsSync()
 
   /** Перечитать дерево проекта: файлы поменялись мимо дерева (слежения за диском нет). */
   const refreshTree = (projectPath: string) => {

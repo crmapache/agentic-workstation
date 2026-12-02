@@ -10,6 +10,7 @@ import { useDropSpareTabs } from '../spare-tabs.hooks'
 import { CliMissing } from '../CliMissing/CliMissing'
 import { ConversationPane } from '../ConversationPane/ConversationPane'
 import { ConversationTabs } from '../ConversationTabs/ConversationTabs'
+import { DeleteChatDialog } from '../DeleteChatDialog/DeleteChatDialog'
 import { LoginGate } from '../LoginGate/LoginGate'
 import { needsSignIn } from '../LoginGate/LoginGate.utils'
 import { SearchWindow } from '../SearchWindow/SearchWindow'
@@ -35,6 +36,12 @@ export const AgentPanelView = () => {
   const { t } = useTranslation()
   const { project, state, conversations, active } = useProjectConversations()
   const emptied = usePanelStore((store) => Boolean(project && store.emptied[project.rootPath]))
+  const asked = usePanelStore((store) => store.deleting)
+  // Вкладку, о которой спрашивают, закрыли в другом месте - вопроса больше нет.
+  const deleting =
+    asked?.kind === 'tab' && !conversations.some((one) => one.id === asked.conversationId)
+      ? null
+      : asked
   const closedCount = (project && state?.closedByProject[project.rootPath]?.length) ?? 0
   const keys = usePanelKeys(project, conversations, active, closedCount)
   const focus = usePanelFocus()
@@ -88,6 +95,7 @@ export const AgentPanelView = () => {
         onConfirm={keys.handleConfirm}
         onCancel={keys.handleCancel}
       />
+      <DeleteChatDialog project={project} target={deleting} />
     </div>
   )
 }

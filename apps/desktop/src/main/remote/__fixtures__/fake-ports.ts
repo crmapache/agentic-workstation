@@ -41,6 +41,8 @@ type Controls = Omit<
   | 'interrupt'
   | 'newConversation'
   | 'close'
+  | 'delete'
+  | 'deleteHistory'
   | 'setOptions'
   | 'bypassDisabled'
   | 'rename'
@@ -221,6 +223,7 @@ export const saveFileOf =
 export const accountsPortOf = (record: Record, state: AgentPanelState): AccountsPort => ({
   state: () => state.accounts,
   refreshUsage: (ids) => Promise.resolve(record('accounts.refreshUsage', ids)),
+  refreshStatus: () => Promise.resolve(record('accounts.refreshStatus')),
   use: (id) => {
     record('accounts.use', id)
     state.accounts = { ...state.accounts, current: id }

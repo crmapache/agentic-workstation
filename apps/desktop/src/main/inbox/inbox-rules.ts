@@ -7,6 +7,7 @@ import type {
   InboxActionKind,
 } from '@shared/inbox'
 import { isInboxAsking } from '@shared/inbox'
+import type { ProviderId } from '@shared/providers'
 import { isProviderId } from '@shared/providers'
 import { DAY_MS } from '@shared/time-units'
 
@@ -162,4 +163,22 @@ export const pruneItems = (items: readonly InboxItem[], now: number): InboxItem[
 
       return done <= DONE_KEPT
     })
+}
+
+/**
+ * Уведомление прислал этот разговор панели (ADR 0155): по вкладке или по сессии провайдера -
+ * вкладку могли закрыть и открыть разговор из истории заново, под новым id.
+ */
+export const isFromChat = (
+  item: InboxItem,
+  chat: { provider: ProviderId; conversationIds: readonly string[]; sessionId: string },
+): boolean => {
+  const { origin } = item
+
+  return (
+    origin.kind === 'chat' &&
+    origin.provider === chat.provider &&
+    (chat.conversationIds.includes(origin.conversationId) ||
+      (chat.sessionId !== '' && origin.sessionId === chat.sessionId))
+  )
 }

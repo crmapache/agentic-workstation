@@ -3,6 +3,7 @@ import type { DraftToken, PicturePlace } from '@shared/message-draft'
 import type { PictureSource } from '../picture.types'
 import { chipPicture } from '../picture.utils'
 import { BREAK_ATTRIBUTE, PARAGRAPH_BREAK, TOKEN_ATTRIBUTE } from './UserMessage.constants'
+import type { PickedTokens } from './UserMessage.types'
 
 const pad = (value: number): string => String(value).padStart(2, '0')
 
@@ -57,7 +58,7 @@ export const pickedTokens = (
   root: HTMLElement,
   range: Range,
   tokens: readonly DraftToken[],
-): DraftToken[] | null => {
+): PickedTokens | null => {
   const common = range.commonAncestorContainer
   const commonElement = common instanceof Element ? common : common.parentElement
 
@@ -71,14 +72,18 @@ export const pickedTokens = (
   if (commonElement?.closest(`[${TOKEN_ATTRIBUTE}]`)) return null
 
   const picked: DraftToken[] = []
+  const sources: number[] = []
 
   const pushText = (value: string) => {
     const last = picked.at(-1)
 
     if (!value) return
-    if (last?.kind === 'text')
+    if (last?.kind === 'text') {
       picked[picked.length - 1] = { kind: 'text', value: last.value + value }
-    else picked.push({ kind: 'text', value })
+    } else {
+      picked.push({ kind: 'text', value })
+      sources.push(-1)
+    }
   }
 
   const visit = (node: Node) => {
@@ -94,10 +99,16 @@ export const pickedTokens = (
     // Подсказки (popover) - не текст сообщения; у значков (svg) текста нет.
     if (!(node instanceof HTMLElement) || node.hasAttribute('popover')) return
 
-    const index = node.getAttribute(TOKEN_ATTRIBUTE)
-    const token = index === null ? undefined : tokens[Number(index)]
+    const mark = node.getAttribute(TOKEN_ATTRIBUTE)
+    const index = mark === null ? -1 : Number(mark)
+    const token = tokens[index]
 
-    if (token) return void picked.push(token)
+    if (token) {
+      picked.push(token)
+      sources.push(index)
+
+      return
+    }
     if (node.hasAttribute(BREAK_ATTRIBUTE)) return pushText(PARAGRAPH_BREAK)
 
     node.childNodes.forEach(visit)
@@ -105,5 +116,5 @@ export const pickedTokens = (
 
   root.childNodes.forEach(visit)
 
-  return picked.some((token) => token.kind === 'chip') ? picked : null
+  return picked.some((token) => token.kind === 'chip') ? { tokens: picked, sources } : null
 }

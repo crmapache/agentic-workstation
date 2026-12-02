@@ -7,6 +7,7 @@ import { buildFeedRows } from '../feed-rows.utils'
 import { PendingContext, FeedScopeContext, QuoteJumpContext } from '../feed-scope.context'
 import { useLoadEarlier } from '../feed.queries'
 import { useConversationFeed, usePanelCapabilities } from '../panel.queries'
+import { usePickedChips } from '../picked-chips.hooks'
 import { useSearchJump, useSearchPaint } from '../search-feed.hooks'
 import { useSelectedStream } from '../streams.hooks'
 import { AgentStreamView } from '../AgentStreamView/AgentStreamView'
@@ -14,6 +15,7 @@ import { CarryOnRow } from '../CarryOnRow/CarryOnRow'
 import { PinnedBar } from '../PinnedBar/PinnedBar'
 import { SearchCapsule } from '../SearchCapsule/SearchCapsule'
 import { StreamSwitcher } from '../StreamSwitcher/StreamSwitcher'
+import { TOKEN_ATTRIBUTE } from '../UserMessage/UserMessage.constants'
 import { ROW_RHYTHM, ROW_ATTRIBUTE } from './Feed.constants'
 import { useUnread, useFeedScroll } from './Feed.hooks'
 import styles from './Feed.module.scss'
@@ -69,6 +71,8 @@ export const Feed = ({ conversation, items }: FeedProps) => {
     loadEarlier,
   })
   useSearchPaint(contentRef, conversation.id, items)
+  // Чипы сообщений, задетые выделением, - кольцом, как в поле ввода.
+  usePickedChips(contentRef, `[${TOKEN_ATTRIBUTE}]`)
 
   const handleLoadEarlier = () => {
     keepPlace()

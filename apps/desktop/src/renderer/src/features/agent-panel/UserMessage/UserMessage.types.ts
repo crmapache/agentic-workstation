@@ -21,6 +21,12 @@ export type MessageBodyProps = {
   onOpenPicture: (source: PictureSource, chip: DraftChip) => void
 }
 
+/**
+ * Что из сообщения попало в выделение: куски и откуда каждый - номер куска сообщения у
+ * вложения, -1 у набранного (по номеру копия находит картинку в журнале).
+ */
+export type PickedTokens = { tokens: DraftToken[]; sources: number[] }
+
 /** Открытая крупно выбранная картинка и что на ней. */
 export type OpenedPicture = { source: PictureSource; label: string }
 

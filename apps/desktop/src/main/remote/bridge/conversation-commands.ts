@@ -77,6 +77,8 @@ export class ConversationCommands {
         return this.reads.history(command.args)
       case 'conversation.openHistory':
         return this.reads.openHistory(command.args)
+      case 'conversation.deleteHistory':
+        return this.deleteHistory(command.args)
       case 'conversation.search':
         return this.reads.search(command.args)
       case 'conversation.searchAi':
@@ -86,6 +88,25 @@ export class ConversationCommands {
       default:
         return this.inConversation(command)
     }
+  }
+
+  /**
+   * Удалить прошлый разговор из истории (ADR 0155): телефон спросил «точно?» сам. Только в
+   * открытом проекте, как и продолжить разговор; закрытый - notOpen, нет в истории - notFound.
+   */
+  private async deleteHistory(args: CommandArgs<'conversation.deleteHistory'>): Promise<Outcome> {
+    const keys = this.keys()
+    const path = keys.openPathOf(args.projectKey)
+
+    if (!path) return fail(keys.pathOf(args.projectKey) ? 'notOpen' : 'notFound')
+
+    const panel = panelOf(this.ports.panels, args.provider)
+
+    if (!panel) return fail('refused', 'providerMissing')
+
+    const complete = await panel.deleteHistory(path, args.sessionId)
+
+    return complete === null ? fail('notFound') : done({ complete })
   }
 
   /** Команды одному разговору: он есть у какой-то панели и его проект открыт - иначе отказ. */
@@ -119,6 +140,9 @@ export class ConversationCommands {
         await panel.rename(id, command.args.title)
 
         return done()
+      // Телефон спросил «точно?» сам; итог - стёрлось ли всё (ADR 0155).
+      case 'conversation.delete':
+        return done({ complete: await panel.delete(id) })
       case 'conversation.setModel':
         panel.setOptions(id, { model: command.args.model })
 

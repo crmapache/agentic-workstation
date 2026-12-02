@@ -6,6 +6,7 @@ import type {
   HistoryEntry,
   PermissionMode,
   AgentPanelState,
+  ConversationDeleted,
   ConversationOptions,
 } from '@shared/conversation'
 import type { ConversationFeed } from '@shared/conversation-feed'
@@ -18,6 +19,8 @@ import type { PanelHooks } from '../hooks/conversation-hooks'
 import { ProcessGroup } from '../../process/process-group'
 import { forgetLoginShellEnv } from '../../process/shell-env'
 import type { JsonFile } from '../../storage/json-file'
+import type { EraseHost, ConversationErased } from './conversation-erase'
+import { eraseChat, openTabOf, eraseConversation } from './conversation-erase'
 import type { HistoryName } from './new-tab'
 import { newTabConversation } from './new-tab'
 import type { ConversationOps } from './panel-actions'
@@ -65,6 +68,13 @@ export type PanelDriver = {
   feedLoaded: (runtime: ConversationRuntime) => void
   /** Поискать CLI заново: человек поставил его, пока IDE была открыта. true - нашёлся. */
   recheckCli: () => Promise<boolean>
+  /**
+   * Стереть сессию у провайдера со всем, что его программа о ней пишет (ADR 0155); процесс
+   * разговора уже погашен. true - на диске от неё ничего не осталось.
+   */
+  deleteSession: (projectPath: string, sessionId: string) => Promise<boolean>
+  /** Разговор удалён: забыть, что панель провайдера помнит о нём в памяти (вопросы сбоку). */
+  forgetConversation?: (conversationId: string) => void
 }
 
 /** Куда панель сообщает: состояние окну, зов человека. */
@@ -105,6 +115,11 @@ export abstract class AgentPanel {
   /** Хост разговоров: рассылка, зов, драйвер разговора провайдера. */
   protected abstract readonly host: AgentHost
   private readonly hooks: PanelHooks | undefined
+  /**
+   * Разговор удалён насовсем (ADR 0155): окну - забыть его черновик и закреплённое, IDE -
+   * вычистить его следы у себя (поиск, статистика, уведомления). Ставит связка панелей.
+   */
+  onErased: ((erased: ConversationErased) => void) | null = null
   protected abstract readonly driver: PanelDriver
   /** Своё провайдера у действий над разговором: откат, картинки, задачи, поправка выбора. */
   protected abstract readonly ops: ConversationOps
@@ -322,6 +337,69 @@ export abstract class AgentPanel {
     await this.addRuntime(source.projectPath, sessionId, null, source, origin)
 
     return this.getState()
+  }
+
+  /**
+   * Удалить разговор насовсем (ADR 0155, conversation-erase.ts): вкладка и сессия у провайдера, с
+   * ними - закрытые копии и нерождённые форки. Файл вкладок пишется сразу, а не по таймеру.
+   */
+  deleteConversation(conversationId: string): Promise<ConversationDeleted> {
+    return this.erase(eraseConversation(this.eraseHost(), conversationId))
+  }
+
+  /**
+   * Удалить прошлый разговор из истории проекта. Открыт вкладкой - как удаление вкладки. Только
+   * то, что история и показывает: сессию прогона сценария или чужого проекта по id не стереть.
+   */
+  async deleteHistory(projectPath: string, sessionId: string): Promise<ConversationDeleted> {
+    const open = openTabOf(this.runtimes, projectPath, sessionId)
+
+    if (open) return this.deleteConversation(open)
+    if (!(await this.listHistory(projectPath)).some((entry) => entry.sessionId === sessionId)) {
+      throw new Error(`Разговора ${sessionId} в истории нет`)
+    }
+
+    return this.erase(eraseChat(this.eraseHost(), { projectPath, sessionId, conversationId: null }))
+  }
+
+  /**
+   * Удалить закрытую вкладку из «Recently closed» вместе с её разговором. Разговор этой сессии
+   * снова открыт вкладкой - удаляется он, закрытая копия уходит с ним.
+   */
+  async deleteClosed(projectPath: string, closedId: string): Promise<ConversationDeleted> {
+    const tab = this.tabs.stored().find(({ stored }) => stored.id === closedId)
+
+    if (tab?.stored.projectPath !== projectPath) throw new Error(`Закрытой вкладки ${closedId} нет`)
+
+    const { sessionId } = tab.stored
+    const open = openTabOf(this.runtimes, projectPath, sessionId)
+
+    if (open) return this.deleteConversation(open)
+
+    return this.erase(
+      eraseChat(this.eraseHost(), { projectPath, sessionId, conversationId: null, closedId }),
+    )
+  }
+
+  /** Удаление кончилось: файл вкладок - сразу, окну и IDE - что ушло. */
+  private async erase(
+    work: Promise<{ erased: ConversationErased; complete: boolean }>,
+  ): Promise<ConversationDeleted> {
+    const { erased, complete } = await work
+
+    await this.persist.save()
+    this.onErased?.(erased)
+
+    return { state: this.getState(), complete }
+  }
+
+  private eraseHost(): EraseHost {
+    return {
+      runtimes: this.runtimes,
+      tabs: this.tabs,
+      driver: this.driver,
+      forget: (id) => this.unasked.delete(id),
+    }
   }
 
   /**
