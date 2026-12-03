@@ -28,6 +28,8 @@ export const capsuleOf = (
   return {
     state: isPaused ? 'paused' : (desk.view?.state ?? 'ready'),
     activity: isPaused ? null : (desk.view?.activity ?? null),
+    // Вопрос к человеку виден и на паузе звонка: ответить можно, не продолжая звонок (ADR 0159).
+    ask: desk.view?.ask ?? null,
     call: { state: call.state, muted: call.muted },
   }
 }

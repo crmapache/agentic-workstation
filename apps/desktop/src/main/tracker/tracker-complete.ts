@@ -87,9 +87,11 @@ export const completeCard = (
 ): TrackerRepeated | null => {
   const repeat = repeatValue(card)
   const due = dueValue(card)
+  // Сделанная - уже не в работе (ADR 0158); у повторяющейся круг закрыт, следующий ещё не начат.
+  const wasDoing = flagOf(card, 'doing')
 
   if (!repeat || !due) {
-    book.write(card.id, { done: true, doneAt: now, doneByRun: sentAt !== null }, true)
+    book.write(card.id, { done: true, doneAt: now, doneByRun: sentAt !== null, doing: false }, true)
 
     return null
   }
@@ -101,12 +103,16 @@ export const completeCard = (
     .map((one) => one.id)
 
   // Карточка, сделанная до того, как у неё появился повтор, снова открыта: дальше её круг.
-  book.write(card.id, { due: next, done: false, doneAt: null, doneByRun: false }, true)
+  book.write(
+    card.id,
+    { due: next, done: false, doneAt: null, doneByRun: false, doing: false },
+    true,
+  )
 
   for (const id of reopened) book.write(id, { done: false, doneAt: null, doneByRun: false }, true)
 
   const undo: TrackerOp[] = [
-    { kind: 'card.update', id: card.id, fields: { due } },
+    { kind: 'card.update', id: card.id, fields: { due, ...(wasDoing && { doing: true }) } },
     ...reopened.map((id): TrackerOp => ({ kind: 'card.update', id, fields: { done: true } })),
   ]
 

@@ -182,6 +182,7 @@ export const cardFieldsOf = (
 
     out.priority = fields.priority as TrackerCardFields['priority']
   }
+  if (fields.doing !== undefined) out.doing = fields.doing === true
   if (fields.done !== undefined) out.done = fields.done === true
   if (fields.scenario !== undefined) out.scenario = scenarioOf(fields.scenario)
   if (fields.autoRun !== undefined) out.autoRun = fields.autoRun === true

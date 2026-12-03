@@ -19,13 +19,19 @@ export type CardForm = {
   due: TrackerDue | null
   repeat: TrackerRepeat | null
   priority: TrackerPriority
+  doing: boolean
   done: boolean
   scenario: TrackerScenario | null
   autoRun: boolean
 }
 
+/** Статус карточки в форме (ADR 0158): отметки «в работе» и «сделано» одним выбором. */
+export type CardStatus = 'todo' | 'doing' | 'done'
+
 export type CardFormApi = CardForm & {
   set: <K extends keyof CardForm>(key: K, value: CardForm[K]) => void
+  /** Начать правку с этих полей: они же - снимок, с которым сравнивает changed. */
+  begin: (fields: CardForm) => void
   /** Поля, которые человек поменял с открытия окна. */
   changed: () => Partial<CardForm>
   /** Все поля - для новой карточки. */
@@ -35,6 +41,8 @@ export type CardFormApi = CardForm & {
 export type DueFieldsProps = { form: CardFormApi; today: number }
 
 export type PriorityFieldProps = { form: CardFormApi }
+
+export type StatusFieldProps = { form: CardFormApi }
 
 export type ScenarioFieldsProps = { form: CardFormApi; scenarios: readonly Scenario[] }
 
@@ -47,3 +55,48 @@ export type RepeatCustomProps = { form: CardFormApi; repeat: TrackerRepeat; toda
 
 /** card - открытая карточка (null - новая): прошлый отказ и «на этот срок уже уходила». */
 export type AutoRunFieldProps = { form: CardFormApi; card: TrackerCard | null; now: number }
+
+/** Тело окна в правке: поля карточки; card - открытая (null - новая). */
+export type CardFieldsProps = {
+  form: CardFormApi
+  scenarios: readonly Scenario[]
+  card: TrackerCard | null
+  today: number
+  now: number
+  isLocked: boolean
+}
+
+/** Тело окна на чтение; onToggleDone - галочка «сделано», как на плитке. */
+export type CardViewProps = { card: TrackerCard; today: number; onToggleDone: () => void }
+
+/** Свойства карточки строками на чтение. */
+export type CardFactsProps = { card: TrackerCard; today: number }
+
+export type CardDescriptionProps = { text: string }
+
+export type DescriptionLineProps = { text: string }
+
+/**
+ * Низ окна: в правке - Cancel и Save (Add у новой), на чтение - Edit. send - кнопка отправки в
+ * очередь у карточки со сценарием (null - нет сценария).
+ */
+export type CardFooterProps = {
+  editing: boolean
+  isNew: boolean
+  canSave: boolean
+  send: { disabled: boolean } | null
+  onDelete: () => void
+  onSend: () => void
+  onEdit: () => void
+  onCancel: () => void
+  onSave: () => void
+}
+
+/** Блок описания на чтение: абзац (строки с переносами), заголовок или список. */
+export type DescriptionBlock =
+  | { kind: 'paragraph'; text: string }
+  | { kind: 'heading'; text: string }
+  | { kind: 'list'; ordered: boolean; start: number; items: string[] }
+
+/** Кусок строки описания на чтение: текст, адрес сайта, код в обратных кавычках или жирное. */
+export type DescriptionPiece = { kind: 'text' | 'link' | 'code' | 'strong'; text: string }

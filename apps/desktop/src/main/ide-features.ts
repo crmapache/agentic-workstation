@@ -323,6 +323,7 @@ export const startIdeFeatures = async (setup: {
     calendar,
     observeState: (provider, state) => {
       voice.service.state(provider, state)
+      computer.conversationsChanged(state.conversations)
       providers.changed(provider, state)
       statistics.observe(provider, state)
       remote.panelChanged()

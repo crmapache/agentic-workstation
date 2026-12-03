@@ -7,6 +7,13 @@ import { capsuleOf, endsScreenWork } from './computer-call'
 const WORKING = {
   state: 'working',
   activity: { kind: 'intent', text: 'Opening Settings' },
+  ask: null,
+} as const
+
+const ASKING = {
+  state: 'ready',
+  activity: null,
+  ask: { kind: 'question', text: 'VPN', at: 1 },
 } as const
 
 const call = (patch: Partial<VoiceCallView> = {}) =>
@@ -39,6 +46,7 @@ describe('capsuleOf (ADR 0150)', () => {
     expect(capsuleOf({ view: null, holding: null }, call({ state: 'speaking' }), true)).toEqual({
       state: 'ready',
       activity: null,
+      ask: null,
       call: { state: 'speaking', muted: false },
     })
     expect(capsuleOf({ view: null, holding: null }, call(), false)).toBeNull()
@@ -48,6 +56,16 @@ describe('capsuleOf (ADR 0150)', () => {
     expect(capsuleOf({ view: WORKING, holding: 'c1' }, call({ state: 'paused' }), true)).toEqual({
       state: 'paused',
       activity: null,
+      ask: null,
+      call: { state: 'paused', muted: false },
+    })
+  })
+
+  it('keeps the question to the person in the capsule of a call, paused too (ADR 0159)', () => {
+    expect(capsuleOf({ view: ASKING, holding: 'c1' }, call({ state: 'paused' }), true)).toEqual({
+      state: 'paused',
+      activity: null,
+      ask: ASKING.ask,
       call: { state: 'paused', muted: false },
     })
   })

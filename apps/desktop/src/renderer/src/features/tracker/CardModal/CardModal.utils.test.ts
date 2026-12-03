@@ -8,6 +8,9 @@ import {
   autoRunHint,
   presetRepeat,
   startWeekdays,
+  cardModalTitleKey,
+  descriptionBlocks,
+  descriptionPieces,
 } from './CardModal.utils'
 
 describe('пресеты повтора', () => {
@@ -70,5 +73,91 @@ describe('пресеты повтора', () => {
     expect(autoRunHint({ ...base, sent: true, passed: true })).toBe('sent')
     expect(autoRunHint({ ...base, passed: true })).toBe('passed')
     expect(autoRunHint(base)).toBe('hint')
+  })
+})
+
+describe('описание на чтение - блоками', () => {
+  it('абзацы через пустую строку, переносы внутри абзаца остаются', () => {
+    expect(descriptionBlocks('Первая строка\nвторая\n\nНовый абзац')).toEqual([
+      { kind: 'paragraph', text: 'Первая строка\nвторая' },
+      { kind: 'paragraph', text: 'Новый абзац' },
+    ])
+  })
+
+  it('пункты «- » и «1. » - списками, абзац между ними делит списки', () => {
+    expect(
+      descriptionBlocks('Осталось:\n- логи;\n- платежи;\n\nПотом:\n1. отчёт\n2. встреча'),
+    ).toEqual([
+      { kind: 'paragraph', text: 'Осталось:' },
+      { kind: 'list', ordered: false, start: 1, items: ['логи;', 'платежи;'] },
+      { kind: 'paragraph', text: 'Потом:' },
+      { kind: 'list', ordered: true, start: 1, items: ['отчёт', 'встреча'] },
+    ])
+  })
+
+  it('строка с отступом под пунктом - его продолжение; нумерация со своего числа', () => {
+    expect(descriptionBlocks('3. первый\n   ещё строка\n4. второй')).toEqual([
+      { kind: 'list', ordered: true, start: 3, items: ['первый\nещё строка', 'второй'] },
+    ])
+  })
+
+  it('«# » - заголовок; пустое описание - ни одного блока', () => {
+    expect(descriptionBlocks('## Итоги\nвсё хорошо')).toEqual([
+      { kind: 'heading', text: 'Итоги' },
+      { kind: 'paragraph', text: 'всё хорошо' },
+    ])
+    expect(descriptionBlocks('  \n\n')).toEqual([])
+  })
+})
+
+describe('строка описания - кусками', () => {
+  it('адрес сайта - ссылкой, знаки фразы и непарная скобка после него - текстом', () => {
+    expect(
+      descriptionPieces('Задача: https://jira.cma.se/browse/BANRESERV-242 (завёл Дима).'),
+    ).toEqual([
+      { kind: 'text', text: 'Задача: ' },
+      { kind: 'link', text: 'https://jira.cma.se/browse/BANRESERV-242' },
+      { kind: 'text', text: ' (завёл Дима).' },
+    ])
+    expect(descriptionPieces('(см. https://wiki.cma.se/display/PG/Banreservas).')).toEqual([
+      { kind: 'text', text: '(см. ' },
+      { kind: 'link', text: 'https://wiki.cma.se/display/PG/Banreservas' },
+      { kind: 'text', text: ').' },
+    ])
+  })
+
+  it('парная скобка внутри адреса остаётся в нём', () => {
+    expect(descriptionPieces('https://en.wikipedia.org/wiki/Bar_(law), дальше')).toEqual([
+      { kind: 'link', text: 'https://en.wikipedia.org/wiki/Bar_(law)' },
+      { kind: 'text', text: ', дальше' },
+    ])
+  })
+
+  it('`код` и **жирное**; без разметки - один кусок текста', () => {
+    expect(descriptionPieces('Смотри `oc adm top nodes` и **сразу** пиши')).toEqual([
+      { kind: 'text', text: 'Смотри ' },
+      { kind: 'code', text: 'oc adm top nodes' },
+      { kind: 'text', text: ' и ' },
+      { kind: 'strong', text: 'сразу' },
+      { kind: 'text', text: ' пиши' },
+    ])
+    expect(descriptionPieces('просто текст')).toEqual([{ kind: 'text', text: 'просто текст' }])
+  })
+})
+
+describe('заголовок окна карточки', () => {
+  it('новая - задача или продолжение; открытая - чтение или правка', () => {
+    expect(cardModalTitleKey({ isNew: true, followUp: false, editing: true })).toBe(
+      'tracker.cardModal.newTask',
+    )
+    expect(cardModalTitleKey({ isNew: true, followUp: true, editing: true })).toBe(
+      'tracker.cardModal.newFollowUp',
+    )
+    expect(cardModalTitleKey({ isNew: false, followUp: false, editing: false })).toBe(
+      'tracker.cardModal.edit',
+    )
+    expect(cardModalTitleKey({ isNew: false, followUp: false, editing: true })).toBe(
+      'tracker.cardModal.editing',
+    )
   })
 })

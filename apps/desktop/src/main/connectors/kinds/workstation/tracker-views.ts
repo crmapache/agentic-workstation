@@ -38,6 +38,7 @@ export const cardView = (card: TrackerCard) => ({
   ...(card.due && { due: dueText(card.due) }),
   ...(card.repeat && { repeat: repeatView(card.repeat) }),
   priority: card.priority,
+  ...(card.doing && { in_progress: true }),
   ...(card.done && { done: true }),
   ...(card.scenario && { scenario: scenarioView(card.scenario) }),
   ...autoRunView(card),

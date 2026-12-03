@@ -1,14 +1,11 @@
-import { Lock, Send, Trash2, SquareKanban } from 'lucide-react'
+import { useState } from 'react'
+import { Lock, SquareKanban } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
 import { isInQueue, isLockedWith } from '@shared/tracker'
 
-import { Button } from '@agentic-workstation/ui/Button'
 import { HelpButton } from '@agentic-workstation/ui/HelpButton'
 import { Modal } from '@agentic-workstation/ui/Modal'
-import { Switch } from '@agentic-workstation/ui/Switch'
-import { TextArea } from '@agentic-workstation/ui/TextArea'
-import { TextField } from '@agentic-workstation/ui/TextField'
 
 import { useTrackerActions } from '../tracker.actions'
 import { useShelfScenarios } from '../tracker.hooks'
@@ -18,33 +15,36 @@ import { PLACEHOLDER_WORDS } from './CardModal.constants'
 import { useCardForm } from './CardModal.hooks'
 import styles from './CardModal.module.scss'
 import type { CardModalProps } from './CardModal.types'
-import { AutoRunField } from './parts/AutoRunField'
-import { DueFields } from './parts/DueFields'
-import { PriorityField } from './parts/PriorityField'
-import { RepeatField } from './parts/RepeatField'
-import { ScenarioFields } from './parts/ScenarioFields'
+import { fieldsOf, cardModalTitleKey } from './CardModal.utils'
+import { CardFields } from './parts/CardFields'
+import { CardFooter } from './parts/CardFooter'
+import { CardView } from './parts/CardView'
 
 /**
- * Карточка целиком: заголовок, подзаголовок, описание, срок с повтором, приоритет, отметка
- * «сделано», сценарий с его полями и запуск в срок. Новая карточка создаётся этим же окном -
- * задачей группы или продолжением. Карточка со сценарием в работе правит только описание и
- * «сделано» (ADR 0110): остальные поля выключены группами.
+ * Окно карточки. Открытая карточка сначала читается (CardView): заголовок, свойства и описание
+ * ровным текстом, а не формой. Edit переводит в правку (CardFields): заголовок, подзаголовок,
+ * описание, срок с повтором, приоритет, статус (ADR 0158), сценарий и запуск в срок; Save и
+ * Cancel возвращают к чтению. Новая карточка - задача группы или продолжение - сразу в правке.
+ * Карточка со сценарием в работе правит только описание и статус (ADR 0110).
  */
 export const CardModal = (props: CardModalProps) => {
   const { t } = useTranslation()
+  const isNew = props.mode === 'new'
+  const card = props.mode === 'edit' ? props.card : null
   const form = useCardForm(props)
+  const [editing, setEditing] = useState(isNew)
   const scenarios = useShelfScenarios()
   const { apply } = useTrackerActions()
   const edit = useTrackerStore((state) => state.edit)
   const openSend = useTrackerStore((state) => state.openSend)
   const now = useNow(false, 0)
   const today = new Date(now).setHours(0, 0, 0, 0)
-  const isNew = props.mode === 'new'
   // Карточка уже в очереди: второй раз её не шлют, главный процесс отказал бы.
-  const isQueued = props.mode === 'edit' && isInQueue(props.card.run)
-  const lock = props.mode === 'edit' ? props.card.lock : null
+  const isQueued = card !== null && isInQueue(card.run)
+  const lock = card?.lock ?? null
   // Выполненную сценарием открывает снятая «сделано» - сразу, тем же Save, как у главного процесса.
-  const isLocked = isLockedWith(lock, form.done)
+  const isLocked = isLockedWith(lock, editing ? form.done : (card?.done ?? false))
+  const scenario = editing ? form.scenario : (card?.scenario ?? null)
   const handleClose = () => edit(null)
   const save = async (): Promise<string | null> => {
     if (props.mode === 'edit') {
@@ -67,16 +67,30 @@ export const CardModal = (props: CardModalProps) => {
     return created
   }
   const handleSave = async () => {
-    if (await save()) handleClose()
+    if (!(await save())) return
+
+    if (isNew) handleClose()
+    else setEditing(false)
   }
   const handleSend = async () => {
-    const cardId = await save()
+    const cardId = editing ? await save() : (card?.id ?? null)
 
     if (cardId) openSend({ kind: 'card', cardId })
   }
   const handleDelete = async () => {
-    if (props.mode === 'edit' && (await apply({ kind: 'card.delete', id: props.card.id })).ok)
-      handleClose()
+    if (card && (await apply({ kind: 'card.delete', id: card.id })).ok) handleClose()
+  }
+  const handleEdit = () => {
+    if (card) form.begin(fieldsOf(card))
+
+    setEditing(true)
+  }
+  const handleCancel = () => {
+    if (isNew) handleClose()
+    else setEditing(false)
+  }
+  const handleToggleDone = () => {
+    if (card) void apply({ kind: 'card.update', id: card.id, fields: { done: !card.done } })
   }
 
   return (
@@ -84,13 +98,13 @@ export const CardModal = (props: CardModalProps) => {
       open
       size="lg"
       icon={SquareKanban}
-      title={
-        isNew
-          ? props.followUpOf
-            ? t('tracker.cardModal.newFollowUp')
-            : t('tracker.cardModal.newTask')
-          : t('tracker.cardModal.edit')
-      }
+      title={t(
+        cardModalTitleKey({
+          isNew,
+          followUp: props.mode === 'new' && props.followUpOf !== null,
+          editing,
+        }),
+      )}
       closeLabel={t('common.close')}
       onClose={handleClose}
       headerActions={
@@ -102,29 +116,19 @@ export const CardModal = (props: CardModalProps) => {
         />
       }
       footer={
-        <div className={styles.footer}>
-          {!isNew && (
-            <Button variant="danger" icon={Trash2} onClick={() => void handleDelete()}>
-              {t('tracker.cardModal.delete')}
-            </Button>
-          )}
-          <span className={styles.spacer} />
-          {form.scenario && (
-            <Button
-              variant="secondary"
-              icon={Send}
-              disabled={!form.title.trim() || isQueued || isLocked}
-              onClick={() => void handleSend()}>
-              {t('tracker.cardModal.send')}
-            </Button>
-          )}
-          <Button variant="ghost" onClick={handleClose}>
-            {t('tracker.cardModal.cancel')}
-          </Button>
-          <Button variant="primary" disabled={!form.title.trim()} onClick={() => void handleSave()}>
-            {isNew ? t('tracker.cardModal.create') : t('tracker.cardModal.save')}
-          </Button>
-        </div>
+        <CardFooter
+          editing={editing}
+          isNew={isNew}
+          canSave={form.title.trim() !== ''}
+          send={
+            scenario ? { disabled: (editing && !form.title.trim()) || isQueued || isLocked } : null
+          }
+          onDelete={() => void handleDelete()}
+          onSend={() => void handleSend()}
+          onEdit={handleEdit}
+          onCancel={handleCancel}
+          onSave={() => void handleSave()}
+        />
       }>
       <div className={styles.body}>
         {isLocked && lock && (
@@ -133,45 +137,18 @@ export const CardModal = (props: CardModalProps) => {
             {t(`tracker.cardModal.locked.${lock}`)}
           </p>
         )}
-        <fieldset disabled={isLocked} className={styles.group}>
-          <TextField
-            data-autofocus={!isLocked || undefined}
-            label={t('tracker.cardModal.title')}
-            value={form.title}
-            onChange={(value) => form.set('title', value)}
+        {editing || !card ? (
+          <CardFields
+            form={form}
+            scenarios={scenarios}
+            card={card}
+            today={today}
+            now={now}
+            isLocked={isLocked}
           />
-          <TextField
-            label={t('tracker.cardModal.subtitle')}
-            value={form.subtitle}
-            onChange={(value) => form.set('subtitle', value)}
-          />
-        </fieldset>
-        <TextArea
-          resizable
-          label={t('tracker.cardModal.description')}
-          value={form.description}
-          onChange={(value) => form.set('description', value)}
-        />
-        <fieldset disabled={isLocked} className={styles.group}>
-          <DueFields form={form} today={today} />
-          <RepeatField form={form} today={today} now={now} />
-        </fieldset>
-        <div className={styles.row}>
-          <fieldset disabled={isLocked} className={styles.group}>
-            <PriorityField form={form} />
-          </fieldset>
-          <Switch
-            label={form.repeat ? t('tracker.cardModal.doneRepeat') : t('tracker.cardModal.done')}
-            checked={form.done}
-            onChange={(done) => form.set('done', done)}
-          />
-        </div>
-        <fieldset disabled={isLocked} className={styles.group}>
-          <ScenarioFields form={form} scenarios={scenarios} />
-          {form.scenario && (
-            <AutoRunField form={form} card={props.mode === 'edit' ? props.card : null} now={now} />
-          )}
-        </fieldset>
+        ) : (
+          <CardView card={card} today={today} onToggleDone={handleToggleDone} />
+        )}
       </div>
     </Modal>
   )

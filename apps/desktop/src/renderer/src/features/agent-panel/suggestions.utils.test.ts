@@ -51,6 +51,18 @@ describe('подсказка над полем', () => {
     ).toBe('[low|high]')
   })
 
+  it('ссылка или файл после команды - уже аргумент: ни серого синтаксиса, ни значений', () => {
+    const withReference = (value: string): DraftToken[] => [
+      { kind: 'chip', chip: { kind: 'cmd', value } },
+      { kind: 'text', value: ' ' },
+      { kind: 'chip', chip: { kind: 'file', value: 'docs/plan.md' } },
+    ]
+
+    expect(state(null, withReference('code-review')).ghost).toBeNull()
+    expect(state(null, withReference('model')).rows).toEqual([])
+    expect(state(null, withReference('model')).argument).toBeNull()
+  })
+
   it('файлы и папки по «@» нечётко; пустой запрос - ничего', () => {
     const targets = prepareMentionTargets(['src/file-tree/FileTreeView.tsx', 'README.md'])
 

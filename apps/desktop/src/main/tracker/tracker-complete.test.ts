@@ -216,3 +216,71 @@ describe('сделано у повторяющейся', () => {
     expect((await kit.cards())[1]?.done).toBe(false)
   })
 })
+
+describe('в работе (ADR 0158)', () => {
+  it('ставится и снимается; «сделано» её снимает, у сделанной она открывает карточку', async () => {
+    const kit = await boardKit()
+    const id = await kit.make({ kind: 'card.create', groupId: kit.groupId, fields: { title: 'A' } })
+    const update = async (fields: { doing?: boolean; done?: boolean }) =>
+      firstTask((await kit.apply({ kind: 'card.update', id, fields })).board)
+
+    expect(await update({ doing: true })).toMatchObject({ doing: true, done: false })
+    expect(await update({ doing: false })).toMatchObject({ doing: false, done: false })
+
+    await update({ doing: true })
+    expect(await update({ done: true })).toMatchObject({ doing: false, done: true })
+    expect(await update({ doing: true })).toMatchObject({ doing: true, done: false, doneAt: null })
+    // Прислали обе отметки - решает «сделано»: это конец работы.
+    expect(await update({ doing: true, done: true })).toMatchObject({ doing: false, done: true })
+    expect(await update({ done: false })).toMatchObject({ doing: false, done: false })
+  })
+
+  it('сделанная не рождается в работе', async () => {
+    const kit = await boardKit()
+
+    await kit.make({
+      kind: 'card.create',
+      groupId: kit.groupId,
+      fields: { title: 'A', doing: true, done: true },
+    })
+    await kit.make({
+      kind: 'card.create',
+      groupId: kit.groupId,
+      fields: { title: 'B', doing: true },
+    })
+
+    expect((await kit.cards()).map((card) => [card.doing, card.done])).toEqual([
+      [false, true],
+      [true, false],
+    ])
+  })
+
+  it('у повторяющейся «сделано» закрывает круг и снимает «в работе»; Undo возвращает её', async () => {
+    const kit = await boardKit()
+    const id = await kit.make({
+      kind: 'card.create',
+      groupId: kit.groupId,
+      fields: {
+        title: 'Отчёт',
+        doing: true,
+        due: { date: '2026-11-16', time: null },
+        repeat: weekly([1]),
+      },
+    })
+    const done = await kit.apply({ kind: 'card.update', id, fields: { done: true } })
+
+    expect(firstTask(done.board)).toMatchObject({ doing: false, done: false })
+    expect(done.repeated?.undo[0]).toEqual({
+      kind: 'card.update',
+      id,
+      fields: { due: { date: '2026-11-16', time: null }, doing: true },
+    })
+
+    for (const op of done.repeated?.undo ?? []) await kit.apply(op)
+
+    expect(firstTask(await kit.service.board(PLACE))).toMatchObject({
+      doing: true,
+      due: { date: '2026-11-16', time: null },
+    })
+  })
+})

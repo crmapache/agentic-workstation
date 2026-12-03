@@ -1,5 +1,6 @@
-import type { CapsuleView, CapsuleActivity } from '@shared/computer'
+import type { CapsuleAsk, CapsuleView, CapsuleActivity } from '@shared/computer'
 
+import { isSameAsk } from './computer-ask'
 import { abortReason, ComputerError, asComputerError } from './computer-error'
 import { HOLD_IDLE_MS, PAUSE_WAIT_MAX_MS } from './computer.constants'
 
@@ -59,7 +60,8 @@ const LIVE_CLOCK: DeskClock = {
 
 /**
  * Компьютер один, мышь одна (ADR 0057): его держит один разговор за раз, вызовы идут по
- * одному. Держит, пока работает: минуту без вызовов - отпускает, и капсула гаснет. Человек в
+ * одному. Держит, пока работает: минуту без вызовов - отпускает, и капсула гаснет; пока разговор
+ * ждёт ответа человека (ADR 0159), - держит, и капсула говорит, что его ждут. Человек в
  * капсуле ставит паузу (идущее действие обрывается, следующий вызов ждёт продолжения) и
  * останавливает (разговор узнаёт об этом и больше компьютер не берёт, пока его не попросят).
  * Пауза звонка (ADR 0150) держит вызовы своего разговора так же, но живёт со звонком: конец хода и
@@ -79,6 +81,8 @@ export class ComputerDesk {
   private step: DeskStep | null = null
   /** Последняя законченная фраза модели после шага - строка капсулы, пока она думает. */
   private said: string | null = null
+  /** Чего разговор, держащий компьютер, ждёт от человека (ADR 0159); null - ничего. */
+  private asking: CapsuleAsk | null = null
   /** Сколько раз ставили паузу: снимок, сделанный до паузы, - уже не правда об экране. */
   private pauseCount = 0
   /**
@@ -106,11 +110,29 @@ export class ComputerDesk {
   view(): DeskView | null {
     if (!this.holder) return null
 
-    if (this.isPausedFor(this.holder.key)) return { state: 'paused', activity: null }
+    const ask = this.asking
 
-    if (this.isWorking) return { state: 'working', activity: this.step }
+    if (this.isPausedFor(this.holder.key)) return { state: 'paused', activity: null, ask }
 
-    return { state: 'ready', activity: this.said ? { kind: 'said', text: this.said } : null }
+    if (this.isWorking) return { state: 'working', activity: this.step, ask }
+
+    return { state: 'ready', activity: this.said ? { kind: 'said', text: this.said } : null, ask }
+  }
+
+  /**
+   * Разговор, держащий компьютер, встал на вопросе к человеку или получил ответ (null), ADR 0159.
+   * Пока ждёт, простой компьютер не отпускает: капсула погасла бы через минуту, и человек так и не
+   * узнал бы, что его ждут. Чужой разговор или тот же вопрос - ничего не меняется.
+   */
+  asked(key: string, ask: CapsuleAsk | null): void {
+    if (this.holder?.key !== key || isSameAsk(this.asking, ask)) return
+
+    this.asking = ask
+
+    if (ask) this.clock.clearTimeout(this.idleTimer)
+    else if (!this.isWorking) this.armIdle()
+
+    this.changed()
   }
 
   /**
@@ -362,6 +384,7 @@ export class ComputerDesk {
     this.isPaused = false
     this.step = null
     this.said = null
+    this.asking = null
     this.clock.clearTimeout(this.idleTimer)
     this.wake()
     this.changed()
@@ -370,7 +393,7 @@ export class ComputerDesk {
   private armIdle(): void {
     this.clock.clearTimeout(this.idleTimer)
 
-    if (this.isPaused) return
+    if (this.isPaused || this.asking) return
 
     this.idleTimer = this.clock.setTimeout(() => {
       if (!this.isWorking && !this.isPaused) this.free()

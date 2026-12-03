@@ -60,6 +60,9 @@ describe('карточка со сценарием в работе', () => {
     expect(await kit.update({ scenario: null })).toBe('locked')
     expect(await kit.update({ autoRun: true })).toBe('locked')
     expect(await kit.update({ description: 'заметка' })).toBe('ok')
+    // «В работе» поля сценария не трогает (ADR 0158).
+    expect(await kit.update({ doing: true })).toBe('ok')
+    expect((await kit.cardNow())?.doing).toBe(true)
     // Поле с прежним значением - не правка: модель может прислать его вместе с описанием.
     expect(await kit.update({ title: 'A', description: 'ещё заметка' })).toBe('ok')
 
@@ -109,6 +112,15 @@ describe('карточка со сценарием в работе', () => {
     // Отмеченная снова руками - сделана человеком, а не сценарием: открыта.
     expect(await kit.update({ done: true })).toBe('ok')
     expect((await kit.cardNow())?.lock).toBeNull()
+  })
+
+  it('выполненную сценарием «в работе» открывает так же, как снятая «сделано»', async () => {
+    const kit = await sentCard()
+
+    kit.item.state = 'done'
+    kit.runs.queuesChanged()
+    expect(await kit.update({ doing: true, title: 'B' })).toBe('ok')
+    expect(await kit.cardNow()).toMatchObject({ doing: true, done: false, title: 'B', lock: null })
   })
 
   it('отмеченная руками карточка со сценарием и карточка-пометка не закрыты', async () => {

@@ -19,22 +19,27 @@ class ManualObserver {
   disconnect() {}
 }
 
+/** Колонки ряда: шаг 300, ширина 260, ряд начинается с 100 по экрану. */
+const COLUMNS = ['g1', 'g2', 'g3', 'g4']
+const STEP = 300
+const COLUMN_WIDTH = 260
+const ROW_LEFT = 100
+
 const Row = ({ start }: { start: RowStart }) => {
-  const { row, track } = useRowScroll(start)
+  const { row, track, handleRowScroll } = useRowScroll(start)
 
   return createElement(
     'div',
-    { ref: row, 'data-testid': 'row' },
+    { ref: row, 'data-testid': 'row', onScroll: handleRowScroll },
     createElement(
       'div',
       { ref: track },
-      createElement('section', { 'data-group-column': 'g1' }),
-      createElement('section', { 'data-group-column': 'g2' }),
+      ...COLUMNS.map((id) => createElement('section', { key: id, 'data-group-column': id })),
     ),
   )
 }
 
-const box = (left: number) => ({ left }) as DOMRect
+const box = (left: number, width = 0) => ({ left, right: left + width }) as DOMRect
 
 let host: HTMLDivElement
 let width = 0
@@ -51,26 +56,33 @@ afterEach(() => host.remove())
 
 const mount = (start: RowStart) => {
   const root = createRoot(host)
+  const render = (next: RowStart) => act(() => root.render(createElement(Row, { start: next })))
 
-  act(() => root.render(createElement(Row, { start })))
+  render(start)
 
   const row = host.querySelector<HTMLElement>('[data-testid="row"]')
 
   if (!row) throw new Error('нет ряда')
 
   Object.defineProperty(row, 'clientWidth', { get: () => width })
-  Object.defineProperty(row, 'scrollWidth', { get: () => 2000 })
-  row.getBoundingClientRect = () => box(100)
-  const column = host.querySelector<HTMLElement>('[data-group-column="g2"]')
+  Object.defineProperty(row, 'scrollWidth', { get: () => COLUMNS.length * STEP })
+  row.getBoundingClientRect = () => box(ROW_LEFT)
+  host.querySelectorAll<HTMLElement>('[data-group-column]').forEach((column, index) => {
+    column.getBoundingClientRect = () => box(ROW_LEFT + index * STEP - row.scrollLeft, COLUMN_WIDTH)
+  })
 
-  if (column) column.getBoundingClientRect = () => box(100 + 300 - row.scrollLeft)
+  /** Человек листает ряд сам: прокрутка и её событие. */
+  const scrollBy = (left: number) => {
+    row.scrollLeft = left
+    act(() => row.dispatchEvent(new Event('scroll')))
+  }
 
-  return { row, root }
+  return { row, root, render, scrollBy }
 }
 
 describe('ряд встаёт к работе, когда появляется на экране', () => {
   it('спрятанный не двигается; появился - к колонке; на экране его двигает только человек', () => {
-    const { row, root } = mount({ kind: 'group', id: 'g2' })
+    const { row, root, scrollBy } = mount({ kind: 'group', id: 'g2' })
 
     act(() => notify())
     expect(row.scrollLeft).toBe(0)
@@ -79,7 +91,7 @@ describe('ряд встаёт к работе, когда появляется �
     act(() => notify())
     expect(row.scrollLeft).toBe(300)
 
-    row.scrollLeft = 50
+    scrollBy(50)
     act(() => notify())
     expect(row.scrollLeft).toBe(50)
 
@@ -89,6 +101,55 @@ describe('ряд встаёт к работе, когда появляется �
     width = 400
     act(() => notify())
     expect(row.scrollLeft).toBe(300)
+
+    act(() => root.unmount())
+  })
+
+  it('конец ряда - начало последней колонки, что влезает целиком, а не обрезанная', () => {
+    const { row, root } = mount({ kind: 'end' })
+
+    width = 500
+    act(() => notify())
+    // Конец прокрутки - 700: колонка с 600 видна целиком, обрезанной с 300 слева не стоит.
+    expect(row.scrollLeft).toBe(600)
+
+    act(() => root.unmount())
+  })
+})
+
+describe('пока человек ряд не двигал, ряд идёт за работой', () => {
+  it('в показанный пустым поток добавили работу - ряд встаёт к ней', () => {
+    const { row, root, render } = mount(null)
+
+    width = 400
+    act(() => notify())
+    expect(row.scrollLeft).toBe(0)
+
+    render({ kind: 'group', id: 'g3' })
+    expect(row.scrollLeft).toBe(600)
+
+    act(() => root.unmount())
+  })
+
+  it('колонка работы и так видна целиком - ряд не дёргается', () => {
+    const { row, root, render } = mount({ kind: 'group', id: 'g1' })
+
+    width = 700
+    act(() => notify())
+    render({ kind: 'group', id: 'g2' })
+    expect(row.scrollLeft).toBe(0)
+
+    act(() => root.unmount())
+  })
+
+  it('человек пролистал ряд - работа его больше не двигает до нового показа', () => {
+    const { row, root, render, scrollBy } = mount(null)
+
+    width = 400
+    act(() => notify())
+    scrollBy(150)
+    render({ kind: 'group', id: 'g3' })
+    expect(row.scrollLeft).toBe(150)
 
     act(() => root.unmount())
   })

@@ -232,6 +232,47 @@ export const charAfter = (range: Range): string => {
   return own ? own.charAt(0) : nearestChar(container.nextSibling, 'after')
 }
 
+/** Кончается ли строка с места from в тексте: перенос, <br> браузера или конец поля. */
+const lineEndsAfter = (text: Text, from: number): boolean => {
+  const rest = withoutAnchors(text.data.slice(from))
+
+  if (rest) return rest.startsWith('\n')
+
+  const next = text.nextSibling
+
+  if (!next) return true
+
+  return next instanceof Text ? lineEndsAfter(next, 0) : next.nodeName === 'BR'
+}
+
+/**
+ * Каретка после вставки - внутрь текста, а не между детьми поля. Место между детьми сразу за
+ * пробелом в конце строки Chromium при наборе переносит сам: буква вставала перед пробелом, а у
+ * чипа в начале строки - и перед чипом. Перед местом текст - в его конец; за чипом уже стоит
+ * пробел - за этот пробел, если дальше конец строки, а перед словом - вплотную за чип.
+ */
+export const caretInText = (range: Range): Range => {
+  const { startContainer: container, startOffset: offset } = range
+
+  if (!range.collapsed || container.nodeType === Node.TEXT_NODE) return range
+
+  const before = container.childNodes[offset - 1]
+  const after = container.childNodes[offset]
+  const caret = document.createRange()
+
+  if (before instanceof Text && withoutAnchors(before.data)) {
+    caret.setStart(before, before.length)
+  } else if (after instanceof Text && withoutAnchors(after.data)) {
+    caret.setStart(after, /^[^\S\r\n]/.test(after.data) && lineEndsAfter(after, 1) ? 1 : 0)
+  } else {
+    return range
+  }
+
+  caret.collapse(true)
+
+  return caret
+}
+
 /** Перед вложением пробел нужен, только если там не пробел и не начало поля. */
 export const needsLeadingSpace = (char: string): boolean => char.length > 0 && !/\s/.test(char)
 

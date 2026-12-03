@@ -246,6 +246,25 @@ describe('трекер в инструментах самой IDE', () => {
     })
   })
 
+  it('«в работе» словами модели: in_progress ставит и показывает, done снимает (ADR 0158)', async () => {
+    const { call, columns, card } = await ideOf()
+    const { groupId } = await columns()
+    const a = await card({ group_id: groupId, title: 'A' })
+
+    expect((await call('tracker_save_card', { id: a, in_progress: true })).json).toMatchObject({
+      id: a,
+      in_progress: true,
+    })
+    expect((await call('tracker_save_card', { id: a, in_progress: 'yes' })).text).toBe(
+      '"in_progress" must be true or false',
+    )
+
+    const done = await call('tracker_save_card', { id: a, done: true })
+
+    expect(done.json).toMatchObject({ id: a, done: true })
+    expect(done.json.in_progress).toBeUndefined()
+  })
+
   it('повтор и запуск в срок словами модели: «сделано» сдвигает срок, а не гасит', async () => {
     const { call, columns, card } = await ideOf()
     const { groupId } = await columns()

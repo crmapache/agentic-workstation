@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { app, screen, BrowserWindow } from 'electron'
 
 import type { CapsuleView, CapsuleAction, ComputerState } from '@shared/computer'
+import type { Conversation } from '@shared/conversation'
 import type { VoiceCallEnd, VoiceCallView } from '@shared/voice'
 import type {
   MarkPoint,
@@ -23,6 +24,7 @@ import { macInput } from './cg-events'
 import { macWitness } from './cg-scene'
 import { readComputerState } from './computer-access'
 import { ComputerAgent } from './computer-agent'
+import { capsuleAskOf } from './computer-ask'
 import { capsuleOf, endsScreenWork } from './computer-call'
 import { ComputerCapsule } from './computer-capsule'
 import { ComputerDesk } from './computer-desk'
@@ -265,6 +267,24 @@ export class ComputerRuntime {
   }
 
   /**
+   * Разговоры панели поменялись: тот, что держит компьютер, встал на вопросе к человеку или
+   * получил ответ - капсула говорит, что его ждут (ADR 0159). Разговоры приносит тот, кто знает
+   * панели (ide-features).
+   */
+  conversationsChanged(conversations: readonly Conversation[]): void {
+    const key = this.desk.holding
+    const held = key === null ? undefined : conversations.find((one) => one.id === key)
+
+    if (key !== null && held) this.desk.asked(key, capsuleAskOf(held, Date.now()))
+  }
+
+  /**
+   * Человек нажал «к чату» в капсуле, пока разговор ждёт его (ADR 0159): IDE выходит вперёд с
+   * этим чатом. Ставит тот, кто знает панели и окно (ide-features).
+   */
+  openChat: (key: string) => void = () => undefined
+
+  /**
    * Человек нажал Stop в капсуле: разговор, который держал компьютер, останавливается целиком,
    * а не только его шаг, - иначе модель, получив отказ, тут же брала бы компьютер снова. Ставит
    * тот, кто знает провайдера (ide-features); ключ - разговор или процесс без разговора.
@@ -285,12 +305,17 @@ export class ComputerRuntime {
 
   /**
    * Кнопка капсулы. В звонке (ADR 0150) пауза - пауза всего звонка, микрофон - его микрофон, Stop
-   * нет: звонок кончает трубка. Без звонка - пауза и остановка Computer Use.
+   * нет: звонок кончает трубка. Без звонка - пауза и остановка Computer Use. «К чату» (ADR 0159) -
+   * везде одна.
    */
   control(action: CapsuleAction): CapsuleView | null {
     const { call } = this
+    const key = this.desk.holding
 
-    if (call && this.capsule.view()?.call) {
+    // К чату - и в звонке, и без него: ответ на вопрос ждут там.
+    if (action === 'chat') {
+      if (key) this.openChat(key)
+    } else if (call && this.capsule.view()?.call) {
       if (action === 'pause') this.callButtons.pause(call.id, true)
       else if (action === 'resume') {
         // Пауза капсулы, поставленная до звонка, видна в капсуле звонка и снимается той же кнопкой.
@@ -302,8 +327,6 @@ export class ComputerRuntime {
     } else if (action === 'pause') this.desk.pause()
     else if (action === 'resume') this.desk.resume()
     else if (action === 'stop') {
-      const key = this.desk.holding
-
       this.desk.stop()
       if (key) this.stopped(key)
     }

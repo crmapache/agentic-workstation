@@ -19,6 +19,8 @@ import { returnToChat } from './return-to-chat'
  *   (ADR 0130).
  * - Показ Walkthrough кончился - по любой причине - IDE выходит вперёд с его чатом (ADR 0135): в
  *   показе человек всё время двигает мышь, так что его ввод возврат не отменяет.
+ * - Разговор ждёт человека, и тот нажал в капсуле «к чату» (ADR 0159) - IDE выходит вперёд с этим
+ *   чатом и при выключенном возврате: это просьба человека, а не решение IDE.
  */
 export const wireComputerChats = (
   computer: ComputerRuntime,
@@ -46,9 +48,10 @@ export const wireComputerChats = (
     return null
   }
 
-  const backToChat = (key: string) => {
+  // Возврат сам по себе спрашивает настройку человека; нажатая кнопка капсулы - уже его решение.
+  const backToChat = (key: string, isWanted = ide.isReturnOn) => {
     void returnToChat(key, {
-      isWanted: ide.isReturnOn,
+      isWanted,
       find: (id) => {
         const chat = chatOf(id)
 
@@ -65,5 +68,6 @@ export const wireComputerChats = (
   computer.finished = (key) => {
     if (!ide.inCall(key)) backToChat(key)
   }
-  computer.walkthrough.backToChat = backToChat
+  computer.openChat = (key) => backToChat(key, () => true)
+  computer.walkthrough.backToChat = (key) => backToChat(key)
 }

@@ -27,13 +27,17 @@ export const slashState = ({
   const query = head === null ? null : slashQuery(head)
   const commandMatches = query === null || dismissed ? [] : matchCommands(commands, query)
   const chip = commandChip(tokens)
-  const argumentText = chip === null ? '' : plainText(tokens.slice(1)).trim()
+  const afterCommand = chip === null ? [] : tokens.slice(1)
+  const argumentText = plainText(afterCommand).trim()
+  // Ссылка, файл или картинка после команды - уже её аргумент, хоть текста и нет: серый
+  // синтаксис встал бы за ними, а выбор значения подменил бы то, что человек вставил.
+  const hasChipArgument = afterCommand.some((token) => token.kind === 'chip')
   const chipOptions = chip === null ? undefined : argumentSets[chip]
   const argument =
     dismissed || commandMatches.length > 0
       ? null
       : chip !== null
-        ? chipOptions && !/\s/.test(argumentText)
+        ? chipOptions && !hasChipArgument && !/\s/.test(argumentText)
           ? { command: chip, query: argumentText, options: chipOptions }
           : null
         : head === null
@@ -43,7 +47,7 @@ export const slashState = ({
     dismissed || commandMatches.length > 0 || argument
       ? null
       : chip !== null
-        ? argumentText === ''
+        ? argumentText === '' && !hasChipArgument
           ? chip
           : null
         : head === null

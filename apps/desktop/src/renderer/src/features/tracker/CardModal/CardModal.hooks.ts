@@ -1,7 +1,7 @@
 import { useState } from 'react'
 
 import type { CardForm, CardFormApi, CardModalProps } from './CardModal.types'
-import { changedFields } from './CardModal.utils'
+import { fieldsOf, changedFields } from './CardModal.utils'
 
 const EMPTY: CardForm = {
   title: '',
@@ -10,6 +10,7 @@ const EMPTY: CardForm = {
   due: null,
   repeat: null,
   priority: 4,
+  doing: false,
   done: false,
   scenario: null,
   autoRun: false,
@@ -17,31 +18,24 @@ const EMPTY: CardForm = {
 
 /**
  * Форма карточки: копия полей до «Save» - доска под окном не меняется на каждый знак. Снимок
- * открытия остаётся рядом: правка уносит только поля, которые человек тронул, иначе «Save»
- * вернул бы то, что за это время поменяли очередь, ИИ или другой компьютер.
+ * начала правки остаётся рядом: правка уносит только поля, которые человек тронул, иначе «Save»
+ * вернул бы то, что за это время поменяли очередь, ИИ или другой компьютер. Открытая карточка
+ * сначала читается, и правка начинается с её полей на момент нажатия Edit (begin), а не открытия
+ * окна: галочку могли поставить уже в окне.
  */
 export const useCardForm = (props: CardModalProps): CardFormApi => {
-  const [opened] = useState<CardForm>(() =>
-    props.mode === 'edit'
-      ? {
-          title: props.card.title,
-          subtitle: props.card.subtitle,
-          description: props.card.description,
-          due: props.card.due,
-          repeat: props.card.repeat,
-          priority: props.card.priority,
-          done: props.card.done,
-          scenario: props.card.scenario,
-          autoRun: props.card.autoRun,
-        }
-      : EMPTY,
-  )
-  const [form, setForm] = useState<CardForm>(opened)
+  const [state, setState] = useState(() => {
+    const opened = props.mode === 'edit' ? fieldsOf(props.card) : EMPTY
+
+    return { opened, form: opened }
+  })
 
   return {
-    ...form,
-    set: (key, value) => setForm((current) => ({ ...current, [key]: value })),
-    changed: () => changedFields(opened, form),
-    all: () => form,
+    ...state.form,
+    set: (key, value) =>
+      setState((current) => ({ ...current, form: { ...current.form, [key]: value } })),
+    begin: (fields) => setState({ opened: fields, form: fields }),
+    changed: () => changedFields(state.opened, state.form),
+    all: () => state.form,
   }
 }

@@ -837,6 +837,13 @@
       "pause": "Pause",
       "resume": "Resume",
       "stop": "Stop",
+      "openChat": "Open the chat",
+      "ask": {
+        "question": "Waiting for you: {{text}}",
+        "permission": "Asks to allow: {{text}}",
+        "plan": "Waiting for you to review the plan",
+        "waiting": "Waiting for your answer"
+      },
       "actions": {
         "screenshot": "Looking at the screen",
         "zoom": "Looking closer",
@@ -4597,6 +4604,9 @@
       "delete": "Delete",
       "markDone": "Mark done",
       "markUndone": "Mark not done",
+      "markDoing": "Mark in progress",
+      "markNotDoing": "Mark not in progress",
+      "doing": "In progress",
       "taskPlaceholder": "Task name, Enter to add",
       "followUpPlaceholder": "Follow-up name, Enter to add"
     },
@@ -4682,6 +4692,9 @@
       "newTask": "New task",
       "newFollowUp": "New follow-up",
       "edit": "Task",
+      "editing": "Edit task",
+      "editAction": "Edit",
+      "noDescription": "No description",
       "title": "Title",
       "subtitle": "Subtitle",
       "description": "Description",
@@ -4694,7 +4707,12 @@
       "clearTime": "Remove time",
       "hour": "Hour",
       "minute": "Minute",
-      "done": "Done",
+      "status": {
+        "label": "Status",
+        "todo": "To do",
+        "doing": "In progress",
+        "done": "Done"
+      },
       "doneRepeat": "Done for this time",
       "scenario": "Scenario",
       "noScenario": "No scenario",
@@ -4703,7 +4721,7 @@
       "provider": "Runs on",
       "providerDefault": "Scenario's choice ({{name}})",
       "questions": "Questions of {{name}}",
-      "inputsHelp": "A task card: title, subtitle, description, due date and priority. Done cards stay where they are on the board.\n\nA repeating card works like in Todoist: marking it done moves its due date to the next time and reopens its done follow-ups. Repeat counts from the schedule, or from the day it is done.\n\nBind a scenario to send the card to a scenario queue, alone or with its whole group. In the scenario's fields {{card}} is the whole card, {{title}}, {{subtitle}} and {{description}} its parts. They are filled in when the card is sent, so later edits reach the run. When the run is done, the card is marked done.\n\nWhile the card waits in its queue or its scenario runs (paused too), and after the scenario has done it, only the description and Done can change: the run took the card as it was when sent. A failed or stopped run opens the card again, and so does clearing Done on a card its scenario has done.\n\nRun at the due time sends the card to a new queue by itself when its due time comes. It is kept on this computer only, so other computers do not run it too; a time missed while the IDE was closed runs when it opens.",
+      "inputsHelp": "A task card: title, subtitle, description, due date, priority and status. In progress marks a card someone is working on now, you or the AI; Done clears it. Done cards stay where they are on the board.\n\nA repeating card works like in Todoist: marking it done moves its due date to the next time and reopens its done follow-ups. Repeat counts from the schedule, or from the day it is done.\n\nBind a scenario to send the card to a scenario queue, alone or with its whole group. In the scenario's fields {{card}} is the whole card, {{title}}, {{subtitle}} and {{description}} its parts. They are filled in when the card is sent, so later edits reach the run. When the run is done, the card is marked done.\n\nWhile the card waits in its queue or its scenario runs (paused too), and after the scenario has done it, only the description and the status can change: the run took the card as it was when sent. A failed or stopped run opens the card again, and so does moving a card its scenario has done out of Done.\n\nRun at the due time sends the card to a new queue by itself when its due time comes. It is kept on this computer only, so other computers do not run it too; a time missed while the IDE was closed runs when it opens.",
       "inputsHelpLabel": "About this window",
       "save": "Save",
       "create": "Add",
@@ -4714,8 +4732,8 @@
       "nextMonth": "Next month",
       "run": "Run",
       "locked": {
-        "run": "The scenario of this card is queued or running: only the description and Done can change.",
-        "done": "The scenario has done this card: only the description and Done can change. Clear Done to edit the rest."
+        "run": "The scenario of this card is queued or running: only the description and the status can change.",
+        "done": "The scenario has done this card: only the description and the status can change. Set another status to edit the rest."
       }
     },
     "entity": {
@@ -4841,7 +4859,7 @@
       "alreadyQueued": "This card is already in a queue.",
       "unknown": "Something went wrong.",
       "badRepeat": "The repeat is not valid.",
-      "locked": "Only the description and Done can change while its scenario is queued or running, or after it has done the card."
+      "locked": "Only the description and the status can change while its scenario is queued or running, or after it has done the card."
     }
   },
   "voice": {
