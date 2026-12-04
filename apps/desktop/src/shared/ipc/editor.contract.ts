@@ -1,5 +1,6 @@
 import type { DefinitionAnswer } from '../definitions'
 import type { FileRead, TextHash, FileWrite, FileVersion, EditorCommand } from '../fs'
+import type { ProjectPdfRead } from '../pdf-file'
 import type { WebImageRead, ProjectImageRead } from '../preview-images'
 
 /**
@@ -60,6 +61,16 @@ export type EditorInvokeContract = {
     response: ProjectImageRead
   }
   /**
+   * Документ PDF для вкладки (ADR 0161): файл проекта или вне проекта, как у fs:readFile.
+   * Читается только PDF по расширению, путь от корня - только внутри проекта, и не больше
+   * потолка. Байты едут как есть, без base64. known - версия, которую окно уже держит: та
+   * же - unchanged, без байтов.
+   */
+  'fs:readPdf': {
+    request: FileRequest & { known?: FileVersion | null }
+    response: ProjectPdfRead
+  }
+  /**
    * Картинка с сайта для просмотра Markdown - только после нажатия человека «показать»:
    * окно в сеть не ходит, грузит главный процесс в своём сеансе, только https.
    */
@@ -87,6 +98,7 @@ export const EDITOR_CHANNELS = {
   'fs:writeFile': true,
   'editor:definition': true,
   'fs:readImage': true,
+  'fs:readPdf': true,
   'preview:readWebImage': true,
   'editor:savedAll': true,
   'editor:allowQuit': true,

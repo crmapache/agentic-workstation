@@ -55,6 +55,9 @@ export const QUERY_KEYS = {
     relativePath,
   ],
   projectImages: (projectId: string) => ['fs', 'image', projectId],
+  /** Документ PDF вкладки (байты); все документы проекта - сбросить разом. */
+  projectPdf: (projectId: string, path: string) => ['fs', 'pdf', projectId, path],
+  projectPdfs: (projectId: string) => ['fs', 'pdf', projectId],
   /** Ссылки на то, что переименовывают или переносят в дереве: где и сколько. */
   fileReferences: (projectId: string, from: string, to: string) => [
     'fs',

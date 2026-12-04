@@ -62,9 +62,32 @@ type RowMemory = {
   /**
    * Свои записи в ряд и двойник: их эхо-событие не пишется обратно, иначе запоздавшее эхо
    * откатывало бы ряд на шаг назад посреди прокрутки трекпадом. placed - своя постановка ряда:
-   * её эхо - не движение человека.
+   * её эхо - не движение человека. NaN - своей записи нет (isEcho).
    */
-  echo: { row: number; bar: number; placed: number }
+  echo: RowEcho
+}
+
+type RowEcho = { row: number; bar: number; placed: number }
+
+/** Поставить прокрутку узла и вернуть, где он встал на деле: у краёв браузер её обрезает. */
+const writeLeft = (node: HTMLElement, left: number): number => {
+  node.scrollLeft = left
+
+  return node.scrollLeft
+}
+
+/**
+ * Своё ли событие прокрутки: узел стоит там, куда его поставил наш код (echo[key]). Стоит в
+ * другом месте - его сдвинули мимо нас, и запись забывается. Иначе возврат человека на то же место
+ * позже приняли бы за эхо и проглотили: ряд открылся у начала, двойник запомнил ноль, и полоса,
+ * дотянутая мышью до края, оставляла ряд в паре шагов от него, с обрезанными карточками.
+ */
+const isEcho = (echo: RowEcho, key: keyof RowEcho, left: number): boolean => {
+  if (Math.abs(left - echo[key]) < 1) return true
+
+  echo[key] = Number.NaN
+
+  return false
 }
 
 /** Поставить ряд к цели из памяти (keepInView - только если её колонки не видно). */
@@ -80,8 +103,7 @@ const placeRow = (
 
   if (left === null) return
 
-  node.scrollLeft = left
-  memory.echo.placed = node.scrollLeft
+  memory.echo.placed = writeLeft(node, left)
 }
 
 /**
@@ -153,30 +175,30 @@ export const useRowScroll = (start: RowStart) => {
   useLayoutEffect(() => {
     if (!overflows || !bar.current || !row.current) return
 
-    memory.current.echo.bar = row.current.scrollLeft
-    bar.current.scrollLeft = row.current.scrollLeft
+    memory.current.echo.bar = writeLeft(bar.current, row.current.scrollLeft)
   }, [overflows])
 
+  // Обе проверки эха - до выхода: каждая забывает свою запись, если ряд ушёл с её места.
   const handleRowScroll = () => {
     const { echo } = memory.current
     const left = row.current?.scrollLeft ?? 0
-    const fromBar = Math.abs(left - echo.row) < 1
+    const fromBar = isEcho(echo, 'row', left)
+    const placed = isEcho(echo, 'placed', left)
 
-    if (!fromBar && Math.abs(left - echo.placed) >= 1) memory.current.touched = true
+    if (!fromBar && !placed) memory.current.touched = true
     if (!bar.current || fromBar) return
 
-    echo.bar = left
-    bar.current.scrollLeft = left
+    echo.bar = writeLeft(bar.current, left)
   }
   const handleBarScroll = () => {
     const { echo } = memory.current
     const left = bar.current?.scrollLeft ?? 0
+    const own = isEcho(echo, 'bar', left)
 
-    if (!row.current || Math.abs(left - echo.bar) < 1) return
+    if (!row.current || own) return
 
     memory.current.touched = true
-    echo.row = left
-    row.current.scrollLeft = left
+    echo.row = writeLeft(row.current, left)
   }
 
   return { row, track, bar, size, overflows, handleRowScroll, handleBarScroll }

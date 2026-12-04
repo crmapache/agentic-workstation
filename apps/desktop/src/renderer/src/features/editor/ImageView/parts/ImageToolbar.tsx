@@ -1,17 +1,16 @@
-import { Expand, Shrink, ZoomIn, ZoomOut } from 'lucide-react'
+import { Expand, Shrink } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
 import { IconButton } from '@agentic-workstation/ui/IconButton'
 
-import { ZOOM_MAX, ZOOM_MIN } from '../ImageView.constants'
-import styles from '../ImageView.module.scss'
+import { IMAGE_ZOOM } from '../ImageView.constants'
 import type { ImageToolbarProps } from '../ImageView.types'
-import { formatBytes, zoomPercent } from '../ImageView.utils'
+import { formatBytes } from '../../editor.utils'
+import { ViewToolbar } from '../../ViewToolbar/ViewToolbar'
 
 /**
- * Плавающая панель картинки в правом верхнем углу, как у вида Markdown: размер картинки и
- * файла, масштаб, «мельче / крупнее», «вписать» и «свой размер». Приглушена, чтобы не
- * закрывать картинку, под курсором - в полную силу.
+ * Панель картинки: размер картинки и файла, масштаб, «вписать» и «свой размер» - общей
+ * плавающей панелью вида (ViewToolbar).
  */
 export const ImageToolbar = ({
   natural,
@@ -23,43 +22,22 @@ export const ImageToolbar = ({
   onActualSize,
 }: ImageToolbarProps) => {
   const { t } = useTranslation()
-
-  const handleZoomOut = () => onZoom(-1)
-
-  const handleZoomIn = () => onZoom(1)
+  const info = natural
+    ? t('editor.image.info', {
+        width: natural.width,
+        height: natural.height,
+        size: formatBytes(bytes),
+      })
+    : formatBytes(bytes)
 
   return (
-    <div role="toolbar" aria-label={t('editor.image.toolbar')} className={styles.toolbar}>
-      <span className={styles.info}>
-        {natural
-          ? t('editor.image.info', {
-              width: natural.width,
-              height: natural.height,
-              size: formatBytes(bytes),
-            })
-          : formatBytes(bytes)}
-      </span>
-      <span className={styles.separator} aria-hidden />
-      <IconButton
-        icon={ZoomOut}
-        size="sm"
-        label={t('editor.image.zoomOut')}
-        disabled={scale <= ZOOM_MIN}
-        tooltipPlacement="bottom"
-        onClick={handleZoomOut}
-      />
-      <span className={styles.percent} aria-live="polite">
-        {zoomPercent(scale)}
-      </span>
-      <IconButton
-        icon={ZoomIn}
-        size="sm"
-        label={t('editor.image.zoomIn')}
-        disabled={scale >= ZOOM_MAX}
-        tooltipPlacement="bottom"
-        onClick={handleZoomIn}
-      />
-      <span className={styles.separator} aria-hidden />
+    <ViewToolbar
+      label={t('editor.image.toolbar')}
+      info={info}
+      scale={scale}
+      canZoomOut={scale > IMAGE_ZOOM.min}
+      canZoomIn={scale < IMAGE_ZOOM.max}
+      onZoom={onZoom}>
       <IconButton
         icon={Shrink}
         size="sm"
@@ -76,6 +54,6 @@ export const ImageToolbar = ({
         tooltipPlacement="bottom"
         onClick={onActualSize}
       />
-    </div>
+    </ViewToolbar>
   )
 }

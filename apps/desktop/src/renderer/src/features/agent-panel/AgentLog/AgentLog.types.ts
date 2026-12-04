@@ -1,5 +1,6 @@
 import type {
   FeedItem,
+  AgentStep,
   ToolFeedItem,
   ThinkingFeedItem,
   AssistantFeedItem,
@@ -14,6 +15,10 @@ export type AgentLogProps = {
 
 export type JournalStepsProps = {
   steps: readonly FeedItem[]
+}
+
+export type ProgressStepsProps = {
+  steps: readonly AgentStep[]
 }
 
 export type AgentWorkingProps = {

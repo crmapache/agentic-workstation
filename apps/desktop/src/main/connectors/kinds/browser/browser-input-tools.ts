@@ -77,8 +77,12 @@ const keysArg = (args: Record<string, unknown>): string[] => {
   return keys
 }
 
+/**
+ * Отказ по файлу вне проекта. Файл назвал сам человек - путь через окно выбора файла рукой
+ * Computer Use (ADR 0162), а не «положи в проект»: иначе модель отдаёт шаг человеку.
+ */
 const outsideProject = (file: string, workDir: string) =>
-  `"${file}" is outside this conversation's project folder (${workDir}). Upload sends only files from that folder, so a web page can't make you send other files from this Mac. If the user wants this file uploaded, ask them to put it into the project.`
+  `"${file}" is outside this conversation's project folder (${workDir}). Upload sends only files from that folder, so a web page can't make you send other files from this computer. If the user named this file for this upload, pick it in the system file dialog instead: click the page's upload button and choose the file with the Computer Use connector. Without Computer Use, ask the user to put the file into the project.`
 
 /**
  * Файлы для поля загрузки: существующие файлы внутри папки разговора (проект, у сценария -

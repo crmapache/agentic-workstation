@@ -9,6 +9,7 @@ import type { AgentLogProps } from './AgentLog.types'
 import { endNoteOf } from './AgentLog.utils'
 import { AgentWorking } from './parts/AgentWorking'
 import { JournalSteps } from './parts/JournalSteps'
+import { ProgressSteps } from './parts/ProgressSteps'
 
 /**
  * Что делал агент: флот (у workflow), его шаги, почему закрыт и его отчёт в конце. Один
@@ -20,8 +21,8 @@ export const AgentLog = ({ tool, steps }: AgentLogProps) => {
   const task = tool.task
   const journal = journalSteps(steps)
   const trimmed = journal.steps.length > 0 ? journal.trimmed : (task?.trimmed ?? 0)
-  // Шаги из task_progress - журнал агента без своего потока (поднятого скиллом); у агента
-  // со своим потоком те же шаги видны богаче - его вызовами.
+  // Шаги из task_progress - журнал агента, чьих строк лента не получила; когда строки есть, те
+  // же шаги видны богаче - его вызовами.
   const progress = journal.steps.length > 0 ? [] : (task?.steps ?? [])
   const note = endNoteOf(t, tool)
   const report = tool.status === 'running' ? '' : (tool.result?.text ?? '')
@@ -33,15 +34,7 @@ export const AgentLog = ({ tool, steps }: AgentLogProps) => {
         <div className={styles.trimmed}>{t('agentPanel.agents.trimmed', { count: trimmed })}</div>
       )}
       {journal.steps.length > 0 && <JournalSteps steps={journal.steps} />}
-      {progress.length > 0 && (
-        <div className={styles.progress}>
-          {progress.map((step, index) => (
-            <div key={index} className={styles.step}>
-              {t('agentPanel.agents.progressStep', { name: step })}
-            </div>
-          ))}
-        </div>
-      )}
+      {progress.length > 0 && <ProgressSteps steps={progress} />}
       {note && (
         <div className={clsx(styles.note, note.tone === 'bad' && styles.bad)}>{note.text}</div>
       )}

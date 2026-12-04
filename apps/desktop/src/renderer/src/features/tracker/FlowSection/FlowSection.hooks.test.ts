@@ -25,17 +25,23 @@ const STEP = 300
 const COLUMN_WIDTH = 260
 const ROW_LEFT = 100
 
+/** Ряд и его двойник - полоса у низа экрана, как в GroupsRow. */
 const Row = ({ start }: { start: RowStart }) => {
-  const { row, track, handleRowScroll } = useRowScroll(start)
+  const { row, track, bar, handleRowScroll, handleBarScroll } = useRowScroll(start)
 
   return createElement(
     'div',
-    { ref: row, 'data-testid': 'row', onScroll: handleRowScroll },
+    null,
     createElement(
       'div',
-      { ref: track },
-      ...COLUMNS.map((id) => createElement('section', { key: id, 'data-group-column': id })),
+      { ref: row, 'data-testid': 'row', onScroll: handleRowScroll },
+      createElement(
+        'div',
+        { ref: track },
+        ...COLUMNS.map((id) => createElement('section', { key: id, 'data-group-column': id })),
+      ),
     ),
+    createElement('div', { ref: bar, 'data-testid': 'bar', onScroll: handleBarScroll }),
   )
 }
 
@@ -61,8 +67,9 @@ const mount = (start: RowStart) => {
   render(start)
 
   const row = host.querySelector<HTMLElement>('[data-testid="row"]')
+  const bar = host.querySelector<HTMLElement>('[data-testid="bar"]')
 
-  if (!row) throw new Error('нет ряда')
+  if (!row || !bar) throw new Error('нет ряда')
 
   Object.defineProperty(row, 'clientWidth', { get: () => width })
   Object.defineProperty(row, 'scrollWidth', { get: () => COLUMNS.length * STEP })
@@ -71,13 +78,23 @@ const mount = (start: RowStart) => {
     column.getBoundingClientRect = () => box(ROW_LEFT + index * STEP - row.scrollLeft, COLUMN_WIDTH)
   })
 
+  /** Браузер шлёт узлу событие прокрутки: он читает прокрутку уже в момент события. */
+  const fire = (node: HTMLElement) => act(() => node.dispatchEvent(new Event('scroll')))
+
   /** Человек листает ряд сам: прокрутка и её событие. */
   const scrollBy = (left: number) => {
     row.scrollLeft = left
-    act(() => row.dispatchEvent(new Event('scroll')))
+    fire(row)
   }
 
-  return { row, root, render, scrollBy }
+  /** Человек тянет полосу мышью: прокрутка двойника, его событие и эхо в ряду. */
+  const dragBar = (left: number) => {
+    bar.scrollLeft = left
+    fire(bar)
+    fire(row)
+  }
+
+  return { row, bar, root, render, scrollBy, dragBar, fire }
 }
 
 describe('ряд встаёт к работе, когда появляется на экране', () => {
@@ -150,6 +167,61 @@ describe('пока человек ряд не двигал, ряд идёт за
     scrollBy(150)
     render({ kind: 'group', id: 'g3' })
     expect(row.scrollLeft).toBe(150)
+
+    act(() => root.unmount())
+  })
+})
+
+describe('полоса у низа экрана и ряд двигают друг друга', () => {
+  it('полоса доводит ряд до самого начала, хотя ряд открылся там же', () => {
+    const { row, root, dragBar } = mount({ kind: 'group', id: 'g1' })
+
+    width = 400
+    act(() => notify())
+    expect(row.scrollLeft).toBe(0)
+
+    dragBar(200)
+    expect(row.scrollLeft).toBe(200)
+
+    dragBar(0)
+    expect(row.scrollLeft).toBe(0)
+
+    act(() => root.unmount())
+  })
+
+  it('полоса идёт за рядом и туда, куда раньше ряд ставила она сама', () => {
+    const { row, bar, root, scrollBy, dragBar, fire } = mount({ kind: 'group', id: 'g1' })
+
+    width = 400
+    act(() => notify())
+    dragBar(100)
+    scrollBy(150)
+    fire(bar)
+    expect(bar.scrollLeft).toBe(150)
+
+    scrollBy(100)
+    expect(bar.scrollLeft).toBe(100)
+    expect(row.scrollLeft).toBe(100)
+
+    act(() => root.unmount())
+  })
+
+  it('запоздавшее эхо полосы не откатывает ряд, листаемый трекпадом', () => {
+    const { row, bar, root, scrollBy, fire } = mount({ kind: 'group', id: 'g1' })
+
+    width = 400
+    act(() => notify())
+    scrollBy(100)
+    // Ряд уехал дальше, а событие полосы о прошлой записи пришло раньше события ряда.
+    row.scrollLeft = 110
+    fire(bar)
+    expect(row.scrollLeft).toBe(110)
+
+    fire(row)
+    fire(bar)
+    fire(bar)
+    expect(row.scrollLeft).toBe(110)
+    expect(bar.scrollLeft).toBe(110)
 
     act(() => root.unmount())
   })

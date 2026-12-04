@@ -1105,15 +1105,30 @@
       "outside": "The file is outside the project.",
       "unknown": "The file didn't open. Try opening it again."
     },
+    "view": {
+      "zoomIn": "Zoom In",
+      "zoomOut": "Zoom Out"
+    },
     "image": {
       "toolbar": "Image view",
       "info": "{{width}} × {{height}} · {{size}}",
-      "zoomIn": "Zoom In",
-      "zoomOut": "Zoom Out",
       "fit": "Fit to Window",
       "actualSize": "Actual Size",
       "brokenTitle": "Can't show this image",
       "brokenText": "The file isn't a valid image, or its format isn't supported."
+    },
+    "pdf": {
+      "toolbar": "PDF view",
+      "info": "{{page}} / {{pages}} · {{size}}",
+      "fitWidth": "Fit to Width",
+      "fitPage": "Fit Page",
+      "brokenTitle": "Can't show this PDF",
+      "brokenText": "The file isn't a valid PDF, or it's damaged.",
+      "passwordTitle": "This PDF is password-protected",
+      "passwordText": "Enter the password to open it.",
+      "passwordLabel": "Password",
+      "passwordWrong": "Wrong password. Try again.",
+      "passwordOpen": "Open"
     },
     "notice": {
       "conflict": "This file changed on disk while you were editing it.",
@@ -2275,7 +2290,6 @@
       "agent": "agent",
       "workflow": "workflow",
       "errand": "WHAT IT WAS ASKED",
-      "progressStep": "→ {{name}}",
       "working": "Working · {{duration}}",
       "trimmed_one": "…{{count}} earlier step trimmed",
       "trimmed_other": "…{{count}} earlier steps trimmed",

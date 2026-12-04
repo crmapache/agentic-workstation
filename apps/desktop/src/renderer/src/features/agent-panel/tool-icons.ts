@@ -37,8 +37,11 @@ const TONES: Record<ToolChip, BadgeTone> = {
   SKILL: 'info',
 }
 
-/** Чип вызова в ленте - по виду действия, а не по имени инструмента провайдера. */
-export const toolChip = (action: ToolAction): ToolChip => CHIPS[action.kind] ?? 'TOOL'
+/**
+ * Чип вызова в ленте - по виду действия, а не по имени инструмента провайдера. Хватает вида:
+ * шагу агента из task_progress (AgentStep) другого не известно.
+ */
+export const toolChip = ({ kind }: Pick<ToolAction, 'kind'>): ToolChip => CHIPS[kind] ?? 'TOOL'
 
 /** Тон чипа вызова. */
 export const chipTone = (chip: ToolChip): BadgeTone => TONES[chip]

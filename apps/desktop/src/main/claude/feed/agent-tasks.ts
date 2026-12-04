@@ -3,6 +3,7 @@ import type { CliTask, ClosedReason, ToolFeedItem, CliTaskOutcome } from '@share
 import type { CliMessage } from '../cli/cli-messages'
 import { recordField, stringField } from '../cli/cli-messages'
 import type { FeedStore } from '../../agents/feed/feed-store'
+import { AgentLines } from './agent-lines'
 import {
   AGENT_CALLS,
   NOTIFIED_TASK,
@@ -51,8 +52,12 @@ export class AgentTasks {
   private readonly background = new Set<string>()
   /** Идущие фоновые команды и наблюдатели: task_id → id вызова Bash или Monitor. */
   private readonly commands = new Map<string, string>()
+  /** Строки продолженных агентов, которые встали своей карточкой. */
+  private readonly lines: AgentLines
 
-  constructor(private readonly store: FeedStore) {}
+  constructor(private readonly store: FeedStore) {
+    this.lines = new AgentLines(store)
+  }
 
   /**
    * Идут фоновые агенты, флоты, агенты скилла. Команды и наблюдатели - отдельно (hasCommands):
@@ -70,6 +75,23 @@ export class AgentTasks {
   /** Конец хода этот вызов не закрывает: он в фоне и отчитается уведомлением. */
   isBackground(id: string): boolean {
     return this.background.has(id)
+  }
+
+  /** Продолженные агенты, чьи строки ждут связки с карточкой: их первый запуск знает диск. */
+  takeUnlinked(): string[] {
+    return this.lines.takeWaiting()
+  }
+
+  /** Первый запуск агента назван: его строки - в карточку, и пришедшие, и будущие. */
+  linkLaunch(taskId: string, launchId: string): void {
+    const card = this.agentCardOf(taskId)
+
+    if (card) this.lines.link(launchId, card.id)
+  }
+
+  /** Строка CLI с родителем, каким его знает лента (`AgentLines`). */
+  relink(message: CliMessage): CliMessage {
+    return this.lines.relink(message)
   }
 
   /** Строка task_* CLI. true - строка разобрана здесь, сборщику дальше её не нести. */
@@ -150,6 +172,7 @@ export class AgentTasks {
     this.cards.clear()
     this.background.clear()
     this.commands.clear()
+    this.lines.forget()
   }
 
   /** Лента обрезана (откат, /clear): учёт отрезанных вызовов уходит с ними. */
@@ -157,6 +180,7 @@ export class AgentTasks {
     for (const [taskId, id] of this.cards) if (!this.tool(id)) this.cards.delete(taskId)
     for (const id of this.background) if (!this.tool(id)) this.background.delete(id)
     for (const [taskId, id] of this.commands) if (!this.tool(id)) this.commands.delete(taskId)
+    this.lines.prune()
   }
 
   /**
@@ -228,12 +252,13 @@ export class AgentTasks {
 
     if (known) return this.resume(known, message, taskId, at)
 
-    this.startOwnCall(
-      message,
-      taskId,
-      toolUseId && !this.store.get(toolUseId) ? toolUseId : taskId,
-      at,
-    )
+    const id = toolUseId && !this.store.get(toolUseId) ? toolUseId : taskId
+
+    this.startOwnCall(message, taskId, id, at)
+
+    // Карточка под task_id: tool_use_id события - чужой вызов (SendMessage), прежней карточки в
+    // ленте нет. Строки агента придут под id его первого запуска - их надо связать с этой.
+    if (id === taskId) this.lines.wait(taskId)
   }
 
   /**
@@ -286,6 +311,8 @@ export class AgentTasks {
     const task = card.task ?? newTask(taskId, 'agent', true, at)
     const activity = stringField(message, 'description') || task.activity
 
+    // Карточка, вставшая под task_id, после перезапуска процесса забыла связку строк.
+    if (card.id === taskId) this.lines.wait(taskId)
     this.cards.set(taskId, card.id)
     this.background.add(card.id)
     this.store.put({
@@ -323,8 +350,17 @@ export class AgentTasks {
     if (task.kind === 'workflow') return this.setTask(call, { ...task, activity })
 
     const step = stringField(message, 'last_tool_name')
+    // Инструмент без своего описания CLI подписывает описанием агента - словами шага это не считается.
+    const said = stringField(message, 'description')
+    const own = said === stringField(call.input, 'description') ? '' : said
 
-    this.setTask(call, { ...task, activity, ...(step ? withStep(task, step) : {}) })
+    this.setTask(call, {
+      ...task,
+      activity,
+      ...(step
+        ? withStep(task, { kind: claudeToolAction(step, {}).kind, tool: step, activity: own })
+        : {}),
+    })
   }
 
   private notified(message: CliMessage, taskId: string, at: number) {

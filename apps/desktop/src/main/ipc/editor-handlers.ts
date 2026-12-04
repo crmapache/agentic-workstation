@@ -6,6 +6,7 @@ import type { EditorInvokeContract } from '@shared/ipc/editor.contract'
 
 import type { DefinitionService } from '../definitions/definition-service'
 import { readImageFile, readOutsideImageFile } from '../fs/image-file'
+import { readPdfFile, readOutsidePdfFile } from '../fs/pdf-file'
 import { resolveInsideRoot } from '../fs/project-paths'
 import { readTextFile, readOutsideTextFile } from '../fs/text-file'
 import { writeTextFile, writeOutsideTextFile } from '../fs/text-write'
@@ -154,6 +155,14 @@ export const createEditorHandlers = (
     if ('absolutePath' in target) return readOutsideImageFile(target.absolutePath, known)
 
     return readImageFile(target.rootPath, target.relativePath, known)
+  },
+  'fs:readPdf': (request) => {
+    const target = fileTarget(workspace, request)
+    const known = versionOrNull(request.known, 'known')
+
+    if ('absolutePath' in target) return readOutsidePdfFile(target.absolutePath, known)
+
+    return readPdfFile(target.rootPath, target.relativePath, known)
   },
   'preview:readWebImage': ({ url }) => {
     assertString(url, 'url')

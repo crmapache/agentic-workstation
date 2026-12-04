@@ -1,5 +1,7 @@
 import { it, expect, describe, afterEach } from 'vitest'
 
+import { DAY_MS, HOUR_MS } from '@shared/time-units'
+
 import type {
   AccountsWire,
   ConnectorsWire,
@@ -26,9 +28,24 @@ describe('аккаунты с телефона', () => {
       [ACCOUNT_ID, 'max@company.example', false],
       ['fedcba9876543210', 'old@x.io', false],
     ])
+    // Длина окна и уровень сервера - чтобы телефон красил окна той же шкалой, что окно IDE.
     expect(accounts[0]?.usage?.windows).toEqual([
-      { group: 'session', model: '', percent: 64, resetsAt: 5_000 },
-      { group: 'weekly', model: '', percent: 20, resetsAt: 90_000 },
+      {
+        group: 'session',
+        model: '',
+        percent: 64,
+        resetsAt: 5_000,
+        span: 5 * HOUR_MS,
+        severity: 'warning',
+      },
+      {
+        group: 'weekly',
+        model: '',
+        percent: 20,
+        resetsAt: 90_000,
+        span: 7 * DAY_MS,
+        severity: 'normal',
+      },
     ])
     expect(accounts[1]).toMatchObject({ refusedUntil: 7_000, usage: null })
     expect(callsOf(ide, 'accounts.refreshUsage')).toEqual([[['', ACCOUNT_ID]]])

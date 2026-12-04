@@ -226,6 +226,21 @@ describe('instructionsFor', () => {
       )
     }
 
+    // Заметка о Computer Use (ADR 0162) идёт последней и первой ушла бы под нож: с ней Browser
+    // тоже влезает целиком, а модель знает, что загрузку не отдают человеку.
+    const withComputer = instructionsFor(
+      { ...connector, kind: 'browser', label: '', account: null, tools: [], description },
+      live,
+      null,
+      null,
+      ['computer'],
+    )
+
+    expect(withComputer.length).toBeLessThanOrEqual(CLAUDE_INSTRUCTIONS_MAX)
+    expect(withComputer).toContain(description)
+    expect(withComputer).toMatch(/Never tell the user you can't/)
+    expect(withComputer).toMatch(/click the page's upload button here/)
+
     // На Windows у Computer Use строкой больше - и она тоже должна влезать.
     const onWindows = instructionsFor(
       { ...connector, kind: 'computer', label: '', account: null, tools: [], description },

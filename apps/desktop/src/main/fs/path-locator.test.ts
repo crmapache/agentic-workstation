@@ -89,14 +89,16 @@ describe('locatePath', () => {
     })
   })
 
-  it('вне проекта: текст и картинка - вкладке, остальное - своей программе; путь в NFC', async () => {
+  it('вне проекта: текст, картинка и PDF - вкладке, остальное - своей программе; путь в NFC', async () => {
     const nfd = 'заметки'.normalize('NFD')
 
     await writeFile(join(outside, 'logo.png'), Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x00, 0x0d]))
+    await writeFile(join(outside, 'report.pdf'), Buffer.from([0x25, 0x50, 0x44, 0x46, 0x00, 0xff]))
     await writeFile(join(outside, 'latin1.txt'), Buffer.from([0x63, 0x61, 0x66, 0xe9, 0x21]))
     await writeFile(join(outside, `${nfd}.md`), '# да')
 
     expect(await locate(join(outside, 'logo.png'))).toMatchObject({ opensInTab: true })
+    expect(await locate(join(outside, 'report.pdf'))).toMatchObject({ opensInTab: true })
     expect(await locate(join(outside, 'latin1.txt'))).toMatchObject({ opensInTab: false })
     expect(await locate(join(outside, `${nfd}.md`))).toEqual({
       kind: 'outsideFile',

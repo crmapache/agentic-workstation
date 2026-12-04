@@ -3,7 +3,10 @@ import { it, expect, describe } from 'vitest'
 
 import type { ConversationWire } from '@agentic-workstation/remote-protocol/wire-types'
 
-import { usageTone, usageShare, percentText, windowLabel, conversationMeters } from './usage.utils'
+import { windowNow, usageShare, percentText, windowLabel, conversationMeters } from './usage.utils'
+
+const HOUR = 60 * 60 * 1000
+const WEEK = 7 * 24 * HOUR
 
 const t = ((key: string, values: Record<string, unknown> = {}) =>
   `${key}${JSON.stringify(values)}`) as unknown as TFunction
@@ -21,12 +24,42 @@ describe('лимиты на телефоне', () => {
     )
   })
 
-  it('проценты целыми, полоса до края, тон по ступеням', () => {
+  it('проценты целыми, полоса до края', () => {
     expect(percentText(42.6)).toBe('43%')
     expect(percentText(-1)).toBe('0%')
     expect(usageShare(130)).toBe(1)
     expect(usageShare(25)).toBe(0.25)
-    expect([10, 55, 85, 100].map(usageTone)).toEqual(['success', 'warning', 'high', 'danger'])
+  })
+
+  it('окно по часам телефона: срок без разницы часов, прошедший сброс - пустое окно без срока', () => {
+    const window = { group: 'weekly', model: '', percent: 60, resetsAt: 10_000 }
+
+    expect(windowNow(window, 5_000, 1_000)).toEqual({ percent: 60, resetsAt: 9_000 })
+    expect(windowNow(window, 9_500, 1_000)).toEqual({ percent: 0, resetsAt: null })
+    expect(windowNow({ ...window, resetsAt: null }, 0, 0)).toEqual({ percent: 60, resetsAt: null })
+  })
+
+  it('неделя красится по темпу, как кольцо в окне IDE: 48% на второй день - не зелёная', () => {
+    const now = Date.parse('2026-12-04T12:19:00Z')
+    const week = (percent: number, resetsAt: number) => ({
+      group: 'weekly',
+      model: '',
+      percent,
+      resetsAt,
+      span: WEEK,
+    })
+    const tones = (percent: number, resetsAt: number) =>
+      conversationMeters(
+        t,
+        conversation({ usage: { windows: [week(percent, resetsAt)], extra: null, fetchedAt: 0 } }),
+        now,
+        0,
+      ).map((meter) => meter.tone)
+
+    expect(tones(48, now + 5 * 24 * HOUR + 22 * HOUR)).toEqual(['high'])
+    expect(tones(52, now + 5 * 24 * HOUR + 22 * HOUR)).toEqual(['danger'])
+    // Та же половина в последний день недели - в запасе.
+    expect(tones(48, now + 6 * HOUR)).toEqual(['success'])
   })
 
   it('под полем разговора: контекст, затем окна его аккаунта по часам телефона', () => {
@@ -36,8 +69,8 @@ describe('лимиты на телефоне', () => {
         context: { tokens: 50_000, window: 200_000 },
         usage: {
           windows: [
-            { group: 'session', model: '', percent: 40, resetsAt: 10_000 },
-            { group: 'weekly', model: '', percent: 90, resetsAt: 2_000 },
+            { group: 'session', model: '', percent: 40, resetsAt: 10_000, span: 5 * HOUR },
+            { group: 'weekly', model: '', percent: 90, resetsAt: 2_000, span: WEEK },
           ],
           extra: null,
           fetchedAt: 0,
@@ -52,8 +85,8 @@ describe('лимиты на телефоне', () => {
     ).toEqual([
       ['context', 25, 'success', null],
       ['session|', 40, 'success', 9_000],
-      // Сброс уже прошёл по часам телефона: окно новое и пустое.
-      ['weekly|', 0, 'success', 1_000],
+      // Сброс уже прошёл по часам телефона: окно новое и пустое, срока у него нет.
+      ['weekly|', 0, 'success', null],
     ])
   })
 

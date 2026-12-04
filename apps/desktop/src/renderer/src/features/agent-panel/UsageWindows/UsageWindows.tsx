@@ -2,16 +2,11 @@ import clsx from 'clsx'
 import { useTranslation } from 'react-i18next'
 
 import { ProgressBar } from '@agentic-workstation/ui/ProgressBar'
+import { levelTone } from '@agentic-workstation/ui/RingMeter.utils'
 
 import { useNow } from '../clock.hooks'
 import { USAGE_TICK_MS, USAGE_STALE_MS } from '../usage.constants'
-import {
-  usageTone,
-  windowLabel,
-  windowPercent,
-  formatRemaining,
-  availableAgainAt,
-} from '../usage.utils'
+import { windowLabel, windowPercent, formatRemaining, availableAgainAt } from '../usage.utils'
 import styles from './UsageWindows.module.scss'
 import type { UsageWindowsProps } from './UsageWindows.types'
 
@@ -32,7 +27,7 @@ export const UsageWindows = ({ usage, refusedUntil }: UsageWindowsProps) => {
       <div className={styles.grid}>
         {usage.windows.map((window) => {
           const percent = windowPercent(window, now)
-          const tone = usageTone(percent, window.severity)
+          const tone = levelTone(percent, window.severity)
           const label = windowLabel(window, t)
           const resetsIn = window.resetsAt !== null ? window.resetsAt - now : 0
 

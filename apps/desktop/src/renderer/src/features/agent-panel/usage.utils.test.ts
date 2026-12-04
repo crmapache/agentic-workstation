@@ -5,7 +5,6 @@ import type { UsageWindow, AccountUsage } from '@shared/account-usage'
 import { DAY_MS, HOUR_MS, MINUTE_MS } from '@shared/time-units'
 
 import {
-  usageTone,
   usageRings,
   busiestWindow,
   windowPercent,
@@ -36,13 +35,6 @@ describe('лимиты на экране', () => {
   it('окно, чей сброс прошёл, - пустое, а не вчерашнее', () => {
     expect(windowPercent(window({ percent: 80 }), NOW)).toBe(80)
     expect(windowPercent(window({ percent: 80, resetsAt: NOW - 1 }), NOW)).toBe(0)
-  })
-
-  it('тон - уровень сервера, а без него - процент', () => {
-    expect(usageTone(20, 'normal')).toBe('success')
-    expect(usageTone(20, 'warning')).toBe('warning')
-    expect(usageTone(75, '')).toBe('warning')
-    expect(usageTone(95, 'normal')).toBe('danger')
   })
 
   it('сколько до сброса - днями, часами, минутами', () => {

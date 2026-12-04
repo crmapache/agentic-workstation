@@ -6,11 +6,11 @@ import { GAUGE_VIVID_CALM, GAUGE_VIVID_FULL } from '@shared/panel-prefs'
 import { Card } from '@agentic-workstation/ui/Card'
 import { ProgressBar } from '@agentic-workstation/ui/ProgressBar'
 import { RingMeter } from '@agentic-workstation/ui/RingMeter'
+import { levelTone } from '@agentic-workstation/ui/RingMeter.utils'
 import { Slider } from '@agentic-workstation/ui/Slider'
 
 import { useConversationActions } from '../conversation-actions.hooks'
 import { usePanelPrefs } from '../panel.queries'
-import { usageTone } from '../usage.utils'
 import { PanelScreen } from '../PanelScreen/PanelScreen'
 import { SLIDER_SAVE_MS } from '../../../lib/delayed-save.constants'
 import { useDelayedSave } from '../../../lib/delayed-save.hooks'
@@ -42,7 +42,7 @@ export const CalmColorsScreen = () => {
         <div className={styles.sample} style={vividStyle(vivid)} data-gauge-calm="">
           <ProgressBar
             value={CALM_BAR_PERCENT / 100}
-            tone={usageTone(CALM_BAR_PERCENT, '')}
+            tone={levelTone(CALM_BAR_PERCENT, '')}
             label={percent(CALM_BAR_PERCENT)}
           />
           <div className={styles.ladder}>

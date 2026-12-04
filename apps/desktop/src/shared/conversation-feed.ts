@@ -222,6 +222,19 @@ export type WorkflowFleet = {
 export type CliTaskOutcome = 'completed' | 'failed' | 'stopped'
 
 /**
+ * Шаг агента из task_progress: инструмент и что он делал словами CLI («Running Print word one»,
+ * то же видно в списке задач самого CLI).
+ */
+export type AgentStep = {
+  /** Вид действия по имени инструмента: по нему чип строки, как у вызова в ленте. */
+  kind: ToolActionKind
+  /** Имя инструмента у CLI: строка без слов CLI показывает его. */
+  tool: string
+  /** Что делал словами CLI; пусто - CLI сказал лишь описание самого агента. */
+  activity: string
+}
+
+/**
  * Задача CLI за вызовом: субагент (Task, Agent или поднятый скиллом), флот workflow,
  * фоновая команда Bash, наблюдатель Monitor, будильник, который агент поставил себе (wakeup).
  * taskId - имя задачи у CLI, им её останавливают (stop_task); у будильника его нет.
@@ -237,10 +250,10 @@ export type CliTask = {
   /** Чем занята сейчас - описание из task_progress. */
   activity: string
   /**
-   * Шаги из task_progress - журнал агента без своего потока (поднятого скиллом); старые
-   * срезаются, сколько срезано - trimmed.
+   * Шаги из task_progress - журнал агента, чьих строк лента не получила (продолженный агент,
+   * чей первый запуск не нашёлся); старые срезаются, сколько срезано - trimmed.
    */
-  steps: string[]
+  steps: AgentStep[]
   trimmed: number
   /** Флот workflow; null - отчёта ещё не было или это не workflow. */
   fleet: WorkflowFleet | null

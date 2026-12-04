@@ -6,14 +6,6 @@ import { SECOND_MS } from '@shared/time-units'
 import type { MenuScreen } from './panel.types'
 
 /**
- * Ступени шкалы контекста, как в ACC: до половины - зелёная, до 70% - жёлтая, до 85% -
- * оранжевая, дальше красная - скоро CLI сожмёт разговор сам.
- */
-export const CONTEXT_CALM_SHARE = 0.5
-export const CONTEXT_WARNING_SHARE = 0.7
-export const CONTEXT_DANGER_SHARE = 0.85
-
-/**
  * Через сколько после «стоп» предложить погасить процесс: CLI иногда не отвечает на
  * остановку, если застрял в долгом вызове. Столько же ждёт панель ACC.
  */

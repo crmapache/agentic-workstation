@@ -3,6 +3,7 @@ import type { TFunction } from 'i18next'
 import type { UsageWindowWire } from '@agentic-workstation/remote-protocol/machine-wire-types'
 import type { ConversationWire } from '@agentic-workstation/remote-protocol/wire-types'
 import type { ProgressBarTone } from '@agentic-workstation/ui/ProgressBar.types'
+import { fillTone, paceTone } from '@agentic-workstation/ui/RingMeter.utils'
 
 /**
  * Лимиты на телефоне: окна аккаунта (экран аккаунтов) и показания под полем разговора - контекст
@@ -22,13 +23,20 @@ export const percentText = (percent: number): string => `${Math.round(Math.max(0
 /** Доля полосы: до края, даже если доплата ушла за сотню. */
 export const usageShare = (percent: number): number => Math.min(Math.max(percent / 100, 0), 1)
 
-/** Тон полосы по израсходованному: в запасе, быстрее нормы, близко к пределу, предел. */
-export const usageTone = (percent: number): ProgressBarTone => {
-  if (percent >= 100) return 'danger'
-  if (percent >= 80) return 'high'
-  if (percent >= 50) return 'warning'
+/**
+ * Окно по часам телефона: срок сброса без разницы часов с IDE (offset - насколько часы IDE
+ * впереди), а окно, чей сброс уже прошёл, - новое и пустое, а не вчерашнее, и срока у него нет.
+ */
+export const windowNow = (
+  window: UsageWindowWire,
+  now: number,
+  offset: number,
+): { percent: number; resetsAt: number | null } => {
+  const resetsAt = window.resetsAt === null ? null : window.resetsAt - offset
 
-  return 'success'
+  return resetsAt !== null && resetsAt <= now
+    ? { percent: 0, resetsAt: null }
+    : { percent: window.percent, resetsAt }
 }
 
 /** Показание под полем разговора: заполненность контекста или окно лимита аккаунта. */
@@ -41,14 +49,14 @@ export type Meter = {
   tone: ProgressBarTone
   /** Окно исчерпано, и идёт доплата: кольцо горит, процент застрял на сотне. */
   burning: boolean
-  /** Когда окно сбросится, по часам телефона; null - не сказано или это контекст. */
+  /** Когда окно сбросится, по часам телефона; null - не сказано, уже сбросилось или это контекст. */
   resetsAt: number | null
 }
 
 /**
- * Показания разговора, как кольца под полем окна IDE: контекст (если провайдер назвал окно) и
- * окна лимита его аккаунта. Окно, чей сброс уже прошёл, - новое и пустое, а не вчерашнее.
- * offset - насколько часы IDE впереди часов телефона.
+ * Показания разговора, как кольца под полем окна IDE, и той же шкалой (`RingMeter.utils`):
+ * контекст по заполненности, окна лимита его аккаунта - по темпу до сброса, длину окна называет
+ * IDE. offset - насколько часы IDE впереди часов телефона.
  */
 export const conversationMeters = (
   t: TFunction,
@@ -64,7 +72,7 @@ export const conversationMeters = (
             key: 'context',
             label: t('conversation.meters.context'),
             percent: (tokens / size) * 100,
-            tone: usageTone((tokens / size) * 100),
+            tone: fillTone((tokens / size) * 100),
             burning: false,
             resetsAt: null,
           },
@@ -72,15 +80,14 @@ export const conversationMeters = (
       : []
   const usage = conversation.usage ?? null
   const windows = (usage?.windows ?? []).map((window): Meter => {
-    const resetsAt = window.resetsAt === null ? null : window.resetsAt - offset
-    const percent = resetsAt !== null && resetsAt <= now ? 0 : window.percent
+    const { percent, resetsAt } = windowNow(window, now, offset)
     const burning = percent >= 100 && usage?.extra !== null
 
     return {
       key: `${window.group}|${window.model}`,
       label: windowLabel(t, window),
       percent,
-      tone: burning ? 'accent' : usageTone(percent),
+      tone: burning ? 'accent' : paceTone(percent, resetsAt, window.span ?? null, now),
       burning,
       resetsAt,
     }

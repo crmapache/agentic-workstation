@@ -1,38 +1,11 @@
 import { useRef, useState, useEffect, useLayoutEffect } from 'react'
 import type { RefObject, SyntheticEvent } from 'react'
 
-import type { ImageFile } from '../image-file.queries'
-import { watchOutsideFiles } from '../outside-watch'
-import { useSelectionStore } from '../../../state/selection.store'
+import { contentSize } from '../editor.utils'
+import { zoomStep, wheelScale } from '../zoom.utils'
+import { IMAGE_ZOOM } from './ImageView.constants'
 import type { Size, ImageZoom, ZoomAnchor, ScreenPoint } from './ImageView.types'
-import { anchorOf, fitScale, zoomStep, wheelScale, contentSize } from './ImageView.utils'
-
-/**
- * Картинка вне проекта на виду - под слежением, как открытый текст вне проекта: агент
- * перезаписал скриншот - вкладка показывает новый. Картинку проекта видит слежение проекта.
- */
-export const useWatchOutsideImage = (projectId: string, path: string) => {
-  useEffect(() => {
-    watchOutsideFiles('image', [{ projectId, path }])
-
-    return () => watchOutsideFiles('image', [])
-  }, [projectId, path])
-}
-
-/**
- * Картинку, которую показывали, удалили на диске - вкладка закрывается сама, как у текста
- * без своих правок (WebStorm так же). Открыли то, чего уже нет, - вкладка остаётся и
- * говорит, что файла нет.
- */
-export const useCloseWhenGone = (projectId: string, path: string, image: ImageFile | undefined) => {
-  const closeTabs = useSelectionStore((state) => state.closeTabs)
-  const wasShown = useRef(false)
-
-  useEffect(() => {
-    if (image?.kind === 'image') wasShown.current = true
-    else if (image?.kind === 'missing' && wasShown.current) closeTabs(projectId, [path])
-  }, [closeTabs, projectId, path, image])
-}
+import { anchorOf, fitScale } from './ImageView.utils'
 
 /**
  * Место под картинку - без полей. Первый замер - сразу, до кадра: иначе картинка успела бы
@@ -112,7 +85,7 @@ export const useImageZoom = () => {
     const handleWheel = (event: WheelEvent) => {
       if (!event.ctrlKey && !event.metaKey) return
 
-      const next = wheelScale(scaleRef.current, event.deltaY)
+      const next = wheelScale(scaleRef.current, event.deltaY, IMAGE_ZOOM)
 
       event.preventDefault()
       if (next === scaleRef.current) return
@@ -144,7 +117,7 @@ export const useImageZoom = () => {
   const handleDoubleClick = (event: ScreenPoint) =>
     zoom === 'fit' ? zoomTo(1, event) : setZoom('fit')
 
-  const handleZoom = (direction: 1 | -1) => zoomTo(zoomStep(scale, direction))
+  const handleZoom = (direction: 1 | -1) => zoomTo(zoomStep(scale, direction, IMAGE_ZOOM))
 
   const handleFit = () => setZoom('fit')
 

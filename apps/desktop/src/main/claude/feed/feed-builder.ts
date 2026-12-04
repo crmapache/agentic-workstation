@@ -38,11 +38,7 @@ export type FeedChanges = {
 /** Шов форка: строка источника, до которой форк его несёт, имя и сессия источника. */
 export type ForkSeam = { at: string; title: string; sourceSessionId: string; whole: boolean }
 
-const parentOf = (message: CliMessage) => {
-  const parent = message['parent_tool_use_id']
-
-  return typeof parent === 'string' && parent ? parent : null
-}
+const parentOf = (message: CliMessage) => stringField(message, 'parent_tool_use_id') || null
 
 /** Модель настоящая, а не служебная метка CLI («<synthetic>» у прерванного ответа). */
 const realModel = (model: string) => (model && !model.startsWith('<') ? model : '')
@@ -64,7 +60,8 @@ export class FeedBuilder {
     (code, detail, extra) => this.addNotice(code, detail, extra),
     () => !this.replaying,
   )
-  private readonly agents = this.background.agents
+  /** Агенты и фоновые задачи; разговор связывает через них строки продолженного агента. */
+  readonly agents = this.background.agents
   private readonly results = new ToolResults(this.store, this.taskList, this.background)
   private readonly service = new ServiceRows({
     store: this.store,
@@ -124,8 +121,12 @@ export class FeedBuilder {
     return { model: this.lastModel, abandonedQuestion: this.abandoned }
   }
 
-  /** Строка CLI. replay - строка транскрипта: сообщения человека берутся из неё. */
-  apply(message: CliMessage, replay = false): void {
+  /**
+   * Строка CLI. replay - строка транскрипта: сообщения человека берутся из неё. Строка агента,
+   * чей первый запуск связан с другой карточкой (`AgentLines`), идёт в эту карточку.
+   */
+  apply(line: CliMessage, replay = false): void {
+    const message = this.agents.relink(line)
     const at = lineTime(message, this.now())
 
     this.replaying = replay

@@ -186,22 +186,39 @@ describe('задача за вызовом', () => {
     expect(tool(builder, 't1')?.task).toMatchObject({ taskId: 't1-id', kind: 'agent' })
   })
 
-  it('шаги из task_progress копятся в журнал агента, у workflow - нет', () => {
+  it('шаги из task_progress копятся в журнал агента словами CLI, у workflow - нет', () => {
     const builder = new FeedBuilder()
 
     builder.apply(
-      system('task_started', { task_id: 'bg-a', tool_use_id: 'x', task_type: 'local_agent' }),
+      system('task_started', {
+        task_id: 'bg-a',
+        tool_use_id: 'x',
+        task_type: 'local_agent',
+        description: 'Probe walker',
+      }),
     )
     builder.apply(system('task_progress', { task_id: 'bg-a', last_tool_name: 'Read' }))
     builder.apply(
       system('task_progress', { task_id: 'bg-a', last_tool_name: 'Grep', description: 'Grepping' }),
     )
+    // Инструмент без своих слов CLI подписывает описанием агента - это не слова шага.
+    builder.apply(
+      system('task_progress', {
+        task_id: 'bg-a',
+        last_tool_name: 'SubagentHandback',
+        description: 'Probe walker',
+      }),
+    )
     launchWorkflow(builder)
     builder.apply(system('task_progress', { task_id: 'wf-1', last_tool_name: 'review:bugs' }))
 
     expect(tool(builder, 'x')?.task).toMatchObject({
-      steps: ['Read', 'Grep'],
-      activity: 'Grepping',
+      steps: [
+        { kind: 'read', tool: 'Read', activity: '' },
+        { kind: 'search', tool: 'Grep', activity: 'Grepping' },
+        { kind: 'other', tool: 'SubagentHandback', activity: '' },
+      ],
+      activity: 'Probe walker',
     })
     expect(tool(builder, 'w1')?.task?.steps).toEqual([])
   })
@@ -279,11 +296,15 @@ describe('withStep', () => {
 
     if (!task) throw new Error('нет задачи')
 
-    const full = { ...task, steps: Array.from({ length: MAX_AGENT_STEPS }, (_, i) => `s${i}`) }
-    const next = withStep({ ...full, trimmed: 4 }, 'last')
+    const step = (tool: string) => ({ kind: 'other' as const, tool, activity: '' })
+    const full = {
+      ...task,
+      steps: Array.from({ length: MAX_AGENT_STEPS }, (_, i) => step(`s${i}`)),
+    }
+    const next = withStep({ ...full, trimmed: 4 }, step('last'))
 
     expect(next.steps).toHaveLength(MAX_AGENT_STEPS)
-    expect(next.steps.at(-1)).toBe('last')
+    expect(next.steps.at(-1)).toEqual(step('last'))
     expect(next.trimmed).toBe(5)
   })
 })

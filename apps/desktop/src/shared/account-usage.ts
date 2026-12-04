@@ -1,3 +1,5 @@
+import { DAY_MS, HOUR_MS } from './time-units'
+
 /**
  * Лимиты подписки по аккаунту (ADR 0009): окна расхода, как их называет сервер провайдера
  * (у Claude - ответ CLI на `get_usage`, у Codex - лимиты аккаунта), и доплата сверх тарифа.
@@ -24,3 +26,21 @@ export type AccountUsage = {
   extra: { percent: number | null } | null
   fetchedAt: number
 }
+
+/** Длина окон тарифа. Месяц (окно Kimi Code) - от сброса до сброса тридцать дней: календарь темпу не нужен. */
+export const FIVE_HOUR_MS = 5 * HOUR_MS
+export const WEEK_MS = 7 * DAY_MS
+export const MONTH_MS = 30 * DAY_MS
+
+/**
+ * Длина окна по имени - по ней считается ровный темп до сброса; незнакомое окно - null, у него
+ * только предел. Телефону её называет IDE (`UsageWindowWire.span`): имён окон он не знает.
+ */
+export const windowSpan = (group: string): number | null =>
+  group === 'session'
+    ? FIVE_HOUR_MS
+    : group === 'weekly'
+      ? WEEK_MS
+      : group === 'monthly'
+        ? MONTH_MS
+        : null

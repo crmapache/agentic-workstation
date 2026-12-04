@@ -5,6 +5,7 @@ import { defineConfig } from 'electron-vite'
 import react from '@vitejs/plugin-react'
 
 import { browserBridgePlugin } from './native-host.vite'
+import { pdfjsAssetsPlugin } from './pdfjs-assets.vite'
 
 const shared = resolve(__dirname, 'src/shared')
 
@@ -19,7 +20,8 @@ export default defineConfig({
     resolve: { alias: { '@shared': shared } },
   },
   renderer: {
-    plugins: [react()],
+    // Ресурсы pdf.js (шрифты, карты кодировок, wasm) рядом с окном - вкладка PDF, ADR 0161.
+    plugins: [react(), pdfjsAssetsPlugin(__dirname)],
     resolve: {
       alias: { '@shared': shared },
       // Одна копия React на всё окно: пакет дизайн-системы лежит отдельно и без

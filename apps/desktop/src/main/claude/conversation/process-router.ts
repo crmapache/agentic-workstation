@@ -4,6 +4,7 @@ import type { CliMessage } from '../cli/cli-messages'
 import { recordField, stringField } from '../cli/cli-messages'
 import type { TurnEnd, ConversationRuntime } from '../../agents/conversation/conversation-runtime'
 import { noteBackground, awaitsBackground } from '../../agents/feed/background-work'
+import { linkResumedAgents } from './agent-launches'
 import { claudeOf } from './claude-conversation'
 import { mergeCommands, modelsFromReply, commandsFromInit, commandsFromChange } from './cli-replies'
 import { COMMAND_RESULT_GRACE_MS, BACKGROUND_WAKE_GRACE_MS } from './conversation.constants'
@@ -206,6 +207,7 @@ const routeLine = (runtime: ConversationRuntime, message: CliMessage): void => {
   if (edit) announceAgentEdit(edit)
   feed.builder.apply(message)
   feed.schedule()
+  linkResumedAgents(runtime)
 
   noteBackground(runtime, feed.builder, BACKGROUND_WAKE_GRACE_MS)
 
