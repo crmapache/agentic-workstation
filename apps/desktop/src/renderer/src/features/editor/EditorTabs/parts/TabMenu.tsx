@@ -1,4 +1,4 @@
-import { X, Copy, ListX, History, SquareX, ArrowRightToLine } from 'lucide-react'
+import { X, Copy, ListX, History, SquareX, FolderOpen, ArrowRightToLine } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
 import { Menu } from '@agentic-workstation/ui/Menu'
@@ -11,17 +11,20 @@ import type { TabMenuProps } from '../EditorTabs.types'
 import { requestCloseTabs } from '../../editor-close'
 import { isOutsidePath } from '../../../../lib/path.utils'
 import { tabTarget } from '../../../../state/editor-tabs.utils'
+import { REVEAL_LABEL } from '../../../../state/reveal.constants'
+import { useRevealInFolder } from '../../../../state/reveal.hooks'
 import { useSelectionStore } from '../../../../state/selection.store'
 
 /**
  * Меню правой кнопки на вкладке, как в WebStorm: закрыть эту, остальные, все справа или все
- * сразу; скопировать путь от корня проекта; у файла проекта - его локальная история. Встаёт
- * под вкладкой.
+ * сразу; скопировать путь от корня проекта, показать файл в Finder (Проводнике); у файла
+ * проекта - его локальная история. Встаёт под вкладкой.
  */
 export const TabMenu = ({ projectId, keys, target, onClose }: TabMenuProps) => {
   const { t } = useTranslation()
   const { id, ref, onToggle } = useAnchoredPopover(target?.anchor ?? null, onClose)
   const openHistory = useSelectionStore((state) => state.openHistory)
+  const reveal = useRevealInFolder(projectId)
   const key = target?.key ?? ''
   const index = keys.indexOf(key)
   const { kind, path } = tabTarget(key)
@@ -44,6 +47,11 @@ export const TabMenu = ({ projectId, keys, target, onClose }: TabMenuProps) => {
   const handleCopy = () => {
     ref.current?.hidePopover()
     void navigator.clipboard.writeText(path)
+  }
+
+  const handleReveal = () => {
+    ref.current?.hidePopover()
+    reveal(path)
   }
 
   const handleHistory = () => {
@@ -69,6 +77,7 @@ export const TabMenu = ({ projectId, keys, target, onClose }: TabMenuProps) => {
           <MenuItem icon={ListX} label={t('editor.tabs.menu.closeAll')} onSelect={handleCloseAll} />
           <MenuSeparator />
           <MenuItem icon={Copy} label={t('editor.tabs.menu.copyPath')} onSelect={handleCopy} />
+          <MenuItem icon={FolderOpen} label={t(REVEAL_LABEL)} onSelect={handleReveal} />
           {hasHistory && (
             <MenuItem
               icon={History}

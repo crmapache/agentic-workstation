@@ -27,7 +27,7 @@ import type { ConversationOps } from './panel-actions'
 import { PanelActions } from './panel-actions'
 import { PanelPersistence } from './panel-persistence'
 import type { StoredPanel } from './panel-state'
-import { toStored, freshConversation } from './panel-state'
+import { toOpenStored, freshConversation } from './panel-state'
 import { SHUTDOWN_MAX_MS } from './panel.constants'
 import { ProjectCommands } from './project-commands'
 import { markSpares } from './spare-tabs'
@@ -423,8 +423,12 @@ export abstract class AgentPanel {
    * Выход из IDE: сессии, команды «!» и разовые команды CLI гасятся с ожиданием, а
    * вкладки дописываются на диск. Без ожидания таймер добивания не успел бы сработать, и
    * упрямый CLI пережил бы IDE вместе со своими MCP-серверами. extra - своё наследника.
+   * Работающие разговоры сначала помечаются оборванными (ADR 0165): гаснущая сессия ещё может
+   * дописать поля хода, а на диск должно уйти, что работа встала из-за выхода.
    */
   async shutdown(extra: Promise<unknown> = Promise.resolve()): Promise<void> {
+    for (const runtime of this.runtimes.values()) runtime.noteCutShort()
+
     const stopped = Promise.all([
       ...[...this.runtimes.values()].map((runtime) => runtime.dispose()),
       extra,
@@ -474,7 +478,7 @@ export abstract class AgentPanel {
   /** Что о вкладках хранится на диске. */
   private stored(): StoredPanel {
     return {
-      conversations: [...this.runtimes.values()].map((runtime) => toStored(runtime.meta)),
+      conversations: [...this.runtimes.values()].map((runtime) => toOpenStored(runtime.meta)),
       closed: this.tabs.stored(),
       activeByProject: this.activeByProject,
       commandsByProject: this.commands.stored(),

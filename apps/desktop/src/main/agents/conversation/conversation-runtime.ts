@@ -5,6 +5,7 @@ import type {
   ConversationUsage,
   ConversationOptions,
 } from '@shared/conversation'
+import { isWorking } from '@shared/conversation'
 import type {
   NoticeCode,
   StopReason,
@@ -28,9 +29,6 @@ import type { Outgoing } from './outbox'
 import { ConversationOutbox } from './outbox'
 import { matchesRequest } from './request-match'
 import { SessionRecycle } from './session-recycle'
-
-/** Разговор работает: идёт ход (с вопросами к человеку) или фон, который разбудит агента. */
-const isWorking = (meta: Conversation): boolean => meta.status !== 'idle' || meta.backgroundWork
 
 /** Чем кончился ход: остановкой, ошибкой и с какими цифрами контекста. */
 export type TurnEnd = { interrupted: boolean; isError: boolean; usage: ConversationUsage }
@@ -221,6 +219,20 @@ export class ConversationRuntime {
   }
 
   /**
+   * IDE уходит, а разговор работает (ADR 0165): работа оборвана, вернувшейся вкладке - предложить
+   * продолжить. Отметка ставится до того, как гаснет сессия: что бы ни сделал её уход с
+   * полями хода, на диск уйдёт «оборвано».
+   */
+  noteCutShort(): void {
+    if (isWorking(this.meta)) this.update({ cutShort: 'due' })
+  }
+
+  /** Окно положило в поле чип «продолжить»: второй раз не предлагать (ADR 0165). */
+  noteContinueOffered(): void {
+    if (this.meta.cutShort === 'due') this.update({ cutShort: 'offered' })
+  }
+
+  /**
    * Закрыть вкладку: сессия гасится, начатый подъём не доведётся. Коннекторы узнают, что
    * разговора больше нет: его вкладки браузера закрываются сразу, а не ждут новую сессию.
    */
@@ -255,6 +267,9 @@ export class ConversationRuntime {
   /**
    * Статус из двух вещей: ждут ли ответа вопросы и идёт ли основной ход. Новый ход
    * снимает прошлую остановку, ошибку и поломку: точка вкладки говорит о том, что идёт сейчас.
+   * Он же продолжает работу, оборванную уходом IDE (ADR 0165), кто бы его ни начал: поле,
+   * телефон, очередь, звонок - чип «продолжить» в поле больше не к месту. У погашенного
+   * разговора ход не новый: это последние строки сессии, которую IDE гасит, уходя.
    */
   syncStatus(): void {
     const [first] = this.held
@@ -263,12 +278,14 @@ export class ConversationRuntime {
     const settled = outcome === 'error' || outcome === 'crashed' || outcome === 'interrupted'
     const { builder } = this.feed
     const backgroundWork = awaitsBackground(builder)
+    const resumed = this.turnActive && !this.disposed && this.meta.cutShort !== undefined
 
     this.update({
       pending: first?.pending ?? null,
       pendingCount: this.held.length,
       status,
       outcome: this.turnActive && settled ? 'done' : outcome,
+      ...(resumed && { cutShort: undefined }),
       backgroundWork,
       // Счётчик работы для строки статуса: паузы на вопросах, конец, когда всё встало.
       ...syncWork(builder.work, status, backgroundWork, Date.now()),

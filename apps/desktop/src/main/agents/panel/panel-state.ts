@@ -1,4 +1,5 @@
-import type { TitleSource, TurnOutcome, Conversation } from '@shared/conversation'
+import type { CutShort, TitleSource, TurnOutcome, Conversation } from '@shared/conversation'
+import { isWorking } from '@shared/conversation'
 import type { PanelPrefs } from '@shared/panel-prefs'
 
 import type { ClosedTab } from './closed-tabs'
@@ -38,6 +39,11 @@ type StoredTabFields = {
    * стоит на «ctx 0%», пока процесс не поднят. Без окна цифры не пишутся.
    */
   context?: StoredContext | undefined
+  /**
+   * Работу оборвал уход IDE (ADR 0165): из файла открытых вкладок - и то, что работало при
+   * последней записи (toOpenStored). Нет - не обрывал.
+   */
+  cutShort?: CutShort | undefined
 }
 
 /** Занятое и окно контекста на диске. */
@@ -78,6 +84,7 @@ export const freshConversation = (stored: StoredConversation): Conversation => (
   workStartedAt: null,
   workPausedMs: 0,
   error: null,
+  cutShort: stored.cutShort,
 })
 
 export const toStored = (conversation: Conversation): StoredConversation => ({
@@ -101,4 +108,14 @@ export const toStored = (conversation: Conversation): StoredConversation => ({
   ...(conversation.usage.contextWindow > 0 && {
     context: { tokens: conversation.usage.contextTokens, window: conversation.usage.contextWindow },
   }),
+  ...(conversation.cutShort && { cutShort: conversation.cutShort }),
 })
+
+/**
+ * Открытая вкладка в файл панели (ADR 0165): работающий разговор пишется оборванным. Файл
+ * переписывается после каждого изменения, поэтому после выхода, сбоя или перезагрузки IDE с
+ * диска встаёт оборванным ровно то, что работало в последний момент. Закрытая вкладка так не
+ * пишется (toStored): её работу остановил человек, а не уход IDE.
+ */
+export const toOpenStored = (conversation: Conversation): StoredConversation =>
+  isWorking(conversation) ? { ...toStored(conversation), cutShort: 'due' } : toStored(conversation)

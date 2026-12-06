@@ -1,5 +1,13 @@
 import type { LucideIcon } from 'lucide-react'
-import { Image, Quote, CalendarX2, SquareSlash, SquareKanban, ClipboardList } from 'lucide-react'
+import {
+  Play,
+  Image,
+  Quote,
+  CalendarX2,
+  SquareSlash,
+  SquareKanban,
+  ClipboardList,
+} from 'lucide-react'
 
 import type { ChipKind } from '@shared/message-draft'
 
@@ -40,7 +48,7 @@ export const CHIP_PATH_KINDS: Record<PathChipKind, FileIconKind> = {
 
 /**
  * Значок чипа без пути: картинка, команда, цитата, вставка, карточка (значок вида трекера),
- * накладка звонков.
+ * накладка звонков, «продолжить» оборванную уходом IDE работу.
  */
 export const CHIP_ICONS: Record<Exclude<ChipKind, PathChipKind>, LucideIcon> = {
   img: Image,
@@ -49,4 +57,5 @@ export const CHIP_ICONS: Record<Exclude<ChipKind, PathChipKind>, LucideIcon> = {
   paste: ClipboardList,
   card: SquareKanban,
   overlap: CalendarX2,
+  continue: Play,
 }

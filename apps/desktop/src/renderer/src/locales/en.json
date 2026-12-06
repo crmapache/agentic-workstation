@@ -1001,6 +1001,13 @@
       "unsaved": "This file has unsaved changes that conflict with the disk. Resolve them in the editor first."
     }
   },
+  "reveal": {
+    "label": "Reveal in Finder",
+    "labelWindows": "Reveal in File Explorer",
+    "missing": "It is no longer on disk.",
+    "failed": "Couldn't show it in Finder.",
+    "failedWindows": "Couldn't show it in File Explorer."
+  },
   "changes": {
     "noProjectTitle": "No project open",
     "noProjectText": "Open a folder to see what changed in it.",
@@ -3443,6 +3450,7 @@
       "menuCustom": "Added by you"
     },
     "chips": {
+      "continueHint": "The IDE closed while the agent was working. Send to let it carry on, or remove it.",
       "expand": "Insert as plain text",
       "remove": "Remove {{name}}",
       "showQuote": "Show where {{name}} was quoted",

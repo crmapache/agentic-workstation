@@ -1,7 +1,7 @@
+import { textLanguage } from '@shared/text-language'
 import type { VoiceLanguage } from '@shared/voice'
 
 import { speakableLines } from '../speech/speakable'
-import { textLanguage } from '../speech/text-language'
 import type { CallMouth } from './call-mouth'
 import type { Utterance } from './utterances'
 import { phrasesOf } from './voice-phrases'

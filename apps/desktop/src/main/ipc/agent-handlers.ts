@@ -185,6 +185,8 @@ export const createAgentHandlers = (
     },
     'agent:setPinned': ({ provider, conversationId, pinned }) =>
       panels.get(provider).tabs.setPinned(id(conversationId), pinned === true),
+    'agent:continueOffered': ({ provider, conversationId }) =>
+      panels.get(provider).actions.continueOffered(id(conversationId)),
     // Разбор и проверка патча - у панели: там же значения по умолчанию и пределы.
     'agent:setPrefs': ({ provider, patch }) => panels.get(provider).setPrefs(patch),
     'agent:takeQueued': ({ provider, conversationId, queuedId }) => {

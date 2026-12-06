@@ -1,3 +1,4 @@
+import { textLanguage } from '@shared/text-language'
 import type { VoiceLanguage, VoiceSettings } from '@shared/voice'
 import type { VoiceReadRefusal } from '@shared/voice-reading'
 
@@ -6,7 +7,6 @@ import type { SpokenAnswer } from '../call/call-mouth'
 import type { Timer } from '../call/utterances'
 import type { DeepgramDial } from '../deepgram/deepgram-link'
 import { speakableSentences } from '../speech/speakable'
-import { textLanguage } from '../speech/text-language'
 import type { ReadingSink } from './reading'
 import { Reading } from './reading'
 

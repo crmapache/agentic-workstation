@@ -1,7 +1,12 @@
 import { isAbsolute } from 'node:path'
 
 import type { ForkOrigin, TurnOutcome, QueuedMessage, PermissionMode } from '@shared/conversation'
-import { EFFORT_LEVELS, TITLE_SOURCES, PERMISSION_MODES } from '@shared/conversation'
+import {
+  EFFORT_LEVELS,
+  TITLE_SOURCES,
+  CUT_SHORT_STATES,
+  PERMISSION_MODES,
+} from '@shared/conversation'
 
 import { parseMessageDraft } from '../agents/conversation/message-draft'
 import { parseClosed } from '../agents/panel/closed-tabs'
@@ -80,14 +85,20 @@ const parseConversation = (value: unknown, rules: ParseRules): StoredConversatio
   }
 }
 
-/** Ранг имени, группа и итог хода; нет в файле - умолчания freshConversation. */
+/**
+ * Ранг имени, группа, итог хода, закрепление (ADR 0100: полоса на старте ставит закреплённые
+ * первыми, `regroup`) и оборванная уходом IDE работа (ADR 0165); нет в файле - умолчания
+ * freshConversation.
+ */
 const parseTabFields = (record: Record<string, unknown>) => ({
   titleSource: TITLE_SOURCES.find((source) => source === record['titleSource']),
   groupId: text(record['groupId']) || undefined,
   depth: Number.isInteger(record['depth']) ? Math.max(0, record['depth'] as number) : undefined,
   outcome: typeof record['outcome'] === 'string' ? toOutcome(record['outcome']) : undefined,
   fastMode: typeof record['fastMode'] === 'boolean' ? record['fastMode'] : undefined,
+  pinned: record['pinned'] === true ? true : undefined,
   context: parseContext(record['context']),
+  cutShort: CUT_SHORT_STATES.find((state) => state === record['cutShort']),
 })
 
 const count = (value: unknown) =>

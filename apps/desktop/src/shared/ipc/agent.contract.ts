@@ -263,6 +263,14 @@ export type AgentInvokeContract = {
     request: PanelRequest & ConversationRequest & { pinned: boolean }
     response: AgentPanelState
   }
+  /**
+   * Окно положило в поле чип «продолжить» работы, оборванной уходом IDE (ADR 0165): второй раз
+   * его не предлагать - ни после смены вкладки, ни после перезапуска.
+   */
+  'agent:continueOffered': {
+    request: PanelRequest & ConversationRequest
+    response: AgentPanelState
+  }
   /** Вынуть сообщение из очереди в поле: пока его правят, оно вне очереди и не уйдёт. */
   'agent:takeQueued': {
     request: PanelRequest & ConversationRequest & { queuedId: string }
@@ -342,6 +350,7 @@ export const AGENT_CHANNELS = {
   'agent:moveTab': true,
   'agent:moveGroup': true,
   'agent:setPinned': true,
+  'agent:continueOffered': true,
   'agent:takeQueued': true,
   'agent:moveQueued': true,
   'agent:setPrefs': true,

@@ -1,3 +1,4 @@
+import { readLanguage, textLanguage } from '@shared/text-language'
 import type { VoiceRegion, VoiceLanguage } from '@shared/voice'
 
 import type { SampleRequest } from '../voice-samples'
@@ -5,7 +6,6 @@ import type { DeepgramDial } from '../deepgram/deepgram-link'
 import type { SpeakEvent } from '../deepgram/flux-speak'
 import { FluxSpeak, PLAY_BYTES_PER_MS } from '../deepgram/flux-speak'
 import { speakableLines } from '../speech/speakable'
-import { readLanguage, textLanguage } from '../speech/text-language'
 import type { Answer } from './mouth-answer'
 import { rewind, heardPart, newAnswer, HEARD_SLACK_MS } from './mouth-answer'
 import { SpokenWaiters } from './spoken-waiters'

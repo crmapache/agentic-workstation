@@ -23,8 +23,8 @@ import type { ConversationPaneProps } from './ConversationPane.types'
  * Один разговор: лента (или приветствие, пока в ней пусто), над полем - то, что ждёт
  * человека, внизу - поле ввода и строка под ним (модель, усилие, режим, лимиты). Лента
  * грузится запросом и дальше живёт событиями.
- * Клавиши панели (Esc, Shift+Tab, цифры карточек) слушает вся панель, меню у
- * выделенного - поверх ленты.
+ * Клавиши панели (Esc, Shift+Tab, цифры карточек) слушает вся панель, цифры - и мимо неё
+ * (usePaneKeys), меню у выделенного - поверх ленты.
  */
 export const ConversationPane = ({ project, conversation }: ConversationPaneProps) => {
   const { data: feed, isPending } = useConversationFeed(conversation?.id)

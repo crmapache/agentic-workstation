@@ -1,4 +1,5 @@
 import type { Conversation } from '@shared/conversation'
+import { isWorking } from '@shared/conversation'
 
 import type { DotState } from './StatusDot.types'
 
@@ -6,13 +7,6 @@ type DotSource = Pick<
   Conversation,
   'status' | 'outcome' | 'pending' | 'turnStartedAt' | 'backgroundWork'
 >
-
-/**
- * Работает ли агент: идёт ход или фон, который его разбудит (агенты, команда, наблюдатель,
- * будильник). Это «running» точки и вопрос перед закрытием вкладки клавишей.
- */
-export const isWorking = (conversation: DotSource): boolean =>
-  conversation.status !== 'idle' || conversation.backgroundWork
 
 /**
  * Состояние точки вкладки. Сначала поломка: ход оборван против воли, и даже фоновая

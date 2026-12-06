@@ -142,6 +142,7 @@ export const createInvokeHandlers = (services: Services): InvokeHandlers => {
       new FileOpsService({
         listFiles: (root) => search.listFiles(root),
         trash: (absolute) => shell.trashItem(absolute),
+        reveal: (absolute) => shell.showItemInFolder(absolute),
         history,
       }),
     ),

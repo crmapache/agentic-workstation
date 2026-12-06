@@ -361,6 +361,7 @@ describe('локальная история', () => {
     const files = new FileOpsService({
       listFiles: listProjectFiles,
       trash: (absolute) => rm(absolute, { recursive: true }),
+      reveal: () => undefined,
       history,
     })
 

@@ -72,6 +72,7 @@ export const AgentPanelView = () => {
   return (
     <div
       className={styles.agentPanelView}
+      data-agent-panel
       onFocus={focus.handleFocus}
       onBlur={focus.handleBlur}
       onKeyDown={keys.handleKeyDown}

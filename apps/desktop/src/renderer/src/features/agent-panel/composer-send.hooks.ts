@@ -4,6 +4,7 @@ import type { CommandEntry } from '@shared/slash-catalog'
 import type { Project } from '@shared/workspace'
 
 import { useComposerStore } from './composer.store'
+import { spelledTokens } from './continue-chip.utils'
 import { useConversationActions } from './conversation-actions.hooks'
 import type { ComposerDraft, OutgoingMessage } from './draft.types'
 import {
@@ -96,13 +97,15 @@ export const useComposerSend = (options: SendOptions) => {
   }
 
   const submit = async (mode: 'send' | 'queue') => {
-    const typed = trimTrailingSpace(draft.tokens)
+    // Чип «продолжить» (ADR 0165) уходит словом - и модели, и в ленту, и в историю ↑.
+    const spelled = spelledTokens(draft.tokens)
+    const typed = trimTrailingSpace(spelled)
     const plain = tokensText(typed).trim()
     const state = store.getState()
 
     if (!hasContent({ tokens: typed, quotes: draft.quotes })) return
 
-    state.rememberSent(draftKey, draft.tokens)
+    state.rememberSent(draftKey, spelled)
     state.setDraft(draftKey, EMPTY_DRAFT)
 
     if (plain.startsWith('!')) return runShell(plain.slice(1).trim())

@@ -10,7 +10,7 @@ import type {
 import type { HistoryCause } from '@shared/local-history'
 import type { ProjectFileList } from '@shared/search'
 
-import { checkMove, copyEntry, moveEntry, trashEntry, createEntry } from './file-ops'
+import { checkMove, copyEntry, moveEntry, trashEntry, createEntry, revealEntry } from './file-ops'
 import { resolveInsideRoot } from './project-paths'
 import { decodeText } from './text-file.utils'
 import { writeTextFile } from './text-write'
@@ -46,6 +46,8 @@ export type FileOpsHost = {
   listFiles: (root: string) => Promise<ProjectFileList>
   /** В корзину системы (shell.trashItem). */
   trash: (absolute: string) => Promise<void>
+  /** Показать в Finder или Проводнике (shell.showItemInFolder). */
+  reveal: (absolute: string) => void
   history?: FileOpsHistory
 }
 
@@ -165,6 +167,11 @@ export class FileOpsService {
 
       return outcome
     })
+  }
+
+  /** Показать в Finder или Проводнике: диск только читается, очередь проекта не нужна. */
+  reveal(root: string, path: string): Promise<FileOpOutcome> {
+    return revealEntry(root, path, this.host.reveal)
   }
 
   private queued<T>(root: string, job: () => Promise<T>): Promise<T> {

@@ -5,6 +5,7 @@ import { cardLink } from '@shared/tracker-link'
 
 import type { ClipboardPicture } from '../../lib/draft-clipboard'
 import { tokensHtml, PICTURES_ATTRIBUTE, CLIPBOARD_ATTRIBUTE } from '../../lib/draft-clipboard'
+import { spelledTokens } from './continue-chip.utils'
 import { tokensText, isPastedImage } from './draft.utils'
 
 /**
@@ -42,12 +43,17 @@ export const clipboardTextOf = (tokens: readonly DraftToken[]): string =>
 
 /**
  * Что кладётся в text/html: куски и тот же текст, что увидит модель; у картинок отправленного
- * сообщения - их места в журнале, по ним вставка достанет байты.
+ * сообщения - их места в журнале, по ним вставка достанет байты. Чип «продолжить» - словом
+ * (ADR 0165): чипом он живёт только в поле своего разговора.
  */
 export const clipboardHtml = (
   tokens: readonly DraftToken[],
   pictures: readonly ClipboardPicture[] = [],
-): string => tokensHtml(tokens, tokensText(tokens), pictures)
+): string => {
+  const spelled = spelledTokens(tokens)
+
+  return tokensHtml(spelled, tokensText(spelled), pictures)
+}
 
 const DATA_URL = /^data:image\/[\w+.-]+;base64,[A-Za-z0-9+/]+=*$/
 

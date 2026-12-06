@@ -1,7 +1,7 @@
+import { readLanguage } from '@shared/text-language'
 import type { VoiceLanguage } from '@shared/voice'
 import { isVoiceLanguage } from '@shared/voice'
 
-import { readLanguage } from '../speech/text-language'
 import { wordsOf, isAddressed } from './voice-words'
 
 /**

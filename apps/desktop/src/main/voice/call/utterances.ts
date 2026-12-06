@@ -1,9 +1,9 @@
+import { readLanguage } from '@shared/text-language'
 import type { VoiceLanguage, VoiceLanguageMode } from '@shared/voice'
 import { isVoiceLanguage } from '@shared/voice'
 
 import type { FluxTurn, FluxWord } from '../deepgram/flux-turn'
 import { confidenceOf } from '../deepgram/flux-turn'
-import { readLanguage } from '../speech/text-language'
 import { isForeign, askedLanguage } from './call-language'
 import { wordsOf, isStopOnly, isAddressed, isBackchannel } from './voice-words'
 

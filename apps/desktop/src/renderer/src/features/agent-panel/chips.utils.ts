@@ -55,12 +55,13 @@ const cardPreview = (text: string): string => {
 
 /**
  * Подпись на самом чипе: имя файла (путь целиком - в тексте модели), начало цитаты, заголовок
- * карточки или разбора накладки.
+ * карточки или разбора накладки, слово «продолжить».
  */
 export const chipLabel = (chip: DraftChip): string => {
   if (chip.kind === 'quote') return `${chip.value}: ${quotePreview(chip.text ?? '')}`
   if (chip.kind === 'paste') return pastePreview(chip.text ?? '')
   if (chip.kind === 'cmd') return `/${chip.value}`
+  if (chip.kind === 'continue') return chip.value
   if (chip.kind === 'card' || chip.kind === 'overlap') return cardPreview(chip.text ?? '')
 
   const name = truncateMiddle(baseName(chip.value))

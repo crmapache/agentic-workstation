@@ -77,6 +77,9 @@ export const useConversationActions = () => {
       moveTab: (conversationId: string, beforeId: string | null) =>
         run(invoke('agent:moveTab', { provider, conversationId, beforeId })),
       /** Закрепить или открепить вкладку - с её группой форков. */
+      /** Поле положило чип «продолжить» оборванной уходом IDE работы: больше не предлагать. */
+      continueOffered: (conversationId: string) =>
+        run(invoke('agent:continueOffered', { provider, conversationId })),
       setPinned: (conversationId: string, pinned: boolean) =>
         run(invoke('agent:setPinned', { provider, conversationId, pinned })),
       send: (conversationId: string, message: OutgoingMessage) =>
