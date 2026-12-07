@@ -4,6 +4,7 @@ import type { FeedPatch } from '@shared/conversation-feed'
 import type { BrowserRuntime } from '../browser/browser-runtime'
 import type { ComputerRuntime } from '../computer/computer-runtime'
 import type { InboxLink } from '../inbox/inbox-agent'
+import type { SecretsLink } from '../secrets/secrets-link'
 import type { JsonFile } from '../storage/json-file'
 import type { Vault } from '../storage/vault'
 import type { WorkstationLink } from '../workstation/workstation-link'
@@ -34,6 +35,8 @@ export type ConnectorsPlaces = {
   inbox: InboxLink
   /** Сама IDE для встроенного коннектора Agentic Workstation (ADR 0090). */
   workstation: WorkstationLink
+  /** Хранилище секретов (ADR 0168): коннектор Vault, ссылки в Browser и Computer, маска шлюза. */
+  secrets: SecretsLink
   /** Вход в IDE снаружи (ADR 0090): включён ли, - файл; ключ - в хранилище. */
   outsideFile: JsonFile<StoredOutside>
   /** Постоянный порт входа снаружи: у собранной IDE и у dev - свой. */

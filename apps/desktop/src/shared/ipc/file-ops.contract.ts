@@ -33,6 +33,11 @@ export type FileOpsInvokeContract = {
   }
   /** В корзину системы, а не насовсем: ошибку можно вернуть из Finder. */
   'files:trash': { request: ProjectRequest & { path: string }; response: FileOpOutcome }
+  /**
+   * Показать в Finder (на Windows - в Проводнике) с выделенным; корень ('') - сама папка проекта.
+   * Ничего не меняет: путь лишь проверяется, что он в проекте и есть на диске.
+   */
+  'files:reveal': { request: ProjectRequest & { path: string }; response: FileOpOutcome }
 }
 
 /** Каналы этой части в рантайме: их разворачивает INVOKE_CHANNELS. */
@@ -42,4 +47,5 @@ export const FILE_OPS_CHANNELS = {
   'files:move': true,
   'files:copy': true,
   'files:trash': true,
+  'files:reveal': true,
 } satisfies Record<keyof FileOpsInvokeContract, true>

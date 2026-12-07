@@ -1,4 +1,4 @@
-import type { CliTask, ToolFeedItem, CliTaskOutcome } from '@shared/conversation-feed'
+import type { CliTask, AgentStep, ToolFeedItem, CliTaskOutcome } from '@shared/conversation-feed'
 
 import { isRecord, stringField } from '../cli/cli-messages'
 import { MONITOR_CALL, MAX_AGENT_STEPS } from './agent-tasks.constants'
@@ -77,7 +77,7 @@ export const textOf = (content: unknown): string => {
 }
 
 /** Шаг в журнал агента: старые срезаются пределом, срезанные считаются числом. */
-export const withStep = (task: CliTask, step: string): Pick<CliTask, 'steps' | 'trimmed'> => {
+export const withStep = (task: CliTask, step: AgentStep): Pick<CliTask, 'steps' | 'trimmed'> => {
   const steps = [...task.steps, step]
   const over = steps.length - MAX_AGENT_STEPS
 

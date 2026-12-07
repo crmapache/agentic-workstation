@@ -302,7 +302,28 @@ export type Conversation = {
    * проекте встаёт настоящий разговор, запасная без черновика уходит. Нет - вкладка не запасная.
    */
   spare?: boolean | undefined
+  /**
+   * Работу оборвал уход IDE (выход, сбой, перезагрузка), а нового хода с тех пор не было
+   * (ADR 0165). Нет - не обрывал или работа уже продолжена.
+   */
+  cutShort?: CutShort | undefined
 }
+
+/**
+ * Что с оборванной уходом IDE работой (ADR 0165): due - окну предложить продолжить (чип
+ * «продолжить» в поле), offered - чип уже положен, второй раз его не предлагать.
+ */
+export type CutShort = 'due' | 'offered'
+
+export const CUT_SHORT_STATES: readonly CutShort[] = ['due', 'offered']
+
+/**
+ * Разговор работает: идёт ход (с вопросами к человеку) или фон, который разбудит агента
+ * (агенты, команда, наблюдатель, будильник). Это «running» точки вкладки, вопрос перед
+ * закрытием вкладки клавишей и работа, которую оборвёт уход IDE (ADR 0165).
+ */
+export const isWorking = (conversation: Pick<Conversation, 'status' | 'backgroundWork'>): boolean =>
+  conversation.status !== 'idle' || conversation.backgroundWork
 
 /**
  * Новый пустой разговор: ни хода, ни своего имени, ни очереди, не форк. Черновик в поле не в
@@ -357,6 +378,13 @@ export type ClosedConversation = {
   depth: number
   closedAt: number
 }
+
+/**
+ * Итог удаления разговора (ADR 0155): состояние панели без него и стёрла ли сессию сама
+ * программа провайдера. complete false - что-то осталось на диске (провайдер не ответил, файл
+ * занят): вкладки уже нет, а разговор виден в истории, оттуда его можно открыть и удалить снова.
+ */
+export type ConversationDeleted = { state: AgentPanelState; complete: boolean }
 
 /** Все разговоры IDE: по вкладке на разговор, у каждого проекта - выбранный. */
 export type AgentPanelState = {

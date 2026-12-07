@@ -124,6 +124,14 @@ export const useConnectorActions = () => {
         console.warn('[connectors] описание не сохранилось', error)
       }
     },
+    /** Свои алиасы коннектора (ADR 0152) - как описание: ответ сразу в кэш, и при закрытии окна. */
+    setAliases: async (id: string, aliases: string[]) => {
+      try {
+        keep(await invoke('connectors:setAliases', { id, aliases }))
+      } catch (error) {
+        console.warn('[connectors] алиасы не сохранились', error)
+      }
+    },
     /**
      * Инструкции и профиль Chrome коннектора в проекте (ADR 0053) - как описание: ответ сразу в
      * кэш, окно сохраняет и при закрытии.

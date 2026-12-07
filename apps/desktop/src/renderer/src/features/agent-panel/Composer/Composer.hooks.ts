@@ -6,6 +6,7 @@ import { isAsideDraft } from '../aside.utils'
 import { useComposerKeys } from '../composer-keys.hooks'
 import { useComposerSend } from '../composer-send.hooks'
 import { useComposerStore } from '../composer.store'
+import { useContinueChip } from '../continue-chip.hooks'
 import { useConversationActions } from '../conversation-actions.hooks'
 import { hasContent, EMPTY_DRAFT } from '../draft.utils'
 import { editorRefOf } from '../editor-context.utils'
@@ -43,7 +44,8 @@ export const useComposer = ({ project, conversation, draftKey }: ComposerProps) 
   const queueEdit = useComposerStore((store) => store.queueEdits[draftKey])
   const focusRequest = usePanelStore((store) => store.focusRequest)
   const [isFocused, setIsFocused] = useState(false)
-  const { data: feed } = useConversationFeed(conversation?.id)
+  const feedQuery = useConversationFeed(conversation?.id)
+  const feed = feedQuery.data
   const items = feed?.items ?? []
   const imageBase = imageBaseOf(items, conversation?.queue ?? [])
   const selected = useSelectedFile(project.id)
@@ -136,6 +138,14 @@ export const useComposer = ({ project, conversation, draftKey }: ComposerProps) 
       }),
     [draftKey],
   )
+
+  // Работа, оборванная уходом IDE, - чип «продолжить» в поле (ADR 0165); поле уже на шине.
+  useContinueChip({
+    conversation,
+    draftKey,
+    items: feed?.items,
+    feedSettled: feedQuery.status !== 'pending',
+  })
 
   // Новая вкладка или просьба о фокусе - клавиатура полю, каретка где была или в конце.
   useEffect(() => {

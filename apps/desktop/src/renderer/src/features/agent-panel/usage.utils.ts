@@ -1,43 +1,20 @@
 import type { TFunction } from 'i18next'
 
 import type { UsageWindow, AccountUsage } from '@shared/account-usage'
+import { WEEK_MS, windowSpan } from '@shared/account-usage'
 import { DAY_MS, HOUR_MS, MINUTE_MS } from '@shared/time-units'
 
 import type { RingMeterTone } from '@agentic-workstation/ui/RingMeter.types'
+import { overTone, paceTone } from '@agentic-workstation/ui/RingMeter.utils'
 import type { TooltipRow, TooltipTone, TooltipDetails } from '@agentic-workstation/ui/Tooltip.types'
 
 import { clockLabel, daysBetween, weekdayClockLabel } from '../../lib/dates.utils'
 import type { UsageRing } from './panel.types'
-import {
-  WEEK_MS,
-  MONTH_MS,
-  FIVE_HOUR_MS,
-  PACE_HIGH_OVER,
-  USAGE_STALE_MS,
-  PACE_FULL_PERCENT,
-  PACE_HIGH_PERCENT,
-  PACE_WARNING_OVER,
-  WEEK_DAILY_BUDGET,
-  USAGE_FULL_PERCENT,
-  USAGE_DANGER_PERCENT,
-  USAGE_WARNING_PERCENT,
-} from './usage.constants'
+import { USAGE_STALE_MS, WEEK_DAILY_BUDGET, USAGE_FULL_PERCENT } from './usage.constants'
 
 /** Процент окна сейчас: сброс уже прошёл - окно новое и пустое, а не вчерашнее. */
 export const windowPercent = (window: UsageWindow, now: number): number =>
   window.resetsAt !== null && window.resetsAt <= now ? 0 : window.percent
-
-/**
- * Ступень шкалы окна: уровень от сервера, а если он молчит - по проценту. В запасе -
- * первая ступень лестницы, как у контекста и колец: всё, что показывает уровень,
- * приглушает режим спокойных цветов.
- */
-export const usageTone = (percent: number, severity: string): 'success' | 'warning' | 'danger' => {
-  if (severity === 'critical' || percent >= USAGE_DANGER_PERCENT) return 'danger'
-  if (severity === 'warning' || percent >= USAGE_WARNING_PERCENT) return 'warning'
-
-  return 'success'
-}
 
 /**
  * Ключ показания окна под полем ввода - по нему окно прячут в настройках (hiddenMeters):
@@ -53,16 +30,6 @@ const PLAN_WIDE_GROUPS: ReadonlySet<string> = new Set(['session', 'weekly', 'mon
 /** Окно всего тарифа, а не одной модели: оно останавливает работу целиком. */
 const isPlanWide = (window: UsageWindow) =>
   window.model === '' && PLAN_WIDE_GROUPS.has(window.group)
-
-/** Длина окна по имени: по ней считается ровный темп до сброса; незнакомое - null. */
-const spanOf = (group: string): number | null =>
-  group === 'session'
-    ? FIVE_HOUR_MS
-    : group === 'weekly'
-      ? WEEK_MS
-      : group === 'monthly'
-        ? MONTH_MS
-        : null
 
 /** Подпись окна: «5-hour», «Week», «Week · Fable», «Month». */
 export const windowLabel = (window: UsageWindow, t: TFunction): string => {
@@ -128,32 +95,6 @@ export const availableAgainAt = (
   return Math.max(refusedUntil, byWindows ?? refusedUntil)
 }
 
-/** Ступени лестницы колец: в запасе, быстрее нормы, заметно быстрее, тревога. */
-const PACE_TONES: readonly RingMeterTone[] = ['success', 'warning', 'high', 'danger']
-
-/**
- * Тон кольца по темпу, а не по голому проценту (как в ACC): 51% недели в её последний
- * день не страшен, а в первый - тревожен. Расход сравнивается с линией ровного темпа до
- * сброса; у самого предела тревога в любом случае. Сброс не назван или прошёл - только
- * предел.
- */
-export const paceTone = (
-  percent: number,
-  resetsAt: number | null,
-  windowMs: number,
-  now: number,
-): RingMeterTone => {
-  const ceiling = percent >= PACE_FULL_PERCENT ? 3 : percent >= PACE_HIGH_PERCENT ? 2 : 0
-
-  if (resetsAt === null || resetsAt <= now) return PACE_TONES[ceiling] ?? 'success'
-
-  const elapsed = Math.min(1, Math.max(0, (now - (resetsAt - windowMs)) / windowMs))
-  const over = percent - elapsed * 100
-  const byPace = over <= 0 ? 0 : over <= PACE_WARNING_OVER ? 1 : over <= PACE_HIGH_OVER ? 2 : 3
-
-  return PACE_TONES[Math.max(byPace, ceiling)] ?? 'success'
-}
-
 /**
  * Сколько недели «положено» израсходовать к сегодняшнему дню: бледная дуга под яркой.
  * Пока яркая короче - идём по плану. Сброс не назван - темпа нет.
@@ -173,10 +114,6 @@ const resetClock = (resetsAt: number, now: number): string =>
 /** Ступень кольца - тон справки; доплата и «без оценки» - не ступени, их не красим. */
 const gaugeTone = (tone: RingMeterTone): TooltipTone | undefined =>
   tone === 'accent' || tone === 'neutral' ? undefined : tone
-
-/** Перерасход против ровного темпа - та же лестница, что у тона кольца. */
-const overTone = (over: number): TooltipTone =>
-  over <= PACE_WARNING_OVER ? 'warning' : over <= PACE_HIGH_OVER ? 'high' : 'danger'
 
 /**
  * Строки темпа недели: сколько положено к сегодняшнему дню и запас или перерасход против
@@ -260,7 +197,6 @@ const ringDetails = (
 export const usageRings = (usage: AccountUsage, now: number, t: TFunction): UsageRing[] =>
   usage.windows.map((window) => {
     const isWeek = window.group === 'weekly'
-    const span = spanOf(window.group)
     const value = windowPercent(window, now)
     const pace = isWeek ? weekBudget(window.resetsAt, now) : null
     const left = window.resetsAt !== null ? window.resetsAt - now : 0
@@ -275,7 +211,7 @@ export const usageRings = (usage: AccountUsage, now: number, t: TFunction): Usag
       label,
       value,
       pace,
-      tone: paceTone(value, span === null ? null : window.resetsAt, span ?? WEEK_MS, now),
+      tone: paceTone(value, window.resetsAt, windowSpan(window.group), now),
       burning: usage.extra !== null && value >= USAGE_FULL_PERCENT,
       hint: lines.filter(Boolean).join(' · '),
     }

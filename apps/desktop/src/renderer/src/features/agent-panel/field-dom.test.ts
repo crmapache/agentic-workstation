@@ -4,6 +4,7 @@ import { it, expect, describe, afterEach } from 'vitest'
 import {
   charAfter,
   charBefore,
+  caretInText,
   restoreCaret,
   needsLeadingSpace,
   needsTrailingSpace,
@@ -63,6 +64,52 @@ describe('пробелы вокруг вложения - как в ACC', () => {
     expect(charAfter(caretAt(root, 1))).toBe('')
     expect(charAfter(caretAt(root, 2))).toBe(' ')
     expect(charAfter(caretAt(root, 3))).toBe('')
+  })
+})
+
+describe('каретка после вставки - в тексте, а не между детьми поля', () => {
+  /** Где встала каретка: какой ребёнок поля и сколько символов. */
+  const placed = (root: HTMLElement, range: Range) => ({
+    index: Array.from(root.childNodes).indexOf(range.startContainer as ChildNode),
+    offset: range.startOffset,
+  })
+
+  it('за вставленным пробелом в конце строки - в конец этого пробела', () => {
+    // «первый\n», чип, пробел, перенос под кареткой: место между детьми Chromium уводил за пробел
+    // назад, и буква вставала перед пробелом, а у чипа в начале строки - перед чипом.
+    const root = fieldOf('первый\n', null, ' ', '\n')
+
+    expect(placed(root, caretInText(caretAt(root, 3)))).toEqual({ index: 2, offset: 1 })
+  })
+
+  it('за чипом уже пробел, дальше конец строки или поля - за этот пробел', () => {
+    const line = fieldOf('a\n', null, ' \nb')
+    const end = fieldOf('a\n', null, ' ')
+
+    expect(placed(line, caretInText(caretAt(line, 2)))).toEqual({ index: 2, offset: 1 })
+    expect(placed(end, caretInText(caretAt(end, 2)))).toEqual({ index: 2, offset: 1 })
+  })
+
+  it('за чипом пробел перед словом - вплотную за чип, слово не липнет к набранному', () => {
+    const root = fieldOf('a ', null, ' word')
+
+    expect(placed(root, caretInText(caretAt(root, 2)))).toEqual({ index: 2, offset: 0 })
+  })
+
+  it('уже в тексте, выделение или рядом нет текста - как было', () => {
+    const root = fieldOf('abc', null)
+    const text = root.firstChild
+
+    if (!text) throw new Error('no text node')
+
+    const inside = caretAt(text, 1)
+    const wide = caretAt(text, 0)
+
+    wide.setEnd(text, 2)
+
+    expect(caretInText(inside)).toBe(inside)
+    expect(caretInText(wide)).toBe(wide)
+    expect(placed(root, caretInText(caretAt(root, 2)))).toEqual({ index: -1, offset: 2 })
   })
 })
 

@@ -13,7 +13,7 @@ import { closeUpOf, strokeText } from '../../../walkthrough/walkthrough-marks'
 const MARKS_MAX = 4
 
 const NOTHING =
-  'The user has not drawn anything on the screen. They draw with the marker on the walkthrough panel at the right edge of the screen.'
+  'The user has not drawn anything on the screen. They draw with the marker from the call panel at the right edge of the screen or from the call bar in the chat.'
 
 /** Область, прижатая к дисплею: крупный план у края не уходит за экран. */
 const insideOf = (box: MarkBox, display: Rect): [MarkPoint, MarkPoint] => {

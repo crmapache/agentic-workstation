@@ -1,8 +1,11 @@
 import { numberArg, stringArg, ToolOutput, NativeSource } from '../native-tools'
 import type { NativeTool } from '../native-tools'
+import { SECRET_PROPERTY } from '../browser/browser-secret'
 import type { ComputerAgent, ComputerAnswer } from '../../../computer/computer-agent'
 import { ComputerError } from '../../../computer/computer-error'
 import { WAIT_MAX_S, WHEEL_NOTCHES_MAX } from '../../../computer/computer.constants'
+import { SecretError } from '../../../secrets/secret-access'
+import type { SecretsLink } from '../../../secrets/secrets-link'
 import { BUTTONS, DIRECTIONS, COMPUTER_ACTIONS } from './computer-actions'
 import { schema, stepOf, deskCall, pointArg, POINT_PROPERTIES } from './computer-args'
 
@@ -150,14 +153,15 @@ export const COMPUTER_TOOLS: NativeTool<ComputerAgent>[] = [
     // Перевод строки - Shift+Return, многострочный текст с submit - отказ (ADR 0095): сообщение
     // людям не уходит вслепую, модель сверяет его по снимку до Return.
     name: 'type',
-    description: `Type text into whatever has the keyboard focus. A line break in text is Shift+Return (a blank line is two), never a bare Return, so a chat does not send early. Before you send a message with Return (key), check the field in the screenshot - the text, the lines, the right chat. submit presses Return after one-line text only. ${AFTER}`,
+    description: `Type text into whatever has the keyboard focus (a vault secret: secret instead of text - it goes into a password field). A line break in text is Shift+Return (a blank line is two), never a bare Return, so a chat does not send early. Before you send a message with Return (key), check the field in the screenshot - the text, the lines, the right chat. submit presses Return after one-line text only. ${AFTER}`,
     access: 'write',
     inputSchema: schema(
       {
         text: { type: 'string' },
+        ...SECRET_PROPERTY,
         submit: { type: 'boolean', description: 'Press Return after one-line text.' },
       },
-      ['text'],
+      [],
     ),
     run: async (args, agent, call) => answer(await COMPUTER_ACTIONS.type(args, agent, call)),
   },
@@ -191,8 +195,13 @@ export const COMPUTER_TOOLS: NativeTool<ComputerAgent>[] = [
  * Источник коннектора Computer: инструменты над агентом IDE; работа разговора встала или он
  * кончился - компьютер свободен.
  */
-export const createComputerSource = (agent: ComputerAgent, idle: () => void) =>
-  new NativeSource(COMPUTER_TOOLS, agent, [ComputerError], {
+export const createComputerSource = (
+  agent: ComputerAgent,
+  idle: () => void,
+  secrets: SecretsLink | null = null,
+) =>
+  new NativeSource(COMPUTER_TOOLS, agent, [ComputerError, SecretError], {
+    secrets,
     release: (launch) => agent.release(launch.conversationId ?? launch.id),
     idle: (conversationId) => agent.idle(conversationId),
     endConversation: (conversationId) => agent.endConversation(conversationId),

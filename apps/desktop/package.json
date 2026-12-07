@@ -1,7 +1,7 @@
 {
   "name": "@agentic-workstation/desktop",
   "productName": "Agentic Workstation",
-  "version": "0.1.59",
+  "version": "0.1.66",
   "private": true,
   "author": "crmapache",
   "description": "Лёгкая IDE для macOS: проекты, файлы, редактор и GUI провайдеров LLM",
@@ -62,6 +62,7 @@
     "lucide-react": "1.57.0",
     "marked": "18.1.1",
     "monaco-editor": "0.57.0",
+    "pdfjs-dist": "6.5.438",
     "qrcode-generator": "2.0.4",
     "react": "19.3.1",
     "react-dom": "19.3.1",

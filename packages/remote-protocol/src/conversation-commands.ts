@@ -79,6 +79,22 @@ export const CONVERSATION_ARGS = {
   'conversation.interrupt': z.object({ conversationId: CONVERSATION_ID }),
   /** CLI не ответил на остановку - погасить его процесс (телефон спрашивает «точно?»). */
   'conversation.forceStop': z.object({ conversationId: CONVERSATION_ID }),
+  /**
+   * Удалить разговор насовсем (ADR 0155, телефон спрашивает «точно?»): вкладка уходит, процесс
+   * гаснет, сессия стирается с диска у провайдера и из записей IDE. Закрыть без удаления
+   * телефону по-прежнему нельзя (`conversation.close`, ADR 0041). Итог - `{ complete }`: false -
+   * что-то осталось на диске, разговор виден в истории.
+   */
+  'conversation.delete': z.object({ conversationId: CONVERSATION_ID }),
+  /**
+   * Удалить прошлый разговор прямо из истории открытого проекта (ADR 0155): только тот, что в ней
+   * и есть; открыт вкладкой - уходит и вкладка. Итог - `{ complete }`, как у `conversation.delete`.
+   */
+  'conversation.deleteHistory': z.object({
+    projectKey: PROJECT_KEY,
+    provider: PROVIDER,
+    sessionId: SESSION_ID,
+  }),
   /** Остановить одну задачу разговора - субагента или фоновую команду, не трогая ход. */
   'conversation.stopTask': z.object({ conversationId: CONVERSATION_ID, taskId: TASK_ID }),
   /** «Don't continue»: панель не скажет своих слов после лимита, очередь уйдёт в свой срок. */
@@ -177,6 +193,8 @@ export const CONVERSATION_LIMITS: Readonly<Record<keyof typeof CONVERSATION_ARGS
   'conversation.dismiss': 40,
   'conversation.interrupt': 20,
   'conversation.forceStop': 5,
+  'conversation.delete': 5,
+  'conversation.deleteHistory': 5,
   'conversation.stopTask': 20,
   'conversation.cancelCarryOn': 10,
   'conversation.new': 10,

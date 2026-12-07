@@ -41,3 +41,9 @@ minimumReleaseAgeExclude:
   - sass@1.105.2
   - vitest@5.0.5
   - smooth-stream-text@0.2.2
+
+# pdf.js (вкладка PDF, ADR 0161) тянет необязательный @napi-rs/canvas - холст для разбора PDF
+# в Node. IDE рисует PDF в окне на холсте Chromium, нативный пакет ей не нужен ни в сборке, ни
+# в тестах.
+ignoredOptionalDependencies:
+  - '@napi-rs/canvas'

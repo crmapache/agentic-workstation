@@ -1,8 +1,8 @@
 import { useState } from 'react'
 
+import { useCloseWhenGone, useWatchOutsideFile } from '../file-view.hooks'
 import { useImageFile } from '../image-file.queries'
 import { baseName } from '../../../lib/path.utils'
-import { useCloseWhenGone, useWatchOutsideImage } from './ImageView.hooks'
 import type { ImageViewProps } from './ImageView.types'
 import { ImageCanvas } from './parts/ImageCanvas'
 import { ImagePlaceholder } from './parts/ImagePlaceholder'
@@ -17,8 +17,8 @@ export const ImageView = ({ projectId, path }: ImageViewProps) => {
   // Помнится именно этот адрес: перезаписанный файл с годной картинкой - уже не битый.
   const [brokenSrc, setBrokenSrc] = useState<string | null>(null)
 
-  useWatchOutsideImage(projectId, path)
-  useCloseWhenGone(projectId, path, data)
+  useWatchOutsideFile('image', projectId, path)
+  useCloseWhenGone(projectId, path, data, 'image')
 
   const src = data?.kind === 'image' ? data.data : null
 

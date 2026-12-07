@@ -16,7 +16,8 @@ import { StopButton } from './StopButton'
 /**
  * Низ разговора: решение хода (разрешение, вопрос, план), очередь сообщений в IDE, «продолжит
  * после лимита», контекст и лимиты аккаунта, поле и - пока ход идёт - Stop в ряду поля, как в IDE: под большим пальцем, а не
- * в углу шапки. Пока ход идёт, отправленное встаёт в очередь.
+ * в углу шапки. Отправленное уходит сразу; в очередь IDE - только у провайдера, который посреди
+ * хода сообщений не читает, и подсказка поля говорит об этом заранее.
  */
 export const ConversationFooter = ({
   conversation,
@@ -42,7 +43,7 @@ export const ConversationFooter = ({
   onSend: (message: OutgoingMessage) => Promise<boolean>
 }) => {
   const { t } = useTranslation()
-  const busy = conversation?.status === 'running'
+  const queues = conversation?.status === 'running' && !steering
 
   return (
     <div className={styles.footer}>
@@ -69,7 +70,7 @@ export const ConversationFooter = ({
       {conversation && <ConversationMeters conversation={conversation} offset={offset} />}
       <Composer
         draftKey={draftKey}
-        placeholder={busy ? t('conversation.placeholderQueued') : t('conversation.placeholder')}
+        placeholder={queues ? t('conversation.placeholderQueued') : t('conversation.placeholder')}
         sendLabel={t('conversation.send')}
         disabled={!conversation}
         actions={

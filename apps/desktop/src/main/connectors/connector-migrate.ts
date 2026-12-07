@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 
 import {
   isCustomKind,
+  VAULT_SERVER_NAME,
   EXTENSIONS_SERVER_NAME,
   WORKSTATION_SERVER_NAME,
   NOTIFICATIONS_SERVER_NAME,
@@ -129,6 +130,7 @@ const BUILT_INS = [
   // Подпись пустая: имя типа на плитке и есть «Agentic Workstation».
   { kind: 'workstation', serverName: WORKSTATION_SERVER_NAME, label: '' },
   { kind: 'extensions', serverName: EXTENSIONS_SERVER_NAME, label: '' },
+  { kind: 'vault', serverName: VAULT_SERVER_NAME, label: '' },
 ] as const
 
 /**

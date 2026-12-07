@@ -19,23 +19,35 @@ export type RemotePorts = {
 }
 
 /**
- * Пульт звонка сбоку экрана (ADR 0140): звонок с экраном виден человеку и вне IDE - что он делает,
- * микрофон и трубка. Пульт стоит, пока идёт показ (тогда ниже маркер и «стереть») или пока окно
- * IDE не в фокусе; внутри IDE звонок видно в поле ввода. Кончился звонок, пока пульт на экране, -
- * пульт ещё ENDED_SHOWN_MS пишет об этом: молча пропавший пульт человек не заметил бы.
+ * Пульт звонка сбоку экрана (ADR 0140, 0153): звонок с экраном виден человеку и вне IDE - что он
+ * делает, трубка и маркер (пауза и микрофон - в капсуле внизу, ADR 0150). Пульт стоит, пока идёт
+ * показ, пока окно IDE не в фокусе или пока человек показывает сам - маркер в руке или его пометки
+ * на экране: так их можно отложить и стереть и над IDE. Внутри IDE звонок видно в поле ввода, там
+ * же маркер. Кончился звонок, пока пульт на экране, - пульт ещё ENDED_SHOWN_MS пишет об этом:
+ * молча пропавший пульт человек не заметил бы.
  *
- * Сцена показа говорит с пультом тем же видом, каким говорила с окном панели: show - показ идёт на
- * этом дисплее с такими инструментами, hide - показа нет.
+ * Сцена звонка говорит с пультом тем же видом, каким говорила с окном панели: show - сцена на
+ * этом дисплее с такими инструментами, hide - звонок с экраном кончился. Показ - отдельно
+ * (showing): он ставит пульт и тогда, когда человек в IDE.
  */
 export class WalkthroughRemote {
   private call: WalkthroughPanelCall | null = null
   private tools: { display: Display; view: WalkthroughTools } | null = null
   private isAway = false
+  private isShowing = false
   private stopEnded: (() => void) | null = null
   /** Где стоит пульт, пока он виден: без показа он не переезжает за мышью. */
   private display: Display | null = null
 
   constructor(private readonly ports: RemotePorts) {}
+
+  /**
+   * Пульт стоит со звонком: идёт показ, человек вне IDE или показывает сам. Тогда и капсула
+   * звонка внизу - его пауза и микрофон (ADR 0150).
+   */
+  get isUp(): boolean {
+    return this.call !== null && (this.isShowing || this.isAway || this.isMarking)
+  }
 
   /** Что показывает пульт сейчас: звонок null - он кончился, пульт пишет об этом. */
   view(): WalkthroughPanelView {
@@ -44,7 +56,7 @@ export class WalkthroughRemote {
     return { call: this.call, tools: this.tools?.view ?? null }
   }
 
-  /** Звонок с экраном поменялся (состояние, микрофон) или начался. */
+  /** Звонок с экраном поменялся (что делает) или начался. */
   callChanged(call: WalkthroughPanelCall): void {
     this.stopEnded?.()
     this.stopEnded = null
@@ -58,6 +70,7 @@ export class WalkthroughRemote {
 
     this.call = null
     this.tools = null
+    this.isShowing = false
 
     if (wasVisible && !this.stopEnded) {
       this.stopEnded = this.ports.timer(() => {
@@ -77,13 +90,13 @@ export class WalkthroughRemote {
     this.render()
   }
 
-  /** Показ идёт на этом дисплее с такими инструментами человека (WalkthroughStage). */
+  /** Сцена звонка на этом дисплее с такими инструментами человека (WalkthroughStage). */
   show(display: Display, tools: WalkthroughTools): void {
     this.tools = { display, view: tools }
     this.render()
   }
 
-  /** Показа нет: инструменты уходят, пульт - если IDE перед человеком. */
+  /** Сцены больше нет: звонок с экраном кончился. */
   hide(): void {
     if (!this.tools) return
 
@@ -91,8 +104,23 @@ export class WalkthroughRemote {
     this.render()
   }
 
+  /** Показ начался (true) или кончился, а звонок идёт. */
+  showing(isShowing: boolean): void {
+    if (this.isShowing === isShowing) return
+
+    this.isShowing = isShowing
+    this.render()
+  }
+
+  /** Человек показывает сам: маркер в руке или его пометки на экране. */
+  private get isMarking(): boolean {
+    const view = this.tools?.view
+
+    return view !== undefined && (view.pen !== null || view.hasStrokes)
+  }
+
   private isVisible(): boolean {
-    return this.stopEnded !== null || (this.call !== null && (this.tools !== null || this.isAway))
+    return this.stopEnded !== null || this.isUp
   }
 
   private render(): void {
@@ -103,7 +131,10 @@ export class WalkthroughRemote {
       return
     }
 
-    const display = this.tools?.display ?? this.display ?? this.ports.displayAtCursor()
+    // Показ и пометки - на дисплее сцены; просто звонок вне IDE - где пульт уже стоит, иначе там,
+    // куда человек ушёл.
+    const onStage = this.isShowing || this.isMarking ? this.tools?.display : undefined
+    const display = onStage ?? this.display ?? this.ports.displayAtCursor()
 
     this.display = display
     if (display) this.ports.panel.show(display, this.view())

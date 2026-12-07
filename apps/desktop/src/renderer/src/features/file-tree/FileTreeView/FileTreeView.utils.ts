@@ -3,8 +3,10 @@ import type { KeyboardEvent } from 'react'
 import { ROW_PATH, ROW_DIRECTORY } from '../file-tree.constants'
 import { isAltCommand } from '../../../lib/keys'
 import { splitPath } from '../../../lib/path.utils'
+import { IS_MAC } from '../../../lib/platform'
+import { REVEAL_LABEL } from '../../../state/reveal.constants'
 import { NOT_ON_ROOT, DIRECTORY_ONLY } from './FileTreeView.constants'
-import type { TreeItem, TreeCommand } from './FileTreeView.types'
+import type { TreeItem, TreeCommand, TreeMenuLabel } from './FileTreeView.types'
 
 /** Строка дерева под элементом (кнопка строки или что-то в ней); не строка - null. */
 export const itemOf = (element: Element | null): { item: TreeItem; row: HTMLElement } | null => {
@@ -39,9 +41,17 @@ export const stemLength = (name: string, isDirectory: boolean): number => {
   return isDirectory || dot <= 0 ? name.length : dot
 }
 
+/** Подпись пункта меню: корзина на Windows зовётся по-своему, Finder - общей подписью IDE. */
+export const commandLabel = (command: TreeCommand): TreeMenuLabel => {
+  if (command === 'trash') return IS_MAC ? 'fileTree.menu.delete' : 'fileTree.menu.deleteWindows'
+  if (command === 'reveal') return REVEAL_LABEL
+
+  return `fileTree.menu.${command}`
+}
+
 /**
  * Клавиша дерева - как в WebStorm и Finder: ⌘X, ⌘C, ⌘V, ⌥⌘C - путь, ⇧F6 и F2 - имя, ⌘⌫ и
- * Delete - в корзину. Остальное - не дерева.
+ * Delete - в корзину; ⌥⌘R - показать в Finder, как в VS Code. Остальное - не дерева.
  */
 export const treeShortcut = (
   event: Pick<KeyboardEvent, 'key' | 'code' | 'metaKey' | 'altKey' | 'shiftKey' | 'ctrlKey'>,
@@ -51,8 +61,9 @@ export const treeShortcut = (
   if (ctrlKey) return null
   if (key === 'F2' || (key === 'F6' && shiftKey)) return 'rename'
   if (key === 'Delete' || (key === 'Backspace' && metaKey)) return 'trash'
-  // ⌥⌘C на маке, Alt+C на Windows (isAltCommand).
+  // ⌥⌘C и ⌥⌘R на маке, Alt+C и Alt+R на Windows (isAltCommand).
   if (code === 'KeyC' && !shiftKey && isAltCommand(event)) return 'copyPath'
+  if (code === 'KeyR' && !shiftKey && isAltCommand(event)) return 'reveal'
   if (!metaKey || shiftKey || altKey) return null
   if (code === 'KeyC') return 'copy'
   if (code === 'KeyX') return 'cut'

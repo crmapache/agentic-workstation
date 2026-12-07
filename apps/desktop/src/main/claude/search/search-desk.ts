@@ -75,6 +75,11 @@ export class SearchDesk {
     }
   }
 
+  /** Разговор удалён (ADR 0155): индекс его проекта забывает его сразу. */
+  forget(rootPath: string, sessionId: string): Promise<void> {
+    return this.projectOf(rootPath).index.forget(sessionId)
+  }
+
   async find(rootPath: string, request: FindRequest): Promise<SearchAnswer> {
     const { index } = this.projectOf(rootPath)
 

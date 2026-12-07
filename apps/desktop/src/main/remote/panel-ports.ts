@@ -32,6 +32,15 @@ export const panelPort = (provider: ProviderId, panel: AgentPanel): Conversation
   newConversation: (projectPath, options) => panel.openConversation(projectPath, options),
   newTabMode: (projectPath) => panel.newTabMode(projectPath),
   close: (id) => panel.tabs.close(id, false),
+  delete: async (id) => (await panel.deleteConversation(id)).complete,
+  // Только то, что история и показывает: панель бросила бы, а телефону это «не найдено».
+  deleteHistory: async (projectPath, sessionId) => {
+    const known = (await panel.listHistory(projectPath)).some(
+      (entry) => entry.sessionId === sessionId,
+    )
+
+    return known ? (await panel.deleteHistory(projectPath, sessionId)).complete : null
+  },
   setOptions: (id, options) => panel.actions.setOptions(id, options),
   rename: (id, title) => panel.tabs.rename(id, title),
   history: (projectPath) => panel.listHistory(projectPath),

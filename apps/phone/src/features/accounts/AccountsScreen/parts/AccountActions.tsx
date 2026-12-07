@@ -12,9 +12,10 @@ import { ConfirmDialog } from '../../../../shell/ConfirmDialog/ConfirmDialog'
 import { TextDialog } from '../../../../shell/TextDialog/TextDialog'
 
 /**
- * Кнопки аккаунта. Выбрать - только вошедший и не текущий; забыть - только добавленный (обычный
- * вход не забывается); выйти - только из обычного входа. Всё, кроме имени, - с «точно?» и
- * последствием словами: выбор перезапускает разговоры, забытый вход вернёт только браузер на Mac.
+ * Кнопки аккаунта. Выбрать - любой, кроме текущего, как в окне IDE; забыть - только добавленный
+ * (обычный вход не забывается); выйти - только из обычного входа. Всё, кроме имени, - с «точно?» и
+ * последствием словами: выбор перезапускает разговоры (у вышедшего - ждут входа за Mac), забытый
+ * вход вернёт только браузер на Mac.
  */
 export const AccountActions = ({
   account,
@@ -26,7 +27,7 @@ export const AccountActions = ({
   const { t } = useTranslation()
   const [asking, setAsking] = useState<AccountAsk>(null)
   const name = accountName(t, account)
-  const canUse = !account.current && account.signedIn === true
+  const canUse = !account.current
   const canForget = account.id !== ''
   const canLogout = account.id === '' && account.signedIn === true
 
@@ -67,7 +68,7 @@ export const AccountActions = ({
       <ConfirmDialog
         open={asking === 'use'}
         title={t('accounts.useTitle', { name })}
-        text={t('accounts.useText')}
+        text={account.signedIn === false ? t('accounts.useSignedOutText') : t('accounts.useText')}
         confirmLabel={t('accounts.use')}
         onConfirm={() => screen.handleUse(account.id)}
         onClose={handleClose}

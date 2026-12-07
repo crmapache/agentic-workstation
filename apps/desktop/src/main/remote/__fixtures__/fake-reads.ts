@@ -42,7 +42,10 @@ export type ReadsIde = {
   conversationOf: (over: Partial<Conversation>) => Conversation
 }
 
-type Reads = Pick<ConversationsPort, 'history' | 'openHistory' | 'loadEarlier' | 'image'>
+type Reads = Pick<
+  ConversationsPort,
+  'history' | 'openHistory' | 'deleteHistory' | 'loadEarlier' | 'image'
+>
 
 export const readsOf = (ide: ReadsIde): Reads => {
   const history = historyOf(ide.projectPath, ide.conversationOf({}).sessionId)
@@ -67,6 +70,19 @@ export const readsOf = (ide: ReadsIde): Reads => {
       ]
 
       return Promise.resolve(`history-${sessionId}`)
+    },
+    // Как AgentPanel.deleteHistory: только то, что в истории; открытый - уходит и вкладкой.
+    deleteHistory: (projectPath, sessionId) => {
+      ide.record('deleteHistory', projectPath, sessionId)
+
+      const at = history.findIndex((one) => one.sessionId === sessionId)
+
+      if (at < 0 || projectPath !== ide.projectPath) return Promise.resolve(null)
+
+      history.splice(at, 1)
+      ide.state.conversations = ide.state.conversations.filter((one) => one.sessionId !== sessionId)
+
+      return Promise.resolve(true)
     },
     // Как ConversationFeedSync.loadEarlier: страница транскрипта встаёт перед лентой.
     loadEarlier: (id) => {

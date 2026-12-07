@@ -5,6 +5,7 @@ import {
   History,
   FilePlus,
   Scissors,
+  FolderOpen,
   FolderPlus,
   PencilLine,
   ClipboardCopy,
@@ -21,6 +22,7 @@ export const COMMAND_LOOK: Record<TreeCommand, { icon: LucideIcon; keys?: string
   copy: { icon: Copy, keys: '⌘C' },
   paste: { icon: ClipboardPaste, keys: '⌘V' },
   copyPath: { icon: ClipboardCopy, keys: '⌥⌘C' },
+  reveal: { icon: FolderOpen, keys: '⌥⌘R' },
   rename: { icon: PencilLine, keys: '⇧F6' },
   trash: { icon: Trash2, keys: '⌘⌫' },
   history: { icon: History },
@@ -28,13 +30,14 @@ export const COMMAND_LOOK: Record<TreeCommand, { icon: LucideIcon; keys?: string
 
 /**
  * Группы меню через линию. «Создать» - только у папки и корня: файл внутри файла не создать.
- * У корня проекта нет вырезать, копировать, переименовать и корзины - это сам проект. Локальная
- * история - последней, как в WebStorm: у файла - его версии, у папки и корня - всё внутри.
+ * У корня проекта нет вырезать, копировать, переименовать и корзины - это сам проект; путь и
+ * Finder у него есть. Локальная история - последней, как в WebStorm: у файла - его версии, у
+ * папки и корня - всё внутри.
  */
 export const MENU_GROUPS: readonly (readonly TreeCommand[])[] = [
   ['newFile', 'newFolder'],
   ['cut', 'copy', 'paste'],
-  ['copyPath'],
+  ['copyPath', 'reveal'],
   ['rename', 'trash'],
   ['history'],
 ]

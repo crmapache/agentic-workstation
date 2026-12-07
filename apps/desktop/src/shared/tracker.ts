@@ -88,8 +88,15 @@ export const isInQueue = (run: TrackerCardRun | null): boolean =>
  */
 export type TrackerLock = 'run' | 'done'
 
-/** Что закрытая карточка ещё принимает: заметки в описании и отметку «сделано». */
-export const TRACKER_LOCK_OPEN: readonly (keyof TrackerCardFields)[] = ['description', 'done']
+/**
+ * Что закрытая карточка ещё принимает: заметки в описании, отметки «в работе» и «сделано» -
+ * поля сценария они не трогают.
+ */
+export const TRACKER_LOCK_OPEN: readonly (keyof TrackerCardFields)[] = [
+  'description',
+  'doing',
+  'done',
+]
 
 /**
  * Закрыта ли карточка в форме: выполненную сценарием открывает снятая отметка «сделано» той же
@@ -99,9 +106,11 @@ export const isLockedWith = (lock: TrackerLock | null, done: boolean): boolean =
   lock === 'run' || (lock === 'done' && done)
 
 /**
- * Поля карточки, которые правит человек или ИИ. autoRun - запускать сценарий карточки в срок на
- * этом компьютере (ADR 0103): отметка живёт только здесь и в облако не уходит, иначе один срок
- * запустил бы прогон на каждом компьютере.
+ * Поля карточки, которые правит человек или ИИ. doing - карточка в работе (ADR 0158): ставят
+ * руками или просьбой к ИИ, «сделано» её снимает, а отметка «в работе» у сделанной открывает её
+ * снова - одна карточка не бывает и в работе, и сделанной. autoRun - запускать сценарий карточки в
+ * срок на этом компьютере (ADR 0103): отметка живёт только здесь и в облако не уходит, иначе один
+ * срок запустил бы прогон на каждом компьютере.
  */
 export type TrackerCardFields = {
   title: string
@@ -110,6 +119,7 @@ export type TrackerCardFields = {
   due: TrackerDue | null
   repeat: TrackerRepeat | null
   priority: TrackerPriority
+  doing: boolean
   done: boolean
   scenario: TrackerScenario | null
   autoRun: boolean

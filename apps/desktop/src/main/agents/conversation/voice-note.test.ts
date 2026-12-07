@@ -34,7 +34,7 @@ describe('voiceNote', () => {
 
     expect(note).toContain('1-3 sentences')
     expect(note).toContain('You can also show things on the user')
-    expect(note).toContain('call its finish: the call goes on')
+    expect(note).toContain('the IDE hangs up after 5 seconds of their silence')
     expect(note).not.toContain('Walkthrough: you are showing things')
     expect(voiceNote({ lang: 'en' })).not.toContain('show things on the user')
   })
@@ -47,7 +47,7 @@ describe('voiceNote', () => {
     expect(note).toContain('ask questions only with its ask tool')
     expect(note).toContain('Start every reply with one short sentence')
     // ADR 0140: конец показа - не конец звонка.
-    expect(note).toContain('call its finish: the call goes on')
+    expect(note).toContain('the IDE hangs up after 5 seconds of their silence')
     expect(note).not.toContain('1-3 sentences')
     expect(note).not.toContain('user_marks')
     expect(voiceFromNote(note)).toEqual({ lang: 'ru' })

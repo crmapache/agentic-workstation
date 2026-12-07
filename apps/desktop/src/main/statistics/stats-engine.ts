@@ -4,6 +4,7 @@ import type { StatsFilter, StatsPeriod, StatsReport, StatsScanProgress } from '@
 
 import { answerCostOf, PRICES_VERSION, PRICED_PROVIDERS } from './pricing'
 import { readMeta, writeMeta, openStatsDb, inTransaction } from './stats-db'
+import { forgetSession } from './stats-forget'
 import { StatsStore } from './stats-store'
 import type { ScanSource } from './journals/journal-format'
 import type { ScanResult } from './journals/journal-scanner'
@@ -27,6 +28,8 @@ export type EngineOps = {
   note: { request: { note: LiveNote }; response: null }
   places: { request: { onlyUnresolved: boolean }; response: PlaceRow[] }
   setProjects: { request: { rows: PlaceProject[] }; response: null }
+  /** Разговор удалён насовсем (ADR 0155): его записи уходят из базы. */
+  forget: { request: { provider: string; uuid: string }; response: null }
 }
 
 export type EngineOp = keyof EngineOps
@@ -92,6 +95,14 @@ export class StatsEngine {
     }
 
     if (request.op === 'places') return this.places(request.onlyUnresolved)
+    if (request.op === 'forget') {
+      // Идущий проход мог прочесть журнал до удаления: забыть - после того, как он записал.
+      await this.scanning?.catch(() => undefined)
+      forgetSession(this.db, request.provider, request.uuid)
+      this.store.resetCache()
+
+      return null
+    }
 
     this.setProjects(request.rows)
 

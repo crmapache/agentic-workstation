@@ -165,6 +165,31 @@ export const historyFromList = (result: unknown, open: ReadonlySet<string>): His
     })
     .filter((entry) => entry.sessionId !== '')
 
+/** Откуда потоки подагентов (`ThreadSourceKind` 0.163): у каждого - свой журнал и родитель. */
+export const SUBAGENT_SOURCES = [
+  'subAgent',
+  'subAgentReview',
+  'subAgentCompact',
+  'subAgentThreadSpawn',
+  'subAgentOther',
+] as const
+
+/** Подагенты потока parent на странице thread/list и курсор следующей (null - страниц больше нет). */
+export const childrenFromList = (
+  result: unknown,
+  parent: string,
+): { children: string[]; next: string | null } => {
+  const body = isRecord(result) ? result : {}
+
+  return {
+    children: records(body['data'])
+      .filter((thread) => thread['parentThreadId'] === parent)
+      .map((thread) => text(thread, 'id'))
+      .filter((id) => id !== ''),
+    next: text(body, 'nextCursor') || null,
+  }
+}
+
 /**
  * Модель и усилие по умолчанию из настроек Codex для папки проекта (`config/read` с cwd):
  * то, что человек задал в config.toml, а не только модель каталога.

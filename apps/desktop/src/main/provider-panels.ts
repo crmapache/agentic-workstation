@@ -204,6 +204,10 @@ export const startProviderPanels = async (options: {
   registry.add('opencode', openModels)
   // Вопрос сбоку (/btw): цепочка вкладки - окну событием, ответы приходят сами.
   claude.panel.aside.onChange = (view) => broadcast('claudePanel:aside', view)
+  // Разговор удалён насовсем (ADR 0155): окно забывает его черновик, закреплённое и ленту.
+  registry.onErased((provider, { conversationIds }) =>
+    broadcast('agent:deleted', { provider, conversationIds }),
+  )
 
   return { claude, codex, antigravity, kimi, openModels, registry }
 }

@@ -13,9 +13,9 @@ import { isMainShown, useLayoutStore } from '../../state/layout.store'
 import { QUERY_KEYS } from '../../state/query-keys'
 import { useSelectionStore } from '../../state/selection.store'
 import { useActiveProject } from '../../state/workspace.queries'
+import { useBinaryFileSync } from './binary-file-sync.hooks'
 import { requestCloseTabs } from './editor-close'
 import { useEditorStore } from './editor.store'
-import { useImageFileSync } from './image-file.queries'
 
 const saveAll = () => editorDocuments()?.saveAll() ?? Promise.resolve()
 
@@ -100,7 +100,7 @@ export const useEditorSync = () => {
       void queryClient.invalidateQueries({ queryKey: QUERY_KEYS.gitHeadFiles(change.projectId) })
     }
   })
-  useImageFileSync()
+  useBinaryFileSync()
 
   useEffect(() => {
     if (!projectId) return

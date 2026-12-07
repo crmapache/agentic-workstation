@@ -4,3 +4,27 @@
   font-size: var(--font-size-sm);
   text-align: center;
 }
+
+// Строка истории: пункт меню во всю ширину и корзина справа от него.
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-0-5);
+}
+
+// Корзина не шумит в длинном списке: видна под курсором и у строки в фокусе (стрелки, Tab).
+.rowAction {
+  display: flex;
+  flex: none;
+  opacity: 0;
+
+  .row:focus-within & {
+    opacity: 1;
+  }
+
+  @media (hover: hover) {
+    .row:hover & {
+      opacity: 1;
+    }
+  }
+}

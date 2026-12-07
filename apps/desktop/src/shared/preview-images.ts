@@ -1,3 +1,4 @@
+import { extensionOf } from './file-extension'
 import type { FileFailure, FileVersion } from './fs'
 
 /**
@@ -17,14 +18,6 @@ export const PREVIEW_IMAGE_TYPES: ReadonlyMap<string, string> = new Map([
   ['ico', 'image/x-icon'],
   ['svg', 'image/svg+xml'],
 ])
-
-/** Расширение файла строчными: после последней точки имени, у имени без точки - пусто. */
-const extensionOf = (path: string): string => {
-  const name = path.slice(Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\')) + 1)
-  const dot = name.lastIndexOf('.')
-
-  return dot < 0 ? '' : name.slice(dot + 1).toLowerCase()
-}
 
 /**
  * Файл, который вкладка редактора показывает картинкой, а не кодом: картинка по расширению,

@@ -177,8 +177,9 @@
       "keyHelp": "The key is stored encrypted on this computer and goes only to Deepgram. Your phone and the relay never get it.",
       "language": "Language",
       "languageMulti": "Multilingual (detect)",
-      "expected": "Expected languages",
-      "expectedHint": "Hints for the multilingual mode. None ticked - all ten.",
+      "expected": "Languages you speak",
+      "expectedHint": "The call hears you in these. None ticked - all ten.",
+      "expectedHintFixed": "The call answers in {{language}} and hears you in these too.",
       "preview": "Listen",
       "previewStop": "Stop",
       "previewFailed": "Could not play a sample - check the key",
@@ -187,13 +188,24 @@
       "bargeIn_high": "By voice, high sensitivity",
       "bargeIn_medium": "By voice, medium sensitivity",
       "bargeIn_low": "By voice, low sensitivity",
-      "bargeIn_button": "Only with the Stop button",
+      "bargeIn_button": "Only by saying \"stop\", or with Stop on the phone",
       "permissionMode": "Permissions in calls from the phone",
       "provider": "Who answers calls from the phone",
       "region": "Deepgram region",
       "region_global": "Global",
       "region_eu": "EU",
       "stillHere": "Soft tone while the agent works silently",
+      "microphone": "Microphone",
+      "microphoneHint": "Calls from this computer listen with it. When it is not connected, they use the system one and switch back when it returns.",
+      "microphoneSystem": "System microphone",
+      "microphoneUnnamed": "Microphone {{number}}",
+      "microphoneAway": "Not connected now",
+      "micCheck": "Check the microphone",
+      "micCheckHint": "Say something: the bar moves when calls hear you.",
+      "micCheckFailed": "The microphone did not open. Allow it for Agentic Workstation in System Settings, Privacy & Security, Microphone.",
+      "micCheckStart": "Check",
+      "micCheckStop": "Stop checking",
+      "micLevel": "Microphone level",
       "nextCall": "Language and voices apply from the next call.",
       "voiceFor": "{{language}} voice",
       "keyRefused_malformed": "This does not look like a Deepgram key",
@@ -286,6 +298,11 @@
         "name": "Extensions",
         "hint": "Built in: tools that your IDE extensions give to every chat",
         "short": "Extensions"
+      },
+      "vault": {
+        "name": "Vault",
+        "hint": "Built in: logins and keys from your Vault that the AI fills in without seeing them",
+        "short": "Vault"
       }
     },
     "status": {
@@ -631,6 +648,14 @@
       "title": "Description",
       "placeholder": "What it is and when to use it"
     },
+    "aliases": {
+      "label": "Aliases",
+      "placeholder": "Short names you call it in chat, comma-separated",
+      "builtIn": "Always: {{aliases}}",
+      "taken": "“{{alias}}” is already an alias of {{connector}}",
+      "tooLong": "“{{alias}}” is too long: up to {{max}} characters",
+      "tooMany": "Up to {{max}} aliases, the rest are not saved"
+    },
     "help": {
       "label": "Help",
       "page": {
@@ -642,8 +667,8 @@
         "text": "Each item is a conversation with the AI about one new connector. It goes on when you close the window or switch views, and stays after an IDE restart.\n\nOpen an item to see what the AI searches and reads. Write to it at any time: point it to the docs, answer its question, ask for other tools. It picks up your words while it works.\n\nWhen the connector is ready and needs nothing from you, the IDE adds it to Your connectors by itself and the item leaves the list. If it needs your key, or its address isn't on the docs site you gave, the item waits: open it, check it on the right and add it. Stop ends the current step, and you can go on by writing again. The trash icon removes the whole conversation."
       },
       "description": {
-        "title": "Description",
-        "text": "Your own words about this connector: what it is and when to use it.\n\nThe AI gets the description together with the connector, so it can tell similar connectors apart and pick the right one - say, which Playwright server is for which project.\n\nIt saves as you type."
+        "title": "Description and aliases",
+        "text": "Your own words about this connector: what it is and when to use it.\n\nThe AI gets the description together with the connector, so it can tell similar connectors apart and pick the right one - say, which Playwright server is for which project.\n\nAliases are short names you call the connector in chat: say \"open it with CU\" and the AI knows you mean Computer Use. Write them comma-separated; letter case doesn't matter. Some connectors come with aliases that are always there: AW, IDE and ADE for Agentic Workstation itself, WT for Walkthrough, CU for Computer Use, BU for Browser Use. Yours go next to them. One name belongs to one connector, so an alias another connector already has isn't saved.\n\nBoth save as you type."
       },
       "projects": {
         "title": "Projects",
@@ -693,11 +718,11 @@
       },
       "computer": {
         "title": "Computer Use",
-        "text": "On a Mac, Accessibility lets the IDE move the mouse and type in other apps, and Screen Recording lets it take screenshots for the AI. macOS asks for both once, in System Settings → Privacy & Security, and may ask you to reopen the IDE after Screen Recording. Windows asks for nothing, but it keeps everyone's mouse and keyboard out of apps running as administrator, the AI's too. There the AI pastes text through the clipboard and puts back what you had copied right after.\n\nOne conversation uses the computer at a time. While it works, a capsule at the bottom center of the screen shows its project. Pause stops the current action and holds the next one until you resume; Stop ends computer use, and the AI asks you before it takes the computer again. Moving the mouse yourself also stops the current action.\n\nWeb pages stay with Browser Use: it works in the background and doesn't take your mouse. Turn the connector off or limit it to some projects to keep the AI off your computer."
+        "text": "On a Mac, Accessibility lets the IDE move the mouse and type in other apps, and Screen Recording lets it take screenshots for the AI. macOS asks for both once, in System Settings → Privacy & Security, and may ask you to reopen the IDE after Screen Recording. Windows asks for nothing, but it keeps everyone's mouse and keyboard out of apps running as administrator, the AI's too. There the AI pastes text through the clipboard and puts back what you had copied right after.\n\nOne conversation uses the computer at a time. While it works, a capsule at the bottom center of the screen shows its project. Pause stops the current action and holds the next one until you resume; Stop ends computer use, and the AI asks you before it takes the computer again. Moving the mouse yourself also stops the current action. During a voice call the capsule has the call's Pause and microphone instead, and you end everything by hanging up.\n\nWeb pages stay with Browser Use: it works in the background and doesn't take your mouse. Turn the connector off or limit it to some projects to keep the AI off your computer."
       },
       "walkthrough": {
         "title": "Walkthrough",
-        "text": "Start a voice call with the microphone in the chat field and ask the AI to show or explain something on your screen: work it just did, an app you are learning, a page or a dashboard. The call runs in that chat, so the AI knows what it did there. Or type /walkthrough and what to show, like \"/walkthrough how the tracker works\": the AI starts the call itself and begins showing. The IDE keeps this skill for Claude Code and Codex in your skills folder.\n\nThe AI talks while it works with the real mouse and keyboard, like Computer Use, in every app and in Chrome too. To show a thing, it dims the whole screen except that place and says what it is; then the light moves to the next one. A click waits for its words.\n\nInterrupt any time with a question: it stops, answers, and goes on. When it asks you something and you stay silent, it takes that as a yes and says it goes on. Before anything that can't be undone, like sending or paying, it asks twice; with no answer it stops showing.\n\nWhile it shows, the panel at the right edge of the screen has a marker. Take it, circle or underline what you mean and say it out loud: the AI sees your marks. Press the marker again or right-click to put it down. While you hold the marker or move the mouse, the AI waits and goes on when you let go. It can also ask you to do a step yourself and check it on the screen.\n\nWhen the showing is done, the marks go away and the IDE comes back with this chat (unless Settings → Chat says otherwise), but the call goes on. Only you hang up: with the microphone in the chat field, in the call bar, or on the panel at the right edge, which stays on screen while you are outside the IDE."
+        "text": "Start a voice call with the microphone in the chat field and ask the AI to show or explain something on your screen: work it just did, an app you are learning, a page or a dashboard. The call runs in that chat, so the AI knows what it did there. Or type /walkthrough and what to show, like \"/walkthrough how the tracker works\": the AI starts the call itself and begins showing. The IDE keeps this skill for Claude Code and Codex in your skills folder.\n\nThe AI talks while it works with the real mouse and keyboard, like Computer Use, in every app and in Chrome too. To show a thing, it dims the whole screen except that place and says what it is; then the light moves to the next one. A click waits for its words.\n\nInterrupt any time with a question: it stops, answers, and goes on. When it asks you something and you stay silent, it takes that as a yes and says it goes on. Before anything that can't be undone, like sending or paying, it asks twice; with no answer it stops showing.\n\nWhile it shows, the panel at the right edge of the screen has a marker. Take it, circle or underline what you mean and say it out loud: the AI sees your marks. Press the marker again or right-click to put it down. While you hold the marker or move the mouse, the AI waits and goes on when you let go. It can also ask you to do a step yourself and check it on the screen.\n\nThe capsule at the bottom of the screen has Pause and the microphone, and the call bar in the chat has them too. Pause stops the whole call: the AI goes quiet at once, stops listening and does nothing on the screen, and its questions wait too. When you resume, it says the cut sentence again and goes on. Turn off the microphone to talk to someone else: the AI goes on showing, and it does not take your silence for a yes.\n\nWhen the showing is done, the marks go away and the IDE comes back with this chat (unless Settings → Chat says otherwise), but the call goes on. Only you hang up: with the microphone in the chat field, in the call bar, or on the panel at the right edge, which stays on screen while you are outside the IDE. Hanging up during a showing also stops the AI on the screen."
       },
       "outside": {
         "title": "Control from outside",
@@ -817,6 +842,13 @@
       "pause": "Pause",
       "resume": "Resume",
       "stop": "Stop",
+      "openChat": "Open the chat",
+      "ask": {
+        "question": "Waiting for you: {{text}}",
+        "permission": "Asks to allow: {{text}}",
+        "plan": "Waiting for you to review the plan",
+        "waiting": "Waiting for your answer"
+      },
       "actions": {
         "screenshot": "Looking at the screen",
         "zoom": "Looking closer",
@@ -869,6 +901,7 @@
     "statistics": "Statistics",
     "connectors": "Connectors",
     "inbox": "Notifications",
+    "vault": "Vault",
     "extensions": "Extensions"
   },
   "providerViews": {
@@ -974,6 +1007,13 @@
       "unsaved": "This file has unsaved changes that conflict with the disk. Resolve them in the editor first."
     }
   },
+  "reveal": {
+    "label": "Reveal in Finder",
+    "labelWindows": "Reveal in File Explorer",
+    "missing": "It is no longer on disk.",
+    "failed": "Couldn't show it in Finder.",
+    "failedWindows": "Couldn't show it in File Explorer."
+  },
   "changes": {
     "noProjectTitle": "No project open",
     "noProjectText": "Open a folder to see what changed in it.",
@@ -1078,15 +1118,30 @@
       "outside": "The file is outside the project.",
       "unknown": "The file didn't open. Try opening it again."
     },
+    "view": {
+      "zoomIn": "Zoom In",
+      "zoomOut": "Zoom Out"
+    },
     "image": {
       "toolbar": "Image view",
       "info": "{{width}} × {{height}} · {{size}}",
-      "zoomIn": "Zoom In",
-      "zoomOut": "Zoom Out",
       "fit": "Fit to Window",
       "actualSize": "Actual Size",
       "brokenTitle": "Can't show this image",
       "brokenText": "The file isn't a valid image, or its format isn't supported."
+    },
+    "pdf": {
+      "toolbar": "PDF view",
+      "info": "{{page}} / {{pages}} · {{size}}",
+      "fitWidth": "Fit to Width",
+      "fitPage": "Fit Page",
+      "brokenTitle": "Can't show this PDF",
+      "brokenText": "The file isn't a valid PDF, or it's damaged.",
+      "passwordTitle": "This PDF is password-protected",
+      "passwordText": "Enter the password to open it.",
+      "passwordLabel": "Password",
+      "passwordWrong": "Wrong password. Try again.",
+      "passwordOpen": "Open"
     },
     "notice": {
       "conflict": "This file changed on disk while you were editing it.",
@@ -1306,10 +1361,7 @@
         "markDoneHint": "You finished this work yourself. The queue counts it as done and does not start the next one on its own.",
         "doneByHand": "marked done by hand",
         "placeholder": "tracker card without a scenario",
-        "runsOn": {
-          "defaultModel": "Default model",
-          "hint": "Runs on {{value}}: the main thread and the cards of this scenario"
-        }
+        "goOnHint": "The queue goes on from this scenario"
       },
       "itemMenu": {
         "label": "Actions for {{name}}",
@@ -1319,10 +1371,12 @@
         "keepGoing": "Don't stop after this",
         "remove": "Remove from queue"
       },
+      "readings": {
+        "worked": "Active time",
+        "tokens": "Tokens",
+        "cost": "Cost"
+      },
       "running": {
-        "worked": "active",
-        "tokens": "tokens",
-        "cost": "cost",
         "progress": "Cards done",
         "cards": "{{done}}/{{total}} cards",
         "asking": "It is asking",
@@ -1335,13 +1389,9 @@
         "refused": "{{name}} would not start: {{why}}",
         "interrupted": "The IDE closed while {{name}} was running. Nothing after it starts until you continue it or mark it done.",
         "interruptedDone": "The IDE closed just as {{name}} finished.",
-        "doneByHand": "{{name}} is marked done by hand. Nothing after it starts until you resume.",
-        "markDone": "Mark done",
+        "doneByHand": "{{name}} is marked done by hand. Nothing after it starts until you continue.",
         "someone": "A scenario",
-        "carryOn": "Continue the run",
-        "resume": "Resume",
-        "dismiss": "Dismiss",
-        "openRun": "Open run"
+        "dismiss": "Dismiss"
       },
       "turn": {
         "working": "Waiting for the project folder: {{names}} works in it. This queue starts on its own when the folder is free.",
@@ -2248,7 +2298,6 @@
       "agent": "agent",
       "workflow": "workflow",
       "errand": "WHAT IT WAS ASKED",
-      "progressStep": "→ {{name}}",
       "working": "Working · {{duration}}",
       "trimmed_one": "…{{count}} earlier step trimmed",
       "trimmed_other": "…{{count}} earlier steps trimmed",
@@ -2341,7 +2390,9 @@
         "pin": "Pin",
         "pinHint": "Keeps it first and stops it from closing",
         "unpin": "Unpin",
-        "unpinHint": "It can be closed and moved again"
+        "unpinHint": "It can be closed and moved again",
+        "delete": "Delete…",
+        "deleteHint": "Erases it from this computer for good"
       },
       "closeWorking": {
         "title": "Close a tab that is still working?",
@@ -2434,8 +2485,18 @@
       }
     },
     "closeChat": "Close {{title}}",
+    "deleteChat": {
+      "title": "Delete this chat?",
+      "note": "It closes and is erased from this computer for good, with everything the AI and the IDE kept about it. Forks that already have their own messages stay.",
+      "submit": "Delete",
+      "done": "Chat deleted",
+      "leftovers": "Chat deleted, but some of its files stayed",
+      "leftoversDetails": "The AI provider did not erase everything. Open the chat from History and delete it again.",
+      "failed": "The chat was not deleted"
+    },
     "history": "Past conversations",
     "historySearch": "Search past conversations",
+    "historyDelete": "Delete {{title}}",
     "historyEmpty": "No past conversations in this project yet.",
     "historyNothingFound": "Nothing found",
     "historyToday": "Today",
@@ -2776,6 +2837,7 @@
         "endedWhy": {
           "lostLine": "the phone lost the line",
           "silence": "after a long silence",
+          "showDone": "after the walkthrough, when nobody spoke",
           "keyRejected": "Deepgram rejected the key",
           "deepgram": "Deepgram was not answering",
           "shutdown": "the IDE closed"
@@ -3389,6 +3451,7 @@
       "menuCustom": "Added by you"
     },
     "chips": {
+      "continueHint": "The IDE closed while the agent was working. Send to let it carry on, or remove it.",
       "expand": "Insert as plain text",
       "remove": "Remove {{name}}",
       "showQuote": "Show where {{name}} was quoted",
@@ -4564,8 +4627,10 @@
       "delete": "Delete",
       "markDone": "Mark done",
       "markUndone": "Mark not done",
-      "taskPlaceholder": "Task name, Enter to add",
-      "followUpPlaceholder": "Follow-up name, Enter to add"
+      "markDoing": "Mark in progress",
+      "markNotDoing": "Mark not in progress",
+      "doing": "In progress",
+      "taskPlaceholder": "Task name, Enter to add"
     },
     "quickAdd": {
       "label": "New card name",
@@ -4649,6 +4714,9 @@
       "newTask": "New task",
       "newFollowUp": "New follow-up",
       "edit": "Task",
+      "editing": "Edit task",
+      "editAction": "Edit",
+      "noDescription": "No description",
       "title": "Title",
       "subtitle": "Subtitle",
       "description": "Description",
@@ -4661,7 +4729,12 @@
       "clearTime": "Remove time",
       "hour": "Hour",
       "minute": "Minute",
-      "done": "Done",
+      "status": {
+        "label": "Status",
+        "todo": "To do",
+        "doing": "In progress",
+        "done": "Done"
+      },
       "doneRepeat": "Done for this time",
       "scenario": "Scenario",
       "noScenario": "No scenario",
@@ -4670,7 +4743,7 @@
       "provider": "Runs on",
       "providerDefault": "Scenario's choice ({{name}})",
       "questions": "Questions of {{name}}",
-      "inputsHelp": "A task card: title, subtitle, description, due date and priority. Done cards stay where they are on the board.\n\nA repeating card works like in Todoist: marking it done moves its due date to the next time and reopens its done follow-ups. Repeat counts from the schedule, or from the day it is done.\n\nBind a scenario to send the card to a scenario queue, alone or with its whole group. In the scenario's fields {{card}} is the whole card, {{title}}, {{subtitle}} and {{description}} its parts. They are filled in when the card is sent, so later edits reach the run. When the run is done, the card is marked done.\n\nWhile the card waits in its queue or its scenario runs (paused too), and after the scenario has done it, only the description and Done can change: the run took the card as it was when sent. A failed or stopped run opens the card again, and so does clearing Done on a card its scenario has done.\n\nRun at the due time sends the card to a new queue by itself when its due time comes. It is kept on this computer only, so other computers do not run it too; a time missed while the IDE was closed runs when it opens.",
+      "inputsHelp": "A task card: title, subtitle, description, due date, priority and status. In progress marks a card someone is working on now, you or the AI; Done clears it. Done cards stay where they are on the board.\n\nA repeating card works like in Todoist: marking it done moves its due date to the next time and reopens its done follow-ups. Repeat counts from the schedule, or from the day it is done.\n\nBind a scenario to send the card to a scenario queue, alone or with its whole group. In the scenario's fields {{card}} is the whole card, {{title}}, {{subtitle}} and {{description}} its parts. They are filled in when the card is sent, so later edits reach the run. When the run is done, the card is marked done.\n\nWhile the card waits in its queue or its scenario runs (paused too), and after the scenario has done it, only the description and the status can change: the run took the card as it was when sent. A failed or stopped run opens the card again, and so does moving a card its scenario has done out of Done.\n\nRun at the due time sends the card to a new queue by itself when its due time comes. It is kept on this computer only, so other computers do not run it too; a time missed while the IDE was closed runs when it opens.",
       "inputsHelpLabel": "About this window",
       "save": "Save",
       "create": "Add",
@@ -4681,8 +4754,8 @@
       "nextMonth": "Next month",
       "run": "Run",
       "locked": {
-        "run": "The scenario of this card is queued or running: only the description and Done can change.",
-        "done": "The scenario has done this card: only the description and Done can change. Clear Done to edit the rest."
+        "run": "The scenario of this card is queued or running: only the description and the status can change.",
+        "done": "The scenario has done this card: only the description and the status can change. Set another status to edit the rest."
       }
     },
     "entity": {
@@ -4808,7 +4881,7 @@
       "alreadyQueued": "This card is already in a queue.",
       "unknown": "Something went wrong.",
       "badRepeat": "The repeat is not valid.",
-      "locked": "Only the description and Done can change while its scenario is queued or running, or after it has done the card."
+      "locked": "Only the description and the status can change while its scenario is queued or running, or after it has done the card."
     }
   },
   "voice": {
@@ -4844,7 +4917,8 @@
     },
     "statusLine": "{{origin}} · {{state}}",
     "end": "End call",
-    "stop": "Stop the agent: it goes quiet and stops working",
+    "pause": "Pause the call: the AI stops listening, talking and acting until you resume",
+    "resume": "Resume the call",
     "mute": "Mute microphone",
     "unmute": "Unmute microphone",
     "ended": {
@@ -4872,13 +4946,12 @@
     "barState": "Showing on screen · {{state}}",
     "panel": {
       "label": "Voice call",
-      "mute": "Mute",
-      "unmute": "Unmute",
-      "hangUp": "End",
+      "hangUp": "End call",
       "ended": "Call ended",
       "tools": "Your marks on the screen",
       "marker": "Marker",
-      "erase": "Clear"
+      "markerHint": "Mark something on the screen for the AI",
+      "erase": "Clear my marks"
     }
   },
   "calendar": {
@@ -5140,6 +5213,167 @@
       "weeks": "Read ahead",
       "weeksN_one": "{{count}} week",
       "weeksN_other": "{{count}} weeks"
+    }
+  },
+  "vault": {
+    "title": "Vault",
+    "newEntry": "New entry",
+    "search": "Search by name, website or username",
+    "noMatches": "No matches",
+    "help": {
+      "label": "About the vault",
+      "title": "Vault",
+      "text": "The vault keeps logins, secure notes and API keys. Entries of a project are seen only in that project. Entries marked Everywhere live in Home and are seen in every project.\n\nThe AI uses an entry by reference and never sees its values. It fills a login on the entry's websites in your Chrome or types it on screen with Computer Use, and passes API keys to commands as environment variables. A password goes only to pages of the websites listed in the entry.\n\nAI access is set for each entry: Use without asking, Ask me each time, or Never. Recent use in an entry shows who used it, what and where on this computer.\n\nValues stay hidden in this window too. The eye shows a value for a short time. Copy puts it on the clipboard, and the clipboard is cleared after 30 seconds.\n\nEntries sync to the IDE cloud encrypted with your account key, so the server can't read them."
+    },
+    "sections": {
+      "project": "This project",
+      "everywhere": "Everywhere"
+    },
+    "sectionEmpty": {
+      "project": "Nothing saved for this project yet",
+      "everywhere": "Nothing shared with every project yet"
+    },
+    "empty": {
+      "title": "The vault is empty",
+      "description": "Save logins, secure notes and API keys the AI can use without seeing them."
+    },
+    "unavailable": {
+      "title": "The keychain is unavailable",
+      "description": "The vault encrypts entries with the keychain of this computer. Without it nothing can be stored."
+    },
+    "kinds": {
+      "login": "Login",
+      "note": "Secure note",
+      "env": "API keys"
+    },
+    "kindHints": {
+      "login": "Website, username, password and 2FA",
+      "note": "Text only you can read",
+      "env": "Environment variables for commands"
+    },
+    "access": {
+      "allow": "Use without asking",
+      "ask": "Ask me each time",
+      "deny": "Never"
+    },
+    "accessHints": {
+      "allow": "The AI uses it on its own",
+      "ask": "Each use waits for your OK",
+      "deny": "The AI can't use it"
+    },
+    "accessBadge": {
+      "allow": "AI can use",
+      "ask": "AI asks",
+      "deny": "AI off"
+    },
+    "scopes": {
+      "project": "This project",
+      "everywhere": "Everywhere"
+    },
+    "scopeHints": {
+      "project": "Only this project sees it",
+      "everywhere": "Every project sees it, it lives in Home"
+    },
+    "tile": {
+      "totp": "2FA"
+    },
+    "actions": {
+      "show": "Show",
+      "hide": "Hide",
+      "copy": "Copy",
+      "copied": "Copied"
+    },
+    "rows": {
+      "site": "Website",
+      "username": "Username",
+      "password": "Password",
+      "totp": "2FA code",
+      "note": "Note",
+      "notSet": "Not set",
+      "validFor_one": "valid {{count}} more second",
+      "validFor_other": "valid {{count}} more seconds"
+    },
+    "entry": {
+      "edit": "Edit",
+      "delete": "Delete",
+      "empty": "Nothing is saved in this entry yet",
+      "copied_one": "Copied. The clipboard clears in {{count}} second",
+      "copied_other": "Copied. The clipboard clears in {{count}} seconds"
+    },
+    "uses": {
+      "title": "Recent use",
+      "loading": "Loading recent use",
+      "failed": "Couldn't load recent use",
+      "empty": "Not used on this computer yet",
+      "refused": "Refused",
+      "purposes": {
+        "browser": "{{field}} filled in the browser",
+        "screen": "{{field}} typed on screen",
+        "command": "{{field}} passed to a command",
+        "copy": "{{field}} copied"
+      }
+    },
+    "delete": {
+      "title": "Delete this entry?",
+      "note": "It is deleted for good, and the AI can no longer use it.",
+      "submit": "Delete"
+    },
+    "form": {
+      "newTitle": "New entry",
+      "editTitle": "Edit entry",
+      "kind": "Type",
+      "title": "Name",
+      "titlePlaceholder": {
+        "login": "GitHub",
+        "note": "Recovery codes",
+        "env": "OpenAI"
+      },
+      "sites": "Websites",
+      "sitesPlaceholder": "github.com, one per line",
+      "username": "Username",
+      "password": "Password",
+      "totp": "2FA secret",
+      "totpPlaceholder": "otpauth:// link or base32 key",
+      "note": "Note",
+      "access": "AI access",
+      "scope": "Visible in",
+      "unchanged": "Unchanged",
+      "removed": "Removed on save",
+      "remove": "Remove",
+      "keep": "Keep",
+      "generate": "Generate",
+      "loadNote": "Edit saved note",
+      "fields": "Custom fields",
+      "addField": "Add field",
+      "fieldName": "Name",
+      "fieldValue": "Value",
+      "fieldHidden": "Hidden, like a password",
+      "removeField": "Remove field",
+      "vars": "Variables",
+      "addVar": "Add variable",
+      "varName": "Variable name",
+      "varNamePlaceholder": "OPENAI_API_KEY",
+      "varValue": "Value",
+      "removeVar": "Remove variable",
+      "cancel": "Cancel",
+      "save": "Save",
+      "create": "Create",
+      "errors": {
+        "badSites": "Not a web address: {{sites}}",
+        "nameRequired": "Give it a name",
+        "envName": "Letters, digits and _ only, not starting with a digit"
+      }
+    },
+    "codes": {
+      "noKeychain": "The keychain is unavailable, so the vault can't store anything",
+      "notFound": "This entry is gone. It may have been deleted elsewhere",
+      "badTitle": "Give the entry a name",
+      "badName": "A field or variable has a name that isn't allowed",
+      "badUrl": "One of the websites isn't a web address",
+      "badTotp": "Not a 2FA secret. Paste the otpauth:// link or the base32 key",
+      "tooLong": "The entry is too long to save",
+      "tooMany": "Too many websites, fields or variables in one entry",
+      "notWritten": "Couldn't save the vault. Try again"
     }
   }
 }

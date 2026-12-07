@@ -4,16 +4,15 @@ import type { QueueItem, ScenarioQueue } from '@shared/scenario-queues'
 import type { RunSummary } from '@shared/scenario-runs'
 
 import {
+  goOnOf,
   liveOf,
   roadMood,
   holdWords,
   holdItemOf,
   statusTone,
   queueStatus,
-  isUnfinished,
   waitingItems,
   projectQueues,
-  canCarryOnFromRow,
 } from './scenarios-queues.utils'
 
 const item = (id: string, patch: Partial<QueueItem> = {}): QueueItem => ({
@@ -153,42 +152,58 @@ describe('элементы очереди', () => {
     expect(holdItemOf({ ...held, hold: { reason: 'refused', itemId: 'gone', at: 1 } })).toBeNull()
   })
 
-  it('несделанный - только упавший или остановленный', () => {
-    expect(isUnfinished(item('a', { state: 'failed' }))).toBe(true)
-    expect(isUnfinished(item('a', { state: 'stopped' }))).toBe(true)
-    expect(isUnfinished(item('a', { state: 'done' }))).toBe(false)
-    expect(isUnfinished(item('a'))).toBe(false)
-    expect(isUnfinished(null)).toBe(false)
-  })
-
-  it('продолжить со строки - последний несделанный с прогоном, если полоса не зовёт к тому же', () => {
+  it('Continue - на строке, с которой очередь пойдёт дальше', () => {
+    const done = item('a', { state: 'done', runId: 'run-a' })
     const cut = item('b', { state: 'stopped', runId: 'run-b' })
-    const alone = queue('q', { items: [item('a', { state: 'done', runId: 'run-a' }), cut] })
-    const hold = { reason: 'interrupted' as const, itemId: 'b', at: 1 }
+    const next = item('c')
+    const failedHold = { reason: 'failed' as const, itemId: 'b', at: 1 }
+    const afterHold = { reason: 'stopAfter' as const, itemId: 'a', at: 1 }
 
-    // Оборван выходом IDE последним: полосы нет, продолжают со строки.
-    expect(canCarryOnFromRow(alone, cut)).toBe(true)
-    // Полоса без ждущих зовёт только Dismiss - строка продолжает сама.
-    expect(canCarryOnFromRow({ ...alone, hold }, cut)).toBe(true)
-    // За ним ждут: главная кнопка полосы уже «Continue the run».
-    expect(canCarryOnFromRow({ ...alone, hold, items: [...alone.items, item('c')] }, cut)).toBe(
-      false,
-    )
-    // Не последний прошедший, сделанный, без прогона, очередь закрыта или занята - нельзя.
-    expect(canCarryOnFromRow(alone, alone.items[0] ?? cut)).toBe(false)
+    // Встала на несделанном, за ним ждут: Resume продолжает его прогон - кнопка на нём.
+    expect(goOnOf(queue('q', { items: [done, cut, next], hold: failedHold }))).toEqual({
+      itemId: 'b',
+      how: 'resume',
+    })
+    // Встала после сделанного: Resume берёт первого ждущего - кнопка на нём.
+    expect(goOnOf(queue('q', { items: [done, next, item('d')], hold: afterHold }))).toEqual({
+      itemId: 'c',
+      how: 'resume',
+    })
+    // Пометку за остановкой очередь пройдёт мимо - кнопка на сценарии после неё.
     expect(
-      canCarryOnFromRow({ ...alone, items: [{ ...cut, runId: '' }] }, { ...cut, runId: '' }),
-    ).toBe(false)
-    expect(canCarryOnFromRow({ ...alone, closedAt: 5 }, cut)).toBe(false)
-    expect(
-      canCarryOnFromRow({ ...alone, items: [cut, item('c', { state: 'running' })] }, cut),
-    ).toBe(false)
-    expect(
-      canCarryOnFromRow(
-        { ...alone, items: [cut, item('c', { state: 'failed', runId: 'run-c' })] },
-        cut,
+      goOnOf(
+        queue('q', { items: [done, item('p', { placeholder: true }), next], hold: afterHold }),
       ),
-    ).toBe(false)
+    ).toEqual({ itemId: 'c', how: 'resume' })
+    // Отказ старта: отказавший сам первый ждущий - с него и пойдёт.
+    const refused = item('c', { refusal: 'scenarioGone' })
+    const refusedHold = { reason: 'refused' as const, itemId: 'c', at: 1 }
+
+    expect(goOnOf(queue('q', { items: [done, refused], hold: refusedHold }))).toEqual({
+      itemId: 'c',
+      how: 'resume',
+    })
+    // Последний несделанный без ждущих (оборван выходом IDE): его прогон продолжается сам.
+    const alone = queue('q', { items: [done, cut] })
+
+    expect(goOnOf(alone)).toEqual({ itemId: 'b', how: 'carryOn', runId: 'run-b' })
+    // Полоса без ждущих зовёт только Dismiss - строка продолжает сама.
+    expect(goOnOf({ ...alone, hold: failedHold })).toEqual({
+      itemId: 'b',
+      how: 'carryOn',
+      runId: 'run-b',
+    })
+    // Продолжать нечего: всё сделано, после стопа никого, без прогона, закрыта, занята.
+    expect(goOnOf(queue('q', { items: [done] }))).toBeNull()
+    expect(goOnOf(queue('q', { items: [done], hold: afterHold }))).toBeNull()
+    expect(goOnOf(queue('q', { items: [done, { ...cut, runId: '' }] }))).toBeNull()
+    expect(goOnOf({ ...alone, closedAt: 5 })).toBeNull()
+    expect(goOnOf(queue('q', { items: [done, next], hold: afterHold, closedAt: 5 }))).toBeNull()
+    expect(goOnOf(queue('q', { items: [cut, item('c', { state: 'running' })] }))).toBeNull()
+    // Несделанный не последний - мимо следующего несделанного очередь его не продолжит.
+    expect(
+      goOnOf(queue('q', { items: [cut, item('c', { state: 'failed', runId: 'run-c' })] })),
+    ).toEqual({ itemId: 'c', how: 'carryOn', runId: 'run-c' })
   })
 
   it('слова остановки', () => {

@@ -19,3 +19,11 @@ export const LocalHistoryView = lazy(() =>
     default: module.LocalHistoryView,
   })),
 )
+
+/**
+ * Документ PDF (ADR 0161) - на pdf.js, своим куском к первому открытому PDF: библиотека и её
+ * стили тяжелее Monaco, окно без них стартует быстрее.
+ */
+export const PdfView = lazy(() =>
+  import('../PdfView/PdfView').then((module) => ({ default: module.PdfView })),
+)

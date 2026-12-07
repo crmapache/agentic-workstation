@@ -1,0 +1,42 @@
+import { clsx } from 'clsx'
+import { useTranslation } from 'react-i18next'
+
+import { ChoiceMark } from '@agentic-workstation/ui/ChoiceMark'
+
+import styles from '../CardModal.module.scss'
+import type { CardViewProps } from '../CardModal.types'
+import { CardDescription } from './CardDescription'
+import { CardFacts } from './CardFacts'
+
+/**
+ * Карточка на чтение (окно открывается так): слева галочка «сделано» с заголовком и
+ * подзаголовком и под ними описание ровным текстом шириной для чтения, справа - свойства. Галочка работает и здесь,
+ * как на плитке, и у закрытой карточки тоже: «сделано» ей можно (ADR 0110). Остальное правится
+ * кнопкой Edit.
+ */
+export const CardView = ({ card, today, onToggleDone }: CardViewProps) => {
+  const { t } = useTranslation()
+
+  return (
+    <div className={styles.view}>
+      <div className={styles.main}>
+        <div className={styles.heading}>
+          <button
+            type="button"
+            className={styles.check}
+            aria-pressed={card.done}
+            aria-label={card.done ? t('tracker.card.markUndone') : t('tracker.card.markDone')}
+            onClick={onToggleDone}>
+            <ChoiceMark shape="square" checked={card.done} tone="success" />
+          </button>
+          <div className={styles.titles}>
+            <h3 className={clsx(styles.viewTitle, card.done && styles.viewDone)}>{card.title}</h3>
+            {card.subtitle && <p className={styles.viewSubtitle}>{card.subtitle}</p>}
+          </div>
+        </div>
+        <CardDescription text={card.description} />
+      </div>
+      <CardFacts card={card} today={today} />
+    </div>
+  )
+}

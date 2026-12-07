@@ -1,6 +1,8 @@
 import type { FileMove, EntryKind } from '@shared/file-ops'
 import type { Project } from '@shared/workspace'
 
+import type { REVEAL_LABEL } from '../../../state/reveal.constants'
+
 /** Строка дерева или корень проекта (пустое место под строками): путь от корня, '' - корень. */
 export type TreeItem = { path: string; isDirectory: boolean }
 
@@ -17,7 +19,24 @@ export type TreeDialog =
 
 /** Действие над строкой - из меню или клавишей. */
 export type TreeCommand =
-  'newFile' | 'newFolder' | 'cut' | 'copy' | 'paste' | 'copyPath' | 'rename' | 'trash' | 'history'
+  | 'newFile'
+  | 'newFolder'
+  | 'cut'
+  | 'copy'
+  | 'paste'
+  | 'copyPath'
+  | 'reveal'
+  | 'rename'
+  | 'trash'
+  | 'history'
+
+/**
+ * Подпись пункта меню в en.json: свой у дерева (корзина на Windows - свои слова), общий - у
+ * «показать в Finder».
+ */
+export type TreeMenuLabel =
+  | `fileTree.menu.${Exclude<TreeCommand, 'trash' | 'reveal'> | 'delete' | 'deleteWindows'}`
+  | typeof REVEAL_LABEL
 
 export type ProjectTreeProps = { project: Project }
 

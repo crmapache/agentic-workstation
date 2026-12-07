@@ -6,12 +6,7 @@ import type { FeedPatch, ToolInput } from '@shared/conversation-feed'
 import { MINUTE_MS, SECOND_MS } from '@shared/time-units'
 
 import { splitPath, relativeTo } from '../../lib/path.utils'
-import {
-  CONTEXT_CALM_SHARE,
-  TOOLS_FAILURE_KEYS,
-  CONTEXT_DANGER_SHARE,
-  CONTEXT_WARNING_SHARE,
-} from './panel.constants'
+import { TOOLS_FAILURE_KEYS } from './panel.constants'
 
 /**
  * Длительность для людей, как в ACC: «0.4s», «12s», «3m 05s», «1h 02m 05s». Секунды
@@ -46,18 +41,6 @@ export const formatTokens = (tokens: number): string => {
   if (tokens < 1_000_000) return `${(tokens / 1000).toFixed(tokens < 10_000 ? 1 : 0)}k`
 
   return `${(tokens / 1_000_000).toFixed(1)}M`
-}
-
-/**
- * Ступень шкалы контекста: зелёная, жёлтая, оранжевая, красная. Ступень, а не цвет:
- * красит её роль --color-gauge-*, которую приглушает режим спокойных цветов.
- */
-export const contextTone = (share: number): 'success' | 'warning' | 'high' | 'danger' => {
-  if (share >= CONTEXT_DANGER_SHARE) return 'danger'
-  if (share >= CONTEXT_WARNING_SHARE) return 'high'
-  if (share >= CONTEXT_CALM_SHARE) return 'warning'
-
-  return 'success'
 }
 
 /** Путь от корня проекта, если файл внутри него; иначе как есть (и для путей Windows). */

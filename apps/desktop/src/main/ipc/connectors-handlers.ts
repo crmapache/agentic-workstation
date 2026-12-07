@@ -16,6 +16,7 @@ import {
   assertKeys,
   assertTell,
   MAX_SECRET,
+  assertAliases,
   assertBoolean,
   assertAgentApp,
   assertGenerate,
@@ -60,9 +61,11 @@ export const createConnectorsHandlers = (
   'connectors:setToken': ({ id, token }) =>
     connectors.signIns.setToken(field(id, 'id'), field(token, 'token', MAX_SECRET)),
   'connectors:setDescription': ({ id, description }) =>
-    connectors.setDescription(field(id, 'id'), assertDescription(description)),
+    connectors.words.setDescription(field(id, 'id'), assertDescription(description)),
+  'connectors:setAliases': ({ id, aliases }) =>
+    connectors.words.setAliases(field(id, 'id'), assertAliases(aliases)),
   'connectors:setInProject': ({ id, projectPath, settings }) =>
-    connectors.setInProject(
+    connectors.words.setInProject(
       field(id, 'id'),
       assertProjectPath(projectPath),
       assertInProject(settings),

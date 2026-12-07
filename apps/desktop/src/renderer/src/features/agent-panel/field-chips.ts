@@ -1,5 +1,7 @@
 import type { DraftChip } from '@shared/message-draft'
 
+import { withoutAnchors } from './field-anchors'
+
 /** Живой чип в поле: узел и что за ним стоит. Внутренности рисует React порталом. */
 export type LiveChip = { id: string; node: HTMLElement; chip: DraftChip }
 
@@ -98,7 +100,8 @@ const edgeChar = (
   if (!node) return ''
 
   if (node.nodeType === Node.TEXT_NODE) {
-    const text = node.textContent ?? ''
+    // Опора каретки перед чипом - не буква: за ней начало строки.
+    const text = withoutAnchors(node.textContent ?? '')
 
     if (!text)
       return edgeChar(side === 'last' ? node.previousSibling : node.nextSibling, side, isChip)

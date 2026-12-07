@@ -3,7 +3,7 @@ import type { KeyboardEvent } from 'react'
 
 import type { DraftToken } from '@shared/message-draft'
 
-import { fieldOwnKey } from './field-keys.utils'
+import { fieldOwnKey, insertLineBreak } from './field-keys.utils'
 import type { Field } from './field.types'
 import { enterAction } from './send-key.utils'
 
@@ -93,9 +93,7 @@ export const useComposerKeys = (options: KeyOptions) => {
       return letGo(options.keyQueues && options.isRunning ? 'queue' : 'send')
     }
 
-    // Перенос строки - командой браузера: свой узел через Range теряет каретку, а
-    // insertText с переводом строки делит поле на блоки.
-    document.execCommand('insertLineBreak')
+    insertLineBreak(field)
   }
 
   return { handleKeyDown, letGo }

@@ -29,12 +29,14 @@ export const SETTLED_MS = 2000
  * сами) и затих на SETTLED_MS - тогда done('acted'); limitMs прошло - done('timeout'). Модель
  * проверит снимком, тот ли это шаг: движение мыши без клика тоже «тронул», и это её дело решить,
  * что шаг ещё не сделан. Пока у него в руке инструмент показа (isHolding), он рисует, а не делает
- * шаг. Ответ - остановить слежку.
+ * шаг. Пока звонок на паузе (isPaused, ADR 0150), шага не ждут: сделанное за паузу модель увидит
+ * снимком после неё, а срок limitMs паузу не считает. Ответ - остановить слежку.
  */
 export const watchForUser = (options: {
   glance: () => Glance
   quietMs: () => number | null
   isHolding: () => boolean
+  isPaused: () => boolean
   timer: Timer
   limitMs: number
   done: (move: UserMove) => void
@@ -43,6 +45,8 @@ export const watchForUser = (options: {
   let cancelLook = (): void => undefined
   let cancelLimit = (): void => undefined
   let isOver = false
+  /** Сколько простояли на паузе с прошлого взвода срока: столько ещё ждать. */
+  let pausedMs = 0
   const finish = (move: UserMove) => {
     if (isOver) return
 
@@ -55,8 +59,11 @@ export const watchForUser = (options: {
     if (isOver) return
 
     const isSettled = (options.quietMs() ?? SETTLED_MS) >= SETTLED_MS
+    const isPaused = options.isPaused()
 
-    if (!options.isHolding() && hasMoved(start, options.glance()) && isSettled) {
+    if (isPaused) pausedMs += LOOK_MS
+
+    if (!isPaused && !options.isHolding() && hasMoved(start, options.glance()) && isSettled) {
       finish({ kind: 'acted' })
 
       return
@@ -65,7 +72,18 @@ export const watchForUser = (options: {
     cancelLook = options.timer(look, LOOK_MS)
   }
 
-  cancelLimit = options.timer(() => finish({ kind: 'timeout' }), options.limitMs)
+  const limit = (ms: number) => {
+    cancelLimit = options.timer(() => {
+      if (!options.isPaused() && pausedMs === 0) return finish({ kind: 'timeout' })
+
+      const more = Math.max(pausedMs, LOOK_MS)
+
+      pausedMs = 0
+      limit(more)
+    }, ms)
+  }
+
+  limit(options.limitMs)
   cancelLook = options.timer(look, LOOK_MS)
 
   return () => {

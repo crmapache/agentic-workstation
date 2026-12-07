@@ -27,6 +27,7 @@ import { useDirectorySync } from '../../features/file-tree/file-tree.queries'
 import { useGitHeadSync, useGitLineStatsSync } from '../../features/git/git.queries'
 import { useRemoteSync } from '../../features/remote/remote.queries'
 import { useTerminalSync } from '../../features/terminal/terminal.queries'
+import { useSecretsSync } from '../../features/vault/vault.queries'
 
 /**
  * Подписки на события главного процесса - по одной на всё окно. Отдельный
@@ -64,6 +65,7 @@ export const MainProcessSync = () => {
   useConnectionsSync()
   useExtensionsSync()
   useComputerReturnSync()
+  useSecretsSync()
 
   return null
 }

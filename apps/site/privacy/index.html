@@ -33,7 +33,7 @@
 
     <main class="legal">
       <h1 class="legalTitle">Privacy policy</h1>
-      <p class="legalDate">Effective November 27, 2026.</p>
+      <p class="legalDate">Effective December 7, 2026.</p>
 
       <p>
         Agentic Workstation is a desktop app for macOS and Windows. It runs on your computer and
@@ -78,6 +78,24 @@
         address of each request and does not keep it in its database. Without the account key your
         boards cannot be read or restored, by you or by the developer. You can turn sync off in the
         tracker; the boards then stay only on your computer.
+      </p>
+
+      <h2>Vault</h2>
+      <p>
+        The Vault keeps the logins, notes and API keys you add for your projects. On your computer
+        they are stored in a file encrypted with the system's key storage: the Keychain on macOS,
+        DPAPI on Windows. They sync to the same cloud as the tracker, encrypted with your account
+        key in the same way, so the cloud stores only ciphertext and cannot read them. If you turn
+        sync off, the Vault stays only on your computer.
+      </p>
+      <p>
+        The AI never receives your secret values. It refers to an entry, and the app itself types
+        the value into a web page or a field on your screen, or passes it to a command as an
+        environment variable. A password goes only to the sites listed in its entry. Before a tool's
+        answer reaches the AI, the app masks any secret value found in it. The value is not written
+        to the conversation, so it does not reach your AI provider. If you allow typing a secret
+        into a field that shows what is typed, the next screenshot will show it to the AI. Who used
+        an entry and where is recorded only on your computer, without the value.
       </p>
 
       <h2>Open models</h2>

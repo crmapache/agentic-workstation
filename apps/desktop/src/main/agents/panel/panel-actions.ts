@@ -117,6 +117,13 @@ export class PanelActions {
     return this.panel.getState()
   }
 
+  /** Окно положило в поле чип «продолжить» оборванной уходом IDE работы (ADR 0165). */
+  continueOffered(conversationId: string): AgentPanelState {
+    this.panel.runtime(conversationId).noteContinueOffered()
+
+    return this.panel.getState()
+  }
+
   respond(conversationId: string, requestId: string, response: RequestResponse): AgentPanelState {
     const runtime = this.panel.runtime(conversationId)
 

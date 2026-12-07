@@ -9,9 +9,12 @@ import {
   ArrowDown,
   ArrowLeft,
   ArrowRight,
+  CirclePlay,
+  CirclePause,
 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
+import type { ProviderId } from '@shared/providers'
 import type { TrackerCard } from '@shared/tracker'
 import { isInQueue } from '@shared/tracker'
 import { cardChip, cardLink } from '@shared/tracker-link'
@@ -29,13 +32,22 @@ import type { CardMenuArgs } from './CardTile.types'
 /**
  * Карточка в чат ИИ (ADR 0113). «Implement» - чипом в новый чат выбранного провайдера: панель
  * показывается, карточка начинает свой разговор (пустая вкладка - она и есть), отправляет
- * человек. «Copy link» - ссылкой в буфер, и живым чипом для поля любого чата IDE.
+ * человек; сама карточка сразу «в работе» (ADR 0158) - работу по ней начали. «Copy link» -
+ * ссылкой в буфер, и живым чипом для поля любого чата IDE.
  */
 const useCardChat = (card: TrackerCard) => {
   const { t } = useTranslation()
   const notify = useActionNoticeStore((state) => state.show)
   const chat = useChatTargets()
+  const { apply } = useTrackerActions()
 
+  const implement = (provider: ProviderId) => {
+    if (!chat.hand) return
+
+    chat.hand(provider, cardChip(card))
+    // Уже отмеченную не трогаем: пустая правка встала бы в очередь облака зря.
+    if (!card.doing) void apply({ kind: 'card.update', id: card.id, fields: { doing: true } })
+  }
   const copyLink = () => {
     const chip = cardChip(card)
 
@@ -50,16 +62,16 @@ const useCardChat = (card: TrackerCard) => {
     label: t(PROVIDER_LABEL_KEYS[provider]),
     description: missing ? t('common.notInstalled') : undefined,
     disabled: missing,
-    onSelect: () => chat.hand?.(provider, cardChip(card)),
+    onSelect: () => implement(provider),
   }))
 
   return { targets, copyLink }
 }
 
 /**
- * Меню «⋯» карточки: открыть, сделать руками ИИ, продолжение, очередь, ссылка, сдвиг на шаг и
- * удаление. Сдвиг идёт по оси, на которой карточка стоит: задача - вверх и вниз, продолжение -
- * влево и вправо.
+ * Меню «⋯» карточки: открыть, отметка «в работе» (ADR 0158: у сделанной она открывает карточку
+ * снова), сделать руками ИИ, продолжение, очередь, ссылка, сдвиг на шаг и удаление. Сдвиг идёт по
+ * оси, на которой карточка стоит: задача - вверх и вниз, продолжение - влево и вправо.
  */
 export const useCardMenu = ({ card, groupId, followUp, rootId }: CardMenuArgs): ActionItem[] => {
   const { t } = useTranslation()
@@ -76,6 +88,13 @@ export const useCardMenu = ({ card, groupId, followUp, rootId }: CardMenuArgs): 
       icon: Pencil,
       label: t('tracker.card.edit'),
       onSelect: () => edit({ kind: 'card', cardId: card.id }),
+    },
+    {
+      key: 'doing',
+      icon: card.doing ? CirclePause : CirclePlay,
+      label: card.doing ? t('tracker.card.markNotDoing') : t('tracker.card.markDoing'),
+      onSelect: () =>
+        void apply({ kind: 'card.update', id: card.id, fields: { doing: !card.doing } }),
     },
     {
       key: 'implement',

@@ -229,3 +229,22 @@ export const trashEntry = async (
     return failed('failed')
   }
 }
+
+/**
+ * Показать в Finder или Проводнике с выделенным. Корень ('') тут - настоящее место: папка
+ * проекта выделяется в своей родительской. Путь окна проверяется, как у остальных действий.
+ */
+export const revealEntry = async (
+  root: string,
+  path: string,
+  reveal: (absolute: string) => void,
+): Promise<FileOpOutcome> => {
+  const absolute = placeOf(root, path, true)
+
+  if (!absolute) return failed('invalidName')
+  if (!(await exists(absolute))) return failed('missing')
+
+  reveal(absolute)
+
+  return { ok: true, path }
+}

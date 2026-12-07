@@ -8,6 +8,14 @@
   gap: var(--space-1) var(--space-3);
 }
 
+// Столбиком - одно под другим, знаки ровной колонкой слева от значений. Строка показания ростом с
+// маленький контрол: столбик встаёт рядом с кнопками и меню, и его строку ровняют по их середине.
+.column {
+  flex-flow: column nowrap;
+  align-items: flex-start;
+  gap: 0;
+}
+
 .reading {
   display: inline-flex;
   align-items: baseline;
@@ -15,9 +23,23 @@
   white-space: nowrap;
 }
 
+// В столбике знак встаёт по центру строки значения: у svg базовая линия - его низ.
+.column .reading {
+  align-items: center;
+  gap: var(--space-1-5);
+  min-height: var(--size-control-xs);
+}
+
 .label {
   color: var(--color-fg-subtle);
   font-size: var(--font-size-xs);
+}
+
+// Знак тих, как подпись, которую он заменил.
+.icon {
+  display: block;
+  flex: none;
+  color: var(--color-fg-subtle);
 }
 
 // Значение - показание прибора: консольный шрифт, цифры одной ширины - часы тикают, а строка

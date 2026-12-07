@@ -73,6 +73,8 @@ export const tokenText = (token: DraftToken): string => {
   const { chip } = token
 
   if (chip.kind === 'cmd') return `/${chip.value}`
+  // «Продолжить» - само слово, как будто его набрали (ADR 0165).
+  if (chip.kind === 'continue') return chip.value
   if (chip.kind === 'ref') return referenceText(chip)
   // Цитата - не путь, а сам текст: модель получает её целиком, а не начало с чипа.
   if (chip.kind === 'quote') return `"${chip.text ?? ''}"`

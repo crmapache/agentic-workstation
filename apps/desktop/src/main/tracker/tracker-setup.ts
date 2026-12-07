@@ -5,6 +5,8 @@ import type { BrowserWindow } from 'electron'
 
 import { CLOUD_URL } from '@agentic-workstation/cloud-protocol/api'
 
+import { CloudBooks } from '../cloud/cloud-books'
+import type { CloudBook } from '../cloud/cloud-books'
 import { httpTransport } from '../cloud/cloud-client'
 import { revealAccountKey, confirmAccountSwitch } from '../cloud/cloud-dialogs'
 import type { StoredCloud } from '../cloud/cloud-service'
@@ -46,6 +48,8 @@ export const startTracker = async (setup: {
   dataDir: string
   scenarios: ScenarioService
   getWindow: () => BrowserWindow | null
+  /** Книга хранилища секретов (ADR 0168): уходит в облако тем же аккаунтом, что и трекер. */
+  secrets: CloudBook
 }): Promise<TrackerRuntime> => {
   const book = await TrackerBook.load(
     new JsonFile<StoredTracker>(join(setup.dataDir, 'tracker.json'), { mode: 0o600 }),
@@ -68,7 +72,7 @@ export const startTracker = async (setup: {
   const cloud = await CloudService.load({
     vault: await Vault.load(join(setup.dataDir, 'cloud.vault'), ELECTRON_CIPHER),
     file: new JsonFile<StoredCloud>(join(setup.dataDir, 'cloud.json')),
-    book,
+    book: new CloudBooks([book, setup.secrets]),
     transportFor: (account) => httpTransport(cloudUrl(), account),
     onState: (state) => broadcast('cloud:changed', state),
     revealKey: (key) => revealAccountKey(setup.getWindow, key),

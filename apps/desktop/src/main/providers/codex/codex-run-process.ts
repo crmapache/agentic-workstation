@@ -67,7 +67,7 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
  * другого провайдера), - модель Codex по умолчанию; каталога ещё нет - решает сам Codex. Чужой
  * уровень не шлётся - берётся уровень модели по умолчанию.
  */
-export const choiceOf = (
+const choiceOf = (
   spec: Pick<SessionSpec, 'model' | 'effort'>,
   models: readonly ModelInfo[],
 ): { model: string | null; effort: string | null } => {

@@ -17,6 +17,7 @@
     "src/native-host/**/*",
     "electron.vite.config.ts",
     "native-host.vite.ts",
+    "pdfjs-assets.vite.ts",
     "vitest.config.mts"
   ]
 }

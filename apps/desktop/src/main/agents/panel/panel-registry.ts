@@ -3,6 +3,10 @@ import { isProviderId } from '@shared/providers'
 
 import { ConversationHooksLink } from '../hooks/conversation-hooks'
 import type { AgentPanel } from './agent-panel'
+import type { ConversationErased } from './conversation-erase'
+
+/** Кто слушает удаление разговора любой панели. */
+export type ErasedListener = (provider: ProviderId, erased: ConversationErased) => void
 
 /**
  * Панели провайдеров IDE по id (ADR 0083): обработчики `agent:*` и события берут панель
@@ -15,9 +19,21 @@ export class PanelRegistry {
    * расширения встают в неё позже, когда поднимутся.
    */
   readonly hooks = new ConversationHooksLink()
+  private readonly erasedListeners = new Set<ErasedListener>()
 
   add(provider: ProviderId, panel: AgentPanel): void {
     this.panels.set(provider, panel)
+    panel.onErased = (erased) => {
+      for (const listener of this.erasedListeners) listener(provider, erased)
+    }
+  }
+
+  /**
+   * Слушать удаление разговоров всех панелей (ADR 0155): окну - забыть черновик, возможностям
+   * IDE, которые поднимаются позже панелей, - вычистить его следы у себя.
+   */
+  onErased(listener: ErasedListener): void {
+    this.erasedListeners.add(listener)
   }
 
   /** Панель провайдера из запроса окна. */

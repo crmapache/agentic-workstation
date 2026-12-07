@@ -14,6 +14,7 @@ import { FileOpsService } from './file-ops-service'
 
 let root = ''
 let trashed: string[] = []
+let revealed: string[] = []
 
 const listFiles = async (dir: string) => {
   const paths: string[] = []
@@ -38,6 +39,7 @@ const files = () =>
       trashed.push(absolute)
       await rm(absolute, { recursive: true })
     },
+    reveal: (absolute) => void revealed.push(absolute),
   })
 
 const put = async (path: string, text: string) => {
@@ -50,6 +52,7 @@ const read = (path: string) => readFile(join(root, path), 'utf8')
 beforeEach(async () => {
   root = await mkdtemp(join(tmpdir(), 'file-ops-'))
   trashed = []
+  revealed = []
 })
 
 afterEach(async () => {
@@ -225,11 +228,28 @@ describe('действия с файлами из дерева', () => {
     expect(await service.trash(root, '')).toEqual({ ok: false, code: 'invalidName' })
   })
 
+  it('показать в Finder: файл и корень проекта - да, чего нет и путь мимо дерева - отказ', async () => {
+    const service = files()
+
+    await put('src/a.ts', '')
+
+    expect(await service.reveal(root, 'src/a.ts')).toEqual({ ok: true, path: 'src/a.ts' })
+    expect(await service.reveal(root, '')).toEqual({ ok: true, path: '' })
+    expect(await service.reveal(root, 'src/gone.ts')).toEqual({ ok: false, code: 'missing' })
+
+    for (const path of ['.', 'src/..', '/etc/hosts', '../x']) {
+      expect(await service.reveal(root, path)).toEqual({ ok: false, code: 'invalidName' })
+    }
+
+    expect(revealed).toEqual([join(root, 'src/a.ts'), root])
+  })
+
   it('локальной истории - перенос в её очереди, правка ссылок своей причиной, корзина', async () => {
     const calls: string[] = []
     const service = new FileOpsService({
       listFiles,
       trash: async (absolute) => rm(absolute, { recursive: true }),
+      reveal: () => undefined,
       history: {
         expect: (_root, path, cause) => void calls.push(`expect ${path} ${cause}`),
         settle: (_root, paths, cause) => {

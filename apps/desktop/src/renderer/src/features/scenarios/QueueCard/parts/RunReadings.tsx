@@ -1,3 +1,4 @@
+import { Coins, Timer, CircleDollarSign } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
 import { useClock } from '../QueueCard.hooks'
@@ -9,32 +10,37 @@ import { ScenarioReadings } from '../../ScenarioReadings/ScenarioReadings'
 import { waitClock } from '../../../../lib/dates.utils'
 
 /**
- * Показания идущего прогона: сколько он на самом деле работал (пауза и вопрос человеку часы не
- * двигают - на них они и не тикают), токены и деньги, как только появились.
+ * Показания прогона строки столбиком у правого края: сколько он на самом деле работал (пауза и
+ * вопрос человеку часы не двигают - на них они и не тикают), токены и деньги, как только
+ * появились. Идущий тикает, у законченного часы стоят на его конце.
  */
-export const RunReadings = ({ live }: RunReadingsProps) => {
+export const RunReadings = ({ run }: RunReadingsProps) => {
   const { t } = useTranslation()
-  const now = useClock(live.state === 'running' || live.state === 'starting', CLOCK_TICK_MS)
+  const now = useClock(run.state === 'running' || run.state === 'starting', CLOCK_TICK_MS)
 
   const worked = {
     key: 'worked',
-    label: t('scenarios.queues.running.worked'),
-    value: waitClock(runWorked(live, now)),
+    label: t('scenarios.queues.readings.worked'),
+    value: waitClock(runWorked(run, now)),
+    icon: Timer,
   }
   const tokens = {
     key: 'tokens',
-    label: t('scenarios.queues.running.tokens'),
-    value: formatTokens(live.tokens),
+    label: t('scenarios.queues.readings.tokens'),
+    value: formatTokens(run.tokens),
+    icon: Coins,
   }
   const cost = {
     key: 'cost',
-    label: t('scenarios.queues.running.cost'),
-    value: formatCost(live.cost),
+    label: t('scenarios.queues.readings.cost'),
+    value: formatCost(run.cost),
+    icon: CircleDollarSign,
   }
 
   return (
     <ScenarioReadings
-      readings={[worked, ...(live.tokens > 0 ? [tokens] : []), ...(live.cost > 0 ? [cost] : [])]}
+      layout="column"
+      readings={[worked, ...(run.tokens > 0 ? [tokens] : []), ...(run.cost > 0 ? [cost] : [])]}
     />
   )
 }

@@ -1,3 +1,4 @@
+import type { SortedAliases } from '@shared/connector-aliases'
 import type { ConnectorAvailability } from '@shared/connector-availability'
 import { projectsIn, isAvailableIn } from '@shared/connector-availability'
 import type {
@@ -15,7 +16,7 @@ import type { ProjectRef, WorkspaceState } from '@shared/workspace'
 
 import { baseName } from '../../../lib/path.utils'
 import { ACCESS_ORDER, TOOL_DESCRIPTION_MAX } from './ConnectorsView.constants'
-import type { FormKind, AddFormFields, ProfileChoice } from './ConnectorsView.types'
+import type { FormKind, AliasProblem, AddFormFields, ProfileChoice } from './ConnectorsView.types'
 
 /** Инструменты по ступеням доступа, пустые группы не показываются. */
 export const toolGroups = (
@@ -271,3 +272,23 @@ export const defaultImportChoice = (candidates: readonly ImportCandidate[]): Set
   new Set(
     candidates.filter((item) => !item.blocked && item.scope !== 'project').map((item) => item.key),
   )
+
+/**
+ * Что из набранных алиасов не запишется (ADR 0152) - первая беда для подписи под полем: имя уже у
+ * другого коннектора (с ним самим, чтобы назвать его), длинное, сверх потолка. Всё годно - null.
+ */
+export const aliasProblem = (
+  sorted: SortedAliases,
+  connectors: readonly Connector[],
+): AliasProblem | null => {
+  const [taken] = sorted.taken
+  const owner = taken && connectors.find((connector) => connector.id === taken.owner)
+
+  if (taken && owner) return { key: 'taken', alias: taken.alias, owner }
+
+  const [long] = sorted.tooLong
+
+  if (long) return { key: 'tooLong', alias: long, owner: null }
+
+  return sorted.tooMany ? { key: 'tooMany', alias: '', owner: null } : null
+}

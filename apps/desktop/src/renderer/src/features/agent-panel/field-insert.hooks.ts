@@ -5,6 +5,7 @@ import {
   fieldEnd,
   charAfter,
   charBefore,
+  caretInText,
   currentRange,
   dropEmptyText,
   insertAtRange,
@@ -37,8 +38,11 @@ export const useFieldInsert = (field: Field): FieldInsert => {
     if (!root) return
 
     dropEmptyText(root)
-    // Вставка в самом конце кончается переносом - каретке нужна строка.
-    selectRange((tail && tail === root.lastChild ? padTrailingBreak(root) : null) ?? range)
+    // Вставка в самом конце кончается переносом - каретке нужна строка. Иначе каретка - в текст
+    // за вставленным: место между детьми поля Chromium при наборе сдвигает перед пробелом и чипом.
+    selectRange(
+      (tail && tail === root.lastChild ? padTrailingBreak(root) : null) ?? caretInText(range),
+    )
     field.commit(true)
   }
 

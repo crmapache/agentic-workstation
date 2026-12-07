@@ -271,6 +271,23 @@ describe('команды телефона', () => {
     )
   })
 
+  it('удаление разговора: итог - стёрлось ли всё, телефону - что разговора нет', async () => {
+    const { ide, bridge, say, next, command } = bridgeSetup()
+
+    say({ k: 'subscribe', conversationId: CONVERSATION_ID })
+    await next('conversation')
+    expect(await command('conversation.delete', { conversationId: CONVERSATION_ID })).toMatchObject(
+      { ok: true, data: { complete: true } },
+    )
+    expect(ide.calls.at(-1)).toEqual({ name: 'delete', args: [CONVERSATION_ID] })
+
+    bridge.panelChanged()
+    expect((await next('conversationGone')).conversationId).toBe(CONVERSATION_ID)
+    expect(await command('conversation.delete', { conversationId: CONVERSATION_ID })).toMatchObject(
+      { ok: false, code: 'notFound' },
+    )
+  })
+
   it('итог команды уходит срочной очередью', async () => {
     const { log, command } = bridgeSetup()
 

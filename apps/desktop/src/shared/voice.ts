@@ -54,10 +54,22 @@ export const VOICE_BARGE_INS: readonly VoiceBargeIn[] = ['high', 'medium', 'low'
 /** Где обрабатывает Deepgram: api.deepgram.com или api.eu.deepgram.com. */
 export type VoiceRegion = 'global' | 'eu'
 
+/**
+ * Микрофон звонка из окна (ADR 0154): id входа Chromium и его имя. Id меняется, когда устройство
+ * переподключили или сбросили права, - тогда вход находится по имени.
+ */
+export type VoiceMicrophone = { id: string; label: string }
+
+/** Длиннее этого id и имя входа не бывают: с диска и из окна - только такие. */
+const MICROPHONE_FIELD_MAX = 512
+
 export type VoiceSettings = {
   enabled: boolean
   languageMode: VoiceLanguageMode
-  /** Ожидаемые языки мультирежима - подсказка Flux (`language_hint`); пусто - все десять. */
+  /**
+   * Языки человека - подсказка Flux (`language_hint`) при любом режиме (ADR 0151): у выбранного
+   * языка - после него. Пусто - в мультирежиме все десять, у выбранного языка - только он.
+   */
   expected: VoiceLanguage[]
   /** Голос Flux TTS на каждый язык. */
   voices: Record<VoiceLanguage, string>
@@ -74,6 +86,11 @@ export type VoiceSettings = {
   region: VoiceRegion
   /** Тихий сигнал «я ещё тут», пока агент долго работает молча. */
   stillHere: boolean
+  /**
+   * Чем слушает звонок из окна (ADR 0154); null - системный вход. Не подключён - звонок идёт
+   * через системный, а вернётся вход - переходит на него. Звонок с телефона слушает телефон.
+   */
+  microphone: VoiceMicrophone | null
 }
 
 export const VOICE_SPEED_MIN = 0.5
@@ -109,6 +126,7 @@ export const DEFAULT_VOICE_SETTINGS: VoiceSettings = {
   provider: 'claude',
   region: 'global',
   stillHere: true,
+  microphone: null,
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -119,6 +137,17 @@ const parseVoice = (language: VoiceLanguage, value: unknown): string =>
   VOICE_CATALOG[language].some((voice) => voice.model === value)
     ? (value as string)
     : DEFAULT_VOICES[language]
+
+/** Микрофон с диска или из окна: без id или с чужими полями - системный вход. */
+const parseMicrophone = (value: unknown): VoiceMicrophone | null => {
+  if (!isRecord(value)) return null
+
+  const { id, label } = value
+  const isField = (field: unknown): field is string =>
+    typeof field === 'string' && field.length <= MICROPHONE_FIELD_MAX
+
+  return isField(id) && id !== '' && isField(label) ? { id, label } : null
+}
 
 /** Скорость Flux TTS: 0.5-1.5 шагом 0.05, иначе Configure отвечает отказом. */
 export const clampVoiceSpeed = (value: unknown): number => {
@@ -156,6 +185,7 @@ export const parseVoiceSettings = (value: unknown): VoiceSettings => {
     provider: isProviderId(raw['provider']) ? raw['provider'] : 'claude',
     region: raw['region'] === 'eu' ? 'eu' : 'global',
     stillHere: raw['stillHere'] !== false,
+    microphone: parseMicrophone(raw['microphone']),
   }
 }
 
@@ -228,11 +258,19 @@ export type VoiceStart = {
 }
 
 /**
- * Чем кончился звонок: положили трубку, потеряли связь дольше тайм-аута, долгая тишина, ключ
- * отвергнут, Deepgram не отвечает, разговор закрыли, IDE закрывается.
+ * Чем кончился звонок: положили трубку, потеряли связь дольше тайм-аута, долгая тишина, показ
+ * кончился и человек промолчал (ADR 0151), ключ отвергнут, Deepgram не отвечает, разговор
+ * закрыли, IDE закрывается.
  */
 export type VoiceCallEnd =
-  'hangup' | 'lostLine' | 'silence' | 'keyRejected' | 'deepgram' | 'conversationGone' | 'shutdown'
+  | 'hangup'
+  | 'lostLine'
+  | 'silence'
+  | 'showDone'
+  | 'keyRejected'
+  | 'deepgram'
+  | 'conversationGone'
+  | 'shutdown'
 
 export type VoiceCallView = {
   id: string

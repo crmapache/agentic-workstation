@@ -94,6 +94,15 @@ export type TabCall = {
 /** Сообщение, к которому откатываются: разговор и имя строки. */
 export type RewindTarget = { conversationId: string; messageId: string }
 
+/**
+ * Что просят удалить насовсем (ADR 0155): разговор вкладки, прошлый разговор истории или
+ * закрытую вкладку из «Recently closed». title - как его назвать в вопросе «точно?».
+ */
+export type ChatDeletion =
+  | { kind: 'tab'; conversationId: string; title: string }
+  | { kind: 'history'; sessionId: string; title: string }
+  | { kind: 'closed'; closedId: string; title: string }
+
 /** Итог действия на экране настроек: тон и текст плашки под шапкой; null - плашки нет. */
 export type ScreenNoticeValue = { tone: 'info' | 'success' | 'danger'; text: string } | null
 

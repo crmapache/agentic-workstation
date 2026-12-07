@@ -2,7 +2,7 @@ import { it, expect, describe } from 'vitest'
 
 import type { ClosedTab } from '../agents/panel/closed-tabs'
 import { closedView } from '../agents/panel/closed-tabs'
-import { toStored, freshConversation } from '../agents/panel/panel-state'
+import { toStored, toOpenStored, freshConversation } from '../agents/panel/panel-state'
 import { parseStoredClaude } from './claude-state'
 
 /** Закрытая вкладка, как её пишет полоса вкладок (agents/panel/closed-tabs.ts). */
@@ -127,6 +127,75 @@ describe('сохранённые разговоры', () => {
       { contextTokens: 52_000, contextWindow: 200_000 },
       { contextTokens: 0, contextWindow: 0 },
       { contextTokens: 0, contextWindow: 0 },
+    ])
+  })
+
+  it('работа, которую оборвал уход IDE, переживает перезапуск, а закрытая человеком - нет (ADR 0165)', () => {
+    const idle = freshConversation({
+      id: 'c1',
+      projectPath: '/p',
+      sessionId: 's1',
+      title: 'Fix',
+      model: null,
+      effort: null,
+      permissionMode: 'default',
+      queue: [],
+      fork: null,
+      updatedAt: 0,
+    })
+    const running = { ...idle, id: 'c2', status: 'running' as const }
+    const background = { ...idle, id: 'c3', backgroundWork: true }
+    const offered = { ...idle, id: 'c4', cutShort: 'offered' as const }
+    const parsed = parseStoredClaude(
+      JSON.parse(
+        JSON.stringify({
+          conversations: [
+            toOpenStored(idle),
+            toOpenStored(running),
+            toOpenStored(background),
+            toOpenStored(offered),
+            { ...toStored({ ...idle, id: 'c5' }), cutShort: 'later' },
+          ],
+        }),
+      ),
+    )
+    const restored = parsed.conversations.map((stored) => freshConversation(stored).cutShort)
+
+    expect(restored).toEqual([undefined, 'due', 'due', 'offered', undefined])
+    // Закрытая вкладка (toStored): работу остановил человек, вернувшейся нечего продолжать.
+    expect(toStored(running).cutShort).toBeUndefined()
+    expect(freshConversation(toStored(running)).status).toBe('idle')
+  })
+
+  it('закреплённая вкладка остаётся закреплённой после перезапуска, мусор в поле - нет (ADR 0100)', () => {
+    const tab = freshConversation({
+      id: 'c1',
+      projectPath: '/p',
+      sessionId: 's1',
+      title: 'Fix',
+      model: null,
+      effort: null,
+      permissionMode: 'default',
+      queue: [],
+      fork: null,
+      updatedAt: 0,
+    })
+    const parsed = parseStoredClaude(
+      JSON.parse(
+        JSON.stringify({
+          conversations: [
+            toOpenStored({ ...tab, pinned: true }),
+            toOpenStored({ ...tab, id: 'c2' }),
+            { ...toStored({ ...tab, id: 'c3' }), pinned: 'yes' },
+          ],
+        }),
+      ),
+    )
+
+    expect(parsed.conversations.map((stored) => freshConversation(stored).pinned)).toEqual([
+      true,
+      undefined,
+      undefined,
     ])
   })
 

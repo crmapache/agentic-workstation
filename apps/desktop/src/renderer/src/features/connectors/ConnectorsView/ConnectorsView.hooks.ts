@@ -1,6 +1,14 @@
 import { useState, useEffect, useEffectEvent } from 'react'
 import type { KeyboardEvent } from 'react'
 
+import {
+  aliasOwners,
+  joinAliases,
+  sameAliases,
+  sortAliases,
+  splitAliases,
+  builtInAliasesOf,
+} from '@shared/connector-aliases'
 import type { HttpConnectorSpec, GenerateConnectorRequest } from '@shared/connector-spec'
 import type { Connector, ImportOutcome, AddConnectorError } from '@shared/connectors'
 
@@ -252,19 +260,11 @@ export const useImportPanel = () => {
 }
 
 /**
- * Черновик описания коннектора. Набранное уходит в главный процесс через секунду тишины и
- * сразу - при уходе из поля (flush) и при закрытии окна: каждое сохранение переподключает
- * сервер у живых разговоров, поэтому не на каждую букву. Пробелы по краям не в счёт - их
- * срезает главный процесс.
+ * Сохранение черновика поля, которое модель читает в пояснении сервера: через секунду тишины и
+ * при закрытии окна (уход из поля - flush самого поля). Каждое сохранение переподключает сервер у
+ * живых разговоров, поэтому не на каждую букву.
  */
-export const useDescriptionDraft = ({ id, description }: Connector) => {
-  const actions = useConnectorActions()
-  const [draft, setDraft] = useState(description)
-
-  const flush = () => {
-    if (draft.trim() !== description) void actions.setDescription(id, draft)
-  }
-
+const useQuietSave = (draft: string, flush: () => void) => {
   const flushNow = useEffectEvent(flush)
 
   useEffect(() => {
@@ -275,8 +275,43 @@ export const useDescriptionDraft = ({ id, description }: Connector) => {
 
   // Окно закрыли посреди набора - набранное не теряется.
   useEffect(() => () => flushNow(), [])
+}
+
+/**
+ * Черновик описания коннектора: сохраняется сам (useQuietSave) и сразу при уходе из поля.
+ * Пробелы по краям не в счёт - их срезает главный процесс.
+ */
+export const useDescriptionDraft = ({ id, description }: Connector) => {
+  const actions = useConnectorActions()
+  const [draft, setDraft] = useState(description)
+
+  const flush = () => {
+    if (draft.trim() !== description) void actions.setDescription(id, draft)
+  }
+
+  useQuietSave(draft, flush)
 
   return { draft, setDraft, flush }
+}
+
+/**
+ * Черновик своих алиасов (ADR 0152) - как описание. Разбор тот же, что у главного процесса: окно
+ * сразу видит, какие имена не запишутся (у другого коннектора, длинные, сверх потолка).
+ */
+export const useAliasesDraft = (connector: Connector, connectors: readonly Connector[]) => {
+  const actions = useConnectorActions()
+  const { id, kind, aliases } = connector
+  const [draft, setDraft] = useState(() => joinAliases(aliases))
+  const owners = aliasOwners(connectors, id)
+  const sorted = sortAliases(splitAliases(draft), builtInAliasesOf(kind), owners)
+
+  const flush = () => {
+    if (!sameAliases(sorted.kept, aliases)) void actions.setAliases(id, sorted.kept)
+  }
+
+  useQuietSave(draft, flush)
+
+  return { draft, setDraft, flush, sorted }
 }
 
 /**
@@ -294,16 +329,7 @@ export const useInProjectDraft = ({ id, inProjects }: Connector, projectPath: st
     }
   }
 
-  const flushNow = useEffectEvent(flush)
-
-  useEffect(() => {
-    const timer = setTimeout(() => flushNow(), DESCRIPTION_SAVE_MS)
-
-    return () => clearTimeout(timer)
-  }, [draft])
-
-  // Окно закрыли посреди набора - набранное не теряется.
-  useEffect(() => () => flushNow(), [])
+  useQuietSave(draft, flush)
 
   const pickProfile = (browserProfile: string | null) =>
     void actions.setInProject(id, projectPath, { instructions: draft.trim(), browserProfile })

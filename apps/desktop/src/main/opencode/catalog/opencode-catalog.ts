@@ -115,6 +115,28 @@ export class OpenCodeCatalog {
     await this.ask('PATCH', `/api/session/${sessionId}`, { body: { title } })
   }
 
+  /**
+   * Удалить сессию насовсем (`DELETE /api/session/:id`, ADR 0155): OpenCode 2.3 стирает из своей
+   * базы её сообщения и дочерние сессии подагентов (проверено). true - сервер ответил «удалено»;
+   * ответ без тела у каталога неотличим от сбоя, поэтому здесь - свой вопрос.
+   */
+  async delete(sessionId: string): Promise<boolean> {
+    const server = await this.ensure()
+
+    if (!server) return false
+
+    this.armIdle()
+
+    return server.request('DELETE', `/api/session/${encodeURIComponent(sessionId)}`).then(
+      () => true,
+      (error: unknown) => {
+        console.warn('[opencode] сессия не удалилась:', sessionId, error)
+
+        return false
+      },
+    )
+  }
+
   async dispose(): Promise<void> {
     if (this.idleTimer) clearTimeout(this.idleTimer)
 

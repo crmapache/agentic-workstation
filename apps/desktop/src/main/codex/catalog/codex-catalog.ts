@@ -1,7 +1,14 @@
 import type { AccountUsage } from '@shared/account-usage'
 import type { ModelInfo, HistoryEntry } from '@shared/conversation'
 
-import { TURNS_PAGE, CODEX_CLIENT, HISTORY_PAGE, CATALOG_IDLE_MS } from '../codex.constants'
+import {
+  TURNS_PAGE,
+  CODEX_CLIENT,
+  HISTORY_PAGE,
+  CHILDREN_PAGE,
+  CATALOG_IDLE_MS,
+  CHILDREN_PAGES_MAX,
+} from '../codex.constants'
 import { AppServerProcess } from '../app-server/app-server-process'
 import type { CodexCli } from '../cli/codex-locator'
 import type { CodexAccount, CodexTurnsPage } from './catalog-shapes'
@@ -11,6 +18,8 @@ import {
   accountFromRead,
   historyFromList,
   usageFromLimits,
+  childrenFromList,
+  SUBAGENT_SOURCES,
 } from './catalog-shapes'
 
 /** Что каталогу нужно: Codex выбранного аккаунта (окружение с его CODEX_HOME) и версия IDE. */
@@ -89,6 +98,41 @@ export class CodexCatalog {
     }
 
     return { cwd: field('cwd'), title: field('name') || field('preview') }
+  }
+
+  /**
+   * Удалить поток насовсем (`thread/delete`: Codex 0.163 стирает журнал, строку индекса имён и
+   * запись базы состояния). true - Codex сказал «удалено».
+   */
+  async deleteThread(threadId: string): Promise<boolean> {
+    return (await this.ask('thread/delete', { threadId })) !== null
+  }
+
+  /**
+   * Потоки подагентов, чей родитель threadId, - со всех страниц списка папки проекта: у каждого
+   * подагента Codex свой журнал, удаление родителя их не трогает.
+   */
+  async children(threadId: string, projectPath: string): Promise<string[]> {
+    const found: string[] = []
+    let cursor: string | null = null
+
+    for (let page = 0; page < CHILDREN_PAGES_MAX; page += 1) {
+      const result = await this.ask('thread/list', {
+        cwd: [projectPath],
+        sourceKinds: SUBAGENT_SOURCES,
+        limit: CHILDREN_PAGE,
+        cursor,
+      })
+      const { children, next } = childrenFromList(result, threadId)
+
+      found.push(...children)
+
+      if (!next) break
+
+      cursor = next
+    }
+
+    return found
   }
 
   /**

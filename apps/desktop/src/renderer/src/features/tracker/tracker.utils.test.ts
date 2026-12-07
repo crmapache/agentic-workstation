@@ -13,6 +13,7 @@ const card = (id: string): TrackerCard => ({
   due: null,
   repeat: null,
   priority: 4,
+  doing: false,
   done: false,
   doneAt: null,
   scenario: null,

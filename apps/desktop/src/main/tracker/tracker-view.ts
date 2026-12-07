@@ -106,6 +106,8 @@ export const cardOf = (record: TrackerRecord, local: CardLocal): TrackerCard => 
     due,
     repeat: repeatValue(record),
     priority: priorityValue(record),
+    // Встречные правки двух машин могут оставить обе отметки: сделанная - не в работе.
+    doing: flagOf(record, 'doing') && !flagOf(record, 'done'),
     done: flagOf(record, 'done'),
     doneAt: numberOf(record, 'doneAt'),
     scenario: scenarioValue(record),

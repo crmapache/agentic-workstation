@@ -17,7 +17,13 @@
   background-color: var(--color-surface-overlay);
 }
 
-// Знак состояния ростом со Spinner md: работает - крутится, думает - тёплая точка, пауза - серая.
+// Ждёт человека (ADR 0159): рамка тона «внимание» - капсулу видно краем глаза, даже не читая.
+.asking {
+  border-color: var(--color-accent-border);
+}
+
+// Знак состояния ростом со Spinner md: работает - крутится, думает - тёплая точка, пауза - серая,
+// ждёт человека - знак вопроса тоном «внимание».
 .mark {
   display: flex;
   flex: none;
@@ -42,6 +48,14 @@
 
 .dotPaused {
   background-color: var(--color-fg-subtle);
+}
+
+.askIcon {
+  display: block;
+  flex: none;
+  width: var(--size-icon-md);
+  height: var(--size-icon-md);
+  color: var(--color-accent);
 }
 
 // Что ИИ делает - одна строка на всё место между знаком и кнопками; сменяется снизу вверх.

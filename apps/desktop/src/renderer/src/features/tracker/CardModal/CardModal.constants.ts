@@ -1,3 +1,5 @@
+import type { CardStatus } from './CardModal.types'
+
 /** Время по умолчанию, когда к сроку добавляют время. */
 export const DEFAULT_TIME = '09:00'
 
@@ -14,3 +16,6 @@ export const PLACEHOLDER_WORDS = {
   subtitle: '{{subtitle}}',
   description: '{{description}}',
 }
+
+/** Статусы карточки в поле статуса - по ходу работы (ADR 0158). */
+export const CARD_STATUSES: readonly CardStatus[] = ['todo', 'doing', 'done']

@@ -83,8 +83,8 @@ describe('NativeSource', () => {
     await source.callTool('who', {})
 
     expect(calls).toEqual([
-      { launch, signal },
-      { launch: null, signal: undefined },
+      { launch, signal, secrets: null },
+      { launch: null, signal: undefined, secrets: null },
     ])
   })
 

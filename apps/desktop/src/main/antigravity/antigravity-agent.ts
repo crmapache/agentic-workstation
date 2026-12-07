@@ -1,4 +1,4 @@
-import { rm, appendFile } from 'node:fs/promises'
+import { appendFile } from 'node:fs/promises'
 import { join } from 'node:path'
 
 import type { EffortLevel, PermissionMode } from '@shared/conversation'
@@ -8,15 +8,13 @@ import { panelBriefing } from '../acp/acp-briefing'
 import { acpCli } from '../acp/acp-locator'
 import type { AcpToolLens } from '../acp/feed/acp-feed-options'
 import { ANTIGRAVITY_PLACES } from '../statistics/antigravity/antigravity-journal'
+import { forgetAntigravitySession } from './antigravity-erase'
 import { antigravityLens } from './antigravity-tools'
 
 /**
  * Порог версии: в 1.5.10 починены сессии ACP и есть режим `auto` (ADR 0092). Замерено на 1.5.12.
  */
 const MINIMUM = '1.5.10'
-
-/** id разговора `agy` - UUID. */
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 /** Режимы IDE → режимы ACP `agy`; «без вопросов» - флаг запуска, режим ACP при нём обычный. */
 const MODES: Record<PermissionMode, string> = {
@@ -113,23 +111,7 @@ export const antigravityAgent = (root: string): AcpAgent => {
         join(geminiDir, ANTIGRAVITY_PLACES),
         `${JSON.stringify({ sessionId, cwd })}\n`,
       ).catch(() => undefined),
-    // Удалить разговор `agy` по ACP не умеет: пробная сессия каталога - файлами своей папки.
-    forget: async (sessionId) => {
-      const data = join(geminiDir, 'antigravity-cli')
-
-      // id пришёл от процесса агента: удалять только по id вида UUID, иначе «..» снёс бы папку.
-      if (!UUID.test(sessionId)) {
-        console.warn('[antigravity] пробная сессия с непохожим id не удалена:', sessionId)
-
-        return
-      }
-
-      await Promise.all([
-        ...['', '-shm', '-wal'].map((suffix) =>
-          rm(join(data, 'conversations', `${sessionId}.db${suffix}`), { force: true }),
-        ),
-        rm(join(data, 'brain', sessionId), { recursive: true, force: true }),
-      ])
-    },
+    // Удалить разговор по ACP `agy` не умеет: разговор - файлами его папки IDE.
+    forget: (sessionId) => forgetAntigravitySession(geminiDir, sessionId),
   }
 }

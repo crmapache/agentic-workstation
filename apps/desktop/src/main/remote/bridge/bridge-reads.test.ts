@@ -65,6 +65,38 @@ describe('история проекта с телефона', () => {
     ).toMatchObject({ ok: false, code: 'refused', detail: 'providerMissing' })
   })
 
+  it('удалить из истории - только в открытом проекте и только то, что в ней есть', async () => {
+    const { ide, command } = bridgeSetup()
+    const args = { projectKey: key, provider: 'claude' as const, sessionId: PAST_SESSION }
+
+    expect(await command('conversation.deleteHistory', args)).toMatchObject({
+      ok: true,
+      data: { complete: true },
+    })
+    expect(ide.calls.at(-1)).toEqual({ name: 'deleteHistory', args: [PROJECT_PATH, PAST_SESSION] })
+
+    // Удалённого в истории больше нет: второй раз - «не найдено».
+    expect(await command('conversation.deleteHistory', args)).toMatchObject({
+      ok: false,
+      code: 'notFound',
+    })
+
+    const history = await command('conversation.history', { projectKey: key, provider: 'claude' })
+
+    expect((history as { data: HistoryWire }).data.entries.map((entry) => entry.title)).toEqual([
+      'Fix the login bug',
+    ])
+    expect(
+      await command('conversation.deleteHistory', {
+        ...args,
+        projectKey: projectKey(RECENT_PATH),
+      }),
+    ).toMatchObject({ ok: false, code: 'notOpen' })
+    expect(
+      await command('conversation.deleteHistory', { ...args, provider: 'codex' }),
+    ).toMatchObject({ ok: false, code: 'refused', detail: 'providerMissing' })
+  })
+
   it('продолжить прошлый - вкладка в IDE и её id; открытый - его id без смены вкладки в окне', async () => {
     const { ide, command } = bridgeSetup()
     const open = await command('conversation.openHistory', {

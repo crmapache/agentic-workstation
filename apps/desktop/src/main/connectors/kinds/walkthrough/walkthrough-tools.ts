@@ -181,7 +181,7 @@ export const WALKTHROUGH_TOOLS: NativeTool<WalkthroughApi>[] = [
   {
     name: 'finish',
     description:
-      'End the showing once your last words have been spoken: the highlights and the marker panel go away and the IDE comes back to this chat, but the voice call goes on. Then keep talking with the user.',
+      'End the showing once your last words have been spoken: the highlights go away and the IDE comes back to this chat. Then wrap up in a sentence or two: the voice call goes on while the user talks, and the IDE hangs up after 5 seconds of their silence.',
     access: 'read',
     inputSchema: { type: 'object', properties: {} },
     run: async (_args, api, call) => text(await api.desk.finish(conversationOf(call), call.signal)),

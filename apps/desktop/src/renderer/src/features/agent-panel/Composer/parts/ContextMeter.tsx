@@ -2,11 +2,12 @@ import clsx from 'clsx'
 import { useTranslation } from 'react-i18next'
 
 import { RingMeter } from '@agentic-workstation/ui/RingMeter'
+import { fillTone } from '@agentic-workstation/ui/RingMeter.utils'
 import { Tooltip } from '@agentic-workstation/ui/Tooltip'
 
 import styles from '../Composer.module.scss'
 import type { ContextMeterProps } from '../Composer.types'
-import { contextTone, formatTokens } from '../../panel.utils'
+import { formatTokens } from '../../panel.utils'
 
 /**
  * Сколько окна контекста занято - кольцо с процентом в ряду кнопок поля, сразу за лупой:
@@ -18,7 +19,9 @@ export const ContextMeter = ({ conversation }: ContextMeterProps) => {
   const { t } = useTranslation()
   const { contextTokens, contextWindow } = conversation.usage
   const share = contextWindow > 0 ? contextTokens / contextWindow : 0
-  const tone = contextTone(share)
+  // Ступени, как в ACC: до половины - зелёная, до 70% - жёлтая, до 85% - оранжевая, дальше
+  // красная - скоро CLI сожмёт разговор сам. Та же шкала у контекста на телефоне.
+  const tone = fillTone(share * 100)
   const hint =
     contextWindow > 0
       ? t('agentPanel.context.hint', {

@@ -5,6 +5,7 @@ import {
   Drama,
   Globe,
   Puzzle,
+  KeyRound,
   ListTodo,
   AppWindow,
   CalendarDays,
@@ -48,6 +49,7 @@ export const KIND_ICONS: Record<ConnectorKind, LucideIcon> = {
   notifications: Bell,
   workstation: AppWindow,
   extensions: Puzzle,
+  vault: KeyRound,
   mcp: Plug,
   command: SquareTerminal,
   http: WandSparkles,
@@ -82,7 +84,7 @@ export const NOTHING_SAID: ConnectorInProject = { instructions: '', browserProfi
 
 /**
  * Коннекторы без раздела подключения (адрес, команда, вход): свои инструменты IDE поверх её же
- * частей - браузер, компьютер, уведомления и сама IDE.
+ * частей - браузер, компьютер, уведомления, сама IDE и хранилище секретов.
  */
 export const NO_CONNECTION_KINDS: readonly ConnectorKind[] = [
   'browser',
@@ -90,6 +92,7 @@ export const NO_CONNECTION_KINDS: readonly ConnectorKind[] = [
   'walkthrough',
   'notifications',
   'workstation',
+  'vault',
 ]
 
 /** Тон плитки типа в каталоге: разные сервисы узнаются цветом, смысла состояния в нём нет. */
@@ -107,6 +110,7 @@ export const KIND_TONES: Record<ConnectorKind, BadgeTone> = {
   notifications: 'accent',
   workstation: 'accent',
   extensions: 'accent',
+  vault: 'accent',
   mcp: 'accent',
   command: 'neutral',
   http: 'success',

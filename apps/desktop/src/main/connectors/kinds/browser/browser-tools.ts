@@ -6,6 +6,8 @@ import { BrowserError } from '../../../browser/browser-error'
 import type { HubPort } from '../../../browser/browser-hub'
 import type { ProfileOpening } from '../../../browser/chrome-profiles'
 import { KeyComboError } from '../../../browser/page-keys'
+import { SecretError } from '../../../secrets/secret-access'
+import type { SecretsLink } from '../../../secrets/secrets-link'
 import { agentCall } from './browser-args'
 import { BROWSER_INPUT_TOOLS } from './browser-input-tools'
 import { BROWSER_PAGE_TOOLS } from './browser-page-tools'
@@ -57,7 +59,7 @@ export const BROWSER_TOOLS: readonly NativeTool<BrowserAgent>[] = [
 ].map(withNotes)
 
 /** Ошибки браузера и разбора клавиш модели полезны текстом: она поправит вызов. */
-const BROWSER_EXPLAINABLE = [BrowserError, KeyComboError]
+const BROWSER_EXPLAINABLE = [BrowserError, KeyComboError, SecretError]
 
 /**
  * Источник коннектора Browser: один на коннектор, сессии внутри - по разговорам. Конец
@@ -69,6 +71,7 @@ export const createBrowserSource = (
   hub: HubPort,
   projectProfile: (projectPath: string) => string | null = () => null,
   openProfile?: (name: string) => Promise<ProfileOpening>,
+  secrets: SecretsLink | null = null,
 ): NativeSource<BrowserAgent> => {
   const agent = new BrowserAgent(hub, { projectProfile, openProfile })
 
@@ -77,5 +80,6 @@ export const createBrowserSource = (
     idle: (conversationId) => agent.idle(conversationId),
     endConversation: (conversationId) => agent.endConversation(conversationId),
     dispose: () => agent.dispose(),
+    secrets,
   })
 }

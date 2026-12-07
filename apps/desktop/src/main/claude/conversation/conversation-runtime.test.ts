@@ -822,6 +822,49 @@ describe('конец хода', () => {
     expect(runtime.meta.outcome).toBe('done')
   })
 
+  it('новый ход продолжает работу, оборванную уходом IDE, - кто бы его ни начал (ADR 0165)', async () => {
+    const runtime = makeRuntime({ value: true })
+    const fake = fakeProcess()
+
+    runtime.update({ cutShort: 'due' })
+    runtime.noteContinueOffered()
+
+    expect(runtime.meta.cutShort).toBe('offered')
+
+    nextProcess(fake)
+    await runtime.send(msg('Продолжай'))
+
+    expect(runtime.meta.cutShort).toBeUndefined()
+
+    // Окно опоздало с отметкой: снятое не возвращается.
+    runtime.noteContinueOffered()
+
+    expect(runtime.meta.cutShort).toBeUndefined()
+  })
+
+  it('уход IDE посреди хода пишется оборванным, и гаснущая сессия этого не снимает', async () => {
+    const runtime = makeRuntime({ value: true })
+    const fake = fakeProcess()
+
+    nextProcess(fake)
+    runtime.noteCutShort()
+
+    // Свободный разговор уход IDE не обрывает.
+    expect(runtime.meta.cutShort).toBeUndefined()
+
+    await runtime.send(msg('hello'))
+    runtime.noteCutShort()
+
+    expect(runtime.meta.cutShort).toBe('due')
+
+    void runtime.dispose()
+    // Последние строки гаснущей сессии: ход, который ещё идёт, - не новый.
+    runtime.syncStatus()
+    receive(runtime, fake, { type: 'result', num_turns: 1, result: '', total_cost_usd: 0 })
+
+    expect(runtime.meta.cutShort).toBe('due')
+  })
+
   it('пустой итог свежего процесса без нашего сообщения - рукопожатие, ход идёт', async () => {
     const runtime = makeRuntime({ value: true })
     const fake = fakeProcess()

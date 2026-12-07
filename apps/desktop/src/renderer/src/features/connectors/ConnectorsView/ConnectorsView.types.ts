@@ -79,7 +79,7 @@ export type AddToTypeFormProps = { type: CustomType; onAdded: OnAdded; onCancel:
 /** Тип коннектора с обычной формой; коннектор от ИИ добавляет свой поток (AiConnectorFlow). */
 export type FormKind = Exclude<
   ConnectorKind,
-  'http' | 'notifications' | 'workstation' | 'extensions'
+  'http' | 'notifications' | 'workstation' | 'extensions' | 'vault'
 >
 
 /** Добавлен - id нового (окно покажет его); null - добавлено несколько или ничего. */
@@ -217,6 +217,16 @@ export type ProfileChoice = { name: string; state: 'connected' | 'offline' | 'mi
 
 /** Часть окна одного коннектора. */
 export type ConnectorPartProps = { connector: Connector }
+
+/**
+ * Почему набранный алиас не запишется (ADR 0152): уже у другого коннектора (owner), длинный или
+ * сверх потолка.
+ */
+export type AliasProblem = {
+  key: 'taken' | 'tooLong' | 'tooMany'
+  alias: string
+  owner: Connector | null
+}
 
 export type ProjectsPickerProps = { connector: Connector; projects: ProjectRef[] }
 

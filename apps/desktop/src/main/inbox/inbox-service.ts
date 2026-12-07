@@ -17,7 +17,7 @@ import type { TaskService, TaskInboxPort } from '../tasks/task-service'
 import type { CardAsk } from '../scenarios/engine/run-mail'
 import { askItem, blankItem, finishItem, goalWaitsItem } from './inbox-items'
 import { BODY_MAX, TITLE_MAX } from './inbox-notice'
-import { itemOf, closeItem, pruneItems, settleStale } from './inbox-rules'
+import { itemOf, closeItem, isFromChat, pruneItems, settleStale } from './inbox-rules'
 
 export type StoredInbox = { items: InboxItem[] }
 
@@ -55,6 +55,8 @@ export class InboxService implements TaskInboxPort {
   private writing: Promise<unknown> = Promise.resolve()
   /** Уведомления, чья кнопка нажата и ответ ещё идёт. */
   private readonly pressing = new Set<string>()
+  /** Вопросы, ответа на которые ждёт сам вызов (хранилище, ADR 0168): id → ответ. */
+  private readonly holds = new Map<string, (choice: string | null) => void>()
 
   private constructor(
     private readonly file: JsonFile<StoredInbox>,
@@ -115,6 +117,31 @@ export class InboxService implements TaskInboxPort {
     for (const item of this.items.filter((one) => ids.has(one.id))) this.events.onArrived(item)
   }
 
+  /**
+   * Вопрос с кнопками allow и deny, ответа которого ждёт сам вызов в главном процессе: ИИ хочет
+   * подставить секрет хранилища. Ответ - value нажатой allow; deny, крестик и отмена вызова -
+   * null. У вопроса есть requestId: после перезапуска IDE он закроется как снятый.
+   */
+  hold(item: InboxItem, signal: AbortSignal): Promise<string | null> {
+    return new Promise((resolve) => {
+      const posted = this.post(item)
+      const finish = (choice: string | null) => {
+        this.holds.delete(posted.id)
+        signal.removeEventListener('abort', abort)
+        resolve(choice)
+      }
+      const abort = () => {
+        this.close(posted.id, 'withdrawn')
+        finish(null)
+      }
+
+      this.holds.set(posted.id, finish)
+
+      if (signal.aborted) abort()
+      else signal.addEventListener('abort', abort, { once: true })
+    })
+  }
+
   asked(run: TaskRun, ask: CardAsk): void {
     this.post(askItem(run, ask))
   }
@@ -153,6 +180,7 @@ export class InboxService implements TaskInboxPort {
     for (const item of this.items.filter((one) => ids.includes(one.id) && one.doneAt === 0)) {
       // Сначала закрыть: прогон снимает вопрос сразу, и «вопрос снят» встало бы первым.
       this.close(item.id, 'dismissed')
+      this.holds.get(item.id)?.(null)
 
       if (isInboxAsking(item) && item.origin.kind === 'task') {
         this.routes?.tasks.answer(item.origin.runId, item.requestId, {
@@ -170,6 +198,16 @@ export class InboxService implements TaskInboxPort {
     this.changed()
 
     return this.view()
+  }
+
+  /** Разговор панели удалён насовсем (ADR 0155): его уведомления уходят - в них его слова. */
+  forgetChat(chat: Parameters<typeof isFromChat>[1]): void {
+    const kept = this.items.filter((item) => !isFromChat(item, chat))
+
+    if (kept.length === this.items.length) return
+
+    this.items = kept
+    this.changed()
   }
 
   remind(request: InboxReminderRequest): InboxOutcome {
@@ -215,6 +253,18 @@ export class InboxService implements TaskInboxPort {
     const routes = this.routes
 
     if (!item || item.doneAt !== 0) return { ok: false, code: 'itemGone' }
+
+    const held = this.holds.get(item.id)
+
+    // Вопрос, ответа которого ждёт вызов (hold): закрыть и отдать ответ ему, а не прогону. Ему
+    // маршруты не нужны - ответ уходит в главный процесс, а не в разговор.
+    if (held && button && (button.kind === 'allow' || button.kind === 'deny')) {
+      this.close(item.id, button.label || button.kind)
+      held(button.kind === 'allow' ? button.value || 'allow' : null)
+
+      return { ok: true, state: this.view() }
+    }
+
     if (!button || !routes) return { ok: false, code: 'actionGone' }
 
     const runId = item.origin.kind === 'task' ? item.origin.runId : ''

@@ -1,3 +1,5 @@
+@use '@agentic-workstation/ui/mixins' as *;
+
 // Поля окна карточки одно под другим; связанные - в ряд.
 .body {
   display: flex;
@@ -101,4 +103,191 @@
 .note {
   color: var(--color-fg-subtle);
   font-size: var(--font-size-xs);
+}
+
+// Карточка на чтение - две колонки, как задумано окно lg: слева заголовок и описание шириной для
+// чтения (длинную строку глаз теряет на обратном ходе), справа свойства.
+.view {
+  display: grid;
+  grid-template-columns: minmax(0, var(--size-text-measure)) minmax(var(--size-fact-min), 1fr);
+  align-items: start;
+  gap: var(--space-6);
+}
+
+.main {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+// Галочка - по первой строке заголовка, а не по середине переносов.
+.heading {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-3);
+}
+
+// Высота коробки галочки - строка заголовка: квадрат встаёт по её середине и опускается к
+// середине строчных - глаз центрирует по ним, и ровно по строке квадрат выглядел задранным.
+.check {
+  @include button-reset;
+
+  display: inline-flex;
+  align-items: center;
+  height: calc(var(--font-size-xl) * var(--line-height-tight));
+  border-radius: var(--radius-xs);
+  translate: 0 var(--offset-lowercase);
+}
+
+.titles {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.viewTitle {
+  margin: 0;
+  overflow-wrap: anywhere;
+  color: var(--color-fg-strong);
+  font-size: var(--font-size-xl);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--line-height-tight);
+  user-select: text;
+}
+
+// Сделанная - как на плитке: зачёркнута и тише.
+.viewDone {
+  color: var(--color-fg-muted);
+  text-decoration: line-through;
+}
+
+.viewSubtitle {
+  margin: 0;
+  overflow-wrap: anywhere;
+  color: var(--color-fg-muted);
+  font-size: var(--font-size-md);
+  line-height: var(--line-height-snug);
+  user-select: text;
+}
+
+// Описание читается, а не правится: ровный текст, абзацы и списки с зазором, текст выделяется.
+.prose {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  overflow-wrap: anywhere;
+  color: var(--color-fg);
+  font-size: var(--font-size-md);
+  line-height: var(--line-height-normal);
+  user-select: text;
+}
+
+// Переносы строк внутри абзаца - как написаны.
+.paragraph {
+  margin: 0;
+  white-space: pre-wrap;
+}
+
+.proseHeading {
+  margin: 0;
+  color: var(--color-fg-strong);
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--line-height-snug);
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding-left: var(--space-5);
+}
+
+// Маркер тише текста - он отмечает пункт, а не читается. Продолжение пункта - с новой строки.
+.listItem {
+  white-space: pre-wrap;
+
+  &::marker {
+    color: var(--color-fg-subtle);
+  }
+}
+
+// Адрес сайта - как ссылка в ответе панели: цвет ссылки, подчёркивание по наведению.
+.link {
+  color: var(--color-info);
+  text-decoration: none;
+  text-underline-offset: var(--space-0-5);
+
+  @media (hover: hover) {
+    &:hover {
+      text-decoration: underline;
+    }
+  }
+}
+
+.code {
+  @include code-font;
+
+  padding: 0 var(--space-1);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-xs);
+  background-color: var(--color-surface-sunken);
+  color: var(--color-fg-strong);
+  font-size: var(--font-size-sm);
+}
+
+.strong {
+  color: var(--color-fg-strong);
+  font-weight: var(--font-weight-semibold);
+}
+
+// Описания нет - тихой строкой, а не пустым местом.
+.empty {
+  margin: 0;
+  color: var(--color-fg-subtle);
+  font-size: var(--font-size-md);
+}
+
+// Свойства - колонкой справа за чертой: подпись над значением.
+.facts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  margin: 0;
+  padding-left: var(--space-5);
+  border-left: var(--border-width) solid var(--color-border);
+}
+
+.fact {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1-5);
+}
+
+.factLabel {
+  color: var(--color-fg-muted);
+  font-size: var(--font-size-sm);
+}
+
+.factValue {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1-5) var(--space-2);
+  min-width: 0;
+  margin: 0;
+}
+
+.factText {
+  color: var(--color-fg);
+  font-size: var(--font-size-md);
+}
+
+.factNote {
+  color: var(--color-fg-muted);
+  font-size: var(--font-size-sm);
 }

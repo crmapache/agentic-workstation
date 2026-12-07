@@ -1,5 +1,6 @@
 import { it, expect, describe } from 'vitest'
 
+import { CONNECTOR_ALIAS_MAX, CONNECTOR_ALIASES_MAX } from '@shared/connector-aliases'
 import { EVERYWHERE } from '@shared/connector-availability'
 import { CONNECTOR_DESCRIPTION_MAX } from '@shared/connectors'
 
@@ -14,6 +15,7 @@ const connector: StoredConnector = {
   label: 'Work',
   typeId: null,
   description: '',
+  aliases: [],
   serverName: 'gmail-work',
   url: null,
   auth: null,
@@ -181,6 +183,24 @@ describe('instructionsFor', () => {
     )
   })
 
+  // ADR 0152: модель узнаёт коннектор по имени, которым его зовёт человек, в любом регистре.
+  it('говорит модели зашитые и свои алиасы коннектора', () => {
+    const ide = instructionsFor(
+      { ...connector, kind: 'workstation', aliases: ['мастерская'] },
+      live,
+      null,
+    )
+    const computer = instructionsFor({ ...connector, kind: 'computer' }, live, null)
+    const gmail = instructionsFor({ ...connector, aliases: ['work mail'] }, live, null)
+
+    expect(ide).toContain(
+      'When the user says "IDE", "ADE", "AW" or "мастерская", in any letter case, they mean this connector.',
+    )
+    expect(computer).toContain('When the user says "CU", in any letter case')
+    expect(gmail).toContain('When the user says "work mail"')
+    expect(instructionsFor(connector, live, null)).not.toContain('When the user says')
+  })
+
   // Claude Code режет пояснение сервера до 4096 знаков: описание человека любой длины должно
   // доходить до модели целиком.
   it('Browser и Computer Use с описанием предельной длины укладываются в предел Claude Code', () => {
@@ -206,6 +226,21 @@ describe('instructionsFor', () => {
       )
     }
 
+    // Заметка о Computer Use (ADR 0162) идёт последней и первой ушла бы под нож: с ней Browser
+    // тоже влезает целиком, а модель знает, что загрузку не отдают человеку.
+    const withComputer = instructionsFor(
+      { ...connector, kind: 'browser', label: '', account: null, tools: [], description },
+      live,
+      null,
+      null,
+      ['computer'],
+    )
+
+    expect(withComputer.length).toBeLessThanOrEqual(CLAUDE_INSTRUCTIONS_MAX)
+    expect(withComputer).toContain(description)
+    expect(withComputer).toMatch(/Never tell the user you can't/)
+    expect(withComputer).toMatch(/click the page's upload button here/)
+
     // На Windows у Computer Use строкой больше - и она тоже должна влезать.
     const onWindows = instructionsFor(
       { ...connector, kind: 'computer', label: '', account: null, tools: [], description },
@@ -218,10 +253,22 @@ describe('instructionsFor', () => {
 
   // Пояснение самой IDE растёт с каждой её областью (трекер - строкой): описание человека всё равно
   // должно доходить целиком.
-  it('пояснение самой IDE с описанием предельной длины укладывается в предел Claude Code', () => {
+  it('пояснение самой IDE с описанием и алиасами предельной длины укладывается в предел Claude Code', () => {
     const description = 'x'.repeat(CONNECTOR_DESCRIPTION_MAX)
+    // ADR 0152: свои алиасы - тоже слова человека, их предел входит в тот же бюджет.
+    const aliases = Array.from({ length: CONNECTOR_ALIASES_MAX }, (_, index) =>
+      `${index}`.padEnd(CONNECTOR_ALIAS_MAX, 'y'),
+    )
     const text = instructionsFor(
-      { ...connector, kind: 'workstation', label: '', account: null, tools: [], description },
+      {
+        ...connector,
+        kind: 'workstation',
+        label: '',
+        account: null,
+        tools: [],
+        description,
+        aliases,
+      },
       live,
       null,
     )
@@ -236,6 +283,7 @@ describe('instructionsFor', () => {
     expect(text).toContain('create and change them only with save_scenario')
     expect(text).toContain('Never edit their files on disk or generate them with scripts.')
     expect(text).toContain(description)
+    expect(text).toContain(aliases.at(-1))
   })
 
   it('пояснение Walkthrough с описанием предельной длины укладывается в предел Claude Code', () => {
@@ -253,9 +301,11 @@ describe('instructionsFor', () => {
     expect(text).toContain('Show each thing with highlight and explain it in its say')
     expect(text).toContain('Ask only with ask, never end your turn on a question')
     expect(text).toContain('The user may take the mouse or draw with the marker for a moment')
-    // ADR 0140: показ - внутри звонка по просьбе человека, finish его кончает, трубку кладёт человек.
+    // ADR 0140: показ - внутри звонка по просьбе человека, finish его кончает. ADR 0151: трубку
+    // после показа кладёт IDE по тишине человека, модель - никогда.
     expect(text).toContain('In a voice call, when the user asks to show or walk them through')
-    expect(text).toContain('Never hang up: the user does.')
+    expect(text).toContain("the IDE hangs up after 5 seconds of the user's silence")
+    expect(text).toContain('Never hang up yourself.')
     expect(text).toContain(description)
   })
 

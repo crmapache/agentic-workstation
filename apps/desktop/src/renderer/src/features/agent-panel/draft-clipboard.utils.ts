@@ -1,9 +1,12 @@
 import type { DraftChip, DraftToken } from '@shared/message-draft'
 import { CHIP_KINDS } from '@shared/message-draft'
+import { isProviderId } from '@shared/providers'
 import { cardLink } from '@shared/tracker-link'
 
-import { tokensHtml, CLIPBOARD_ATTRIBUTE } from '../../lib/draft-clipboard'
-import { tokensText } from './draft.utils'
+import type { ClipboardPicture } from '../../lib/draft-clipboard'
+import { tokensHtml, PICTURES_ATTRIBUTE, CLIPBOARD_ATTRIBUTE } from '../../lib/draft-clipboard'
+import { spelledTokens } from './continue-chip.utils'
+import { tokensText, isPastedImage } from './draft.utils'
 
 /**
  * Поле ввода в буфере обмена. Модели вложение - «@путь» или «[Image #3]», а человек
@@ -38,9 +41,19 @@ export const clipboardText = (token: DraftToken): string => {
 export const clipboardTextOf = (tokens: readonly DraftToken[]): string =>
   tokens.map(clipboardText).join('')
 
-/** Что кладётся в text/html: куски и тот же текст, что увидит модель. */
-export const clipboardHtml = (tokens: readonly DraftToken[]): string =>
-  tokensHtml(tokens, tokensText(tokens))
+/**
+ * Что кладётся в text/html: куски и тот же текст, что увидит модель; у картинок отправленного
+ * сообщения - их места в журнале, по ним вставка достанет байты. Чип «продолжить» - словом
+ * (ADR 0165): чипом он живёт только в поле своего разговора.
+ */
+export const clipboardHtml = (
+  tokens: readonly DraftToken[],
+  pictures: readonly ClipboardPicture[] = [],
+): string => {
+  const spelled = spelledTokens(tokens)
+
+  return tokensHtml(spelled, tokensText(spelled), pictures)
+}
 
 const DATA_URL = /^data:image\/[\w+.-]+;base64,[A-Za-z0-9+/]+=*$/
 
@@ -70,17 +83,58 @@ const isToken = (value: unknown): value is DraftToken => {
     : token['kind'] === 'chip' && isChip(token['chip'])
 }
 
-/** Свои куски обратно из буфера; чужое или битое - null, вставка пойдёт простым текстом. */
-export const clipboardTokens = (html: string): DraftToken[] | null => {
-  const match = new RegExp(`${CLIPBOARD_ATTRIBUTE}="([^"]*)"`).exec(html)
+/** Значение своего атрибута из text/html буфера; нет или битое - undefined. */
+const attributeOf = (html: string, name: string): unknown => {
+  const match = new RegExp(`${name}="([^"]*)"`).exec(html)
 
-  if (!match?.[1]) return null
+  if (!match?.[1]) return undefined
 
   try {
-    const parsed: unknown = JSON.parse(decodeURIComponent(match[1]))
-
-    return Array.isArray(parsed) && parsed.length > 0 && parsed.every(isToken) ? parsed : null
+    return JSON.parse(decodeURIComponent(match[1]))
   } catch {
-    return null
+    return undefined
   }
+}
+
+/** Свои куски обратно из буфера; чужое или битое - null, вставка пойдёт простым текстом. */
+export const clipboardTokens = (html: string): DraftToken[] | null => {
+  const parsed = attributeOf(html, CLIPBOARD_ATTRIBUTE)
+
+  return Array.isArray(parsed) && parsed.length > 0 && parsed.every(isToken) ? parsed : null
+}
+
+const isIndex = (value: unknown): value is number =>
+  typeof value === 'number' && Number.isInteger(value) && value >= 0
+
+/**
+ * Места картинок рядом с кусками буфера (tokens - уже прочитанные clipboardTokens). Место
+ * берётся, только если его кусок - вставленная картинка без байтов: остальное - чужое или
+ * битое, и по нему главный процесс спрашивать незачем.
+ */
+export const clipboardPictures = (
+  html: string,
+  tokens: readonly DraftToken[],
+): ClipboardPicture[] => {
+  const parsed = attributeOf(html, PICTURES_ATTRIBUTE)
+
+  if (!Array.isArray(parsed)) return []
+
+  return parsed.filter((value: unknown): value is ClipboardPicture => {
+    if (typeof value !== 'object' || value === null) return false
+
+    const picture = value as Record<string, unknown>
+    const token = isIndex(picture['at']) ? tokens[picture['at']] : undefined
+
+    return (
+      token?.kind === 'chip' &&
+      isPastedImage(token.chip) &&
+      !token.chip.data &&
+      isProviderId(picture['provider']) &&
+      typeof picture['conversationId'] === 'string' &&
+      picture['conversationId'] !== '' &&
+      typeof picture['messageId'] === 'string' &&
+      picture['messageId'] !== '' &&
+      isIndex(picture['image'])
+    )
+  })
 }

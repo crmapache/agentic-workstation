@@ -27,18 +27,24 @@
   user-select: text;
 }
 
-.progress {
+// Шаг из task_progress - как шапка вызова в журнале (ToolHead): чип и слова в одну строку той же
+// высоты, чтобы журнал без строк агента читался так же, как с ними.
+.step {
   display: flex;
-  flex-direction: column;
-  gap: var(--space-0-5);
+  align-items: center;
+  gap: var(--space-1-5);
+  min-width: 0;
+  min-height: var(--size-tree-row);
+  padding: 0 var(--space-1-5);
 }
 
-.step {
+.stepText {
   @include truncate;
   @include code-font;
 
-  color: var(--color-fg-subtle);
-  font-size: var(--font-size-xs);
+  min-width: 0;
+  color: var(--color-fg-muted);
+  font-size: var(--font-size-sm);
 }
 
 // Срезанное сверху и закрытие без ответа - слова панели, а не агента: тише его текста.

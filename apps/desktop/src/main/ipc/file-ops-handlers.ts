@@ -63,4 +63,9 @@ export const createFileOpsHandlers = (
 
     return files.trash(projectRootOf(workspace, projectId), path)
   },
+  'files:reveal': ({ projectId, path }) => {
+    assertString(path, 'path')
+
+    return files.reveal(projectRootOf(workspace, projectId), path)
+  },
 })

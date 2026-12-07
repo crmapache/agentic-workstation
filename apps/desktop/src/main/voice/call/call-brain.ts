@@ -20,7 +20,7 @@ export type CallAgent = {
 
 export type CallBrainOptions = {
   agent: CallAgent
-  /** Рот звонка сейчас: после паузы он новый. */
+  /** Рот звонка: на паузе он сам держит ответы до продолжения (ADR 0150). */
   mouth: () => Pick<CallMouth, 'answer' | 'say' | 'isSpeaking' | 'cut'>
   /** Язык ответа сейчас: последней реплики или выбранный. */
   language: () => VoiceLanguage
@@ -65,35 +65,24 @@ export class CallBrain {
   private writing = false
   private waiting: Utterance[] = []
   private heard: string | null = null
-  /** Звонок на паузе: ответы и вопросы копятся и звучат после возврата, а не в пустоту. */
-  private holding = false
-  private readonly held = new Map<string, { text: string; streaming: boolean }>()
   /** Кто ждёт, пока лента покажет идущий инструмент (toolStarted). */
   private toolWaiters: (() => void)[] = []
+  /** Сколько реплик сейчас в пути к разговору. */
+  private sending = 0
 
   constructor(private readonly options: CallBrainOptions) {}
-
-  /** Пауза: всё, что агент скажет, - копить. */
-  hold(): void {
-    this.holding = true
-  }
-
-  /** Возврат: накопленное за паузу - новому рту, по порядку. */
-  release(): void {
-    this.holding = false
-
-    const language = this.options.language()
-
-    for (const [id, { text, streaming }] of this.held) {
-      this.options.mouth().answer(id, text, streaming, language)
-    }
-
-    this.held.clear()
-  }
 
   /** Агент говорит, пишет или работает: поддакивание тогда не реплика. */
   get isBusy(): boolean {
     return this.status !== 'idle' || this.options.mouth().isSpeaking
+  }
+
+  /**
+   * Реплика человека ещё не дошла до агента: в пути или ждёт конца его хода. Звонок тогда не
+   * тих - агент вот-вот ответит (ADR 0151).
+   */
+  get owesReply(): boolean {
+    return this.sending > 0 || this.waiting.length > 0
   }
 
   /** Что было в ленте до звонка - не озвучивается. */
@@ -207,8 +196,7 @@ export class CallBrain {
   }
 
   private speak(id: string, text: string, streaming: boolean): void {
-    if (this.holding) this.held.set(id, { text, streaming })
-    else this.options.mouth().answer(id, text, streaming, this.options.language())
+    this.options.mouth().answer(id, text, streaming, this.options.language())
   }
 
   private wakeToolWaiters(): void {
@@ -238,7 +226,8 @@ export class CallBrain {
 
     this.heard = null
     const screen = this.options.screen?.() ?? null
-    const drawn = screen === 'showing' ? (this.options.drawn?.() ?? 0) : 0
+    // Маркер у человека весь звонок с экраном, а не только в показе (ADR 0153).
+    const drawn = screen ? (this.options.drawn?.() ?? 0) : 0
     const voice = {
       lang: last.language,
       heard,
@@ -246,9 +235,18 @@ export class CallBrain {
       ...(drawn > 0 ? { drawn } : {}),
     }
 
-    await this.options.agent.send(text, voice).catch((error: unknown) => {
+    this.sending += 1
+    // Звонок узнаёт сразу: реплика в пути - он не тих (ADR 0151).
+    this.report()
+
+    try {
+      await this.options.agent.send(text, voice)
+    } catch (error) {
       console.warn('Voice: the line did not reach the conversation', error)
-    })
+    } finally {
+      this.sending -= 1
+      this.report()
+    }
   }
 
   private report(): void {

@@ -1,9 +1,7 @@
 import { it, expect, describe } from 'vitest'
 
-import type { CapsuleView } from '@shared/computer'
-
 import { ComputerDesk } from './computer-desk'
-import type { DeskClock } from './computer-desk'
+import type { DeskView, DeskClock } from './computer-desk'
 
 /** Таймеры, которые срабатывают только по команде теста. */
 const manualClock = () => {
@@ -25,7 +23,7 @@ const manualClock = () => {
 }
 
 const setup = () => {
-  const views: (CapsuleView | null)[] = []
+  const views: (DeskView | null)[] = []
   const { clock, fireAll } = manualClock()
   const desk = new ComputerDesk((view) => views.push(view), clock)
 
@@ -57,8 +55,8 @@ describe('computer desk', () => {
 
     await desk.run(call('a'), () => Promise.resolve(1))
 
-    expect(desk.view()).toEqual({ state: 'ready', activity: null })
-    expect(views).toContainEqual({ state: 'working', activity: CLICK })
+    expect(desk.view()).toEqual({ state: 'ready', activity: null, ask: null })
+    expect(views).toContainEqual({ state: 'working', activity: CLICK, ask: null })
 
     fireAll()
 
@@ -76,18 +74,19 @@ describe('computer desk', () => {
     expect(desk.view()).toEqual({
       state: 'ready',
       activity: { kind: 'said', text: 'The menu is open.' },
+      ask: null,
     })
 
     const running = desk.run(call('a'), step.work)
 
     await settle()
 
-    expect(desk.view()).toEqual({ state: 'working', activity: CLICK })
+    expect(desk.view()).toEqual({ state: 'working', activity: CLICK, ask: null })
 
     step.finish()
     await running
 
-    expect(desk.view()).toEqual({ state: 'ready', activity: null })
+    expect(desk.view()).toEqual({ state: 'ready', activity: null, ask: null })
   })
 
   it('tells another conversation that the computer is busy', async () => {
@@ -157,6 +156,67 @@ describe('computer desk', () => {
       code: 'stopped',
     })
     await expect(desk.run(call('a'), () => Promise.resolve(3))).resolves.toBe(3)
+  })
+
+  // ADR 0150: пауза звонка живёт со звонком - конец хода и простой её не снимают.
+  it('a paused call holds its calls through the end of the turn until the call goes on', async () => {
+    const { desk } = setup()
+    let isWorked = false
+
+    await desk.run(call('a'), () => Promise.resolve(1))
+    desk.holdFor('a')
+    expect(desk.view()).toEqual({ state: 'paused', activity: null, ask: null })
+
+    desk.idle('a')
+    expect(desk.view()).toBeNull()
+
+    const next = desk.run(call('a'), () => {
+      isWorked = true
+
+      return Promise.resolve(2)
+    })
+
+    await settle()
+    expect(isWorked).toBe(false)
+    expect(desk.view()).toEqual({ state: 'paused', activity: null, ask: null })
+
+    desk.holdFor(null)
+    await expect(next).resolves.toBe(2)
+  })
+
+  it('a paused call waits as long as the call stays paused, with no limit', async () => {
+    const { desk, fireAll } = setup()
+    let isSettled = false
+
+    await desk.run(call('a'), () => Promise.resolve(1))
+    desk.holdFor('a')
+
+    const waiting = desk
+      .run(call('a'), () => Promise.resolve(2))
+      .finally(() => {
+        isSettled = true
+      })
+
+    await settle()
+    fireAll()
+    await settle()
+    expect(isSettled).toBe(false)
+
+    desk.holdFor(null)
+    await expect(waiting).resolves.toBe(2)
+  })
+
+  it('a paused call stops its running action but not the calls of another chat', async () => {
+    const { desk } = setup()
+    const first = held()
+    const running = desk.run(call('a'), first.work)
+
+    await settle()
+    desk.holdFor('a')
+    await expect(running).rejects.toMatchObject({ code: 'paused' })
+
+    desk.idle('a')
+    await expect(desk.run(call('b'), () => Promise.resolve(3))).resolves.toBe(3)
   })
 
   it('turning the connector off during a pause cuts the waiting call before it works', async () => {
@@ -250,6 +310,41 @@ describe('computer desk', () => {
     desk.stop()
 
     await expect(waiting).rejects.toMatchObject({ code: 'stopped' })
+  })
+
+  it('a question to the person keeps the capsule past the quiet minute until it is answered (ADR 0159)', async () => {
+    const { desk, views, fireAll } = setup()
+    const vpn = { kind: 'question', text: 'VPN', at: 1 } as const
+
+    await desk.run(call('a'), () => Promise.resolve(1))
+    desk.asked('b', vpn)
+    expect(desk.view()?.ask).toBeNull()
+
+    desk.asked('a', vpn)
+    fireAll()
+    expect(desk.view()).toEqual({ state: 'ready', activity: null, ask: vpn })
+
+    // Тот же вопрос в новом состоянии панели - не новость: капсула не перерисовывается.
+    const seen = views.length
+
+    desk.asked('a', { ...vpn, at: 2 })
+    expect(views).toHaveLength(seen)
+
+    desk.asked('a', null)
+    expect(desk.view()?.ask).toBeNull()
+    fireAll()
+    expect(desk.view()).toBeNull()
+  })
+
+  it('forgets the question when it lets the computer go', async () => {
+    const { desk } = setup()
+
+    await desk.run(call('a'), () => Promise.resolve(1))
+    desk.asked('a', { kind: 'plan', text: '', at: 1 })
+    desk.stop()
+    await desk.run(call('b'), () => Promise.resolve(2))
+
+    expect(desk.view()?.ask).toBeNull()
   })
 
   it('hides the capsule as soon as its conversation stops working, but not under a running call', async () => {

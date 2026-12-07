@@ -79,9 +79,9 @@ export const createVoiceHandlers = (
 
     return voice.view()
   },
-  'voice:stop': ({ callId }) => {
+  'voice:pause': ({ callId, on }) => {
     assertString(callId, 'callId')
-    voice.call(callId)?.stop()
+    voice.pause(callId, on === true)
 
     return voice.view()
   },

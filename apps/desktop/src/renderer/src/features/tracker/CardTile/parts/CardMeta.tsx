@@ -1,4 +1,12 @@
-import { Flag, Repeat, Workflow, AlarmClock, CalendarDays, AlarmClockOff } from 'lucide-react'
+import {
+  Flag,
+  Repeat,
+  Workflow,
+  AlarmClock,
+  CirclePlay,
+  CalendarDays,
+  AlarmClockOff,
+} from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
 import { Badge } from '@agentic-workstation/ui/Badge'
@@ -9,8 +17,9 @@ import { useDueLabel, useRepeatLabel, useScenarioName } from '../../tracker.hook
 import { dueTone, runTone, priorityTone } from '../../tracker.utils'
 
 /**
- * Нижняя строка карточки: срок (со знаком повтора), приоритет и сценарий с состоянием прогона -
- * будильник вместо значка сценария, если он запускается в срок, и метка, если запуск не ушёл.
+ * Нижняя строка карточки: «в работе» первым (ADR 0158), срок (со знаком повтора), приоритет и
+ * сценарий с состоянием прогона - будильник вместо значка сценария, если он запускается в срок, и
+ * метка, если запуск не ушёл.
  */
 export const CardMeta = ({ card, today }: CardMetaProps) => {
   const { t } = useTranslation()
@@ -20,10 +29,15 @@ export const CardMeta = ({ card, today }: CardMetaProps) => {
   const priority = priorityTone(card.priority)
   const run = card.run && runTone(card.run)
 
-  if (!card.due && !priority && !card.scenario) return null
+  if (!card.doing && !card.due && !priority && !card.scenario) return null
 
   return (
     <div className={styles.meta}>
+      {card.doing && (
+        <Badge tone="info" variant="soft" icon={CirclePlay}>
+          {t('tracker.card.doing')}
+        </Badge>
+      )}
       {card.due && (
         <Badge tone={dueTone(card.due, today, card.done)} variant="soft" icon={CalendarDays}>
           {dueLabel}

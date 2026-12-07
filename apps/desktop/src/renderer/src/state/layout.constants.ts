@@ -20,6 +20,7 @@ export const MAIN_VIEW_IDS: readonly MainViewId[] = [
   'statistics',
   'connectors',
   'inbox',
+  'vault',
   'extensions',
 ]
 export const PROVIDER_VIEW_IDS: readonly ProviderViewId[] = [

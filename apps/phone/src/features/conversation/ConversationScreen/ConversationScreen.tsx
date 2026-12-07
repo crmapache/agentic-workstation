@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { EmptyState } from '@agentic-workstation/ui/EmptyState'
 import { IconButton } from '@agentic-workstation/ui/IconButton'
 
+import { useDeleteConversation } from '../conversation-delete.hooks'
 import { useConversationSlash } from '../slash.hooks'
 import { Feed } from '../Feed/Feed'
 import { QuoteButton } from '../QuoteButton/QuoteButton'
@@ -43,6 +44,7 @@ export const ConversationScreen = ({ route }: { route: RouteOf<'conversation'> }
   const { t } = useTranslation()
   const screen = useConversationScreen(route)
   const commands = useConversationCommands(route.agentId, route.conversationId)
+  const deletion = useDeleteConversation(route)
   const { conversation, feed, inventory } = screen
   const provider = inventory?.providers.find((one) => one.id === conversation?.provider)
   const sheets = useConversationSheets(provider, canReadAloud(inventory) ? route : null)
@@ -172,6 +174,7 @@ export const ConversationScreen = ({ route }: { route: RouteOf<'conversation'> }
           commands={commands}
           capsules={capsules}
           offset={offset}
+          deletion={deletion}
         />
       )}
     </Screen>

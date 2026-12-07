@@ -1,12 +1,12 @@
 import type { Scenario } from '@shared/scenarios'
-import type { TrackerRepeat, TrackerScenario } from '@shared/tracker'
+import type { TrackerCard, TrackerRepeat, TrackerScenario } from '@shared/tracker'
 import { TRACKER_REPEAT_MAX } from '@shared/tracker'
 import { defaultInputValue } from '@shared/tracker-text'
 
 import { WORK_WEEK, REPEAT_PRESETS } from '../tracker.constants'
 import type { RepeatPreset } from '../tracker.types'
 import { startWeekday } from '../tracker.utils'
-import type { CardForm } from './CardModal.types'
+import type { CardForm, CardStatus, DescriptionBlock, DescriptionPiece } from './CardModal.types'
 
 /**
  * Привязка к выбранному сценарию: поля - его объявленные, значение поля с тем же именем
@@ -128,3 +128,142 @@ export const autoRunHint = (state: {
           : state.passed
             ? 'passed'
             : 'hint'
+
+/** Статус формы: «сделано» главнее «в работе» - так же читает карточку главный процесс. */
+export const statusOf = (form: Pick<CardForm, 'doing' | 'done'>): CardStatus =>
+  form.done ? 'done' : form.doing ? 'doing' : 'todo'
+
+/** Поля формы из карточки - снимок, с которого начинается правка. */
+export const fieldsOf = (card: TrackerCard): CardForm => ({
+  title: card.title,
+  subtitle: card.subtitle,
+  description: card.description,
+  due: card.due,
+  repeat: card.repeat,
+  priority: card.priority,
+  doing: card.doing,
+  done: card.done,
+  scenario: card.scenario,
+  autoRun: card.autoRun,
+})
+
+/** Заголовок окна карточки - ключ `tracker.cardModal.*`. */
+export const cardModalTitleKey = (state: {
+  isNew: boolean
+  followUp: boolean
+  editing: boolean
+}):
+  | 'tracker.cardModal.newFollowUp'
+  | 'tracker.cardModal.newTask'
+  | 'tracker.cardModal.editing'
+  | 'tracker.cardModal.edit' =>
+  state.isNew
+    ? state.followUp
+      ? 'tracker.cardModal.newFollowUp'
+      : 'tracker.cardModal.newTask'
+    : state.editing
+      ? 'tracker.cardModal.editing'
+      : 'tracker.cardModal.edit'
+
+const BULLET = /^\s*[-*•]\s+(.*)$/
+const NUMBERED = /^\s*(\d+)[.)]\s+(.*)$/
+const HEADING = /^\s*#{1,6}\s+(.*)$/
+
+/**
+ * Описание на чтение блоками: абзацы через пустую строку (переносы внутри остаются), пункты
+ * «- », «* », «• » и «1. » - списками, «# » - заголовком. Строка с отступом под пунктом - его
+ * продолжение. Описание пишут и человек, и ИИ: это не Markdown целиком, а то, чем такие заметки
+ * пишут на деле.
+ */
+export const descriptionBlocks = (text: string): DescriptionBlock[] => {
+  const blocks: DescriptionBlock[] = []
+  let paragraph: string[] = []
+  const flush = () => {
+    if (paragraph.length > 0) blocks.push({ kind: 'paragraph', text: paragraph.join('\n') })
+
+    paragraph = []
+  }
+
+  for (const line of text.split('\n')) {
+    const heading = HEADING.exec(line)
+    const bullet = BULLET.exec(line)
+    const numbered = bullet ? null : NUMBERED.exec(line)
+    const last = blocks.at(-1)
+
+    if (!line.trim()) {
+      flush()
+    } else if (heading) {
+      flush()
+      blocks.push({ kind: 'heading', text: heading[1] ?? '' })
+    } else if (bullet || numbered) {
+      const ordered = numbered !== null
+      const item = (bullet ? bullet[1] : numbered?.[2]) ?? ''
+
+      flush()
+
+      const list = blocks.at(-1)
+
+      if (list?.kind === 'list' && list.ordered === ordered) list.items.push(item)
+      else blocks.push({ kind: 'list', ordered, start: Number(numbered?.[1] ?? 1), items: [item] })
+    } else if (paragraph.length === 0 && last?.kind === 'list' && /^\s/.test(line)) {
+      last.items[last.items.length - 1] = `${last.items.at(-1) ?? ''}\n${line.trim()}`
+    } else {
+      paragraph.push(line)
+    }
+  }
+
+  flush()
+
+  return blocks
+}
+
+const INLINE = /(https?:\/\/[^\s<>"'`]+)|`([^`\n]+)`|\*\*([^*\n]+?)\*\*/g
+
+/** Знаки, которыми кончается фраза, а не адрес: «(см. https://site.com).» */
+const URL_TAIL = /[.,;:!?»"'\]]$/
+
+/** Адрес без знаков фразы на конце; закрывающая скобка остаётся, если у неё есть пара в адресе. */
+const trimUrl = (url: string): string => {
+  let end = url.length
+
+  while (end > 0) {
+    const head = url.slice(0, end)
+    const char = head.charAt(end - 1)
+    const unpaired = char === ')' && head.split('(').length <= head.split(')').length - 1
+
+    if (!URL_TAIL.test(char) && !unpaired) break
+
+    end -= 1
+  }
+
+  return url.slice(0, end)
+}
+
+/** Строка описания кусками: живые адреса сайтов, `код` и **жирное**; остальное - как есть. */
+export const descriptionPieces = (text: string): DescriptionPiece[] => {
+  const pieces: DescriptionPiece[] = []
+  let at = 0
+  const plain = (until: number) => {
+    if (until > at) pieces.push({ kind: 'text', text: text.slice(at, until) })
+  }
+
+  for (const match of text.matchAll(INLINE)) {
+    const [whole, url, code, strong] = match
+
+    plain(match.index)
+
+    if (url) {
+      const link = trimUrl(url)
+
+      pieces.push({ kind: 'link', text: link })
+      at = match.index + link.length
+    } else {
+      pieces.push({ kind: code === undefined ? 'strong' : 'code', text: code ?? strong ?? '' })
+      at = match.index + whole.length
+    }
+  }
+
+  plain(text.length)
+
+  return pieces
+}

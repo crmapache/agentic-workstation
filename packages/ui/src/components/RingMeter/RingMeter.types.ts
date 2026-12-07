@@ -5,6 +5,12 @@
  */
 export type RingMeterTone = 'success' | 'warning' | 'high' | 'danger' | 'accent' | 'neutral'
 
+/**
+ * Ступень шкалы - то, что считают функции шкалы (`RingMeter.utils`): тон и кольца, и полосы
+ * (ProgressBar), чтобы окно IDE и телефон красили одно окно лимита одинаково.
+ */
+export type GaugeStep = Extract<RingMeterTone, 'success' | 'warning' | 'high' | 'danger'>
+
 export type RingMeterProps = {
   /** Сколько израсходовано, проценты 0-100 (больше - рисуется как 100). */
   value: number

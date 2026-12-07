@@ -16,7 +16,6 @@ import type { ScenarioCode } from '@shared/scenarios'
 import type { ScenarioProvider } from '../providers/scenario-provider'
 import type { RunnerHost } from './queue-runner'
 import { queueWorktree } from './queue-worktree'
-import { runsOnOf } from './runs-on'
 import { runAlongside } from './queues/queue-folder'
 import { addItem, fallbackName } from './queues/queue-rules'
 import { scopeOf } from './store/scenario-parse'
@@ -68,7 +67,6 @@ export const placeItem = async (
     provider: request.provider,
     addedAt: Date.now(),
     runId: '',
-    runsOn: runsOnOf(scenario, provider),
     state: 'waiting',
     refusal: null,
   }

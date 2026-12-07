@@ -1,8 +1,9 @@
 import { it, expect, describe } from 'vitest'
 
 import type { Conversation } from '@shared/conversation'
+import { isWorking } from '@shared/conversation'
 
-import { dotState, isWorking, worksOnItsOwn } from './StatusDot.utils'
+import { dotState, worksOnItsOwn } from './StatusDot.utils'
 
 type Source = Parameters<typeof dotState>[0]
 

@@ -17,8 +17,9 @@ import { isDrawn, boxAnchors, strokeAnchors } from './walkthrough-marks'
 export type StageDrawing = { lit: WalkthroughLit[]; strokes: WalkthroughStroke[] }
 
 /**
- * Окна показа: метки во весь дисплей и инструменты человека на пульте звонка сбоку (ADR 0140,
- * WalkthroughRemote): show - показ идёт на этом дисплее, hide - показа нет.
+ * Окна сцены: метки во весь дисплей и инструменты человека на пульте звонка сбоку (ADR 0140,
+ * 0153, WalkthroughRemote): show - сцена звонка на этом дисплее с такими инструментами, hide -
+ * звонок с экраном кончился.
  */
 export type StageWindows = {
   marks: {
@@ -73,9 +74,10 @@ export const USER_HOLD_MAX_MS = 3 * 60_000
 export const FRESH_MARKS_HOLD_MS = 15_000
 
 /**
- * Сцена показа Walkthrough (ADR 0135): что сейчас на экране и в чьём показе. Подсветки модели -
- * вырезы в затемнении, пометки человека - его рисунок поверх, инструмент в руке - окно меток
- * ловит мышь. Всё на одном дисплее: там же панель инструментов. Подсветка на другом дисплее
+ * Сцена звонка с экраном (ADR 0135, 0153): что сейчас на экране и в чьём звонке. Открыта весь
+ * звонок - маркер у человека под рукой и без показа; подсветки модели встают только в показе.
+ * Подсветки - вырезы в затемнении, пометки человека - его рисунок поверх, инструмент в руке - окно
+ * меток ловит мышь. Всё на одном дисплее: там же панель инструментов. Подсветка на другом дисплее
  * переносит туда сцену, пометки остаются на прежнем экране - они про него.
  */
 export class WalkthroughStage {
@@ -91,7 +93,7 @@ export class WalkthroughStage {
 
   constructor(private readonly ports: StagePorts) {}
 
-  /** Чей показ на сцене; нет показа - null. */
+  /** Чей звонок с экраном на сцене; нет звонка - null. */
   get conversation(): string | null {
     return this.owner
   }
@@ -124,14 +126,25 @@ export class WalkthroughStage {
     this.strokes = this.strokes.map((stroke) => ({ ...stroke, seen: stroke.seen || stroke.told }))
   }
 
-  /** Показ начался: панель встаёт на дисплей, куда смотрит человек. */
+  /** Звонок с экраном начался: сцена - на дисплее, куда смотрит человек. */
   open(conversationId: string): void {
     this.owner = conversationId
     this.display = this.ports.displayAtCursor()
     this.render()
   }
 
-  /** Показ кончился: метки, инструмент и панель уходят. */
+  /**
+   * Показ кончился, а звонок идёт: подсветки, пометки и инструмент в руке уходят - IDE сейчас
+   * выйдет вперёд, и они были бы уже не про то. Маркер остаётся на пульте.
+   */
+  reset(): void {
+    this.pen = null
+    this.lit = []
+    this.strokes = []
+    this.render()
+  }
+
+  /** Звонок с экраном кончился: метки, инструмент и панель уходят. */
   close(): void {
     this.owner = null
     this.pen = null
@@ -172,8 +185,15 @@ export class WalkthroughStage {
     this.render()
   }
 
-  /** Человек взял инструмент на панели; тот же ещё раз или null - отложил. */
+  /**
+   * Человек взял инструмент на пульте или в полосе звонка; тот же ещё раз или null - отложил. На
+   * пустой сцене она переходит на дисплей, где он его взял: там он и будет рисовать.
+   */
   pick(pen: WalkthroughPen | null): WalkthroughTools {
+    if (this.owner && pen && this.isEmpty()) {
+      this.display = this.ports.displayAtCursor() ?? this.display
+    }
+
     if (this.owner) this.pen = pen === this.pen ? null : pen
 
     this.penAt = this.ports.now()
@@ -240,13 +260,18 @@ export class WalkthroughStage {
     return { pen: this.pen, hasStrokes: this.strokes.length > 0 }
   }
 
+  /** На экране ничего нет и инструмент не в руке. */
+  private isEmpty(): boolean {
+    return this.lit.length === 0 && this.strokes.length === 0 && this.pen === null
+  }
+
   private render(): void {
     const { windows } = this.ports
     const { display } = this
 
     if (this.owner && display) windows.panel.show(display, this.panelView())
 
-    if (!display || (this.lit.length === 0 && this.strokes.length === 0 && !this.pen)) {
+    if (!display || this.isEmpty()) {
       this.stopWatching()
       windows.marks.hide()
 

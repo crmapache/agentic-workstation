@@ -10,17 +10,25 @@ import type { MessageActionsProps } from '../UserMessage.types'
 import { useFeedScope } from '../../feed-scope.context'
 import { applyDraft } from '../../field-bus'
 import { useReuseDraft } from '../../message.hooks'
-import { lostImages, messageClipboard } from '../../message.utils'
+import {
+  lostImages,
+  messageTokens,
+  copiedPictures,
+  pastedOrdinals,
+  messageClipboard,
+} from '../../message.utils'
 import { usePanelCapabilities } from '../../panel.queries'
 import { usePanelStore } from '../../panel.store'
 import { MessageMenu } from '../../MessageMenu/MessageMenu'
 import { PinButton } from '../../PinButton/PinButton'
 import { PinItem } from '../../PinItem/PinItem'
 import { useCopy } from '../../../../lib/clipboard.hooks'
+import { copyTokens } from '../../../../lib/draft-clipboard'
+import { usePanelProvider } from '../../../../state/panel-provider.context'
 
 /**
  * Угол своего сообщения, как в ACC: горящая булавка (только у закреплённого), копия (с
- * путями вложений) и три точки. В меню - вернуть в поле, закрепить, откатить; откат
+ * путями вложений, а для поля чата - кусками и местами картинок в журнале) и три точки. В меню - вернуть в поле, закрепить, откатить; откат
  * последний: он забирает. Что картинка не вернётся в поле, вторая строка пункта говорит до
  * нажатия; написанное посреди хода откатить нельзя - пункт погашен и говорит, к чему
  * откатываться.
@@ -28,13 +36,23 @@ import { useCopy } from '../../../../lib/clipboard.hooks'
 export const MessageActions = ({ item, draft }: MessageActionsProps) => {
   const { t } = useTranslation()
   const { conversationId, readOnly } = useFeedScope()
+  const provider = usePanelProvider()
   const canRewind = usePanelCapabilities().rewind
   const { isCopied, copy } = useCopy()
   const openRewind = usePanelStore((store) => store.openRewind)
   const reuseDraft = useReuseDraft()
   const lost = useMemo(() => lostImages(draft, item.images.length), [draft, item.images.length])
 
-  const handleCopy = () => copy(messageClipboard(draft))
+  const handleCopy = () => {
+    const tokens = messageTokens(draft)
+    const pictures = copiedPictures(tokens, pastedOrdinals(tokens), {
+      provider,
+      conversationId,
+      messageId: item.id,
+    })
+
+    copy(copyTokens(tokens, messageClipboard(draft), pictures))
+  }
 
   const handleReuse = () => {
     void reuseDraft(conversationId, item, draft).then((reused) =>

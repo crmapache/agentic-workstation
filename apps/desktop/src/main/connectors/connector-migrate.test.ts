@@ -179,7 +179,7 @@ describe('ensureBuiltIns', () => {
     await rm(dir, { recursive: true, force: true })
   })
 
-  it('заводит уведомления и саму IDE один раз; занятое имя - с меткой -ide', async () => {
+  it('заводит уведомления, саму IDE и хранилище один раз; занятое имя - с меткой -ide', async () => {
     const registry = new ConnectorRegistry(
       {
         connectors: [command('mine', 'workstation', ['/x/server.js'])],
@@ -201,6 +201,7 @@ describe('ensureBuiltIns', () => {
       { kind: 'notifications', serverName: 'notifications', label: 'Agentic Workstation' },
       { kind: 'workstation', serverName: 'workstation-ide', label: '' },
       { kind: 'extensions', serverName: 'extensions', label: '' },
+      { kind: 'vault', serverName: 'vault', label: '' },
     ])
   })
 })

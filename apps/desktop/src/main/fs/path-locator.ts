@@ -2,10 +2,12 @@ import { stat, realpath } from 'node:fs/promises'
 import { homedir } from 'node:os'
 
 import type { PathLocation } from '@shared/fs'
+import { opensAsPdf } from '@shared/pdf-file'
 import { opensAsImage } from '@shared/preview-images'
 
 import { fitsImageTab } from './image-file'
 import { insideRoot, rankByName, readWrittenPath } from './path-location'
+import { fitsPdfTab } from './pdf-file'
 import { toWindowPath } from './project-paths'
 import { opensAsText } from './text-file'
 
@@ -53,9 +55,16 @@ const projectPathOf = async (rootPath: string, absolutePath: string): Promise<st
   return real ?? insideRoot(rootPath, absolutePath)
 }
 
-/** Откроет ли вкладка IDE файл вне проекта: картинку - картинкой, остальное - если это текст. */
-const opensInTab = (absolute: string): Promise<boolean> =>
-  opensAsImage(absolute) ? fitsImageTab(absolute) : opensAsText(absolute)
+/**
+ * Откроет ли вкладка IDE файл вне проекта: картинку - картинкой, PDF - документом (оба - если
+ * влезают под потолок), остальное - если это текст.
+ */
+const opensInTab = (absolute: string): Promise<boolean> => {
+  if (opensAsImage(absolute)) return fitsImageTab(absolute)
+  if (opensAsPdf(absolute)) return fitsPdfTab(absolute)
+
+  return opensAsText(absolute)
+}
 
 /**
  * Куда ведёт путь из текста ленты: файл или папка проекта, что-то вне проекта (у файла -

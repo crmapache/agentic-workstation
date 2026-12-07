@@ -1,5 +1,6 @@
 import { isAbsolute } from 'node:path'
 
+import { sortAliases, builtInAliasesOf } from '@shared/connector-aliases'
 import type { ConnectorAvailability } from '@shared/connector-availability'
 import { EVERYWHERE } from '@shared/connector-availability'
 import type { HttpConnectorSpec } from '@shared/connector-spec'
@@ -43,6 +44,8 @@ export type StoredConnector = {
   label: string
   /** Описание человека: что это и зачем. Модель получает его в пояснении сервера. */
   description: string
+  /** Свои алиасы человека (ADR 0152); зашитые - по виду, в `BUILT_IN_ALIASES`. */
+  aliases: string[]
   serverName: string
   /** Адрес своего MCP-сервера; у остальных типов - null. */
   url: string | null
@@ -106,6 +109,7 @@ export const blankConnector = (
   ...base,
   typeId: null,
   description: '',
+  aliases: [],
   url: null,
   auth: null,
   transport: null,
@@ -218,6 +222,8 @@ const parseConnector = (value: unknown): StoredConnector | null => {
     typeId: isCustomKind(kind) ? stringOr(value['typeId'], null) : null,
     label,
     description: stringOr(value['description'], '').slice(0, CONNECTOR_DESCRIPTION_MAX),
+    // Файл мог править кто угодно: те же границы, что у поля окна.
+    aliases: sortAliases(stringList(value['aliases']), builtInAliasesOf(kind)).kept,
     serverName,
     url: kind === 'mcp' ? stringOr(value['url'], null) : null,
     auth: authOf(kind, value['auth']),

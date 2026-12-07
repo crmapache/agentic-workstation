@@ -1,4 +1,5 @@
 import type { AccountUsage } from '@shared/account-usage'
+import { windowSpan } from '@shared/account-usage'
 import type { AccountsState } from '@shared/accounts'
 import type { Connector } from '@shared/connectors'
 
@@ -14,15 +15,20 @@ import type {
  * нет вовсе.
  */
 
-/** Лимиты аккаунта числами: окна (проценты и срок) и доплата; не узнали - null. */
+/**
+ * Лимиты аккаунта числами: окна (проценты, срок, длина и уровень сервера - чтобы телефон красил
+ * их той же шкалой, что окно IDE) и доплата; не узнали - null.
+ */
 export const usageWire = (usage: AccountUsage | undefined): UsageWire | null =>
   usage
     ? {
-        windows: usage.windows.map(({ group, model, percent, resetsAt }) => ({
+        windows: usage.windows.map(({ group, model, percent, resetsAt, severity }) => ({
           group,
           model,
           percent,
           resetsAt,
+          span: windowSpan(group),
+          severity,
         })),
         extra: usage.extra?.percent ?? null,
         fetchedAt: usage.fetchedAt,

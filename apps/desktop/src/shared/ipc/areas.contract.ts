@@ -52,6 +52,8 @@ import type { RemoteEventContract, RemoteInvokeContract } from './remote.contrac
 import { REMOTE_EVENTS, REMOTE_CHANNELS } from './remote.contract'
 import type { ScenariosEventContract, ScenariosInvokeContract } from './scenarios.contract'
 import { SCENARIOS_EVENTS, SCENARIOS_CHANNELS } from './scenarios.contract'
+import type { SecretsEventContract, SecretsInvokeContract } from './secrets.contract'
+import { SECRETS_EVENTS, SECRETS_CHANNELS } from './secrets.contract'
 import type { ServiceAiEventContract, ServiceAiInvokeContract } from './service-ai.contract'
 import { SERVICE_AI_EVENTS, SERVICE_AI_CHANNELS } from './service-ai.contract'
 import type { SoundsEventContract, SoundsInvokeContract } from './sounds.contract'
@@ -108,7 +110,8 @@ export type AreaInvokeContract = AgentInvokeContract &
   ExtensionsInvokeContract &
   ExtensionStoreInvokeContract &
   TrackerInvokeContract &
-  CalendarInvokeContract
+  CalendarInvokeContract &
+  SecretsInvokeContract
 
 export type AreaEventContract = AgentEventContract &
   ClaudeTabsEventContract &
@@ -136,7 +139,8 @@ export type AreaEventContract = AgentEventContract &
   OpenModelsEventContract &
   ExtensionsEventContract &
   TrackerEventContract &
-  CalendarEventContract
+  CalendarEventContract &
+  SecretsEventContract
 
 /** Каналы областей в рантайме: их разворачивает INVOKE_CHANNELS. */
 export const AREA_CHANNELS = {
@@ -173,6 +177,7 @@ export const AREA_CHANNELS = {
   ...EXTENSION_STORE_CHANNELS,
   ...TRACKER_CHANNELS,
   ...CALENDAR_CHANNELS,
+  ...SECRETS_CHANNELS,
 } satisfies Record<keyof AreaInvokeContract, true>
 
 /** События областей: их разворачивает EVENT_CHANNELS. */
@@ -204,4 +209,5 @@ export const AREA_EVENTS = {
   ...EXTENSIONS_EVENTS,
   ...TRACKER_EVENTS,
   ...CALENDAR_EVENTS,
+  ...SECRETS_EVENTS,
 } satisfies Record<keyof AreaEventContract, true>

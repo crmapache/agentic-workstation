@@ -3,6 +3,8 @@ import { join } from 'node:path'
 import { app, screen, BrowserWindow } from 'electron'
 
 import type { CapsuleView, CapsuleAction, ComputerState } from '@shared/computer'
+import type { Conversation } from '@shared/conversation'
+import type { VoiceCallEnd, VoiceCallView } from '@shared/voice'
 import type {
   MarkPoint,
   WalkthroughPen,
@@ -22,6 +24,8 @@ import { macInput } from './cg-events'
 import { macWitness } from './cg-scene'
 import { readComputerState } from './computer-access'
 import { ComputerAgent } from './computer-agent'
+import { capsuleAskOf } from './computer-ask'
+import { capsuleOf, endsScreenWork } from './computer-call'
 import { ComputerCapsule } from './computer-capsule'
 import { ComputerDesk } from './computer-desk'
 import { ComputerHand } from './computer-hand'
@@ -71,11 +75,15 @@ export class ComputerRuntime {
   private readonly marks: WalkthroughWindow
   /** Пульт звонка с инструментами человека в показе (ADR 0135, 0140): тоже накладной и вне снимков. */
   private readonly panel: WalkthroughPanel
+  /** Пульт глазами показа: стоит ли он сейчас - тогда и капсула звонка (ADR 0150). */
+  private readonly remote: WalkthroughRemote
   private readonly desk: ComputerDesk
   private readonly capsule: ComputerCapsule
   private readonly pointerWindow: ComputerPointerWindow
   private readonly pointer: ComputerPointer
   private access: ComputerState = readComputerState()
+  /** Звонок с компьютера (ADR 0150): его пауза держит Computer Use, кнопки - в капсуле. */
+  private call: VoiceCallView | null = null
 
   constructor(
     rendererUrl: string | undefined,
@@ -96,7 +104,7 @@ export class ComputerRuntime {
     })
     // Мышь у ИИ, пока стол держит компьютер; на паузе она у человека.
     this.desk = new ComputerDesk((view) => {
-      this.capsule.show(view)
+      this.showCapsule()
       this.pointer.setActive(view !== null && view.state !== 'paused')
     })
     this.agent = new ComputerAgent({
@@ -128,7 +136,23 @@ export class ComputerRuntime {
 
       return listDisplays().find((display) => display.id === id) ?? null
     }
-    const remote = new WalkthroughRemote({ panel: this.panel, displayAtCursor, timer })
+    // Пульт встал или ушёл - капсула звонка за ним (ADR 0150).
+    const remote = new WalkthroughRemote({
+      panel: {
+        show: (display, view) => {
+          this.panel.show(display, view)
+          this.showCapsule()
+        },
+        hide: () => {
+          this.panel.hide()
+          this.showCapsule()
+        },
+      },
+      displayAtCursor,
+      timer,
+    })
+
+    this.remote = remote
 
     this.walkthrough = new WalkthroughDesk({
       computer: this.agent,
@@ -181,6 +205,39 @@ export class ComputerRuntime {
     return this.capsule.view()
   }
 
+  /**
+   * Звонок поменялся или кончился (null): пауза звонка с компьютера держит Computer Use его
+   * разговора, капсула - его кнопки (ADR 0150). Звонок с телефона Computer Use не держит: у него
+   * своя пауза - погасший экран телефона.
+   */
+  callChanged(call: VoiceCallView | null): void {
+    const wasPaused = this.call?.state === 'paused'
+
+    this.call = call?.origin === 'desktop' ? call : null
+    this.desk.holdFor(this.call?.state === 'paused' ? this.call.conversationId : null)
+    const { call: now } = this
+    const isResumed = wasPaused && now !== null && now.state !== 'paused'
+
+    // Звонок продолжился - снимается и пауза капсулы его разговора, поставленная до звонка: в
+    // звонке пауза одна. Пауза капсулы чужого чата остаётся его.
+    if (isResumed && this.desk.holding === now.conversationId) this.desk.resume()
+    this.showCapsule()
+  }
+
+  /**
+   * Звонок кончился: шёл показ или ИИ держал мышь - его работа на экране кончается с ним
+   * (endsScreenWork, ADR 0150), как по Stop в капсуле. Иначе после трубки ИИ кликал бы дальше.
+   */
+  callEnded(call: VoiceCallView, reason: VoiceCallEnd): void {
+    const key = call.conversationId
+    const isActing = this.desk.holding === key
+
+    if (!endsScreenWork(call, reason, this.desk.holding)) return
+
+    if (isActing) this.desk.stop()
+    this.stopped(key)
+  }
+
   /** Что рисует окно меток показа Walkthrough (ADR 0134) - его странице, когда она открылась. */
   walkthroughView(): WalkthroughMarksView {
     return this.marks.current()
@@ -210,11 +267,35 @@ export class ComputerRuntime {
   }
 
   /**
+   * Разговоры панели поменялись: тот, что держит компьютер, встал на вопросе к человеку или
+   * получил ответ - капсула говорит, что его ждут (ADR 0159). Разговоры приносит тот, кто знает
+   * панели (ide-features).
+   */
+  conversationsChanged(conversations: readonly Conversation[]): void {
+    const key = this.desk.holding
+    const held = key === null ? undefined : conversations.find((one) => one.id === key)
+
+    if (key !== null && held) this.desk.asked(key, capsuleAskOf(held, Date.now()))
+  }
+
+  /**
+   * Человек нажал «к чату» в капсуле, пока разговор ждёт его (ADR 0159): IDE выходит вперёд с
+   * этим чатом. Ставит тот, кто знает панели и окно (ide-features).
+   */
+  openChat: (key: string) => void = () => undefined
+
+  /**
    * Человек нажал Stop в капсуле: разговор, который держал компьютер, останавливается целиком,
    * а не только его шаг, - иначе модель, получив отказ, тут же брала бы компьютер снова. Ставит
    * тот, кто знает провайдера (ide-features); ключ - разговор или процесс без разговора.
    */
   stopped: (key: string) => void = () => undefined
+
+  /** Пауза и микрофон звонка - кнопки капсулы (ADR 0150). Ставит тот, кто знает звонки (ide-features). */
+  callButtons: {
+    pause: (callId: string, on: boolean) => void
+    mute: (callId: string, on: boolean) => void
+  } = { pause: () => undefined, mute: () => undefined }
 
   /**
    * Разговор кончил работу, в которой брал компьютер, а человек его не трогал (ADR 0130): IDE
@@ -222,23 +303,47 @@ export class ComputerRuntime {
    */
   finished: (key: string) => void = () => undefined
 
+  /**
+   * Кнопка капсулы. В звонке (ADR 0150) пауза - пауза всего звонка, микрофон - его микрофон, Stop
+   * нет: звонок кончает трубка. Без звонка - пауза и остановка Computer Use. «К чату» (ADR 0159) -
+   * везде одна.
+   */
   control(action: CapsuleAction): CapsuleView | null {
-    if (action === 'pause') this.desk.pause()
-    else if (action === 'resume') this.desk.resume()
-    else {
-      const key = this.desk.holding
+    const { call } = this
+    const key = this.desk.holding
 
+    // К чату - и в звонке, и без него: ответ на вопрос ждут там.
+    if (action === 'chat') {
+      if (key) this.openChat(key)
+    } else if (call && this.capsule.view()?.call) {
+      if (action === 'pause') this.callButtons.pause(call.id, true)
+      else if (action === 'resume') {
+        // Пауза капсулы, поставленная до звонка, видна в капсуле звонка и снимается той же кнопкой.
+        this.desk.resume()
+        this.callButtons.pause(call.id, false)
+      } else if (action === 'mute' || action === 'unmute') {
+        this.callButtons.mute(call.id, action === 'mute')
+      }
+    } else if (action === 'pause') this.desk.pause()
+    else if (action === 'resume') this.desk.resume()
+    else if (action === 'stop') {
       this.desk.stop()
       if (key) this.stopped(key)
     }
 
-    return this.desk.view()
+    return this.capsule.view()
   }
 
   /** Коннектор выключили или удалили: всё, что шло, обрывается, капсула и метки гаснут. */
   idle(): void {
     this.desk.dispose()
     this.walkthrough.dispose()
+  }
+
+  private showCapsule(): void {
+    const desk = { view: this.desk.view(), holding: this.desk.holding }
+
+    this.capsule.show(capsuleOf(desk, this.call, this.remote.isUp))
   }
 
   stop(): void {

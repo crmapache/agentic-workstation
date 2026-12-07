@@ -127,6 +127,41 @@ export class TabStrip {
   }
 
   /**
+   * Убрать вкладку насовсем (удаление разговора, ADR 0155): как закрытие, только мимо «Recently
+   * closed» и мимо булавки - человек подтвердил удаление. Выбор переходит к соседу так же.
+   * Ответ - разговор, который осталось погасить.
+   */
+  drop(conversationId: string): ConversationRuntime {
+    const runtime = this.runtime(conversationId)
+    const { projectPath } = runtime.meta
+
+    if (this.host.activeByProject()[projectPath] === conversationId) {
+      this.host.setActive(projectPath, neighbourOf(this.refs(), conversationId))
+    }
+
+    this.host.runtimes().delete(conversationId)
+    this.host.changed()
+
+    return runtime
+  }
+
+  /**
+   * Забыть закрытые вкладки, которые подошли, с картинками их очереди (удаление разговора).
+   * Ответ - их id: окно забудет и черновики под ними.
+   */
+  forgetClosed(fits: (stored: StoredConversation) => boolean): string[] {
+    const gone = this.closed.filter((tab) => fits(tab.stored)).map((tab) => tab.stored.id)
+
+    if (gone.length === 0) return []
+
+    this.closed = this.closed.filter((tab) => !gone.includes(tab.stored.id))
+    this.dropStaleImages()
+    this.host.changed()
+
+    return gone
+  }
+
+  /**
    * Вернуть закрытую вкладку под прежним id, в прежнюю группу и на прежнее место, с
    * моделью, очередью (придержанной) и черновиком (его держит окно под этим id).
    * Транскрипт пропал (CLI чистит старые) - вкладка возвращается только ради черновика,

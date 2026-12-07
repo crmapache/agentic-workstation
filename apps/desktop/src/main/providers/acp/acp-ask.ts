@@ -208,7 +208,7 @@ export const askAcpOnce = async (host: AcpRunHost, ask: AskOnce): Promise<AskOnc
 
 /**
  * Сессия вопроса - прочь: недоговоривший ход оборван (время вышло, отменили), разговор удалён,
- * где агент умеет; где нет - закрыт и забыт силами драйвера.
+ * где агент умеет, где нет - закрыт; что агент оставил на диске, стирает драйвер (forget).
  */
 const forget = async (
   host: AcpRunHost,
@@ -223,5 +223,5 @@ const forget = async (
   const method = sessions?.delete ? 'session/delete' : sessions?.close ? 'session/close' : null
 
   if (method) await process.request(method, { sessionId }, DELETE_MS).catch(() => undefined)
-  if (!sessions?.delete) await host.agent.forget?.(sessionId).catch(() => undefined)
+  await host.agent.forget?.(sessionId).catch(() => undefined)
 }

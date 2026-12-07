@@ -21,6 +21,7 @@ import { USAGE_MIN_MS, USAGE_NOTICE_MS } from './codex.constants'
 import { CodexAccountDesk } from './account/codex-account-desk'
 import type { CodexAccounts } from './account/codex-accounts'
 import { CodexCatalog } from './catalog/codex-catalog'
+import { eraseCodexThread } from './catalog/thread-erase'
 import type { CodexCli } from './cli/codex-locator'
 import { locateCodexCli } from './cli/codex-locator'
 import { skillCommands, skillsFromList } from './conversation/codex-commands'
@@ -352,6 +353,8 @@ export class CodexService extends AgentPanel {
 
       return this.cliStatus === 'found'
     },
+    deleteSession: (projectPath, sessionId) =>
+      eraseCodexThread(this.catalog, projectPath, sessionId),
   }
 
   /** Своё Codex у действий над разговором: чего Codex не умеет, окно не показывает. */

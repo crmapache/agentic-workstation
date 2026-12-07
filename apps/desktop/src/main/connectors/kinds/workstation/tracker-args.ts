@@ -191,6 +191,12 @@ export const cardFieldsArg = (args: Record<string, unknown>): Partial<TrackerCar
   if (description !== undefined) fields.description = description
   if (args['due'] !== undefined) fields.due = dueArg(args['due'])
   if (args['priority'] !== undefined) fields.priority = priorityArg(args['priority'])
+  if (args['in_progress'] !== undefined) {
+    if (typeof args['in_progress'] !== 'boolean')
+      throw new ArgumentError('"in_progress" must be true or false')
+
+    fields.doing = args['in_progress']
+  }
   if (args['done'] !== undefined) {
     if (typeof args['done'] !== 'boolean') throw new ArgumentError('"done" must be true or false')
 
@@ -243,6 +249,11 @@ export const CARD_FIELDS_SCHEMA = {
   },
   // Без enum: Gemini (Antigravity) принимает перечисление только у строк.
   priority: { type: 'number', description: '1 (most urgent), 2, 3 or 4 (none, the default).' },
+  in_progress: {
+    type: 'boolean',
+    description:
+      'Someone is working on the card now. true on a done card reopens it; done: true clears it.',
+  },
   done: { type: 'boolean' },
   scenario: {
     type: 'object',

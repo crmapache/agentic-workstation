@@ -13,6 +13,10 @@ export const USAGE_NOTICE_MS = 2000
 /** Сколько разговоров истории просить за раз. */
 export const HISTORY_PAGE = 50
 
+/** Страница списка, на которой ищутся подагенты удаляемого потока, и сколько страниц смотреть. */
+export const CHILDREN_PAGE = 100
+export const CHILDREN_PAGES_MAX = 20
+
 /** Сколько прошлых ходов разговора - на страницу ленты (на открытии и «раньше»). */
 export const TURNS_PAGE = 10
 

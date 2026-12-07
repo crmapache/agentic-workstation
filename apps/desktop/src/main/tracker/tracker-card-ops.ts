@@ -22,6 +22,7 @@ const EMPTY_CARD: Omit<CardRecordFields, 'title'> = {
   due: null,
   repeat: null,
   priority: 4,
+  doing: false,
   done: false,
   scenario: null,
 }
@@ -76,6 +77,8 @@ export const createCard = (ctx: OpContext, tree: TrackerTree, op: CardCreate): s
 
   // Повторяющаяся карточка сделанной не рождается: «сделано» у неё - сдвиг срока.
   if (fields.repeat) fields.done = false
+  // Сделанная - уже не в работе (ADR 0158).
+  if (fields.done) fields.doing = false
 
   checkSize(fields)
   const place = op.followUpOf
@@ -114,7 +117,8 @@ export const createCard = (ctx: OpContext, tree: TrackerTree, op: CardCreate): s
 /**
  * Правка полей карточки. Отметка «сделано» ставит время выполнения, а у повторяющейся - сдвигает
  * срок (completeCard); снятая отметка время и отметку прогона снимает. Карточка со сценарием в
- * работе принимает только описание и «сделано» (ADR 0110). Ответ - сдвиг повторяющейся для «Undo».
+ * работе принимает только описание, «в работе» и «сделано» (ADR 0110, 0158). Ответ - сдвиг
+ * повторяющейся для «Undo».
  */
 export const updateCard = (
   ctx: OpContext,
@@ -123,6 +127,17 @@ export const updateCard = (
   raw: Partial<TrackerCardFields>,
 ): TrackerRepeated | null => {
   const incoming = cardFieldsOf(raw)
+
+  // «В работе» и «сделано» друг друга исключают (ADR 0158): отметка «в работе» у сделанной
+  // открывает её, как снятая галочка (и выполненную сценарием, ADR 0110), а «сделано» снимает
+  // «в работе». Прислали обе - решает «сделано»: это конец работы. У ещё не сделанной «в работе»
+  // снимает completeCard - он и помнит её для «Undo» повторяющейся.
+  if (incoming.doing === true && incoming.done === undefined && flagOf(card, 'done'))
+    incoming.done = false
+  if (incoming.done === true) {
+    if (flagOf(card, 'done')) incoming.doing = false
+    else delete incoming.doing
+  }
 
   assertOpenFields(ctx, card, incoming)
 

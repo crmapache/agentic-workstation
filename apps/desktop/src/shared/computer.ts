@@ -3,6 +3,8 @@
  * экрана. Общие типы окна IDE, капсулы и главного процесса.
  */
 
+import type { VoiceCallState } from './voice'
+
 /** Разрешения macOS, без которых Computer не работает. */
 export type ComputerPermission = 'accessibility' | 'screen'
 
@@ -34,17 +36,35 @@ export type CapsuleActivity =
   | { kind: 'said'; text: string }
 
 /**
+ * Чего ждёт от человека разговор, держащий компьютер (ADR 0159): ответа на вопрос, разрешения на
+ * вызов или решения по плану. text - короткая метка вопроса, а без неё сам вопрос; у разрешения -
+ * что разрешить; у плана - пусто. at - когда он встал на вопросе: от этого момента дышит свет.
+ */
+export type CapsuleAsk = { kind: 'question' | 'permission' | 'plan'; text: string; at: number }
+
+/** Звонок с компьютера в капсуле (ADR 0150): что он делает и выключен ли микрофон. */
+export type CapsuleCall = { state: VoiceCallState; muted: boolean }
+
+/**
  * Капсула внизу экрана, пока ИИ держит компьютер: что он делает - действует, думает между
  * действиями, стоит на паузе человека - и строкой, что именно (activity; null - сказать нечего,
- * только состояние словом). null вместо капсулы - компьютер свободен.
+ * только состояние словом). ask - разговор ждёт человека (ADR 0159): капсула говорит это вместо
+ * «думает» и даёт кнопку к чату. null вместо капсулы - компьютер свободен. call - идёт звонок с
+ * компьютера в этом разговоре (ADR 0150): капсула - его кнопки, пауза звонка и микрофон, без Stop;
+ * в звонке с экраном она стоит и без работы ИИ, пока виден пульт звонка.
  */
 export type CapsuleView = {
   state: 'working' | 'ready' | 'paused'
   activity: CapsuleActivity | null
+  ask: CapsuleAsk | null
+  call: CapsuleCall | null
 }
 
-/** Кнопки капсулы. */
-export type CapsuleAction = 'pause' | 'resume' | 'stop'
+/**
+ * Кнопки капсулы: пауза, остановка, в звонке (ADR 0150) - микрофон, у вопроса (ADR 0159) - к
+ * чату, где ждут ответа.
+ */
+export type CapsuleAction = 'pause' | 'resume' | 'stop' | 'mute' | 'unmute' | 'chat'
 
 /** Имя сервера Computer: тип в начале - правило коннекторов (ADR 0028). */
 export const COMPUTER_SERVER_NAME = 'computer'

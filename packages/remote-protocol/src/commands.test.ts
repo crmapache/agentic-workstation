@@ -44,6 +44,27 @@ describe('команды телефона уровня ACC', () => {
     expect(ok('conversation.cancelCarryOn', { conversationId: CONVERSATION })).toBe(true)
   })
 
+  it('удалить разговор насовсем - да, просто закрыть - по-прежнему нет (ADR 0155, 0041)', () => {
+    expect(ok('conversation.delete', { conversationId: CONVERSATION })).toBe(true)
+    expect(ok('conversation.delete', { conversationId: '../x' })).toBe(false)
+    expect(ok('conversation.delete', {})).toBe(false)
+    expect(
+      ok('conversation.deleteHistory', {
+        projectKey: PROJECT,
+        provider: 'codex',
+        sessionId: CONVERSATION,
+      }),
+    ).toBe(true)
+    expect(
+      ok('conversation.deleteHistory', {
+        projectKey: PROJECT,
+        provider: 'claude',
+        sessionId: '../x',
+      }),
+    ).toBe(false)
+    expect(REFUSED_COMMANDS).toContain('conversation.close')
+  })
+
   it('режим разговора - любой из режимов окна IDE у всех провайдеров, и ничего сверх них', () => {
     const setMode = (mode: unknown) =>
       ok('conversation.setMode', { conversationId: CONVERSATION, mode })

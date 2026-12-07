@@ -89,12 +89,15 @@ export const MAY_ARRIVE_IN_PARTS: ReadonlySet<CommandName> = new Set<CommandName
 
 /**
  * Сколько телефон ждёт итога долгих команд: вопрос сбоку (CLI ждёт ответа модели до 660 с),
- * поиск модели (до 150 с) и черновик сценария (до 600 с). Остальные - обычный срок телефона.
+ * поиск модели (до 150 с), удаление разговора (гасит процесс и поднимает программу провайдера,
+ * чтобы та стёрла сессию) и черновик сценария (до 600 с). Остальные - обычный срок телефона.
  * Итог IDE помнит COMMAND_MEMORY_MS: повтор после обрыва получит его, а не второй запуск.
  */
 export const COMMAND_PATIENCE_MS: Readonly<Partial<Record<CommandName, number>>> = {
   'conversation.aside': 700_000,
   'conversation.searchAi': 180_000,
+  'conversation.delete': 120_000,
+  'conversation.deleteHistory': 120_000,
   'scenarios.draft': 640_000,
 }
 

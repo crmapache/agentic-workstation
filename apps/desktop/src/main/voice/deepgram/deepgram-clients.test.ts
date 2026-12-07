@@ -67,8 +67,14 @@ describe('FluxListen', () => {
     expect(listenUrl('eu', 'multi', ['ru', 'es'])).toBe(
       'wss://api.eu.deepgram.com/v2/listen?model=flux-general-multi&encoding=linear16&sample_rate=16000&eot_timeout_ms=3000&language_hint=ru&language_hint=es',
     )
-    expect(listenUrl('global', 'pt', ['ru'])).toContain('language_hint=pt')
-    expect(listenUrl('global', 'pt', ['ru'])).not.toContain('language_hint=ru')
+  })
+
+  // ADR 0151: с одной подсказкой es Flux не слышал русское «Стой, стой, слушай меня» вовсе.
+  it('hears the languages of the person after the chosen one', () => {
+    expect(listenUrl('global', 'es', ['ru', 'en', 'es'])).toContain(
+      'language_hint=es&language_hint=ru&language_hint=en',
+    )
+    expect(listenUrl('global', 'pt', [])).toMatch(/language_hint=pt$/)
   })
 
   it('keeps the microphone while connecting and sends it once open', () => {

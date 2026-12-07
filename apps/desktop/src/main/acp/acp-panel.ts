@@ -359,6 +359,7 @@ export class AcpPanel extends AgentPanel {
 
       return this.cliStatus === 'found'
     },
+    deleteSession: (_projectPath, sessionId) => this.catalog.erase(sessionId),
   }
 
   /** Своё ACP у действий над разговором: чего агент не умеет, окно не показывает. */

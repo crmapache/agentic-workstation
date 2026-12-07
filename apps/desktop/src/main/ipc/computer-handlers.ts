@@ -1,3 +1,4 @@
+import type { CapsuleAction } from '@shared/computer'
 import type { MarkPoint, WalkthroughPen } from '@shared/walkthrough'
 import { isWalkthroughPen, WALKTHROUGH_PENS, STROKE_POINTS_MAX } from '@shared/walkthrough'
 import type { ComputerInvokeContract } from '@shared/ipc/computer.contract'
@@ -10,7 +11,14 @@ import { assertOneOf } from './validate'
 
 type ComputerChannels = keyof ComputerInvokeContract | keyof WalkthroughInvokeContract
 
-const ACTIONS = ['pause', 'resume', 'stop'] as const
+const ACTIONS = [
+  'pause',
+  'resume',
+  'stop',
+  'mute',
+  'unmute',
+  'chat',
+] as const satisfies readonly CapsuleAction[]
 
 const PERMISSIONS = ['accessibility', 'screen'] as const
 
@@ -55,7 +63,6 @@ export const createComputerHandlers = (
     askComputerPermission(assertOneOf(permission, PERMISSIONS, 'permission')),
   'walkthrough:view': () => computer.walkthroughView(),
   'walkthrough:panel': () => computer.walkthroughPanel(),
-  'walkthrough:mute': ({ on }) => computer.walkthrough.mute(on === true),
   'walkthrough:hangUp': () => computer.walkthrough.hangUp(),
   'walkthrough:pick': ({ pen }) =>
     computer.walkthrough.pick(pen === null ? null : assertOneOf(pen, WALKTHROUGH_PENS, 'pen')),

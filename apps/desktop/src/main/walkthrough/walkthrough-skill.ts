@@ -45,7 +45,7 @@ export const walkthroughSkill = (): string =>
     '1. Call the start tool of the walkthrough server. It starts a voice call with the screen in this chat: from then on everything you write is spoken.',
     '2. If it refuses, tell the user in the chat in one or two sentences what to do (its answer says what) and stop.',
     '3. If the call is on, follow its answer and the walkthrough server rules: one short sentence of what you show, then show it with highlight. If they wrote nothing after /walkthrough, ask with the ask tool what to show.',
-    '4. When the showing is done, call finish. The call goes on: never hang up, the user does.',
+    "4. When the showing is done, call finish and wrap up in a sentence or two. The IDE hangs up after 5 seconds of the user's silence; never hang up yourself.",
     '',
     'No walkthrough server in this session - Walkthrough is not available here: it works in Agentic Workstation chats of a project with the Walkthrough, Computer Use and Browser connectors. Say so in the chat.',
     '',

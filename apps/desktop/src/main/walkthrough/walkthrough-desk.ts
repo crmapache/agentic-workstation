@@ -25,7 +25,7 @@ export type WalkthroughPorts = {
     handOver: (key: string) => void
   }
   stage: WalkthroughStage
-  /** Пульт звонка сбоку экрана (ADR 0140): звонок, микрофон, трубка и инструменты показа. */
+  /** Пульт звонка сбоку экрана (ADR 0140): звонок, трубка и инструменты показа. */
   remote: WalkthroughRemote
   timer: Timer
   now: () => number
@@ -51,8 +51,9 @@ export const NOT_RUNNING =
   'with /walkthrough; do not draw on the screen or wait for the user otherwise.'
 
 const FINISHED =
-  'The showing ended: the marks are gone and the IDE is back on this chat. The voice call goes ' +
-  'on: keep talking with the user.'
+  'The showing ended: the marks are gone and the IDE is back on this chat. Wrap up in a sentence ' +
+  'or two. The voice call goes on while the user talks; when they say nothing for 5 seconds ' +
+  'after your words, the IDE hangs up.'
 
 const SPOKEN_OVER =
   'The user spoke over you before this action, so nothing was done. Listen to what they said.'
@@ -85,6 +86,8 @@ export class WalkthroughDesk {
   private readonly listen: WalkthroughListen
   /** Разговор звонка с экраном, который идёт сейчас: его слушается пульт. */
   private active: string | null = null
+  /** Разговор, в звонке которого идёт показ; нет показа - null. */
+  private showingIn: string | null = null
   /** Окно IDE не в фокусе: человек в другом приложении. */
   private isAway = false
 
@@ -114,30 +117,27 @@ export class WalkthroughDesk {
     return this.call(conversationId) !== null
   }
 
-  /** Звонок с экраном начался: пульт слушает его, показа пока нет - его начнёт модель. */
+  /**
+   * Звонок с экраном начался: пульт слушает его, маркер человека - на весь звонок (ADR 0153), а
+   * показа пока нет - его начнёт модель.
+   */
   started(conversationId: string): void {
     this.active = conversationId
+    this.ports.stage.open(conversationId)
     this.away(this.ports.isAway?.() ?? this.isAway)
   }
 
-  /** Звонок поменялся (что делает, микрофон): пульту. */
+  /** Звонок поменялся (что делает): пульту. */
   viewed(call: VoiceCallView): void {
     if (call.conversationId !== this.active) return
 
-    this.ports.remote.callChanged({ state: call.state, tool: call.tool, muted: call.muted })
+    this.ports.remote.callChanged({ state: call.state, tool: call.tool })
   }
 
   /** Окно IDE ушло из фокуса или вернулось: пульт звонка виден, пока человек вне IDE. */
   away(isAway: boolean): void {
     this.isAway = isAway
     this.ports.remote.away(isAway)
-  }
-
-  /** Кнопка микрофона на пульте. */
-  mute(on: boolean): WalkthroughPanelView {
-    if (this.active) this.call(this.active)?.mute(on)
-
-    return this.ports.remote.view()
   }
 
   /** Кнопка «положить трубку» на пульте. */
@@ -173,10 +173,18 @@ export class WalkthroughDesk {
     const narration = call.say(say)
     const { generation } = this
 
+    const isStale = () =>
+      generation !== this.generation || this.call(conversationId)?.id !== call.id
+
     this.enqueue(async () => {
-      if (generation !== this.generation || this.call(conversationId)?.id !== call.id) return
+      if (isStale()) return
 
       if (!(await prior)) return this.spokenOver()
+
+      // Звонок встал на паузу, когда слова уже прозвучали: подсветка ждёт продолжения (ADR 0150).
+      await call.live()
+
+      if (isStale()) return
 
       if (windowsChangedAt(glance, this.ports.computer.glance(), boxAnchors(box))) {
         this.notes.set(conversationId, SKIPPED)
@@ -187,7 +195,7 @@ export class WalkthroughDesk {
       this.ports.stage.light(aim.display, box, glance, keep)
 
       // Подсветка держится, пока звучит её фраза: следующая встанет после неё.
-      if (!(await boundedSpeech(narration.spoken, this.ports.timer))) this.spokenOver()
+      if (!(await boundedSpeech(narration.spoken, this.ports.timer, call))) this.spokenOver()
     })
 
     return { note: `${this.takeNote(conversationId)}${WILL_SHOW}` }
@@ -231,6 +239,8 @@ export class WalkthroughDesk {
     }
 
     await this.whileUserHolds(conversationId, signal)
+    // Звонок на паузе: рука не действует до продолжения (ADR 0150).
+    await abortable(call.live(), signal)
 
     const { stage } = this.ports
 
@@ -299,7 +309,7 @@ export class WalkthroughDesk {
     return stage.conversation === conversationId ? stage.takeDrawn() : 0
   }
 
-  /** Пометки человека на экране - инструменту user_marks; нет их или показа - null. */
+  /** Пометки человека на экране - инструменту user_marks; нет их или звонка с экраном - null. */
   userMarks(conversationId: string): ReturnType<WalkthroughStage['lookAt']> {
     const { stage } = this.ports
 
@@ -308,7 +318,7 @@ export class WalkthroughDesk {
       : null
   }
 
-  /** Человек взял или отложил инструмент на пульте. */
+  /** Человек взял или отложил инструмент на пульте или в полосе звонка. */
   pick(pen: WalkthroughPen | null): WalkthroughPanelView {
     this.ports.stage.pick(pen)
 
@@ -333,8 +343,9 @@ export class WalkthroughDesk {
 
   /**
    * Договорить и кончить показ: метки и инструменты уходят, IDE возвращает человека к чату, звонок
-   * идёт дальше (ADR 0140) - трубку кладёт только человек. Человек перебил последние слова
-   * («подожди, ещё вопрос») - показ остаётся.
+   * идёт дальше (ADR 0140), пока человек говорит: его тишину после слов модели звонок считает
+   * концом разговора (ADR 0151). Человек перебил последние слова («подожди, ещё вопрос») - показ
+   * остаётся.
    */
   async finish(conversationId: string, signal?: AbortSignal): Promise<string> {
     const call = this.call(conversationId)
@@ -356,14 +367,16 @@ export class WalkthroughDesk {
    * вне IDE или шёл показ; выход IDE и закрытый разговор - возвращать некуда.
    */
   ended(conversationId: string, reason: string): void {
-    const wasShowing = this.ports.stage.conversation === conversationId
+    const wasShowing = this.showingIn === conversationId
+
+    if (wasShowing) this.showingIn = null
 
     if (this.active === conversationId) {
       this.active = null
       this.ports.remote.callEnded()
     }
 
-    if (wasShowing) this.ports.stage.close()
+    if (this.ports.stage.conversation === conversationId) this.ports.stage.close()
 
     this.listen.ended(conversationId)
     this.notes.delete(conversationId)
@@ -379,24 +392,33 @@ export class WalkthroughDesk {
   }
 
   /**
-   * Показ начинается первой подсветкой, вопросом или практикой (ADR 0140): сцена и инструменты
-   * человека - на экран, реплики уходят модели с пометкой показа.
+   * Показ начинается первой подсветкой, вопросом или практикой (ADR 0140): пульт встаёт и над
+   * IDE, реплики уходят модели с пометкой показа. Сцена обычно открыта с начала звонка (ADR 0153).
    */
-  private beginShow(conversationId: string, call: WalkthroughCall): void {
-    if (this.ports.stage.conversation === conversationId) return
+  beginShow(conversationId: string, call = this.call(conversationId)): void {
+    if (!call || this.showingIn === conversationId) return
 
-    this.ports.stage.open(conversationId)
+    const { stage, remote } = this.ports
+
+    this.showingIn = conversationId
+    if (stage.conversation !== conversationId) stage.open(conversationId)
+    remote.showing(true)
     call.showing(true)
   }
 
   /**
-   * Показ кончился (finish или молчание на важный вопрос), а звонок - нет: метки, инструменты и
-   * ожидание человека уходят, IDE выходит вперёд с этим чатом (ADR 0135).
+   * Показ кончился (finish или молчание на важный вопрос), а звонок - нет: метки и ожидание
+   * человека уходят, маркер остаётся на пульте (ADR 0153), IDE выходит вперёд с этим чатом (ADR
+   * 0135).
    */
   private endShow(conversationId: string): void {
-    const wasShowing = this.ports.stage.conversation === conversationId
+    const wasShowing = this.showingIn === conversationId
 
-    if (wasShowing) this.ports.stage.close()
+    if (wasShowing) {
+      this.showingIn = null
+      this.ports.stage.reset()
+      this.ports.remote.showing(false)
+    }
 
     this.listen.ended(conversationId)
     this.notes.delete(conversationId)
@@ -442,7 +464,7 @@ export class WalkthroughDesk {
   private async spokenSoFar(call: WalkthroughCall): Promise<{ spoken: Promise<boolean> }> {
     const { spoken } = await call.speechSoFar()
 
-    return { spoken: boundedSpeech(spoken, this.ports.timer) }
+    return { spoken: boundedSpeech(spoken, this.ports.timer, call) }
   }
 
   private enqueue(job: () => Promise<void>): void {

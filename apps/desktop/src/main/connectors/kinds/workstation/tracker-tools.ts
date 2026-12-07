@@ -69,8 +69,8 @@ export const TRACKER_TOOLS: NativeTool<WorkstationPorts>[] = [
       'Laying out work: the steps of one piece of work are tasks of one group, in order - a new sequence gets its own group in the flow it belongs to. A follow-up is not a step of its task but what to do after it is done, like checking later, once new data comes in, that it really worked (give it a due if the time is known).',
       "Tracker projects and flows are the user's: put cards into the ones that fit. If no flow fits, suggest a new one and make it only after the user agrees; suggest a new tracker project only for a very weighty reason - the user makes those.",
       'A card may be bound to a scenario: sent to a queue (tracker_send_to_queue) it runs that scenario with the card text and is marked done when its queue item is done (a repeating card moves to its next due instead - do not mark it done again).',
-      'Ids here are what the other tracker_* tools take. Empty fields are left out; priority 1 is most urgent, 4 none; done shows only when true; due is local time; run is the queue item of the card on this computer.',
-      'locked: run - the scenario of the card is queued or running, locked: done - it has done the card; a locked card takes only description and done.',
+      'Ids here are what the other tracker_* tools take. Empty fields are left out; priority 1 is most urgent, 4 none; in_progress and done show only when true; due is local time; run is the queue item of the card on this computer.',
+      'locked: run - the scenario of the card is queued or running, locked: done - it has done the card; a locked card takes only description, in_progress and done.',
     ].join(' '),
     access: 'read',
     inputSchema: {

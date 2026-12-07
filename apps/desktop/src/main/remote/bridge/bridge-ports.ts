@@ -83,6 +83,16 @@ export type ConversationsPort = {
   newConversation: (projectPath: string, options: ConversationOptions) => Promise<string>
   /** Закрыть разговор, который не вышел таким, как просили (откат неудачного создания). */
   close: (conversationId: string) => Promise<unknown>
+  /**
+   * Удалить разговор насовсем по просьбе человека (ADR 0155). true - провайдер стёр сессию
+   * целиком; false - что-то осталось на диске, разговор виден в истории.
+   */
+  delete: (conversationId: string) => Promise<boolean>
+  /**
+   * Удалить прошлый разговор прямо из истории проекта (ADR 0155). true/false - как у delete; null
+   * - такого разговора в истории проекта нет.
+   */
+  deleteHistory: (projectPath: string, sessionId: string) => Promise<boolean | null>
   setOptions: (conversationId: string, options: ConversationOptions) => unknown
   /**
    * Запретил ли режим без вопросов хоть один слой настроек проекта (claudeConfig:project) - то,
@@ -169,6 +179,8 @@ export type AccountsPort = {
   state: () => AccountsState
   /** Освежить лимиты аккаунтов - каждый не чаще своего шага; ответ - когда цифры пришли. */
   refreshUsage: (accountIds: string[]) => Promise<unknown>
+  /** Спросить каждое хранилище, вошёл ли CLI (accounts:refresh окна); ответ - когда спросили. */
+  refreshStatus: () => Promise<unknown>
   /** Выбрать аккаунт для всех разговоров: процессы переезжают, как освободятся. */
   use: (accountId: string) => void
   rename: (accountId: string, alias: string) => void

@@ -1,5 +1,5 @@
-import type { VoiceLanguage } from '@shared/voice'
-import { VOICE_LANGUAGES } from '@shared/voice'
+import type { VoiceLanguage } from './voice'
+import { VOICE_LANGUAGES } from './voice'
 
 /**
  * Язык текста целиком - чтобы голос озвучки совпадал с тем, что он читает (ADR 0104, 0106). Ярлык
@@ -7,6 +7,8 @@ import { VOICE_LANGUAGES } from '@shared/voice'
  * языком pt, и португальский голос читал русский ответ. Поэтому язык решает сам текст: письмо
  * (кириллица, деванагари, кана) - сразу, латиница - по частым служебным словам. Слова в кавычках
  * («hmm poquito») - цитата, язык ответа они не меняют, пока вне кавычек есть что считать.
+ * Лежит в shared, потому что тем же правилом окно выбирает слово чипа «продолжить» на языке
+ * человека (ADR 0165).
  */
 
 type LatinLanguage = 'en' | 'es' | 'pt' | 'fr' | 'de' | 'it' | 'nl'

@@ -11,6 +11,7 @@ import type { BrowserHub } from '../../browser/browser-hub'
 import type { ProfileOpening } from '../../browser/chrome-profiles'
 import type { ComputerRuntime } from '../../computer/computer-runtime'
 import type { InboxLink } from '../../inbox/inbox-agent'
+import type { SecretsLink } from '../../secrets/secrets-link'
 import type { WorkstationLink } from '../../workstation/workstation-link'
 import { NativeSource } from './native-tools'
 import { RemoteMcpSource } from './remote-mcp'
@@ -23,6 +24,7 @@ import { GMAIL_TOOLS } from './google/gmail-tools'
 import { GoogleSession, GoogleApiError } from './google/google-session'
 import { HttpSpecSource } from './http/http-source'
 import { createNotificationsSource } from './notifications/notifications-tools'
+import { createVaultSource } from './vault/vault-tools'
 import { createWalkthroughSource } from './walkthrough/walkthrough-tools'
 import { createWorkstationSource } from './workstation/workstation-tools'
 
@@ -39,6 +41,8 @@ export type SourceDeps = {
   inbox?: InboxLink | null | undefined
   /** Сама IDE - для встроенного коннектора Agentic Workstation (ADR 0090); в тестах нет. */
   workstation?: WorkstationLink | null | undefined
+  /** Хранилище секретов (ADR 0168): Vault и ссылки на секреты в Browser и Computer; в тестах нет. */
+  secrets?: SecretsLink | null | undefined
   /** Открыть окно браузера в закрытом профиле по имени (ADR 0053); в тестах нет. */
   openBrowserProfile?: ((name: string) => Promise<ProfileOpening>) | undefined
   /** Что человек сказал про этот коннектор в проекте (ADR 0053); ставит живой коннектор. */
@@ -90,6 +94,7 @@ export const createSource = (
           deps.browser,
           (path) => deps.inProject?.(path)?.browserProfile ?? null,
           deps.openBrowserProfile,
+          deps.secrets ?? null,
         )
       : new NativeSource([], null, [])
   }
@@ -99,7 +104,7 @@ export const createSource = (
     const { computer } = deps
 
     return computer
-      ? createComputerSource(computer.agent, () => computer.idle())
+      ? createComputerSource(computer.agent, () => computer.idle(), deps.secrets ?? null)
       : new NativeSource([], null, [])
   }
 
@@ -125,6 +130,13 @@ export const createSource = (
   if (connector.kind === 'workstation') {
     return deps.workstation
       ? createWorkstationSource(deps.workstation, (path) => deps.availableIn?.(path) ?? true)
+      : new NativeSource([], null, [])
+  }
+
+  // Хранилище секретов (ADR 0168): значения подставляет главный процесс, модели - только имена.
+  if (connector.kind === 'vault') {
+    return deps.secrets
+      ? createVaultSource({ link: deps.secrets, shellEnv: deps.shellEnv })
       : new NativeSource([], null, [])
   }
 
@@ -172,6 +184,7 @@ const IDE_OWN_KINDS: readonly ConnectorKind[] = [
   'notifications',
   'workstation',
   'extensions',
+  'vault',
 ]
 
 /** Есть ли вход: токен Google, токен OAuth сервера, ключ - или вход не нужен вовсе. */

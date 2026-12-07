@@ -21,7 +21,7 @@ import { useFieldClipboard } from '../field-clipboard.hooks'
 import { carriesFiles } from '../field-clipboard.utils'
 import { takeKeyboard } from '../field-dom'
 import { useFieldInsert } from '../field-insert.hooks'
-import { fieldOwnKey } from '../field-keys.utils'
+import { fieldOwnKey, insertLineBreak } from '../field-keys.utils'
 import { useField } from '../field.hooks'
 import { PaneKeysContext } from '../pane-keys.context'
 import { usePaneKey } from '../pane-keys.hooks'
@@ -210,8 +210,8 @@ export const useOwnAnswerField = (
 
     event.preventDefault()
 
-    // Перенос - командой браузера, как у поля сообщения: свой узел через Range теряет каретку.
-    if (event.shiftKey) document.execCommand('insertLineBreak')
+    // Перенос - как у поля сообщения (field-keys.utils).
+    if (event.shiftKey) insertLineBreak(field)
     else onEnter()
   }
 

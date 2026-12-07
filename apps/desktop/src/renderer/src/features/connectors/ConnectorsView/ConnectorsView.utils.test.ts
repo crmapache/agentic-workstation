@@ -1,11 +1,14 @@
 import { it, expect, describe } from 'vitest'
 
+import { sortAliases } from '@shared/connector-aliases'
+import type { Connector } from '@shared/connectors'
 import { CUSTOM_KINDS, BUILT_IN_KINDS, CONNECTOR_KINDS } from '@shared/connectors'
 
 import { APP_KINDS, EMPTY_ADD_FIELDS } from './ConnectorsView.constants'
 import {
   addRequest,
   toolGroups,
+  aliasProblem,
   connectionsOf,
   connectorNames,
   connectorTitle,
@@ -199,5 +202,21 @@ describe('браузер для ИИ', () => {
       kind: 'browser',
     })
     expect(signsInWithBrowser('browser', EMPTY_ADD_FIELDS)).toBe(false)
+  })
+})
+
+describe('aliasProblem (ADR 0152)', () => {
+  const computer = { id: 'computer', kind: 'computer', aliases: ['комп'] } as unknown as Connector
+
+  it('называет коннектор, у которого имя уже есть', () => {
+    const owners = new Map([['комп', 'computer']])
+    const problem = aliasProblem(sortAliases(['почта', 'Комп'], [], owners), [computer])
+
+    expect(problem).toEqual({ key: 'taken', alias: 'Комп', owner: computer })
+  })
+
+  it('длинное и лишнее - своими словами, годное - без беды', () => {
+    expect(aliasProblem(sortAliases(['x'.repeat(40)], []), [])?.key).toBe('tooLong')
+    expect(aliasProblem(sortAliases(['cu'], []), [])).toBeNull()
   })
 })
