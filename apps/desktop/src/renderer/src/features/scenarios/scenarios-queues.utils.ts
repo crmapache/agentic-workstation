@@ -34,6 +34,13 @@ export type QueueStatus =
   /** Закрыта человеком, но её worktree ещё живёт - карточка ради него. */
   | { kind: 'closed' }
 
+/**
+ * Как очередь пойдёт дальше со строки: resume - Resume очереди (снять остановку; несделанного
+ * главный процесс продолжает с места), carryOn - продолжить прогон несделанного без остановки.
+ */
+export type QueueGoOn =
+  { itemId: string; how: 'resume' } | { itemId: string; how: 'carryOn'; runId: string }
+
 /** Ключ слов остановки в `scenarios.queues.hold`: причина или её уточнение по элементу. */
 export type HoldWords = QueueHoldReason | 'doneByHand' | 'interruptedDone'
 
@@ -120,21 +127,27 @@ export const waitingItems = (queue: ScenarioQueue): QueueItem[] =>
 export const holdItemOf = (queue: ScenarioQueue): QueueItem | null =>
   (queue.hold && queue.items.find((item) => item.id === queue.hold?.itemId)) || null
 
-/** Элемент кончился несделанным: упал или остановлен. Мимо него очередь не идёт (ADR 0082). */
-export const isUnfinished = (item: QueueItem | null): boolean =>
-  item?.state === 'failed' || item?.state === 'stopped'
-
 /**
- * Нести ли строке элемента кнопку «продолжить прогон»: его можно продолжить с места (правило
- * `carryOnItemOf`, то же у главного процесса), а полоса остановки не предлагает того же своей
- * главной кнопкой - она это делает, когда за ним ждут другие. Так элемент, оборванный выходом IDE
- * или остановленный последним в очереди, продолжается прямо со строки, без окна прогона.
+ * Откуда очередь пойдёт дальше и чем - кнопка Continue на этой строке. Стоит на несделанном, за
+ * которым ждут, - Resume очереди продолжает его прогон (resumeTarget у главного процесса). Встала
+ * после сделанного или на отказе старта - Resume берёт первый ждущий сценарий, кнопка - на нём.
+ * Остановки с ждущими нет, а последний прошедший несделанный (оборван выходом IDE, остановлен
+ * последним) - его прогон продолжается сам по себе (правило `carryOnItemOf`, то же у главного
+ * процесса). Ждущих нет и продолжать нечего - кнопки нет: полоса остановки зовёт только Dismiss.
  */
-export const canCarryOnFromRow = (queue: ScenarioQueue, item: QueueItem): boolean =>
-  carryOnItemOf(queue)?.id === item.id &&
-  isUnfinished(item) &&
-  item.runId !== '' &&
-  !(queue.hold && waitingItems(queue).length > 0)
+export const goOnOf = (queue: ScenarioQueue): QueueGoOn | null => {
+  const stuck = carryOnItemOf(queue)
+  const waiting = waitingItems(queue)
+
+  if (queue.hold && waiting.length > 0 && queue.closedAt === 0 && !runningItemOf(queue)) {
+    // Пометки очередь проходит мимо: пойдёт она с первого сценария за ними.
+    const target = stuck ?? waiting.find((item) => !item.placeholder) ?? waiting[0]
+
+    return target ? { itemId: target.id, how: 'resume' } : null
+  }
+
+  return stuck?.runId ? { itemId: stuck.id, how: 'carryOn', runId: stuck.runId } : null
+}
 
 /**
  * Какими словами сказать об остановке (ключ в `scenarios.queues.hold`). Помеченный руками стоит

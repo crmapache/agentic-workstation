@@ -9,7 +9,7 @@ import { useScenariosStore } from '../scenarios.store'
 import { QueueCard } from '../QueueCard/QueueCard'
 import type { ScenariosTabProps } from '../ScenariosView/ScenariosView.types'
 import { folderWaitOf } from '../../../state/queue-folder.utils'
-import { useScenarioQueues } from '../../../state/scenarios.queries'
+import { useScenarioQueues, useScenarioShelves } from '../../../state/scenarios.queries'
 import styles from './QueuesTab.module.scss'
 
 /**
@@ -21,6 +21,8 @@ export const QueuesTab = ({ project }: ScenariosTabProps) => {
   const { t } = useTranslation()
   const open = useScenariosStore((state) => state.open)
   const { data } = useScenarioQueues()
+  // История прогонов проекта - цифры прошедших строк: прогоны очередей пишутся в проект очереди.
+  const runs = useScenarioShelves(project.id).data?.runs
 
   // Пока снимка нет, пустота врала бы «очередей нет».
   if (!data) return null
@@ -37,6 +39,7 @@ export const QueuesTab = ({ project }: ScenariosTabProps) => {
             queue={queue}
             live={liveOf(queue, data.live)}
             wait={folderWaitOf(data, queue)}
+            runs={runs}
           />
         </div>
       ))}

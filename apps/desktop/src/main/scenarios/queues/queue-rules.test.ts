@@ -10,7 +10,6 @@ import {
   removeItem,
   reopenItem,
   settleItem,
-  withRunsOn,
   markRefused,
   markStarted,
   nextToStart,
@@ -419,29 +418,5 @@ describe('closing a queue left idle', () => {
 
     expect(isIdleTooLong(running, later * 2)).toBe(false)
     expect(isIdleTooLong(closed, later * 2)).toBe(false)
-  })
-})
-
-describe('what queue items run on', () => {
-  const opus = [{ model: 'opus', effort: 'high' }]
-  const sonnet = [{ model: 'sonnet', effort: 'low' }]
-
-  it('keeps the snapshot a run started with, whatever the shelf says later', () => {
-    const started = markStarted(queueOf(item('a', { runsOn: opus }), item('b')), 'a', 'r', sonnet)
-    const fresh = withRunsOn(started, [
-      { itemId: 'a', runsOn: opus, from: 'shelf' },
-      { itemId: 'b', runsOn: opus, from: 'shelf' },
-    ])
-
-    expect(fresh.items.map((one) => one.runsOn)).toEqual([sonnet, opus])
-  })
-
-  it('fills an older started item from its run once, and changes nothing that is already so', () => {
-    const queue = queueOf(item('a', { state: 'done', runId: 'r' }), item('b', { runsOn: opus }))
-    const filled = withRunsOn(queue, [{ itemId: 'a', runsOn: opus, from: 'run' }])
-
-    expect(filled.items[0]?.runsOn).toEqual(opus)
-    expect(withRunsOn(filled, [{ itemId: 'a', runsOn: sonnet, from: 'run' }])).toBe(filled)
-    expect(withRunsOn(filled, [{ itemId: 'b', runsOn: opus, from: 'shelf' }])).toBe(filled)
   })
 })

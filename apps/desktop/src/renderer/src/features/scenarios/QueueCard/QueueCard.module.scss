@@ -106,35 +106,58 @@
   margin-left: auto;
 }
 
-// Элементы - строками во всю ширину одна под другой: порядок читается сверху вниз.
+// Элементы - строками во всю ширину одна под другой: порядок читается сверху вниз. Колонки -
+// общие на весь список (строки - subgrid): номера и цифры прогонов стоят ровно одни под другими,
+// а не прыгают от ширины соседей.
 .items {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr) max-content;
+  gap: var(--space-2) var(--space-1-5);
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-// Номер - своей колонкой, всё остальное - во второй: строки под шапкой (ответы, отказ, прогон
-// идущего) встают ровно под именем. Номер стоит на базовой линии имени, а не по центру колонки,
-// которая у идущего вырастает в целую карточку.
+// Номер - своей колонкой, середина - во второй: строки под шапкой (ответы, отказ, прогон
+// идущего) встают ровно под именем; у края - цифры или меню. Номер стоит на базовой линии имени,
+// а не по центру строки, которая у идущего вырастает в целую карточку.
 .item {
   display: grid;
-  grid-template-columns: max-content minmax(0, 1fr);
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
   align-items: baseline;
-  column-gap: var(--space-1-5);
   min-width: 0;
   padding: var(--space-1) var(--space-1-5) var(--space-1) var(--space-2);
   border: var(--border-width) solid var(--color-border);
   border-radius: var(--radius-md);
 }
 
+// Середина строки: слева то, что о сценарии, справа его кнопки - по верху, вровень с шапкой
+// (она ростом с кнопку). Тесно - кнопки уходят под текст к правому краю, а не сжимают имя до нуля.
 .itemMain {
   display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-1) var(--space-3);
+  min-width: 0;
+}
+
+.itemBody {
+  display: flex;
+  flex: 1 1 var(--size-text-narrow);
   flex-direction: column;
   gap: var(--space-1);
   min-width: 0;
+}
+
+// Кнопки строки - вплотную к колонке цифр.
+.itemActions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: var(--space-1);
+  margin-left: auto;
 }
 
 // Идущий - подложкой и рамкой поярче: глаз находит его в ряду сразу.
@@ -160,11 +183,14 @@
   @include interactive-surface(var(--color-bg-active));
 }
 
+// Шапка строки ростом с кнопку: кнопки справа, цифры и меню встают по её середине, и строка с
+// кнопками не выше той, где их нет.
 .itemHead {
   display: flex;
   align-items: center;
   gap: var(--space-1-5);
   min-width: 0;
+  min-height: var(--size-control-sm);
 }
 
 .itemNumber {
@@ -193,20 +219,20 @@
   line-height: var(--size-control-xs);
 }
 
-// Модель и усилие сценария - чипом сразу за состоянием: на чём он идёт, видно без открытия.
-.runsOn {
-  @include scenario-chip;
-  @include truncate;
-
-  flex: 0 1 auto;
-}
-
-// Меню ждущего и кнопки несделанного - у правого края строки.
+// Цифры прогона или меню ждущего - у самого края, первой строкой (ростом с контрол xs) по
+// середине шапки (она ростом с кнопку sm). Цифры - от левого края общей колонки: знаки всех строк
+// стоят одной линией, сколько бы знаков ни было в числе. Отступ слева - от кнопок и текста
+// середины: общий зазор колонок рассчитан на номер.
 .itemEnd {
   display: flex;
-  gap: var(--space-1);
-  align-items: center;
-  margin-left: auto;
+  align-self: start;
+  margin-top: calc((var(--size-control-sm) - var(--size-control-xs)) / 2);
+  margin-left: var(--space-2);
+}
+
+// Меню - у правого края, там, где оно стоит везде.
+.itemEndMenu {
+  justify-content: flex-end;
 }
 
 // Метка «очередь встанет после него» - оранжевым: это то, что человек поставил сам и о чём
@@ -230,8 +256,8 @@
   font-size: var(--font-size-xs);
 }
 
-// Прогон идущего внутри его строки: этап, дорога с цифрами, вопрос, кнопки. Отступ снизу -
-// кнопки не липнут к рамке строки.
+// Прогон идущего внутри его строки: этап, дорога, вопрос. Отступ снизу - дорога не липнет к
+// рамке строки.
 .running {
   display: flex;
   flex-direction: column;
@@ -248,18 +274,15 @@
   font-size: var(--font-size-sm);
 }
 
-// Дорога и цифры одной строкой, как в окне прогона; тесно - цифры уходят под дорогу целиком.
-.runFacts {
+// Ряд дороги: дорога в нём своей ширины, полоса доли (пока дороги нет) - во всю.
+.road {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2) var(--space-4);
   min-width: 0;
 }
 
 .progress {
   display: flex;
-  flex: 1 1 var(--size-text-narrow);
+  flex: 1;
   align-items: center;
   gap: var(--space-2);
   min-width: 0;
@@ -299,12 +322,13 @@
   min-width: 0;
 }
 
-// Кнопки идущего прогона в его строке.
+// Кнопки идущего прогона - тесной группой: это одно управление, а не три отдельных действия.
 .controls {
   display: flex;
   flex-wrap: wrap;
+  justify-content: flex-end;
   align-items: center;
-  gap: var(--space-2);
+  gap: var(--space-1);
 }
 
 // «Добавить» - у правого края под списком, там же, где была всегда.

@@ -1,7 +1,6 @@
 import { isProviderId } from '@shared/providers'
 import { cleanHours } from '@shared/queue-hours'
 import type {
-  RunsOn,
   QueueNap,
   QueueHold,
   QueueItem,
@@ -53,9 +52,6 @@ const answers = (value: unknown): Record<string, string> =>
       )
     : {}
 
-const parseRunsOn = (value: unknown): RunsOn[] =>
-  isRaw(value) ? [{ model: text(value.model), effort: text(value.effort) }] : []
-
 const parseItem = (value: unknown): QueueItem | null => {
   const placeholder = isRaw(value) && value.placeholder === true
 
@@ -74,7 +70,6 @@ const parseItem = (value: unknown): QueueItem | null => {
     state: oneOf(value.state, STATES, 'waiting'),
     // Причина отказа - код окна; старый код, которого окно не знает, покажется общим текстом.
     refusal: (text(value.refusal) || null) as QueueItem['refusal'],
-    ...(Array.isArray(value.runsOn) && { runsOn: value.runsOn.flatMap(parseRunsOn) }),
     ...(value.doneByHand === true && { doneByHand: true }),
     ...(placeholder && { placeholder: true }),
   }

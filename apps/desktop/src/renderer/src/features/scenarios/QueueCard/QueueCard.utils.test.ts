@@ -1,34 +1,39 @@
 import { it, expect, describe } from 'vitest'
 
-import { modelName, runsOnChips } from './QueueCard.utils'
+import type { QueueItem } from '@shared/scenario-queues'
+import type { RunSummary } from '@shared/scenario-runs'
 
-describe('what a queue item runs on', () => {
-  it('folds the pairs into one chip per model, efforts in the order of the scale', () => {
-    expect(
-      runsOnChips([
-        { model: 'opus', effort: 'high' },
-        { model: 'opus', effort: 'xhigh' },
-        { model: 'sonnet', effort: 'medium' },
-        { model: 'opus', effort: 'medium' },
-        { model: 'sonnet', effort: 'low' },
-      ]),
-    ).toEqual([
-      { model: 'opus', efforts: ['medium', 'high', 'xhigh'] },
-      { model: 'sonnet', efforts: ['low', 'medium'] },
-    ])
+import { itemRunOf } from './QueueCard.utils'
+
+const item = (patch: Partial<QueueItem>): QueueItem => ({
+  id: 'a',
+  scenarioId: 's',
+  scope: 'project',
+  scenarioName: 'S',
+  inputs: {},
+  provider: 'claude',
+  addedAt: 0,
+  runId: '',
+  state: 'waiting',
+  refusal: null,
+  ...patch,
+})
+
+const run = (id: string) => ({ id }) as RunSummary
+
+describe('the run a queue row shows its readings of', () => {
+  const history = [run('r1'), run('r2')]
+  const live = run('live')
+
+  it('takes the live summary for the running row and the history one for a finished row', () => {
+    expect(itemRunOf(item({ state: 'running', runId: 'r1' }), live, history)).toBe(live)
+    expect(itemRunOf(item({ state: 'done', runId: 'r2' }), live, history)).toBe(history[1])
+    expect(itemRunOf(item({ state: 'stopped', runId: 'r1' }), live, history)).toBe(history[0])
   })
 
-  it('names no effort the CLI picks itself', () => {
-    expect(runsOnChips([{ model: '', effort: '' }])).toEqual([{ model: '', efforts: [] }])
-  })
-
-  it('names a model as the editor menu does, then by its id', () => {
-    const models = [
-      { value: 'opus[1m]', displayName: 'Opus (1M context)', description: '', custom: false },
-    ]
-
-    expect(modelName('opus[1m]', models)).toBe('Opus (1M context)')
-    expect(modelName('claude-sonnet-5-5', models)).toBe('Sonnet 5.5')
-    expect(modelName('gpt-5.5', models)).toBe('gpt-5.5')
+  it('gives nothing to a row that never ran or whose run is gone from history', () => {
+    expect(itemRunOf(item({}), live, history)).toBeUndefined()
+    expect(itemRunOf(item({ state: 'skipped' }), live, history)).toBeUndefined()
+    expect(itemRunOf(item({ state: 'done', runId: 'gone' }), live, history)).toBeUndefined()
   })
 })

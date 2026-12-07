@@ -1,9 +1,8 @@
-import type { ProviderId } from '@shared/providers'
-import type { RunsOn, QueueHold, QueueItem, ScenarioQueue } from '@shared/scenario-queues'
+import type { QueueHold, QueueItem, ScenarioQueue } from '@shared/scenario-queues'
 import type { RunSummary } from '@shared/scenario-runs'
 
 import type { QueueRest } from '../scenarios-queue-hours.utils'
-import type { QueueStatus } from '../scenarios-queues.utils'
+import type { QueueGoOn, QueueStatus } from '../scenarios-queues.utils'
 import type { FolderWait } from '../../../state/queue-folder.utils'
 
 export type QueueCardProps = {
@@ -12,6 +11,8 @@ export type QueueCardProps = {
   live?: RunSummary | undefined
   /** Ждёт своей очереди к папке проекта (folderWaitOf); нет - не ждёт. */
   wait?: FolderWait | null | undefined
+  /** Прогоны проекта из истории: по ним цифры у прошедших строк; нет - цифр у них нет. */
+  runs?: readonly RunSummary[] | undefined
 }
 
 export type QueueHeaderProps = {
@@ -34,20 +35,36 @@ export type QueueBadgesProps = {
 
 export type QueueMenuProps = { queue: ScenarioQueue; onRename: () => void }
 
-export type QueueItemsProps = { queue: ScenarioQueue; live: RunSummary | undefined }
+export type QueueItemsProps = {
+  queue: ScenarioQueue
+  live: RunSummary | undefined
+  runs: readonly RunSummary[]
+}
 
 export type QueueItemChipProps = {
   queue: ScenarioQueue
   item: QueueItem
   /** Место в очереди с единицы. */
   number: number
-  live: RunSummary | undefined
+  /** Сводка прогона строки (itemRunOf): живая у идущего, из истории у прошедшего. */
+  run: RunSummary | undefined
+  /** Очередь пойдёт дальше с этой строки - кнопка Continue; null - не с неё. */
+  goOn: QueueGoOn | null
 }
 
-/** Модель элемента очереди и её уровни усилия - один чип строки (runsOnChips). */
-export type RunsOnChip = { model: string; efforts: string[] }
+export type QueueItemActionsProps = {
+  queue: ScenarioQueue
+  item: QueueItem
+  /** Сводка идущего прогона; нет - строка не идёт или прогон только поднимается. */
+  live: RunSummary | undefined
+  goOn: QueueGoOn | null
+}
 
-export type QueueItemRunsOnProps = { provider: ProviderId; runsOn: readonly RunsOn[] }
+export type QueueItemEndProps = {
+  queue: ScenarioQueue
+  item: QueueItem
+  run: RunSummary | undefined
+}
 
 export type QueueItemMenuProps = {
   queue: ScenarioQueue
@@ -59,15 +76,18 @@ export type QueueItemMenuProps = {
 
 export type QueueRunningProps = {
   queue: ScenarioQueue
-  /** Идущий элемент: в его строке и рисуется прогон. */
+  /** Сводка идущего прогона: строка рисует его, только когда она пришла. */
+  live: RunSummary
+}
+
+export type RunControlsProps = {
+  queue: ScenarioQueue
   item: QueueItem
-  /** Сводка прогона; нет - прогон только поднимается, и показывать пока нечего, кроме кнопок. */
+  /** Сводка прогона; нет - прогон только поднимается, и держать и обрывать ещё нечего. */
   live: RunSummary | undefined
 }
 
-export type RunControlsProps = QueueRunningProps
-
-export type RunReadingsProps = { live: RunSummary }
+export type RunReadingsProps = { run: RunSummary }
 
 export type QueueHoldProps = { queue: ScenarioQueue; hold: QueueHold }
 

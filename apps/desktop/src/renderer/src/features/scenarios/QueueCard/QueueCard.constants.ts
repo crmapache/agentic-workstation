@@ -1,3 +1,5 @@
+import type { RunSummary } from '@shared/scenario-runs'
+
 /**
  * Потолок имени очереди - как у главного процесса (`scenarios:queue` режет rename до 200):
  * поле не даёт набрать то, что всё равно обрежут.
@@ -11,8 +13,8 @@ export const MARK_ICON_SIZE = 12
 export const REST_TICK_MS = 60_000
 
 /**
- * Перечень через запятую: провайдеры очереди («Claude Code, Codex» - элементы могут идти у
- * разных) и уровни усилия одной модели («Medium, High»). Узкий стиль ставил бы между ними пробел.
+ * Перечень провайдеров очереди через запятую («Claude Code, Codex» - элементы могут идти у
+ * разных). Узкий стиль ставил бы между ними пробел.
  */
 export const WORD_LIST = new Intl.ListFormat('en', { style: 'short', type: 'unit' })
 
@@ -21,3 +23,6 @@ export const WORD_LIST = new Intl.ListFormat('en', { style: 'short', type: 'unit
  * держит место, и дорога под ней не прыгает, когда этап появится.
  */
 export const BLANK_LINE = ' '
+
+/** Истории прогонов ещё нет: одна пустая на все карточки, а не новая на каждый рендер. */
+export const NO_RUNS: readonly RunSummary[] = []

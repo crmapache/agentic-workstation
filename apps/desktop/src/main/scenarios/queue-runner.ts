@@ -16,10 +16,8 @@ import { launchRun, carryOnRun } from './launch-run'
 import { QueueHoursKeeper } from './queue-hours-keeper'
 import { QueueNaming } from './queue-naming'
 import { shortId, placeItem, placePlaceholder } from './queue-placing'
-import { refreshRunsOn } from './queue-runs-on'
 import { queueWorktree } from './queue-worktree'
 import type { RunDesk } from './run-desk'
-import { runsOnOf } from './runs-on'
 import type { QueueBook } from './queues/queue-book'
 import * as folder from './queues/queue-folder'
 import { setHours, forgetNapRun } from './queues/queue-nap'
@@ -272,11 +270,6 @@ export class QueueRunner {
     return null
   }
 
-  /** Пересчитать, на чём идут элементы открытых очередей (queue-runs-on.ts). */
-  refreshRunsOn(): Promise<void> {
-    return refreshRunsOn(this.host)
-  }
-
   /** Имя от ИИ - см. QueueNaming: принимается ответ только на свежий вопрос. */
   name(queueId: string): Promise<void> {
     return this.naming.name(queueId)
@@ -371,7 +364,7 @@ export class QueueRunner {
             this.host.book.all(),
             Date.now(),
           )
-        : rules.markStarted(latest, item.id, runId, runsOnOf(launched.snapshot, provider))
+        : rules.markStarted(latest, item.id, runId)
 
     this.host.book.put(next)
     this.host.onQueues()

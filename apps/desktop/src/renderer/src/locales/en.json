@@ -1355,10 +1355,7 @@
         "markDoneHint": "You finished this work yourself. The queue counts it as done and does not start the next one on its own.",
         "doneByHand": "marked done by hand",
         "placeholder": "tracker card without a scenario",
-        "runsOn": {
-          "defaultModel": "Default model",
-          "hint": "Runs on {{value}}: the main thread and the cards of this scenario"
-        }
+        "goOnHint": "The queue goes on from this scenario"
       },
       "itemMenu": {
         "label": "Actions for {{name}}",
@@ -1368,10 +1365,12 @@
         "keepGoing": "Don't stop after this",
         "remove": "Remove from queue"
       },
+      "readings": {
+        "worked": "Active time",
+        "tokens": "Tokens",
+        "cost": "Cost"
+      },
       "running": {
-        "worked": "active",
-        "tokens": "tokens",
-        "cost": "cost",
         "progress": "Cards done",
         "cards": "{{done}}/{{total}} cards",
         "asking": "It is asking",
@@ -1384,13 +1383,9 @@
         "refused": "{{name}} would not start: {{why}}",
         "interrupted": "The IDE closed while {{name}} was running. Nothing after it starts until you continue it or mark it done.",
         "interruptedDone": "The IDE closed just as {{name}} finished.",
-        "doneByHand": "{{name}} is marked done by hand. Nothing after it starts until you resume.",
-        "markDone": "Mark done",
+        "doneByHand": "{{name}} is marked done by hand. Nothing after it starts until you continue.",
         "someone": "A scenario",
-        "carryOn": "Continue the run",
-        "resume": "Resume",
-        "dismiss": "Dismiss",
-        "openRun": "Open run"
+        "dismiss": "Dismiss"
       },
       "turn": {
         "working": "Waiting for the project folder: {{names}} works in it. This queue starts on its own when the folder is free.",
