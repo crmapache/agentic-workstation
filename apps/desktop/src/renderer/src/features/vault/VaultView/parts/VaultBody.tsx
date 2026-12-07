@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Plus, Search, KeyRound, LockKeyhole } from 'lucide-react'
+import { Plus, Search, KeyRound, FolderPlus, LockKeyhole } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
 import { Button } from '@agentic-workstation/ui/Button'
@@ -8,18 +8,20 @@ import { TextField } from '@agentic-workstation/ui/TextField'
 
 import styles from '../VaultView.module.scss'
 import type { VaultBodyProps } from '../VaultView.types'
-import { splitByScope, filterEntries } from '../../vault.utils'
+import { useVaultStore } from '../../vault.store'
+import { groupByFolder } from '../../vault.utils'
 import { EntrySection } from './EntrySection'
 
 /**
- * Страница вида: поиск и записи разделами - своего проекта и общие (в Home - только общие).
- * Без связки ключей хранилище ничего не пишет - вместо страницы об этом и сказано.
+ * Страница вида: поиск и записи разделами - своего проекта и общие (в Home - только общие), в
+ * каждом разделе папки и записи без папки. Без связки ключей хранилище ничего не пишет - вместо
+ * страницы об этом и сказано.
  */
 export const VaultBody = ({ view, onCreate }: VaultBodyProps) => {
   const { t } = useTranslation()
   const [query, setQuery] = useState('')
+  const openFolder = useVaultStore((store) => store.openFolder)
   const isSearching = query.trim() !== ''
-  const found = splitByScope(filterEntries(view.entries, query))
 
   if (!view.available) {
     return (
@@ -31,16 +33,26 @@ export const VaultBody = ({ view, onCreate }: VaultBodyProps) => {
     )
   }
 
-  if (view.entries.length === 0) {
+  if (view.entries.length === 0 && view.folders.length === 0) {
     return (
       <EmptyState
         icon={KeyRound}
         title={t('vault.empty.title')}
         description={t('vault.empty.description')}
         action={
-          <Button variant="primary" icon={Plus} onClick={onCreate}>
-            {t('vault.newEntry')}
-          </Button>
+          <div className={styles.emptyActions}>
+            <Button variant="primary" icon={Plus} onClick={onCreate}>
+              {t('vault.newEntry')}
+            </Button>
+            <Button
+              variant="secondary"
+              icon={FolderPlus}
+              onClick={() =>
+                openFolder(view.projectPath, view.isHome ? 'everywhere' : 'project', null)
+              }>
+              {t('vault.folders.new')}
+            </Button>
+          </div>
         }
       />
     )
@@ -61,14 +73,14 @@ export const VaultBody = ({ view, onCreate }: VaultBodyProps) => {
       {!view.isHome && (
         <EntrySection
           scope="project"
-          entries={found.project}
+          groups={groupByFolder(view.entries, view.folders, 'project', query)}
           projectPath={view.projectPath}
           isSearching={isSearching}
         />
       )}
       <EntrySection
         scope="everywhere"
-        entries={found.everywhere}
+        groups={groupByFolder(view.entries, view.folders, 'everywhere', query)}
         projectPath={view.projectPath}
         isSearching={isSearching}
       />

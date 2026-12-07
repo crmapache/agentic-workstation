@@ -14,7 +14,19 @@ import { fieldsOf } from '../tracker/tracker-records'
 
 export const SECRET_RECORD_KIND = 'secret'
 
-export type SecretRecord = { id: string; fields: Record<string, RecordField> }
+/**
+ * Папка записей - свой вид записи облака, а не запись `secret` с особым полем: IDE до папок вид
+ * `secret-folder` пропускает, а запись `secret` без своего вида читала бы пустым входом на сайт.
+ */
+export const FOLDER_RECORD_KIND = 'secret-folder'
+
+export type SecretRecordKind = typeof SECRET_RECORD_KIND | typeof FOLDER_RECORD_KIND
+
+export type SecretRecord = {
+  id: string
+  kind: SecretRecordKind
+  fields: Record<string, RecordField>
+}
 
 /** Своё поле записи как оно хранится: значение - всегда, скрытое оно или нет - отметкой. */
 export type StoredSecretField = { id: string; name: string; hidden: boolean; value: string }
@@ -26,6 +38,8 @@ export type SecretEntry = {
   id: string
   /** Чья запись: ключ места проекта (secret-places.ts), `home` - общая на все проекты. */
   place: string
+  /** Папка того же места (id); пусто - без папки. Удалённая папка тоже значит «без папки». */
+  folder: string
   kind: SecretKind
   title: string
   urls: string[]
@@ -41,16 +55,29 @@ export type SecretEntry = {
   deleted: boolean
 }
 
+/** Папка записей, разобранная из полей. */
+export type SecretFolder = {
+  id: string
+  /** Место папки, как у записи: записи других мест в неё не встают. */
+  place: string
+  name: string
+  createdAt: number
+  deleted: boolean
+}
+
+const isRecordKind = (kind: unknown): kind is SecretRecordKind =>
+  kind === SECRET_RECORD_KIND || kind === FOLDER_RECORD_KIND
+
 /** Текст записи для шифра облака: вид и поля, как у трекера. */
 export const encodeSecret = (record: SecretRecord): string =>
-  JSON.stringify({ k: SECRET_RECORD_KIND, f: record.fields })
+  JSON.stringify({ k: record.kind, f: record.fields })
 
 /** Запись из текста шифра; null - запись не хранилища (трекер, битая). */
 export const decodeSecret = (id: string, text: string): SecretRecord | null => {
   try {
     const parsed = JSON.parse(text) as { k?: unknown; f?: unknown }
 
-    return parsed.k === SECRET_RECORD_KIND ? { id, fields: fieldsOf(parsed.f) } : null
+    return isRecordKind(parsed.k) ? { id, kind: parsed.k, fields: fieldsOf(parsed.f) } : null
   } catch {
     return null
   }
@@ -73,14 +100,14 @@ export const mergeSecrets = (local: SecretRecord, remote: SecretRecord): SecretR
     fields[name] = other ? later(field, other) : field
   }
 
-  return { id: local.id, fields }
+  return { id: local.id, kind: local.kind, fields }
 }
 
 /** Одинаковы ли поля двух копий (порядок полей не важен). */
 export const sameSecrets = (a: SecretRecord, b: SecretRecord): boolean => {
   const names = Object.keys(a.fields)
 
-  if (names.length !== Object.keys(b.fields).length) return false
+  if (a.kind !== b.kind || names.length !== Object.keys(b.fields).length) return false
 
   return names.every((name) => {
     const left = a.fields[name]
@@ -156,6 +183,7 @@ export const entryOf = (record: SecretRecord): SecretEntry => {
   return {
     id: record.id,
     place: text(record, 'place'),
+    folder: text(record, 'folder'),
     kind: SECRET_KINDS.find((one) => one === kind) ?? 'login',
     title: text(record, 'title'),
     urls: Array.isArray(urls) ? urls.filter((url): url is string => typeof url === 'string') : [],
@@ -168,6 +196,19 @@ export const entryOf = (record: SecretRecord): SecretEntry => {
     access: SECRET_ACCESS.find((one) => one === access) ?? DEFAULT_SECRET_ACCESS,
     createdAt: typeof created === 'number' ? created : 0,
     updatedAt: Math.max(0, ...stampsOfSecret(record).map(stampTime)),
+    deleted: value(record, 'deleted') === true,
+  }
+}
+
+/** Папка полями - в разобранную. */
+export const folderOf = (record: SecretRecord): SecretFolder => {
+  const created = value(record, 'createdAt')
+
+  return {
+    id: record.id,
+    place: text(record, 'place'),
+    name: text(record, 'name'),
+    createdAt: typeof created === 'number' ? created : 0,
     deleted: value(record, 'deleted') === true,
   }
 }

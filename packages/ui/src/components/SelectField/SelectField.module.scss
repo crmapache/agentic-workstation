@@ -13,7 +13,10 @@
   display: inline-flex;
 }
 
+// Подпись по ширине своего текста: пустое место справа от неё - щелчок мимо, а не по подписи,
+// и открытый список закрывается им, как любым щелчком мимо.
 .label {
+  align-self: flex-start;
   color: var(--color-fg-muted);
   font-size: var(--font-size-sm);
 }

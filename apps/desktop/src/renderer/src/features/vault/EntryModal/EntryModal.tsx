@@ -20,13 +20,14 @@ import { EntryFooter } from './parts/EntryFooter'
  * Окно записи хранилища. Открытая запись сначала читается (EntryDetails): секреты точками,
  * «глаз» и копия. Edit переводит в правку (EntryForm), Save и Cancel возвращают к чтению; новая
  * запись - сразу в правке. Одно окно на оба режима: смена режима не закрывает и не открывает
- * его заново. Открытое и набранное живёт только здесь и уходит с окном.
+ * его заново и не меняет его ширину - широкое (lg), чтобы форма шла рядами и влезала без
+ * прокрутки. Открытое и набранное живёт только здесь и уходит с окном.
  */
-export const EntryModal = ({ view, entry }: EntryModalProps) => {
+export const EntryModal = ({ view, entry, place }: EntryModalProps) => {
   const { t } = useTranslation()
   const close = useVaultStore((store) => store.close)
   const actions = useVaultActions()
-  const form = useEntryForm(entry, view.isHome)
+  const form = useEntryForm(entry, view.isHome, place)
   const [isEditing, setIsEditing] = useState(entry === null)
   const [isDeleting, setIsDeleting] = useState(false)
   const [notice, setNotice] = useState<VaultNotice | null>(null)
@@ -39,8 +40,13 @@ export const EntryModal = ({ view, entry }: EntryModalProps) => {
     : isEditing
       ? t('vault.form.editTitle')
       : entry.title
+  const folder = view.folders.find((one) => one.id === entry?.folder)?.name
   const description = entry
-    ? [isEditing ? entry.title : t(`vault.kinds.${entry.kind}`), t(`vault.scopes.${entry.scope}`)]
+    ? [
+        isEditing ? entry.title : t(`vault.kinds.${entry.kind}`),
+        t(`vault.scopes.${entry.scope}`),
+        folder,
+      ]
         .filter(Boolean)
         .join(' · ')
     : undefined
@@ -89,6 +95,7 @@ export const EntryModal = ({ view, entry }: EntryModalProps) => {
   return (
     <Modal
       open
+      size="lg"
       icon={KIND_ICONS[kind]}
       iconTone={KIND_TONES[kind]}
       title={title}
@@ -114,7 +121,7 @@ export const EntryModal = ({ view, entry }: EntryModalProps) => {
         />
       }>
       {isEditing || !entry ? (
-        <EntryForm form={form} isHome={view.isHome} />
+        <EntryForm form={form} isHome={view.isHome} folders={view.folders} />
       ) : (
         <EntryDetails key={entry.id} entry={entry} onNotice={setNotice} />
       )}

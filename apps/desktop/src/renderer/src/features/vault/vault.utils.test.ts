@@ -7,8 +7,8 @@ import {
   firstHost,
   secondsLeft,
   matchesQuery,
-  splitByScope,
   filterEntries,
+  groupByFolder,
 } from './vault.utils'
 import { totpLabel } from './EntryDetails/EntryDetails.utils'
 import { tileHost, tileDescription } from './VaultView/VaultView.utils'
@@ -16,6 +16,7 @@ import { tileHost, tileDescription } from './VaultView/VaultView.utils'
 const entry = (patch: Partial<SecretEntryView>): SecretEntryView => ({
   id: 'e1',
   scope: 'project',
+  folder: null,
   kind: 'login',
   title: 'GitHub',
   urls: [],
@@ -58,12 +59,52 @@ describe('поиск по хранилищу', () => {
     expect(filterEntries(list, '  ').map((one) => one.id)).toEqual(['a', 'c', 'b'])
     expect(filterEntries(list, 'hub').map((one) => one.id)).toEqual(['c'])
   })
+})
 
-  it('делит записи на свои и общие', () => {
-    const own = entry({ id: 'own' })
-    const shared = entry({ id: 'shared', scope: 'everywhere' })
+describe('папки раздела', () => {
+  const banks = { id: 'f1', scope: 'project' as const, name: 'Banks' }
+  const empty = { id: 'f2', scope: 'project' as const, name: 'Empty' }
+  const shared = { id: 'f3', scope: 'everywhere' as const, name: 'Shared' }
+  const folders = [banks, empty, shared]
+  const list = [
+    entry({ id: 'chase', title: 'Chase', folder: 'f1' }),
+    entry({ id: 'bbva', title: 'BBVA', folder: 'f1' }),
+    entry({ id: 'github', title: 'GitHub' }),
+    entry({ id: 'lost', title: 'Lost', folder: 'gone' }),
+    entry({ id: 'google', title: 'Google', scope: 'everywhere', folder: 'f3' }),
+  ]
+  const ids = (groups: ReturnType<typeof groupByFolder>) => ({
+    folders: groups.folders.map((group) => [group.folder.name, group.entries.map((one) => one.id)]),
+    loose: groups.loose.map((one) => one.id),
+  })
 
-    expect(splitByScope([own, shared])).toEqual({ project: [own], everywhere: [shared] })
+  it('без поиска - все папки раздела, пустые тоже, и записи без папки', () => {
+    expect(ids(groupByFolder(list, folders, 'project', ''))).toEqual({
+      folders: [
+        ['Banks', ['bbva', 'chase']],
+        ['Empty', []],
+      ],
+      loose: ['github', 'lost'],
+    })
+    expect(ids(groupByFolder(list, folders, 'everywhere', ''))).toEqual({
+      folders: [['Shared', ['google']]],
+      loose: [],
+    })
+  })
+
+  it('с поиском - папки с найденным, а папка по имени - целиком', () => {
+    expect(ids(groupByFolder(list, folders, 'project', 'chase'))).toEqual({
+      folders: [['Banks', ['chase']]],
+      loose: [],
+    })
+    expect(ids(groupByFolder(list, folders, 'project', 'bank'))).toEqual({
+      folders: [['Banks', ['bbva', 'chase']]],
+      loose: [],
+    })
+    expect(ids(groupByFolder(list, folders, 'project', 'git'))).toEqual({
+      folders: [],
+      loose: ['github'],
+    })
   })
 })
 

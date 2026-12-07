@@ -1,4 +1,4 @@
-import type { SecretDraft, SecretsView, SecretsOutcome } from '@shared/secrets'
+import type { SecretDraft, SecretsView, SecretsOutcome, SecretFolderDraft } from '@shared/secrets'
 import type { Project } from '@shared/workspace'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 
@@ -31,7 +31,7 @@ export const useSecretsSync = () => {
 }
 
 /**
- * Сохранить и удалить запись открытого проекта. Ответ главного процесса - новый вид, он сразу в
+ * Сохранить и удалить запись или папку открытого проекта. Ответ главного процесса - новый вид, он сразу в
  * кэш; отказ - кодом. Исключение на границе (данные не прошли проверку) - «не записано».
  */
 export const useVaultActions = () => {
@@ -56,6 +56,14 @@ export const useVaultActions = () => {
   const remove = useMutation({
     mutationFn: (id: string) => invoke('secrets:delete', { projectId: project?.id ?? '', id }),
   })
+  const saveFolder = useMutation({
+    mutationFn: (folder: SecretFolderDraft) =>
+      invoke('secrets:saveFolder', { projectId: project?.id ?? '', folder }),
+  })
+  const removeFolder = useMutation({
+    mutationFn: (id: string) =>
+      invoke('secrets:deleteFolder', { projectId: project?.id ?? '', id }),
+  })
 
   const run = async (call: () => Promise<SecretsOutcome>): Promise<VaultResult> => {
     if (!project) return { ok: false, code: 'notFound' }
@@ -70,8 +78,10 @@ export const useVaultActions = () => {
   }
 
   return {
-    isBusy: save.isPending || remove.isPending,
+    isBusy: save.isPending || remove.isPending || saveFolder.isPending || removeFolder.isPending,
     save: (draft: SecretDraft) => run(() => save.mutateAsync(draft)),
     remove: (id: string) => run(() => remove.mutateAsync(id)),
+    saveFolder: (folder: SecretFolderDraft) => run(() => saveFolder.mutateAsync(folder)),
+    removeFolder: (id: string) => run(() => removeFolder.mutateAsync(id)),
   }
 }

@@ -1,19 +1,30 @@
 import type {
   SecretUse,
   SecretDraft,
+  SecretScope,
   SecretsView,
   SecretTarget,
   SecretsOutcome,
   SecretCopyOutcome,
+  SecretFolderDraft,
   SecretRevealOutcome,
 } from '@shared/secrets'
 
 import type { SecretBook } from './secret-book'
 import type { SecretClipboard } from './secret-clipboard'
 import { draftValues, DELETED_VALUES } from './secret-drafts'
+import {
+  folderNamed,
+  liveFolders,
+  folderNameOf,
+  folderViewOf,
+  placeOfScope,
+  folderOfEntry,
+} from './secret-folders'
 import { HOME_PLACE } from './secret-places'
 import type { SecretPlaces } from './secret-places'
-import type { SecretEntry } from './secret-records'
+import type { SecretEntry, SecretFolder } from './secret-records'
+import { FOLDER_RECORD_KIND } from './secret-records'
 import { scrubPattern } from './secret-scrub'
 import { viewOf, targetValue, secretValuesOf } from './secret-views'
 
@@ -28,8 +39,8 @@ export type SecretsServiceOptions = {
 }
 
 /**
- * Хранилище секретов (ADR 0168) для окна: записи проекта и общие (Home), правка из формы,
- * «глаз» и копирование по нажатию человека. Значения в окно уходят только ответом на «глаз»;
+ * Хранилище секретов (ADR 0168) для окна: записи и папки проекта и общие (Home, ADR 0169),
+ * правка из формы, «глаз» и копирование по нажатию человека. Значения в окно уходят только ответом на «глаз»;
  * копирует сам главный процесс (secret-clipboard.ts). Что делает ИИ - secret-access.ts.
  */
 export class SecretsService {
@@ -62,14 +73,33 @@ export class SecretsService {
       .sort((a, b) => a.title.localeCompare(b.title))
   }
 
+  /** Живые папки, видные в проекте, по id: его и общие; у Home - только общие. */
+  async folders(projectPath: string): Promise<Map<string, SecretFolder>> {
+    const place = await this.options.places.keyOf(projectPath)
+    const folders = liveFolders(this.options.book.folders(), [place, HOME_PLACE])
+
+    return new Map(folders.map((folder) => [folder.id, folder]))
+  }
+
+  /** Живая папка раздела по имени, без учёта регистра: так её называет ИИ. */
+  async folderNamed(projectPath: string, scope: SecretScope, name: string) {
+    const place = placeOfScope(scope, await this.options.places.keyOf(projectPath))
+
+    return folderNamed([...(await this.folders(projectPath)).values()], place, name)
+  }
+
   async view(projectPath: string): Promise<SecretsView> {
     const entries = await this.visible(projectPath)
+    const folders = await this.folders(projectPath)
 
     return {
       projectPath,
       available: this.options.book.available,
       isHome: this.options.places.isHome(projectPath),
-      entries: entries.map((entry) => viewOf(entry, this.lastUse(entry.id))),
+      entries: entries.map((entry) =>
+        viewOf(entry, this.lastUse(entry.id), folderOfEntry(entry, folders)?.id ?? null),
+      ),
+      folders: [...folders.values()].map(folderViewOf),
     }
   }
 
@@ -83,6 +113,11 @@ export class SecretsService {
     if (draft.id && !current) return { ok: false, code: 'notFound' }
 
     const place = await this.options.places.keyOf(projectPath)
+    const folder = draft.folder ? (await this.folders(projectPath)).get(draft.folder) : null
+
+    if (draft.folder && folder?.place !== placeOfScope(draft.scope, place))
+      return { ok: false, code: 'badFolder' }
+
     const values = draftValues(draft, current, place, this.now())
 
     if (!values.ok) return values
@@ -102,6 +137,52 @@ export class SecretsService {
 
     book.write(id, DELETED_VALUES)
     book.forgetUses(id)
+
+    return { ok: true, view: await this.view(projectPath), id }
+  }
+
+  /** Новая папка в разделе или новое имя: имя в месте папки не повторяется. */
+  async saveFolder(projectPath: string, draft: SecretFolderDraft): Promise<SecretsOutcome> {
+    const { book } = this.options
+
+    if (!book.available) return { ok: false, code: 'noKeychain' }
+
+    const folders = await this.folders(projectPath)
+    const current = draft.id ? folders.get(draft.id) : null
+
+    if (draft.id && !current) return { ok: false, code: 'notFound' }
+
+    const named = folderNameOf(draft.name)
+
+    if (!named.ok) return named
+
+    const place =
+      current?.place ?? placeOfScope(draft.scope, await this.options.places.keyOf(projectPath))
+
+    if (folderNamed([...folders.values()], place, named.name, current?.id ?? null))
+      return { ok: false, code: 'folderExists' }
+
+    const id = current
+      ? current.id
+      : book.create({ place, name: named.name, createdAt: this.now() }, FOLDER_RECORD_KIND)
+
+    if (current) book.write(current.id, { name: named.name })
+
+    return { ok: true, view: await this.view(projectPath), id }
+  }
+
+  /** Удалить папку: её записи остаются в том же разделе, без папки. */
+  async removeFolder(projectPath: string, id: string): Promise<SecretsOutcome> {
+    const { book } = this.options
+
+    if (!book.available) return { ok: false, code: 'noKeychain' }
+    if (!(await this.folders(projectPath)).has(id)) return { ok: false, code: 'notFound' }
+
+    for (const entry of book.all()) {
+      if (!entry.deleted && entry.folder === id) book.write(entry.id, { folder: '' })
+    }
+
+    book.write(id, { deleted: true })
 
     return { ok: true, view: await this.view(projectPath), id }
   }

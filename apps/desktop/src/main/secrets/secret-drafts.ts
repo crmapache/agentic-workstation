@@ -2,7 +2,7 @@ import { hostOfUrl } from '@shared/secret-sites'
 import type { SecretDraft, SecretsCode } from '@shared/secrets'
 import { ENV_NAME, SECRET_KINDS, SECRET_ACCESS, SECRET_LIMITS } from '@shared/secrets'
 
-import { HOME_PLACE } from './secret-places'
+import { placeOfScope } from './secret-folders'
 import type { SecretEntry } from './secret-records'
 import { parseTotp } from './totp'
 
@@ -87,7 +87,7 @@ const varsOf = (draft: SecretDraft, current: SecretEntry | null) => {
 /**
  * Запись из формы окна - полями для книги. Секретные значения, которых окно не знает
  * (undefined), берутся из нынешней записи. place - ключ места открытого проекта: «везде» -
- * Home. Вид у сохранённой записи не меняется: форма другого вида потеряла бы её поля.
+ * Home. Папку (того же места) проверяет сервис: здесь её id идёт как есть. Вид у сохранённой записи не меняется: форма другого вида потеряла бы её поля.
  */
 export const draftValues = (
   draft: SecretDraft,
@@ -103,7 +103,8 @@ export const draftValues = (
       throw new DraftError('badName')
 
     const values: Record<string, unknown> = {
-      place: draft.scope === 'everywhere' ? HOME_PLACE : place,
+      place: placeOfScope(draft.scope, place),
+      folder: draft.folder ?? '',
       type: current?.kind ?? draft.kind,
       title,
       urls: urlsOf(draft.urls),

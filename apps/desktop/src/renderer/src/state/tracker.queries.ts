@@ -1,4 +1,4 @@
-import type { CloudState, TrackerBoard } from '@shared/tracker'
+import type { TrackerBoard } from '@shared/tracker'
 import type { Project } from '@shared/workspace'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 
@@ -18,22 +18,11 @@ export const useTrackerBoard = (project: Project | null) =>
     staleTime: Infinity,
   })
 
-/** Облако IDE (ADR 0102): значок на шапке трекера и окно аккаунта. */
-export const useCloudState = () =>
-  useQuery({
-    queryKey: QUERY_KEYS.cloudState,
-    queryFn: () => invoke('cloud:state'),
-    staleTime: Infinity,
-  })
-
-/** Подписки трекера и облака, одна на окно: доска и состояние облака - в кэш. */
+/** Подписка трекера, одна на окно: доска - в кэш. */
 export const useTrackerSync = () => {
   const queryClient = useQueryClient()
 
   useIpcEvent('tracker:changed', (board) => {
     queryClient.setQueryData<TrackerBoard>(QUERY_KEYS.trackerBoard(board.projectPath), board)
-  })
-  useIpcEvent('cloud:changed', (state) => {
-    queryClient.setQueryData<CloudState>(QUERY_KEYS.cloudState, state)
   })
 }

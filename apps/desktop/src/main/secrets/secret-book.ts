@@ -6,29 +6,44 @@ import type { Vault } from '../storage/vault'
 import { NODE_ID, newNodeId, TrackerClock } from '../tracker/tracker-clock'
 import type { RecordField } from '../tracker/tracker-records'
 import { fieldsOf } from '../tracker/tracker-records'
-import type { SecretEntry, SecretRecord } from './secret-records'
+import type { SecretEntry, SecretFolder, SecretRecord, SecretRecordKind } from './secret-records'
 import {
   entryOf,
+  folderOf,
   sameSecrets,
   decodeSecret,
   encodeSecret,
   mergeSecrets,
   stampsOfSecret,
+  FOLDER_RECORD_KIND,
+  SECRET_RECORD_KIND,
 } from './secret-records'
 
 /** Ключ книги в файле хранилища: всё содержимое - одной строкой под шифром связки ключей. */
 const BOOK_KEY = 'book'
+
+/**
+ * Версия книги на диске. 2 - с папками: книга версии 1 пропускала записи папок из облака, а
+ * курсор уже ушёл за них, поэтому после обновления забор идёт с начала один раз.
+ */
+const BOOK_VERSION = 2
 
 const SAVE_DELAY_MS = 300
 
 /** Сколько использований помнить на запись: журнал для человека, а не архив. */
 const USES_PER_ENTRY = 50
 
-type StoredEntry = { f: Record<string, RecordField>; rev: number; dirty: boolean }
+/** k - вид записи: нет - запись хранилища, `secret-folder` - папка. */
+type StoredEntry = {
+  f: Record<string, RecordField>
+  rev: number
+  dirty: boolean
+  k?: typeof FOLDER_RECORD_KIND
+}
 
 /** Книга на диске: записи с версией облака, курсор, метка компьютера и журнал использований. */
 type StoredBook = {
-  version: 1
+  version: typeof BOOK_VERSION
   node: string
   account: string | null
   cursor: number
@@ -53,8 +68,10 @@ const entriesOf = (raw: unknown): Map<string, Entry> => {
   for (const [id, stored] of Object.entries(raw)) {
     if (!isObject(stored)) continue
 
+    const kind = stored['k'] === FOLDER_RECORD_KIND ? FOLDER_RECORD_KIND : SECRET_RECORD_KIND
+
     entries.set(id, {
-      record: { id, fields: fieldsOf(stored['f']) },
+      record: { id, kind, fields: fieldsOf(stored['f']) },
       rev: typeof stored['rev'] === 'number' ? stored['rev'] : 0,
       dirty: stored['dirty'] === true,
     })
@@ -123,7 +140,11 @@ export class SecretBook {
       {
         account: typeof stored['account'] === 'string' ? stored['account'] : null,
         cursor:
-          typeof stored['cursor'] === 'number' && stored['cursor'] >= 0 ? stored['cursor'] : 0,
+          stored['version'] === BOOK_VERSION &&
+          typeof stored['cursor'] === 'number' &&
+          stored['cursor'] >= 0
+            ? stored['cursor']
+            : 0,
         uses: usesOf(stored['uses']),
       },
       now,
@@ -143,19 +164,25 @@ export class SecretBook {
 
   /** Все записи, удалённые тоже (отметки удаления): кто читает, тот и отбирает живые. */
   all(): SecretEntry[] {
-    return [...this.entries.values()].map((entry) => entryOf(entry.record))
+    return this.records(SECRET_RECORD_KIND).map(entryOf)
+  }
+
+  /** Все папки, удалённые тоже. */
+  folders(): SecretFolder[] {
+    return this.records(FOLDER_RECORD_KIND).map(folderOf)
   }
 
   get(id: string): SecretEntry | null {
     const entry = this.entries.get(id)
 
-    return entry ? entryOf(entry.record) : null
+    return entry?.record.kind === SECRET_RECORD_KIND ? entryOf(entry.record) : null
   }
 
-  create(values: Record<string, unknown>): string {
+  /** Новая запись хранилища или папка; values - её поля. */
+  create(values: Record<string, unknown>, kind: SecretRecordKind = SECRET_RECORD_KIND): string {
     const id = randomUUID()
 
-    this.entries.set(id, { record: { id, fields: {} }, rev: 0, dirty: true })
+    this.entries.set(id, { record: { id, kind, fields: {} }, rev: 0, dirty: true })
     this.write(id, values)
 
     return id
@@ -246,7 +273,7 @@ export class SecretBook {
     this.save()
   }
 
-  /** Записи из облака: свои (вид secret) слить, чужие (трекер) пропустить. */
+  /** Записи из облака: свои (записи и папки хранилища) слить, чужие (трекер) пропустить. */
   absorb(pulled: { id: string; rev: number; text: string }[]) {
     let changed = false
 
@@ -255,9 +282,13 @@ export class SecretBook {
 
       if (!remote) continue
 
+      const entry = this.entries.get(item.id)
+
+      // Тот же id другим видом бывает только у битой записи: вид записи не меняется.
+      if (entry && entry.record.kind !== remote.kind) continue
+
       for (const stamp of stampsOfSecret(remote)) this.clock.observe(stamp)
 
-      const entry = this.entries.get(item.id)
       const merged = entry ? mergeSecrets(entry.record, remote) : remote
 
       if (entry && sameSecrets(entry.record, merged) && entry.rev === item.rev && !entry.dirty)
@@ -311,6 +342,12 @@ export class SecretBook {
     await this.writing
   }
 
+  private records(kind: SecretRecordKind): SecretRecord[] {
+    return [...this.entries.values()]
+      .map((entry) => entry.record)
+      .filter((record) => record.kind === kind)
+  }
+
   private changed(change: SecretBookChange) {
     this.save()
 
@@ -333,10 +370,15 @@ export class SecretBook {
     const records: Record<string, StoredEntry> = {}
 
     for (const [id, entry] of this.entries) {
-      records[id] = { f: entry.record.fields, rev: entry.rev, dirty: entry.dirty }
+      records[id] = {
+        f: entry.record.fields,
+        rev: entry.rev,
+        dirty: entry.dirty,
+        ...(entry.record.kind === FOLDER_RECORD_KIND ? { k: FOLDER_RECORD_KIND } : {}),
+      }
     }
 
-    const book: StoredBook = { version: 1, node: this.node, ...this.state, records }
+    const book: StoredBook = { version: BOOK_VERSION, node: this.node, ...this.state, records }
 
     this.writing = this.writing
       .then(() => this.vault.set(BOOK_KEY, JSON.stringify(book)))

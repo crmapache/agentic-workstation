@@ -5,6 +5,7 @@ import type {
   SecretTarget,
   SecretsOutcome,
   SecretCopyOutcome,
+  SecretFolderDraft,
   SecretRevealOutcome,
 } from '../secrets'
 
@@ -23,6 +24,13 @@ export type SecretsInvokeContract = {
   /** Новая запись или правка; ответ - новый вид и id записи или код отказа. */
   'secrets:save': { request: ProjectRequest & { draft: SecretDraft }; response: SecretsOutcome }
   'secrets:delete': { request: EntryRequest; response: SecretsOutcome }
+  /** Новая папка или новое имя; ответ - новый вид и id папки или код отказа. */
+  'secrets:saveFolder': {
+    request: ProjectRequest & { folder: SecretFolderDraft }
+    response: SecretsOutcome
+  }
+  /** Удалить папку: её записи остаются в том же разделе без папки. */
+  'secrets:deleteFolder': { request: EntryRequest; response: SecretsOutcome }
   /** Открыть значение («глаз»): только по нажатию человека. */
   'secrets:reveal': {
     request: EntryRequest & { target: SecretTarget }
@@ -44,6 +52,8 @@ export const SECRETS_CHANNELS = {
   'secrets:view': true,
   'secrets:save': true,
   'secrets:delete': true,
+  'secrets:saveFolder': true,
+  'secrets:deleteFolder': true,
   'secrets:reveal': true,
   'secrets:copy': true,
   'secrets:uses': true,

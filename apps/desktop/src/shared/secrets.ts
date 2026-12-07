@@ -27,9 +27,17 @@ export type SecretFieldView = { id: string; name: string; hidden: boolean; value
 /** Переменная окружения записи ключей: имя видно, значение - нет. */
 export type SecretVarView = { id: string; name: string; filled: boolean }
 
+/**
+ * Папка записей - своя у проекта и своя у общих (Home). Плоская: папок в папке нет. Запись лежит
+ * в папке своего места; удалили папку - её записи остаются, без папки.
+ */
+export type SecretFolderView = { id: string; scope: SecretScope; name: string }
+
 export type SecretEntryView = {
   id: string
   scope: SecretScope
+  /** Папка записи (id); null - без папки, и когда её папку удалили на другом компьютере. */
+  folder: string | null
   kind: SecretKind
   title: string
   urls: string[]
@@ -72,6 +80,8 @@ export type SecretsView = {
   isHome: boolean
   /** Записи проекта и общие; у Home - только общие. */
   entries: SecretEntryView[]
+  /** Папки проекта и общие по алфавиту; у Home - только общие. */
+  folders: SecretFolderView[]
 }
 
 /**
@@ -82,6 +92,8 @@ export type SecretDraft = {
   /** null - новая запись. */
   id: string | null
   scope: SecretScope
+  /** Папка того же места, что и запись (scope); null - без папки. */
+  folder: string | null
   kind: SecretKind
   title: string
   urls: string[]
@@ -93,6 +105,9 @@ export type SecretDraft = {
   vars: { id: string; name: string; value?: string | undefined }[]
   access: SecretAccess
 }
+
+/** Новая папка (id null) или новое имя папки; место папки после создания не меняется. */
+export type SecretFolderDraft = { id: string | null; scope: SecretScope; name: string }
 
 /**
  * Что открыть или скопировать: пароль, код 2FA (сейчас), заметка, своё поле (`field:<id>`) или
@@ -111,6 +126,9 @@ export type SecretsCode =
   | 'tooLong'
   | 'tooMany'
   | 'notWritten'
+  | 'badFolder'
+  | 'folderName'
+  | 'folderExists'
 
 export type SecretsOutcome =
   { ok: true; view: SecretsView; id: string | null } | { ok: false; code: SecretsCode }
@@ -138,6 +156,7 @@ export const SECRET_LIMITS = {
   fieldValue: 4_096,
   fields: 30,
   vars: 50,
+  folderName: 100,
   /** Весь текст записи; в облаке потолок шифра - 96 КиБ. */
   record: 60_000,
 } as const

@@ -39,7 +39,9 @@ describe('SecretAccess', () => {
       }),
     )
 
-    const [entry] = await kit.access.list(caller)
+    const {
+      entries: [entry],
+    } = await kit.access.list(caller)
     const text = JSON.stringify(entry)
 
     expect(entry).toMatchObject({
@@ -158,6 +160,7 @@ describe('SecretAccess', () => {
       username: 'me@example.org',
       length: 24,
       everywhere: false,
+      folder: null,
     })
     const password = kit.book.get(made.id)?.password ?? ''
 
@@ -178,6 +181,7 @@ describe('SecretAccess', () => {
       username: '',
       vars: ['STRIPE_KEY'],
       everywhere: false,
+      folder: null,
     })
 
     expect(told).toEqual(['Stripe test'])

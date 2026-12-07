@@ -13,13 +13,16 @@ import { CustomFields } from './parts/CustomFields'
 import { EnvVars } from './parts/EnvVars'
 import { LoginFields } from './parts/LoginFields'
 import { NoteInput } from './parts/NoteInput'
+import { SitesField } from './parts/SitesField'
 
 /**
  * Форма записи в окне: вид (только у новой), имя, поля своего вида, заметка, свои поля, доступ
- * ИИ и где видна. Секреты сохранённой записи окно не знает - их поля пустые с «Unchanged».
- * Состояние и отправка - у useEntryForm в окне записи: подвалу нужна та же форма.
+ * ИИ, где видна и папка. Поля стоят рядами по два-три, чтобы форма входа влезала в окно без прокрутки:
+ * вид и имя, логин с паролем и 2FA, сайты рядом с заметкой. Секреты сохранённой записи окно не
+ * знает - их поля пустые с «Unchanged». Состояние и отправка - у useEntryForm в окне записи:
+ * подвалу нужна та же форма.
  */
-export const EntryForm = ({ form, isHome }: EntryFormProps) => {
+export const EntryForm = ({ form, isHome, folders }: EntryFormProps) => {
   const { t } = useTranslation()
   const { state, parts, error } = form
   const isNew = state.id === null
@@ -33,37 +36,42 @@ export const EntryForm = ({ form, isHome }: EntryFormProps) => {
 
   return (
     <div className={styles.form}>
-      {isNew && (
-        <ChoiceField
-          label={t('vault.form.kind')}
-          value={state.kind}
-          options={SECRET_KINDS.map((kind) => ({
-            value: kind,
-            label: t(`vault.kinds.${kind}`),
-            description: t(`vault.kindHints.${kind}`),
-          }))}
-          onPick={handleKind}
+      <div className={styles.row}>
+        {isNew && (
+          <ChoiceField
+            label={t('vault.form.kind')}
+            value={state.kind}
+            options={SECRET_KINDS.map((kind) => ({
+              value: kind,
+              label: t(`vault.kinds.${kind}`),
+              description: t(`vault.kindHints.${kind}`),
+            }))}
+            onPick={handleKind}
+          />
+        )}
+        <TextField
+          data-autofocus
+          label={t('vault.form.title')}
+          placeholder={t(`vault.form.titlePlaceholder.${state.kind}`)}
+          value={state.title}
+          maxLength={SECRET_LIMITS.title}
+          error={titleError}
+          onChange={(title) => form.patch({ title })}
         />
-      )}
-      <TextField
-        data-autofocus
-        label={t('vault.form.title')}
-        placeholder={t(`vault.form.titlePlaceholder.${state.kind}`)}
-        value={state.title}
-        maxLength={SECRET_LIMITS.title}
-        error={titleError}
-        onChange={(title) => form.patch({ title })}
-      />
+      </div>
       {parts.login && <LoginFields form={form} />}
       {parts.vars && <EnvVars form={form} />}
-      <NoteInput
-        state={state.note}
-        filled={state.saved.note}
-        onLoad={() => form.load('note')}
-        onChange={(value) => form.setSecret('note', value)}
-      />
+      <div className={styles.row}>
+        {parts.login && <SitesField form={form} />}
+        <NoteInput
+          state={state.note}
+          filled={state.saved.note}
+          onLoad={() => form.load('note')}
+          onChange={(value) => form.setSecret('note', value)}
+        />
+      </div>
       {parts.fields && <CustomFields form={form} />}
-      <AccessFields form={form} isHome={isHome} />
+      <AccessFields form={form} isHome={isHome} folders={folders} />
     </div>
   )
 }

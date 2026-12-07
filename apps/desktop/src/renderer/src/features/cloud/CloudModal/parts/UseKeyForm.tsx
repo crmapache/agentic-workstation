@@ -41,15 +41,15 @@ export const UseKeyForm = () => {
   return (
     <form className={styles.useKey} onSubmit={(event) => void handleSubmit(event)}>
       <TextField
-        label={t('tracker.cloud.useKey')}
+        label={t('cloud.useKey')}
         icon={KeyRound}
-        placeholder={t('tracker.cloud.keyPlaceholder')}
+        placeholder={t('cloud.keyPlaceholder')}
         value={key}
         error={keyFailureText(t, code)}
         onChange={handleChange}
       />
       <Button variant="secondary" type="submit" disabled={!key.trim()}>
-        {t('tracker.cloud.connect')}
+        {t('cloud.connect')}
       </Button>
     </form>
   )

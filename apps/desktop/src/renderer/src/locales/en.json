@@ -4826,46 +4826,6 @@
       "action": "Undo",
       "repeat": "Done. Next time: {{when}}"
     },
-    "cloud": {
-      "button": "Cloud sync: {{status}}",
-      "title": "Cloud sync",
-      "help": {
-        "label": "About cloud sync",
-        "title": "Cloud sync",
-        "text": "Your boards are saved on this computer and synced to the Agentic Workstation cloud. They are encrypted here with your account key, so the server only stores ciphertext and cannot read them.\n\nThe key is the only way to your data. Press Show account key, copy it and keep it in a password manager: without it, a lost computer means lost boards.\n\nOn another computer, paste the same key under Use another key, and both see the same boards."
-      },
-      "status": {
-        "off": "off",
-        "connecting": "connecting",
-        "synced": "synced",
-        "syncing": "syncing",
-        "offline": "offline",
-        "error": "not working"
-      },
-      "failure": {
-        "noKeychain": "The system keychain is not available, so the account key cannot be stored safely.",
-        "keyLost": "The account key is missing on this computer. Enter it under Use another key, or start a new account.",
-        "rejected": "The cloud refused the request. Check that this computer's clock is right.",
-        "accountFull": "This account has reached its storage limit.",
-        "server": "The cloud returned an error.",
-        "badReply": "The cloud sent a reply the IDE could not read."
-      },
-      "account": "Account",
-      "lastSync": "Last sync {{when}}",
-      "pending_one": "{{count}} change waiting",
-      "pending_other": "{{count}} changes waiting",
-      "copyKey": "Show account key",
-      "startOver": "Start a new account",
-      "saveKey": "Save your account key: it is the only way to your boards.",
-      "useKey": "Use another key",
-      "keyField": "Account key",
-      "keyPlaceholder": "XXXXX-XXXXX-…",
-      "connect": "Connect",
-      "badKey": "This is not an account key. Check for typos.",
-      "enabled": "Sync to the cloud",
-      "enabledHint": "Off: boards stay only on this computer.",
-      "close": "Close"
-    },
     "codes": {
       "notFound": "It is no longer on the board.",
       "wrongBoard": "It belongs to another project's board.",
@@ -5215,6 +5175,46 @@
       "weeksN_other": "{{count}} weeks"
     }
   },
+  "cloud": {
+    "button": "Cloud sync: {{status}}",
+    "title": "Cloud sync",
+    "help": {
+      "label": "About cloud sync",
+      "title": "Cloud sync",
+      "text": "Your tracker boards and vault entries are saved on this computer and synced to the Agentic Workstation cloud. They are encrypted here with your account key, so the server only stores ciphertext and cannot read them. There is no email or password: the account is the key.\n\nThe key is the only way to your data. Press Show account key, copy it and keep it outside Agentic Workstation, in another password manager or on paper: without it, a lost computer means lost boards and passwords. Don't keep it only in this vault, the vault itself needs the key to come back.\n\nOn another computer, paste the same key under Use another key, and both see the same boards and vault."
+    },
+    "status": {
+      "off": "off",
+      "connecting": "connecting",
+      "synced": "synced",
+      "syncing": "syncing",
+      "offline": "offline",
+      "error": "not working"
+    },
+    "failure": {
+      "noKeychain": "The system keychain is not available, so the account key cannot be stored safely.",
+      "keyLost": "The account key is missing on this computer. Enter it under Use another key, or start a new account.",
+      "rejected": "The cloud refused the request. Check that this computer's clock is right.",
+      "accountFull": "This account has reached its storage limit.",
+      "server": "The cloud returned an error.",
+      "badReply": "The cloud sent a reply the IDE could not read."
+    },
+    "account": "Account",
+    "lastSync": "Last sync {{when}}",
+    "pending_one": "{{count}} change waiting",
+    "pending_other": "{{count}} changes waiting",
+    "copyKey": "Show account key",
+    "startOver": "Start a new account",
+    "saveKey": "Save your account key outside the IDE: it is the only way back to your boards and passwords.",
+    "useKey": "Use another key",
+    "keyField": "Account key",
+    "keyPlaceholder": "XXXXX-XXXXX-…",
+    "connect": "Connect",
+    "badKey": "This is not an account key. Check for typos.",
+    "enabled": "Sync to the cloud",
+    "enabledHint": "Off: boards and the vault stay only on this computer.",
+    "close": "Close"
+  },
   "vault": {
     "title": "Vault",
     "newEntry": "New entry",
@@ -5223,7 +5223,7 @@
     "help": {
       "label": "About the vault",
       "title": "Vault",
-      "text": "The vault keeps logins, secure notes and API keys. Entries of a project are seen only in that project. Entries marked Everywhere live in Home and are seen in every project.\n\nThe AI uses an entry by reference and never sees its values. It fills a login on the entry's websites in your Chrome or types it on screen with Computer Use, and passes API keys to commands as environment variables. A password goes only to pages of the websites listed in the entry.\n\nAI access is set for each entry: Use without asking, Ask me each time, or Never. Recent use in an entry shows who used it, what and where on this computer.\n\nValues stay hidden in this window too. The eye shows a value for a short time. Copy puts it on the clipboard, and the clipboard is cleared after 30 seconds.\n\nEntries sync to the IDE cloud encrypted with your account key, so the server can't read them."
+      "text": "The vault keeps logins, secure notes and API keys. Entries of a project are seen only in that project. Entries marked Everywhere live in Home and are seen in every project.\n\nThe AI uses an entry by reference and never sees its values. It fills a login on the entry's websites in your Chrome or types it on screen with Computer Use, and passes API keys to commands as environment variables. A password goes only to pages of the websites listed in the entry.\n\nAI access is set for each entry: Use without asking, Ask me each time, or Never. Recent use in an entry shows who used it, what and where on this computer.\n\nFolders sort entries inside a section. Delete a folder and its entries stay in the section, without a folder.\n\nValues stay hidden in this window too. The eye shows a value for a short time. Copy puts it on the clipboard, and the clipboard is cleared after 30 seconds.\n\nEntries sync to the IDE cloud encrypted with your account key, so the server can't read them. The cloud button at the top shows the sync and your account key. Keep the key outside the vault: on a new computer it is the only way back to your entries."
     },
     "sections": {
       "project": "This project",
@@ -5276,6 +5276,23 @@
     },
     "tile": {
       "totp": "2FA"
+    },
+    "folders": {
+      "new": "New folder",
+      "newTitle": "New folder",
+      "renameTitle": "Rename folder",
+      "name": "Name",
+      "namePlaceholder": "Banks",
+      "create": "Create",
+      "save": "Save",
+      "menu": "Folder actions: {{name}}",
+      "rename": "Rename",
+      "delete": "Delete folder",
+      "newEntry": "New entry in {{name}}",
+      "empty": "No entries here yet",
+      "deleteTitle": "Delete this folder?",
+      "deleteNote": "Its entries stay in {{section}}, just without a folder.",
+      "deleteSubmit": "Delete folder"
     },
     "actions": {
       "show": "Show",
@@ -5337,11 +5354,13 @@
       "note": "Note",
       "access": "AI access",
       "scope": "Visible in",
+      "folder": "Folder",
+      "noFolder": "No folder",
       "unchanged": "Unchanged",
       "removed": "Removed on save",
       "remove": "Remove",
       "keep": "Keep",
-      "generate": "Generate",
+      "generate": "Generate password",
       "loadNote": "Edit saved note",
       "fields": "Custom fields",
       "addField": "Add field",
@@ -5373,7 +5392,10 @@
       "badTotp": "Not a 2FA secret. Paste the otpauth:// link or the base32 key",
       "tooLong": "The entry is too long to save",
       "tooMany": "Too many websites, fields or variables in one entry",
-      "notWritten": "Couldn't save the vault. Try again"
+      "notWritten": "Couldn't save the vault. Try again",
+      "badFolder": "That folder is gone. Pick another one",
+      "folderName": "Give the folder a name",
+      "folderExists": "There is already a folder with this name here"
     }
   }
 }

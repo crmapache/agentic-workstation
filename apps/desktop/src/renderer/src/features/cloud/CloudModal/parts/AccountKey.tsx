@@ -29,7 +29,7 @@ export const AccountKey = ({ cloud }: AccountKeyProps) => {
     return (
       <div className={styles.key}>
         <Button variant="secondary" icon={RotateCcw} onClick={() => void handleStartOver()}>
-          {t('tracker.cloud.startOver')}
+          {t('cloud.startOver')}
         </Button>
         {failure && <p className={styles.failure}>{failure}</p>}
       </div>
@@ -40,9 +40,9 @@ export const AccountKey = ({ cloud }: AccountKeyProps) => {
   return (
     <div className={styles.key}>
       <Button variant={cloud.keySaved ? 'secondary' : 'primary'} icon={Eye} onClick={handleShow}>
-        {t('tracker.cloud.copyKey')}
+        {t('cloud.copyKey')}
       </Button>
-      {!cloud.keySaved && <p className={styles.warning}>{t('tracker.cloud.saveKey')}</p>}
+      {!cloud.keySaved && <p className={styles.warning}>{t('cloud.saveKey')}</p>}
     </div>
   )
 }

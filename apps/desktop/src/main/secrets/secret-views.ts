@@ -4,10 +4,18 @@ import { HOME_PLACE } from './secret-places'
 import type { SecretEntry } from './secret-records'
 import { totpCode, parseTotp } from './totp'
 
-/** Запись для окна: секретные значения - только отметкой, что они есть. */
-export const viewOf = (entry: SecretEntry, usedAt: number): SecretEntryView => ({
+/**
+ * Запись для окна: секретные значения - только отметкой, что они есть. folder - живая папка
+ * того же места (folderOfEntry), иначе null.
+ */
+export const viewOf = (
+  entry: SecretEntry,
+  usedAt: number,
+  folder: string | null,
+): SecretEntryView => ({
   id: entry.id,
   scope: entry.place === HOME_PLACE ? 'everywhere' : 'project',
+  folder,
   kind: entry.kind,
   title: entry.title,
   urls: entry.urls,
@@ -30,13 +38,14 @@ export const viewOf = (entry: SecretEntry, usedAt: number): SecretEntryView => (
 
 /**
  * Запись для ИИ: что за запись, чем её подставлять и что в ней есть. Значений секретов нет -
- * только имена полей; открытые свои поля и логин видны: по ним он выбирает аккаунт.
+ * только имена полей; открытые свои поля, логин и папка видны: по ним он выбирает аккаунт.
  */
-export const aiEntryOf = (entry: SecretEntry) => ({
+export const aiEntryOf = (entry: SecretEntry, folder: string | null = null) => ({
   id: entry.id,
   title: entry.title,
   kind: entry.kind,
   scope: entry.place === HOME_PLACE ? 'everywhere' : 'project',
+  ...(folder ? { folder } : {}),
   ...(entry.urls.length ? { sites: entry.urls } : {}),
   ...(entry.username ? { username: entry.username } : {}),
   secrets: [

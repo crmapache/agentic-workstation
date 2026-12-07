@@ -1,3 +1,5 @@
+@use '@agentic-workstation/ui/mixins' as *;
+
 // Вид середины окна: шапка вида прибита сверху, прокручивается только страница под ней.
 .view {
   display: flex;
@@ -11,6 +13,13 @@
   overflow-y: auto;
 }
 
+// Облако и «New entry» в шапке - в ряд, по середине строки.
+.actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
 // Страница на всю ширину середины, поля по бокам - общее поле зоны окна.
 .page {
   display: flex;
@@ -19,10 +28,71 @@
   padding: var(--space-4) var(--size-panel-gutter);
 }
 
-// Поиск не тянется во всю широкую середину: шириной с две плитки.
+// Поиск - во всю ширину страницы, как разделы под ним.
 .search {
   width: 100%;
-  max-width: calc(2 * var(--size-tile-min));
+}
+
+// Пустое хранилище: начать с записи или с папки - в ряд.
+.emptyActions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2);
+}
+
+// Папки раздела и записи без папки под ними.
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+// Папка: строка-раскрывашка с действиями справа и её плитки под ней с линией слева, как у
+// раскрытой строки: видно, где кончается папка и начинаются записи без папки.
+.folder {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.folderHead {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.folderIcon {
+  display: block;
+  flex: none;
+  color: var(--color-fg-subtle);
+}
+
+.folderName {
+  @include truncate;
+
+  color: var(--color-fg);
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-medium);
+}
+
+.folderCount {
+  @include code-font;
+
+  flex: none;
+  color: var(--color-fg-subtle);
+  font-size: var(--font-size-xs);
+}
+
+.folderBody {
+  @include disclosure-body;
+}
+
+.folderEmpty {
+  margin: 0;
+  color: var(--color-fg-subtle);
+  font-size: var(--font-size-sm);
 }
 
 // Плитки сеткой, как у коннекторов: колонок сколько влезет, но не меньше двух.

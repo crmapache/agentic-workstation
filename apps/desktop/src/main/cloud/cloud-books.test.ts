@@ -52,6 +52,28 @@ describe('CloudBooks', () => {
     }
   })
 
+  it('a folder and the entry in it come to the other computer, the tracker skips them', async () => {
+    const cloud = new FakeCloud()
+    const mac = await machine(cloud)
+    const windows = await machine(cloud)
+    const folder = await mac.secrets.service.saveFolder(APP, {
+      id: null,
+      scope: 'project',
+      name: 'Banks',
+    })
+    const folderId = folder.ok ? folder.id : null
+
+    await mac.secrets.save(loginDraft({ folder: folderId }))
+    await mac.sync.syncOnce()
+    await windows.sync.syncOnce()
+
+    const view = await windows.secrets.service.view(APP)
+
+    expect(view.folders.map((one) => one.name)).toEqual(['Banks'])
+    expect(view.entries.map((entry) => entry.folder)).toEqual([folderId])
+    expect(windows.tracker.records()).toEqual([])
+  })
+
   it('a new vault on a computer whose tracker synced long ago pulls the account from the start', async () => {
     const cloud = new FakeCloud()
     const first = await machine(cloud)

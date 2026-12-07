@@ -1,11 +1,13 @@
 import type { SecretsView, SecretEntryView } from '@shared/secrets'
 
-import type { VaultNotice } from '../vault.types'
+import type { EntryPlace, VaultNotice } from '../vault.types'
 
 export type EntryModalProps = {
   view: SecretsView
   /** null - новая запись: окно сразу в правке. */
   entry: SecretEntryView | null
+  /** У новой - раздел и папка, откуда её начали; null - раздел проекта, без папки. */
+  place: EntryPlace | null
 }
 
 export type EntryFooterProps = {

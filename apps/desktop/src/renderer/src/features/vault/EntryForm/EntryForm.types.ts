@@ -4,6 +4,7 @@ import type {
   SecretScope,
   SecretAccess,
   SecretTarget,
+  SecretFolderView,
 } from '@shared/secrets'
 
 /**
@@ -35,6 +36,8 @@ export type EntryFormState = {
   id: string | null
   kind: SecretKind
   scope: SecretScope
+  /** Папка раздела scope; смена раздела её снимает - папка у каждого раздела своя. */
+  folder: string | null
   title: string
   /** Сайты строкой - по одному на строку. */
   sites: string
@@ -83,7 +86,12 @@ export type EntryForm = {
   reset: () => void
 }
 
-export type EntryFormProps = { form: EntryForm; isHome: boolean }
+export type EntryFormProps = {
+  form: EntryForm
+  isHome: boolean
+  /** Папки проекта и общие: выбор папки - из папок раздела записи. */
+  folders: SecretFolderView[]
+}
 
 export type EntryFormPartProps = { form: EntryForm }
 
@@ -97,7 +105,7 @@ export type SecretInputProps = {
   filled: boolean
   placeholder?: string | undefined
   maxLength: number
-  /** Кнопка Generate - новый пароль генератором хранилища. */
+  /** Кнопка с кубиками - новый пароль генератором хранилища. */
   generate?: boolean | undefined
   /** Remove у сохранённого: стереть его при сохранении. */
   removable?: boolean | undefined

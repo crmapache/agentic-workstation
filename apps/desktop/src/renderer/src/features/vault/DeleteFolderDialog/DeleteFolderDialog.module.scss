@@ -1,0 +1,31 @@
+@use '@agentic-workstation/ui/mixins' as *;
+
+// Вопрос перед удалением папки: имя папки ярче пояснения, отказ - красным под ним.
+.question {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.subject {
+  @include truncate;
+
+  color: var(--color-fg-strong);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+}
+
+.note,
+.failure {
+  margin: 0;
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-snug);
+}
+
+.note {
+  color: var(--color-fg-muted);
+}
+
+.failure {
+  color: var(--color-danger);
+}

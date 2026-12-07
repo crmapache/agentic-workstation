@@ -3,6 +3,7 @@ import { hostOfUrl } from '@shared/secret-sites'
 import type { SecretDraft, SecretEntryView } from '@shared/secrets'
 import { ENV_NAME, DEFAULT_SECRET_ACCESS } from '@shared/secrets'
 
+import type { EntryPlace } from '../vault.types'
 import { UNTOUCHED, UINT32_RANGE } from './EntryForm.constants'
 import type {
   VarDraft,
@@ -13,12 +14,20 @@ import type {
   EntryFormState,
 } from './EntryForm.types'
 
-/** Форма записи: правка - из того, что окно о ней знает; новая - логин этого проекта. */
-export const formOf = (entry: SecretEntryView | null, isHome: boolean): EntryFormState => ({
+/**
+ * Форма записи: правка - из того, что окно о ней знает; новая - логин этого проекта или раздела
+ * и папки, из которой её начали (place).
+ */
+export const formOf = (
+  entry: SecretEntryView | null,
+  isHome: boolean,
+  place: EntryPlace | null = null,
+): EntryFormState => ({
   id: entry?.id ?? null,
   kind: entry?.kind ?? 'login',
   // В Home своих записей нет: всё, что заведено в нём, видно во всех проектах.
-  scope: isHome ? 'everywhere' : (entry?.scope ?? 'project'),
+  scope: isHome ? 'everywhere' : (entry?.scope ?? place?.scope ?? 'project'),
+  folder: entry ? entry.folder : (place?.folder ?? null),
   title: entry?.title ?? '',
   sites: entry?.urls.join('\n') ?? '',
   username: entry?.username ?? '',
@@ -142,6 +151,7 @@ export const draftOf = (state: EntryFormState): SecretDraft => {
   return {
     id: state.id,
     scope: state.scope,
+    folder: state.folder,
     kind: state.kind,
     title: state.title.trim(),
     urls: parts.login ? siteLines(state.sites) : [],

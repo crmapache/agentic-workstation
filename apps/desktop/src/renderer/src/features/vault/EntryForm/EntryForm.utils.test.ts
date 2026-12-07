@@ -20,6 +20,7 @@ import {
 const saved: SecretEntryView = {
   id: 'e1',
   scope: 'project',
+  folder: 'f1',
   kind: 'login',
   title: 'GitHub',
   urls: ['github.com'],
@@ -52,6 +53,18 @@ describe('форма записи', () => {
     expect(formOf(null, true).scope).toBe('everywhere')
   })
 
+  it('новая из папки встаёт в её раздел и папку, правка - в свою папку', () => {
+    expect(formOf(null, false, { scope: 'everywhere', folder: 'f9' })).toMatchObject({
+      scope: 'everywhere',
+      folder: 'f9',
+    })
+    expect(formOf(null, false).folder).toBeNull()
+    expect(formOf(saved, false, { scope: 'everywhere', folder: 'f9' })).toMatchObject({
+      scope: 'project',
+      folder: 'f1',
+    })
+  })
+
   it('правка знает открытые значения и не знает секретов', () => {
     const state = formOf(saved, false)
 
@@ -82,7 +95,13 @@ describe('черновик для главного процесса', () => {
       { id: 'f-open', name: 'Account', hidden: false, value: '42' },
       { id: 'f-hidden', name: 'PIN', hidden: true, value: undefined },
     ])
-    expect(draft).toMatchObject({ id: 'e1', urls: ['github.com'], username: 'octo', access: 'ask' })
+    expect(draft).toMatchObject({
+      id: 'e1',
+      folder: 'f1',
+      urls: ['github.com'],
+      username: 'octo',
+      access: 'ask',
+    })
   })
 
   it('стёртый пароль уходит пустой строкой, новый - строкой', () => {

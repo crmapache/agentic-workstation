@@ -5,6 +5,7 @@ import { siteMatches } from '@shared/secret-sites'
 import type { SecretUsePurpose } from '@shared/secrets'
 
 import { draftValues } from './secret-drafts'
+import { folderViewOf, folderOfEntry } from './secret-folders'
 import type { SecretEntry } from './secret-records'
 import { aiEntryOf, pickField, fieldNamesOf } from './secret-views'
 import type { PickedField } from './secret-views'
@@ -66,8 +67,15 @@ export class SecretAccess {
     private readonly now: () => number = Date.now,
   ) {}
 
+  /** Записи без значений и папки проекта и общие: в папку ИИ кладёт новую запись по имени. */
   async list(caller: SecretCaller) {
-    return (await this.service.visible(caller.projectPath)).map(aiEntryOf)
+    const folders = await this.service.folders(caller.projectPath)
+    const entries = await this.service.visible(caller.projectPath)
+
+    return {
+      entries: entries.map((entry) => aiEntryOf(entry, folderOfEntry(entry, folders)?.name)),
+      folders: [...folders.values()].map(folderViewOf).map(({ name, scope }) => ({ name, scope })),
+    }
   }
 
   /** Значение поля записи для подстановки - после всех проверок доступа. */
@@ -125,6 +133,7 @@ export class SecretAccess {
       username: string
       length: number
       everywhere: boolean
+      folder: string | null
     },
   ): Promise<{ id: string; title: string }> {
     const password = generatePassword(
@@ -148,6 +157,7 @@ export class SecretAccess {
       username: string
       vars: string[]
       everywhere: boolean
+      folder: string | null
     },
   ): Promise<{ id: string; title: string }> {
     const created = await this.create(caller, {
@@ -175,6 +185,7 @@ export class SecretAccess {
       password: string | undefined
       vars: { id: string; name: string; value: string }[]
       everywhere: boolean
+      folder: string | null
     },
   ): Promise<{ id: string; title: string }> {
     const { book } = this.service
@@ -182,11 +193,22 @@ export class SecretAccess {
     if (!book.available)
       throw new SecretError('The vault cannot store anything: the system keychain is unavailable.')
 
+    const scope = request.everywhere ? 'everywhere' : 'project'
     const place = await this.service.places.keyOf(caller.projectPath)
+    const folder = request.folder
+      ? await this.service.folderNamed(caller.projectPath, scope, request.folder)
+      : null
+
+    if (request.folder && !folder)
+      throw new SecretError(
+        `No ${scope === 'everywhere' ? 'shared' : 'project'} folder "${request.folder}". Call vault_list to see the folders, or leave "folder" out.`,
+      )
+
     const values = draftValues(
       {
         id: null,
-        scope: request.everywhere ? 'everywhere' : 'project',
+        scope,
+        folder: folder?.id ?? null,
         kind: request.kind,
         title: request.title,
         urls: request.urls,

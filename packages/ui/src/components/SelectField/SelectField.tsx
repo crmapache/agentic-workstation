@@ -3,6 +3,7 @@ import clsx from 'clsx'
 import { ChevronDown } from 'lucide-react'
 
 import { CHEVRON_SIZE, CHEVRON_STROKE_WIDTH } from './SelectField.constants'
+import { useLabelPress } from './SelectField.hooks'
 import styles from './SelectField.module.scss'
 import type { SelectFieldProps } from './SelectField.types'
 
@@ -23,11 +24,15 @@ export const SelectField = ({
   ...rest
 }: SelectFieldProps) => {
   const id = useId()
+  const labelPress = useLabelPress()
   const shown = value ?? placeholder
 
   return (
     <div className={clsx(styles.selectField, fit && styles.fit)}>
-      <label htmlFor={id} className={clsx(styles.label, hideLabel && styles.hidden)}>
+      <label
+        htmlFor={id}
+        className={clsx(styles.label, hideLabel && styles.hidden)}
+        {...labelPress}>
         {label}
       </label>
       <button

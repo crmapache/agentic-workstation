@@ -3,11 +3,10 @@ import { findCard, entityTexts } from '../TrackerView.utils'
 import { useTrackerStore } from '../../tracker.store'
 import { ArchiveModal } from '../../ArchiveModal/ArchiveModal'
 import { CardModal } from '../../CardModal/CardModal'
-import { CloudModal } from '../../CloudModal/CloudModal'
 import { EntityModal } from '../../EntityModal/EntityModal'
 import { SendModal } from '../../SendModal/SendModal'
 
-/** Окна трекера по центру: карточка, проект/поток/группа, отправка в очередь, архив, облако. */
+/** Окна трекера по центру: карточка, проект/поток/группа, отправка в очередь, архив. */
 export const TrackerModals = ({ board, onCreatedProject }: TrackerModalsProps) => {
   const editor = useTrackerStore((state) => state.editor)
   const sending = useTrackerStore((state) => state.sending)
@@ -30,7 +29,6 @@ export const TrackerModals = ({ board, onCreatedProject }: TrackerModalsProps) =
       )}
       {sending && <SendModal sending={sending} board={board} />}
       {dialog === 'archive' && <ArchiveModal archived={board.archived} />}
-      {dialog === 'cloud' && <CloudModal />}
     </>
   )
 }

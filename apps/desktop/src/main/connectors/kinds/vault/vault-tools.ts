@@ -58,6 +58,12 @@ const commandWord = (command: string) => command.trim().split(/\s+/)[0]?.slice(0
 
 const COMMAND_TIMEOUT_S = { min: 1, max: 600, fallback: 120 }
 
+/** Папка новой записи: имя существующей папки того же раздела (vault_list). */
+const FOLDER_ARG = {
+  type: 'string',
+  description: 'Name of an existing folder of the same section (vault_list). Default: none.',
+}
+
 /**
  * Инструменты хранилища секретов (ADR 0168). Значений нет ни в одном ответе: список - имена
  * полей, команда - её вывод, из которого шлюз и сам инструмент вымарывают значения. Подстановка
@@ -67,13 +73,13 @@ export const VAULT_TOOLS: NativeTool<VaultApi>[] = [
   {
     name: 'vault_list',
     description:
-      'Vault entries you can use in this project: id, title, sites, username, open fields and the names of filled secrets (never their values).',
+      'Vault entries you can use in this project: id, title, folder, sites, username, open fields and the names of filled secrets (never their values); and the folders.',
     access: 'read',
     inputSchema: { type: 'object', properties: {} },
     run: async (_args, api, call) => {
       const { access, caller } = ready(api, call)
 
-      return { entries: await access.list(caller) }
+      return access.list(caller)
     },
   },
   {
@@ -89,6 +95,7 @@ export const VAULT_TOOLS: NativeTool<VaultApi>[] = [
         username: { type: 'string' },
         length: { type: 'number', description: '8-64, default 20.' },
         everywhere: { type: 'boolean', description: 'Shared with all projects. Default false.' },
+        folder: FOLDER_ARG,
       },
       required: ['title', 'sites'],
     },
@@ -101,6 +108,7 @@ export const VAULT_TOOLS: NativeTool<VaultApi>[] = [
         username: stringArg(args, 'username') ?? '',
         length: numberArg(args, 'length', { min: 8, max: 64, fallback: 20 }),
         everywhere: booleanArg(args, 'everywhere', false),
+        folder: stringArg(args, 'folder') ?? null,
       })
     },
   },
@@ -122,6 +130,7 @@ export const VAULT_TOOLS: NativeTool<VaultApi>[] = [
           description: 'For env: variable names, like STRIPE_KEY.',
         },
         everywhere: { type: 'boolean' },
+        folder: FOLDER_ARG,
       },
       required: ['title', 'kind'],
     },
@@ -135,6 +144,7 @@ export const VAULT_TOOLS: NativeTool<VaultApi>[] = [
         username: stringArg(args, 'username') ?? '',
         vars: stringListArg(args, 'variables'),
         everywhere: booleanArg(args, 'everywhere', false),
+        folder: stringArg(args, 'folder') ?? null,
       })
     },
   },

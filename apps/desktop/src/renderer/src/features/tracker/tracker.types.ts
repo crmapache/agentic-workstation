@@ -25,7 +25,7 @@ export type RepeatPreset = 'daily' | 'weekdays' | 'weekly' | 'monthly' | 'yearly
 /** Что отправляют в очередь сценариев: группу или одну карточку. */
 export type TrackerSending = { kind: 'group'; groupId: string } | { kind: 'card'; cardId: string }
 
-export type TrackerDialog = 'archive' | 'cloud'
+export type TrackerDialog = 'archive'
 
 /** Отказ правки или отправки и итог отправки - уведомлением в углу окна. */
 export type TrackerNotice =

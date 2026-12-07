@@ -4,7 +4,6 @@ import { useTranslation } from 'react-i18next'
 
 import { generatePassword, DEFAULT_PASSWORD_RECIPE } from '@shared/secret-password'
 
-import { Button } from '@agentic-workstation/ui/Button'
 import { IconButton } from '@agentic-workstation/ui/IconButton'
 import { TextField } from '@agentic-workstation/ui/TextField'
 
@@ -15,7 +14,7 @@ import { cryptoRandomBelow } from '../EntryForm.utils'
 
 /**
  * Поле секрета: набранное скрыто точками, «глаз» показывает его, а у нетронутого сохранённого
- * достаёт значение для правки (onLoad). Generate - новый пароль, Remove - стереть сохранённое,
+ * достаёт значение для правки (onLoad). Кубики - новый пароль, Remove - стереть сохранённое,
  * стрелка назад - передумать. Пустое поле у сохранённого - «Unchanged»: значение останется.
  */
 export const SecretInput = ({
@@ -94,9 +93,7 @@ export const SecretInput = ({
         onClick={() => void handleToggle()}
       />
       {generate && (
-        <Button variant="secondary" icon={Dices} onClick={handleGenerate}>
-          {t('vault.form.generate')}
-        </Button>
+        <IconButton icon={Dices} label={t('vault.form.generate')} onClick={handleGenerate} />
       )}
       {removable &&
         filled &&

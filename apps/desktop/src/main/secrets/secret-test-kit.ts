@@ -28,6 +28,7 @@ export const REVERSING: VaultCipher = {
 export const loginDraft = (patch: Partial<SecretDraft> = {}): SecretDraft => ({
   id: null,
   scope: 'project',
+  folder: null,
   kind: 'login',
   title: 'GitHub',
   urls: ['https://github.com'],

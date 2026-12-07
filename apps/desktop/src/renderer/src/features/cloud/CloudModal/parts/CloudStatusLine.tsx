@@ -22,27 +22,23 @@ export const CloudStatusLine = ({ cloud }: CloudStatusLineProps) => {
     <div className={styles.status}>
       <div className={styles.facts}>
         <Badge tone={tone} variant="soft">
-          {t(`tracker.cloud.status.${cloud.status}`)}
+          {t(`cloud.status.${cloud.status}`)}
         </Badge>
         {cloud.accountId && (
           <span className={styles.fact}>
-            {t('tracker.cloud.account')} <code className={styles.account}>{cloud.accountId}</code>
+            {t('cloud.account')} <code className={styles.account}>{cloud.accountId}</code>
           </span>
         )}
         {cloud.lastSyncAt !== null && (
           <span className={styles.fact}>
-            {t('tracker.cloud.lastSync', { when: clockLabel(cloud.lastSyncAt) })}
+            {t('cloud.lastSync', { when: clockLabel(cloud.lastSyncAt) })}
           </span>
         )}
         {cloud.pending > 0 && (
-          <span className={styles.fact}>
-            {t('tracker.cloud.pending', { count: cloud.pending })}
-          </span>
+          <span className={styles.fact}>{t('cloud.pending', { count: cloud.pending })}</span>
         )}
       </div>
-      {cloud.failure && (
-        <p className={styles.failure}>{t(`tracker.cloud.failure.${cloud.failure}`)}</p>
-      )}
+      {cloud.failure && <p className={styles.failure}>{t(`cloud.failure.${cloud.failure}`)}</p>}
     </div>
   )
 }

@@ -1,4 +1,5 @@
 import { useCalendarSync } from '../../state/calendar.queries'
+import { useCloudSync } from '../../state/cloud.queries'
 import { useComputerReturnSync } from '../../state/computer-return.hooks'
 import { useConnectorsSync } from '../../state/connectors.queries'
 import { useExtensionsSync } from '../../state/extensions.queries'
@@ -61,6 +62,7 @@ export const MainProcessSync = () => {
   useTasksSync()
   useInboxSync()
   useTrackerSync()
+  useCloudSync()
   useCalendarSync()
   useConnectionsSync()
   useExtensionsSync()

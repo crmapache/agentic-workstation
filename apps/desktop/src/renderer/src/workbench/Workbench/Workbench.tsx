@@ -15,6 +15,7 @@ import { SidePanel } from '../SidePanel/SidePanel'
 import { TerminalDock } from '../TerminalDock/TerminalDock'
 import { TitleBar } from '../TitleBar/TitleBar'
 import { useBarFooters } from '../views/bar-footers'
+import { CLOUD_BUTTON } from '../views/cloud-button'
 import { CONVERSATION_LOG } from '../views/conversation-log'
 import { useViewLists, useGoneViewFallback } from '../views/extension-views'
 import { useMainViewBadges } from '../views/main-view-badges'
@@ -25,6 +26,7 @@ import { PROVIDER_VIEWS } from '../views/provider-views'
 import { ShowcaseLayer } from '../views/showcase-view'
 import { useSideViewMarks } from '../views/side-view-marks'
 import { ViewStack } from '../ViewStack/ViewStack'
+import { CloudButtonContext } from '../../state/cloud-button.context'
 import { ConversationLogContext } from '../../state/conversation-log.context'
 import { InboxCardContext } from '../../state/inbox-card.context'
 import { useArrangement, useLayoutStore } from '../../state/layout.store'
@@ -130,14 +132,16 @@ export const Workbench = () => {
             />
             <main ref={mainRef} className={styles.main}>
               <div className={clsx(styles.mainSheet, arrangement.isMainShown && styles.mainOpen)}>
-                {/* Виды середины показывают разговор провайдера его лентой, а прогон задания - свой вопрос карточкой уведомления. */}
+                {/* Виды середины показывают разговор провайдера его лентой, прогон задания - свой вопрос карточкой уведомления, а трекер и хранилище - один значок облака. */}
                 <ConversationLogContext value={CONVERSATION_LOG}>
                   <InboxCardContext value={InboxCard}>
-                    <ViewStack
-                      views={views.main}
-                      activeViewId={main.activeViewId}
-                      isOpen={arrangement.isMainShown}
-                    />
+                    <CloudButtonContext value={CLOUD_BUTTON}>
+                      <ViewStack
+                        views={views.main}
+                        activeViewId={main.activeViewId}
+                        isOpen={arrangement.isMainShown}
+                      />
+                    </CloudButtonContext>
                   </InboxCardContext>
                 </ConversationLogContext>
               </div>

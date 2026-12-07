@@ -10,8 +10,8 @@ import { PageHeader } from '@agentic-workstation/ui/PageHeader'
 
 import { useTrackerStore } from '../tracker.store'
 import { Board } from '../Board/Board'
-import { CloudButton } from '../CloudButton/CloudButton'
 import { TrackerTabs } from '../TrackerTabs/TrackerTabs'
+import { useCloudButton } from '../../../state/cloud-button.context'
 import { useTrackerBoard } from '../../../state/tracker.queries'
 import { useActiveProject } from '../../../state/workspace.queries'
 import styles from './TrackerView.module.scss'
@@ -25,6 +25,7 @@ import { TrackerModals } from './parts/TrackerModals'
 export const TrackerView = () => {
   const { t } = useTranslation()
   const project = useActiveProject()
+  const cloudButton = useCloudButton()
   const { data: board } = useTrackerBoard(project)
   const stored = useTrackerStore((state) =>
     project ? state.activeByPath[project.rootPath] : undefined,
@@ -77,7 +78,7 @@ export const TrackerView = () => {
                   onClick={() => open('archive')}
                 />
               )}
-              <CloudButton />
+              {cloudButton}
             </div>
           )
         }

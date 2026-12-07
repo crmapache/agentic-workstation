@@ -1,5 +1,7 @@
 import { hostOfUrl } from '@shared/secret-sites'
-import type { SecretEntryView } from '@shared/secrets'
+import type { SecretScope, SecretEntryView, SecretFolderView } from '@shared/secrets'
+
+import type { SectionGroups } from './vault.types'
 
 /** Хост первого сайта записи, у которого он есть: «github.com»; нет ни одного - null. */
 export const firstHost = (entry: Pick<SecretEntryView, 'urls'>): string | null => {
@@ -35,13 +37,34 @@ export const filterEntries = (
     .filter((entry) => matchesQuery(entry, query))
     .toSorted((a, b) => a.title.localeCompare(b.title, undefined, { sensitivity: 'base' }))
 
-/** Записи разделами: свои записи проекта и общие на все проекты (они живут в Home). */
-export const splitByScope = (
+/**
+ * Записи раздела по папкам под поиск. Без поиска видны все папки, пустые тоже. С поиском - папки
+ * с найденными записями, а папка, чьё имя подходит, - со всеми своими записями. Запись, чьей
+ * папки в разделе нет (удалили на другом компьютере), - без папки.
+ */
+export const groupByFolder = (
   entries: readonly SecretEntryView[],
-): { project: SecretEntryView[]; everywhere: SecretEntryView[] } => ({
-  project: entries.filter((entry) => entry.scope === 'project'),
-  everywhere: entries.filter((entry) => entry.scope === 'everywhere'),
-})
+  folders: readonly SecretFolderView[],
+  scope: SecretScope,
+  query: string,
+): SectionGroups => {
+  const needle = query.trim().toLowerCase()
+  const own = folders.filter((folder) => folder.scope === scope)
+  const inScope = entries.filter((entry) => entry.scope === scope)
+  const sorted = (list: readonly SecretEntryView[]) => filterEntries(list, '')
+  const isKnown = (entry: SecretEntryView) => own.some((folder) => folder.id === entry.folder)
+
+  return {
+    folders: own.flatMap((folder) => {
+      const inside = inScope.filter((entry) => entry.folder === folder.id)
+      const nameMatches = needle !== '' && folder.name.toLowerCase().includes(needle)
+      const shown = nameMatches ? inside : inside.filter((entry) => matchesQuery(entry, query))
+
+      return !needle || shown.length > 0 ? [{ folder, entries: sorted(shown) }] : []
+    }),
+    loose: sorted(inScope.filter((entry) => !isKnown(entry) && matchesQuery(entry, query))),
+  }
+}
 
 /**
  * Адрес ссылки на сайт записи: «github.com» - «https://github.com»; не адрес сайта (нет хоста,

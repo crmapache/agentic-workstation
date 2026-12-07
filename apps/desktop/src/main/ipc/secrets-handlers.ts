@@ -3,7 +3,7 @@ import type { SecretsInvokeContract } from '@shared/ipc/secrets.contract'
 import type { SecretsService } from '../secrets/secrets-service'
 import type { WorkspaceService } from '../workspace/workspace-service'
 import type { InvokeHandlers } from './handle'
-import { parseSecretDraft, parseSecretTarget } from './secrets-validate'
+import { parseFolderDraft, parseSecretDraft, parseSecretTarget } from './secrets-validate'
 import { assertString } from './validate'
 
 type SecretsChannels = keyof SecretsInvokeContract
@@ -36,6 +36,10 @@ export const createSecretsHandlers = (
     'secrets:save': ({ projectId, draft }) =>
       secrets.save(pathOf(projectId), parseSecretDraft(draft)),
     'secrets:delete': ({ projectId, id }) => secrets.remove(pathOf(projectId), idOf(id)),
+    'secrets:saveFolder': ({ projectId, folder }) =>
+      secrets.saveFolder(pathOf(projectId), parseFolderDraft(folder)),
+    'secrets:deleteFolder': ({ projectId, id }) =>
+      secrets.removeFolder(pathOf(projectId), idOf(id)),
     'secrets:reveal': ({ projectId, id, target }) =>
       secrets.reveal(pathOf(projectId), idOf(id), parseSecretTarget(target)),
     'secrets:copy': ({ projectId, id, target }) =>

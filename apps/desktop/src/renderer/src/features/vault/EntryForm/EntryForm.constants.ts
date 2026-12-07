@@ -5,6 +5,9 @@ import type { SecretState } from './EntryForm.types'
 /** Где видна запись - варианты выбора по порядку: свой проект, потом все. */
 export const SECRET_SCOPES: readonly SecretScope[] = ['project', 'everywhere']
 
+/** Вариант «без папки» в выборе папки: id папки пустым не бывает. */
+export const NO_FOLDER = ''
+
 /** Секрет, которого не трогали: у сохранённого значит «оставить», у нового - «нет». */
 export const UNTOUCHED: SecretState = { text: '', removed: false }
 

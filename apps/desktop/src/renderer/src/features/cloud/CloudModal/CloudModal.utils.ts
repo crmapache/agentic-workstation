@@ -26,7 +26,7 @@ export const hasAccount = (cloud: CloudState): boolean =>
  */
 export const keyFailureText = (t: TFunction, code: CloudKeyCode | null): string | undefined =>
   code === 'badKey'
-    ? t('tracker.cloud.badKey')
+    ? t('cloud.badKey')
     : code === 'noKeychain'
-      ? t('tracker.cloud.failure.noKeychain')
+      ? t('cloud.failure.noKeychain')
       : undefined

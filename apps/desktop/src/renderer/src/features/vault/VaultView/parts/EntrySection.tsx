@@ -1,63 +1,54 @@
+import { FolderPlus } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
-import { Badge } from '@agentic-workstation/ui/Badge'
+import { Button } from '@agentic-workstation/ui/Button'
 import { Section } from '@agentic-workstation/ui/Section'
-import { Tile } from '@agentic-workstation/ui/Tile'
 
 import styles from '../VaultView.module.scss'
 import type { EntrySectionProps } from '../VaultView.types'
-import { tileHost, tileDescription } from '../VaultView.utils'
-import { KIND_ICONS, KIND_TONES, ACCESS_TONES } from '../../vault.constants'
 import { useVaultStore } from '../../vault.store'
+import { EntryTiles } from './EntryTiles'
+import { FolderGroup } from './FolderGroup'
 
 /**
- * Раздел записей плитками: «This project» или «Everywhere». На плитке - имя, логин или сайт,
- * вид записи; метка доступа ИИ - только когда он не «без вопроса». Подробности - окном.
+ * Раздел записей: «This project» или «Everywhere». Сверху папки раздела, под ними записи без
+ * папки; New folder - папка в этом разделе.
  */
-export const EntrySection = ({ scope, entries, projectPath, isSearching }: EntrySectionProps) => {
+export const EntrySection = ({ scope, groups, projectPath, isSearching }: EntrySectionProps) => {
   const { t } = useTranslation()
-  const panel = useVaultStore((store) => store.panel)
-  const openEntry = useVaultStore((store) => store.openEntry)
+  const openFolder = useVaultStore((store) => store.openFolder)
+  const count =
+    groups.loose.length + groups.folders.reduce((sum, group) => sum + group.entries.length, 0)
+  const isEmpty = count === 0 && groups.folders.length === 0
   const emptyText = isSearching ? t('vault.noMatches') : t(`vault.sectionEmpty.${scope}`)
 
   return (
     <Section
       title={t(`vault.sections.${scope}`)}
-      count={entries.length || undefined}
-      description={entries.length ? undefined : emptyText}>
-      {entries.length > 0 && (
-        <div className={styles.grid}>
-          {entries.map((entry) => {
-            const meta = [
-              t(`vault.kinds.${entry.kind}`),
-              tileHost(entry) ?? '',
-              entry.hasTotp ? t('vault.tile.totp') : '',
-            ]
-
-            return (
-              <Tile
-                key={entry.id}
-                icon={KIND_ICONS[entry.kind]}
-                iconTone={KIND_TONES[entry.kind]}
-                title={entry.title}
-                description={tileDescription(entry) || undefined}
-                meta={meta.filter(Boolean).join(' · ')}
-                status={
-                  entry.access !== 'allow' && (
-                    <Badge tone={ACCESS_TONES[entry.access]}>
-                      {t(`vault.accessBadge.${entry.access}`)}
-                    </Badge>
-                  )
-                }
-                selected={
-                  panel?.kind === 'entry' &&
-                  panel.projectPath === projectPath &&
-                  panel.id === entry.id
-                }
-                onClick={() => openEntry(projectPath, entry.id)}
-              />
-            )
-          })}
+      count={count || undefined}
+      description={isEmpty ? emptyText : undefined}
+      actions={
+        <Button
+          size="sm"
+          variant="ghost"
+          icon={FolderPlus}
+          onClick={() => openFolder(projectPath, scope, null)}>
+          {t('vault.folders.new')}
+        </Button>
+      }>
+      {!isEmpty && (
+        <div className={styles.section}>
+          {groups.folders.map((group) => (
+            <FolderGroup
+              key={group.folder.id}
+              group={group}
+              projectPath={projectPath}
+              isSearching={isSearching}
+            />
+          ))}
+          {groups.loose.length > 0 && (
+            <EntryTiles entries={groups.loose} projectPath={projectPath} />
+          )}
         </div>
       )}
     </Section>

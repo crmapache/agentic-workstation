@@ -1,4 +1,4 @@
-import type { SecretDraft, SecretTarget } from '@shared/secrets'
+import type { SecretDraft, SecretTarget, SecretFolderDraft } from '@shared/secrets'
 import { SECRET_KINDS, SECRET_ACCESS } from '@shared/secrets'
 
 import { assertOneOf, assertString } from './validate'
@@ -36,6 +36,7 @@ export const parseSecretDraft = (value: unknown): SecretDraft => {
   return {
     id,
     scope: assertOneOf(draft['scope'], SCOPES, 'scope'),
+    folder: draft['folder'] === null ? null : stringOf(draft['folder'], 'folder'),
     kind: assertOneOf(draft['kind'], SECRET_KINDS, 'kind'),
     title: stringOf(draft['title'], 'title'),
     urls: listOf(draft['urls'], 'urls').map((url) => stringOf(url, 'urls')),
@@ -63,6 +64,17 @@ export const parseSecretDraft = (value: unknown): SecretDraft => {
       }
     }),
     access: assertOneOf(draft['access'], SECRET_ACCESS, 'access'),
+  }
+}
+
+/** Папка из окна: новая (id null) или новое имя; смысл имени - в secret-folders.ts. */
+export const parseFolderDraft = (value: unknown): SecretFolderDraft => {
+  const folder = recordOf(value, 'folder')
+
+  return {
+    id: folder['id'] === null ? null : stringOf(folder['id'], 'id'),
+    scope: assertOneOf(folder['scope'], SCOPES, 'scope'),
+    name: stringOf(folder['name'], 'name'),
   }
 }
 

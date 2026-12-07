@@ -2,7 +2,6 @@ import { useTranslation } from 'react-i18next'
 
 import { SECRET_LIMITS } from '@shared/secrets'
 
-import { TextArea } from '@agentic-workstation/ui/TextArea'
 import { TextField } from '@agentic-workstation/ui/TextField'
 
 import { CODE_FIELDS } from '../EntryForm.constants'
@@ -11,30 +10,17 @@ import type { EntryFormPartProps } from '../EntryForm.types'
 import { SecretInput } from './SecretInput'
 
 /**
- * Вход на сайт: сайты (по одному на строку - пароль уходит только на их страницы), логин,
- * пароль с генератором и секрет 2FA. Код 2FA считает главный процесс, окно видит только код.
+ * Вход на сайт одним рядом: логин, пароль с генератором и секрет 2FA. Код 2FA считает главный
+ * процесс, окно видит только код. Сайты входа - SitesField, рядом с заметкой: многострочное
+ * поле в ряду с однострочными оставило бы дыру под ними.
  */
 export const LoginFields = ({ form }: EntryFormPartProps) => {
   const { t } = useTranslation()
-  const { state, problems, error } = form
-  const codeOn = (field: 'sites' | 'totp') =>
-    error && CODE_FIELDS[error] === field ? t(`vault.codes.${error}`) : null
-  const sitesError =
-    problems.badSites.length > 0
-      ? t('vault.form.errors.badSites', { sites: problems.badSites.join(', ') })
-      : codeOn('sites')
-  const totpError = codeOn('totp')
+  const { state, error } = form
+  const totpError = error && CODE_FIELDS[error] === 'totp' ? t(`vault.codes.${error}`) : null
 
   return (
-    <>
-      <TextArea
-        label={t('vault.form.sites')}
-        placeholder={t('vault.form.sitesPlaceholder')}
-        value={state.sites}
-        maxLength={SECRET_LIMITS.url * SECRET_LIMITS.urls}
-        error={sitesError ?? undefined}
-        onChange={(sites) => form.patch({ sites })}
-      />
+    <div className={styles.row}>
       <TextField
         label={t('vault.form.username')}
         value={state.username}
@@ -63,6 +49,6 @@ export const LoginFields = ({ form }: EntryFormPartProps) => {
         />
         {totpError && <p className={styles.error}>{totpError}</p>}
       </div>
-    </>
+    </div>
   )
 }

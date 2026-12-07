@@ -4,19 +4,25 @@ import type { SecretsCode, SecretEntryView } from '@shared/secrets'
 import { SECRET_LIMITS } from '@shared/secrets'
 
 import { useVaultActions } from '../vault.queries'
+import type { EntryPlace } from '../vault.types'
 import { invoke } from '../../../lib/ipc'
 import { useActiveProject } from '../../../state/workspace.queries'
 import type { EntryForm, EntryFormState } from './EntryForm.types'
 import { formOf, draftOf, formParts, isSendable, formProblems } from './EntryForm.utils'
 
 /**
- * Форма записи хранилища: правка (entry) или новая (null). Набранные секреты живут только здесь,
- * в состоянии окна, и пропадают с ним или с reset. Любая правка снимает прошлый отказ.
+ * Форма записи хранилища: правка (entry) или новая (null), у новой - раздел и папка, откуда её
+ * начали (place). Набранные секреты живут только здесь, в состоянии окна, и пропадают с ним или
+ * с reset. Любая правка снимает прошлый отказ.
  */
-export const useEntryForm = (entry: SecretEntryView | null, isHome: boolean): EntryForm => {
+export const useEntryForm = (
+  entry: SecretEntryView | null,
+  isHome: boolean,
+  place: EntryPlace | null,
+): EntryForm => {
   const project = useActiveProject()
   const actions = useVaultActions()
-  const [state, setState] = useState(() => formOf(entry, isHome))
+  const [state, setState] = useState(() => formOf(entry, isHome, place))
   const [error, setError] = useState<SecretsCode | null>(null)
   const parts = formParts(state)
   const problems = formProblems(state)
@@ -110,7 +116,7 @@ export const useEntryForm = (entry: SecretEntryView | null, isHome: boolean): En
   }
 
   const reset = () => {
-    setState(formOf(entry, isHome))
+    setState(formOf(entry, isHome, place))
     setError(null)
   }
 

@@ -7,6 +7,7 @@ import { PageHeader } from '@agentic-workstation/ui/PageHeader'
 
 import { useSecrets } from '../vault.queries'
 import { useVaultStore } from '../vault.store'
+import { useCloudButton } from '../../../state/cloud-button.context'
 import { useActiveProject } from '../../../state/workspace.queries'
 import styles from './VaultView.module.scss'
 import { VaultBody } from './parts/VaultBody'
@@ -14,12 +15,14 @@ import { VaultModals } from './parts/VaultModals'
 
 /**
  * Хранилище секретов (ADR 0168) - вид середины окна: логины, заметки и ключи API открытого
- * проекта и общие на все проекты. Значений здесь нет: их открывает «глаз» в окне записи, а ИИ
+ * проекта и общие на все проекты, по папкам (ADR 0169). Значок облака в шапке - синхронизация и
+ * ключ аккаунта, тот же, что у трекера. Значений здесь нет: их открывает «глаз» в окне записи, а ИИ
  * пользуется записями ссылкой, не видя их. Всё состояние - у главного процесса.
  */
 export const VaultView = () => {
   const { t } = useTranslation()
   const project = useActiveProject()
+  const cloudButton = useCloudButton()
   const { data: view } = useSecrets(project)
   const openNew = useVaultStore((store) => store.openNew)
   const canCreate = view?.available === true
@@ -42,14 +45,17 @@ export const VaultView = () => {
           />
         }
         actions={
-          <Button
-            variant="primary"
-            size="sm"
-            icon={Plus}
-            disabled={!canCreate}
-            onClick={handleCreate}>
-            {t('vault.newEntry')}
-          </Button>
+          <div className={styles.actions}>
+            {cloudButton}
+            <Button
+              variant="primary"
+              size="sm"
+              icon={Plus}
+              disabled={!canCreate}
+              onClick={handleCreate}>
+              {t('vault.newEntry')}
+            </Button>
+          </div>
         }
       />
       <div className={styles.scroller}>
