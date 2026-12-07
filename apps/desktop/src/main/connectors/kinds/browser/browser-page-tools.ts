@@ -18,6 +18,7 @@ import {
   REF_PROPERTY,
   TAB_PROPERTY,
 } from './browser-args'
+import { refuseScriptAfterSecret } from './browser-secret'
 
 /** Переход загружается не дольше: дальше модель получает ответ, а страница грузится сама. */
 const NAVIGATE_SETTLE_MS = 30_000
@@ -177,6 +178,9 @@ export const BROWSER_PAGE_TOOLS: NativeTool<BrowserAgent>[] = [
     ]),
     run: async (args, agent, call) => {
       const page = await agent.page(agentCall(call), tabArg(args))
+
+      await refuseScriptAfterSecret(page)
+
       const { text, scripted } = await evaluate(
         page,
         stringArg(args, 'expression', true),

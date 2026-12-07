@@ -18,6 +18,7 @@ import { BROWSER_GUIDE, BROWSER_COMPUTER_NOTE } from './kinds/browser/browser-gu
 import { COMPUTER_GUIDE } from './kinds/computer/computer-guide'
 import { EXTENSIONS_GUIDE } from './kinds/extensions/extensions-source'
 import { NOTIFICATIONS_GUIDE } from './kinds/notifications/notifications-guide'
+import { VAULT_GUIDE } from './kinds/vault/vault-guide'
 import { WALKTHROUGH_GUIDE } from './kinds/walkthrough/walkthrough-guide'
 import { WORKSTATION_GUIDE } from './kinds/workstation/workstation-guide'
 
@@ -114,6 +115,7 @@ export const SERVICE_NAME: Record<StoredConnector['kind'], string> = {
   notifications: "the user's Agentic Workstation notifications",
   workstation: 'Agentic Workstation itself, the IDE you run in',
   extensions: 'tools of Agentic Workstation extensions',
+  vault: "the user's vault of logins, notes and API keys in Agentic Workstation",
   mcp: 'MCP server',
   command: 'MCP server',
   http: 'API',
@@ -170,6 +172,7 @@ const KIND_GUIDE: Partial<Record<StoredConnector['kind'], string>> = {
   notifications: NOTIFICATIONS_GUIDE,
   workstation: WORKSTATION_GUIDE,
   extensions: EXTENSIONS_GUIDE,
+  vault: VAULT_GUIDE,
 }
 
 /**

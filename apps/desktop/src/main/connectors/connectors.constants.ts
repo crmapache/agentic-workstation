@@ -37,6 +37,7 @@ export const SERVER_PREFIX: Record<ConnectorKind, string> = {
   notifications: 'notifications',
   workstation: 'workstation',
   extensions: 'extensions',
+  vault: 'vault',
   mcp: '',
   command: '',
   http: '',

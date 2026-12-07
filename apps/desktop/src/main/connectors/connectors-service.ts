@@ -14,6 +14,7 @@ import type {
 import { walkthroughMissing } from '@shared/walkthrough'
 
 import type { ComputerRuntime } from '../computer/computer-runtime'
+import type { SecretsLink } from '../secrets/secrets-link'
 import type { WorkstationLink } from '../workstation/workstation-link'
 import { CalendarConnectors } from './calendar-access'
 import { ConnectorAccess } from './connector-access'
@@ -96,6 +97,7 @@ export class ConnectorsService {
       places.mcpConfigDir,
       places.version,
       this.live,
+      () => places.secrets.scrub(),
     )
     this.goals = new GoalConnectors(registry, (id) => this.live.get(id), this.gateway)
     this.calendar = new CalendarConnectors(
@@ -194,6 +196,11 @@ export class ConnectorsService {
   /** Связь коннектора самой IDE (ADR 0090): в неё встают сценарии, задания и панели. */
   get workstation(): WorkstationLink {
     return this.places.workstation
+  }
+
+  /** Связь с хранилищем секретов (ADR 0168): в неё встанет хранилище, когда поднимется. */
+  get secrets(): SecretsLink {
+    return this.places.secrets
   }
 
   /** Computer Use (ADR 0057): капсула зовёт его паузу и остановку, окно - разрешения. */

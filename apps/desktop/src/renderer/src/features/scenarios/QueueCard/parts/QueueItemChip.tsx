@@ -22,7 +22,8 @@ import { QueueRunning } from './QueueRunning'
  * Один сценарий очереди строкой во всю ширину: слева место, имя, состояние, метка «встанет после
  * него», ответы; справа кнопки (QueueItemActions) и у самого края цифры прогона или меню ждущего
  * (QueueItemEnd). С прогоном строка нажимается вся и открывает его (клавиатуре - кнопка имени).
- * Идущий раскрывается: под шапкой этап и дорога карточек (QueueRunning). Отказ старта - под
+ * Идущий раскрывается: под шапкой и цифрами, за чертой, - этап, дорога карточек и его кнопки
+ * (QueueRunning). Отказ старта - под
  * именем, если его не сказала полоса остановки. Пометка - карточка трекера без сценария - бледная,
  * с «Skipped» сразу: очередь пройдёт мимо неё.
  */
@@ -108,16 +109,11 @@ export const QueueItemChip = ({ queue, item, number, run, goOn }: QueueItemChipP
               <ScenarioFormsAnswers inputs={item.inputs} />
             </div>
           )}
-          {isRunning && run && <QueueRunning queue={queue} live={run} />}
         </div>
-        <QueueItemActions
-          queue={queue}
-          item={item}
-          live={isRunning ? run : undefined}
-          goOn={goOn}
-        />
+        <QueueItemActions queue={queue} item={item} goOn={goOn} />
       </div>
       <QueueItemEnd queue={queue} item={item} run={run} />
+      {isRunning && <QueueRunning queue={queue} item={item} live={run} />}
     </li>
   )
 }

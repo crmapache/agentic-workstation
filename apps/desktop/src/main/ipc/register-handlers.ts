@@ -17,6 +17,7 @@ import type { OpenModelsService } from '../opencode/opencode-service'
 import type { RemoteService } from '../remote/remote-service'
 import type { ScenarioService } from '../scenarios/scenario-service'
 import type { SearchService } from '../search/search-service'
+import type { SecretsRuntime } from '../secrets/secrets-setup'
 import type { ServiceAiService } from '../service-ai/service-ai-service'
 import type { SoundsService } from '../sounds/sounds-service'
 import type { StatsService } from '../statistics/stats-service'
@@ -59,6 +60,7 @@ import { createProjectSyncHandlers } from './project-sync-handlers'
 import { createRemoteHandlers } from './remote-handlers'
 import { createScenariosHandlers } from './scenarios-handlers'
 import { createSearchHandlers } from './search-handlers'
+import { createSecretsHandlers } from './secrets-handlers'
 import { createServiceAiHandlers } from './service-ai-handlers'
 import { createSoundsHandlers } from './sounds-handlers'
 import { createStatisticsHandlers } from './statistics-handlers'
@@ -121,6 +123,8 @@ type Services = HandlerContext & {
   tracker: TrackerRuntime
   /** Календарь звонков (ADR 0114): источники, синк, накладки. */
   calendar: CalendarRuntime
+  /** Хранилище секретов (ADR 0168): записи, «глаз» и копирование по нажатию человека. */
+  secrets: SecretsRuntime
   /** Меню приложения: кнопки полос окна в View (ADR 0112). */
   menu: ApplicationMenu
 }
@@ -164,6 +168,7 @@ export const createInvokeHandlers = (services: Services): InvokeHandlers => {
       services.tracker.cloud,
     ),
     ...createCalendarHandlers(services.calendar),
+    ...createSecretsHandlers(workspace, services.secrets.service),
     ...createOpenModelsHandlers(services.openModels),
     ...createEditorHandlers(workspace, history, services.definitions, (root, path) =>
       services.extensions.service.fileSaved(root, path),

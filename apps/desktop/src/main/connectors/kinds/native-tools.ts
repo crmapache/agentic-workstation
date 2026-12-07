@@ -3,15 +3,22 @@ import type { Tool, CallToolResult } from '@modelcontextprotocol/sdk/types.js'
 
 import { toolJson, toolError, SignedOutError } from '../connector-source'
 import type { SourceTool, SourceLaunch, ConnectorSource } from '../connector-source'
+import type { SecretsLink } from '../../secrets/secrets-link'
 
 /** Аргументы вызова не те: модель увидит текст и поправит вызов. */
 export class ArgumentError extends Error {}
 
 /**
  * Чей вызов: процесс разговора (вызов не через шлюз - null) и отмена провайдером. Нужен
- * инструментам, которые держат что-то на разговор, - сессии браузера.
+ * инструментам, которые держат что-то на разговор, - сессии браузера. secrets - хранилище
+ * секретов (ADR 0168) у источников, чьи инструменты подставляют значения по ссылке (Browser,
+ * Computer Use); у остальных его нет.
  */
-export type NativeCall = { launch: SourceLaunch | null; signal: AbortSignal | undefined }
+export type NativeCall = {
+  launch: SourceLaunch | null
+  signal: AbortSignal | undefined
+  secrets?: SecretsLink | null | undefined
+}
 
 /**
  * Ответ инструмента как есть, а не JSON: картинка (снимок экрана браузера) или длинный текст,
@@ -43,6 +50,8 @@ export type NativeHooks = {
   idle?: (conversationId: string) => void
   endConversation?: (conversationId: string) => void
   dispose?: () => Promise<void>
+  /** Хранилище секретов: инструменты источника подставляют значения по ссылке (ADR 0168). */
+  secrets?: SecretsLink | null | undefined
 }
 
 /** Ошибки, текст которых модели полезен: неверные аргументы и отказ сервиса. */
@@ -84,7 +93,11 @@ export class NativeSource<Api> implements ConnectorSource {
     if (!tool) return toolError(`Unknown tool ${name}`)
 
     try {
-      const value = await tool.run(args, this.api, { launch: launch ?? null, signal })
+      const value = await tool.run(args, this.api, {
+        launch: launch ?? null,
+        signal,
+        secrets: this.hooks.secrets ?? null,
+      })
 
       return value instanceof ToolOutput ? value.result : toolJson(value)
     } catch (error) {

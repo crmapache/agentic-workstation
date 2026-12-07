@@ -4,6 +4,7 @@ import {
   Plug,
   Puzzle,
   FileCode,
+  KeyRound,
   Workflow,
   ChartColumn,
   CalendarDays,
@@ -17,9 +18,9 @@ import type { ViewDescriptor } from './views.types'
 /**
  * Виды середины окна (зона 6) в порядке иконок полосы слева от неё. Файл - то, что
  * открыли из левой панели; трекер задач (ADR 0101), сценарии, задания по расписанию, статистика, коннекторы (ADR 0029) и
- * уведомления (ADR 0069), расширения (ADR 0091) - возможности всей IDE, а не одного провайдера LLM. Новый вид: id в MainViewId и MAIN_VIEW_IDS, компонент в своей
- * фиче, запись здесь. Коннекторы, расширения и уведомления открывают реже - их кнопки прижаты к
- * низу полосы, уведомления в самом низу.
+ * уведомления (ADR 0069), расширения (ADR 0091), хранилище секретов (ADR 0168) - возможности всей IDE, а не одного провайдера LLM. Новый вид: id в MainViewId и MAIN_VIEW_IDS, компонент в своей
+ * фиче, запись здесь. Коннекторы, расширения, уведомления и хранилище открывают реже - их кнопки
+ * прижаты к низу полосы, хранилище - сразу под колокольчиком уведомлений.
  */
 export const MAIN_VIEWS: readonly ViewDescriptor<MainViewId>[] = [
   {
@@ -118,6 +119,28 @@ export const MAIN_VIEWS: readonly ViewDescriptor<MainViewId>[] = [
     Component: lazy(() =>
       import('../../features/inbox/InboxView/InboxView').then((module) => ({
         default: module.InboxView,
+      })),
+    ),
+  },
+  {
+    id: 'vault',
+    group: 'bottom',
+    icon: KeyRound,
+    labelKey: 'mainViews.vault',
+    keywords: [
+      'passwords',
+      'secrets',
+      'logins',
+      'credentials',
+      'keys',
+      'api keys',
+      '2fa',
+      'otp',
+      'env',
+    ],
+    Component: lazy(() =>
+      import('../../features/vault/VaultView/VaultView').then((module) => ({
+        default: module.VaultView,
       })),
     ),
   },

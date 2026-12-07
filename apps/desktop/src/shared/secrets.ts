@@ -1,0 +1,146 @@
+/**
+ * Хранилище секретов (ADR 0168): логины, заметки и ключи API проекта и общие на все проекты.
+ * Окно получает записи без секретных значений - пароль, код 2FA, заметку, скрытые поля и
+ * значения переменных оно видит только по нажатию человека («глаз»), а ИИ - никогда: он
+ * подставляет их ссылкой, и значение вставляет главный процесс.
+ */
+
+/** login - вход на сайт; note - защищённая заметка; env - ключи API переменными окружения. */
+export type SecretKind = 'login' | 'note' | 'env'
+
+export const SECRET_KINDS: readonly SecretKind[] = ['login', 'note', 'env']
+
+/** Что ИИ может с записью: пользоваться без вопроса, спрашивать каждый раз, ничего. */
+export type SecretAccess = 'allow' | 'ask' | 'deny'
+
+export const SECRET_ACCESS: readonly SecretAccess[] = ['allow', 'ask', 'deny']
+
+/** Новая запись - без вопроса: так решил владелец (ИИ работает, пока его нет рядом). */
+export const DEFAULT_SECRET_ACCESS: SecretAccess = 'allow'
+
+/** Где запись видна: в своём проекте или во всех (живёт в Home). */
+export type SecretScope = 'project' | 'everywhere'
+
+/** Своё поле записи. Скрытое - секрет, как пароль; открытое видят окно и ИИ. */
+export type SecretFieldView = { id: string; name: string; hidden: boolean; value: string }
+
+/** Переменная окружения записи ключей: имя видно, значение - нет. */
+export type SecretVarView = { id: string; name: string; filled: boolean }
+
+export type SecretEntryView = {
+  id: string
+  scope: SecretScope
+  kind: SecretKind
+  title: string
+  urls: string[]
+  username: string
+  hasPassword: boolean
+  hasTotp: boolean
+  hasNote: boolean
+  /** Значение скрытого поля - пусто: его открывает только «глаз». */
+  fields: SecretFieldView[]
+  vars: SecretVarView[]
+  access: SecretAccess
+  createdAt: number
+  updatedAt: number
+  /** Когда ИИ последний раз подставлял её; 0 - не подставлял на этом компьютере. */
+  usedAt: number
+}
+
+/** Чем секрет ушёл: в страницу браузера, на экран, в команду, в буфер человеком. */
+export type SecretUsePurpose = 'browser' | 'screen' | 'command' | 'copy'
+
+/** Одно использование записи - только на этом компьютере, без значения. */
+export type SecretUse = {
+  at: number
+  /** Что подставлено словами: password, username, 2FA code, имя поля или переменной. */
+  field: string
+  purpose: SecretUsePurpose
+  /** Куда: адрес страницы, приложение, первое слово команды. */
+  where: string
+  /** Кто: провайдер и вкладка разговора, или «You». */
+  who: string
+  /** Человек отказал в карточке или запись закрыта для ИИ. */
+  refused: boolean
+}
+
+export type SecretsView = {
+  projectPath: string
+  /** Нет шифрования (связки ключей) - хранилище не пишет на диск ни строки. */
+  available: boolean
+  /** Открыт Home: его записи и есть общие на все проекты. */
+  isHome: boolean
+  /** Записи проекта и общие; у Home - только общие. */
+  entries: SecretEntryView[]
+}
+
+/**
+ * Запись из формы окна. Секретное значение: undefined - оставить как есть (окно его не знает),
+ * строка - заменить, пустая - стереть.
+ */
+export type SecretDraft = {
+  /** null - новая запись. */
+  id: string | null
+  scope: SecretScope
+  kind: SecretKind
+  title: string
+  urls: string[]
+  username: string
+  password?: string | undefined
+  totp?: string | undefined
+  note?: string | undefined
+  fields: { id: string; name: string; hidden: boolean; value?: string | undefined }[]
+  vars: { id: string; name: string; value?: string | undefined }[]
+  access: SecretAccess
+}
+
+/**
+ * Что открыть или скопировать: пароль, код 2FA (сейчас), заметка, своё поле (`field:<id>`) или
+ * переменная (`var:<id>`). Логин и открытое поле окно и так знает - копирует их само.
+ */
+export type SecretTarget = 'password' | 'totp' | 'note' | `field:${string}` | `var:${string}`
+
+/** Отказ словом, на которое у окна есть текст. */
+export type SecretsCode =
+  | 'noKeychain'
+  | 'notFound'
+  | 'badTitle'
+  | 'badName'
+  | 'badUrl'
+  | 'badTotp'
+  | 'tooLong'
+  | 'tooMany'
+  | 'notWritten'
+
+export type SecretsOutcome =
+  { ok: true; view: SecretsView; id: string | null } | { ok: false; code: SecretsCode }
+
+/** Открытое значение; у кода 2FA - до какого момента он верен. */
+export type SecretRevealOutcome =
+  { ok: true; value: string; validUntil: number | null } | { ok: false; code: SecretsCode }
+
+/** Скопировано главным процессом: буфер очистится в clearsAt, если в нём ещё это значение. */
+export type SecretCopyOutcome = { ok: true; clearsAt: number } | { ok: false; code: SecretsCode }
+
+/** Сколько живёт скопированный секрет в буфере. */
+export const SECRET_CLIPBOARD_MS = 30_000
+
+/** Пределы записи: она уходит в облако одним шифром, а у шифра свой потолок. */
+export const SECRET_LIMITS = {
+  title: 200,
+  url: 2_000,
+  urls: 10,
+  username: 500,
+  password: 4_096,
+  totp: 500,
+  note: 20_000,
+  fieldName: 100,
+  fieldValue: 4_096,
+  fields: 30,
+  vars: 50,
+  /** Весь текст записи; в облаке потолок шифра - 96 КиБ. */
+  record: 60_000,
+} as const
+
+/** Имя переменной окружения: как в оболочке. */
+export const ENV_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/

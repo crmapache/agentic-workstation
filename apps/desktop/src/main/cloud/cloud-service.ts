@@ -12,7 +12,7 @@ import { openRecord, sealRecord } from '@agentic-workstation/cloud-protocol/node
 
 import type { JsonFile } from '../storage/json-file'
 import type { Vault } from '../storage/vault'
-import type { TrackerBook } from '../tracker/tracker-book'
+import type { CloudBook } from './cloud-books'
 import type { CloudTransport } from './cloud-client'
 import type { SyncReport } from './cloud-sync'
 import { CloudSync } from './cloud-sync'
@@ -23,7 +23,8 @@ export type StoredCloud = { enabled: boolean; keySaved: boolean }
 export type CloudServiceOptions = {
   vault: Vault
   file: JsonFile<StoredCloud>
-  book: TrackerBook
+  /** Книги одним аккаунтом: трекер и хранилище секретов (CloudBooks). */
+  book: CloudBook
   transportFor: (account: CloudAccount) => CloudTransport
   onState: (state: CloudState) => void
   /** Показать ключ человеку окном главного процесса; true - он его скопировал. */

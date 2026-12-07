@@ -55,8 +55,6 @@ export type QueueItemChipProps = {
 export type QueueItemActionsProps = {
   queue: ScenarioQueue
   item: QueueItem
-  /** Сводка идущего прогона; нет - строка не идёт или прогон только поднимается. */
-  live: RunSummary | undefined
   goOn: QueueGoOn | null
 }
 
@@ -76,8 +74,9 @@ export type QueueItemMenuProps = {
 
 export type QueueRunningProps = {
   queue: ScenarioQueue
-  /** Сводка идущего прогона: строка рисует его, только когда она пришла. */
-  live: RunSummary
+  item: QueueItem
+  /** Сводка идущего прогона; нет - прогон только поднимается: этап пустой, дороги ещё нет. */
+  live: RunSummary | undefined
 }
 
 export type RunControlsProps = {

@@ -298,6 +298,11 @@
         "name": "Extensions",
         "hint": "Built in: tools that your IDE extensions give to every chat",
         "short": "Extensions"
+      },
+      "vault": {
+        "name": "Vault",
+        "hint": "Built in: logins and keys from your Vault that the AI fills in without seeing them",
+        "short": "Vault"
       }
     },
     "status": {
@@ -896,6 +901,7 @@
     "statistics": "Statistics",
     "connectors": "Connectors",
     "inbox": "Notifications",
+    "vault": "Vault",
     "extensions": "Extensions"
   },
   "providerViews": {
@@ -4624,8 +4630,7 @@
       "markDoing": "Mark in progress",
       "markNotDoing": "Mark not in progress",
       "doing": "In progress",
-      "taskPlaceholder": "Task name, Enter to add",
-      "followUpPlaceholder": "Follow-up name, Enter to add"
+      "taskPlaceholder": "Task name, Enter to add"
     },
     "quickAdd": {
       "label": "New card name",
@@ -5208,6 +5213,167 @@
       "weeks": "Read ahead",
       "weeksN_one": "{{count}} week",
       "weeksN_other": "{{count}} weeks"
+    }
+  },
+  "vault": {
+    "title": "Vault",
+    "newEntry": "New entry",
+    "search": "Search by name, website or username",
+    "noMatches": "No matches",
+    "help": {
+      "label": "About the vault",
+      "title": "Vault",
+      "text": "The vault keeps logins, secure notes and API keys. Entries of a project are seen only in that project. Entries marked Everywhere live in Home and are seen in every project.\n\nThe AI uses an entry by reference and never sees its values. It fills a login on the entry's websites in your Chrome or types it on screen with Computer Use, and passes API keys to commands as environment variables. A password goes only to pages of the websites listed in the entry.\n\nAI access is set for each entry: Use without asking, Ask me each time, or Never. Recent use in an entry shows who used it, what and where on this computer.\n\nValues stay hidden in this window too. The eye shows a value for a short time. Copy puts it on the clipboard, and the clipboard is cleared after 30 seconds.\n\nEntries sync to the IDE cloud encrypted with your account key, so the server can't read them."
+    },
+    "sections": {
+      "project": "This project",
+      "everywhere": "Everywhere"
+    },
+    "sectionEmpty": {
+      "project": "Nothing saved for this project yet",
+      "everywhere": "Nothing shared with every project yet"
+    },
+    "empty": {
+      "title": "The vault is empty",
+      "description": "Save logins, secure notes and API keys the AI can use without seeing them."
+    },
+    "unavailable": {
+      "title": "The keychain is unavailable",
+      "description": "The vault encrypts entries with the keychain of this computer. Without it nothing can be stored."
+    },
+    "kinds": {
+      "login": "Login",
+      "note": "Secure note",
+      "env": "API keys"
+    },
+    "kindHints": {
+      "login": "Website, username, password and 2FA",
+      "note": "Text only you can read",
+      "env": "Environment variables for commands"
+    },
+    "access": {
+      "allow": "Use without asking",
+      "ask": "Ask me each time",
+      "deny": "Never"
+    },
+    "accessHints": {
+      "allow": "The AI uses it on its own",
+      "ask": "Each use waits for your OK",
+      "deny": "The AI can't use it"
+    },
+    "accessBadge": {
+      "allow": "AI can use",
+      "ask": "AI asks",
+      "deny": "AI off"
+    },
+    "scopes": {
+      "project": "This project",
+      "everywhere": "Everywhere"
+    },
+    "scopeHints": {
+      "project": "Only this project sees it",
+      "everywhere": "Every project sees it, it lives in Home"
+    },
+    "tile": {
+      "totp": "2FA"
+    },
+    "actions": {
+      "show": "Show",
+      "hide": "Hide",
+      "copy": "Copy",
+      "copied": "Copied"
+    },
+    "rows": {
+      "site": "Website",
+      "username": "Username",
+      "password": "Password",
+      "totp": "2FA code",
+      "note": "Note",
+      "notSet": "Not set",
+      "validFor_one": "valid {{count}} more second",
+      "validFor_other": "valid {{count}} more seconds"
+    },
+    "entry": {
+      "edit": "Edit",
+      "delete": "Delete",
+      "empty": "Nothing is saved in this entry yet",
+      "copied_one": "Copied. The clipboard clears in {{count}} second",
+      "copied_other": "Copied. The clipboard clears in {{count}} seconds"
+    },
+    "uses": {
+      "title": "Recent use",
+      "loading": "Loading recent use",
+      "failed": "Couldn't load recent use",
+      "empty": "Not used on this computer yet",
+      "refused": "Refused",
+      "purposes": {
+        "browser": "{{field}} filled in the browser",
+        "screen": "{{field}} typed on screen",
+        "command": "{{field}} passed to a command",
+        "copy": "{{field}} copied"
+      }
+    },
+    "delete": {
+      "title": "Delete this entry?",
+      "note": "It is deleted for good, and the AI can no longer use it.",
+      "submit": "Delete"
+    },
+    "form": {
+      "newTitle": "New entry",
+      "editTitle": "Edit entry",
+      "kind": "Type",
+      "title": "Name",
+      "titlePlaceholder": {
+        "login": "GitHub",
+        "note": "Recovery codes",
+        "env": "OpenAI"
+      },
+      "sites": "Websites",
+      "sitesPlaceholder": "github.com, one per line",
+      "username": "Username",
+      "password": "Password",
+      "totp": "2FA secret",
+      "totpPlaceholder": "otpauth:// link or base32 key",
+      "note": "Note",
+      "access": "AI access",
+      "scope": "Visible in",
+      "unchanged": "Unchanged",
+      "removed": "Removed on save",
+      "remove": "Remove",
+      "keep": "Keep",
+      "generate": "Generate",
+      "loadNote": "Edit saved note",
+      "fields": "Custom fields",
+      "addField": "Add field",
+      "fieldName": "Name",
+      "fieldValue": "Value",
+      "fieldHidden": "Hidden, like a password",
+      "removeField": "Remove field",
+      "vars": "Variables",
+      "addVar": "Add variable",
+      "varName": "Variable name",
+      "varNamePlaceholder": "OPENAI_API_KEY",
+      "varValue": "Value",
+      "removeVar": "Remove variable",
+      "cancel": "Cancel",
+      "save": "Save",
+      "create": "Create",
+      "errors": {
+        "badSites": "Not a web address: {{sites}}",
+        "nameRequired": "Give it a name",
+        "envName": "Letters, digits and _ only, not starting with a digit"
+      }
+    },
+    "codes": {
+      "noKeychain": "The keychain is unavailable, so the vault can't store anything",
+      "notFound": "This entry is gone. It may have been deleted elsewhere",
+      "badTitle": "Give the entry a name",
+      "badName": "A field or variable has a name that isn't allowed",
+      "badUrl": "One of the websites isn't a web address",
+      "badTotp": "Not a 2FA secret. Paste the otpauth:// link or the base32 key",
+      "tooLong": "The entry is too long to save",
+      "tooMany": "Too many websites, fields or variables in one entry",
+      "notWritten": "Couldn't save the vault. Try again"
     }
   }
 }

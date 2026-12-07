@@ -21,6 +21,11 @@ export const QUERY_KEYS = {
   workspace: ['workspace'],
   /** Доска трекера проекта IDE (ADR 0101) - по пути: id проекта меняется с каждым открытием. */
   trackerBoard: (projectPath: string) => ['tracker', 'board', projectPath],
+  /**
+   * Записи хранилища секретов проекта и общие (ADR 0168) - по пути, как доска трекера. Значений
+   * секретов здесь нет: открытое «глазом» живёт только в состоянии окна записи.
+   */
+  secrets: (projectPath: string) => ['secrets', projectPath],
   /** Облако IDE (ADR 0102): синхронизация доски, аккаунт. */
   cloudState: ['cloud', 'state'],
   /** Календарь звонков (ADR 0114): источники и синк. */

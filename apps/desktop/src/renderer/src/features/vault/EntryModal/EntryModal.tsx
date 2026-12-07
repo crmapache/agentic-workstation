@@ -1,0 +1,131 @@
+import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
+
+import { Badge } from '@agentic-workstation/ui/Badge'
+import { Modal } from '@agentic-workstation/ui/Modal'
+
+import { KIND_ICONS, KIND_TONES, ACCESS_TONES } from '../vault.constants'
+import { useVaultActions } from '../vault.queries'
+import { useVaultStore } from '../vault.store'
+import type { VaultNotice } from '../vault.types'
+import { EntryDetails } from '../EntryDetails/EntryDetails'
+import { EntryForm } from '../EntryForm/EntryForm'
+import { CODE_FIELDS } from '../EntryForm/EntryForm.constants'
+import { useEntryForm } from '../EntryForm/EntryForm.hooks'
+import type { EntryModalProps } from './EntryModal.types'
+import { DeleteDialog } from './parts/DeleteDialog'
+import { EntryFooter } from './parts/EntryFooter'
+
+/**
+ * Окно записи хранилища. Открытая запись сначала читается (EntryDetails): секреты точками,
+ * «глаз» и копия. Edit переводит в правку (EntryForm), Save и Cancel возвращают к чтению; новая
+ * запись - сразу в правке. Одно окно на оба режима: смена режима не закрывает и не открывает
+ * его заново. Открытое и набранное живёт только здесь и уходит с окном.
+ */
+export const EntryModal = ({ view, entry }: EntryModalProps) => {
+  const { t } = useTranslation()
+  const close = useVaultStore((store) => store.close)
+  const actions = useVaultActions()
+  const form = useEntryForm(entry, view.isHome)
+  const [isEditing, setIsEditing] = useState(entry === null)
+  const [isDeleting, setIsDeleting] = useState(false)
+  const [notice, setNotice] = useState<VaultNotice | null>(null)
+  const kind = isEditing ? form.state.kind : (entry?.kind ?? form.state.kind)
+  // Отказ формы со своим полем стоит под полем, остальные - строкой в подвале.
+  const formNotice: VaultNotice | null =
+    form.error && !CODE_FIELDS[form.error] ? { kind: 'failed', code: form.error } : null
+  const title = !entry
+    ? t('vault.form.newTitle')
+    : isEditing
+      ? t('vault.form.editTitle')
+      : entry.title
+  const description = entry
+    ? [isEditing ? entry.title : t(`vault.kinds.${entry.kind}`), t(`vault.scopes.${entry.scope}`)]
+        .filter(Boolean)
+        .join(' · ')
+    : undefined
+
+  const handleEdit = () => {
+    form.reset()
+    setNotice(null)
+    setIsEditing(true)
+  }
+
+  const handleCancel = () => {
+    if (!entry) {
+      close()
+
+      return
+    }
+
+    form.reset()
+    setIsEditing(false)
+  }
+
+  const handleSave = async () => {
+    if (!(await form.save())) return
+
+    if (!entry) {
+      close()
+
+      return
+    }
+
+    form.reset()
+    setIsEditing(false)
+  }
+
+  const handleDelete = async () => {
+    setIsDeleting(false)
+
+    if (!entry) return
+
+    const result = await actions.remove(entry.id)
+
+    if (result.ok) close()
+    else setNotice({ kind: 'failed', code: result.code })
+  }
+
+  return (
+    <Modal
+      open
+      icon={KIND_ICONS[kind]}
+      iconTone={KIND_TONES[kind]}
+      title={title}
+      description={description}
+      headerActions={
+        entry &&
+        !isEditing && (
+          <Badge tone={ACCESS_TONES[entry.access]}>{t(`vault.accessBadge.${entry.access}`)}</Badge>
+        )
+      }
+      closeLabel={t('common.close')}
+      onClose={close}
+      footer={
+        <EntryFooter
+          isEditing={isEditing}
+          isNew={!entry}
+          canSave={form.canSave}
+          notice={isEditing ? formNotice : notice}
+          onDelete={() => setIsDeleting(true)}
+          onEdit={handleEdit}
+          onCancel={handleCancel}
+          onSave={() => void handleSave()}
+        />
+      }>
+      {isEditing || !entry ? (
+        <EntryForm form={form} isHome={view.isHome} />
+      ) : (
+        <EntryDetails key={entry.id} entry={entry} onNotice={setNotice} />
+      )}
+      {entry && (
+        <DeleteDialog
+          open={isDeleting}
+          title={entry.title}
+          onCancel={() => setIsDeleting(false)}
+          onConfirm={() => void handleDelete()}
+        />
+      )}
+    </Modal>
+  )
+}

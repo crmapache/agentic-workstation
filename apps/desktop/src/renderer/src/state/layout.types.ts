@@ -14,6 +14,7 @@ export type MainViewId =
   | 'statistics'
   | 'connectors'
   | 'inbox'
+  | 'vault'
   | 'extensions'
   | ExtensionViewId
 

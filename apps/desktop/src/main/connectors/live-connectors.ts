@@ -46,6 +46,7 @@ export class LiveConnectors {
         computer: this.places.computer,
         inbox: this.places.inbox,
         workstation: this.places.workstation,
+        secrets: this.places.secrets,
         openBrowserProfile: (name) => this.places.browser.openProfile(name),
       },
       {

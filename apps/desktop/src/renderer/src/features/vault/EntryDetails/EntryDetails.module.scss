@@ -1,0 +1,196 @@
+@use '@agentic-workstation/ui/mixins' as *;
+
+// Строки записи и журнал под ними - с воздухом между ними, как между полями формы.
+.details {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+// Строки записи - на тёмной подложке в рамке, между строками линия: подпись и значение читаются
+// парой, соседние не сливаются в один столбец текста.
+.rows {
+  display: flex;
+  flex-direction: column;
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background-color: var(--color-surface-sunken);
+}
+
+// Подпись и значение слева, кнопки справа - по середине строки.
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+  padding: var(--space-2) var(--space-3);
+
+  & + & {
+    border-top: var(--border-width) solid var(--color-border);
+  }
+}
+
+// Открытая заметка растёт вниз: кнопки остаются у верха строки, рядом с подписью.
+.top {
+  align-items: flex-start;
+}
+
+.rowText {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-0-5);
+  min-width: 0;
+}
+
+.rowLabel {
+  color: var(--color-fg-subtle);
+  font-size: var(--font-size-xs);
+  overflow-wrap: anywhere;
+}
+
+// Имя переменной окружения - как в оболочке.
+.mono {
+  @include code-font;
+}
+
+.rowValue {
+  min-width: 0;
+  color: var(--color-fg);
+  font-size: var(--font-size-md);
+  line-height: var(--line-height-snug);
+}
+
+.rowActions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.text {
+  overflow-wrap: anywhere;
+}
+
+.link {
+  color: var(--color-info);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+  text-underline-offset: var(--space-0-5);
+
+  @media (hover: hover) {
+    &:hover {
+      text-decoration: underline;
+    }
+  }
+}
+
+// Точки на месте секрета - тише значения: это не значение, а место под ним.
+.mask {
+  color: var(--color-fg-subtle);
+  letter-spacing: var(--letter-spacing-caps);
+}
+
+// Открытый секрет - моноширинным: l и 1, O и 0 различимы, его вводят глазами.
+.secret {
+  @include code-font;
+
+  overflow-wrap: anywhere;
+}
+
+// Открытая заметка - обычным шрифтом, со своими переносами строк.
+.note {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+// Код 2FA и его срок - в одну строку, срок тише.
+.totp {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+
+.aside {
+  @include code-font;
+
+  color: var(--color-fg-muted);
+  font-size: var(--font-size-xs);
+}
+
+.muted {
+  color: var(--color-fg-subtle);
+}
+
+.hint {
+  margin: 0;
+  color: var(--color-fg-muted);
+  font-size: var(--font-size-sm);
+}
+
+// «Recent use»: строка-раскрывашка и журнал под ней, с линией слева под стрелкой.
+.uses {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.usesTitle {
+  color: var(--color-fg);
+  font-size: var(--font-size-sm);
+}
+
+.usesBody {
+  @include disclosure-body;
+
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding-block: var(--space-1);
+}
+
+.useList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+// Что и куда слева, отказ и время справа - по середине строки.
+.use {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.useText {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-0-5);
+  min-width: 0;
+}
+
+.useWhat {
+  color: var(--color-fg);
+  font-size: var(--font-size-sm);
+}
+
+.useWho {
+  @include truncate;
+
+  color: var(--color-fg-subtle);
+  font-size: var(--font-size-xs);
+}
+
+.useWhen {
+  @include code-font;
+
+  flex: none;
+  color: var(--color-fg-muted);
+  font-size: var(--font-size-xs);
+}

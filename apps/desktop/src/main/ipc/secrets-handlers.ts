@@ -1,0 +1,45 @@
+import type { SecretsInvokeContract } from '@shared/ipc/secrets.contract'
+
+import type { SecretsService } from '../secrets/secrets-service'
+import type { WorkspaceService } from '../workspace/workspace-service'
+import type { InvokeHandlers } from './handle'
+import { parseSecretDraft, parseSecretTarget } from './secrets-validate'
+import { assertString } from './validate'
+
+type SecretsChannels = keyof SecretsInvokeContract
+
+/**
+ * Каналы хранилища секретов (ADR 0168): проверить запрос и позвать сервис. Проект - только
+ * открытый в окне: запись чужого проекта окно не откроет, даже зная её id.
+ */
+export const createSecretsHandlers = (
+  workspace: WorkspaceService,
+  secrets: SecretsService,
+): Pick<InvokeHandlers, SecretsChannels> => {
+  const pathOf = (projectId: unknown): string => {
+    assertString(projectId, 'projectId')
+
+    const project = workspace.findProject(projectId)
+
+    if (!project) throw new Error(`Проект ${projectId} не открыт`)
+
+    return project.rootPath
+  }
+  const idOf = (id: unknown): string => {
+    assertString(id, 'id')
+
+    return id
+  }
+
+  return {
+    'secrets:view': ({ projectId }) => secrets.view(pathOf(projectId)),
+    'secrets:save': ({ projectId, draft }) =>
+      secrets.save(pathOf(projectId), parseSecretDraft(draft)),
+    'secrets:delete': ({ projectId, id }) => secrets.remove(pathOf(projectId), idOf(id)),
+    'secrets:reveal': ({ projectId, id, target }) =>
+      secrets.reveal(pathOf(projectId), idOf(id), parseSecretTarget(target)),
+    'secrets:copy': ({ projectId, id, target }) =>
+      secrets.copy(pathOf(projectId), idOf(id), parseSecretTarget(target)),
+    'secrets:uses': ({ projectId, id }) => secrets.uses(pathOf(projectId), idOf(id)),
+  }
+}

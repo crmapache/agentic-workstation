@@ -12,6 +12,7 @@ import {
   typeArgs,
   expectArg,
 } from './computer-args'
+import { typeSecretOnScreen } from './computer-secret'
 
 export const DIRECTIONS = ['up', 'down', 'left', 'right'] as const
 
@@ -56,6 +57,9 @@ export const COMPUTER_ACTIONS = {
     })
   },
   type: (args, agent, call) => {
+    // Секрет хранилища (ADR 0168): значение печатает главный процесс, модели - только «набрано».
+    if (args['secret'] !== undefined) return typeSecretOnScreen(args, agent, call)
+
     const { text, submit } = typeArgs(args)
 
     return agent.type(deskCall(call, stepOf(args, 'type')), text, submit)

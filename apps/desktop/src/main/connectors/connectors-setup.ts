@@ -7,6 +7,7 @@ import { createBrowserRuntime } from '../browser/browser-setup'
 import { ComputerRuntime } from '../computer/computer-runtime'
 import type { InboxLink } from '../inbox/inbox-agent'
 import { broadcast } from '../ipc/broadcast'
+import { SecretsLink } from '../secrets/secrets-link'
 import { ELECTRON_CIPHER } from '../storage/electron-cipher'
 import { JsonFile } from '../storage/json-file'
 import { Vault } from '../storage/vault'
@@ -86,6 +87,8 @@ export const startConnectors = async (links: ProviderLinks): Promise<ConnectorsS
       inbox: links.inbox,
       // Сама IDE (ADR 0090): сценарии, задания и панели поднимутся позже и встанут в эту связь.
       workstation: new WorkstationLink(),
+      // Хранилище секретов (ADR 0168) поднимется вместе с трекером и встанет в эту связь.
+      secrets: new SecretsLink(),
       outsideFile: new JsonFile<StoredOutside>(join(userData, OUTSIDE_FILE)),
       outsidePort: outsidePort(),
     },

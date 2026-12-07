@@ -30,6 +30,7 @@ import {
   TAB_PROPERTY,
   POINT_PROPERTIES,
 } from './browser-args'
+import { secretArg, typeSecret, SECRET_PROPERTY } from './browser-secret'
 import { typedAnswer } from './browser-typed'
 
 const BUTTONS: readonly MouseButton[] = ['left', 'right', 'middle']
@@ -45,8 +46,8 @@ const act = async (page: Page, run: () => Promise<unknown>) => {
   return { tab: referenceOf(page), url, title, ...(url !== before ? { navigated: true } : {}) }
 }
 
-/** Поля формы: [{ ref, value }]. */
-const fieldsArg = (args: Record<string, unknown>): { ref: string; value: string }[] => {
+/** Поля формы: [{ ref, value }] или [{ ref, secret }] - ссылка на секрет хранилища. */
+const fieldsArg = (args: Record<string, unknown>) => {
   const value = args['fields']
 
   if (!Array.isArray(value) || !value.length)
@@ -54,6 +55,9 @@ const fieldsArg = (args: Record<string, unknown>): { ref: string; value: string 
 
   return value.map((item: unknown) => {
     const field = (item ?? {}) as Record<string, unknown>
+    const secret = secretArg(field['secret'])
+
+    if (secret) return { ref: refArg(field, true), value: '', secret }
 
     const raw = field['value']
     const text =
@@ -63,7 +67,7 @@ const fieldsArg = (args: Record<string, unknown>): { ref: string; value: string 
           ? String(raw)
           : ''
 
-    return { ref: refArg(field, true), value: text }
+    return { ref: refArg(field, true), value: text, secret: null }
   })
 }
 
@@ -163,24 +167,36 @@ export const BROWSER_INPUT_TOOLS: NativeTool<BrowserAgent>[] = [
     // текст по строкам и картинка (ADR 0095): сообщение людям не уходит вслепую.
     name: 'type',
     description:
-      'Type text into an element (ref): clicks it, replaces its content (append keeps it), types. Without ref types into the focused element. A line break in text is Shift+Enter (a blank line is two), never Enter, so a chat does not send early. Into a rich editor (a chat composer) without submit it answers with what the field reads, line by line (trust it over innerText, which doubles line breaks in chat editors), and a picture of the field: before you send a message with Enter (press), check them - the lines, the blank lines, the right chat. submit presses Enter after one-line text only. slowly types key by key - for fields that react to each key (suggestions).',
+      'Type text into an element (ref): clicks it, replaces its content (append keeps it), types. Without ref types into the focused element. A vault secret: secret instead of text, with ref. A line break in text is Shift+Enter (a blank line is two), never Enter, so a chat does not send early. Into a rich editor (a chat composer) without submit it answers with what the field reads, line by line (trust it over innerText, which doubles line breaks in chat editors), and a picture of the field: before you send a message with Enter (press), check them - the lines, the blank lines, the right chat. submit presses Enter after one-line text only. slowly types key by key - for fields that react to each key (suggestions).',
     access: 'write',
     inputSchema: schema(
       {
         ...TAB_PROPERTY,
         ...REF_PROPERTY,
         text: { type: 'string' },
+        ...SECRET_PROPERTY,
         submit: { type: 'boolean' },
         slowly: { type: 'boolean' },
         append: { type: 'boolean' },
       },
-      ['text'],
+      [],
     ),
     run: async (args, agent, call) => {
       const page = await agent.page(agentCall(call), tabArg(args))
       const text = typeof args['text'] === 'string' ? args['text'] : ''
       const ref = refArg(args)
+      const secret = secretArg(args['secret'])
       let check: FieldCheck | null = null
+
+      // Секрет хранилища: ответ - только что набрано, без текста поля и его картинки (ADR 0168).
+      if (secret) {
+        let typed = ''
+        const result = await act(page, async () => {
+          typed = await typeSecret(page, ref ?? null, secret, call)
+        })
+
+        return { ...result, typed }
+      }
 
       const result = await act(page, async () => {
         check = await typeText(page, {
@@ -199,7 +215,7 @@ export const BROWSER_INPUT_TOOLS: NativeTool<BrowserAgent>[] = [
   {
     name: 'fill',
     description:
-      'Fill several form fields in one call, the way a person does: your pointer goes to each field in turn, types text, ticks checkboxes and radios, picks options. fields = [{ ref, value }]. Text fields take the text (a line break is Shift+Enter, as in type), checkboxes and radios take true or false, selects take an option value or label. The answer has fieldText - what rich editors and multi-line fields read now.',
+      'Fill several form fields in one call, the way a person does: your pointer goes to each field in turn, types text, ticks checkboxes and radios, picks options. fields = [{ ref, value }]; a vault secret - { ref, secret } instead of value. Text fields take the text (a line break is Shift+Enter, as in type), checkboxes and radios take true or false, selects take an option value or label. The answer has fieldText - what rich editors and multi-line fields read now.',
     access: 'write',
     inputSchema: schema(
       {
@@ -208,8 +224,8 @@ export const BROWSER_INPUT_TOOLS: NativeTool<BrowserAgent>[] = [
           type: 'array',
           items: {
             type: 'object',
-            properties: { ref: { type: 'string' }, value: { type: 'string' } },
-            required: ['ref', 'value'],
+            properties: { ref: { type: 'string' }, value: { type: 'string' }, ...SECRET_PROPERTY },
+            required: ['ref'],
           },
         },
       },
@@ -223,6 +239,11 @@ export const BROWSER_INPUT_TOOLS: NativeTool<BrowserAgent>[] = [
 
       const result = await act(page, async () => {
         for (const field of fields) {
+          if (field.secret) {
+            await typeSecret(page, field.ref, field.secret, call)
+            continue
+          }
+
           const check = await fillField(page, field.ref, field.value)
 
           if (check) fieldText[field.ref] = check.text

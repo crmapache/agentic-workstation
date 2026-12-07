@@ -228,3 +228,26 @@ export const macElementAt = (at: Point): ElementLookup => {
     for (const ref of owned) lib.release(ref)
   }
 }
+
+/**
+ * Прячет ли поле с фокусом набранное (ADR 0168): поле пароля на маке - подроль AXSecureTextField,
+ * оно показывает точки, и снимок экрана после набора секрета значения не покажет. Фокус не
+ * узнать (нет доступа, приложение не ответило) - null: тогда секрет спрашивает человека.
+ */
+export const macFocusedHides = (): boolean | null => {
+  const lib = loaded()
+  const focused: Ref[] = [null]
+
+  if (lib.attribute(lib.systemWide, lib.key('AXFocusedUIElement'), focused) !== AX_SUCCESS)
+    return null
+
+  const element = focused[0]
+
+  if (!element) return null
+
+  try {
+    return textOf(lib, element, 'AXSubrole') === 'AXSecureTextField'
+  } finally {
+    lib.release(element)
+  }
+}

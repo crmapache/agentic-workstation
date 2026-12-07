@@ -41,6 +41,7 @@ export type ConnectorKind =
   | 'notifications'
   | 'workstation'
   | 'extensions'
+  | 'vault'
   | 'mcp'
   | 'command'
   | 'http'
@@ -59,6 +60,7 @@ export const CONNECTOR_KINDS: readonly ConnectorKind[] = [
   'notifications',
   'workstation',
   'extensions',
+  'vault',
   'mcp',
   'command',
   'http',
@@ -68,12 +70,14 @@ export const CONNECTOR_KINDS: readonly ConnectorKind[] = [
  * Встроенные коннекторы, которые есть всегда: IDE заводит их сама и в каталоге нового их нет.
  * Уведомления IDE (ADR 0069) - то, чем любой разговор зовёт человека кнопками и напоминаниями;
  * Agentic Workstation (ADR 0090) - то, чем разговор управляет самой IDE без мыши; Extensions
- * (ADR 0091) - инструменты, которые ИИ дают расширения IDE.
+ * (ADR 0091) - инструменты, которые ИИ дают расширения IDE; Vault (ADR 0168) - секреты человека,
+ * которые ИИ подставляет, не видя.
  */
 export const BUILT_IN_KINDS: readonly ConnectorKind[] = [
   'notifications',
   'workstation',
   'extensions',
+  'vault',
 ]
 
 /** Имя сервера уведомлений IDE: тип в начале, как у всех (ADR 0028). */
@@ -87,6 +91,9 @@ export const WORKSTATION_SERVER_NAME = 'workstation'
 
 /** Имя сервера инструментов расширений IDE (ADR 0091). */
 export const EXTENSIONS_SERVER_NAME = 'extensions'
+
+/** Имя сервера хранилища секретов (ADR 0168): ИИ подставляет из него значения ссылками. */
+export const VAULT_SERVER_NAME = 'vault'
 
 /**
  * Работает командой на этой машине: своя MCP-команда и Playwright. Своя копия на каждый

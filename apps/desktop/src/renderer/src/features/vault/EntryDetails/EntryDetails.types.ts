@@ -1,0 +1,52 @@
+import type { ReactNode } from 'react'
+
+import type { SecretTarget, SecretEntryView } from '@shared/secrets'
+
+import type { VaultNotice } from '../vault.types'
+
+/** Открытое «глазом» значение; у кода 2FA - до какого момента он верен. */
+export type Revealed = { value: string; validUntil: number | null }
+
+export type EntryDetailsProps = {
+  entry: SecretEntryView
+  /** Скопировано или отказ - подвал окна говорит об этом. */
+  onNotice: (notice: VaultNotice) => void
+}
+
+/** Открыть, спрятать и скопировать секреты записи (useSecretValues). */
+export type SecretValues = {
+  shown: Partial<Record<SecretTarget, Revealed>>
+  toggle: (target: SecretTarget) => void
+  /** Скопировал ли главный процесс: отказ уже сказан подвалу. */
+  copy: (target: SecretTarget) => Promise<boolean>
+}
+
+export type DetailRowProps = {
+  label: string
+  /** Подпись моноширинным - имя переменной окружения. */
+  monoLabel?: boolean | undefined
+  children: ReactNode
+  /** Значение в несколько строк (открытая заметка): кнопки - у верха строки, а не посередине. */
+  top?: boolean | undefined
+  /** Кнопки справа: показать, скопировать. */
+  actions?: ReactNode | undefined
+}
+
+export type CopyActionProps = {
+  label: string
+  /** Текст - пишет окно; обещание - пишет главный процесс, false - не вышло. */
+  copy: () => string | Promise<boolean>
+}
+
+export type SecretRowProps = {
+  label: string
+  monoLabel?: boolean | undefined
+  target: SecretTarget
+  values: SecretValues
+  /** Многострочное значение (заметка): переносы строк остаются. */
+  multiline?: boolean | undefined
+}
+
+export type TotpValueProps = { code: string; validUntil: number }
+
+export type RecentUsesProps = { entryId: string }

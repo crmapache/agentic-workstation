@@ -79,7 +79,7 @@ export type AddToTypeFormProps = { type: CustomType; onAdded: OnAdded; onCancel:
 /** Тип коннектора с обычной формой; коннектор от ИИ добавляет свой поток (AiConnectorFlow). */
 export type FormKind = Exclude<
   ConnectorKind,
-  'http' | 'notifications' | 'workstation' | 'extensions'
+  'http' | 'notifications' | 'workstation' | 'extensions' | 'vault'
 >
 
 /** Добавлен - id нового (окно покажет его); null - добавлено несколько или ничего. */

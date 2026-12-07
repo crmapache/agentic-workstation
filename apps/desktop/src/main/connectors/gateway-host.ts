@@ -9,6 +9,7 @@ import { grantedServer } from './gateway/granted'
 import { GatewayLaunches } from './gateway/launches'
 import type { Launch, McpLaunch, LaunchGrant, GatewayLaunch } from './gateway/launches'
 import type { GatewayEntry } from './gateway/mcp-config'
+import { scrubbedServer } from './gateway/scrubbed'
 import { WALKTHROUGH_READ_TOOLS } from './kinds/walkthrough/walkthrough-tools'
 import { WORKSTATION_READ_TOOLS } from './kinds/workstation/workstation-tools'
 
@@ -46,6 +47,8 @@ export class GatewayHost {
     version: string,
     /** Кому сказать, что процесс разговора кончился и что кончился сам разговор. */
     ends: LaunchEnds,
+    /** Маска значений секретов хранилища (ADR 0168): ответ любого сервера идёт через неё. */
+    scrub: () => RegExp | null = () => null,
   ) {
     this.launches = new GatewayLaunches(
       configDir,
@@ -59,7 +62,11 @@ export class GatewayHost {
         resolve: (name, launch) => {
           const own = this.ide.get(name)
 
-          if (own && !launch.grant) return own(launch)
+          if (own && !launch.grant) {
+            const server = own(launch)
+
+            return server && scrubbedServer(server, scrub)
+          }
 
           const connector = registry.byServer(name)
           // Процесс с допуском видит только выданное, мимо доступности по проектам.
@@ -72,7 +79,8 @@ export class GatewayHost {
             return null
           }
 
-          const server = live(connector.id)?.gatewayServer(launch) ?? null
+          const found = live(connector.id)?.gatewayServer(launch) ?? null
+          const server = found && scrubbedServer(found, scrub)
 
           return server && granted ? grantedServer(server, granted) : server
         },
@@ -187,12 +195,15 @@ export class GatewayHost {
 
         // Показ (ADR 0134, 0138) рисует поверх экрана и ждёт человека в звонке, который тот начал
         // сам, - без вопроса; кусок показа (show) нажимает и печатает и спрашивается, как Computer Use.
+        // Хранилище (ADR 0168): без вопроса - только список; команда с секретами - как Bash.
         const tools =
           connector.kind === 'walkthrough'
             ? WALKTHROUGH_READ_TOOLS
             : connector.kind === 'workstation'
               ? WORKSTATION_READ_TOOLS
-              : []
+              : connector.kind === 'vault'
+                ? ['vault_list']
+                : []
 
         return tools.map((tool) => `mcp__${connector.serverName}__${tool}`)
       })

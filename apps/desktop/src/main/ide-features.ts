@@ -33,6 +33,8 @@ import { startRemote } from './remote/remote-setup'
 import type { ScenarioService } from './scenarios/scenario-service'
 import type { ScenarioTaps } from './scenarios/scenarios-setup'
 import { startScenarios } from './scenarios/scenarios-setup'
+import type { SecretsRuntime } from './secrets/secrets-setup'
+import { startSecrets } from './secrets/secrets-setup'
 import type { ServiceAiService } from './service-ai/service-ai-service'
 import type { Statistics } from './statistics/statistics-wiring'
 import { startStatistics } from './statistics/statistics-wiring'
@@ -100,6 +102,8 @@ export type IdeFeatures = {
   voice: VoiceRuntime
   /** Календарь звонков (ADR 0114): источники, синк, накладки. */
   calendar: CalendarRuntime
+  /** Хранилище секретов (ADR 0168): записи проектов, доступ ИИ по ссылкам. */
+  secrets: SecretsRuntime
   /** Выход из IDE: связь с телефонами гаснет, прогоны пишутся остановленными, база закрывается. */
   shutdown: () => Promise<void>
 }
@@ -236,11 +240,9 @@ export const startIdeFeatures = async (setup: {
   const remote = await startRemote({ ...setup, scenarios, tasks: taskRuns, voice: voice.service })
 
   voice.changed = () => remote.voiceChanged()
-  const tracker = await startTracker({
-    dataDir: setup.dataDir,
-    scenarios,
-    getWindow: setup.getWindow,
-  })
+  // Хранилище - до трекера: облако синхронизирует обе книги одним заходом (ADR 0168).
+  const secrets = await startSecrets({ ...setup, link: setup.connectors.secrets })
+  const tracker = await startTracker({ ...setup, scenarios, secrets: secrets.book })
   // Задания и уведомления - после статистики: прогон заданий в ней - сессия IDE, а не человек.
   const automation = await startTasks({
     claude,
@@ -256,6 +258,8 @@ export const startIdeFeatures = async (setup: {
     inboxLink: setup.inboxLink,
     onTasks: () => remote.tasksChanged(),
   })
+
+  secrets.connectInbox(automation.inbox)
   const { definitions, memorySaver } = await createEditorServices(setup.dataDir, (state) =>
     broadcast('memorySaver:changed', state),
   )
@@ -321,7 +325,9 @@ export const startIdeFeatures = async (setup: {
     tracker,
     voice,
     calendar,
+    secrets,
     observeState: (provider, state) => {
+      secrets.observe(provider, state)
       voice.service.state(provider, state)
       computer.conversationsChanged(state.conversations)
       providers.changed(provider, state)
@@ -362,6 +368,8 @@ export const startIdeFeatures = async (setup: {
         await automation.shutdown().catch(warnShutdown)
         await remote.shutdown().catch(warnShutdown)
         await tracker.shutdown().catch(warnShutdown)
+        // После облака: его последний заход ещё пишет в книгу хранилища.
+        await secrets.shutdown().catch(warnShutdown)
         await scenarios.shutdown().catch(warnShutdown)
         await statistics.stats.close().catch(warnShutdown)
         await editor
