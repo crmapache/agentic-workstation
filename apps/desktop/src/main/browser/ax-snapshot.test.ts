@@ -1,7 +1,7 @@
 import { it, expect, describe } from 'vitest'
 
 import { formatAxSnapshot, SNAPSHOT_MAX_CHARS, SNAPSHOT_MAX_DEPTH } from './ax-snapshot'
-import type { AxNode, AxTree } from './ax-snapshot'
+import type { AxNode, AxTree, FrameGap } from './ax-snapshot'
 
 let nextId = 0
 
@@ -174,7 +174,7 @@ describe('снимок страницы из дерева доступности
 const frameTree = (
   id: string,
   root: AxNode & { children: AxNode[] },
-  frames: [number, AxTree | null][] = [],
+  frames: [number, AxTree | FrameGap][] = [],
 ): AxTree => ({ id, nodes: flatten(root), frames: new Map(frames) })
 
 describe('снимок с фреймами', () => {
@@ -227,20 +227,30 @@ describe('снимок с фреймами', () => {
     expect(pending).toEqual([])
   })
 
-  it('непрочитанный фрейм - в pending, непрочитаемый - просто строка iframe', () => {
+  it('непрочитанный фрейм - в pending, непрочитаемый помечен, за пределом фреймов - просто строка', () => {
     const main = frameTree(
       '',
       node('RootWebArea', 'Shop', {
         children: [
           node('Iframe', 'Later', { backendDOMNodeId: 500 }),
           node('Iframe', 'Gone', { backendDOMNodeId: 600 }),
+          node('Iframe', 'Ad', { backendDOMNodeId: 700 }),
         ],
       }),
-      [[600, null]],
+      [
+        [600, 'unreadable'],
+        [700, 'skipped'],
+      ],
     )
     const { text, pending } = formatAxSnapshot(main)
 
-    expect(text).toBe(['- iframe "Later" [ref=e1]', '- iframe "Gone" [ref=e2]'].join('\n'))
+    expect(text).toBe(
+      [
+        '- iframe "Later" [ref=e1]',
+        '- iframe "Gone" [ref=e2] [unreadable]',
+        '- iframe "Ad" [ref=e3]',
+      ].join('\n'),
+    )
     expect(pending).toEqual([{ tree: main, owner: 500 }])
   })
 

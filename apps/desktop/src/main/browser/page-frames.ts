@@ -42,8 +42,8 @@ class FrameReader {
 
   constructor(private readonly page: Page) {}
 
-  /** Документ фрейма за элементом iframe owner документа parent; не прочесть - null. */
-  async read(parent: SnapshotFrame, owner: number, id: string): Promise<Loaded | null> {
+  /** Документ фрейма за элементом iframe owner документа parent; не прочесть - unreadable. */
+  async read(parent: SnapshotFrame, owner: number, id: string): Promise<Loaded | 'unreadable'> {
     try {
       const described = await this.page.cdp<{ node?: { frameId?: string } }>(
         'DOM.describeNode',
@@ -52,7 +52,7 @@ class FrameReader {
       )
       const frameId = described.node?.frameId
 
-      if (!frameId) return null
+      if (!frameId) return 'unreadable'
 
       const own = (await this.targetIds()).has(frameId)
       const frame: SnapshotFrame = { id, target: own ? frameId : null, parent, owner }
@@ -68,7 +68,7 @@ class FrameReader {
         truncated: tree.truncated === true,
       }
     } catch (error) {
-      if (isUnreadable(error)) return null
+      if (isUnreadable(error)) return 'unreadable'
 
       throw error
     }
@@ -105,11 +105,11 @@ export const readSnapshot = async (page: Page): Promise<FramedSnapshot> => {
     for (const { tree, owner } of result.pending) {
       const parent = frames.get(tree.id) ?? MAIN_FRAME
       const loaded =
-        frames.size > MAX_FRAMES ? null : await reader.read(parent, owner, `f${frames.size}`)
+        frames.size > MAX_FRAMES ? 'skipped' : await reader.read(parent, owner, `f${frames.size}`)
 
-      tree.frames.set(owner, loaded?.tree ?? null)
+      tree.frames.set(owner, typeof loaded === 'object' ? loaded.tree : loaded)
 
-      if (!loaded) continue
+      if (typeof loaded !== 'object') continue
 
       frames.set(loaded.frame.id, loaded.frame)
       truncated ||= loaded.truncated

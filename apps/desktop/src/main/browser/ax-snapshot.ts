@@ -22,14 +22,21 @@ export type AxNode = {
 }
 
 /**
+ * Фрейм без содержимого в снимке: unreadable - Chrome его не отдал (ушёл, закрыт для расширений,
+ * не ответил), снимок помечает его строку; skipped - снимок его не читал (предел фреймов), строка
+ * как есть.
+ */
+export type FrameGap = 'unreadable' | 'skipped'
+
+/**
  * Дерево доступности одного документа. frames - деревья его iframe по backendDOMNodeId
- * элемента iframe: null - фрейм не прочесть (ушёл, недоступен), записи нет - ещё не читали.
+ * элемента iframe, или почему дерева нет (FrameGap); записи нет - ещё не читали.
  */
 export type AxTree = {
   /** f1, f2… - приставка ссылок фрейма; у главного - пусто. */
   id: string
   nodes: readonly AxNode[]
-  frames: Map<number, AxTree | null>
+  frames: Map<number, AxTree | FrameGap>
 }
 
 /** Элемент снимка: фрейм (его id, у главного - пусто) и узел DOM. */
@@ -246,8 +253,9 @@ const printNode = (out: Output, walk: Walk, node: AxNode, depth: number): void =
 
   const backend = node.backendDOMNodeId
   const isFrame = FRAME_ROLES.has(stringOf(node.role))
-  // undefined - фрейм ещё не читали, null - прочесть нельзя.
-  const frame = isFrame && backend !== undefined ? walk.tree.frames.get(backend) : null
+  // undefined - фрейм ещё не читали, строка - почему его дерева нет.
+  const read = isFrame && backend !== undefined ? walk.tree.frames.get(backend) : null
+  const frame = typeof read === 'object' ? read : null
   const role = isFrame ? 'iframe' : stringOf(node.role) || 'generic'
   const name = stringOf(node.name) || (frame ? titleOf(frame) : '')
   const runs = textRuns(visibleChildren(walk, node), name)
@@ -261,6 +269,8 @@ const printNode = (out: Output, walk: Walk, node: AxNode, depth: number): void =
   if (backend !== undefined) line += ` [ref=${refFor(out, walk, backend)}]`
 
   if (frame) line += ` [frame=${frame.id}]`
+
+  if (read === 'unreadable') line += ' [unreadable]'
 
   const value = VALUE_ROLES.has(role) ? stringOf(node.value) : ''
   const [onlyText] = runs
@@ -280,7 +290,7 @@ const printNode = (out: Output, walk: Walk, node: AxNode, depth: number): void =
 
   if (!push(out, line)) return
 
-  if (isFrame && frame === undefined && backend !== undefined) {
+  if (isFrame && read === undefined && backend !== undefined) {
     out.pending.push({ tree: walk.tree, owner: backend })
   }
 

@@ -247,7 +247,7 @@ describe('фреймы в снимке и действиях', () => {
     expect(cdpCalls(hub, 'Input.insertText')).toEqual([])
   })
 
-  it('фрейм ушёл - «возьми новый снимок»; фрейм не прочесть - строка iframe без содержимого', async () => {
+  it('фрейм ушёл - «возьми новый снимок»; фрейм не прочесть - строка iframe с пометкой', async () => {
     const { hub, agent } = setup()
     const page = await agent.open(callOf('p1'), '')
 
@@ -264,7 +264,9 @@ describe('фреймы в снимке и действиях', () => {
 
     const text = await snapshot(page)
 
-    expect(text).toContain('- iframe "Same" [ref=e1]\n- iframe "Cross" [ref=e2] [frame=f1]')
+    expect(text).toContain(
+      '- iframe "Same" [ref=e1] [unreadable]\n- iframe "Cross" [ref=e2] [frame=f1]',
+    )
 
     hub.cdp.set('DOM.scrollIntoViewIfNeeded', (_params, _key, frame) => {
       if (frame === 'CROSS') throw new BrowserError('no-frame', 'The frame CROSS is gone.')
@@ -288,7 +290,7 @@ describe('фреймы в снимке и действиях', () => {
     const text = await snapshot(page)
 
     expect(text).toContain('- iframe "Same" [ref=e1] [frame=f1]')
-    expect(text).toContain('- iframe "Cross" [ref=e2]\n- button "Top"')
+    expect(text).toContain('- iframe "Cross" [ref=e2] [unreadable]\n- button "Top"')
   })
 
   it('фреймов больше предела - читаются первые', async () => {

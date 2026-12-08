@@ -8,6 +8,7 @@ import { it, expect, describe, afterEach, beforeEach } from 'vitest'
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js'
 
 import { isToolEnabled } from '../../tool-access'
+import { BrowserError } from '../../../browser/browser-error'
 import { FakeHub } from '../../../browser/__fixtures__/fake-hub'
 import { tabLines } from './browser-tab-list'
 import { createBrowserSource } from './browser-tools'
@@ -140,6 +141,46 @@ describe('инструменты браузера', () => {
 
     expect(type?.description).toMatch(/Shift\+Enter.*never Enter/)
     expect(type?.description).toMatch(/picture of the field/)
+  })
+
+  it('screenshot: Chrome не нарисовал - снимок вместо картинки; другой отказ - как есть, без дерева', async () => {
+    const { hub, call } = setup()
+
+    hub.cdp.set('Page.getLayoutMetrics', () => ({
+      cssVisualViewport: { pageX: 0, pageY: 0, clientWidth: 800, clientHeight: 600 },
+    }))
+    hub.cdp.set('Page.captureScreenshot', () => {
+      throw new BrowserError('timeout', 'Chrome did not answer in 15 s.')
+    })
+    hub.cdp.set('Accessibility.getFullAXTree', () => ({
+      nodes: [
+        { nodeId: '1', role: { value: 'RootWebArea' }, childIds: ['2'] },
+        { nodeId: '2', parentId: '1', role: { value: 'button' }, name: { value: 'Send' } },
+      ],
+    }))
+    await call('open', { url: 'https://youtrack.example/issue/ITS-32100' })
+
+    const hidden = await call('screenshot')
+
+    expect(hidden.isError).toBeFalsy()
+    expect(text(hidden)).toMatch(/Chrome did not paint this tab[\s\S]*button "Send"/)
+
+    // Отказ не про рисунок (кадр закрыл вкладку, ADR 0170): модель видит его, а не отказ дерева.
+    hub.cdp.set('Page.getLayoutMetrics', () => {
+      throw new BrowserError(
+        'blocked-frame',
+        'Page.getLayoutMetrics: Chrome refuses the agent in this whole tab because of a frame inside the page (chrome-extension://).',
+      )
+    })
+    hub.cdp.set('Accessibility.getFullAXTree', () => {
+      throw new BrowserError('blocked-frame', 'Accessibility.getFullAXTree: refused.')
+    })
+
+    const blocked = await call('screenshot')
+
+    expect(blocked.isError).toBe(true)
+    expect(text(blocked)).toMatch(/^Page\.getLayoutMetrics: .*frame inside the page/)
+    expect(text(blocked)).not.toMatch(/getFullAXTree/)
   })
 
   it('заметка сессии уходит с ответом инструмента', async () => {

@@ -1,7 +1,7 @@
 import type { Motion } from '../browser/human-motion'
 import { holdMs, settleMs, humanPath, wheelTicks, doubleGapMs } from '../browser/human-motion'
 import { ComputerError, asComputerError } from './computer-error'
-import { isApart } from './computer-geometry'
+import { isApart, brokenAxisOf } from './computer-geometry'
 import type { Rect } from './computer-geometry'
 import { HandKeys } from './computer-hand-keys'
 import { PLATFORM_KEYMAP } from './computer-keys'
@@ -64,6 +64,21 @@ const clampInto = (rect: Rect, point: Point): Point => ({
 
 /** Сколько держать кнопку, одолжив курсор: приложение видит нажатие, а человек - ничего. */
 const BORROWED_HOLD_MS = 25
+
+/**
+ * Точка руки - место на экране, а не NaN сбоя пересчёта: иначе отказ пришёл бы от CoreGraphics или
+ * Electron без смысла («conversion failure»). Ось - по имени, ничего не нажато.
+ */
+const assertOnScreen = (at: Point): void => {
+  const axis = brokenAxisOf(at)
+
+  if (axis) {
+    throw new ComputerError(
+      'failed',
+      `The point's ${axis} is ${String(at[axis])}, not a place on the screen. Nothing was done: take a screenshot and use its pixels.`,
+    )
+  }
+}
 
 /**
  * Рука агента на настоящих мыши и клавиатуре (ADR 0057): ведёт курсор путём человека (ADR 0044),
@@ -144,6 +159,8 @@ export class ComputerHand {
    * посреди одолженного курсора) путём идёт только она.
    */
   async moveTo(to: Point, area: Rect, signal: AbortSignal, held?: MouseButton): Promise<void> {
+    assertOnScreen(to)
+
     if (this.input.borrow && !this.isBorrowing) return this.glide(to, signal)
 
     const { now, sleep, random } = this.motion
@@ -288,6 +305,8 @@ export class ComputerHand {
    * пропал бы. На маке такого запрета нет.
    */
   private checkReach(at: Point | null): void {
+    if (at) assertOnScreen(at)
+
     if (this.input.canReach && !this.input.canReach(at)) {
       throw new ComputerError('blocked', ELEVATED)
     }

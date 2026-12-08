@@ -408,6 +408,23 @@ describe('computer hand', () => {
     expect(events).toEqual([])
   })
 
+  it('refuses a point that is not on the screen by its axis, before sending anything', async () => {
+    const { input, events } = fakeInput()
+    const hand = new ComputerHand(input, instant())
+
+    const offScreen = hand.click(
+      { x: 50, y: Number.NaN },
+      AREA,
+      { button: 'left', count: 1, modifiers: [] },
+      signal(),
+    )
+
+    await expect(offScreen).rejects.toMatchObject({ code: 'failed' })
+    await expect(offScreen).rejects.toThrow(/y is NaN/)
+    await expect(hand.hover({ x: Number.NaN, y: 5 }, AREA, signal())).rejects.toThrow(/x is NaN/)
+    expect(events).toEqual([])
+  })
+
   it('presses Shift+Enter from the keymap of the system it runs on', async () => {
     const { input, events } = fakeInput()
 

@@ -74,7 +74,7 @@ export const BROWSER_READ_TOOLS: NativeTool<BrowserAgent>[] = [
   {
     name: 'snapshot',
     description:
-      'Accessibility snapshot of a tab as text: roles, names, states and element refs like [ref=e12]. Frames (iframes, including cross-origin ones: payment fields, embedded sign-ins, widgets) are shown under their iframe line marked [frame=f2], and their element refs carry the frame, like f2e7. Use the refs with click, type, fill, hover, scroll, select, upload, evaluate. Refs stay valid until the next snapshot of that tab or until the page changes its address.',
+      'Accessibility snapshot of a tab as text: roles, names, states and element refs like [ref=e12]. Frames (iframes, including cross-origin ones: payment fields, embedded sign-ins, widgets) are shown under their iframe line marked [frame=f2], and their element refs carry the frame, like f2e7. A frame Chrome would not hand over is marked [unreadable]. Use the refs with click, type, fill, hover, scroll, select, upload, evaluate. Refs stay valid until the next snapshot of that tab or until the page changes its address.',
     access: 'read',
     inputSchema: schema({ ...TAB_PROPERTY }),
     run: async (args, agent, call) => {
@@ -109,8 +109,9 @@ export const BROWSER_READ_TOOLS: NativeTool<BrowserAgent>[] = [
           ],
         })
       } catch (error) {
-        // Chrome не рисует скрытую вкладку (фон, свёрнутое окно) - тогда хотя бы дерево.
-        if (!(error instanceof BrowserError)) throw error
+        // Chrome не рисует скрытую вкладку (фон, свёрнутое окно) - тогда хотя бы дерево. Другой
+        // отказ - как есть: дерево упало бы тем же и спрятало бы причину.
+        if (!(error instanceof BrowserError) || error.code !== 'not-painted') throw error
 
         const text = `Chrome did not paint this tab (${error.message}), so there is no picture. The snapshot instead:\n\n${await snapshot(page)}`
 

@@ -1,6 +1,15 @@
 import { it, expect, describe } from 'vitest'
 
-import { toShot, regionOf, shotSize, toScreen, displayAt, isSameDisplay } from './computer-geometry'
+import {
+  toShot,
+  regionOf,
+  shotSize,
+  toScreen,
+  displayAt,
+  brokenAxisOf,
+  isSameDisplay,
+  windowCoordinate,
+} from './computer-geometry'
 import type { Display, ShotFrame } from './computer-geometry'
 import { SHOT_MAX_SIDE, SHOT_MAX_PIXELS } from './computer.constants'
 
@@ -67,5 +76,20 @@ describe('screenshot geometry', () => {
     expect(isSameDisplay(MAIN, { ...MAIN, scaleFactor: 1 })).toBe(false)
     expect(isSameDisplay(MAIN, { ...MAIN, bounds: { ...MAIN.bounds, width: 1728 } })).toBe(false)
     expect(isSameDisplay(SIDE, { ...SIDE, bounds: { ...SIDE.bounds, x: 1512 } })).toBe(false)
+  })
+
+  it('gives a window place Electron takes: a whole int32, never minus zero', () => {
+    // Math.round(-0.5) - это -0: Electron не берёт его в setPosition, как и дробь.
+    expect(Object.is(windowCoordinate(-0.5), 0)).toBe(true)
+    expect(Object.is(windowCoordinate(-0.25), 0)).toBe(true)
+    expect(windowCoordinate(918.5)).toBe(919)
+    expect(windowCoordinate(-1551.5)).toBe(-1551)
+    expect(windowCoordinate(1e12)).toBe(2 ** 31 - 1)
+  })
+
+  it('names the axis of a point that is not a number', () => {
+    expect(brokenAxisOf({ x: 10, y: 20 })).toBeNull()
+    expect(brokenAxisOf({ x: Number.NaN, y: 20 })).toBe('x')
+    expect(brokenAxisOf({ x: 10, y: Number.POSITIVE_INFINITY })).toBe('y')
   })
 })

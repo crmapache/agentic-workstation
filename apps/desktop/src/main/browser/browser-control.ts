@@ -1,6 +1,6 @@
 import type { BrowserMethod, BrowserMethods } from '@agentic-workstation/browser-protocol/protocol'
 
-import { BrowserError } from './browser-error'
+import { BrowserError, frameBlockedText } from './browser-error'
 import type { HubPort } from './browser-hub'
 import type { HeldTab, SessionEnd, BrowserSession, BrowserSessions } from './browser-sessions'
 import type { Motion } from './human-motion'
@@ -165,6 +165,11 @@ export class TabControl {
     } catch (error) {
       if (error instanceof BrowserError && error.code === 'attach-failed') {
         throw await this.offLimits(session, tab, error.message)
+      }
+
+      // Закрыл кадр, а не страница: вкладка остаётся за сессией, следующий вызов попробует снова.
+      if (error instanceof BrowserError && error.code === 'blocked-frame') {
+        throw new BrowserError('blocked-frame', frameBlockedText(error.message))
       }
 
       throw error

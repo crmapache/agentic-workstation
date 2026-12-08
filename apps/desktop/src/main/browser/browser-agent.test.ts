@@ -1,6 +1,7 @@
 import { it, expect, describe, afterEach } from 'vitest'
 
 import { BrowserAgent } from './browser-agent'
+import { BrowserError } from './browser-error'
 import { callOf, FakeHub } from './__fixtures__/fake-hub'
 
 const agents: BrowserAgent[] = []
@@ -332,6 +333,37 @@ describe('ссылки на вкладки', () => {
 })
 
 describe('вкладки, куда Chrome не пускает отладчик', () => {
+  it('закрыл кадр, а не страница (ADR 0170) - вкладка остаётся за сессией текущей, модель знает, что делать', async () => {
+    const { hub, agent } = setup()
+    const call = callOf('p1')
+    const human = hub.addTab('work', { url: 'https://youtrack.example/issue/ITS-32100' })
+    const wanted = { profileKey: 'work', tabId: human.tabId, launch: 'run1', title: null }
+    let isBlocked = true
+
+    hub.overrides.set('debugger.attach', () => {
+      if (!isBlocked) return null
+
+      throw new BrowserError(
+        'blocked-frame',
+        "Can't control this tab: Chrome refuses the agent in this whole tab because of a frame inside the page (chrome-extension://).",
+      )
+    })
+
+    const refused = agent.page(call, wanted)
+
+    await expect(refused).rejects.toMatchObject({ code: 'blocked-frame' })
+    await expect(refused).rejects.toThrow(/frame inside the page.*you keep this tab/)
+    expect(agent.sessions.get('p1')?.current).toBe(`work/${human.tabId}`)
+    expect(hub.calls('debugger.detach')).toHaveLength(0)
+
+    // Кадр ушёл - следующий вызов в той же вкладке работает.
+    isBlocked = false
+
+    const page = await agent.page(call, wanted)
+
+    expect(page.tab.tabId).toBe(human.tabId)
+  })
+
   it('взятая не застревает текущей и отпускается; close_tab закрывает свою без отладчика', async () => {
     const { hub, agent } = setup()
     const call = callOf('p1')

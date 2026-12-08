@@ -221,6 +221,22 @@ const CHAT = `<!doctype html><title>Chat</title>
   }
 </script>`
 
+/**
+ * Заявка YouTrack (7 декабря 2026, ADR 0170): описание - кадр srcdoc, который дописывает себе хвост
+ * адреса уже после загрузки страницы, а поле комментария - в главном документе. Рядом - about:blank,
+ * наполненный скриптом страницы, и about:blank с хвостом: их Chrome пускает и так.
+ */
+const SRCDOC_TAIL = '#locale=en&editable=false'
+const ISSUE = `<!doctype html><title>Issue</title>
+<h1>ITS-1 Payment stuck</h1>
+<iframe title="Description" srcdoc="<!doctype html><title>Description doc</title><p>Steps to reproduce</p><button onclick=&quot;this.textContent='Expanded'&quot;>Expand</button><script>setTimeout(() => { location.hash = '${SRCDOC_TAIL.slice(1).replace('&', '&amp;')}' }, 300)</script>"></iframe>
+<iframe title="Written" id="written"></iframe>
+<iframe title="Blank tail" src="about:blank#x"></iframe>
+<label>Comment <textarea id="comment"></textarea></label>
+<button onclick="document.getElementById('saved').textContent = 'Saved: ' + document.getElementById('comment').value">Save comment</button>
+<p id="saved">Not saved</p>
+<script>document.getElementById('written').contentDocument.body.innerHTML = '<button>Written button</button>'</script>`
+
 const PAGES: Record<string, string> = {
   '/chat': CHAT,
   '/second': SECOND,
@@ -234,6 +250,7 @@ const PAGES: Record<string, string> = {
   '/invite-still': invitePage(false),
   '/form': formPage,
   '/frame-deep': frameDoc('deep'),
+  '/issue': ISSUE,
 }
 
 const isBlue = ([r = 0, , b = 0]: number[]) => b > 150 && r < 100
@@ -895,6 +912,80 @@ describe.skipIf(!ready)(
       expect(await valueOf('- textbox "Field deep"')).toBe('Again')
       json(await call('finish'))
     }, 120_000)
+
+    it('кадр about:srcdoc с хвостом адреса не закрывает вкладку: снимок, ввод, клик, картинка, выражение', async () => {
+      // Вкладка человека, как заявка YouTrack у него: кадр описания уже дописал себе хвост.
+      const browserCdp = await cdpClient(await devToolsPort(dir))
+      const { targetId } = await browserCdp.send<{ targetId: string }>('Target.createTarget', {
+        url: `${base}/issue`,
+        background: true,
+      })
+      const { sessionId } = await browserCdp.send<{ sessionId: string }>('Target.attachToTarget', {
+        targetId,
+        flatten: true,
+      })
+      // Адрес кадра глазами всего браузера: его проверки Chrome не касаются.
+      const frameUrl = async () =>
+        (
+          await browserCdp.send<{ result: { value: string } }>(
+            'Runtime.evaluate',
+            {
+              expression: "document.querySelector('iframe').contentWindow.location.href",
+              returnByValue: true,
+            },
+            sessionId,
+          )
+        ).result.value
+
+      // Таймеры фоновой вкладки Chrome придерживает: хвост встаёт не сразу.
+      await expect.poll(frameUrl, { timeout: 10_000 }).toBe(`about:srcdoc${SRCDOC_TAIL}`)
+
+      const human = tabsOf(await call('tabs')).find((tab) => tab.url === `${base}/issue`)
+
+      json(await call('take', { tab: human?.tab }))
+
+      // Так упал первый вызов 7 декабря: «Can't control this tab… The tab was released».
+      expect(json(await call('evaluate', { expression: 'document.title' }))).toBe('Issue')
+
+      const issue = text(await call('snapshot'))
+
+      expect(issue).toMatch(/- iframe "Description" \[ref=e\d+\] \[frame=f\d+\]/)
+      expect(issue).toContain('Steps to reproduce')
+      expect(issue).toMatch(/- button "Written button" \[ref=f\d+e\d+\]/)
+      expect(issue).not.toContain('[unreadable]')
+
+      json(await call('type', { ref: refOf(issue, '- textbox "Comment"'), text: 'Looked at it' }))
+      json(await call('click', { ref: refOf(issue, '- button "Save comment"') }))
+
+      const expand = refOf(issue, '- button "Expand"')
+
+      expect(expand).toMatch(/^f\d+e\d+$/)
+      json(await call('click', { ref: expand }))
+
+      const after = text(await call('snapshot'))
+
+      expect(after).toContain('Saved: Looked at it')
+      expect(after).toContain('button "Expanded"')
+
+      const shot = await call('screenshot')
+
+      expect(shot.isError).toBeFalsy()
+      expect(shot.content.some((item) => item.type === 'image')).toBe(true)
+
+      // Пока агент во вкладке, у кадра нет хвоста; отпустил - хвост на месте.
+      expect(await frameUrl()).toBe('about:srcdoc')
+      expect(json(await call('finish'))).toEqual({ closed: 0, released: 1 })
+      await expect.poll(frameUrl, { timeout: 10_000 }).toBe(`about:srcdoc${SRCDOC_TAIL}`)
+      await browserCdp.send('Target.closeTarget', { targetId })
+      browserCdp.close()
+
+      // Своя вкладка: первый снимок - до хвоста, второй - после (так упал второй снимок 7 декабря).
+      json(await call('open', { url: `${base}/issue` }))
+      expect(text(await call('snapshot'))).toContain('Save comment')
+      await new Promise((resolve) => setTimeout(resolve, 800))
+      expect(text(await call('snapshot'))).toContain('Steps to reproduce')
+      json(await call('finish'))
+    }, 90_000)
 
     // Случай 24 ноября 2026 (ADR 0119): Outlook перерисовал панель, пока мышь шла к «Aceptar», и
     // нажатие ушло в «Rechazar». Проверка в момент нажатия больше этого не пускает.

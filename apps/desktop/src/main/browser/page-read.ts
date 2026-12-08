@@ -60,6 +60,14 @@ type LayoutMetrics = {
   cssContentSize?: { width: number; height: number }
 }
 
+/**
+ * Картинку не дал сам рисунок: Chrome не рисует вкладку и не отвечает или отвечает отказом
+ * снимка. Остальное (нет отладчика, кадр закрыл вкладку) - не повод отвечать деревом: оно упало
+ * бы тем же и спрятало бы настоящую причину.
+ */
+const isUnpainted = (error: unknown): error is BrowserError =>
+  error instanceof BrowserError && (error.code === 'timeout' || error.code === 'cdp')
+
 /** Картинка вкладки: base64, формат и пометка, если страница выше показанного. */
 export type Shot = { data: string; mimeType: 'image/png' | 'image/jpeg'; note: string | null }
 
@@ -90,17 +98,21 @@ export const screenshot = async (page: Page, fullPage: boolean): Promise<Shot> =
     fullPage,
   )
   const capture = (format: 'png' | 'jpeg', quality?: number) =>
-    page.cdp<{ data: string }>(
-      'Page.captureScreenshot',
-      {
-        format,
-        ...(quality ? { quality } : {}),
-        fromSurface: true,
-        captureBeyondViewport: plan.captureBeyondViewport,
-        clip: plan.clip,
-      },
-      { timeoutMs: SCREENSHOT_TIMEOUT_MS },
-    )
+    page
+      .cdp<{ data: string }>(
+        'Page.captureScreenshot',
+        {
+          format,
+          ...(quality ? { quality } : {}),
+          fromSurface: true,
+          captureBeyondViewport: plan.captureBeyondViewport,
+          clip: plan.clip,
+        },
+        { timeoutMs: SCREENSHOT_TIMEOUT_MS },
+      )
+      .catch((error: unknown) => {
+        throw isUnpainted(error) ? new BrowserError('not-painted', error.message) : error
+      })
   const note = plan.cut
     ? `The page is ${plan.cut.total} px tall; the picture shows the top ${plan.cut.shown} px. Scroll and take a screenshot of the visible part for the rest.`
     : null

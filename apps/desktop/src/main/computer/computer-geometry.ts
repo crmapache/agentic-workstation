@@ -20,6 +20,29 @@ export type ShotFrame = { display: Display; width: number; height: number }
 export const isApart = (a: Point, b: Point): boolean =>
   Math.hypot(a.x - b.x, a.y - b.y) > HAND_DRIFT_PT
 
+/** Дальше int32 Electron окно не ставит. */
+const WINDOW_COORDINATE_MAX = 2 ** 31 - 1
+
+/**
+ * Координата окна для setPosition: Electron принимает там только целое int32, а Math.round из
+ * [-0.5, 0) даёт -0, которое V8 целым не считает, - «Error processing argument at index 1,
+ * conversion failure from». Так стрелка ИИ не вставала, когда курсор человека стоял на 39.5 точки
+ * от верха экрана (Retina даёт полуточки), и вместе с ней падал каждый клик. «+ 0» делает из -0
+ * обычный ноль.
+ */
+export const windowCoordinate = (value: number): number =>
+  Math.min(WINDOW_COORDINATE_MAX, Math.max(-WINDOW_COORDINATE_MAX, Math.round(value))) + 0
+
+/**
+ * Координата точки, на которую рука ведёт мышь, - не число (сбой пересчёта снимка в точки экрана):
+ * имя оси, а не отказ CoreGraphics или Electron без смысла. Нет такой - null.
+ */
+export const brokenAxisOf = (point: Point): 'x' | 'y' | null => {
+  if (!Number.isFinite(point.x)) return 'x'
+
+  return Number.isFinite(point.y) ? null : 'y'
+}
+
 /** Размер снимка дисплея для модели: по пропорциям дисплея, в пределах SHOT_MAX_*. */
 export const shotSize = (bounds: Rect): { width: number; height: number } => {
   const scale = Math.min(

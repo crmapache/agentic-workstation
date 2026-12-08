@@ -2,6 +2,14 @@ import type { FrameTarget, EventMessage } from '@agentic-workstation/browser-pro
 
 import { ChildTargets } from './child-targets'
 import { MethodError } from './method-error'
+import {
+  blockedUrlOf,
+  blockingFrameOf,
+  isAccessRefusal,
+  isSrcdocWithTail,
+  stripSrcdocTails,
+  restoreSrcdocTails,
+} from './srcdoc-frames'
 
 /** Версия протокола CDP для chrome.debugger. */
 const PROTOCOL_VERSION = '1.3'
@@ -20,6 +28,12 @@ const AUTO_ATTACH = {
 
 /** Отказ CDP «такой сессии нет»: фрейм ушёл между вопросом и командой. */
 const NO_SESSION = /session with given id|no session/i
+
+/**
+ * Сколько раз снять хвост кадра about:srcdoc и повторить вызов отладчика: кадр мог дописать его
+ * снова или появиться новый - между снятием и вызовом.
+ */
+const SRCDOC_ATTEMPTS = 3
 
 /**
  * События CDP, которые нужны IDE: консоль (инструмент console), загрузка страницы (ожидание
@@ -42,6 +56,8 @@ const FORWARDED = new Set([
 export class Debuggers {
   private readonly attached = new Set<number>()
   private readonly children = new ChildTargets()
+  /** Вкладки, где сняты хвосты кадров about:srcdoc: отладчик уходит - они возвращаются. */
+  private readonly stripped = new Set<number>()
   /** Подключения к вложенным фреймам, ещё не ответившие: attach ждёт их по вкладке. */
   private readonly nested = new Map<number, Set<Promise<void>>>()
 
@@ -70,6 +86,7 @@ export class Debuggers {
       if (source.tabId === undefined || !this.attached.delete(source.tabId)) return
 
       this.children.forget(source.tabId)
+      void this.giveBackTails(source.tabId)
       this.detached(source.tabId)
       this.emit({ type: 'event', name: 'debugger-detached', data: { tabId: source.tabId, reason } })
     })
@@ -89,11 +106,14 @@ export class Debuggers {
     let again = false
 
     try {
-      await chrome.debugger.attach({ tabId }, PROTOCOL_VERSION)
+      await this.unblocked(tabId, () => chrome.debugger.attach({ tabId }, PROTOCOL_VERSION))
     } catch (error) {
       // Уже подключены (сервис-воркер перезапустился и забыл) - значит, можно работать.
       if (!/already attached/i.test(String(error))) {
-        throw new MethodError('attach-failed', `Can't control this tab: ${errorText(error)}`)
+        // Кадр снят, а вкладку закрыло другое: хвосты - обратно, отладчик сюда так и не пришёл.
+        await this.giveBackTails(tabId)
+
+        throw await refusal(tabId, 'attach-failed', "Can't control this tab", error)
       }
 
       again = true
@@ -109,6 +129,7 @@ export class Debuggers {
     this.attached.delete(tabId)
     this.children.forget(tabId)
     await chrome.debugger.detach({ tabId }).catch(() => undefined)
+    await this.giveBackTails(tabId)
 
     return null
   }
@@ -142,17 +163,43 @@ export class Debuggers {
 
     try {
       return (
-        (await chrome.debugger.sendCommand(
-          sessionId ? { tabId, sessionId } : { tabId },
-          method,
-          params,
+        (await this.unblocked(tabId, () =>
+          chrome.debugger.sendCommand(sessionId ? { tabId, sessionId } : { tabId }, method, params),
         )) ?? null
       )
     } catch (error) {
       if (frame !== undefined && NO_SESSION.test(errorText(error))) throw noFrame(frame)
 
-      throw new MethodError('cdp', `${method}: ${errorText(error)}`)
+      throw await refusal(tabId, 'cdp', method, error)
     }
+  }
+
+  /**
+   * Вызов отладчика, который Chrome не отклонит из-за кадра about:srcdoc с хвостом: отказал из-за
+   * такого - хвосты снимаются, вызов повторяется (srcdoc-frames.ts). Снять нечего или не вышло -
+   * отказ Chrome как есть.
+   */
+  private async unblocked<T>(tabId: number, run: () => Promise<T>): Promise<T> {
+    for (let attempt = 1; ; attempt += 1) {
+      try {
+        return await run()
+      } catch (error) {
+        const url = blockedUrlOf(errorText(error))
+
+        if (attempt >= SRCDOC_ATTEMPTS || url === null || !isSrcdocWithTail(url)) throw error
+
+        if (!(await stripSrcdocTails(tabId))) throw error
+
+        this.stripped.add(tabId)
+      }
+    }
+  }
+
+  /** Отладчик ушёл из вкладки - снятые хвосты кадров возвращаются на место. */
+  private async giveBackTails(tabId: number): Promise<void> {
+    if (!this.stripped.delete(tabId)) return
+
+    await restoreSrcdocTails(tabId)
   }
 
   private assertAttached(tabId: number): void {
@@ -185,9 +232,13 @@ export class Debuggers {
 
   /** Без фреймов вкладка всё равно работает: главный фрейм снимается и нажимается как раньше. */
   private async autoAttach(target: chrome.debugger.DebuggerSession): Promise<void> {
-    await chrome.debugger
-      .sendCommand(target, 'Target.setAutoAttach', AUTO_ATTACH)
-      .catch(() => undefined)
+    const { tabId } = target
+
+    if (tabId === undefined) return
+
+    await this.unblocked(tabId, () =>
+      chrome.debugger.sendCommand(target, 'Target.setAutoAttach', AUTO_ATTACH),
+    ).catch(() => undefined)
   }
 
   private track(tabId: number, job: Promise<void>): void {
@@ -218,6 +269,36 @@ export class Debuggers {
 
 const noFrame = (frame: string) =>
   new MethodError('no-frame', `The frame ${frame} is gone from this tab.`)
+
+/**
+ * Отказ Chrome - ответом IDE. Вкладку закрыл кадр, а не её страница (кадр другого расширения,
+ * about:srcdoc, который не дал снять хвост), - свой код blocked-frame: страница сама по себе
+ * доступна, и IDE не отпускает вкладку, как отпустила бы chrome://.
+ */
+const refusal = async (
+  tabId: number,
+  code: 'attach-failed' | 'cdp',
+  what: string,
+  error: unknown,
+): Promise<MethodError> => {
+  const text = errorText(error)
+
+  // Обычная ошибка команды (узла нет, фрейм ушёл) - без вопроса о вкладке.
+  if (!isAccessRefusal(text)) return new MethodError(code, `${what}: ${text}`)
+
+  const tabUrl = await chrome.tabs.get(tabId).then(
+    (tab) => tab.url ?? tab.pendingUrl ?? '',
+    () => '',
+  )
+  const frame = blockingFrameOf(text, tabUrl)
+
+  return frame === null
+    ? new MethodError(code, `${what}: ${text}`)
+    : new MethodError(
+        'blocked-frame',
+        `${what}: Chrome refuses the agent in this whole tab because of a frame inside the page (${frame}). ${text}`,
+      )
+}
 
 export const errorText = (error: unknown): string => {
   const text = error instanceof Error ? error.message : String(error)

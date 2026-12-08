@@ -4,7 +4,7 @@ import type {
   CursorAction,
 } from '@agentic-workstation/browser-protocol/protocol'
 
-import { BrowserError } from './browser-error'
+import { BrowserError, frameBlockedText } from './browser-error'
 import type { HubPort } from './browser-hub'
 import type { HeldTab } from './browser-sessions'
 import type { ElementRef } from './frame-refs'
@@ -67,6 +67,10 @@ export class Page {
     try {
       return await this.send<T>(method, params, options)
     } catch (error) {
+      if (error instanceof BrowserError && error.code === 'blocked-frame') {
+        throw new BrowserError('blocked-frame', frameBlockedText(error.message))
+      }
+
       if (!(error instanceof BrowserError) || error.code !== 'not-attached') throw error
 
       this.tab.attached = false
