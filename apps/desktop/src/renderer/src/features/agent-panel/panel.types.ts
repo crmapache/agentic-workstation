@@ -95,6 +95,15 @@ export type TabCall = {
 export type RewindTarget = { conversationId: string; messageId: string }
 
 /**
+ * О чём спросить перед закрытием вкладки: в поле набран текст, работает агент или и то и
+ * другое (CloseTabDialog).
+ */
+export type CloseQuestion = 'unsent' | 'unsentWorking' | 'working'
+
+/** Вкладка, закрытие которой ждёт ответа на вопрос, и сам вопрос. */
+export type TabClosing = { conversationId: string; question: CloseQuestion }
+
+/**
  * Что просят удалить насовсем (ADR 0155): разговор вкладки, прошлый разговор истории или
  * закрытую вкладку из «Recently closed». title - как его назвать в вопросе «точно?».
  */

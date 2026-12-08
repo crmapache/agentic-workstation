@@ -8,7 +8,7 @@ import { usePanelProvider } from '../../state/panel-provider.context'
 import type { ComposerDraft } from './draft.types'
 import { applyDraft, insertFieldChip } from './field-bus'
 import { MENU_PARENT } from './panel.constants'
-import type { MenuState, MenuScreen, ChatDeletion, RewindTarget } from './panel.types'
+import type { MenuState, MenuScreen, TabClosing, ChatDeletion, RewindTarget } from './panel.types'
 
 type PanelStore = {
   /** Растёт, когда поле ввода должно получить фокус (выбрали подсказку на приветствии). */
@@ -47,6 +47,9 @@ type PanelStore = {
   /** Что удалить насовсем, ждёт «точно?» (ADR 0155); null - вопроса нет. */
   deleting: ChatDeletion | null
   setDeleting: (deleting: ChatDeletion | null) => void
+  /** Вкладка, которую закрывают, ждёт ответа «закрыть?» (CloseTabDialog); null - вопроса нет. */
+  closing: TabClosing | null
+  setClosing: (closing: TabClosing | null) => void
   /**
    * Проекты, где человек закрыл последнюю вкладку: там экран «Let's start», а не новая
    * пустая вкладка сама собой.
@@ -87,6 +90,8 @@ const createPanelStore = () =>
     setNaming: (naming) => set({ naming }),
     deleting: null,
     setDeleting: (deleting) => set({ deleting }),
+    closing: null,
+    setClosing: (closing) => set({ closing }),
     emptied: {},
     setEmptied: (projectPath, emptied) =>
       set((state) => {

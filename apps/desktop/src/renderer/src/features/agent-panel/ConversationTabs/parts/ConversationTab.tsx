@@ -14,7 +14,7 @@ import { useConversationActions } from '../../conversation-actions.hooks'
 import { keyLine } from '../../panel-keys.utils'
 import { usePanelStore } from '../../panel.store'
 import { useTabCallsStore } from '../../tab-calls.store'
-import { useCloseTab } from '../../tab-close.hooks'
+import { useRequestCloseTab } from '../../tab-close.hooks'
 import { isClosableTab } from '../../tab-close.utils'
 import { StatusDot } from '../../StatusDot/StatusDot'
 import { dotState } from '../../StatusDot/StatusDot.utils'
@@ -48,7 +48,7 @@ export const ConversationTab = ({
   const setNaming = usePanelStore((store) => store.setNaming)
   const requestFocus = usePanelStore((store) => store.requestFocus)
   const answerCalls = useTabCallsStore((store) => store.answerCalls)
-  const closeTab = useCloseTab()
+  const requestClose = useRequestCloseTab()
   const { id, groupId } = conversation
   const name = tabName(conversation, t)
   const state = dotState(conversation, isActive)
@@ -98,7 +98,8 @@ export const ConversationTab = ({
     openWhenReleased(event.nativeEvent, () => onMenu(id, anchor))
   }
 
-  const handleClose = () => void closeTab(conversation)
+  // Набранное в поле сначала спрашивает (useRequestCloseTab).
+  const handleClose = () => requestClose(conversation, false)
 
   // Пустое или прежнее имя - ничего: подтвердить имя модели не значит взять его себе.
   const handleNamed = (title: string | null, byKey: boolean) => {

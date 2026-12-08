@@ -668,7 +668,7 @@
       },
       "description": {
         "title": "Description and aliases",
-        "text": "Your own words about this connector: what it is and when to use it.\n\nThe AI gets the description together with the connector, so it can tell similar connectors apart and pick the right one - say, which Playwright server is for which project.\n\nAliases are short names you call the connector in chat: say \"open it with CU\" and the AI knows you mean Computer Use. Write them comma-separated; letter case doesn't matter. Some connectors come with aliases that are always there: AW, IDE and ADE for Agentic Workstation itself, WT for Walkthrough, CU for Computer Use, BU for Browser Use. Yours go next to them. One name belongs to one connector, so an alias another connector already has isn't saved.\n\nBoth save as you type."
+        "text": "Your own words about this connector: what it is and when to use it.\n\nThe AI gets the description together with the connector, so it can tell similar connectors apart and pick the right one - say, which Playwright server is for which project.\n\nAliases are short names you call the connector in chat: say \"open it with CU\" and the AI knows you mean Computer Use. Write them comma-separated; letter case doesn't matter. Some connectors come with aliases that are always there: AW, IDE and ADE for Agentic Workstation itself, WT for Walkthrough, CU for Computer Use, BU for Browser Use, V for Vault. Yours go next to them. One name belongs to one connector, so an alias another connector already has isn't saved.\n\nBoth save as you type."
       },
       "projects": {
         "title": "Projects",
@@ -2394,10 +2394,19 @@
         "delete": "Delete…",
         "deleteHint": "Erases it from this computer for good"
       },
-      "closeWorking": {
-        "title": "Close a tab that is still working?",
-        "note": "The agent stops. {{key}} brings the tab back, its queue waiting for your next message.",
-        "cancel": "Cancel",
+      "closing": {
+        "unsent": {
+          "title": "Close a tab with unsent text?",
+          "note": "Your text stays with the tab: {{key}} brings it back."
+        },
+        "unsentWorking": {
+          "title": "Close a working tab with unsent text?",
+          "note": "The agent stops. {{key}} brings the tab back with your text, its queue waiting for your next message."
+        },
+        "working": {
+          "title": "Close a tab that is still working?",
+          "note": "The agent stops. {{key}} brings the tab back, its queue waiting for your next message."
+        },
         "close": "Close"
       },
       "noChats": {

@@ -1,8 +1,7 @@
 import type { FocusEvent, KeyboardEvent, SyntheticEvent } from 'react'
-import { useRef, useState, useEffect } from 'react'
+import { useRef, useEffect } from 'react'
 
 import type { Conversation, AgentPanelState } from '@shared/conversation'
-import { isWorking } from '@shared/conversation'
 import type { Project } from '@shared/workspace'
 
 import { useConversationActions } from '../conversation-actions.hooks'
@@ -14,7 +13,7 @@ import { usePanelStore, usePanelStoreApi } from '../panel.store'
 import { useSearchStore } from '../search.store'
 import { searchTabBeside } from '../search.utils'
 import { useTabCallsStore } from '../tab-calls.store'
-import { useCloseTab } from '../tab-close.hooks'
+import { useRequestCloseTab } from '../tab-close.hooks'
 import { isClosableTab } from '../tab-close.utils'
 import { tabBeside } from '../ConversationTabs/ConversationTabs.utils'
 import { invoke } from '../../../lib/ipc'
@@ -107,7 +106,7 @@ export const usePanelFocus = () => {
  * при открытом окне поиска ⇧⌘] и ⇧⌘[ листают его вкладки) слушает сама панель, ⌘W
  * приходит от меню приложения. Клавиша делает то, до чего дотянулась бы мышь: под
  * вопросом (модальный диалог) молчит, поверх бокового меню - тоже, кроме возврата
- * закрытой на экране истории. ⌘W на работающей вкладке спрашивает.
+ * закрытой на экране истории. ⌘W на работающей вкладке или с текстом в поле спрашивает.
  */
 export const usePanelKeys = (
   project: Project | null,
@@ -116,11 +115,10 @@ export const usePanelKeys = (
   closedCount: number,
 ) => {
   const { newConversation, reopenClosed, activateConversation } = useConversationActions()
-  const closeTab = useCloseTab()
+  const requestClose = useRequestCloseTab()
   const panelStore = usePanelStoreApi()
   const canSearch = usePanelCapabilities().search
   const isShown = usePanelShown()
-  const [confirming, setConfirming] = useState<Conversation | null>(null)
 
   const run = (key: PanelKey): boolean => {
     const { menu, closeMenu, requestFocus } = panelStore.getState()
@@ -151,8 +149,7 @@ export const usePanelKeys = (
 
     // Последнюю пустую вкладку ⌘W не закрывает, как и крестика у неё нет.
     if (key === 'closeTab' && active && isClosableTab(active, conversations.length)) {
-      if (isWorking(active)) setConfirming(active)
-      else void closeTab(active)
+      requestClose(active, true)
     }
 
     return true
@@ -169,15 +166,7 @@ export const usePanelKeys = (
     if (key && run(key)) event.preventDefault()
   }
 
-  const handleConfirm = () => {
-    if (confirming) void closeTab(confirming)
-
-    setConfirming(null)
-  }
-
-  const handleCancel = () => setConfirming(null)
-
-  return { confirming, handleKeyDown, handleConfirm, handleCancel }
+  return { handleKeyDown }
 }
 
 /**

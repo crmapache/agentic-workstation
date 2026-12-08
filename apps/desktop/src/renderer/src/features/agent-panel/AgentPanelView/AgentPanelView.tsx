@@ -8,6 +8,7 @@ import { usePanelCapabilities, useProjectConversations } from '../panel.queries'
 import { usePanelStore } from '../panel.store'
 import { useDropSpareTabs } from '../spare-tabs.hooks'
 import { CliMissing } from '../CliMissing/CliMissing'
+import { CloseTabDialog } from '../CloseTabDialog/CloseTabDialog'
 import { ConversationPane } from '../ConversationPane/ConversationPane'
 import { ConversationTabs } from '../ConversationTabs/ConversationTabs'
 import { DeleteChatDialog } from '../DeleteChatDialog/DeleteChatDialog'
@@ -23,7 +24,6 @@ import {
   useEnsureConversation,
 } from './AgentPanelView.hooks'
 import styles from './AgentPanelView.module.scss'
-import { CloseWorkingDialog } from './parts/CloseWorkingDialog'
 import { NoChats } from './parts/NoChats'
 
 /**
@@ -91,11 +91,7 @@ export const AgentPanelView = () => {
       )}
       <SideMenu project={project} conversation={active} />
       {capabilities.search && <SearchWindow project={project} conversation={active} />}
-      <CloseWorkingDialog
-        conversation={keys.confirming}
-        onConfirm={keys.handleConfirm}
-        onCancel={keys.handleCancel}
-      />
+      <CloseTabDialog conversations={conversations} />
       <DeleteChatDialog project={project} target={deleting} />
     </div>
   )

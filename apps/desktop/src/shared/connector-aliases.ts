@@ -13,14 +13,15 @@ export const CONNECTOR_ALIASES_MAX = 10
 export const CONNECTOR_ALIAS_MAX = 32
 
 /**
- * Зашитые алиасы встроенных коннекторов: так их называет владелец - сама IDE, показ, компьютер и
- * браузер. Их нельзя убрать или поменять, только добавить свои рядом.
+ * Зашитые алиасы встроенных коннекторов: так их называет владелец - сама IDE, показ, компьютер,
+ * браузер и хранилище секретов. Их нельзя убрать или поменять, только добавить свои рядом.
  */
 export const BUILT_IN_ALIASES: Partial<Record<ConnectorKind, readonly string[]>> = {
   workstation: ['IDE', 'ADE', 'AW'],
   walkthrough: ['WT'],
   computer: ['CU'],
   browser: ['BU'],
+  vault: ['V'],
 }
 
 export const builtInAliasesOf = (kind: ConnectorKind): readonly string[] =>

@@ -12,7 +12,10 @@ export type DialogProps = {
   backdrop?: DialogBackdrop | undefined
   /** Поле и подсказки. Enter в поле отправляет форму - как кнопка подтверждения. */
   children: ReactNode
-  /** Кнопки справа внизу. Подтверждение - Button с type="submit". */
+  /**
+   * Кнопки справа внизу. Подтверждение - Button с type="submit". Кнопка, которой фокус при
+   * открытии, - с data-autofocus (autoFocus не успеет); без метки фокус у первой.
+   */
   actions: ReactNode
   onSubmit: () => void
   /** Закрыли без подтверждения: Esc, «Отмена». */

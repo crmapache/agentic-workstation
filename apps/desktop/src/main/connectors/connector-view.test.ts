@@ -191,12 +191,14 @@ describe('instructionsFor', () => {
       null,
     )
     const computer = instructionsFor({ ...connector, kind: 'computer' }, live, null)
+    const vault = instructionsFor({ ...connector, kind: 'vault' }, live, null)
     const gmail = instructionsFor({ ...connector, aliases: ['work mail'] }, live, null)
 
     expect(ide).toContain(
       'When the user says "IDE", "ADE", "AW" or "мастерская", in any letter case, they mean this connector.',
     )
     expect(computer).toContain('When the user says "CU", in any letter case')
+    expect(vault).toContain('When the user says "V", in any letter case')
     expect(gmail).toContain('When the user says "work mail"')
     expect(instructionsFor(connector, live, null)).not.toContain('When the user says')
   })
