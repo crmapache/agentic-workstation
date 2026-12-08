@@ -1,5 +1,3 @@
-import clsx from 'clsx'
-
 import styles from '../QueueCard.module.scss'
 import type { QueueItemEndProps } from '../QueueCard.types'
 import { waitingItems } from '../../scenarios-queues.utils'
@@ -17,7 +15,7 @@ export const QueueItemEnd = ({ queue, item, run }: QueueItemEndProps) => {
     const place = waiting.findIndex((one) => one.id === item.id)
 
     return (
-      <span className={clsx(styles.itemEnd, styles.itemEndMenu)}>
+      <span className={styles.itemEnd}>
         <QueueItemMenu
           queue={queue}
           item={item}
