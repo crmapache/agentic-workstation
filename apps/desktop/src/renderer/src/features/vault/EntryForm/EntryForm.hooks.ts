@@ -1,7 +1,6 @@
 import { useState } from 'react'
 
 import type { SecretsCode, SecretEntryView } from '@shared/secrets'
-import { SECRET_LIMITS } from '@shared/secrets'
 
 import { useVaultActions } from '../vault.queries'
 import type { EntryPlace } from '../vault.types'
@@ -44,17 +43,13 @@ export const useEntryForm = (
     }))
 
   const addField = () =>
-    change((previous) =>
-      previous.fields.length >= SECRET_LIMITS.fields
-        ? previous
-        : {
-            ...previous,
-            fields: [
-              ...previous.fields,
-              { id: crypto.randomUUID(), name: '', hidden: false, text: '', filled: false },
-            ],
-          },
-    )
+    change((previous) => ({
+      ...previous,
+      fields: [
+        ...previous.fields,
+        { id: crypto.randomUUID(), name: '', hidden: false, text: '', filled: false },
+      ],
+    }))
 
   const removeField = (id: string) =>
     change((previous) => ({
@@ -69,17 +64,10 @@ export const useEntryForm = (
     }))
 
   const addVar = () =>
-    change((previous) =>
-      previous.vars.length >= SECRET_LIMITS.vars
-        ? previous
-        : {
-            ...previous,
-            vars: [
-              ...previous.vars,
-              { id: crypto.randomUUID(), name: '', text: '', filled: false },
-            ],
-          },
-    )
+    change((previous) => ({
+      ...previous,
+      vars: [...previous.vars, { id: crypto.randomUUID(), name: '', text: '', filled: false }],
+    }))
 
   const removeVar = (id: string) =>
     change((previous) => ({ ...previous, vars: previous.vars.filter((one) => one.id !== id) }))

@@ -9,19 +9,22 @@ import styles from '../FlowSection.module.scss'
 import type { GroupsRowProps } from '../FlowSection.types'
 import { rowStartOf } from '../FlowSection.utils'
 import { useTrackerActions } from '../../tracker.actions'
+import { useBoard } from '../../Board/Board.context'
 import { GroupColumn } from '../../GroupColumn/GroupColumn'
 import { QuickAdd } from '../../QuickAdd/QuickAdd'
 
 /**
  * Ряд групп потока: колонки слева направо в порядке работы и «New group» в конце. Листается вбок
- * своей полосой у низа экрана; при открытии встаёт к первой колонке с невыполненным.
+ * своей полосой у низа экрана; при открытии встаёт к первой колонке с работой на сегодня - срок
+ * впереди ряд не держит.
  */
 export const GroupsRow = ({ flow }: GroupsRowProps) => {
   const { t } = useTranslation()
   const { apply } = useTrackerActions()
+  const { today } = useBoard()
   const [adding, setAdding] = useState(false)
   const { row, track, bar, size, overflows, handleRowScroll, handleBarScroll } = useRowScroll(
-    rowStartOf(flow),
+    rowStartOf(flow, today),
   )
 
   const handleAddGroup = async (title: string) => {

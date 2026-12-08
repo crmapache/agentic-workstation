@@ -124,7 +124,6 @@ export type SecretsCode =
   | 'badUrl'
   | 'badTotp'
   | 'tooLong'
-  | 'tooMany'
   | 'notWritten'
   | 'badFolder'
   | 'folderName'
@@ -143,22 +142,21 @@ export type SecretCopyOutcome = { ok: true; clearsAt: number } | { ok: false; co
 /** Сколько живёт скопированный секрет в буфере. */
 export const SECRET_CLIPBOARD_MS = 30_000
 
-/** Пределы записи: она уходит в облако одним шифром, а у шифра свой потолок. */
+/**
+ * Пределы одного значения записи. Сколько в записи сайтов, своих полей и переменных, не считается
+ * (ADR 0172): всю запись главный процесс меряет в байтах под потолок шифра облака
+ * (secret-drafts.ts), иначе - tooLong.
+ */
 export const SECRET_LIMITS = {
   title: 200,
   url: 2_000,
-  urls: 10,
   username: 500,
   password: 4_096,
   totp: 500,
   note: 20_000,
   fieldName: 100,
   fieldValue: 4_096,
-  fields: 30,
-  vars: 50,
   folderName: 100,
-  /** Весь текст записи; в облаке потолок шифра - 96 КиБ. */
-  record: 60_000,
 } as const
 
 /** Имя переменной окружения: как в оболочке. */

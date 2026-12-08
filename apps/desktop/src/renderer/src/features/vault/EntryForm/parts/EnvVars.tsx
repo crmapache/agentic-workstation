@@ -25,12 +25,7 @@ export const EnvVars = ({ form }: EntryFormPartProps) => {
       size="sm"
       title={t('vault.form.vars')}
       actions={
-        <Button
-          size="sm"
-          variant="ghost"
-          icon={Plus}
-          disabled={vars.length >= SECRET_LIMITS.vars}
-          onClick={form.addVar}>
+        <Button size="sm" variant="ghost" icon={Plus} onClick={form.addVar}>
           {t('vault.form.addVar')}
         </Button>
       }>

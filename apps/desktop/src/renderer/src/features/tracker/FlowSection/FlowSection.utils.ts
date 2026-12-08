@@ -1,22 +1,49 @@
-import type { TrackerFlow } from '@shared/tracker'
+import type { TrackerCard, TrackerFlow, TrackerGroup } from '@shared/tracker'
 
+import { dueDayOf } from '../tracker.utils'
 import type { RowSpan, RowStart } from './FlowSection.types'
 
 /** Запас на дробные пиксели раскладки: край колонки на 840.4 - это ещё 840. */
 const PIXEL_SLACK = 1
 
-/**
- * Куда встать ряду: к первой колонке, где есть невыполненная карточка (задача или продолжение), -
- * слева сделанное, дальше работа. Сделано всё - в конец ряда, к последней колонке и месту новой.
- * Карточек нет вовсе (новый поток, неделя с пустыми днями) - в начало: сделанного, которое можно
- * пролистать, нет, а работу в такой поток добавят позже.
- */
-export const rowStartOf = (flow: TrackerFlow): RowStart => {
-  const open = flow.groups.find((group) =>
-    group.tasks.some((task) => !task.done || task.followUps.some((card) => !card.done)),
-  )
+/** Невыполненные карточки колонки: задачи и их продолжения. */
+const openCardsOf = (group: TrackerGroup): TrackerCard[] =>
+  group.tasks.flatMap((task) => [task, ...task.followUps]).filter((card) => !card.done)
 
-  if (open) return { kind: 'group', id: open.id }
+/**
+ * День, которого карточка ждёт: срок позже сегодня; null - карточка - работа уже сейчас (срока нет,
+ * он сегодня или прошёл, карточка в работе). Срок, который не читается датой, - тоже сейчас:
+ * сказать, что он впереди, нечем.
+ */
+const waitingDayOf = (card: TrackerCard, today: number): number | null => {
+  const day = card.due && !card.doing ? dueDayOf(card.due) : null
+
+  return day !== null && day > today ? day : null
+}
+
+/**
+ * Куда встать ряду: к первой колонке с работой на сейчас - невыполненной карточкой (задача или
+ * продолжение) без срока, со сроком сегодня или просроченной; слева сделанное, дальше работа.
+ * Карточка со сроком впереди (продолжение «через месяц», повтор, ушедший на следующий круг) ряд не
+ * держит: иначе он стоял бы у неё неделями, а работа на сегодня оставалась за правым краем. Вся
+ * невыполненная работа впереди - к колонке ближайшего срока (из равных - левая). Сделано всё - в
+ * конец ряда, к последней колонке и месту новой. Карточек нет вовсе (новый поток, неделя с пустыми
+ * днями) - в начало: сделанного, которое можно пролистать, нет, а работу в такой поток добавят
+ * позже. today - местная полночь сегодня.
+ */
+export const rowStartOf = (flow: TrackerFlow, today: number): RowStart => {
+  let next: { id: string; day: number } | null = null
+
+  for (const group of flow.groups) {
+    for (const card of openCardsOf(group)) {
+      const day = waitingDayOf(card, today)
+
+      if (day === null) return { kind: 'group', id: group.id }
+      if (!next || day < next.day) next = { id: group.id, day }
+    }
+  }
+
+  if (next) return { kind: 'group', id: next.id }
 
   return flow.groups.some((group) => group.tasks.length > 0) ? { kind: 'end' } : null
 }

@@ -26,12 +26,7 @@ export const CustomFields = ({ form }: EntryFormPartProps) => {
       size="sm"
       title={t('vault.form.fields')}
       actions={
-        <Button
-          size="sm"
-          variant="ghost"
-          icon={Plus}
-          disabled={fields.length >= SECRET_LIMITS.fields}
-          onClick={form.addField}>
+        <Button size="sm" variant="ghost" icon={Plus} onClick={form.addField}>
           {t('vault.form.addField')}
         </Button>
       }>

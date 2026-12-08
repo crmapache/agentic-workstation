@@ -2,12 +2,22 @@ import { hostOfUrl } from '@shared/secret-sites'
 import type { SecretDraft, SecretsCode } from '@shared/secrets'
 import { ENV_NAME, SECRET_KINDS, SECRET_ACCESS, SECRET_LIMITS } from '@shared/secrets'
 
+import { MAX_SEALED_TEXT_BYTES } from '@agentic-workstation/cloud-protocol/node-seal'
+
 import { placeOfScope } from './secret-folders'
 import type { SecretEntry } from './secret-records'
 import { parseTotp } from './totp'
 
 export type DraftValues =
   { ok: true; values: Record<string, unknown> } | { ok: false; code: SecretsCode }
+
+/**
+ * Потолок значений записи в байтах (ADR 0172). Запись уходит в облако одним шифром, а сверх
+ * значений в нём рамка: вид, имена полей и отметка часов у каждого поля - около 30 байт на поле,
+ * полей полтора десятка. Запас под рамку - с лихвой. Сайты, свои поля и переменные не считаются
+ * штуками: держит только размер, и запись, принятая здесь, облаком тоже будет принята.
+ */
+const RECORD_BYTES = MAX_SEALED_TEXT_BYTES - 2_048
 
 class DraftError extends Error {
   constructor(readonly code: SecretsCode) {
@@ -28,8 +38,6 @@ const secretOf = (next: string | undefined, current: string, max: number): strin
 const urlsOf = (urls: readonly string[]): string[] => {
   const list = urls.map((url) => url.trim()).filter(Boolean)
 
-  if (list.length > SECRET_LIMITS.urls) throw new DraftError('tooMany')
-
   for (const url of list) {
     limited(url, SECRET_LIMITS.url)
 
@@ -47,10 +55,8 @@ const totpOf = (next: string | undefined, current: string): string => {
   return value
 }
 
-const fieldsOf = (draft: SecretDraft, current: SecretEntry | null) => {
-  if (draft.fields.length > SECRET_LIMITS.fields) throw new DraftError('tooMany')
-
-  return draft.fields.map((field) => {
+const fieldsOf = (draft: SecretDraft, current: SecretEntry | null) =>
+  draft.fields.map((field) => {
     const name = limited(field.name.trim(), SECRET_LIMITS.fieldName)
 
     if (!name || !field.id) throw new DraftError('badName')
@@ -64,11 +70,8 @@ const fieldsOf = (draft: SecretDraft, current: SecretEntry | null) => {
       value: secretOf(field.value, before, SECRET_LIMITS.fieldValue),
     }
   })
-}
 
 const varsOf = (draft: SecretDraft, current: SecretEntry | null) => {
-  if (draft.vars.length > SECRET_LIMITS.vars) throw new DraftError('tooMany')
-
   const names = new Set<string>()
 
   return draft.vars.map((one) => {
@@ -118,7 +121,7 @@ export const draftValues = (
       ...(current ? {} : { createdAt: now }),
     }
 
-    if (JSON.stringify(values).length > SECRET_LIMITS.record) throw new DraftError('tooLong')
+    if (Buffer.byteLength(JSON.stringify(values)) > RECORD_BYTES) throw new DraftError('tooLong')
 
     return { ok: true, values }
   } catch (error) {

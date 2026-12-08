@@ -1,5 +1,7 @@
 import { randomBytes, createCipheriv, createDecipheriv } from 'node:crypto'
 
+import { MAX_BLOB_LENGTH } from './api.ts'
+
 /**
  * Шифр записи облака (ADR 0102): AES-256-GCM ключом аккаунта, id записи - в доп. данных. Сервер
  * не прочтёт запись и не подменит одну другой: шифр, переложенный под чужой id, не откроется.
@@ -9,6 +11,15 @@ import { randomBytes, createCipheriv, createDecipheriv } from 'node:crypto'
 const VERSION = 1
 const NONCE_BYTES = 12
 const TAG_BYTES = 16
+
+/**
+ * Сколько байт текста (UTF-8) влезает в один шифр под потолком MAX_BLOB_LENGTH: base64url кладёт
+ * 3 байта в 4 знака, а версия, nonce и метка идут сверх текста. Книга, чья запись растёт без
+ * счёта (хранилище, ADR 0172), меряет запись этим числом до записи: больший шифр облако не примет,
+ * и запись осталась бы только на этом компьютере.
+ */
+export const MAX_SEALED_TEXT_BYTES =
+  Math.floor((MAX_BLOB_LENGTH * 3) / 4) - (1 + NONCE_BYTES + TAG_BYTES)
 
 /** Запись шифром для сервера. */
 export const sealRecord = (key: Buffer, id: string, text: string): string => {

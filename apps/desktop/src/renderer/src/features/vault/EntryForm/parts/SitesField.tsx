@@ -1,7 +1,5 @@
 import { useTranslation } from 'react-i18next'
 
-import { SECRET_LIMITS } from '@shared/secrets'
-
 import { TextArea } from '@agentic-workstation/ui/TextArea'
 
 import { CODE_FIELDS } from '../EntryForm.constants'
@@ -26,7 +24,6 @@ export const SitesField = ({ form }: EntryFormPartProps) => {
       label={t('vault.form.sites')}
       placeholder={t('vault.form.sitesPlaceholder')}
       value={state.sites}
-      maxLength={SECRET_LIMITS.url * SECRET_LIMITS.urls}
       error={sitesError}
       onChange={(sites) => form.patch({ sites })}
     />

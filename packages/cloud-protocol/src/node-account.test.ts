@@ -3,6 +3,7 @@ import { createHash, createPublicKey } from 'node:crypto'
 
 import { it, expect, describe } from 'vitest'
 
+import { MAX_BLOB_LENGTH } from './api.ts'
 import {
   accountOf,
   accountIdOf,
@@ -10,7 +11,7 @@ import {
   formatAccountKey,
   newAccountSecret,
 } from './node-account.ts'
-import { openRecord, sealRecord } from './node-seal.ts'
+import { openRecord, sealRecord, MAX_SEALED_TEXT_BYTES } from './node-seal.ts'
 import { signedHeaders } from './node-signer.ts'
 import { TIME, NONCE, SIGNATURE, signingText, CLOUD_HEADERS } from './signing.ts'
 
@@ -80,6 +81,14 @@ describe('шифр записи', () => {
 
   it('один текст дважды - разный шифр', () => {
     expect(sealRecord(key, 'a-record', 'same')).not.toBe(sealRecord(key, 'a-record', 'same'))
+  })
+
+  it('текст в MAX_SEALED_TEXT_BYTES байт - ровно под потолком шифра, байт сверху - уже нет', () => {
+    const fits = `${'ж'.repeat(Math.floor(MAX_SEALED_TEXT_BYTES / 2))}${'x'.repeat(MAX_SEALED_TEXT_BYTES % 2)}`
+
+    expect(Buffer.byteLength(fits)).toBe(MAX_SEALED_TEXT_BYTES)
+    expect(sealRecord(key, 'a-record', fits).length).toBeLessThanOrEqual(MAX_BLOB_LENGTH)
+    expect(sealRecord(key, 'a-record', `${fits}x`).length).toBeGreaterThan(MAX_BLOB_LENGTH)
   })
 })
 
