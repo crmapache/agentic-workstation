@@ -13,6 +13,7 @@ import {
   connectorNames,
   connectorTitle,
   profileChoices,
+  catalogAppKinds,
   connectorDetail,
   shownConnectors,
   shortDescription,
@@ -193,6 +194,16 @@ describe('группы каталога', () => {
     expect([...APP_KINDS, ...CUSTOM_KINDS, ...BUILT_IN_KINDS].toSorted()).toEqual(
       [...CONNECTOR_KINDS].toSorted(),
     )
+  })
+
+  it('добавленный коннектор «один на IDE» уходит из каталога, остальные остаются', () => {
+    const shown = catalogAppKinds([{ kind: 'computer' }, { kind: 'gmail' }, { kind: 'vault' }])
+
+    expect(shown).not.toContain('computer')
+    expect(shown).toContain('gmail')
+    expect(shown).toContain('browser')
+    expect(shown).toContain('walkthrough')
+    expect(catalogAppKinds([])).toEqual(APP_KINDS)
   })
 })
 

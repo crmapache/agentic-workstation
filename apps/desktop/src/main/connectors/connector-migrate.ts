@@ -9,6 +9,7 @@ import {
 } from '@shared/connectors'
 
 import type { Vault } from '../storage/vault'
+import { newConnector } from './connector-add'
 import { commandForStore } from './connector-command'
 import type { ConnectorRegistry } from './connector-registry'
 import { SecretsOf, typeSecretsKey, definitionSecrets } from './connector-secrets'
@@ -155,11 +156,32 @@ export const ensureBuiltIns = async (registry: ConnectorRegistry, newId: () => s
 }
 
 /**
+ * Чистая установка (реестра на диске ещё не было): Computer Use сразу включён (ADR 0176). Это не
+ * встроенный - человек выключает и удаляет его, как добавленный сам, и он не возвращается: реестр
+ * уже есть. Browser и Walkthrough не заводятся: Browser без расширения, которое человек ставит в
+ * Chrome сам, не работает, а Walkthrough стоит на нём. Собирается тем же newConnector, что и
+ * кнопка каталога: подпись (Mac, Windows) и имя сервера - одни.
+ */
+export const seedFreshInstall = async (registry: ConnectorRegistry, newId: () => string) => {
+  if (registry.connectors.some((connector) => connector.kind === 'computer')) return
+
+  const taken = { servers: registry.serverNames(), bases: registry.serverBases() }
+  const computer = newConnector({ kind: 'computer' }, { connector: newId(), type: newId() }, taken)
+
+  if (typeof computer !== 'string') await registry.add(computer.connector)
+}
+
+/**
  * Все переносы прежнего реестра при загрузке, по порядку: ключи - в хранилище, своя команда
  * Playwright - встроенным Playwright (ADR 0035), остальные свои коннекторы - своими типами
- * (ADR 0034). Сбой одного переноса не мешает следующим и загрузке.
+ * (ADR 0034), встроенные - на место, а на чистой установке (fresh) - коннекторы по умолчанию.
+ * Сбой одного переноса не мешает следующим и загрузке.
  */
-export const migrateRegistry = async (registry: ConnectorRegistry, vault: Vault) => {
+export const migrateRegistry = async (
+  registry: ConnectorRegistry,
+  vault: Vault,
+  { fresh }: { fresh: boolean },
+) => {
   await moveSecretsToVault(registry, vault).catch((error: unknown) => {
     console.warn('[connectors] ключи из реестра не перенесены в хранилище', error)
   })
@@ -171,5 +193,11 @@ export const migrateRegistry = async (registry: ConnectorRegistry, vault: Vault)
   })
   await ensureBuiltIns(registry, randomUUID).catch((error: unknown) => {
     console.warn('[connectors] встроенные коннекторы не заведены', error)
+  })
+
+  if (!fresh) return
+
+  await seedFreshInstall(registry, randomUUID).catch((error: unknown) => {
+    console.warn('[connectors] коннекторы чистой установки не заведены', error)
   })
 }

@@ -196,7 +196,12 @@ paths:
   даёт отказ `blocked-frame`, и вкладку не отпускают. Скриншот отвечает снимком только на
   `not-painted`.
 - **Computer Use** (ADR 0057, 0058): компьютер человека настоящими мышью и клавиатурой по снимкам,
-  мак и Windows. Ввод через koffi - CoreGraphics на маке (`main/computer/cg-events.ts`), SendInput
+  мак и Windows. На чистой установке включён сразу (ADR 0176, `seedFreshInstall`): признак -
+  файла реестра не было (`JsonFile.exists`, битый файл - не она), и это не встроенный - удалённый
+  не возвращается. Browser и Walkthrough так не заводятся: расширение Chrome человек ставит сам.
+  Новый коннектор по умолчанию - туда же, а не в `BUILT_IN_KINDS`. Добавленный коннектор «один на
+  IDE» (`ONE_PER_IDE_KINDS`: Computer Use, Browser, Walkthrough) в каталоге не стоит
+  (`catalogAppKinds`). Ввод через koffi - CoreGraphics на маке (`main/computer/cg-events.ts`), SendInput
   и SetCursorPos на Windows (`win-input.ts`: точки - DIP, курсор - пиксели экрана; окно от
   администратора ввод молча выбросит - рука отказывает заранее), снимки - `desktopCapturer`;
   координаты модели - пиксели её последнего снимка. Перевод строки в `type` - Shift+Return и между

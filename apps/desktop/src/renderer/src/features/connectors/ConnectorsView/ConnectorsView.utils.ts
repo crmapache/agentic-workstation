@@ -14,9 +14,25 @@ import type {
 } from '@shared/connectors'
 import type { ProjectRef, WorkspaceState } from '@shared/workspace'
 
+import type { AddKind } from '../connectors.types'
 import { baseName } from '../../../lib/path.utils'
-import { ACCESS_ORDER, TOOL_DESCRIPTION_MAX } from './ConnectorsView.constants'
+import {
+  APP_KINDS,
+  ACCESS_ORDER,
+  ONE_PER_IDE_KINDS,
+  TOOL_DESCRIPTION_MAX,
+} from './ConnectorsView.constants'
 import type { FormKind, AliasProblem, AddFormFields, ProfileChoice } from './ConnectorsView.types'
+
+/**
+ * Приложения каталога нового: всё из APP_KINDS, кроме коннекторов «один на IDE», которые уже
+ * добавлены, - их плитка стоит среди подключённых.
+ */
+export const catalogAppKinds = (connectors: readonly Pick<Connector, 'kind'>[]): AddKind[] =>
+  APP_KINDS.filter(
+    (kind) =>
+      !ONE_PER_IDE_KINDS.includes(kind) || !connectors.some((connector) => connector.kind === kind),
+  )
 
 /** Инструменты по ступеням доступа, пустые группы не показываются. */
 export const toolGroups = (

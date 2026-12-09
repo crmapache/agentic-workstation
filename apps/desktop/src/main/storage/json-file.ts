@@ -1,4 +1,4 @@
-import { chmod, mkdir, rename, readFile, writeFile } from 'node:fs/promises'
+import { chmod, mkdir, access, rename, readFile, writeFile } from 'node:fs/promises'
 import { dirname } from 'node:path'
 
 /** mode - права файла (0o600 - только владелец): ставятся на каждой записи. */
@@ -13,6 +13,17 @@ export class JsonFile<T> {
     private readonly path: string,
     private readonly options: JsonFileOptions = {},
   ) {}
+
+  /**
+   * Есть ли файл на диске. read этого не скажет: у него и нет файла, и битый файл - null, а
+   * первый запуск (файла не было никогда) от сломанной записи отличать надо.
+   */
+  exists(): Promise<boolean> {
+    return access(this.path).then(
+      () => true,
+      () => false,
+    )
+  }
 
   /** Содержимое файла или null, если файла нет или он не разбирается. */
   async read(): Promise<unknown> {

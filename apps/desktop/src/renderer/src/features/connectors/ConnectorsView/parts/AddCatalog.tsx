@@ -6,9 +6,10 @@ import { CUSTOM_KINDS } from '@shared/connectors'
 import { Section } from '@agentic-workstation/ui/Section'
 import { Tile } from '@agentic-workstation/ui/Tile'
 
-import { APP_KINDS, KIND_ICONS, KIND_TONES } from '../ConnectorsView.constants'
+import { KIND_ICONS, KIND_TONES } from '../ConnectorsView.constants'
 import styles from '../ConnectorsView.module.scss'
 import type { AddCatalogProps } from '../ConnectorsView.types'
+import { catalogAppKinds } from '../ConnectorsView.utils'
 import { useConnectorsStore } from '../../connectors.store'
 import type { AddKind, AddTarget } from '../../connectors.types'
 
@@ -16,9 +17,10 @@ import type { AddKind, AddTarget } from '../../connectors.types'
  * Каталог нового коннектора под подключёнными, двумя группами плиток с пунктирной рамкой:
  * приложения (Gmail, Notion… и свои типы «несколько раз» с меткой Custom, ADR 0034) и свои
  * способы добавить - сервер по адресу, команда, коннектор от ИИ, перенос из Claude Code.
+ * Добавленный коннектор «один на IDE» (Computer Use, Browser, Walkthrough) в каталоге не стоит.
  * Нажатие открывает форму окном по центру. Работы ИИ - своей очередью над подключёнными.
  */
-export const AddCatalog = ({ types }: AddCatalogProps) => {
+export const AddCatalog = ({ types, connectors }: AddCatalogProps) => {
   const { t } = useTranslation()
   const panel = useConnectorsStore((store) => store.panel)
   const openAdd = useConnectorsStore((store) => store.openAdd)
@@ -44,7 +46,7 @@ export const AddCatalog = ({ types }: AddCatalogProps) => {
       <div className={styles.catalog}>
         <Section size="sm" title={t('connectors.add.groups.apps')}>
           <div className={styles.grid}>
-            {APP_KINDS.map(kindTile)}
+            {catalogAppKinds(connectors).map(kindTile)}
             {types
               .filter((type) => type.multiple)
               .map((type) => (

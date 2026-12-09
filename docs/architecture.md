@@ -492,7 +492,9 @@ Shift+Enter, многострочный текст с `submit` - отказ, а 
 **Computer Use** ([ADR 0057](adr/0057-computer-use.md), [0058](adr/0058-computer-use-windows.md)) -
 встроенный коннектор (сервер `computer`, мак и Windows): ИИ работает на компьютере настоящими
 мышью и клавиатурой по снимкам экрана - другие приложения и то, куда Chrome не пускает расширение.
-Снимки - `desktopCapturer`, ввод через koffi: на маке CoreGraphics (`main/computer/cg-events.ts`),
+На чистой установке (реестра `connectors.json` ещё не было) IDE заводит его сама, включённым во
+всех проектах (`seedFreshInstall`, [ADR 0176](adr/0176-computer-use-on-by-default.md)), но это
+обычный коннектор: удалённый не возвращается, существующим установкам он не добавляется. Снимки - `desktopCapturer`, ввод через koffi: на маке CoreGraphics (`main/computer/cg-events.ts`),
 на Windows SendInput и SetCursorPos (`win-input.ts`, перед действием - отказ у окна
 администратора); раскладка клавиш - по системе; координаты модели - пиксели её последнего
 снимка (`computer-geometry.ts`). Текст на Windows вставляется через буфер обмена

@@ -6,7 +6,12 @@ import { it, expect, describe, afterEach, beforeEach } from 'vitest'
 
 import { JsonFile } from '../storage/json-file'
 import type { Vault } from '../storage/vault'
-import { ensureBuiltIns, adoptPlaywright, assignCustomTypes } from './connector-migrate'
+import {
+  ensureBuiltIns,
+  adoptPlaywright,
+  migrateRegistry,
+  assignCustomTypes,
+} from './connector-migrate'
 import { ConnectorRegistry } from './connector-registry'
 import { secretsKey, typeSecretsKey } from './connector-secrets'
 import { blankConnector, parseStoredConnectors } from './connector-store'
@@ -203,5 +208,65 @@ describe('ensureBuiltIns', () => {
       { kind: 'extensions', serverName: 'extensions', label: '' },
       { kind: 'vault', serverName: 'vault', label: '' },
     ])
+  })
+})
+
+describe('migrateRegistry: чистая установка', () => {
+  let dir = ''
+
+  beforeEach(async () => {
+    dir = await mkdtemp(join(tmpdir(), 'fresh-'))
+  })
+
+  afterEach(async () => {
+    await rm(dir, { recursive: true, force: true })
+  })
+
+  const emptyRegistry = () =>
+    new ConnectorRegistry(
+      { connectors: [], types: [], googleClientId: null },
+      new JsonFile<StoredConnectors>(join(dir, 'connectors.json')),
+    )
+
+  it('заводит включённый во всех проектах Computer Use рядом со встроенными, один раз', async () => {
+    const registry = emptyRegistry()
+    const { vault } = memoryVault({})
+
+    await migrateRegistry(registry, vault, { fresh: true })
+    await migrateRegistry(registry, vault, { fresh: true })
+
+    const computers = registry.connectors.filter((connector) => connector.kind === 'computer')
+
+    expect(computers).toHaveLength(1)
+    expect(computers[0]).toMatchObject({
+      serverName: 'computer',
+      enabled: true,
+      availability: { mode: 'all' },
+    })
+    expect(registry.connectors.map(({ kind }) => kind)).toEqual([
+      'notifications',
+      'workstation',
+      'extensions',
+      'vault',
+      'computer',
+    ])
+  })
+
+  it('не на чистой установке Computer Use не появляется: удалённый человеком не возвращается', async () => {
+    const registry = emptyRegistry()
+
+    await migrateRegistry(registry, memoryVault({}).vault, { fresh: false })
+
+    expect(registry.connectors.some((connector) => connector.kind === 'computer')).toBe(false)
+  })
+
+  it('Browser и Walkthrough на чистой установке не заводятся', async () => {
+    const registry = emptyRegistry()
+
+    await migrateRegistry(registry, memoryVault({}).vault, { fresh: true })
+
+    expect(
+      registry.connectors.filter(({ kind }) => kind === 'browser' || kind === 'walkthrough'),
+    ).toEqual([])
   })
 })

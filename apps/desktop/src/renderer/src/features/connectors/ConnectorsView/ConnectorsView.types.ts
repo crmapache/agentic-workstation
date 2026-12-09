@@ -126,7 +126,8 @@ export type ForgottenProjectsProps = {
 export type ConnectorGridProps = { connectors: Connector[]; projects: ProjectRef[] }
 
 /** Каталог: свои типы - рядом с Gmail. */
-export type AddCatalogProps = { types: CustomType[] }
+/** Свои типы - плитками «несколько раз»; коннекторы - чтобы не звать добавить уже добавленное. */
+export type AddCatalogProps = { types: CustomType[]; connectors: Connector[] }
 
 /** Состояние коннекторов целиком и известные проекты - окну, какое бы ни было открыто. */
 export type ConnectorsModalsProps = { state: ConnectorsState; projects: ProjectRef[] }

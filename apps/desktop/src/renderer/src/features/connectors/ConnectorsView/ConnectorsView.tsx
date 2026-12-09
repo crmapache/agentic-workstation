@@ -42,7 +42,7 @@ export const ConnectorsView = () => {
           {data.vaultReset && <p className={styles.warning}>{t('connectors.vaultReset')}</p>}
           <AiJobs jobs={data.aiJobs} />
           <ConnectorGrid connectors={shownConnectors(data.connectors)} projects={projects} />
-          <AddCatalog types={data.types} />
+          <AddCatalog types={data.types} connectors={data.connectors} />
           {forgotten.length > 0 && (
             <ForgottenProjects
               connectors={data.connectors}

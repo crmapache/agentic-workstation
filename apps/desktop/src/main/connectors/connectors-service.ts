@@ -153,12 +153,14 @@ export class ConnectorsService {
     places: ConnectorsPlaces,
     events: ConnectorsEvents,
   ): Promise<ConnectorsService> {
+    // Реестра на диске не было никогда - чистая установка (ADR 0176); битый файл - не она.
+    const fresh = !(await places.file.exists())
     const registry = new ConnectorRegistry(
       parseStoredConnectors(await places.file.read()),
       places.file,
     )
 
-    await migrateRegistry(registry, places.vault)
+    await migrateRegistry(registry, places.vault, { fresh })
 
     return new ConnectorsService(registry, places, events)
   }
