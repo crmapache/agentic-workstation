@@ -849,6 +849,12 @@
         "plan": "Waiting for you to review the plan",
         "waiting": "Waiting for your answer"
       },
+      "secret": {
+        "line": "Type {{text}} here?",
+        "once": "Allow once",
+        "chat": "In this chat",
+        "deny": "Deny"
+      },
       "actions": {
         "screenshot": "Looking at the screen",
         "zoom": "Looking closer",

@@ -4,6 +4,7 @@ import { generatePassword, DEFAULT_PASSWORD_RECIPE } from '@shared/secret-passwo
 import { siteMatches } from '@shared/secret-sites'
 import type { SecretUsePurpose } from '@shared/secrets'
 
+import type { FieldKind } from '../computer/key-target'
 import { draftValues } from './secret-drafts'
 import { folderViewOf, folderOfEntry } from './secret-folders'
 import type { SecretEntry } from './secret-records'
@@ -17,6 +18,12 @@ export class SecretError extends Error {}
 /** Кто зовёт: проект и разговор процесса шлюза. */
 export type SecretCaller = { projectPath: string; conversationId: string | null }
 
+/**
+ * Поле на экране, куда идёт секрет (Computer Use, ADR 0173): что оно делает с набранным, id
+ * приложения (bundle id мака, путь программы Windows; null - не узнать) и его имя для людей.
+ */
+export type ScreenField = { field: FieldKind; app: string | null; appName: string }
+
 /** Куда секрет пойдёт: страница (её адрес - для проверки сайта), экран, команда. */
 export type SecretUseRequest = {
   purpose: Exclude<SecretUsePurpose, 'copy'>
@@ -24,34 +31,48 @@ export type SecretUseRequest = {
   /** Адрес страницы, куда идёт секрет: пароль входа - только на сайт записи. */
   pageUrl?: string | undefined
   /**
-   * Набранное будет видно модели (поле на экране не прячет его): секрет - только после «да»
-   * человека, одной карточкой с вопросом доступа.
+   * Поле на экране. Не прячет набранное или IDE его не прочла - секрет только после «да»
+   * человека, одной карточкой с вопросом доступа: иначе модель увидит его на следующем снимке.
    */
-  shown?: boolean | undefined
+  screen?: ScreenField | undefined
 }
 
-/** Почему спрашиваем про поле, которое показывает набранное. */
-const SHOWN_REASON =
-  'The field on screen does not hide what is typed, so the AI would see the value on its next screenshot.'
+/** Почему спрашиваем про поле на экране, которое может показать секрет модели. */
+const reasonOf = (screen: ScreenField): string =>
+  screen.field === 'shows'
+    ? 'The field on screen does not hide what is typed, so the AI would see the value on its next screenshot.'
+    : `The IDE cannot tell whether this field in ${screen.appName || 'this app'} hides what is typed. ` +
+      'If it shows the value, the AI sees it on its next screenshot.'
 
 export type SecretRef = { entry: string; field: string }
 
 /**
  * Вопрос человеку карточкой уведомлений; ответ - value нажатой «разрешить» или null. reason -
- * почему спрашиваем, если не по доступу записи (поле на экране покажет набранное).
+ * почему спрашиваем, если не по доступу записи (поле на экране может показать набранное);
+ * remember - можно ли ответить «в этом чате» (ADR 0173).
  */
 export type SecretAsk = (
-  ask: { caller: SecretCaller; who: string; title: string; detail: string; reason?: string },
+  ask: {
+    caller: SecretCaller
+    who: string
+    title: string
+    detail: string
+    reason?: string
+    remember: boolean
+  },
   signal: AbortSignal,
 ) => Promise<string | null>
 
-export type ResolvedSecret = PickedField & { entry: SecretEntry }
+/** Значение для подстановки; asked - человека спрашивали карточкой (его нажатия - ответ). */
+export type ResolvedSecret = PickedField & { entry: SecretEntry; asked: boolean }
 
 /**
  * Что ИИ может с хранилищем (ADR 0168): список без значений, подстановка по ссылке (значение
  * уходит в страницу, на экран или в команду, но не модели), новый аккаунт с паролем, которого он
  * не видит. Доступ записи: allow - сразу, ask - карточкой (ответ «на этот чат» помнится до
- * выхода), deny - отказ. Каждое использование и отказ - в журнал записи.
+ * выхода), deny - отказ. Поле на экране, которое IDE не прочла, «в этом чате» разрешается для
+ * своего приложения, поле с видимым текстом - каждый раз (ADR 0173). Каждое использование и отказ -
+ * в журнал записи.
  */
 export class SecretAccess {
   /** Ставит связка, когда поднимутся уведомления; до этого «спросить» отказывает. */
@@ -61,6 +82,8 @@ export class SecretAccess {
   /** Уведомление человеку «допиши запись»; ставит связка, когда поднимутся уведомления. */
   announce: ((caller: SecretCaller, who: string, title: string) => void) | null = null
   private readonly allowedChats = new Set<string>()
+  /** «В этом чате» для поля, которое IDE не прочла: разговор, запись и приложение (ADR 0173). */
+  private readonly allowedPlaces = new Set<string>()
 
   constructor(
     private readonly service: SecretsService,
@@ -96,9 +119,9 @@ export class SecretAccess {
       )
     }
 
-    await this.allow(caller, entry, picked, use, signal)
+    const asked = await this.allow(caller, entry, picked, use, signal)
 
-    return { ...picked, entry }
+    return { ...picked, entry, asked }
   }
 
   /** Все заполненные переменные записи разом - одной проверкой доступа (команда с ключами). */
@@ -250,13 +273,14 @@ export class SecretAccess {
     )
   }
 
+  /** Пускает ли доступ записи и поле секрет; спрашивали человека - true. Нет - SecretError. */
   private async allow(
     caller: SecretCaller,
     entry: SecretEntry,
     picked: PickedField,
     use: SecretUseRequest,
     signal: AbortSignal,
-  ) {
+  ): Promise<boolean> {
     const who = this.whoOf(caller)
     const log = (refused: boolean) =>
       this.service.book.addUse(entry.id, {
@@ -283,32 +307,53 @@ export class SecretAccess {
 
     const chatKey = `${caller.conversationId ?? ''}\n${entry.id}`
     const asks = entry.access === 'ask' && !this.allowedChats.has(chatKey)
-    const shown = picked.secret && use.shown === true
+    const screen = picked.secret && use.screen?.field !== 'hides' ? use.screen : undefined
+    // «В этом чате» помнится только у поля, которое IDE не прочла, и только в том же приложении:
+    // поле с видимым текстом покажет секрет модели наверняка, и каждый такой раз решает человек.
+    const placeKey =
+      screen?.field === 'unknown' && screen.app && caller.conversationId
+        ? `${chatKey}\n${screen.app}`
+        : null
+    const shown = screen !== undefined && !(placeKey && this.allowedPlaces.has(placeKey))
 
-    // Доступ «спрашивать» и поле, которое покажет секрет, - один вопрос, а не две карточки.
-    if (asks || shown) {
-      const ask =
-        this.ask ?? refuse('The person must confirm this, but the IDE cannot ask right now.')
-      const answer = await ask(
-        {
-          caller,
-          who,
-          title: `${entry.title} · ${picked.label}`,
-          detail: `${use.purpose}: ${use.where}`,
-          ...(shown ? { reason: SHOWN_REASON } : {}),
-        },
-        signal,
+    // Доступ «спрашивать» и поле, которое может показать секрет, - один вопрос, а не две карточки.
+    if (!asks && !shown) {
+      log(false)
+
+      return false
+    }
+
+    const ask =
+      this.ask ?? refuse('The person must confirm this, but the IDE cannot ask right now.')
+    const remember = caller.conversationId !== null && (!shown || placeKey !== null)
+    const answer = await ask(
+      {
+        caller,
+        who,
+        title: `${entry.title} · ${picked.label}`,
+        detail: `${use.purpose}: ${use.where}`,
+        ...(shown && screen ? { reason: reasonOf(screen) } : {}),
+        remember,
+      },
+      signal,
+    )
+
+    if (!answer)
+      refuse(
+        !shown
+          ? `The person did not allow using "${entry.title}".`
+          : screen?.field === 'shows'
+            ? `The focused field shows what is typed, and the person did not allow the ${picked.label} of "${entry.title}" there. Focus the password field and try again.`
+            : `The person did not allow the ${picked.label} of "${entry.title}" in a field the IDE cannot read.`,
       )
 
-      if (!answer)
-        refuse(
-          shown
-            ? `The focused field shows what is typed, and the person did not allow the ${picked.label} of "${entry.title}" there. Focus the password field and try again.`
-            : `The person did not allow using "${entry.title}".`,
-        )
-      if (answer === 'chat' && asks && caller.conversationId) this.allowedChats.add(chatKey)
+    if (answer === 'chat' && remember) {
+      if (asks) this.allowedChats.add(chatKey)
+      if (shown && placeKey) this.allowedPlaces.add(placeKey)
     }
 
     log(false)
+
+    return true
   }
 }

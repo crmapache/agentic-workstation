@@ -49,4 +49,10 @@ export type SecretRowProps = {
 
 export type TotpValueProps = { code: string; validUntil: number }
 
+/**
+ * Кусок открытого секрета одного рода знаков: цифры и спецсимволы рисуются своими тонами, буквы -
+ * цветом текста. at - где кусок начинается в значении (ключ в списке).
+ */
+export type SecretRun = { kind: 'letter' | 'digit' | 'symbol'; text: string; at: number }
+
 export type RecentUsesProps = { entryId: string }

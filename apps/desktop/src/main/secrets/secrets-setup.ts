@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto'
 import { join } from 'node:path'
 
 import { clipboard } from 'electron'
@@ -14,7 +13,8 @@ import { Vault } from '../storage/vault'
 import type { WorkspaceService } from '../workspace/workspace-service'
 import { writeConcealed } from './mac-pasteboard'
 import { SecretAccess } from './secret-access'
-import type { SecretAsk } from './secret-access'
+import { askThrough } from './secret-ask'
+import type { SecretQuestions } from './secret-ask'
 import { SecretBook } from './secret-book'
 import { SecretClipboard } from './secret-clipboard'
 import { SecretPlaces } from './secret-places'
@@ -29,6 +29,11 @@ export type SecretsRuntime = {
   observe: (provider: ProviderId, state: AgentPanelState) => void
   /** Поднялись уведомления: «спрашивать каждый раз» - их карточкой. */
   connectInbox: (inbox: InboxService) => void
+  /**
+   * Кто ещё показывает вопросы хранилища, пока карточка ждёт: капсула Computer Use (ADR 0173).
+   * Ставит тот, кто знает оба (ide-features).
+   */
+  questions: SecretQuestions | null
   shutdown: () => Promise<void>
 }
 
@@ -49,31 +54,6 @@ const SYSTEM_CLIPBOARD = {
   readText: () => clipboard.readText(),
   clear: () => clipboard.clear(),
 }
-
-/** Карточка «ИИ хочет подставить секрет» с ответом, которого ждёт вызов. */
-const askThrough =
-  (inbox: InboxService): SecretAsk =>
-  ({ caller, who, title, detail, reason }, signal) =>
-    inbox.hold(
-      blankItem({
-        kind: 'permission',
-        tone: 'attention',
-        title: `${who} wants to use ${title}`,
-        body:
-          reason ?? `From the Vault: ${detail}. The AI does not see the value; the IDE puts it in.`,
-        source: who,
-        projectPath: caller.projectPath,
-        tool: 'Vault',
-        detail,
-        requestId: `secret-${randomUUID()}`,
-        actions: [
-          action('allow', { id: 'allow-once', label: 'Allow once', value: 'once', primary: true }),
-          action('allow', { id: 'allow-chat', label: 'Allow in this chat', value: 'chat' }),
-          action('deny', { label: 'Deny' }),
-        ],
-      }),
-      signal,
-    )
 
 /**
  * Хранилище секретов (ADR 0168): книга в своём зашифрованном файле, сервис окна и доступ ИИ.
@@ -104,17 +84,18 @@ export const startSecrets = async (setup: {
   setup.link.service = service
   setup.link.access = access
 
-  return {
+  const runtime: SecretsRuntime = {
     service,
     access,
     book,
+    questions: null,
     observe: (provider, state) => {
       for (const conversation of state.conversations) {
         names.set(conversation.id, `${PROVIDER_LABELS[provider]} · ${conversation.title}`)
       }
     },
     connectInbox: (inbox) => {
-      access.ask = askThrough(inbox)
+      access.ask = askThrough(inbox, () => runtime.questions)
       access.announce = (caller, who, title) =>
         inbox.post(
           blankItem({
@@ -136,4 +117,6 @@ export const startSecrets = async (setup: {
       await book.flush()
     },
   }
+
+  return runtime
 }

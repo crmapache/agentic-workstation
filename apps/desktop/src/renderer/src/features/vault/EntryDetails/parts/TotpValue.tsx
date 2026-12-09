@@ -6,7 +6,7 @@ import { totpLabel } from '../EntryDetails.utils'
 import { secondsLeft } from '../../vault.utils'
 import { useNow } from '../../../../lib/now.hooks'
 
-/** Открытый код 2FA и сколько секунд он ещё верен; истёк - строка снова прячет его сама. */
+/** Открытый код 2FA и сколько секунд он ещё верен; истёк - строка сама берёт следующий. */
 export const TotpValue = ({ code, validUntil }: TotpValueProps) => {
   const { t } = useTranslation()
   const now = useNow(true, 1000)

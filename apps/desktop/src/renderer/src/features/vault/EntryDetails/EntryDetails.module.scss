@@ -98,6 +98,15 @@
   overflow-wrap: anywhere;
 }
 
+// Цифры и спецсимволы открытого секрета - своими тонами: буква, цифра и знак не путаются.
+.digit {
+  color: var(--color-secret-digit);
+}
+
+.symbol {
+  color: var(--color-secret-symbol);
+}
+
 // Открытая заметка - обычным шрифтом, со своими переносами строк.
 .note {
   white-space: pre-wrap;

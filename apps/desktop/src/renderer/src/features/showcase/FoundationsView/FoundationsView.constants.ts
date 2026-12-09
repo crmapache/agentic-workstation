@@ -136,6 +136,10 @@ export const COLOR_GROUPS: readonly ColorGroup[] = [
     ],
   },
   {
+    titleKey: 'groups.secret',
+    tokens: ['--color-secret-digit', '--color-secret-symbol'],
+  },
+  {
     titleKey: 'groups.fileIcons',
     tokens: [
       '--color-file-icon-neutral',

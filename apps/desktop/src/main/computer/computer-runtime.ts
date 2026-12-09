@@ -13,6 +13,8 @@ import type {
 } from '@shared/walkthrough'
 
 import { IS_WINDOWS } from '../platform'
+import { SECRET_ACTIONS } from '../secrets/secret-ask'
+import type { SecretQuestion } from '../secrets/secret-ask'
 import { WalkthroughDesk } from '../walkthrough/walkthrough-desk'
 import type { WalkthroughDial } from '../walkthrough/walkthrough-dial'
 import { WalkthroughPanel } from '../walkthrough/walkthrough-panel'
@@ -34,6 +36,7 @@ import { ComputerPointerWindow } from './computer-pointer-window'
 import { listDisplays } from './computer-screen'
 import { CURSOR_MARK_FILE } from './computer.constants'
 import type { SystemCursor } from './computer.types'
+import { macKeys } from './mac-keys'
 import {
   fileMark,
   createWindowsCursor,
@@ -41,6 +44,7 @@ import {
   recoverWindowsCursor,
 } from './win-cursor'
 import { windowsInput } from './win-input'
+import { windowsKeys } from './win-keys'
 import { windowsWitness } from './win-scene'
 
 /**
@@ -84,6 +88,8 @@ export class ComputerRuntime {
   private access: ComputerState = readComputerState()
   /** Звонок с компьютера (ADR 0150): его пауза держит Computer Use, кнопки - в капсуле. */
   private call: VoiceCallView | null = null
+  /** Карточка вопроса хранилища, который сейчас в капсуле (ADR 0173): её кнопки жмёт капсула. */
+  private secretItem: string | null = null
 
   constructor(
     rendererUrl: string | undefined,
@@ -122,6 +128,7 @@ export class ComputerRuntime {
           ),
         ),
       witness: IS_WINDOWS ? windowsWitness : macWitness,
+      keys: IS_WINDOWS ? windowsKeys : macKeys,
       finished: (key) => this.finished(key),
       beforeAct: (key, signal) => this.walkthrough.beforeAct(key, signal),
     })
@@ -279,6 +286,40 @@ export class ComputerRuntime {
   }
 
   /**
+   * Вопрос хранилища встал (ADR 0173): задан разговору, который держит компьютер, - он и в
+   * капсуле, с кнопками ответа. Отвечать там, а не в окне IDE, - не уводить фокус из приложения,
+   * куда ИИ печатает.
+   */
+  secretAsked(question: SecretQuestion): void {
+    const key = this.desk.holding
+
+    if (key === null || question.conversationId !== key) return
+
+    this.secretItem = question.itemId
+    this.desk.secretAsked(key, {
+      text: question.title,
+      remember: question.remember,
+      at: Date.now(),
+    })
+  }
+
+  /** Вопрос хранилища снят (ответ где угодно, отказ, обрыв вызова): капсула его больше не держит. */
+  secretSettled(itemId: string): void {
+    const key = this.desk.holding
+
+    if (this.secretItem !== itemId) return
+
+    this.secretItem = null
+    if (key !== null) this.desk.secretAsked(key, null)
+  }
+
+  /**
+   * Нажать кнопку карточки вопроса хранилища (id - SECRET_ACTIONS): ответ из капсулы идёт той же
+   * дорогой, что из окна. Ставит тот, кто знает уведомления (ide-features).
+   */
+  answerSecret: (itemId: string, actionId: string) => void = () => undefined
+
+  /**
    * Человек нажал «к чату» в капсуле, пока разговор ждёт его (ADR 0159): IDE выходит вперёд с
    * этим чатом. Ставит тот, кто знает панели и окно (ide-features).
    */
@@ -315,6 +356,11 @@ export class ComputerRuntime {
     // К чату - и в звонке, и без него: ответ на вопрос ждут там.
     if (action === 'chat') {
       if (key) this.openChat(key)
+    } else if (action === 'allowOnce' || action === 'allowChat' || action === 'deny') {
+      const item = this.secretItem
+      const button = { allowOnce: 'once', allowChat: 'chat', deny: 'deny' } as const
+
+      if (item) this.answerSecret(item, SECRET_ACTIONS[button[action]])
     } else if (call && this.capsule.view()?.call) {
       if (action === 'pause') this.callButtons.pause(call.id, true)
       else if (action === 'resume') {

@@ -1,6 +1,6 @@
 import { it, expect, describe } from 'vitest'
 
-import { sceneOf, stackAt, isSameStack } from './screen-scene'
+import { sceneOf, stackAt, isSameStack, isKeylessProgram } from './screen-scene'
 import type { RawWindow, SceneWindow } from './screen-scene'
 
 const OWN_PID = 100
@@ -53,6 +53,34 @@ describe('screen scene', () => {
     expect(stackAt(scene, { x: 1500, y: 900 }).map((window) => window.id)).toEqual([1])
     // Без точки - то, что перед клавиатурой: всё сверху до первого обычного окна.
     expect(stackAt(scene, null).map((window) => window.id)).toEqual([1, 2, 3])
+  })
+
+  it('keys skip system windows that never take them; a point still sees them', () => {
+    const menuBar = { ...at(1, 0, 0, false), isKeyless: true }
+    const scene = [menuBar, at(2, 500, 500, false), at(3, 0, 0)]
+
+    expect(stackAt(scene, null).map((window) => window.id)).toEqual([2, 3])
+    expect(stackAt(scene, { x: 50, y: 50 }).map((window) => window.id)).toEqual([1, 3])
+  })
+
+  it('carries the keyless mark through and names the keyless programs by file', () => {
+    const scene = sceneOf([raw({ id: 1, isKeyless: true }), raw({ id: 2 })], OWN_PID)
+
+    expect(scene.map((window) => window.isKeyless)).toEqual([true, undefined])
+    expect(
+      isKeylessProgram(
+        '/System/Library/PrivateFrameworks/SkyLight.framework/Versions/A/Resources/WindowServer',
+      ),
+    ).toBe(true)
+    expect(
+      isKeylessProgram(
+        '/System/Library/CoreServices/NotificationCenter.app/Contents/MacOS/NotificationCenter',
+      ),
+    ).toBe(true)
+    expect(
+      isKeylessProgram('/System/Applications/iPhone Mirroring.app/Contents/MacOS/iPhone Mirroring'),
+    ).toBe(false)
+    expect(isKeylessProgram('')).toBe(false)
   })
 
   it('the stack is the same only with the same windows in the same order and place', () => {

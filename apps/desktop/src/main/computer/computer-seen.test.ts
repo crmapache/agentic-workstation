@@ -128,6 +128,25 @@ describe('what changed on the screen since the screenshot', () => {
     )
   })
 
+  it('keys: system windows that never take keys come and go without a refusal', () => {
+    // Значок записи экрана (новые окна после каждого снимка) и курсор оконного сервера мака.
+    const badge = (id: number): SceneWindow => ({
+      id,
+      isOrdinary: false,
+      isKeyless: true,
+      bounds: { x: 1896, y: 1, width: 28, height: 28 },
+    })
+    const after = now({ scene: [badge(41), badge(40), DOCK, window(1, 0, 0), window(2, 1000, 0)] })
+
+    expect(changedSince(seen({ scene: [badge(31), DOCK, window(1, 0, 0)] }), after, [])).toBeNull()
+    // Клик по месту значка его по-прежнему видит: нажатие ушло бы в него.
+    expect(changedSince(seen(), after, [{ x: 1900, y: 10 }])).toMatch(/windows where you aimed/)
+    // Окно, которое клавиатуру берёт, - отказ, как раньше.
+    expect(
+      changedSince(seen(), now({ scene: [badge(41), window(2, 1000, 0), window(1, 0, 0)] }), []),
+    ).toMatch(/the keys would go there/)
+  })
+
   it('what the witness could not tell is not checked', () => {
     const opened = now({ inputAt: null, scene: null })
 

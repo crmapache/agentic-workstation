@@ -42,6 +42,14 @@ export type CapsuleActivity =
  */
 export type CapsuleAsk = { kind: 'question' | 'permission' | 'plan'; text: string; at: number }
 
+/**
+ * Вопрос хранилища к разговору, который держит компьютер (ADR 0173): подставить секрет туда, где
+ * модель может его увидеть, или по доступу записи «спрашивать». text - запись и поле; remember -
+ * можно ли ответить «в этом чате»; at - когда встал. Отвечают кнопками капсулы: капсула фокус не
+ * берёт, и клавиатура остаётся в приложении, куда ИИ печатает.
+ */
+export type CapsuleSecret = { text: string; remember: boolean; at: number }
+
 /** Звонок с компьютера в капсуле (ADR 0150): что он делает и выключен ли микрофон. */
 export type CapsuleCall = { state: VoiceCallState; muted: boolean }
 
@@ -58,13 +66,16 @@ export type CapsuleView = {
   activity: CapsuleActivity | null
   ask: CapsuleAsk | null
   call: CapsuleCall | null
+  /** Вопрос хранилища (ADR 0173): главнее строки и вопроса разговора, пока не отвечен. */
+  secret?: CapsuleSecret | null | undefined
 }
 
 /**
  * Кнопки капсулы: пауза, остановка, в звонке (ADR 0150) - микрофон, у вопроса (ADR 0159) - к
- * чату, где ждут ответа.
+ * чату, где ждут ответа, у вопроса хранилища (ADR 0173) - разрешить раз, в этом чате, отказать.
  */
-export type CapsuleAction = 'pause' | 'resume' | 'stop' | 'mute' | 'unmute' | 'chat'
+export type CapsuleAction =
+  'pause' | 'resume' | 'stop' | 'mute' | 'unmute' | 'chat' | 'allowOnce' | 'allowChat' | 'deny'
 
 /** Имя сервера Computer: тип в начале - правило коннекторов (ADR 0028). */
 export const COMPUTER_SERVER_NAME = 'computer'

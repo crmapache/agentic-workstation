@@ -1,3 +1,4 @@
+import { ComputerError } from './computer-error'
 import { HAND_DRIFT_PT, SHOT_MAX_SIDE, SHOT_MAX_PIXELS } from './computer.constants'
 import type { Point } from './computer.types'
 
@@ -94,6 +95,39 @@ export const displayAt = (displays: readonly Display[], point: Point): Display |
       point.x < bounds.x + bounds.width &&
       point.y < bounds.y + bounds.height,
   ) ?? displays.find((display) => display.isMain)
+
+/**
+ * Какой дисплей снимать: названный номером (с 1, в порядке модели), иначе дисплей прошлого снимка
+ * (lastId), иначе тот, где мышь, иначе первый. Номера нет или дисплеев нет - ошибка словами модели.
+ */
+export const displayToShoot = (
+  displays: readonly Display[],
+  number: number | null,
+  lastId: number | undefined,
+  pointer: Point | null,
+): Display => {
+  if (number !== null) {
+    const chosen = displays[number - 1]
+
+    if (!chosen) {
+      throw new ComputerError(
+        'failed',
+        `There is no display ${number}: there are ${displays.length}.`,
+      )
+    }
+
+    return chosen
+  }
+
+  const chosen =
+    displays.find((display) => display.id === lastId) ??
+    displayAt(displays, pointer ?? { x: Number.NaN, y: Number.NaN }) ??
+    displays[0]
+
+  if (!chosen) throw new ComputerError('failed', 'macOS reports no displays.')
+
+  return chosen
+}
 
 /**
  * Область снимка (x0, y0 - x1, y1 в его пикселях) - прямоугольник в точках экрана для

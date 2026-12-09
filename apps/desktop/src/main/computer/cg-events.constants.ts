@@ -7,6 +7,12 @@
 export const APPLICATION_SERVICES_PATH =
   '/System/Library/Frameworks/ApplicationServices.framework/ApplicationServices'
 
+/** libproc: путь программы процесса по pid (proc_pidpath) - чьё окно, не по локализованному имени. */
+export const LIBPROC_PATH = '/usr/lib/libproc.dylib'
+
+/** Сколько байт под путь программы (PROC_PIDPATHINFO_MAXSIZE = 4 * MAXPATHLEN). */
+export const PROC_PATH_MAX = 4096
+
 export const CORE_FOUNDATION_PATH =
   '/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation'
 

@@ -4,6 +4,8 @@ import type * as Koffi from 'koffi'
 
 import {
   NULL_WINDOW,
+  LIBPROC_PATH,
+  PROC_PATH_MAX,
   CF_STRING_UTF8,
   ANY_INPUT_EVENT,
   CF_NUMBER_DOUBLE,
@@ -15,7 +17,7 @@ import {
   WINDOW_LIST_NO_DESKTOP,
   APPLICATION_SERVICES_PATH,
 } from './cg-events.constants'
-import { sceneOf } from './screen-scene'
+import { sceneOf, isKeylessProgram } from './screen-scene'
 import type { RawWindow, ScreenWitness } from './screen-scene'
 
 type Ref = unknown
@@ -62,6 +64,9 @@ const loadScene = (): SceneNative => {
   const item = cf.func('void *CFArrayGetValueAtIndex(void *array, long index)')
   const value = cf.func('void *CFDictionaryGetValue(void *dict, void *key)')
   const toNumber = cf.func('bool CFNumberGetValue(void *number, long type, _Out_ double *value)')
+  const pidPath = koffi
+    .load(LIBPROC_PATH)
+    .func('int proc_pidpath(int pid, _Out_ uint8_t *buffer, uint32_t size)')
   const createString = cf.func(
     'void *CFStringCreateWithCString(void *alloc, const char *text, uint32_t encoding)',
   )
@@ -81,22 +86,33 @@ const loadScene = (): SceneNative => {
     return ref && toNumber(ref, CF_NUMBER_DOUBLE, out) ? (out[0] ?? null) : null
   }
 
-  const rowOf = (window: Ref): RawWindow | null => {
+  /** Путь программы процесса; не узнать (процесс кончился) - пусто. */
+  const programOf = (pid: number): string => {
+    const buffer = Buffer.alloc(PROC_PATH_MAX)
+    const size = Number(pidPath(pid, buffer, PROC_PATH_MAX))
+
+    return size > 0 ? buffer.toString('utf8', 0, size) : ''
+  }
+
+  const rowOf = (window: Ref, keyless: (pid: number) => boolean): RawWindow | null => {
     const id = numberOf(window, 'id')
     const bounds = { x: 0, y: 0, width: 0, height: 0 }
     const boundsRef: Ref = value(window, keys.bounds)
 
     if (id === null || !boundsRef || !rectOf(boundsRef, bounds)) return null
 
+    const pid = numberOf(window, 'pid') ?? 0
+
     return {
       id,
-      pid: numberOf(window, 'pid') ?? 0,
+      pid,
       // Уровень 0 - обычные окна приложений, ниже - рабочий стол, выше - меню, Dock, панели.
       isOrdinary: (numberOf(window, 'layer') ?? 0) <= 0,
       // Прозрачное окно не видно и клики не ловит.
       isShown: (numberOf(window, 'alpha') ?? 1) > 0,
       isCaptured: numberOf(window, 'sharing') !== WINDOW_SHARING_NONE,
       bounds,
+      ...(keyless(pid) ? { isKeyless: true } : {}),
     }
   }
 
@@ -106,11 +122,25 @@ const loadScene = (): SceneNative => {
 
       if (!list) return []
 
+      // Программа процесса - одна на все его окна в этом списке.
+      const programs = new Map<number, boolean>()
+      const keyless = (pid: number) => {
+        const known = programs.get(pid)
+
+        if (known !== undefined) return known
+
+        const isKeyless = isKeylessProgram(programOf(pid))
+
+        programs.set(pid, isKeyless)
+
+        return isKeyless
+      }
+
       try {
         const rows: RawWindow[] = []
 
         for (let index = 0; index < Number(count(list)); index += 1) {
-          const row = rowOf(item(list, index))
+          const row = rowOf(item(list, index), keyless)
 
           if (row) rows.push(row)
         }

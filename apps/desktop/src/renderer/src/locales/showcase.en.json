@@ -35,6 +35,7 @@
     "code": "Code",
     "interaction": "Interaction",
     "syntax": "Code highlighting",
+    "secret": "Revealed secret",
     "fileIcons": "File type icons",
     "ansi": "Terminal colors",
     "vcs": "Git status",

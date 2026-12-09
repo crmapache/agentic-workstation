@@ -31,6 +31,7 @@ export const capsuleOf = (
     // Вопрос к человеку виден и на паузе звонка: ответить можно, не продолжая звонок (ADR 0159).
     ask: desk.view?.ask ?? null,
     call: { state: call.state, muted: call.muted },
+    ...(desk.view?.secret ? { secret: desk.view.secret } : {}),
   }
 }
 

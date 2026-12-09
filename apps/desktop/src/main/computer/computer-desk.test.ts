@@ -336,6 +336,36 @@ describe('computer desk', () => {
     expect(desk.view()).toBeNull()
   })
 
+  it('a vault question of the holding call shows in the capsule while the call waits (ADR 0173)', async () => {
+    const { desk } = setup()
+    const secret = { text: 'CMA · password', remember: true, at: 1 }
+    let release: () => void = () => undefined
+    const working = desk.run(
+      call('a'),
+      () =>
+        new Promise<void>((resolve) => {
+          release = resolve
+        }),
+    )
+
+    await settle()
+    desk.secretAsked('b', secret)
+    expect(desk.view()?.secret).toBeUndefined()
+
+    desk.secretAsked('a', secret)
+    expect(desk.view()).toMatchObject({ state: 'working', secret })
+
+    desk.secretAsked('a', null)
+    expect(desk.view()?.secret).toBeUndefined()
+
+    desk.secretAsked('a', secret)
+    desk.stop()
+    release()
+    await working.catch(() => undefined)
+    await desk.run(call('b'), () => Promise.resolve(2))
+    expect(desk.view()?.secret).toBeUndefined()
+  })
+
   it('forgets the question when it lets the computer go', async () => {
     const { desk } = setup()
 

@@ -8,7 +8,9 @@ import { ComputerHand } from './computer-hand'
 import { parseChord, PLATFORM_KEYMAP } from './computer-keys'
 import type * as Constants from './computer.constants'
 import type { Point, InputDriver } from './computer.types'
+import type { KeyApp, KeyTarget } from './key-target'
 import type { SceneWindow } from './screen-scene'
+import type { SecretDecide } from './secret-typing'
 
 vi.mock('electron', () => ({ shell: {}, desktopCapturer: {}, systemPreferences: {} }))
 
@@ -37,11 +39,17 @@ vi.mock('./computer-screen', () => ({
   shootRegion: () => Promise.resolve({ data: 'zoom', mimeType: 'image/png' }),
 }))
 
-// Приложение перерисовывается мгновенно: тест не ждёт настоящих 450 мс.
+// Приложение перерисовывается мгновенно, и вперёд выходит быстро: тест не ждёт настоящих 450 мс
+// и полутора секунд.
 vi.mock('./computer.constants', async (importOriginal) => ({
   ...(await importOriginal<typeof Constants>()),
   SETTLE_AFTER_ACTION_MS: 0,
+  REFOCUS_MS: 60,
+  REFOCUS_STEP_MS: 5,
 }))
+
+const MIRRORING: KeyApp = { pid: 50, id: 'com.apple.ScreenContinuity', name: 'iPhone Mirroring' }
+const IDE: KeyApp = { pid: 60, id: 'io.github.crmapache.agenticworkstation', name: 'IDE' }
 
 const window = (id: number, x: number, y: number): SceneWindow => ({
   id,
@@ -56,6 +64,11 @@ const window = (id: number, x: number, y: number): SceneWindow => ({
 const machine = () => {
   const presses: Point[] = []
   const keys: number[] = []
+  const typed: string[] = []
+  const activated: KeyApp[] = []
+  let keyTarget: KeyTarget = { app: MIRRORING, field: 'hides' }
+  /** Что делает система на просьбу вывести приложение вперёд; false - отказала. */
+  let onActivate: (app: KeyApp) => boolean = () => true
   let at: Point = { x: 10, y: 10 }
   let lastInput = performance.now() - 60_000
   let scene: SceneWindow[] = [window(1, 0, 0), window(2, 1000, 0)]
@@ -70,7 +83,10 @@ const machine = () => {
       lastInput = performance.now()
       if (isDown) keys.push(code)
     },
-    text: () => undefined,
+    text: (chunk, phase) => {
+      lastInput = performance.now()
+      if (phase !== 'up') typed.push(chunk)
+    },
     typing: { chunk: 20, holdMs: 0, gapMs: 0 },
     scroll: () => undefined,
     heldFlags: () => 0,
@@ -101,6 +117,14 @@ const machine = () => {
     covers: () => false,
     hiddenFromShot: (shoot) => shoot(),
     witness: { scene: () => scene, idleMs: () => performance.now() - lastInput },
+    keys: {
+      target: () => keyTarget,
+      activate: (app) => {
+        activated.push(app)
+
+        return onActivate(app)
+      },
+    },
     finished: (key) => finished.push(key),
   })
 
@@ -110,6 +134,14 @@ const machine = () => {
     desk,
     presses,
     keys,
+    typed,
+    activated,
+    setKeyTarget: (next: KeyTarget) => {
+      keyTarget = next
+    },
+    setOnActivate: (next: (app: KeyApp) => boolean) => {
+      onActivate = next
+    },
     /** Человек тронул мышь или клавиатуру, не сдвинув курсор. */
     touch: () => {
       lastInput = performance.now() + 1000
@@ -300,5 +332,197 @@ describe('the end of the work brings the user back to the chat', () => {
     agent.idle(call.key)
 
     expect(finished).toEqual([])
+  })
+})
+
+describe('a vault secret goes onto the screen', () => {
+  /** Решение хранилища: значение, и спрашивали ли человека; ask - что «делал» человек, пока решал. */
+  const vault = (asked: boolean, ask: () => void = () => undefined) => {
+    const targets: KeyTarget[] = []
+    const decide: SecretDecide = (target) => {
+      targets.push(target)
+      ask()
+
+      return Promise.resolve({ value: 's3cret!', what: 'password of "CMA"', asked })
+    }
+
+    return { decide, targets }
+  }
+
+  it('types into a password field without a question and does not say how long it was', async () => {
+    const { agent, typed, activated } = machine()
+    const { decide, targets } = vault(false)
+
+    await agent.screenshot(call, null, 0)
+
+    const answer = await agent.typeSecret(call, decide, false)
+
+    expect(targets).toEqual([{ app: MIRRORING, field: 'hides' }])
+    expect(typed.join('')).toBe('s3cret!')
+    expect(answer.text).toMatch(/^Typed the password of "CMA"\. Screenshot/)
+    expect(answer.text).not.toMatch(/7|characters/)
+    expect(activated).toEqual([])
+  })
+
+  it('never into the IDE itself, even when it is in front: refused before the person is asked', async () => {
+    const { agent, typed, setKeyTarget } = machine()
+    const { decide, targets } = vault(false)
+
+    setKeyTarget({ app: { pid: process.pid, id: 'ide', name: 'IDE' }, field: 'unknown' })
+    await agent.screenshot(call, null, 0)
+
+    const answer = await agent.typeSecret(call, decide, false)
+
+    expect(targets).toEqual([])
+    expect(typed).toEqual([])
+    expect(answer.isRefusal).toBe(true)
+    expect(answer.text).toMatch(/Agentic Workstation itself/)
+  })
+
+  it('a screenshot gone stale is refused before the person is asked', async () => {
+    const { agent, typed, touch } = machine()
+    const { decide, targets } = vault(true)
+
+    await agent.screenshot(call, null, 0)
+    touch()
+
+    const answer = await agent.typeSecret(call, decide, false)
+
+    expect(answer.isRefusal).toBe(true)
+    expect(targets).toEqual([])
+    expect(typed).toEqual([])
+  })
+
+  it('clicks on the question are an answer, not work on the screen: the app comes back and gets the keys', async () => {
+    const { agent, typed, activated, touch, setScene, setKeyTarget, setOnActivate } = machine()
+    const before = [window(1, 0, 0), window(2, 1000, 0)]
+    // Человек нажал карточку в окне IDE: IDE впереди, ввод после снимка.
+    const { decide } = vault(true, () => {
+      touch()
+      setScene([window(9, 0, 0), ...before])
+      setKeyTarget({ app: IDE, field: 'shows' })
+    })
+
+    setOnActivate(() => {
+      setScene(before)
+      setKeyTarget({ app: MIRRORING, field: 'hides' })
+
+      return true
+    })
+    await agent.screenshot(call, null, 0)
+
+    const answer = await agent.typeSecret(call, decide, false)
+
+    expect(answer.isRefusal).toBeUndefined()
+    expect(activated).toEqual([MIRRORING])
+    expect(typed.join('')).toBe('s3cret!')
+  })
+
+  it('an answer in the capsule leaves the focus where it was: nothing to bring back', async () => {
+    const { agent, typed, activated, touch } = machine()
+    const { decide } = vault(true, touch)
+
+    await agent.screenshot(call, null, 0)
+    await agent.typeSecret(call, decide, true)
+
+    expect(activated).toEqual([])
+    expect(typed.join('')).toBe('s3cret!')
+  })
+
+  it('an app it could not name: the windows before the keys decide', async () => {
+    const { agent, typed, setKeyTarget, setScene } = machine()
+    const { decide } = vault(true)
+
+    setKeyTarget({ app: null, field: 'unknown' })
+    await agent.screenshot(call, null, 0)
+    await agent.typeSecret(call, decide, false)
+    expect(typed.join('')).toBe('s3cret!')
+
+    // Тот же вопрос, но впереди уже другое окно - вернуть нечего, отказ.
+    const moved = vault(true, () =>
+      setScene([window(9, 0, 0), window(1, 0, 0), window(2, 1000, 0)]),
+    )
+
+    typed.length = 0
+    await agent.screenshot(call, null, 0)
+
+    const answer = await agent.typeSecret(call, moved.decide, false)
+
+    expect(typed).toEqual([])
+    expect(answer.text).toMatch(/the window you were typing in did not come back/)
+  })
+
+  it('the app does not come back: nothing goes blindly into the IDE', async () => {
+    const { agent, typed, setScene, setKeyTarget, setOnActivate } = machine()
+    const { decide } = vault(true, () => {
+      setScene([window(9, 0, 0), window(1, 0, 0), window(2, 1000, 0)])
+      setKeyTarget({ app: IDE, field: 'shows' })
+    })
+
+    setOnActivate(() => false)
+    await agent.screenshot(call, null, 0)
+
+    const answer = await agent.typeSecret(call, decide, false)
+
+    expect(typed).toEqual([])
+    expect(answer.isRefusal).toBe(true)
+    expect(answer.text).toMatch(/iPhone Mirroring did not come back to the front/)
+    expect(answer.text).toMatch(/this screenshot shows the screen now/)
+  })
+
+  it('the app is asked to the front but stays behind: refused once the wait is over', async () => {
+    const { agent, typed, setKeyTarget } = machine()
+    const { decide } = vault(true, () => setKeyTarget({ app: IDE, field: 'shows' }))
+
+    await agent.screenshot(call, null, 0)
+
+    const answer = await agent.typeSecret(call, decide, false)
+
+    expect(typed).toEqual([])
+    expect(answer.text).toMatch(/did not come back to the front/)
+  })
+
+  it('the user works after answering: refused', async () => {
+    const { agent, typed, touch, setKeyTarget, setOnActivate } = machine()
+    const { decide } = vault(true, () => setKeyTarget({ app: IDE, field: 'shows' }))
+
+    setOnActivate(() => {
+      touch()
+
+      return true
+    })
+    await agent.screenshot(call, null, 0)
+
+    const answer = await agent.typeSecret(call, decide, false)
+
+    expect(typed).toEqual([])
+    expect(answer.text).toMatch(/clicked, typed or scrolled after answering/)
+  })
+
+  it('the password field gave way to one the IDE cannot read: refused', async () => {
+    const { agent, typed, setKeyTarget } = machine()
+    const { decide } = vault(true, () => setKeyTarget({ app: MIRRORING, field: 'unknown' }))
+
+    await agent.screenshot(call, null, 0)
+
+    const answer = await agent.typeSecret(call, decide, false)
+
+    expect(typed).toEqual([])
+    expect(answer.text).toMatch(/no longer hides what is typed/)
+  })
+
+  it('a vault refusal types nothing and reaches the model as it is', async () => {
+    const { agent, typed } = machine()
+
+    await agent.screenshot(call, null, 0)
+
+    await expect(
+      agent.typeSecret(
+        call,
+        () => Promise.reject(new Error('The person did not allow it.')),
+        false,
+      ),
+    ).rejects.toThrow('did not allow')
+    expect(typed).toEqual([])
   })
 })

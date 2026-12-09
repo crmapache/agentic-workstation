@@ -4,6 +4,7 @@ import type * as Koffi from 'koffi'
 
 import { CORE_FOUNDATION_PATH, APPLICATION_SERVICES_PATH } from './cg-events.constants'
 import type { Point, ElementLookup } from './computer.types'
+import type { AxField } from './key-target'
 import { namesByValue, isMacActionable, describeMacChain } from './screen-element'
 import type { MacAxNode } from './screen-element'
 
@@ -229,24 +230,30 @@ export const macElementAt = (at: Point): ElementLookup => {
   }
 }
 
+/** Роли полей, которые показывают набранное: строка, область текста, поле со списком. */
+const TEXT_ROLES = new Set(['AXTextField', 'AXTextArea', 'AXComboBox'])
+
 /**
- * Прячет ли поле с фокусом набранное (ADR 0168): поле пароля на маке - подроль AXSecureTextField,
- * оно показывает точки, и снимок экрана после набора секрета значения не покажет. Фокус не
- * узнать (нет доступа, приложение не ответило) - null: тогда секрет спрашивает человека.
+ * Что за поле с фокусом (ADR 0168, 0173): поле пароля - подроль AXSecureTextField, оно показывает
+ * точки; текстовые роли показывают набранное, и снимок экрана после секрета показал бы его модели.
+ * Остальное (не поле, приложение рисует поля картинкой, фокус не узнать) - other: тогда решает
+ * Secure Event Input (key-target.ts).
  */
-export const macFocusedHides = (): boolean | null => {
+export const macFocusedField = (): AxField => {
   const lib = loaded()
   const focused: Ref[] = [null]
 
   if (lib.attribute(lib.systemWide, lib.key('AXFocusedUIElement'), focused) !== AX_SUCCESS)
-    return null
+    return 'other'
 
   const element = focused[0]
 
-  if (!element) return null
+  if (!element) return 'other'
 
   try {
-    return textOf(lib, element, 'AXSubrole') === 'AXSecureTextField'
+    if (textOf(lib, element, 'AXSubrole') === 'AXSecureTextField') return 'secure'
+
+    return TEXT_ROLES.has(textOf(lib, element, 'AXRole')) ? 'text' : 'other'
   } finally {
     lib.release(element)
   }

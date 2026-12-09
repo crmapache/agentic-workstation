@@ -7,7 +7,12 @@ import type { CapsuleView } from '@shared/computer'
 
 import { IS_WINDOWS } from '../platform'
 import { isOverlayInShots } from './capsule-capture'
-import { CAPSULE_WIDTH, CAPSULE_HEIGHT, CAPSULE_BOTTOM_GAP } from './computer.constants'
+import {
+  CAPSULE_WIDTH,
+  CAPSULE_HEIGHT,
+  CAPSULE_BOTTOM_GAP,
+  CAPSULE_SECRET_WIDTH,
+} from './computer.constants'
 import type { Point } from './computer.types'
 import { withoutOverlay, createOverlayWindow } from './overlay-window'
 
@@ -40,7 +45,7 @@ export class ComputerCapsule {
 
     const window = this.window ?? this.create()
 
-    this.place(window)
+    this.place(window, view.secret ? CAPSULE_SECRET_WIDTH : CAPSULE_WIDTH)
     window.webContents.send('computer:capsuleChanged', view)
 
     if (!window.isVisible()) window.showInactive()
@@ -87,14 +92,17 @@ export class ComputerCapsule {
     return window
   }
 
-  /** Внизу по центру дисплея, где сейчас мышь: там же работает и ИИ. */
-  private place(window: BrowserWindow): void {
+  /**
+   * Внизу по центру дисплея, где сейчас мышь: там же работает и ИИ. Ширина - своя у вопроса
+   * хранилища (ADR 0173).
+   */
+  private place(window: BrowserWindow, width: number): void {
     const { workArea } = screen.getDisplayNearestPoint(screen.getCursorScreenPoint())
 
     window.setBounds({
-      x: Math.round(workArea.x + (workArea.width - CAPSULE_WIDTH) / 2),
+      x: Math.round(workArea.x + (workArea.width - width) / 2),
       y: Math.round(workArea.y + workArea.height - CAPSULE_HEIGHT - CAPSULE_BOTTOM_GAP),
-      width: CAPSULE_WIDTH,
+      width,
       height: CAPSULE_HEIGHT,
     })
   }

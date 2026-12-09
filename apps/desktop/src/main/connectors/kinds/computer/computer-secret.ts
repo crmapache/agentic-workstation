@@ -1,32 +1,30 @@
 import { booleanArg } from '../native-tools'
 import type { NativeCall } from '../native-tools'
 import { secretArg } from '../browser/browser-secret'
-import { macFocusedHides } from '../../../computer/ax-element'
 import type { ComputerAgent, ComputerAnswer } from '../../../computer/computer-agent'
+import type { KeyTarget } from '../../../computer/key-target'
+import type { SecretDecide } from '../../../computer/secret-typing'
 import { SecretError } from '../../../secrets/secret-access'
 import { stepOf, deskCall } from './computer-args'
 
-/** Прячет ли поле с фокусом набранное: на маке - доступностью, на Windows не узнать. */
-const focusedHides = (): boolean | null => {
-  if (process.platform !== 'darwin') return null
+/** Куда идёт секрет словами журнала записи и карточки человеку. */
+const whereOf = ({ app, field }: KeyTarget): string => {
+  const name = app?.name || 'an app'
 
-  try {
-    return macFocusedHides()
-  } catch (error) {
-    console.warn('[secrets] поле с фокусом не прочиталось', error)
+  if (field === 'hides') return `a password field in ${name}`
 
-    return null
-  }
+  return field === 'shows' ? `an open field in ${name}` : `a field in ${name} the IDE cannot read`
 }
 
 /**
- * Секрет хранилища на экран рукой Computer Use (ADR 0168): значение печатает главный процесс,
- * модель получает снимок и «набрано», без числа знаков. Секрет - только в поле, которое прячет
- * набранное (поле пароля): обычное поле показало бы значение на следующем снимке, туда - только
- * после «да» человека (shown, SecretAccess). Логин и открытые поля - без вопроса: модель их и так
- * видит.
+ * Секрет хранилища на экран рукой Computer Use (ADR 0168, 0173): значение печатает главный
+ * процесс, модель получает снимок и «набрано», без числа знаков. Поле пароля (по доступности, а
+ * где она поля не видит - по Secure Event Input приложения) - без вопроса; поле, которое
+ * показывает набранное или которое IDE не прочла, - только после «да» человека (SecretAccess).
+ * Решение и вопрос идут внутри хода агента: ответ человека ход не ломает (secret-typing.ts).
+ * Логин и открытые поля - без вопроса: модель их и так видит.
  */
-export const typeSecretOnScreen = async (
+export const typeSecretOnScreen = (
   args: Record<string, unknown>,
   agent: ComputerAgent,
   call: NativeCall,
@@ -42,28 +40,31 @@ export const typeSecretOnScreen = async (
     projectPath: call.launch.projectPath,
     conversationId: call.launch.conversationId,
   }
-  const signal = call.signal ?? new AbortController().signal
-  const hides = focusedHides()
-  const resolved = await access.resolve(
-    caller,
-    secret,
-    {
-      purpose: 'screen',
-      where: hides ? 'a password field on screen' : 'a field on screen',
-      shown: hides !== true,
-    },
-    signal,
-  )
-  const what = `${resolved.label} of "${resolved.entry.title}"`
+  const decide: SecretDecide = async (target, signal) => {
+    const resolved = await access.resolve(
+      caller,
+      secret,
+      {
+        purpose: 'screen',
+        where: whereOf(target),
+        screen: {
+          field: target.field,
+          app: target.app?.id ?? null,
+          appName: target.app?.name ?? '',
+        },
+      },
+      signal,
+    )
+    const what = `${resolved.label} of "${resolved.entry.title}"`
 
-  if (/[\r\n]/.test(resolved.value)) throw new SecretError(`The ${what} has several lines.`)
+    if (/[\r\n]/.test(resolved.value)) throw new SecretError(`The ${what} has several lines.`)
 
-  const typed = await agent.type(
+    return { value: resolved.value, what, asked: resolved.asked }
+  }
+
+  return agent.typeSecret(
     deskCall(call, stepOf(args, 'type')),
-    resolved.value,
+    decide,
     booleanArg(args, 'submit', false),
   )
-
-  // Ответ руки говорит число набранных знаков - длину секрета модели знать незачем.
-  return typed.isRefusal ? typed : { ...typed, text: `Typed the ${what}.` }
 }

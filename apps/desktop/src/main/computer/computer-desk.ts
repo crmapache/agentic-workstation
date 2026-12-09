@@ -1,4 +1,4 @@
-import type { CapsuleAsk, CapsuleView, CapsuleActivity } from '@shared/computer'
+import type { CapsuleAsk, CapsuleView, CapsuleSecret, CapsuleActivity } from '@shared/computer'
 
 import { isSameAsk } from './computer-ask'
 import { abortReason, ComputerError, asComputerError } from './computer-error'
@@ -83,6 +83,8 @@ export class ComputerDesk {
   private said: string | null = null
   /** Чего разговор, держащий компьютер, ждёт от человека (ADR 0159); null - ничего. */
   private asking: CapsuleAsk | null = null
+  /** Вопрос хранилища к держащему разговору (ADR 0173): ждёт его вызов, кнопки - в капсуле. */
+  private secret: CapsuleSecret | null = null
   /** Сколько раз ставили паузу: снимок, сделанный до паузы, - уже не правда об экране. */
   private pauseCount = 0
   /**
@@ -111,12 +113,25 @@ export class ComputerDesk {
     if (!this.holder) return null
 
     const ask = this.asking
+    const view = (state: DeskView['state'], activity: CapsuleActivity | null): DeskView =>
+      this.secret ? { state, activity, ask, secret: this.secret } : { state, activity, ask }
 
-    if (this.isPausedFor(this.holder.key)) return { state: 'paused', activity: null, ask }
+    if (this.isPausedFor(this.holder.key)) return view('paused', null)
 
-    if (this.isWorking) return { state: 'working', activity: this.step, ask }
+    if (this.isWorking) return view('working', this.step)
 
-    return { state: 'ready', activity: this.said ? { kind: 'said', text: this.said } : null, ask }
+    return view('ready', this.said ? { kind: 'said', text: this.said } : null)
+  }
+
+  /**
+   * Вызов держащего разговора ждёт ответа на вопрос хранилища (ADR 0173) или уже нет (null):
+   * капсула показывает его с кнопками ответа. Чужой разговор - ничего не меняется.
+   */
+  secretAsked(key: string, secret: CapsuleSecret | null): void {
+    if (this.holder?.key !== key || this.secret === secret) return
+
+    this.secret = secret
+    this.changed()
   }
 
   /**
@@ -385,6 +400,7 @@ export class ComputerDesk {
     this.step = null
     this.said = null
     this.asking = null
+    this.secret = null
     this.clock.clearTimeout(this.idleTimer)
     this.wake()
     this.changed()

@@ -5,13 +5,14 @@ import type { SecretUse, SecretTarget } from '@shared/secrets'
 import type { VaultNotice } from '../vault.types'
 import { invoke } from '../../../lib/ipc'
 import { useActiveProject } from '../../../state/workspace.queries'
-import { REVEAL_MS, NOTE_REVEAL_MS } from './EntryDetails.constants'
 import type { Revealed, SecretValues } from './EntryDetails.types'
+import { msUntil } from './EntryDetails.utils'
 
 /**
- * Секреты записи по нажатию человека: «глаз» открывает значение на короткое время (код 2FA - до
- * конца его срока), копию пишет главный процесс с пометкой «скрытое». Открытое живёт только в
- * состоянии этого окна - ни в кэше, ни в сторе - и пропадает с ним.
+ * Секреты записи по нажатию человека: «глаз» открывает значение, и оно открыто, пока человек не
+ * спрячет его тем же «глазом» или не закроет запись; код 2FA на конце срока сменяется новым сам.
+ * Копию пишет главный процесс с пометкой «скрытое». Открытое живёт только в состоянии этого окна -
+ * ни в кэше, ни в сторе - и пропадает с ним.
  */
 export const useSecretValues = (
   entryId: string,
@@ -20,6 +21,8 @@ export const useSecretValues = (
   const project = useActiveProject()
   const [shown, setShown] = useState<SecretValues['shown']>({})
   const timers = useRef(new Map<SecretTarget, number>())
+  // Что человек открыл и ещё не спрятал: ответ, пришедший после «спрятать», не открывает заново.
+  const wanted = useRef(new Set<SecretTarget>())
   const isMounted = useRef(true)
 
   useEffect(() => {
@@ -45,6 +48,7 @@ export const useSecretValues = (
   }
 
   const hide = (target: SecretTarget) => {
+    wanted.current.delete(target)
     forgetTimer(target)
     setShown((previous) => {
       const { [target]: _gone, ...rest } = previous
@@ -54,18 +58,7 @@ export const useSecretValues = (
   }
 
   const show = (target: SecretTarget, revealed: Revealed) => {
-    const lifetime =
-      revealed.validUntil !== null
-        ? Math.max(0, revealed.validUntil - Date.now())
-        : target === 'note'
-          ? NOTE_REVEAL_MS
-          : REVEAL_MS
-
     forgetTimer(target)
-    timers.current.set(
-      target,
-      window.setTimeout(() => hide(target), lifetime),
-    )
     setShown((previous) => ({ ...previous, [target]: revealed }))
   }
 
@@ -75,19 +68,40 @@ export const useSecretValues = (
     try {
       const outcome = await invoke('secrets:reveal', { projectId: project.id, id: entryId, target })
 
-      // Окно закрыли, пока главный процесс отвечал: значение никуда не ложится.
-      if (!isMounted.current) return
-      if (outcome.ok) show(target, { value: outcome.value, validUntil: outcome.validUntil })
-      else onNotice({ kind: 'failed', code: outcome.code })
+      // Окно закрыли или значение спрятали, пока главный процесс отвечал: оно никуда не ложится.
+      if (!isMounted.current || !wanted.current.has(target)) return
+      if (!outcome.ok) {
+        hide(target)
+        onNotice({ kind: 'failed', code: outcome.code })
+
+        return
+      }
+
+      show(target, { value: outcome.value, validUntil: outcome.validUntil })
+
+      // Код 2FA истёк - строка берёт следующий и остаётся открытой: человек её не прятал.
+      if (outcome.validUntil !== null) {
+        timers.current.set(
+          target,
+          window.setTimeout(() => void reveal(target), msUntil(outcome.validUntil)),
+        )
+      }
     } catch (error) {
       console.warn('[vault] значение не открылось:', error)
+      hide(target)
       onNotice({ kind: 'failed', code: 'notFound' })
     }
   }
 
   const toggle = (target: SecretTarget) => {
-    if (shown[target]) hide(target)
-    else void reveal(target)
+    if (shown[target]) {
+      hide(target)
+
+      return
+    }
+
+    wanted.current.add(target)
+    void reveal(target)
   }
 
   const copy = async (target: SecretTarget) => {

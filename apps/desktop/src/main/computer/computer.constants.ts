@@ -88,6 +88,20 @@ export const WHEEL_NOTCHES_MAX = 30
  * строку о том, что ИИ делает: фраза модели в 340 резалась на третьем слове.
  */
 export const CAPSULE_WIDTH = 420
+
+/**
+ * Сколько ждать после ответа человека на вопрос хранилища (ADR 0173), пока приложение снова выйдет
+ * вперёд и его поле пароля опять спрячет набранное (iPhone Mirroring включает Secure Input не сразу),
+ * и как часто смотреть.
+ */
+export const REFOCUS_MS = 1500
+export const REFOCUS_STEP_MS = 100
+
+/**
+ * Капсула с вопросом хранилища (ADR 0173) шире: что подставить и три кнопки ответа словами - не
+ * значками, подсказка у значка в окне ростом с капсулу не всплывёт.
+ */
+export const CAPSULE_SECRET_WIDTH = 640
 export const CAPSULE_HEIGHT = 44
 export const CAPSULE_BOTTOM_GAP = 16
 

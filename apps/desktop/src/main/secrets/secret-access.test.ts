@@ -138,18 +138,121 @@ describe('SecretAccess', () => {
     expect(asked).toHaveLength(2)
   })
 
-  it('asks before a secret goes into a field that shows it, even for a free entry', async () => {
+  it('asks before a secret goes into a field that shows it, even for a free entry, and never remembers it', async () => {
     const kit = await secretsKit()
     const id = await kit.save(loginDraft())
-    const { ask, asked } = asking(null)
-    const screen = { purpose: 'screen' as const, where: 'a field on screen', shown: true }
+    const { ask, asked } = asking('chat', null)
+    const open = {
+      purpose: 'screen' as const,
+      where: 'an open field in Notes',
+      screen: { field: 'shows' as const, app: 'com.apple.Notes', appName: 'Notes' },
+    }
 
     kit.access.ask = ask
 
+    // «В этом чате» карточка не предлагает: модель увидит значение наверняка, каждый раз решает человек.
+    await kit.access.resolve(caller, { entry: id, field: 'password' }, open, signal)
     await expect(
-      kit.access.resolve(caller, { entry: id, field: 'password' }, screen, signal),
+      kit.access.resolve(caller, { entry: id, field: 'password' }, open, signal),
     ).rejects.toThrow('Focus the password field')
+    expect(asked.map((one) => one.remember)).toEqual([false, false])
     expect(asked[0]?.reason).toContain('does not hide')
+  })
+
+  it('a password field gets a free entry without a question', async () => {
+    const kit = await secretsKit()
+    const id = await kit.save(loginDraft())
+    const { ask, asked } = asking()
+
+    kit.access.ask = ask
+
+    const resolved = await kit.access.resolve(
+      caller,
+      { entry: id, field: 'password' },
+      {
+        purpose: 'screen',
+        where: 'a password field in iPhone Mirroring',
+        screen: { field: 'hides', app: 'com.apple.ScreenContinuity', appName: 'iPhone Mirroring' },
+      },
+      signal,
+    )
+
+    expect(resolved).toMatchObject({ value: SECRET, asked: false })
+    expect(asked).toEqual([])
+  })
+
+  it('a field the IDE cannot read: "in this chat" holds for that app in that chat only', async () => {
+    const kit = await secretsKit()
+    const id = await kit.save(loginDraft())
+    const { ask, asked } = asking('chat', null, null)
+    const unread = (app: string) => ({
+      purpose: 'screen' as const,
+      where: `a field in ${app} the IDE cannot read`,
+      screen: { field: 'unknown' as const, app, appName: app },
+    })
+    const password = { entry: id, field: 'password' }
+
+    kit.access.ask = ask
+
+    const first = await kit.access.resolve(caller, password, unread('mirroring'), signal)
+    const again = await kit.access.resolve(caller, password, unread('mirroring'), signal)
+
+    expect([first.asked, again.asked]).toEqual([true, false])
+    expect(asked[0]).toMatchObject({
+      remember: true,
+      reason: expect.stringContaining('cannot tell') as unknown,
+    })
+
+    // Другое приложение и другой разговор - снова вопрос.
+    await expect(
+      kit.access.resolve(caller, password, unread('remote-desktop'), signal),
+    ).rejects.toThrow('a field the IDE cannot read')
+    await expect(
+      kit.access.resolve(
+        { ...caller, conversationId: 'chat-2' },
+        password,
+        unread('mirroring'),
+        signal,
+      ),
+    ).rejects.toThrow('did not allow')
+    expect(asked).toHaveLength(3)
+  })
+
+  it('no "in this chat" where it cannot be scoped: no app, no conversation', async () => {
+    const kit = await secretsKit()
+    const id = await kit.save(loginDraft())
+    const { ask, asked } = asking('chat', 'chat')
+    const nameless = {
+      purpose: 'screen' as const,
+      where: 'a field in an app the IDE cannot read',
+      screen: { field: 'unknown' as const, app: null, appName: '' },
+    }
+
+    kit.access.ask = ask
+
+    await kit.access.resolve(caller, { entry: id, field: 'password' }, nameless, signal)
+    await kit.access.resolve(caller, { entry: id, field: 'password' }, nameless, signal)
+
+    expect(asked.map((one) => one.remember)).toEqual([false, false])
+  })
+
+  it('an asking entry in a field the IDE cannot read: one question, "in this chat" covers both', async () => {
+    const kit = await secretsKit()
+    const id = await kit.save(loginDraft({ access: 'ask' }))
+    const { ask, asked } = asking('chat')
+    const unread = {
+      purpose: 'screen' as const,
+      where: 'a field in iPhone Mirroring the IDE cannot read',
+      screen: { field: 'unknown' as const, app: 'mirroring', appName: 'iPhone Mirroring' },
+    }
+
+    kit.access.ask = ask
+
+    await kit.access.resolve(caller, { entry: id, field: 'password' }, unread, signal)
+    await kit.access.resolve(caller, { entry: id, field: 'password' }, unread, signal)
+    await kit.access.resolve(caller, { entry: id, field: 'password' }, onGithub, signal)
+
+    expect(asked).toHaveLength(1)
   })
 
   it('makes a login with a generated password it never returns', async () => {

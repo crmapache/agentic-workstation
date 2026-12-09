@@ -70,6 +70,18 @@ describe('capsuleOf (ADR 0150)', () => {
     })
   })
 
+  it('keeps a vault question in the capsule of a call (ADR 0173)', () => {
+    const secret = { text: 'CMA · password', remember: false, at: 1 }
+
+    expect(capsuleOf({ view: { ...WORKING, secret }, holding: 'c1' }, call(), false)).toMatchObject(
+      {
+        secret,
+        call: { state: 'listening', muted: false },
+      },
+    )
+    expect(capsuleOf({ view: WORKING, holding: 'c1' }, call(), false)).not.toHaveProperty('secret')
+  })
+
   it('leaves the capsule to another chat that holds the computer, and to a call from the phone', () => {
     expect(capsuleOf({ view: WORKING, holding: 'c2' }, call(), true)).toEqual({
       ...WORKING,

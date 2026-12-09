@@ -5,6 +5,7 @@ import {
   Pause,
   MicOff,
   Square,
+  KeyRound,
   MessageSquareText,
   MessageCircleQuestionMark,
 } from 'lucide-react'
@@ -17,6 +18,8 @@ import { Spinner } from '@agentic-workstation/ui/Spinner'
 import { useCapsule } from '../computer.queries'
 import { useCapsuleLine } from './Capsule.hooks'
 import styles from './Capsule.module.scss'
+import type { SecretAnswerProps } from './Capsule.types'
+import { SecretAnswer } from './parts/SecretAnswer'
 
 /**
  * Капсула Computer Use внизу экрана (ADR 0057), как у диктовки: ИИ держит компьютер - знак
@@ -24,7 +27,9 @@ import styles from './Capsule.module.scss'
  * делает или говорит, со сменой снизу вверх, и две кнопки-значка человека: пауза или
  * продолжение и остановка. В звонке с компьютера (ADR 0150) кнопки - звонка: пауза всего звонка и
  * микрофон, остановки нет - звонок кончает трубка. Ждёт человека (ADR 0159) - знак вопроса,
- * оранжевая рамка и первой кнопка «к чату» со светом позвавшего, как у вкладки чата. Подсказка у
+ * оранжевая рамка и первой кнопка «к чату» со светом позвавшего, как у вкладки чата. Вопрос
+ * хранилища (ADR 0173) - знак ключа, та же рамка и ответ кнопками прямо здесь, без паузы: капсула
+ * фокус не берёт, и клавиатура остаётся у приложения, куда ИИ печатает секрет. Подсказка у
  * значков в окне ростом с капсулу не всплывёт - знаки общепринятые, имя - для скринридера.
  */
 export const Capsule = () => {
@@ -34,7 +39,7 @@ export const Capsule = () => {
 
   if (!view) return null
 
-  const { call, ask } = view
+  const { call, ask, secret } = view
   const isPaused = view.state === 'paused'
   const pauseLabel = call
     ? t(isPaused ? 'voice.resume' : 'voice.pause')
@@ -48,13 +53,17 @@ export const Capsule = () => {
 
   const handleChat = () => void control('chat')
 
+  const handleSecret: SecretAnswerProps['onAnswer'] = (action) => void control(action)
+
   return (
     <div
-      className={clsx(styles.capsule, ask && styles.asking)}
+      className={clsx(styles.capsule, (ask || secret) && styles.asking)}
       role="status"
       aria-label={t('computer.capsule.label')}>
       <span className={styles.mark} aria-hidden>
-        {ask ? (
+        {secret ? (
+          <KeyRound className={styles.askIcon} />
+        ) : ask ? (
           <MessageCircleQuestionMark className={styles.askIcon} />
         ) : view.state === 'working' ? (
           <Spinner tone="warning" />
@@ -65,7 +74,8 @@ export const Capsule = () => {
       <span className={styles.line}>
         <RollingLine text={line} />
       </span>
-      {ask && (
+      {secret && <SecretAnswer remember={secret.remember} onAnswer={handleSecret} />}
+      {ask && !secret && (
         <IconButton
           icon={MessageSquareText}
           label={t('computer.capsule.openChat')}
@@ -74,7 +84,9 @@ export const Capsule = () => {
           onClick={handleChat}
         />
       )}
-      <IconButton icon={isPaused ? Play : Pause} label={pauseLabel} onClick={handlePause} />
+      {!secret && (
+        <IconButton icon={isPaused ? Play : Pause} label={pauseLabel} onClick={handlePause} />
+      )}
       {call ? (
         <IconButton
           icon={call.muted ? MicOff : Mic}

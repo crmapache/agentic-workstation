@@ -510,7 +510,9 @@ Windows - `uia-element.ts`, `uia-native.ts`; разбор - `screen-element.ts`)
 снимком модели ([ADR 0129](adr/0129-computer-use-looks-before-it-acts.md), `computer-seen.ts`): снимка нет, после него
 была пауза или перерыв, человек нажимал мышь, клавиши или крутил колесо (движение мыши не в счёт -
 [ADR 0138](adr/0138-walkthrough-faster-show-one-marker.md), на маке по видам событий), окна в точке действия (у клавиш - перед
-клавиатурой) поменялись - действие не идёт, ответ - свежий снимок. Окна и время ввода даёт свидетель
+клавиатурой) поменялись - действие не идёт, ответ - свежий снимок. Окна, которым клавиатура не идёт
+никогда (оконный сервер мака со значком записи экрана и курсором, баннеры Центра уведомлений), сверка
+клавиатуры пропускает (`isKeyless`, [ADR 0173](adr/0173-screen-secret-field-and-answer.md)). Окна и время ввода даёт свидетель
 экрана (`screen-scene.ts`; `cg-scene.ts` - оконный сервер мака, `win-scene.ts` - `EnumWindows` и
 `GetLastInputInfo`). Работа разговора, бравшего компьютер, встала, а человек после последнего снимка
 ИИ не трогал ввод - IDE выходит вперёд с его чатом: проект, вкладка, панель провайдера
@@ -675,8 +677,12 @@ key» подключает второй компьютер после «да» �
 (`secret-clipboard.ts`, на маке - `mac-pasteboard.ts` с пометкой «скрытое», 30 с). ИИ значений не
 видит: встроенный коннектор `vault` (`kinds/vault/`: список, генератор входа, заготовка для
 человека, `vault_run` с ключами в окружении) и поле `secret` у Browser (`browser-secret.ts`) и
-Computer Use (`computer-secret.ts`); доступ, сайт записи, вопрос человеку карточкой
-(`InboxService.hold`) и журнал - `secret-access.ts`. Ответ любого инструмента проходит маску
+Computer Use (`computer-secret.ts` → `ComputerAgent.typeSecret`, `secret-typing.ts`: поле с
+фокусом по доступности и Secure Event Input - `key-target.ts`, `mac-keys.ts`, `win-keys.ts`;
+вопрос внутри хода руки, после ответа фокус возвращается и проверяется,
+[ADR 0173](adr/0173-screen-secret-field-and-answer.md)); доступ, сайт записи, вопрос человеку карточкой
+(`InboxService.hold`, `secret-ask.ts`; разговору, который держит компьютер, - и в капсуле с кнопками
+ответа, `secret-capsule.ts`) и журнал - `secret-access.ts`. Ответ любого инструмента проходит маску
 значений в шлюзе (`gateway/scrubbed.ts`, `secret-scrub.ts`). Каналы - `secrets:*`
 (`shared/ipc/secrets.contract.ts`).
 

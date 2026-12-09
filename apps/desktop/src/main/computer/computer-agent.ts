@@ -5,7 +5,7 @@ import { assertComputerAccess } from './computer-access'
 import { openApp } from './computer-apps'
 import type { DeskCall, ComputerDesk } from './computer-desk'
 import { ComputerError } from './computer-error'
-import { toShot, regionOf, toScreen, displayAt } from './computer-geometry'
+import { toShot, regionOf, toScreen, displayToShoot } from './computer-geometry'
 import type { Display, ShotFrame } from './computer-geometry'
 import { LIVE_MOTION } from './computer-hand'
 import type { ComputerHand } from './computer-hand'
@@ -24,8 +24,11 @@ import {
 import type { Seen, Glance } from './computer-seen'
 import { SETTLE_AFTER_OPEN_MS, SETTLE_AFTER_ACTION_MS } from './computer.constants'
 import type { Point, MouseButton } from './computer.types'
+import type { KeyPort } from './key-target'
 import { clickedText } from './screen-element'
 import type { ScreenWitness } from './screen-scene'
+import { typeSecretAt } from './secret-typing'
+import type { SecretDecide } from './secret-typing'
 
 /**
  * Ответ инструмента: картинка экрана и что про неё знать. isRefusal - действие не сделано
@@ -55,6 +58,8 @@ export type ComputerPort = {
   hiddenFromShot: <T>(shoot: () => Promise<T>) => Promise<T>
   /** Окна экрана и время последнего ввода: сверка экрана перед действием (ADR 0129). */
   witness: ScreenWitness
+  /** Куда идёт клавиатура и как вернуть вперёд приложение: секрет хранилища (ADR 0173). */
+  keys: KeyPort
   /**
    * Разговор кончил работу, в которой брал компьютер, и человек после последнего снимка ИИ
    * компьютер не трогал: IDE возвращает его к чату (ADR 0130).
@@ -206,6 +211,26 @@ export class ComputerAgent {
       const lines = isMultiline(text) ? '; line breaks went in as Shift+Return' : ''
 
       return `Typed ${text.length} characters${lines}. Before you send a message with Return, check the field in this screenshot: the text, the lines, the right chat.`
+    })
+  }
+
+  /**
+   * Секрет хранилища (ADR 0168, 0173): та же сверка экрана, что у набора, потом поле с фокусом и
+   * решение хранилища (decide может спросить человека) внутри того же хода - его нажатия на вопрос
+   * не считаются работой на экране, а фокус возвращается туда, где был на снимке.
+   */
+  typeSecret(call: DeskCall, decide: SecretDecide, submit: boolean): Promise<ComputerAnswer> {
+    return this.act(call, NOWHERE, async (_frame, signal, seen) => {
+      const hands = {
+        keys: this.port.keys,
+        selfPid: process.pid,
+        glance: () => this.glance(),
+        still: (waiting: AbortSignal) => this.port.hand.waitForStill(waiting),
+        type: (text: string, typing: AbortSignal) => this.port.hand.type(text, typing, submit),
+      }
+      const what = await typeSecretAt(seen, hands, decide, signal)
+
+      return submit ? `Typed the ${what} and pressed Return.` : `Typed the ${what}.`
     })
   }
 
@@ -361,7 +386,7 @@ export class ComputerAgent {
   private act(
     call: DeskCall,
     targets: (frame: ShotFrame) => Point[],
-    work: (frame: ShotFrame, signal: AbortSignal) => Promise<string>,
+    work: (frame: ShotFrame, signal: AbortSignal, seen: Seen) => Promise<string>,
   ): Promise<ComputerAnswer> {
     return this.port.desk.run(call, async (signal) => {
       this.need(['accessibility', 'screen'])
@@ -391,12 +416,14 @@ export class ComputerAgent {
       let isRefusal = false
 
       try {
-        said = await work(frame, signal)
+        said = await work(frame, signal, seen)
       } catch (error) {
-        // Проверка не пустила нажатие: модель видит, что там на самом деле, - свежим снимком.
-        if (!(error instanceof ComputerError) || error.code !== 'mismatch') throw error
+        // Проверка не пустила нажатие или набор: модель видит, что там на самом деле, - свежим
+        // снимком.
+        if (!(error instanceof ComputerError)) throw error
+        if (error.code !== 'mismatch' && error.code !== 'moved') throw error
 
-        said = `${error.message} ${MISMATCH_NEXT}`
+        said = `${error.message} ${error.code === 'mismatch' ? MISMATCH_NEXT : LOOK_AGAIN}`
         isRefusal = true
       } finally {
         if (isUnder) this.port.passThrough(false)
@@ -422,30 +449,9 @@ export class ComputerAgent {
 
   /** Какой дисплей снимать: названный, иначе прошлый, иначе тот, где сейчас мышь. */
   private pick(call: DeskCall, number: number | null): Display {
-    const displays = orderedDisplays()
+    const last = this.frames.get(call.key)?.frame.display.id
 
-    if (number !== null) {
-      const chosen = displays[number - 1]
-
-      if (!chosen) {
-        throw new ComputerError(
-          'failed',
-          `There is no display ${number}: there are ${displays.length}.`,
-        )
-      }
-
-      return chosen
-    }
-
-    const last = this.frames.get(call.key)?.frame.display
-    const chosen =
-      displays.find((display) => display.id === last?.id) ??
-      displayAt(displays, this.pointer() ?? { x: Number.NaN, y: Number.NaN }) ??
-      displays[0]
-
-    if (!chosen) throw new ComputerError('failed', 'macOS reports no displays.')
-
-    return chosen
+    return displayToShoot(orderedDisplays(), number, last, number === null ? this.pointer() : null)
   }
 
   /**

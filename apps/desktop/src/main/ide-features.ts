@@ -33,6 +33,7 @@ import { startRemote } from './remote/remote-setup'
 import type { ScenarioService } from './scenarios/scenario-service'
 import type { ScenarioTaps } from './scenarios/scenarios-setup'
 import { startScenarios } from './scenarios/scenarios-setup'
+import { wireSecretCapsule } from './secrets/secret-capsule'
 import type { SecretsRuntime } from './secrets/secrets-setup'
 import { startSecrets } from './secrets/secrets-setup'
 import type { ServiceAiService } from './service-ai/service-ai-service'
@@ -260,6 +261,7 @@ export const startIdeFeatures = async (setup: {
   })
 
   secrets.connectInbox(automation.inbox)
+  wireSecretCapsule(secrets, computer, automation.inbox)
   const { definitions, memorySaver } = await createEditorServices(setup.dataDir, (state) =>
     broadcast('memorySaver:changed', state),
   )

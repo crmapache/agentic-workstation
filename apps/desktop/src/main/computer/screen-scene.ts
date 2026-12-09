@@ -4,9 +4,16 @@ import type { Point } from './computer.types'
 /**
  * Окно экрана так, как его видит оконная система: номер, лежит ли оно на уровне обычных окон
  * приложений или ниже (рабочий стол), а не над ними (строка меню, Dock, всплывающие панели, окна
- * «поверх всех»), и где оно в точках экрана.
+ * «поверх всех»), и где оно в точках экрана. isKeyless - окно системы, которому клавиатура не идёт
+ * никогда (ADR 0173): строка меню, значок записи экрана и курсор оконного сервера мака, баннеры
+ * уведомлений. Нет поля - окно может забрать клавиатуру.
  */
-export type SceneWindow = { id: number; isOrdinary: boolean; bounds: Rect }
+export type SceneWindow = {
+  id: number
+  isOrdinary: boolean
+  bounds: Rect
+  isKeyless?: boolean | undefined
+}
 
 /** Окна экрана сверху вниз (ADR 0129): что стоит на экране, помимо картинки снимка. */
 export type Scene = readonly SceneWindow[]
@@ -46,21 +53,36 @@ export const sceneOf = (rows: readonly RawWindow[], ownPid: number): Scene =>
         row.bounds.height > 0 &&
         !(row.pid === ownPid && !row.isCaptured),
     )
-    .map(({ id, isOrdinary, bounds }) => ({ id, isOrdinary, bounds }))
+    .map(({ id, isOrdinary, bounds, isKeyless }) =>
+      isKeyless ? { id, isOrdinary, bounds, isKeyless } : { id, isOrdinary, bounds },
+    )
+
+/**
+ * Программы мака, окнам которых клавиатура не идёт никогда (ADR 0173): оконный сервер (строка
+ * меню, значок записи экрана после каждого снимка, курсор) и Центр уведомлений (баннеры во весь
+ * экран на своём слое). По имени файла программы: имя окна у Центра уведомлений локализовано.
+ */
+const KEYLESS_PROGRAMS = new Set(['WindowServer', 'NotificationCenter'])
+
+/** Окно этой программы (полный путь, proc_pidpath) клавиатуру не берёт. Путь не узнать - берёт. */
+export const isKeylessProgram = (path: string): boolean =>
+  KEYLESS_PROGRAMS.has(path.slice(path.lastIndexOf('/') + 1))
 
 const contains = ({ x, y, width, height }: Rect, point: Point): boolean =>
   point.x >= x && point.y >= y && point.x < x + width && point.y < y + height
 
 /**
  * Окна сверху вниз до первого обычного: в точке (point) - то, во что уйдёт нажатие, и всё, что
- * над ним; без точки - окно, которому идёт клавиатура, и всё, что над ним. Ниже первого обычного
- * окна ни клик, ни клавиатура не попадают, и перемены там не в счёт.
+ * над ним; без точки - окно, которому идёт клавиатура, и всё, что над ним, кроме окон, которым
+ * клавиатура не идёт никогда (isKeyless, ADR 0173): значок записи экрана встаёт после каждого
+ * снимка, а курсор оконного сервера ездит за мышью, и клавиши не уходили бы ни разу. Ниже первого
+ * обычного окна ни клик, ни клавиатура не попадают, и перемены там не в счёт.
  */
 export const stackAt = (scene: Scene, point: Point | null): SceneWindow[] => {
   const stack: SceneWindow[] = []
 
   for (const window of scene) {
-    if (point && !contains(window.bounds, point)) continue
+    if (point ? !contains(window.bounds, point) : window.isKeyless) continue
 
     stack.push(window)
 

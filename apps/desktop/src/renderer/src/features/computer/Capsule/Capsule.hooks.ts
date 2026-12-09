@@ -5,8 +5,8 @@ import type { CapsuleView } from '@shared/computer'
 import { callStateText } from '../../../state/voice.utils'
 
 /**
- * Строка капсулы словами: ждёт человека - чего ждёт (ADR 0159), главнее всего: ради этого человек
- * и должен посмотреть на капсулу; на паузе - пауза; слова ИИ о шаге или его фраза - как есть; шаг
+ * Строка капсулы словами: вопрос хранилища (ADR 0173) - что ИИ хочет подставить; ждёт человека -
+ * чего ждёт (ADR 0159), главнее всего: ради этого человек и должен посмотреть на капсулу; на паузе - пауза; слова ИИ о шаге или его фраза - как есть; шаг
  * без слов - действие словами окна; сказать нечего - что делает звонок (ADR 0150), а без звонка -
  * состояние («Thinking…»). Капсулы нет - пусто.
  */
@@ -15,7 +15,9 @@ export const useCapsuleLine = (view: CapsuleView | null): string => {
 
   if (!view) return ''
 
-  const { state, activity, ask, call } = view
+  const { state, activity, ask, call, secret } = view
+
+  if (secret) return t('computer.capsule.secret.line', { text: secret.text })
 
   if (ask) {
     if (ask.kind === 'plan') return t('computer.capsule.ask.plan')
