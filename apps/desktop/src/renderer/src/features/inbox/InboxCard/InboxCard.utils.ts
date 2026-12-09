@@ -1,4 +1,3 @@
-import { isInboxAsking } from '@shared/inbox'
 import type { InboxItem } from '@shared/inbox'
 
 /** Слова закрытия, у которых есть свой текст; остальное - подпись нажатой кнопки как есть. */
@@ -24,12 +23,6 @@ export const outcomeOf = (
  */
 export const subjectOf = (item: InboxItem): string =>
   item.kind === 'report' || item.kind === 'failure' || item.title === item.source ? '' : item.title
-
-/**
- * Раскрыта ли карточка, пока человек её не трогал: ждущая ответа (вопрос, разрешение, план) -
- * да, свёрнутая прятала бы то, на чём стоит прогон; остальное - одна шапка.
- */
-export const expandedByDefault = (item: InboxItem): boolean => isInboxAsking(item)
 
 /**
  * Кнопки под содержимым: ответ на вопросы рисует свою часть. В окне прогона нет «открыть

@@ -100,3 +100,22 @@ export const answersAtOnce = (questions: readonly Question[]): boolean =>
 /** Прочитанные открытые без вопроса - их закрывает «Dismiss read» разом. */
 export const readOf = (items: readonly InboxItem[]): string[] =>
   items.filter((item) => item.readAt !== 0 && !isInboxAsking(item)).map((item) => item.id)
+
+/**
+ * Раскрыта ли карточка на виде, пока человек её не трогал: ждущая ответа (вопрос, разрешение,
+ * план) - да, свёрнутая прятала бы то, на чём стоит прогон; остальное - одна шапка.
+ */
+export const expandedByDefault = (item: InboxItem): boolean => isInboxAsking(item)
+
+/**
+ * Что стало прочитанным, побыв на виду: непрочитанные карточки, раскрытые выбором человека
+ * (chosen - inbox.store) или сами. У свёрнутой видна одна шапка - суть ещё не читали, и метка
+ * «New» с числом на иконке держатся, пока её не раскроют.
+ */
+export const readableOf = (
+  items: readonly InboxItem[],
+  chosen: Readonly<Record<string, boolean>>,
+): string[] =>
+  items
+    .filter((item) => item.readAt === 0 && (chosen[item.id] ?? expandedByDefault(item)))
+    .map((item) => item.id)

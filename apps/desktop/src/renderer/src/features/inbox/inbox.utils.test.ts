@@ -8,9 +8,11 @@ import {
   itemsOf,
   answersOf,
   previewOf,
+  readableOf,
   togglePick,
   toastCloseMs,
   answersAtOnce,
+  expandedByDefault,
 } from './inbox.utils'
 
 const item = (patch: Partial<InboxItem>): InboxItem => ({
@@ -113,5 +115,38 @@ describe('уходит ли карточка из угла сама', () => {
     expect(toastCloseMs(item({ kind: 'question' }))).toBeUndefined()
     expect(toastCloseMs(item({ kind: 'message', tone: 'attention' }))).toBeUndefined()
     expect(toastCloseMs(item({ kind: 'reminder', tone: 'info' }))).toBeUndefined()
+  })
+})
+
+describe('карточка уведомления на виде', () => {
+  it('раскрыта сама только та, что ждёт ответа: вопрос, разрешение, план', () => {
+    expect(expandedByDefault(item({ kind: 'question' }))).toBe(true)
+    expect(expandedByDefault(item({ kind: 'permission' }))).toBe(true)
+    expect(expandedByDefault(item({ kind: 'plan' }))).toBe(true)
+    expect(expandedByDefault(item({ kind: 'report' }))).toBe(false)
+    expect(expandedByDefault(item({ kind: 'message' }))).toBe(false)
+  })
+
+  it('отвеченный вопрос уходит в Done свёрнутым', () => {
+    expect(expandedByDefault(item({ kind: 'question', doneAt: 5 }))).toBe(false)
+  })
+})
+
+describe('что прочитано, побыв на виду', () => {
+  const report = item({ id: 'report', kind: 'report' })
+  const question = item({ id: 'question', kind: 'question' })
+
+  it('свёрнутое до шапки не прочитано, раскрытое - да', () => {
+    expect(readableOf([report], {})).toEqual([])
+    expect(readableOf([report], { report: true })).toEqual(['report'])
+  })
+
+  it('ждущее ответа раскрыто само и читается, пока его не свернули', () => {
+    expect(readableOf([question], {})).toEqual(['question'])
+    expect(readableOf([question], { question: false })).toEqual([])
+  })
+
+  it('прочитанное второй раз не отмечается', () => {
+    expect(readableOf([item({ id: 'old', readAt: 5 })], { old: true })).toEqual([])
   })
 })

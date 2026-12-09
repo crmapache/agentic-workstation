@@ -5,18 +5,20 @@ import type { InboxItem } from '@shared/inbox'
 import { useInboxActions } from '../inbox.actions'
 import { REVEAL_MS, READ_AFTER_MS } from '../inbox.constants'
 import { useInboxStore } from '../inbox.store'
+import { readableOf } from '../inbox.utils'
 import { useInboxUiStore } from '../../../state/inbox-ui.store'
 import { useLayoutStore } from '../../../state/layout.store'
 
 /**
- * Открытые на виде уведомления становятся прочитанными, пока вид на экране, - не сразу, а
- * побыв на виду: число на иконке гаснет за тем, что человек правда видел.
+ * Раскрытые на виде уведомления становятся прочитанными, пока вид на экране, - не сразу, а
+ * побыв на виду: метка «New» и число на иконке гаснут за тем, что человек правда видел.
+ * Свёрнутая до шапки остаётся непрочитанной, пока её не раскроют (readableOf).
  */
 export const useMarkRead = (items: readonly InboxItem[]) => {
   const { markRead } = useInboxActions()
   const shown = useLayoutStore((state) => state.main.isOpen && state.main.activeViewId === 'inbox')
-  const unread = items.filter((item) => item.readAt === 0).map((item) => item.id)
-  const key = unread.join(' ')
+  const chosen = useInboxStore((state) => state.expanded)
+  const key = readableOf(items, chosen).join(' ')
 
   useEffect(() => {
     if (!shown || !key) return

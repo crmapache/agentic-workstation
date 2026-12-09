@@ -4129,7 +4129,7 @@
     "help": {
       "label": "About notifications",
       "title": "Notifications",
-      "text": "Everything that needs you lands here: questions and permission requests of task runs, their reports and failures, and notifications or reminders an AI sends you from any chat or task.\n\nCards show only their header: what it is, from whom and when. Click the header or the arrow to read the rest. Questions, permissions and plans that wait for your answer stay open, and so does a card you came to from a banner.\n\nButtons answer right here: allow a command, pick an option, open the file, or send your choice back into the conversation that asked.\n\nWhen the IDE is in the background, a system banner shows up too. Sounds follow Settings → Sounds."
+      "text": "Everything that needs you lands here: questions and permission requests of task runs, their reports and failures, and notifications or reminders an AI sends you from any chat or task.\n\nCards show only their header: what it is, from whom and when. Click the header or the arrow to read the rest. Questions, permissions and plans that wait for your answer stay open, and so does a card you came to from a banner.\n\nA card you have not opened yet is marked New and counts in the number on the bell. It turns read once you open it, and Dismiss read clears the cards you have already read.\n\nButtons answer right here: allow a command, pick an option, open the file, or send your choice back into the conversation that asked.\n\nWhen the IDE is in the background, a system banner shows up too. Sounds follow Settings → Sounds."
     },
     "tabs": {
       "label": "Notifications sections",
@@ -4174,7 +4174,8 @@
     },
     "meta": {
       "due": "Due {{when}}",
-      "outcome": "Closed: {{outcome}}"
+      "outcome": "Closed: {{outcome}}",
+      "unread": "New"
     },
     "outcomes": {
       "dismissed": "dismissed",

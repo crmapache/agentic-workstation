@@ -56,3 +56,9 @@ export type TotpValueProps = { code: string; validUntil: number }
 export type SecretRun = { kind: 'letter' | 'digit' | 'symbol'; text: string; at: number }
 
 export type RecentUsesProps = { entryId: string }
+
+/** Группы строк записи: вход сверху и остальное под ним (entryGroups). */
+export type EntryGroups = { signIn: boolean; other: boolean }
+
+/** Группа строк записи: её значения и секреты, которые открывает «глаз». */
+export type EntryRowsProps = { entry: SecretEntryView; values: SecretValues }

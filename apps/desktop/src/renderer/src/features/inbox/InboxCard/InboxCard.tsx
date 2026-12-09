@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next'
 
 import { isInboxAsking } from '@shared/inbox'
 
+import { Badge } from '@agentic-workstation/ui/Badge'
 import { Card } from '@agentic-workstation/ui/Card'
 import { IconButton } from '@agentic-workstation/ui/IconButton'
 import { TextField } from '@agentic-workstation/ui/TextField'
@@ -12,18 +13,20 @@ import { TextField } from '@agentic-workstation/ui/TextField'
 import { useInboxActions } from '../inbox.actions'
 import { KIND_ICONS, CLOCK_TICK_MS } from '../inbox.constants'
 import { useInboxStore } from '../inbox.store'
+import { expandedByDefault } from '../inbox.utils'
 import { momentLabel } from '../../../lib/dates.utils'
 import { useNow } from '../../../lib/now.hooks'
 import styles from './InboxCard.module.scss'
 import type { InboxCardProps } from './InboxCard.types'
-import { buttonsOf, outcomeOf, subjectOf, expandedByDefault } from './InboxCard.utils'
+import { buttonsOf, outcomeOf, subjectOf } from './InboxCard.utils'
 import { ItemBody } from './parts/ItemBody'
 import { ItemButtons } from './parts/ItemButtons'
 import { QuestionAnswer } from './parts/QuestionAnswer'
 
 /**
  * Уведомление карточкой: вид (вопрос, отчёт, напоминание) с иконкой, от кого и когда, суть и
- * кнопки ответа. Ждущее ответа - тоном внимания. Закрытое говорит, чем закрыто, без кнопок.
+ * кнопки ответа. Ждущее ответа - тоном внимания, непрочитанное в ленте - меткой «New». Закрытое
+ * говорит, чем закрыто, без кнопок.
  * На виде уведомлений свёрнута до шапки, кроме ждущей ответа (collapsible). Та же карточка стоит в окне прогона задания
  * (через InboxCardContext).
  */
@@ -42,6 +45,8 @@ export const InboxCard = ({
   const now = useNow(true, CLOCK_TICK_MS)
   const isOpen = item.doneAt === 0
   const isExpanded = chosen ?? expandedByDefault(item)
+  // Непрочитанное в ленте - меткой «New» у крестика: в окне прогона карточка и так то, что читают.
+  const isUnread = collapsible && isOpen && item.readAt === 0
   const shownAt = item.arrivedAt || item.deliverAt
   const when = momentLabel(shownAt, now, {
     today: t('inbox.nearDays.today'),
@@ -83,12 +88,19 @@ export const InboxCard = ({
         }
         actions={
           isOpen && (
-            <IconButton
-              icon={X}
-              size="sm"
-              label={t('inbox.actions.dismiss')}
-              onClick={() => void actions.dismiss([item.id])}
-            />
+            <>
+              {isUnread && (
+                <Badge tone="accent" variant="soft">
+                  {t('inbox.meta.unread')}
+                </Badge>
+              )}
+              <IconButton
+                icon={X}
+                size="sm"
+                label={t('inbox.actions.dismiss')}
+                onClick={() => void actions.dismiss([item.id])}
+              />
+            </>
           )
         }>
         <div className={styles.body}>

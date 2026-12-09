@@ -1,4 +1,6 @@
-import type { SecretRun } from './EntryDetails.types'
+import type { SecretEntryView } from '@shared/secrets'
+
+import type { SecretRun, EntryGroups } from './EntryDetails.types'
 
 /** Код 2FA для глаз - двумя половинами: «123 456», «1234 5678». Нечётный - как есть. */
 export const totpLabel = (code: string): string =>
@@ -32,4 +34,21 @@ export const secretRuns = (value: string): SecretRun[] => {
   }
 
   return runs
+}
+
+/**
+ * Какие группы строк у записи: вход (сайт, логин, пароль, 2FA) сверху своей рамкой, остальное
+ * (переменные, свои поля, заметка) - под ним. У записи-входа группа входа есть всегда, даже без
+ * части значений: сайт, логин и пароль стоят на своих местах, глаз находит их не читая. Пустая
+ * запись - ни одной группы.
+ */
+export const entryGroups = (entry: SecretEntryView): EntryGroups => {
+  const hasSignIn =
+    entry.urls.length > 0 || Boolean(entry.username) || entry.hasPassword || entry.hasTotp
+  const hasOther = entry.vars.length > 0 || entry.fields.length > 0 || entry.hasNote
+
+  return {
+    signIn: hasSignIn || (hasOther && entry.kind === 'login'),
+    other: hasOther,
+  }
 }
