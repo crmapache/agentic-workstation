@@ -4,7 +4,6 @@ import { isStepOver, isStepBegun } from '@shared/scenario-runs'
 import type { Scenario, ScenarioCard, ScenarioStage } from '@shared/scenarios'
 
 import type { CliMessage } from '../../claude/cli/cli-messages'
-import type { ReliefCandidate } from './limit-relief'
 import type { CardAsk } from './run-mail'
 import { noteStamp } from './run-mail'
 import { followClock } from './run-steps'
@@ -71,15 +70,21 @@ export const DETAIL_CHARS = 2000
 export const shorten = (text: string, limit: number): string =>
   text.length <= limit ? text : `${text.slice(0, limit)}...`
 
-/** Аккаунты для прогона: выбор человека, имена, кандидаты на переезд, общая память отказов. */
+/** Аккаунты для прогона: выбор человека, имена, общая с вкладками память отказов лимита. */
 export type EngineAccounts = {
+  /** Аккаунт в работе у панели провайдера: прогон идёт только на нём (ADR 0174). */
   current: () => string
   label: (id: string) => string
-  /** Кандидаты на переезд; here - аккаунт прогона: его двойник отказывает вместе с ним. */
-  candidates: (here: string, now: number) => ReliefCandidate[]
+  /** Лимит отказал аккаунту до этого момента (мс) - и вкладкам, и прогонам; null - не отказывал. */
+  refusedUntil: (id: string, now: number) => number | null
   /** Один и тот же вход под двумя именами - переезд между ними ничего не меняет. */
   same: (left: string, right: string) => boolean
   noteRefused: (id: string, until: number) => void
+  /**
+   * Позвать listener, когда человек сменил аккаунт в работе (Select, вход, выход, забытый
+   * аккаунт). Нет - аккаунт у провайдера один, меняться нечему.
+   */
+  watch?: (listener: () => void) => void
   /**
    * Строка CLI о лимите (`rate_limit_event`) у процесса прогона: упёршееся окно аккаунта видно и
    * на экране аккаунтов. Нет - провайдер так о лимите не говорит.
@@ -118,13 +123,17 @@ export type EngineReactions = {
   crashed: (session: ScenarioSession, isHead: boolean) => void
 }
 
-/** Переезд на другой аккаунт в пути: процессы заменятся, когда ходы закроются. */
-export type Swap = { to: string; borrowed: boolean; thenResume: boolean }
+/** Смена процессов в пути (переезд или подъём после лимита): заменятся, когда ходы закроются. */
+export type Swap = { to: string; thenResume: boolean }
 
-/** Отказ лимита, который пережидают: решение, куда идти, - вне потока процесса. */
+/** Отказ аккаунту: до когда и почему - кончился лимит или аккаунт не смог (модель, вход). */
+export type Refusal = { until: number; reason: 'limit' | 'unfit' }
+
+/** Отказ лимита, который пережидают: решение, ждать или идти, - вне потока процесса. */
 export type Relief = {
+  /** Аккаунт, которому отказано и сброса которого ждут. */
+  account: string
   window: string
-  resets: number
   reason: 'limit' | 'unfit'
   thenResume: boolean
 }
@@ -138,7 +147,8 @@ export class EngineCore {
   readonly scenario: Scenario
   run: ScenarioRun
   accountId: string
-  borrowed = false
+  /** Прогон переехал на этот аккаунт посреди работы: процесс, упавший до первого хода, - отказ аккаунта. */
+  movedHere = false
   head: ScenarioSession | null = null
   card: ScenarioSession | null = null
   private current: Phase = 'opening'
@@ -174,15 +184,19 @@ export class EngineCore {
   lastStop: { window: string; resetsAt: number } | null = null
   pendingSwap: Swap | null = null
   swapTimer: NodeJS.Timeout | null = null
-  restingOnLimit = false
+  /** Лимит, который прогон пережидает сам; null - не ждёт. */
+  resting: Relief | null = null
   restTimer: NodeJS.Timeout | null = null
   mailTimer: NodeJS.Timeout | null = null
   cardStartsOver = false
-  readonly refusals = new Map<string, number>()
+  /**
+   * Отказы, которых не помнит общая с вкладками память провайдера: «не смог» - всегда, лимит -
+   * если провайдер отказов не помнит. Удачный ход на аккаунте его отказ снимает.
+   */
+  readonly refusals = new Map<string, Refusal>()
   pendingRelief: Relief | null = null
   readonly provenModels = new Set<string>()
   started = false
-  followedChoice: string
   cardStartedAt = 0
   /** Последняя строка процесса головы: пока она доделывает карточку, это и есть признак жизни. */
   headHeardAt = 0
@@ -199,7 +213,6 @@ export class EngineCore {
     this.run = start
     this.scenario = start.snapshot
     this.accountId = accountId
-    this.followedChoice = accountId
   }
 
   get phase(): Phase {
@@ -296,14 +309,19 @@ export class EngineCore {
     this.card = null
   }
 
-  /** Отказ прогону именно на этом аккаунте ещё в силе. */
+  /** Аккаунту прогона отказано - этому прогону или вкладкам: слова голове сейчас не дойдут. */
   refusedHere(): boolean {
-    return (this.refusals.get(this.accountId) ?? 0) > Date.now()
+    const now = Date.now()
+
+    return (
+      (this.refusals.get(this.accountId)?.until ?? 0) > now ||
+      this.host.accounts.refusedUntil(this.accountId, now) !== null
+    )
   }
 
   /** Процессы заменяются или пережидается лимит: смерть процесса сейчас - не новость. */
   settlingAccount(): boolean {
-    return this.pendingSwap !== null || this.pendingRelief !== null || this.restingOnLimit
+    return this.pendingSwap !== null || this.pendingRelief !== null || this.resting !== null
   }
 
   /** Всё, что прогон держит живым: процессы, часы, вопросы. */
@@ -324,7 +342,7 @@ export class EngineCore {
     this.mailTimer = null
     this.pendingSwap = null
     this.pendingRelief = null
-    this.restingOnLimit = false
+    this.resting = null
     this.closeCard()
     this.head?.stop()
     this.head = null

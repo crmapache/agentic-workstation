@@ -97,7 +97,7 @@ export class TaskHarness {
           accounts: {
             current: () => '',
             label: () => '',
-            candidates: () => [],
+            refusedUntil: () => null,
             same: (left, right) => left === right,
             noteRefused: () => undefined,
           },

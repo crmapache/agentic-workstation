@@ -1588,8 +1588,8 @@
         "named": "The {{window}} limit",
         "plain": "The usage limit",
         "defaultAccount": "Claude Code sign-in",
-        "resting": "{{limit}} of {{account}} ran out - the run goes on by itself at {{clock}}",
-        "unfitResting": "{{account}} could not take the run, and no other account has room - the run goes on by itself at {{clock}}",
+        "resting": "{{limit}} of {{account}} ran out - the run goes on by itself at {{clock}}, or right away if you switch to another account",
+        "unfitResting": "{{account}} could not take the run - it tries again by itself at {{clock}}, or goes on right away if you switch to another account",
         "windows": {
           "fiveHour": "5-hour",
           "weekly": "weekly",
@@ -1600,10 +1600,10 @@
       "moves": {
         "choice": "Moved the run to {{to}} - the account you chose.",
         "limitMoved": "{{limit}} of {{from}} ran out. Moved the run to {{to}}.",
-        "limitWait": "{{limit}} of {{from}} ran out, and no other account has room. The run waits.",
+        "limitWait": "{{limit}} of {{from}} ran out. The run waits for the reset.",
         "unfitMoved": "{{from}} could not take the run. Moved the run to {{to}}.",
-        "unfitWait": "{{from}} could not take the run, and no other account has room. The run waits.",
-        "goesOnAt": "It goes on by itself at {{clock}}."
+        "unfitWait": "{{from}} could not take the run. The run waits.",
+        "goesOnAt": "It goes on by itself at {{clock}}, or right away if you switch to another account."
       },
       "question": {
         "title": "It is asking",

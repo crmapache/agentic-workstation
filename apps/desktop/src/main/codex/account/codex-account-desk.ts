@@ -82,10 +82,6 @@ export class CodexAccountDesk {
     else this.usage.delete(accountId)
   }
 
-  usageOf(accountId: string): AccountUsage | undefined {
-    return this.usage.get(accountId)
-  }
-
   /** Войти в аккаунт: в работе - его каталогом, другой - своим; повтор посреди входа - та же ссылка. */
   signIn(accountId: string): Promise<void> {
     return this.serial(async () => {

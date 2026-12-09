@@ -207,7 +207,7 @@ describe('слова IDE об аккаунте', () => {
     expect(limitName(t, 'something_new')).toBe('The usage limit')
   })
 
-  it('переезд по выбору, по лимиту и с аккаунта, который не смог', () => {
+  it('переезд по выбору, а в старых прогонах - и по лимиту, и с аккаунта, который не смог', () => {
     expect(moveWords(t, move({ reason: 'choice' }))).toBe(
       'Moved the run to home@example.com - the account you chose.',
     )
@@ -221,11 +221,13 @@ describe('слова IDE об аккаунте', () => {
 
   it('ожидание говорит, когда прогон пойдёт сам, - если знает', () => {
     expect(moveWords(t, move({ waits: true, window: '' }))).toBe(
-      'The usage limit of work@example.com ran out, and no other account has room. The run waits.',
+      'The usage limit of work@example.com ran out. The run waits for the reset.',
     )
     expect(
       moveWords(t, move({ waits: true, until: new Date(2026, 9, 19, 22, 5).getTime() })),
-    ).toMatch(/The run waits\. It goes on by itself at 10:05\sPM\.$/)
+    ).toMatch(
+      /The run waits for the reset\. It goes on by itself at 10:05\sPM, or right away if you switch to another account\.$/,
+    )
   })
 
   it('строка LIMIT: чей лимит и когда пойдёт сам', () => {
@@ -234,7 +236,7 @@ describe('слова IDE об аккаунте', () => {
     expect(
       limitWords(t, { account: 'work@example.com', window: 'seven_day', until, reason: 'limit' }),
     ).toMatch(
-      /^The weekly limit of work@example\.com ran out - the run goes on by itself at 7:30\sAM$/,
+      /^The weekly limit of work@example\.com ran out - the run goes on by itself at 7:30\sAM, or right away if you switch to another account$/,
     )
     expect(limitWords(t, { account: '', window: '', until, reason: 'unfit' })).toMatch(
       /^Claude Code sign-in could not take the run/,

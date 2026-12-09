@@ -2,13 +2,21 @@ import type { ImageAttachment } from '@shared/conversation'
 import { planOf } from '@shared/scenario-rules'
 import type { RunStep, ScenarioRun, RunQuestionRef } from '@shared/scenario-runs'
 
-import { follow, trySwap, untried, noticeLimit, stopResting, ranIntoLimit } from './engine-accounts'
+import {
+  follow,
+  trySwap,
+  untried,
+  resumeNow,
+  noticeLimit,
+  stopResting,
+  ranIntoLimit,
+} from './engine-accounts'
 import { askHead, closeHeadTurn } from './engine-asking'
 import { onCardTurnEnded, onCardTurnStarted } from './engine-card'
 import type { EngineHost } from './engine-core'
 import { TICK_MS, EngineCore, CARD_PHASES } from './engine-core'
 import { tell, deliverTold } from './engine-mail'
-import { halt, tick, carryOnWords, carryOnFromPause } from './engine-pause'
+import { halt, tick, carryOnWords } from './engine-pause'
 import { onCardAsk, onHeadAsk, onWithdrawn, answerByPerson } from './engine-questions'
 import { cardLine, headLine, openCard, openHead } from './engine-sessions'
 import { takeOver, canTakeOver } from './engine-takeover'
@@ -152,7 +160,7 @@ export class ScenarioEngine {
 
     if (e.phase === 'paused') {
       // Стоял на лимите или переезжал: пауза человека делает его паузу своей.
-      if (!e.restingOnLimit && !e.pendingSwap?.thenResume && !e.pendingRelief?.thenResume) return
+      if (!e.resting && !e.pendingSwap?.thenResume && !e.pendingRelief?.thenResume) return
 
       stopResting(e)
       if (e.pendingSwap) e.pendingSwap.thenResume = false
@@ -174,7 +182,9 @@ export class ScenarioEngine {
   pauseForHours(): boolean {
     const { e } = this
     const restsByItself =
-      e.restingOnLimit || e.pendingSwap?.thenResume === true || e.pendingRelief?.thenResume === true
+      e.resting !== null ||
+      e.pendingSwap?.thenResume === true ||
+      e.pendingRelief?.thenResume === true
 
     if (e.phase === 'over' || (e.phase === 'paused' && !restsByItself)) return false
 
@@ -194,14 +204,15 @@ export class ScenarioEngine {
       return
     }
 
+    // Процессы ещё меняются (и, может быть, ждут сброса): продолжат, как сменятся, - и сразу.
     if (e.pendingSwap) {
+      stopResting(e)
       e.pendingSwap.thenResume = true
 
       return
     }
 
-    stopResting(e)
-    carryOnFromPause(e)
+    resumeNow(e)
   }
 
   stop(): void {
@@ -222,17 +233,14 @@ export class ScenarioEngine {
     return tell(this.e, text, images, tokens)
   }
 
-  /** Человек выбрал аккаунт (или выбор разослали заново). */
-  follow(to: string): void {
-    follow(this.e, to)
+  /** Человек сменил аккаунт в работе у панели провайдера (или выбрал тот же заново). */
+  follow(): void {
+    follow(this.e)
   }
 
   /** Выбор аккаунта на момент старта: сделанный между созданием и стартом не теряется. */
   private joinTheChoice() {
-    const chosen = this.e.host.accounts.current()
-
-    this.e.accountId = chosen
-    this.e.followedChoice = chosen
+    this.e.accountId = this.e.host.accounts.current()
   }
 
   private windClock() {

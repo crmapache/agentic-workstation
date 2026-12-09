@@ -2,7 +2,7 @@ import { it, expect, describe } from 'vitest'
 
 import { judgeHead, judgeCommand } from './head-fence'
 import { readReply, replyFlag, replyText, readEndings } from './head-reply'
-import { MIN_WAIT_MS, chooseRelief, followsChoice } from './limit-relief'
+import { retryAt, MIN_WAIT_MS, UNKNOWN_RESET_MS } from './limit-relief'
 import { mailWay, askTitle, noteStamp, askAnswers, shownTokens, takeOverVerdict } from './run-mail'
 import { addWords, livePiece, newestWords, TurnEndings, BackgroundWork } from './stream-reading'
 
@@ -131,68 +131,11 @@ describe('person and questions', () => {
   })
 })
 
-describe('limit relief', () => {
-  const free = { refusedUntil: null, fullest: null, twinOfHere: false, runs: null }
-
-  it('stays where it is if it has room, then the person’s choice, then the least spent', () => {
-    expect(
-      chooseRelief(
-        'a',
-        'b',
-        [
-          { ...free, id: 'a' },
-          { ...free, id: 'b' },
-        ],
-        0,
-      ),
-    ).toEqual({ kind: 'go', account: 'a' })
-    expect(
-      chooseRelief(
-        'a',
-        'b',
-        [
-          { ...free, id: 'a', refusedUntil: 100 },
-          { ...free, id: 'b' },
-        ],
-        0,
-      ),
-    ).toEqual({ kind: 'go', account: 'b' })
-    expect(
-      chooseRelief(
-        'a',
-        'a',
-        [
-          { ...free, id: 'a', refusedUntil: 100 },
-          { ...free, id: 'c', fullest: 80 },
-          { ...free, id: 'd', fullest: 20 },
-        ],
-        0,
-      ),
-    ).toEqual({ kind: 'go', account: 'd' })
-  })
-
-  it('waits for the first reset when nobody has room, a twin refusing with its pair', () => {
-    expect(
-      chooseRelief(
-        'a',
-        'a',
-        [
-          { ...free, id: 'a', refusedUntil: 500_000 },
-          { ...free, id: 'b', twinOfHere: true },
-        ],
-        0,
-      ),
-    ).toEqual({ kind: 'wait', at: 500_000 })
-    expect(chooseRelief('a', 'a', [{ ...free, id: 'a', refusedUntil: 10 }], 0)).toEqual({
-      kind: 'wait',
-      at: MIN_WAIT_MS,
-    })
-  })
-
-  it('follows a new choice, and a re-sent one only off a borrowed account', () => {
-    expect(followsChoice('b', 'a', false, false)).toBe(true)
-    expect(followsChoice('a', 'a', false, false)).toBe(false)
-    expect(followsChoice('a', 'a', true, false)).toBe(true)
+describe('limit wait', () => {
+  it('waits until the named reset, an unnamed one a quarter of an hour, never under a minute', () => {
+    expect(retryAt(500_000, 0)).toBe(500_000)
+    expect(retryAt(null, 0)).toBe(UNKNOWN_RESET_MS)
+    expect(retryAt(10, 0)).toBe(MIN_WAIT_MS)
   })
 })
 

@@ -62,6 +62,27 @@ export const sinceText = (t: TFunction, since: number, now: number, offset: numb
   return elapsed < WEEK ? agoText(t, elapsed) : dateText(since - offset)
 }
 
+/**
+ * Сколько осталось до момента - обратным отсчётом до минуты: «4d 03h 05m», «13h 05m», «42m».
+ * Срок сброса лимита так читается сразу, а дату с часом пришлось бы вычитать в уме. Минуты
+ * округляются вверх: в последнюю минуту «1m», а не «0m». Нули после первой единицы - с ведущим
+ * нулём, как у длительности: строка не прыгает в ширину, пока тикает.
+ */
+export const remainingText = (t: TFunction, ms: number): string => {
+  const total = Math.max(1, Math.ceil(ms / MINUTE))
+  const days = Math.floor(total / (DAY / MINUTE))
+  const hours = Math.floor(total / (HOUR / MINUTE)) % 24
+  const minutes = total % 60
+  const pad = (part: number) => String(part).padStart(2, '0')
+
+  if (days > 0) {
+    return t('time.daysHoursMinutes', { days, hours: pad(hours), minutes: pad(minutes) })
+  }
+  if (hours > 0) return t('time.hoursMinutes', { hours, minutes: pad(minutes) })
+
+  return t('time.minutes', { count: minutes })
+}
+
 /** День по часам телефона: «Nov 3». */
 export const dateText = (at: number): string =>
   new Date(at).toLocaleDateString([], { month: 'short', day: 'numeric' })

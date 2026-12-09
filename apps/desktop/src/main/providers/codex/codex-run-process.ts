@@ -50,13 +50,15 @@ export type CodexRunHost = {
 }
 
 /**
- * Что панель Codex отдаёт прогонам (codex-service.ts `forRuns`): всё для процесса сессии и её
- * аккаунты с запасом окон лимита - для выручки на лимите (codex-run-accounts.ts).
+ * Что панель Codex отдаёт прогонам (codex-service.ts `forRuns`): всё для процесса сессии, её
+ * аккаунты и смену аккаунта в работе - прогон идёт за ней (codex-run-accounts.ts).
  */
 export type CodexRunFacts = Omit<CodexRunHost, 'journalDir'> & {
-  desk: Pick<CodexAccountDesk, 'accounts' | 'usageOf'>
+  desk: Pick<CodexAccountDesk, 'accounts'>
   /** Страница ходов потока - журналу шага в окне. */
   turns: CodexHistory['turns']
+  /** Позвать listener, когда человек сменит аккаунт в работе. */
+  followAccount: (listener: () => void) => void
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>

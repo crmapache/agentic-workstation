@@ -11,6 +11,7 @@ export type FakeReply =
   | { kind: 'fail'; text: string }
   | { kind: 'ask'; tool: string; input: Record<string, unknown>; then: string }
   | { kind: 'refuseLimit' }
+  | { kind: 'signedOut' }
   | { kind: 'silent' }
 
 export type FakeScript = (said: string, spec: SessionSpec) => FakeReply
@@ -121,6 +122,17 @@ export class FakeCli implements SessionProcess {
       this.emit({ type: 'assistant', error: 'rate_limit', message: { id: 'limit', content: [] } })
 
       return this.emit({ type: 'result', result: 'limit', is_error: true, num_turns: 1 })
+    }
+
+    // Как CLI на аккаунте без входа: процесс жив, ход кончается словом ошибки.
+    if (reply.kind === 'signedOut') {
+      this.emit({
+        type: 'assistant',
+        error: 'authentication_failed',
+        message: { id: 'auth', content: [{ type: 'text', text: 'Not logged in' }] },
+      })
+
+      return this.emit({ type: 'result', result: 'Not logged in', is_error: true, num_turns: 1 })
     }
 
     if (reply.kind === 'ask') {

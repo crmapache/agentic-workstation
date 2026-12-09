@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { join } from 'node:path'
 
 import type { ImageAttachment } from '@shared/conversation'
+import type { ProviderId } from '@shared/providers'
 import type { RunState, RunSummary, ScenarioRun, RunQuestionRef } from '@shared/scenario-runs'
 import type { RunControlRefusal, ScenarioRunControl } from '@shared/scenario-view'
 
@@ -218,8 +219,11 @@ export class RunDesk {
     return this.live.get(runId)?.engine.tell(text, images, tokens) ?? false
   }
 
-  follow(to: string): void {
-    for (const holder of this.live.values()) holder.engine.follow(to)
+  /** Человек сменил аккаунт в работе у провайдера: его прогоны переезжают за ним (ADR 0174). */
+  follow(provider: ProviderId): void {
+    for (const holder of this.live.values()) {
+      if (holder.engine.run.provider === provider) holder.engine.follow()
+    }
   }
 
   /** Прогон по id: идущий, свой записанный или, если такого нет, прогон ACC этого проекта. */
@@ -275,6 +279,21 @@ export class RunDesk {
 
       return
     }
+  }
+}
+
+/**
+ * Прогон идёт только на аккаунте в работе у провайдера (ADR 0174): сменил его человек - прогоны
+ * этого провайдера во всех проектах переезжают за ним, как вкладки.
+ */
+export const followAccounts = (
+  providers: readonly ScenarioProvider[],
+  desks: () => Iterable<RunDesk>,
+): void => {
+  for (const provider of providers) {
+    provider.accounts.watch?.(() => {
+      for (const desk of desks()) desk.follow(provider.id)
+    })
   }
 }
 

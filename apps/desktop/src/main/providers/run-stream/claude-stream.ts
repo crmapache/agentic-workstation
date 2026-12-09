@@ -49,14 +49,14 @@ export const turnEnding = (): CliMessage => ({
   event: { type: 'message_delta', delta: { stop_reason: 'end_turn' } },
 })
 
-/** Модель упёрлась в лимит аккаунта: движок ищет другой аккаунт или ждёт. */
+/** Модель упёрлась в лимит аккаунта: движок ждёт сброса или другого аккаунта от человека. */
 export const limitReached = (): CliMessage => ({
   type: 'assistant',
   error: 'rate_limit',
   message: { id: 'limit', content: [] },
 })
 
-/** Окно лимита и когда оно откроется (секунды эпохи) - для выручки на лимите. */
+/** Окно лимита и когда оно откроется (секунды эпохи) - движок продолжит в этот срок сам. */
 export const rateLimitEvent = (resetsAtSeconds: number, kind: string): CliMessage => ({
   type: 'rate_limit_event',
   rate_limit_info: { status: 'rejected', resetsAt: resetsAtSeconds, rateLimitType: kind },

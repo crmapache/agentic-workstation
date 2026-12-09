@@ -18,8 +18,8 @@ export const CODEX_RUNS_DIR = join('run-sessions', 'codex')
 
 /**
  * Codex как исполнитель сценариев и заданий (docs/plan-providers/50-ide.md): процессы сессий -
- * переводчик `codex app-server` в поток Claude (codex-run-process.ts), аккаунты Codex с
- * выручкой на лимите, имя очереди и черновик сценария - разовым вопросом Codex, «продолжить в
+ * переводчик `codex app-server` в поток Claude (codex-run-process.ts), аккаунт в работе у панели
+ * Codex с ожиданием сброса лимита, имя очереди и черновик сценария - разовым вопросом Codex, «продолжить в
  * чате» - поток прогона вкладкой панели Codex.
  */
 export const codexScenarioProvider = (
@@ -66,7 +66,7 @@ export const codexScenarioProvider = (
         : null
     },
     defaults,
-    accounts: codexRunAccounts(facts.desk),
+    accounts: codexRunAccounts(facts),
     suggestTitle: async (description) => {
       const answer = await ask({
         prompt: titlePrompt(description),

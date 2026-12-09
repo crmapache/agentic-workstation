@@ -7,13 +7,13 @@ import { RingMeter } from '@agentic-workstation/ui/RingMeter'
 
 import styles from '../ConversationScreen.module.scss'
 import { useNow } from '../../../../lib/now.hooks'
-import { momentText } from '../../../../lib/time.utils'
+import { remainingText } from '../../../../lib/time.utils'
 import { percentText, conversationMeters } from '../../../../lib/usage.utils'
 
 /**
  * Показания разговора над полем, как кольца под полем окна IDE: заполненность контекста и лимиты
  * аккаунта, на котором он идёт (пять часов, неделя). Подписи - на виду: подсказки, как в IDE, у
- * пальца нет. Нажатие раскрывает, когда окна сбросятся. Цифр нет - ряда нет.
+ * пальца нет. Нажатие раскрывает, через сколько окна сбросятся. Цифр нет - ряда нет.
  */
 export const ConversationMeters = ({
   conversation,
@@ -63,7 +63,7 @@ export const ConversationMeters = ({
           <span key={meter.key} className={styles.meterReset}>
             {t('conversation.meters.resets', {
               label: meter.label,
-              when: momentText(meter.resetsAt ?? now, now),
+              time: remainingText(t, (meter.resetsAt ?? now) - now),
             })}
           </span>
         ))}

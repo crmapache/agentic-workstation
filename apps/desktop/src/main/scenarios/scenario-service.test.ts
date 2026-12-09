@@ -28,6 +28,9 @@ const head: FakeScript = (said) => {
 const card: FakeScript = () => ({ kind: 'say', text: 'Done the work.' })
 /** Карточки этого теста: по умолчанию делают всё сразу, тест может придержать их. */
 let cards: FakeScript = card
+/** Аккаунт в работе у панели провайдера и кто ждёт его смены. */
+let chosen = ''
+let accountWatchers: (() => void)[] = []
 
 const scenario = (id: string): Scenario => ({
   version: 1,
@@ -89,13 +92,12 @@ const provider = (fakes: FakeCli[], titles: string[]): ScenarioProvider => ({
   transcriptDirs: () => Promise.resolve([]),
   defaults: () => ({ model: '', effort: '' }),
   accounts: {
-    current: () => '',
-    label: () => '',
-    candidates: () => [
-      { id: '', refusedUntil: null, fullest: null, twinOfHere: false, runs: null },
-    ],
+    current: () => chosen,
+    label: (id) => id,
+    refusedUntil: () => null,
     same: (left, right) => left === right,
     noteRefused: () => undefined,
+    watch: (listener) => void accountWatchers.push(listener),
   },
   suggestTitle: (description) => {
     titles.push(description)
@@ -147,6 +149,8 @@ beforeEach(async () => {
   titles = []
   notes = []
   cards = card
+  chosen = ''
+  accountWatchers = []
 
   const shelf = join(project, '.claude', 'scenarios')
 
@@ -281,6 +285,32 @@ describe('scenario service', () => {
     await until(() => queue(queueId).items.every((item) => item.state === 'done'))
 
     expect(queue(queueId).hold).toBeNull()
+  })
+
+  it('moves a run at work to the account the person switched to, and it finishes there', async () => {
+    chosen = 'first'
+    cards = (_said, spec) =>
+      spec.accountId === 'first' ? { kind: 'silent' } : { kind: 'say', text: 'Done the work.' }
+
+    const started = await start('a', { kind: 'new', worktree: false })
+
+    if (!started.ok) throw new Error('did not start')
+
+    const onCard = (account: string) =>
+      fakes.some(
+        (fake) =>
+          fake.spec.accountId === account &&
+          !fake.spec.briefing.includes('main thread of a scenario'),
+      )
+
+    await until(() => onCard('first'))
+
+    chosen = 'second'
+    for (const listener of accountWatchers) listener()
+
+    await until(() => queue(started.queueId).items[0]?.state === 'done')
+
+    expect(onCard('second')).toBe(true)
   })
 
   it('holds behind a stopped run and Resume continues that run, not the next one', async () => {

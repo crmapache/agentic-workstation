@@ -9,6 +9,7 @@ import type { PanelPrefs, ConversationCall } from '@shared/panel-prefs'
 import { parseStoredClaude } from '../claude/claude-state'
 import type { JsonFile } from '../storage/json-file'
 import { makeThumbnail } from '../agents/images/thumbnail'
+import { AccountFollowers } from '../agents/panel/account-followers'
 import type { PanelDriver, PanelEvents } from '../agents/panel/agent-panel'
 import { AgentPanel } from '../agents/panel/agent-panel'
 import type { ConversationOps } from '../agents/panel/panel-actions'
@@ -62,6 +63,7 @@ export class CodexService extends AgentPanel {
   private prefs: PanelPrefs
   private readonly desk: CodexAccountDesk
   private usageTimer: NodeJS.Timeout | null = null
+  private readonly accountFollowers = new AccountFollowers()
 
   private constructor(
     stored: StoredPanel,
@@ -241,6 +243,8 @@ export class CodexService extends AgentPanel {
    */
   private async afterAccountChange(): Promise<void> {
     this.catalog.reset()
+    // Прогоны переезжают сразу, не дожидаясь каталога: свой процесс они поднимают сами.
+    this.accountFollowers.tell()
     await this.refresh()
 
     for (const runtime of this.runtimes.values()) runtime.restartSession()
@@ -288,6 +292,7 @@ export class CodexService extends AgentPanel {
       models: () => this.models,
       turns: (threadId, cursor) => this.catalog.turns(threadId, cursor),
       desk: this.desk,
+      followAccount: (listener) => this.accountFollowers.add(listener),
     }
   }
 

@@ -1,7 +1,7 @@
 import type { TFunction } from 'i18next'
 import { it, expect, describe } from 'vitest'
 
-import { clockText, sinceText, momentText, durationText } from './time.utils'
+import { clockText, sinceText, momentText, durationText, remainingText } from './time.utils'
 
 /** Подстановка вместо i18next: ключ и значения - видно, какая ветка сработала. */
 const t = ((key: string, values: Record<string, unknown> = {}) =>
@@ -26,6 +26,32 @@ describe('время коротко', () => {
     expect(sinceText(t, 0, 15 * 60_000 + 30_000, 0)).toBe('time.minutes{"count":15}')
     expect(sinceText(t, 0, 65 * 60_000, 0)).toBe('time.hoursMinutes{"hours":1,"minutes":5}')
     expect(sinceText(t, 0, 26 * 3_600_000, 0)).toBe('time.daysHours{"days":1,"hours":2}')
+  })
+
+  it('сколько осталось - до минуты, нули после первой единицы с ведущим нулём', () => {
+    const minute = 60_000
+    const hour = 60 * minute
+    const day = 24 * hour
+
+    expect(remainingText(t, 4 * day + 13 * hour + 32 * minute)).toBe(
+      'time.daysHoursMinutes{"days":4,"hours":"13","minutes":"32"}',
+    )
+    expect(remainingText(t, 4 * day + 5 * minute)).toBe(
+      'time.daysHoursMinutes{"days":4,"hours":"00","minutes":"05"}',
+    )
+    expect(remainingText(t, 13 * hour + 5 * minute)).toBe(
+      'time.hoursMinutes{"hours":13,"minutes":"05"}',
+    )
+    expect(remainingText(t, 42 * minute)).toBe('time.minutes{"count":42}')
+  })
+
+  it('сколько осталось - минуты вверх: последняя минута «1m», остаток минуты не теряется', () => {
+    expect(remainingText(t, 20_000)).toBe('time.minutes{"count":1}')
+    expect(remainingText(t, 0)).toBe('time.minutes{"count":1}')
+    expect(remainingText(t, 59 * 60_000 + 1)).toBe('time.hoursMinutes{"hours":1,"minutes":"00"}')
+    expect(remainingText(t, 24 * 3_600_000 - 30_000)).toBe(
+      'time.daysHoursMinutes{"days":1,"hours":"00","minutes":"00"}',
+    )
   })
 
   it('отрицательное (часы разошлись) - ноль, а не «-3s»', () => {

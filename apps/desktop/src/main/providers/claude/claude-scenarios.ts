@@ -30,7 +30,7 @@ const claudeModelOr = (model: string, claude: ClaudeService): string => {
 
 /**
  * Claude Code как исполнитель сценариев: процессы `claude -p` движка сценариев (claude-sessions),
- * аккаунты панели с выручкой на лимите, имя очереди от haiku.
+ * аккаунт в работе у панели с ожиданием сброса лимита, имя очереди от haiku.
  */
 export const claudeScenarioProvider = (
   claude: ClaudeService,

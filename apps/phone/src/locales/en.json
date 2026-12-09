@@ -220,7 +220,8 @@
     "minutesSeconds": "{{minutes}}m {{seconds}}s",
     "hoursMinutes": "{{hours}}h {{minutes}}m",
     "hoursMinutesSeconds": "{{hours}}h {{minutes}}m {{seconds}}s",
-    "daysHours": "{{days}}d {{hours}}h"
+    "daysHours": "{{days}}d {{hours}}h",
+    "daysHoursMinutes": "{{days}}d {{hours}}h {{minutes}}m"
   },
   "errors": {
     "title": "The IDE did not do it",
@@ -470,7 +471,7 @@
     "meters": {
       "label": "Context and usage limits. Tap to see when they reset",
       "context": "Context",
-      "resets": "{{label}} resets {{when}}"
+      "resets": "{{label}} resets in {{time}}"
     }
   },
   "markdown": {
@@ -1105,7 +1106,7 @@
       "weekly": "Week",
       "weeklyModel": "Week · {{model}}"
     },
-    "resets": "Resets {{when}}",
+    "resets": "Resets in {{time}}",
     "extra": "Extra usage is on: {{percent}} of the monthly cap spent",
     "refusedUntil": "The limit refused it until {{when}}",
     "use": "Use this account",

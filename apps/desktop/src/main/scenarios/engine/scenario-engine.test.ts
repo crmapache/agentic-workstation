@@ -123,11 +123,15 @@ type Harness = {
   asked: string[]
 }
 
+/** Аккаунты подделки: выбранный в панели, общие с вкладками отказы лимита, кого не поднять. */
+type FakeAccounts = { current: string; refused: Map<string, number>; broken: Set<string> }
+
 const harness = (
   scenario: Scenario,
   head: FakeScript,
   cardScript: FakeScript,
   onDisk = true,
+  accounts: FakeAccounts = { current: '', refused: new Map(), broken: new Set() },
 ): Harness => {
   const fakes: FakeCli[] = []
   const runs: ScenarioRun[] = []
@@ -137,6 +141,8 @@ const harness = (
   const host: EngineHost = {
     projectPath: '/tmp/project',
     spawn: (spec, wires) => {
+      if (accounts.broken.has(spec.accountId)) return null
+
       const fake = new FakeCli(
         spec,
         wires,
@@ -152,13 +158,15 @@ const harness = (
     newSessionId: () => `00000000-0000-4000-8000-${String((session += 1)).padStart(12, '0')}`,
     defaults: () => ({ model: '', effort: '' }),
     accounts: {
-      current: () => '',
-      label: () => '',
-      candidates: () => [
-        { id: '', refusedUntil: null, fullest: null, twinOfHere: false, runs: null },
-      ],
+      current: () => accounts.current,
+      label: (id) => id,
+      refusedUntil: (id, now) => {
+        const until = accounts.refused.get(id) ?? null
+
+        return until !== null && until > now ? until : null
+      },
       same: (left, right) => left === right,
-      noteRefused: () => undefined,
+      noteRefused: (id, until) => accounts.refused.set(id, until),
     },
     onChange: (run) => runs.push(run),
     onFinished: (run) => ended.push(run),
@@ -166,7 +174,13 @@ const harness = (
     noteConversation: () => undefined,
   }
 
-  return { engine: new ScenarioEngine(runOf(scenario), '', host), runs, ended, fakes, asked }
+  return {
+    engine: new ScenarioEngine(runOf(scenario), accounts.current, host),
+    runs,
+    ended,
+    fakes,
+    asked,
+  }
 }
 
 let current: Harness | null = null
@@ -458,5 +472,377 @@ describe('ScenarioEngine, a head finishing a card itself', () => {
     expect(passed).toBeGreaterThanOrEqual(6 * 60)
     expect(passed).toBeLessThanOrEqual(6 * 60 + 10)
     expect(harnessed.ended[0]?.failure).toBe('tooLong')
+  })
+})
+
+describe('ScenarioEngine, the account of the run', () => {
+  const MINUTE = 60 * 1000
+  const HOUR = 60 * MINUTE
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  const accountsOf = (current: string, refused: [string, number][] = []): FakeAccounts => ({
+    current,
+    refused: new Map(refused),
+    broken: new Set(),
+  })
+
+  const cardsOn = (run: Harness, account: string) =>
+    run.fakes
+      .filter((fake) => fake.spec.accountId === account && fake.spec.briefing !== '')
+      .filter((fake) => !fake.spec.briefing.includes('main thread of a scenario'))
+
+  /** Решение после отказа - вне потока процесса, нулевым таймером: дать ему сработать. */
+  const decided = async () => {
+    await new Promise((resolve) => setTimeout(resolve, 5))
+    await settle(20)
+  }
+
+  const moves = (run: ScenarioRun) => run.notes.flatMap((note) => (note.move ? [note.move] : []))
+
+  /** Карточка работает молча на одном аккаунте и кончает на другом. */
+  const busyOn =
+    (busy: string): FakeScript =>
+    (_said, spec) =>
+      spec.accountId === busy ? { kind: 'silent' } : { kind: 'say', text: 'Finished.' }
+
+  it('moves a card at work to the account the person chose and carries it on there', async () => {
+    const accounts = accountsOf('a')
+
+    current = harness(
+      scenarioOf([stage('s1', [card('a', 'Do it')])]),
+      agreeableHead,
+      busyOn('a'),
+      true,
+      accounts,
+    )
+    current.engine.begin()
+    await settle(60)
+
+    expect(current.engine.run.steps[0]?.state).toBe('running')
+
+    accounts.current = 'b'
+    current.engine.follow()
+    await settle(80)
+
+    const [first] = cardsOn(current, 'a')
+    const [moved] = cardsOn(current, 'b')
+
+    expect(current.ended[0]?.state).toBe('done')
+    // Тот же разговор карточки, поднятый на новом аккаунте, и слово «продолжай».
+    expect(moved?.spec.sessionId).toBe(first?.spec.sessionId)
+    expect(moved?.spec.resume).toBe(true)
+    expect(moved?.heard[0]).toContain('Carry on from where you stopped')
+    expect(moves(current.ended[0] as ScenarioRun)).toEqual([
+      expect.objectContaining({ reason: 'choice', to: 'b', waits: false }),
+    ])
+  })
+
+  it('moves a paused run too, and it stays paused until the person resumes it', async () => {
+    const accounts = accountsOf('a')
+
+    current = harness(
+      scenarioOf([stage('s1', [card('a', 'Do it')])]),
+      agreeableHead,
+      busyOn('a'),
+      true,
+      accounts,
+    )
+    current.engine.begin()
+    await settle(60)
+    current.engine.pause()
+    await settle(20)
+    accounts.current = 'b'
+    current.engine.follow()
+    await settle(40)
+
+    expect(current.engine.run.state).toBe('paused')
+    expect(cardsOn(current, 'b')).toHaveLength(0)
+
+    current.engine.resume()
+    await settle(80)
+
+    expect(cardsOn(current, 'b')[0]?.heard[0]).toContain('Carry on from where you stopped')
+    expect(current.ended[0]?.state).toBe('done')
+  })
+
+  it('waits out a limit on the chosen account and goes on by itself after the reset', async () => {
+    vi.useFakeTimers({
+      toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'],
+    })
+
+    const accounts = accountsOf('a')
+    let refusals = 0
+    const limitedOnce: FakeScript = () => {
+      refusals += 1
+
+      return refusals === 1 ? { kind: 'refuseLimit' } : { kind: 'say', text: 'Finished.' }
+    }
+
+    current = harness(
+      scenarioOf([stage('s1', [card('a', 'Do it')])]),
+      agreeableHead,
+      limitedOnce,
+      true,
+      accounts,
+    )
+    current.engine.begin()
+    await settle(60)
+    await vi.advanceTimersByTimeAsync(0)
+    await settle(20)
+
+    const limit = current.engine.run.limit
+
+    expect(current.engine.run.state).toBe('paused')
+    expect(limit?.account).toBe('a')
+    // Отказ виден и вкладкам: память отказов общая.
+    expect(accounts.refused.get('a')).toBeGreaterThan(Date.now())
+
+    await vi.advanceTimersByTimeAsync(15 * MINUTE)
+    await settle(40)
+
+    expect(current.ended).toHaveLength(0)
+
+    await vi.advanceTimersByTimeAsync(MINUTE)
+    await settle(80)
+
+    expect(current.ended[0]?.state).toBe('done')
+    expect(cardsOn(current, 'a').at(-1)?.heard[0]).toContain('Carry on from where you stopped')
+    expect(moves(current.ended[0] as ScenarioRun)).toEqual([
+      expect.objectContaining({ reason: 'limit', from: 'a', waits: true }),
+    ])
+  })
+
+  it('goes on at once on another account the person picks while it waits out a limit', async () => {
+    const accounts = accountsOf('a')
+    const limitedOnA: FakeScript = (_said, spec) =>
+      spec.accountId === 'a' ? { kind: 'refuseLimit' } : { kind: 'say', text: 'Finished.' }
+
+    current = harness(
+      scenarioOf([stage('s1', [card('a', 'Do it')])]),
+      agreeableHead,
+      limitedOnA,
+      true,
+      accounts,
+    )
+    current.engine.begin()
+    await settle(80)
+    await decided()
+
+    expect(current.engine.run.limit?.account).toBe('a')
+
+    accounts.current = 'b'
+    current.engine.follow()
+    await settle(80)
+
+    expect(current.ended[0]?.state).toBe('done')
+    expect(current.ended[0]?.limit).toBeNull()
+    expect(cardsOn(current, 'b')[0]?.heard[0]).toContain('Carry on from where you stopped')
+  })
+
+  it('does not knock on a chosen account the limit refused, and goes on there after its reset', async () => {
+    vi.useFakeTimers({
+      toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'],
+    })
+
+    const accounts = accountsOf('a', [['b', Date.now() + HOUR]])
+
+    current = harness(
+      scenarioOf([stage('s1', [card('a', 'Do it')])]),
+      agreeableHead,
+      busyOn('a'),
+      true,
+      accounts,
+    )
+    current.engine.begin()
+    await settle(60)
+    accounts.current = 'b'
+    current.engine.follow()
+    await settle(40)
+
+    expect(current.engine.run.state).toBe('paused')
+    expect(current.engine.run.limit?.account).toBe('b')
+    expect(cardsOn(current, 'b')).toHaveLength(0)
+
+    await vi.advanceTimersByTimeAsync(HOUR + MINUTE)
+    await settle(80)
+
+    expect(current.ended[0]?.state).toBe('done')
+    expect(cardsOn(current, 'b')[0]?.heard[0]).toContain('Carry on from where you stopped')
+  })
+
+  it('waits for a sign-in instead of failing on an account that is signed out', async () => {
+    const accounts = accountsOf('a')
+    let signedIn = false
+    const cards: FakeScript = (said, spec) => {
+      if (spec.accountId === 'a') return { kind: 'silent' }
+
+      return signedIn ? { kind: 'say', text: 'Finished.' } : { kind: 'signedOut' }
+    }
+
+    current = harness(
+      scenarioOf([stage('s1', [card('a', 'Do it')])]),
+      agreeableHead,
+      cards,
+      true,
+      accounts,
+    )
+    current.engine.begin()
+    await settle(60)
+    accounts.current = 'b'
+    current.engine.follow()
+    await settle(60)
+    await decided()
+
+    expect(current.ended).toHaveLength(0)
+    expect(current.engine.run.limit).toEqual(
+      expect.objectContaining({ account: 'b', reason: 'unfit' }),
+    )
+
+    // Вход заново на том же аккаунте панель рассылает сменой аккаунта в работе.
+    signedIn = true
+    current.engine.follow()
+    await settle(80)
+
+    expect(current.ended[0]?.state).toBe('done')
+  })
+
+  it('a second switch while the processes change does not knock on an account the limit refused', async () => {
+    vi.useFakeTimers({
+      toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'],
+    })
+
+    const accounts = accountsOf('a', [['c', Date.now() + HOUR]])
+    // Голова отвечает человеку и молчит: её ход держит смену процессов до восьми секунд.
+    const talkingHead: FakeScript = (said, spec) =>
+      said.includes('has written to you') ? { kind: 'silent' } : agreeableHead(said, spec)
+
+    current = harness(
+      scenarioOf([stage('s1', [card('a', 'Do it')])]),
+      talkingHead,
+      busyOn('a'),
+      true,
+      accounts,
+    )
+    current.engine.begin()
+    await settle(60)
+    current.engine.tell('How is it going?', [], null)
+    await settle(20)
+    accounts.current = 'b'
+    current.engine.follow()
+    await settle(20)
+    accounts.current = 'c'
+    current.engine.follow()
+    await vi.advanceTimersByTimeAsync(10_000)
+    await settle(40)
+
+    expect(current.engine.run.state).toBe('paused')
+    expect(current.engine.run.limit?.account).toBe('c')
+    expect(current.fakes.filter((fake) => fake.spec.accountId === 'c')).toHaveLength(0)
+  })
+
+  it('leaves nothing at work on the old account while it waits for the chosen one', async () => {
+    const accounts = accountsOf('a', [['b', Date.now() + HOUR]])
+    const asking: FakeScript = () => ({
+      kind: 'ask',
+      tool: 'Bash',
+      input: { command: 'rm -rf build' },
+      then: 'Removed it.',
+    })
+
+    current = harness(
+      scenarioOf([stage('s1', [card('a', 'Run it')])], { onQuestion: 'stop' }),
+      agreeableHead,
+      asking,
+      true,
+      accounts,
+    )
+    current.engine.begin()
+    await settle(60)
+
+    expect(current.engine.run.state).toBe('blocked')
+
+    const [onA] = cardsOn(current, 'a')
+
+    accounts.current = 'b'
+    current.engine.follow()
+    await settle(40)
+
+    // Вопрос умер с процессом на покинутом аккаунте: ответить на него больше нечем.
+    expect(current.engine.run.question).toBeNull()
+    expect(current.engine.answer(true, '')).toBe(false)
+    expect(onA?.answers).toHaveLength(0)
+    expect(onA?.isAlive).toBe(false)
+    expect(current.engine.run.limit?.account).toBe('b')
+  })
+
+  it('goes back at once to an account the tabs found answering again', async () => {
+    const accounts = accountsOf('a')
+    let limited = true
+    const cards: FakeScript = (_said, spec) => {
+      if (spec.accountId === 'b') return { kind: 'silent' }
+      if (!limited) return { kind: 'say', text: 'Finished.' }
+
+      limited = false
+
+      return { kind: 'refuseLimit' }
+    }
+
+    current = harness(
+      scenarioOf([stage('s1', [card('a', 'Do it')])]),
+      agreeableHead,
+      cards,
+      true,
+      accounts,
+    )
+    current.engine.begin()
+    await settle(60)
+    await decided()
+
+    expect(current.engine.run.limit?.account).toBe('a')
+
+    accounts.current = 'b'
+    current.engine.follow()
+    await settle(40)
+    // Вкладка на 'a' ответила: общий отказ снят раньше названного сброса.
+    accounts.refused.delete('a')
+    accounts.current = 'a'
+    current.engine.follow()
+    await settle(80)
+
+    expect(current.ended[0]?.state).toBe('done')
+    expect(cardsOn(current, 'a').at(-1)?.heard[0]).toContain('Carry on from where you stopped')
+  })
+
+  it('waits instead of failing when the chosen account cannot raise the run', async () => {
+    const accounts = accountsOf('a')
+
+    accounts.broken.add('c')
+    current = harness(
+      scenarioOf([stage('s1', [card('a', 'Do it')])]),
+      agreeableHead,
+      busyOn('a'),
+      true,
+      accounts,
+    )
+    current.engine.begin()
+    await settle(60)
+    accounts.current = 'c'
+    current.engine.follow()
+    await settle(60)
+    await decided()
+
+    expect(current.ended).toHaveLength(0)
+    expect(current.engine.run.limit).toEqual(
+      expect.objectContaining({ account: 'c', reason: 'unfit' }),
+    )
+
+    accounts.current = 'b'
+    current.engine.follow()
+    await settle(80)
+
+    expect(current.ended[0]?.state).toBe('done')
   })
 })

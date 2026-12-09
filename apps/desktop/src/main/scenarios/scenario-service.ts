@@ -29,7 +29,7 @@ import { setHiddenConversations } from '../claude/history/hidden-conversations'
 import { claudeHome } from '../claude/history/transcript-paths'
 import { QueueRunner } from './queue-runner'
 import { queueWorktree } from './queue-worktree'
-import { RunDesk } from './run-desk'
+import { RunDesk, followAccounts } from './run-desk'
 import { tickHours, scheduleHour, unscheduleHour } from './scenario-hours'
 import { ScenarioShelves } from './scenario-shelves'
 import { StepLogs } from './step-logs'
@@ -107,6 +107,7 @@ export class ScenarioService {
       onShelves: (path) => this.sendShelves(path),
     })
     setHiddenConversations('scenarios', (path) => this.hiddenFor(path))
+    followAccounts(options.providers, () => this.desks.values())
     this.clock = setInterval(() => void this.beat(), BEAT_MS)
     this.clock.unref()
   }

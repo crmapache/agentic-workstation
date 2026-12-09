@@ -19,6 +19,7 @@ import type { CliProcess } from '../cli/cli-process'
 import { claudeOf } from '../conversation/claude-conversation'
 import { NO_REFUSALS, withRefusal } from '../settings/mode-refusals'
 import type { ConversationRuntime } from '../../agents/conversation/conversation-runtime'
+import { AccountFollowers } from '../../agents/panel/account-followers'
 import { AccountMoves } from './account-moves'
 import { AsideDesk } from './aside-desk'
 import { CarryOnDesk } from './carry-on-desk'
@@ -71,6 +72,7 @@ export class PanelDesk implements PanelHooks {
   refusedModes: RefusedModes = NO_REFUSALS
   /** Лимит отказал аккаунту до этого момента (мс). */
   private readonly refused = new Map<string, number>()
+  private readonly accountFollowers = new AccountFollowers()
   /** Процесс, чьи моды сейчас на экране вкладки: его выход их снимает. */
   private readonly modsOwner = new WeakMap<ConversationRuntime, CliProcess | null>()
   private round: NodeJS.Timeout | null = null
@@ -193,6 +195,12 @@ export class PanelDesk implements PanelHooks {
   /** Аккаунт в работе сменился: переезд (accounts.select, forget, logout, вход). */
   accountChanged(): void {
     this.moves.followCurrent()
+    this.accountFollowers.tell()
+  }
+
+  /** За аккаунтом в работе идут не только вкладки, но и прогоны сценариев (ADR 0174). */
+  followAccount(listener: () => void): void {
+    this.accountFollowers.add(listener)
   }
 
   /** Что панель знает об аккаунтах сверх реестра: проба и отказы лимита. */
