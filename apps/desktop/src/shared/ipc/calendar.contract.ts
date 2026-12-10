@@ -2,6 +2,7 @@ import type {
   CalendarEvent,
   CalendarState,
   CalendarOutcome,
+  CalendarSignIns,
   CalendarSourceDraft,
   CalendarSourcePatch,
   GoogleCalendarsOutcome,
@@ -39,6 +40,8 @@ export type CalendarInvokeContract = {
   'calendar:viewed': { request: void; response: CalendarState }
   /** Календари аккаунта Google коннектора - для формы источника. */
   'calendar:googleCalendars': { request: { connectorId: string }; response: GoogleCalendarsOutcome }
+  /** Общие записи входа хранилища - для входа ИИ в календарь (ADR 0177), без значений. */
+  'calendar:signIns': { request: void; response: CalendarSignIns }
   /** Накладки впереди (до конца окна прямых источников) с обеими встречами и отметкой «видел». */
   'calendar:overlaps': { request: void; response: OverlapView[] }
   /** Отметить накладку просмотренной (она перестаёт гореть) или снять отметку. */
@@ -64,6 +67,7 @@ export const CALENDAR_CHANNELS = {
   'calendar:setSettings': true,
   'calendar:viewed': true,
   'calendar:googleCalendars': true,
+  'calendar:signIns': true,
   'calendar:overlaps': true,
   'calendar:markOverlap': true,
   'calendar:overlapBrief': true,

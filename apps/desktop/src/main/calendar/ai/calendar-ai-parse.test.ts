@@ -175,6 +175,10 @@ describe('AI calendar answer', () => {
       ok: false,
       failure: 'login-required',
     })
+    expect(parseCalendarAnswer(answer({ status: 'sign_in_failed' }), 'w', ASKED)).toEqual({
+      ok: false,
+      failure: 'sign-in-failed',
+    })
     expect(parseCalendarAnswer(answer({ time_zone: 'Pacific Standard Time' }), 'w', ASKED)).toEqual(
       {
         ok: false,

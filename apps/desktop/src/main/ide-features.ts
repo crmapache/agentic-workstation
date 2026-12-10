@@ -277,7 +277,7 @@ export const startIdeFeatures = async (setup: {
     inCall: (key) => walkthrough.inCall(key),
   })
   // Календарь - после Stop капсулы: его чтение по экрану гаснет тем же Stop.
-  const calendar = await startCalendar({ ...setup, inbox: automation.inbox })
+  const calendar = await startCalendar({ ...setup, inbox: automation.inbox, secrets: secrets.book })
   // Коннектор самой IDE оживает, когда поднялось всё, чем он управляет; расширения - вслед за
   // портами: их ручка ide.control зовёт те же инструменты.
   let extensions: ExtensionsRuntime | null = null

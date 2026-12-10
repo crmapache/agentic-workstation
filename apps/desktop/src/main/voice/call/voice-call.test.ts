@@ -230,6 +230,63 @@ describe('VoiceCall', () => {
     expect(h.sent).toEqual([])
   })
 
+  /** Показ Walkthrough: фразы подсветок уходят в синтез пачкой, звучит первая. */
+  const showPhrases = async (h: ReturnType<typeof harness>) => {
+    h.call.start([])
+    await settle()
+    h.state('running')
+    h.call.show.say('Это задача восемнадцать пятьсот три в проекте Huron.')
+    h.call.show.say('Вот весь конвейер. Договоры режет парсер.')
+    h.call.show.say('Моя задача на входе в модель. Нужно было поменять куски.')
+    h.call.show.say('Доменов пятнадцать. Модель вызывается отдельно.')
+    await settle()
+    h.speak()?.handlers.text(JSON.stringify({ type: 'SpeechStarted' }))
+    h.speak()?.handlers.audio(Buffer.alloc(PLAY_BYTES_PER_MS * 1000))
+  }
+  const interrupted = (h: ReturnType<typeof harness>) =>
+    h.says(h.speak()).some((message) => message.type === 'Interrupt')
+
+  // Колонки: звучащая фраза показа старше последних, ушедших в синтез, - и всё равно своя.
+  it('knows its own voice in a show phrase while later ones wait their turn', async () => {
+    const h = harness()
+
+    await showPhrases(h)
+    h.turn('StartOfTurn', 'задача восемнадцать пятьсот три')
+    h.turn('EndOfTurn', 'задача восемнадцать пятьсот три')
+
+    expect(interrupted(h)).toBe(false)
+    expect(h.sent).toEqual([])
+  })
+
+  it('hears the person in words that are still waiting their turn to sound', async () => {
+    const h = harness()
+
+    await showPhrases(h)
+    h.turn('StartOfTurn', 'модель вызывается отдельно')
+
+    expect(interrupted(h)).toBe(true)
+  })
+
+  it('knows its own voice that runs from one show phrase into the next', async () => {
+    const h = harness()
+
+    h.call.start([])
+    await settle()
+    h.state('running')
+    h.call.show.say('Это задача восемнадцать пятьсот три.')
+    h.call.show.say('Вот весь конвейер.')
+    await settle()
+    h.speak()?.handlers.text(JSON.stringify({ type: 'SpeechStarted' }))
+    h.speak()?.handlers.audio(Buffer.alloc(PLAY_BYTES_PER_MS * 1000))
+    h.speak()?.handlers.text(JSON.stringify({ type: 'SpeechMetadata' }))
+    h.speak()?.handlers.text(JSON.stringify({ type: 'SpeechStarted' }))
+    h.speak()?.handlers.audio(Buffer.alloc(PLAY_BYTES_PER_MS * 1000))
+    h.call.played(0, 1200)
+    h.turn('StartOfTurn', 'пятьсот три вот весь конвейер')
+
+    expect(interrupted(h)).toBe(false)
+  })
+
   it('says out loud that the agent needs a permission', async () => {
     const h = harness()
 

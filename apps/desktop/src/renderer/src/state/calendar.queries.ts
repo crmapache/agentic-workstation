@@ -69,6 +69,17 @@ export const useGoogleCalendars = (connectorId: string | null) =>
     enabled: connectorId !== null,
   })
 
+/**
+ * Общие записи входа хранилища - для входа ИИ в календарь (ADR 0177), без значений. Читаются
+ * заново при каждом открытии формы: запись могли добавить в Vault минуту назад.
+ */
+export const useCalendarSignIns = () =>
+  useQuery({
+    queryKey: QUERY_KEYS.calendarSignIns,
+    queryFn: () => invoke('calendar:signIns'),
+    staleTime: 0,
+  })
+
 /** Подписка календаря, одна на окно: состояние - в кэш, события перечитает новая ревизия. */
 export const useCalendarSync = () => {
   const queryClient = useQueryClient()

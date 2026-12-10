@@ -13,6 +13,7 @@ import type { SourceResult } from './calendar-snapshot'
 import { CalendarStore } from './calendar-store'
 import { CalendarSync } from './calendar-sync'
 import type { AiSource } from './calendar-sync'
+import type { AiRead, AiReadPlan } from './ai/calendar-ai-run'
 
 const plainCipher = {
   available: () => true,
@@ -69,8 +70,10 @@ const browser = (name: string): CalendarSourceDraft => ({
   connectorId: 'b',
   profile: 'Work',
   url: 'https://outlook.office.com/calendar/view/week',
-  hints: '',
+  instructions: '',
   allowClicks: false,
+  signIn: null,
+  screen: null,
   weeksAhead: 1,
   ai: [{ provider: 'claude', model: '', effort: '' }],
 })
@@ -224,15 +227,15 @@ describe('CalendarSync', () => {
       service,
       {
         direct: () => Promise.resolve(read([])),
-        ai: (source: AiSource, signal: AbortSignal) => {
+        ai: (source: AiSource, _plan: AiReadPlan, signal: AbortSignal) => {
           started.push(source.name)
           running += 1
           most = Math.max(most, running)
 
-          return new Promise<SourceResult>((resolve) => {
+          return new Promise<AiRead>((resolve) => {
             const done = (result: SourceResult) => {
               running -= 1
-              resolve(result)
+              resolve({ result, screenLeft: false })
             }
 
             signal.addEventListener('abort', () => done({ ok: false, failure: 'cancelled' }))

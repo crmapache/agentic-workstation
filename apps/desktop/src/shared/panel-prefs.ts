@@ -65,6 +65,12 @@ export type PanelPrefs = {
    * Хранится спрятанное, а не показанное: окно, о котором сервер скажет завтра, видно сразу.
    */
   hiddenMeters: string[]
+  /**
+   * Видны ли лимиты одной модели («Week · Fable»): на экране аккаунтов, под полем, в списке
+   * Usage meters и на телефоне разом (ADR 0178). Лимиты тарифа видны всегда - работу целиком
+   * останавливают они.
+   */
+  modelLimits: boolean
   /** Модели, которых нет в каталоге CLI (прокси, шлюз), - добавлены руками. */
   customModels: string[]
   /**
@@ -88,6 +94,7 @@ export const DEFAULT_PANEL_PREFS: PanelPrefs = {
   gaugeVivid: GAUGE_VIVID_FULL,
   shareEditor: true,
   hiddenMeters: [],
+  modelLimits: true,
   customModels: [],
   cliPath: '',
   presetCount: 0,

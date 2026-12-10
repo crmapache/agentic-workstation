@@ -82,6 +82,17 @@ const keysArg = (args: Record<string, unknown>): string[] => {
 }
 
 /**
+ * Набирает ли клавиша знак: один символ без модификаторов или с одним Shift. Процесс с допуском
+ * (ADR 0177) такие не жмёт - иначе свой текст набирался бы по букве мимо запрета type.
+ */
+const typesChar = (key: string): boolean => {
+  const parts = key.split('+')
+  const name = parts.at(-1) ?? ''
+
+  return [...name].length === 1 && parts.slice(0, -1).every((part) => part === 'Shift')
+}
+
+/**
  * Отказ по файлу вне проекта. Файл назвал сам человек - путь через окно выбора файла рукой
  * Computer Use (ADR 0162), а не «положи в проект»: иначе модель отдаёт шаг человеку.
  */
@@ -182,10 +193,18 @@ export const BROWSER_INPUT_TOOLS: NativeTool<BrowserAgent>[] = [
       [],
     ),
     run: async (args, agent, call) => {
+      const secret = secretArg(args['secret'])
+
+      // Процесс с допуском (ADR 0177) набирает только секреты хранилища: свой текст на странице
+      // календаря - это ответ на приглашение или письмо, а ему можно лишь войти и читать.
+      if (!secret && call.launch?.pin)
+        throw new ArgumentError(
+          'This run types only vault secrets by reference ("secret"), never its own text.',
+        )
+
       const page = await agent.page(agentCall(call), tabArg(args))
       const text = typeof args['text'] === 'string' ? args['text'] : ''
       const ref = refArg(args)
-      const secret = secretArg(args['secret'])
       let check: FieldCheck | null = null
 
       // Секрет хранилища: ответ - только что набрано, без текста поля и его картинки (ADR 0168).
@@ -260,8 +279,14 @@ export const BROWSER_INPUT_TOOLS: NativeTool<BrowserAgent>[] = [
     access: 'write',
     inputSchema: schema({ ...TAB_PROPERTY, keys: { type: 'string' } }, ['keys']),
     run: async (args, agent, call) => {
-      const page = await agent.page(agentCall(call), tabArg(args))
       const keys = keysArg(args)
+
+      if (call.launch?.pin && keys.some(typesChar))
+        throw new ArgumentError(
+          'This run presses only named keys (Enter, Tab, Escape, arrows), not characters: it never types text of its own.',
+        )
+
+      const page = await agent.page(agentCall(call), tabArg(args))
 
       return act(page, () => press(page, keys))
     },

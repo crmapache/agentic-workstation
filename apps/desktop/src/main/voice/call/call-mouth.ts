@@ -8,12 +8,11 @@ import { FluxSpeak, PLAY_BYTES_PER_MS } from '../deepgram/flux-speak'
 import { speakableLines } from '../speech/speakable'
 import type { Answer } from './mouth-answer'
 import { rewind, heardPart, newAnswer, HEARD_SLACK_MS } from './mouth-answer'
+import { MouthEcho } from './mouth-echo'
 import { SpokenWaiters } from './spoken-waiters'
 import type { Timer } from './utterances'
 import type { VoiceEndpoint } from './voice-endpoint'
 
-/** Сколько сказанного помнить для проверки эха: последние фразы, не весь ответ. */
-const ECHO_SENTENCES = 4
 /** Конечная точка не сообщила, что дослушано, - считать ответ прозвучавшим через столько сверх. */
 const DRAIN_GRACE_MS = 400
 
@@ -50,7 +49,8 @@ export class CallMouth {
   private sentMs = 0
   private playedMs = 0
   private speaking = false
-  private recent: string[] = []
+  /** Что из сказанного может звучать из колонок: проверка эха. */
+  private readonly echo = new MouthEcho()
   private cutting: Answer | null = null
   /** Оборванные ответы: агент может дописывать их ещё секунду, озвучивать нельзя. */
   private readonly silenced = new Set<string>()
@@ -81,9 +81,9 @@ export class CallMouth {
     return this.speaking
   }
 
-  /** Что агент сказал за последние фразы - для проверки эха. */
+  /** Что из сказанного может звучать из колонок сейчас - для проверки эха (MouthEcho). */
   get recentlySaid(): string {
-    return this.recent.join(' ')
+    return this.echo.text(this.answers, this.playedMs)
   }
 
   /**
@@ -288,7 +288,6 @@ export class CallMouth {
     for (const sentence of answer.waiting) {
       speaker.say(sentence)
       answer.sent.push(sentence)
-      this.remember(sentence)
     }
 
     answer.waiting = []
@@ -376,10 +375,11 @@ export class CallMouth {
 
   /** Всё прозвучавшее и дослушанное - убрать; ничего не осталось - звонок замолчал. */
   private settle(): void {
-    this.answers = this.answers.filter(
-      (answer) =>
-        !(answer.done && this.playedMs >= answer.streamStart + answer.audioMs - HEARD_SLACK_MS),
-    )
+    const isHeard = (answer: Answer) =>
+      answer.done && this.playedMs >= answer.streamStart + answer.audioMs - HEARD_SLACK_MS
+
+    this.echo.keep(this.answers.filter(isHeard))
+    this.answers = this.answers.filter((answer) => !isHeard(answer))
     this.cancelDrain?.()
     this.cancelDrain = null
     this.wake()
@@ -409,6 +409,11 @@ export class CallMouth {
       if (answer.voice === voice && !answer.done) this.silenced.add(answer.itemId)
     }
 
+    // Что синтез успел отдать, конечная точка доигрывает: пока звонок говорит дальше, эхо этого
+    // ещё в колонках.
+    this.echo.keep(
+      this.answers.filter((answer) => answer.started && this.silenced.has(answer.itemId)),
+    )
     this.answers = this.answers.filter((answer) => !this.silenced.has(answer.itemId))
     this.settle()
   }
@@ -433,11 +438,9 @@ export class CallMouth {
     this.options.endpoint.cue({ kind: 'stopPlayback', epoch: this.epoch })
   }
 
-  private remember(sentence: string): void {
-    this.recent = [...this.recent, sentence].slice(-ECHO_SENTENCES)
-  }
-
   private setSpeaking(speaking: boolean): void {
+    if (!speaking) this.echo.clear()
+
     if (this.speaking === speaking) return
 
     this.speaking = speaking

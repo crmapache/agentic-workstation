@@ -15,8 +15,17 @@ import type { SecretsService } from './secrets-service'
 /** Отказ, понятный модели: текст уходит ей как есть. Значений секретов в нём нет никогда. */
 export class SecretError extends Error {}
 
-/** Кто зовёт: проект и разговор процесса шлюза. */
-export type SecretCaller = { projectPath: string; conversationId: string | null }
+/**
+ * Кто зовёт: проект и разговор процесса шлюза. only - процесс с допуском (чтение календаря,
+ * ADR 0177): ему открыты только эти записи, по id, и мимо проекта; who - его имя для журнала и
+ * карточки, у разговора без вкладки имени нет.
+ */
+export type SecretCaller = {
+  projectPath: string
+  conversationId: string | null
+  only?: readonly string[] | undefined
+  who?: string | undefined
+}
 
 /**
  * Поле на экране, куда идёт секрет (Computer Use, ADR 0173): что оно делает с набранным, id
@@ -195,7 +204,11 @@ export class SecretAccess {
   }
 
   private whoOf(caller: SecretCaller): string {
-    return (caller.conversationId && this.conversationName?.(caller.conversationId)) || 'AI'
+    return (
+      caller.who ||
+      (caller.conversationId && this.conversationName?.(caller.conversationId)) ||
+      'AI'
+    )
   }
 
   private async create(
@@ -251,9 +264,15 @@ export class SecretAccess {
     return { id: book.create(values.values), title: request.title.trim() }
   }
 
-  /** Запись по id или названию среди видных в проекте; два с одним названием - отказ со списком. */
+  /**
+   * Запись по id или названию среди видных в проекте; два с одним названием - отказ со списком.
+   * Процессу с допуском видны только его записи (only), где бы они ни жили.
+   */
   private async entryOf(caller: SecretCaller, wanted: string): Promise<SecretEntry> {
-    const visible = await this.service.visible(caller.projectPath)
+    const { only } = caller
+    const visible = only
+      ? this.service.book.all().filter((entry) => !entry.deleted && only.includes(entry.id))
+      : await this.service.visible(caller.projectPath)
     const byId = visible.find((entry) => entry.id === wanted)
 
     if (byId) return byId

@@ -30,6 +30,7 @@ export const SCREEN_HELP: Partial<Record<MenuScreen, ParseKeys>> = {
   accounts: 'agentPanel.accounts.help',
   connections: 'openModels.connections.help',
   calmColors: 'agentPanel.calmColors.help',
+  modelLimits: 'agentPanel.modelLimits.help',
   shareEditor: 'agentPanel.shareEditor.help',
   presets: 'agentPanel.presets.help',
   claudeConfig: 'agentPanel.claudeConfig.help',

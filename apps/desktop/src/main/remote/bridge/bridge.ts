@@ -113,7 +113,7 @@ export class Bridge {
       usage: (provider) => {
         const state = panelOf(ports.panels, provider)?.getState()
 
-        return state ? currentUsageWire(state.accounts) : null
+        return state ? currentUsageWire(state.accounts, state.prefs.modelLimits) : null
       },
       keys,
       redact,

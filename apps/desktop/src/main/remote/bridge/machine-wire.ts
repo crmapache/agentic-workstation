@@ -1,5 +1,5 @@
 import type { AccountUsage } from '@shared/account-usage'
-import { windowSpan } from '@shared/account-usage'
+import { shownUsage, windowSpan } from '@shared/account-usage'
 import type { AccountsState } from '@shared/accounts'
 import type { Connector } from '@shared/connectors'
 
@@ -17,30 +17,36 @@ import type {
 
 /**
  * Лимиты аккаунта числами: окна (проценты, срок, длина и уровень сервера - чтобы телефон красил
- * их той же шкалой, что окно IDE) и доплата; не узнали - null.
+ * их той же шкалой, что окно IDE) и доплата; не узнали - null. Окна одной модели, выключенные в
+ * настройках панели (modelLimits), телефону не идут: он рисует то, что видит окно IDE (ADR 0178).
  */
-export const usageWire = (usage: AccountUsage | undefined): UsageWire | null =>
+export const usageWire = (
+  usage: AccountUsage | undefined,
+  modelLimits: boolean,
+): UsageWire | null =>
   usage
     ? {
-        windows: usage.windows.map(({ group, model, percent, resetsAt, severity }) => ({
-          group,
-          model,
-          percent,
-          resetsAt,
-          span: windowSpan(group),
-          severity,
-        })),
+        windows: shownUsage(usage, modelLimits).windows.map(
+          ({ group, model, percent, resetsAt, severity }) => ({
+            group,
+            model,
+            percent,
+            resetsAt,
+            span: windowSpan(group),
+            severity,
+          }),
+        ),
         extra: usage.extra?.percent ?? null,
         fetchedAt: usage.fetchedAt,
       }
     : null
 
 /** Лимиты выбранного аккаунта панели - те, на которых идут её разговоры. */
-export const currentUsageWire = (state: AccountsState): UsageWire | null =>
-  usageWire(state.usage[state.current])
+export const currentUsageWire = (state: AccountsState, modelLimits: boolean): UsageWire | null =>
+  usageWire(state.usage[state.current], modelLimits)
 
 /** Аккаунты с лимитами числами: окна (проценты и срок), доплата, отказ лимита. */
-export const accountsWire = (state: AccountsState): AccountsWire => ({
+export const accountsWire = (state: AccountsState, modelLimits: boolean): AccountsWire => ({
   accounts: state.accounts.map((account) => ({
     id: account.id,
     alias: account.alias,
@@ -49,7 +55,7 @@ export const accountsWire = (state: AccountsState): AccountsWire => ({
     signedIn: account.signedIn,
     current: account.id === state.current,
     refusedUntil: state.refusedUntil?.[account.id] ?? null,
-    usage: usageWire(state.usage[account.id]),
+    usage: usageWire(state.usage[account.id], modelLimits),
   })),
 })
 

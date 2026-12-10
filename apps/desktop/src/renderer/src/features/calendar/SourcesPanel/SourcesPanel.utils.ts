@@ -4,8 +4,8 @@ import { isAiSourceKind } from '@shared/calendar'
 import type { SourceStatus } from './SourcesPanel.types'
 
 /**
- * Что сказать под источником: читается (и кем), ждёт очереди, почему не прочитался, когда
- * прочитан в последний раз. Сбой главнее старой удачи: человеку важнее, что сейчас не так.
+ * Что сказать под источником: читается (и кем), ждёт очереди или человека у экрана, почему не
+ * прочитался, когда прочитан в последний раз. Сбой главнее старой удачи: человеку важнее, что сейчас не так.
  */
 export const sourceStatus = (source: CalendarSourceView): SourceStatus => {
   const { sync } = source
@@ -17,6 +17,8 @@ export const sourceStatus = (source: CalendarSourceView): SourceStatus => {
     }
   }
   if (sync.phase === 'queued') return { key: 'calendar.status.queued', tone: 'busy' }
+  // Экран ждёт человека: это главнее причины браузера - ИИ ещё прочитает (ADR 0177).
+  if (sync.phase === 'away') return { key: 'calendar.status.away', tone: 'busy' }
   if (sync.failure) return { key: `calendar.failures.${sync.failure}`, tone: 'danger' }
   if (sync.warning) return { key: 'calendar.status.suspiciousEmpty', tone: 'warning' }
 

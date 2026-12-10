@@ -1,20 +1,24 @@
 import { join } from 'node:path'
 
-import { powerMonitor } from 'electron'
+import { powerMonitor, powerSaveBlocker } from 'electron'
 
-import type { CalendarSource, GoogleCalendarsOutcome } from '@shared/calendar'
+import type { CalendarSource, CalendarSignIns, GoogleCalendarsOutcome } from '@shared/calendar'
+import type { InboxItem } from '@shared/inbox'
 import type { ProviderId } from '@shared/providers'
+import { MINUTE_MS, SECOND_MS } from '@shared/time-units'
 
 import type { ClaudeService } from '../claude/claude-service'
 import type { ConnectorsService } from '../connectors/connectors-service'
 import type { InboxService } from '../inbox/inbox-service'
 import { broadcast } from '../ipc/broadcast'
 import type { ScenarioProvider } from '../providers/scenario-provider'
+import type { SecretBook } from '../secrets/secret-book'
 import { ELECTRON_CIPHER } from '../storage/electron-cipher'
 import { Vault } from '../storage/vault'
 import { CalendarClock } from './calendar-clock'
-import { morningFailureCard } from './calendar-morning'
+import { unattendedFailureCard } from './calendar-morning'
 import { CalendarService } from './calendar-service'
+import { signInEntry, signInOptions } from './calendar-sign-ins'
 import type { SourceResult } from './calendar-snapshot'
 import { CalendarStore } from './calendar-store'
 import { CalendarSync } from './calendar-sync'
@@ -28,10 +32,27 @@ export type CalendarRuntime = {
   sync: CalendarSync
   /** Календари аккаунта Google коннектора - для формы источника. */
   googleCalendars: (connectorId: string) => Promise<GoogleCalendarsOutcome>
+  /** Общие записи входа хранилища - для формы источника (ADR 0177). */
+  signIns: () => CalendarSignIns
   shutdown: () => void
 }
 
 const machineZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
+
+/**
+ * Человек отошёл: столько не трогал компьютер, и экран не заперт. Меньше - мышь ещё в руке;
+ * больше - дисплей успевает уснуть (у маков по умолчанию через несколько минут).
+ */
+const AWAY_MS = 3 * MINUTE_MS
+
+const isAway = () => powerMonitor.getSystemIdleState(AWAY_MS / SECOND_MS) === 'idle'
+
+/** Дисплей не засыпает, пока ИИ читает экран: снимки уснувшего экрана - чёрные. */
+const keepAwake = (): (() => void) => {
+  const id = powerSaveBlocker.start('prevent-display-sleep')
+
+  return () => powerSaveBlocker.stop(id)
+}
 
 /** Прямое чтение: Google - входом коннектора, ICS - по ссылке из хранилища. */
 const directReader =
@@ -81,6 +102,7 @@ export const startCalendar = async (setup: {
   runners: ReadonlyMap<ProviderId, ScenarioProvider>
   connectors: ConnectorsService
   inbox: InboxService
+  secrets: SecretBook
 }): Promise<CalendarRuntime> => {
   const vault = await Vault.load(join(setup.dataDir, 'calendar.vault'), ELECTRON_CIPHER)
   const service = await CalendarService.load({
@@ -91,6 +113,14 @@ export const startCalendar = async (setup: {
     zone: machineZone,
   })
   const { computer } = setup.connectors
+  const notices = {
+    post: (item: InboxItem) => {
+      setup.inbox.post(item)
+    },
+    close: (itemId: string, outcome: string) => setup.inbox.close(itemId, outcome),
+    openId: (prefix: string) =>
+      setup.inbox.all().find((item) => item.doneAt === 0 && item.id.startsWith(prefix))?.id ?? null,
+  }
   const reader = new CalendarAiReader({
     connectors: setup.connectors.calendar,
     computer: {
@@ -102,12 +132,16 @@ export const startCalendar = async (setup: {
     dataDir: setup.dataDir,
     now: () => Date.now(),
     machineZone,
+    signIns: (id) => signInEntry(setup.secrets, id),
+    away: isAway,
+    keepAwake,
+    notices,
   })
   const sync = new CalendarSync(service, {
     direct: directReader(service, setup.connectors),
-    ai: (source, signal) => reader.read(source, signal),
+    ai: (source, plan, signal) => reader.read(source, plan, signal),
   })
-  const clock = new CalendarClock(service, sync, (item) => setup.inbox.post(item))
+  const clock = new CalendarClock(service, sync, notices, isAway)
   const stopped = computer.stopped
   const resumed = () => {
     sync.resumed()
@@ -118,7 +152,8 @@ export const startCalendar = async (setup: {
     stopped(key)
     reader.stop(key)
   }
-  sync.onMorningFailure = (source, failure) => setup.inbox.post(morningFailureCard(source, failure))
+  sync.onUnattendedFailure = (source, failure) =>
+    setup.inbox.post(unattendedFailureCard(source, failure))
   // Кнопка Sync в карточке «не синхронизирован сегодня»: человек нажал сам - читаются все, и
   // по экрану тоже.
   setup.inbox.calendarSync = () => sync.sync(null, true)
@@ -136,6 +171,7 @@ export const startCalendar = async (setup: {
         ? Promise.resolve({ ok: false, failure: session })
         : listGoogleCalendars((url, request) => session.request(url, request))
     },
+    signIns: () => signInOptions(setup.secrets),
     shutdown: () => {
       powerMonitor.off('resume', resumed)
       setup.inbox.calendarSync = null

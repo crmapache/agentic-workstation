@@ -27,6 +27,19 @@ export type AccountUsage = {
   fetchedAt: number
 }
 
+/** Окно одной модели (неделя Fable), а не всего тарифа: работу целиком оно не останавливает. */
+export const isModelWindow = (window: Pick<UsageWindow, 'model'>): boolean => window.model !== ''
+
+/**
+ * Лимиты такими, какими их видит человек: без окон одной модели, если он их спрятал
+ * (`PanelPrefs.modelLimits`, ADR 0178). Одно правило у окна IDE и у телефона. Цифры аккаунта
+ * при этом не меняются: выключатель прячет строки, а не данные.
+ */
+export const shownUsage = (usage: AccountUsage, modelLimits: boolean): AccountUsage =>
+  modelLimits
+    ? usage
+    : { ...usage, windows: usage.windows.filter((window) => !isModelWindow(window)) }
+
 /** Длина окон тарифа. Месяц (окно Kimi Code) - от сброса до сброса тридцать дней: календарь темпу не нужен. */
 export const FIVE_HOUR_MS = 5 * HOUR_MS
 export const WEEK_MS = 7 * DAY_MS

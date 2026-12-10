@@ -49,6 +49,7 @@ export type FeedRow =
 export type SettingsScreen =
   | 'calmColors'
   | 'meters'
+  | 'modelLimits'
   | 'newChat'
   | 'newChatModel'
   | 'newChatEffort'

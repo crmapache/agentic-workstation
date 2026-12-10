@@ -57,24 +57,35 @@ export const InboxView = () => {
             {t('inbox.actions.remind')}
           </Button>
         }
-        toolbar={<Tabs label={t('inbox.tabs.label')} items={tabs} value={tab} onChange={setTab} />}
+        toolbar={
+          // Действие над списком - в ряду вкладок, у правого края, и стоит всегда, а нечего делать -
+          // неактивно. Строкой над списком оно вставало и пропадало с каждой открытой карточкой
+          // (открытая - прочитанная), и весь список прыгал.
+          <>
+            <Tabs label={t('inbox.tabs.label')} items={tabs} value={tab} onChange={setTab} />
+            {tab === 'open' && (
+              <Button
+                size="sm"
+                variant="ghost"
+                disabled={readIds.length === 0}
+                onClick={() => void actions.dismiss(readIds)}>
+                {t('inbox.actions.dismissRead')}
+              </Button>
+            )}
+            {tab === 'done' && (
+              <Button
+                size="sm"
+                variant="ghost"
+                disabled={items.length === 0}
+                onClick={() => void actions.clearDone()}>
+                {t('inbox.actions.clearDone')}
+              </Button>
+            )}
+          </>
+        }
       />
       <div className={styles.scroller}>
         <div className={styles.page}>
-          {tab === 'done' && items.length > 0 && (
-            <div className={styles.listHead}>
-              <Button size="sm" variant="ghost" onClick={() => void actions.clearDone()}>
-                {t('inbox.actions.clearDone')}
-              </Button>
-            </div>
-          )}
-          {tab === 'open' && readIds.length > 0 && (
-            <div className={styles.listHead}>
-              <Button size="sm" variant="ghost" onClick={() => void actions.dismiss(readIds)}>
-                {t('inbox.actions.dismissRead')}
-              </Button>
-            </div>
-          )}
           {items.length === 0 ? (
             <EmptyState icon={Bell} title={t(`inbox.empty.${tab}`)} />
           ) : (

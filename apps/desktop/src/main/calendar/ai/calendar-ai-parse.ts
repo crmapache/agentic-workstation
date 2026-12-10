@@ -32,12 +32,19 @@ const BAD_SHARE_MAX = 0.25
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/
 
-const statusSchema = z.object({
-  status: z.enum(['ok', 'partial', 'login_required', 'not_found', 'failed']),
-})
+const STATUSES = [
+  'ok',
+  'partial',
+  'login_required',
+  'sign_in_failed',
+  'not_found',
+  'failed',
+] as const
+
+const statusSchema = z.object({ status: z.enum(STATUSES) })
 
 const answerSchema = z.object({
-  status: z.enum(['ok', 'partial', 'login_required', 'not_found', 'failed']),
+  status: z.enum(STATUSES),
   time_zone: z.string(),
   covered_from: z.string().regex(DATE),
   covered_to: z.string().regex(DATE),
@@ -184,6 +191,9 @@ export const parseCalendarAnswer = (
 
   if (status.success && status.data.status === 'login_required') {
     return { ok: false, failure: 'login-required' }
+  }
+  if (status.success && status.data.status === 'sign_in_failed') {
+    return { ok: false, failure: 'sign-in-failed' }
   }
   if (status.success && status.data.status === 'not_found')
     return { ok: false, failure: 'not-found' }

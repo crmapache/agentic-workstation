@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 
 import type {
+  SourceSync,
   CalendarEvent,
   CalendarState,
   CalendarSource,
@@ -52,7 +53,7 @@ export class CalendarService {
   private revision = 0
   /** Непросмотренные накладки впереди: счётчик на кнопке и начала - окну листать к следующей. */
   private upcoming: number[] = []
-  private readonly phases = new Map<string, 'queued' | 'running'>()
+  private readonly phases = new Map<string, Exclude<SourceSync['phase'], 'idle'>>()
 
   private constructor(
     private calendar: StoredCalendar,
@@ -271,8 +272,8 @@ export class CalendarService {
     await this.deps.store.writeCalendar(this.calendar)
   }
 
-  /** Фаза синка источника (очередь, идёт); null - стоит. Окну - сразу. */
-  setPhase(id: string, phase: 'queued' | 'running' | null): void {
+  /** Фаза синка источника (очередь, идёт, экран ждёт человека); null - стоит. Окну - сразу. */
+  setPhase(id: string, phase: Exclude<SourceSync['phase'], 'idle'> | null): void {
     if (phase) this.phases.set(id, phase)
     else this.phases.delete(id)
 

@@ -146,6 +146,7 @@ export class FluxSpeak {
     this.cancelKeepalive?.()
     this.link?.close()
     this.link = null
+    this.isOpen = false
   }
 
   private push(message: Message): void {
@@ -161,20 +162,36 @@ export class FluxSpeak {
     this.warm()
   }
 
+  /**
+   * Соединение говорит только за себя, пока оно текущее. Брошенное (сброс после Interrupt, стоп)
+   * закрывается не сразу: его поздний `close` обнулял новое соединение - оно оставалось открытым
+   * без хозяина, а фразы уходили в третье, - и поздний звук брошенного хода шёл вперемешку с новым.
+   */
   private connect(): void {
     const { key, region, voice, dial } = this.options
-
-    this.link = dial(speakUrl(region, voice, this.speed), key, {
+    const link: DeepgramLink = dial(speakUrl(region, voice, this.speed), key, {
       open: () => {
-        this.isOpen = true
-        for (const data of this.outbox) this.link?.send(data)
-        this.outbox = []
-        this.keepalive()
+        if (this.link === link) this.opened()
       },
-      text: (data) => this.message(parse(data)),
-      audio: (pcm) => this.audio(pcm),
-      close: () => this.closed(),
+      text: (data) => {
+        if (this.link === link) this.message(parse(data))
+      },
+      audio: (pcm) => {
+        if (this.link === link) this.audio(pcm)
+      },
+      close: () => {
+        if (this.link === link) this.closed()
+      },
     })
+
+    this.link = link
+  }
+
+  private opened(): void {
+    this.isOpen = true
+    for (const data of this.outbox) this.link?.send(data)
+    this.outbox = []
+    this.keepalive()
   }
 
   private keepalive(): void {

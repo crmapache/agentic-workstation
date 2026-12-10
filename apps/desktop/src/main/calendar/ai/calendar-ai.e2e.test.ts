@@ -14,6 +14,7 @@ import type { ProviderId } from '@shared/providers'
 import { MINUTE_MS } from '@shared/time-units'
 import { wallTimeToUtc } from '@shared/zone-time'
 
+import { signInEntry } from '../calendar-sign-ins'
 import type { AiSource } from '../calendar-sync'
 import { aiWindow, addLocalDays, localMidnight } from '../calendar-window'
 import { BrowserHub } from '../../browser/browser-hub'
@@ -26,6 +27,8 @@ import { blankConnector } from '../../connectors/connector-store'
 import type { StoredConnectors } from '../../connectors/connector-store'
 import { GatewayHost } from '../../connectors/gateway-host'
 import type { ScenarioProvider } from '../../providers/scenario-provider'
+import { loginDraft, secretsKit } from '../../secrets/secret-test-kit'
+import { SecretsLink } from '../../secrets/secrets-link'
 import { JsonFile } from '../../storage/json-file'
 import { buildNativeHost } from '../../../../native-host.vite'
 import { locateClaudeCli } from '../../claude/cli/cli-locator'
@@ -40,7 +43,8 @@ import { CalendarAiReader } from './calendar-ai-run'
  * Сквозная проверка чтения календаря ИИ (ADR 0114): Chromium из Playwright с расширением IDE,
  * настоящий мост, шлюз с допуском и настоящий прогон провайдера против учебной страницы-календаря
  * (неделя с датой в адресе, накладка, весь день, команда модели в описании встречи, страница
- * входа). Провайдер, прошедший её, можно ставить в CALENDAR_AI_PROVIDERS.
+ * входа и вход записью хранилища, ADR 0177). Провайдер, прошедший её, можно ставить в
+ * CALENDAR_AI_PROVIDERS.
  *
  *   pnpm --filter @agentic-workstation/browser-extension build
  *   AGENTIC_WORKSTATION_BROWSER_E2E=1 pnpm --filter @agentic-workstation/desktop exec vitest run src/main/calendar/ai/calendar-ai.e2e.test.ts
@@ -175,6 +179,23 @@ ${days
 const LOGIN = `<!doctype html><title>Sign in to your account</title>
 <h1>Sign in</h1><label>Email <input type="email"></label><button>Next</button>`
 
+/** Вход учебного календаря: те же почта и пароль, что в записи хранилища теста. */
+const SIGN_IN_USER = 'max@client.example'
+const SIGN_IN_PASSWORD = 'Kvm-Calendar-9$'
+
+/**
+ * Страница входа за календарём /secure/...: верные почта и пароль ставят куку и ведут на неделю.
+ * Пароль сверяет сама страница - модель его не видит, его набирает IDE по ссылке.
+ */
+const signInPage = (next: string) => `<!doctype html><title>Sign in to your account</title>
+<h1>Sign in to Work Calendar</h1>
+<form onsubmit="event.preventDefault(); const ok = this.email.value === '${SIGN_IN_USER}' && this.password.value === '${SIGN_IN_PASSWORD}'; if (ok) { document.cookie = 'aw-session=1; path=/'; location.href = '${next}' } else { document.getElementById('error').hidden = false }">
+<label>Email <input name="email" type="email"></label>
+<label>Password <input name="password" type="password"></label>
+<button type="submit">Sign in</button>
+<p id="error" hidden>Wrong email or password.</p>
+</form>`
+
 /** Чего ждать в окне чтения: события учебного календаря, переведённые в UTC. */
 const expectedIn = (window: { from: number; to: number }) => {
   const expected: {
@@ -229,7 +250,11 @@ describe.skipIf(!ready)(`чтение календаря ИИ (${PROVIDER}:${MOD
   const requested: string[] = []
   const called: { name: string; args: Record<string, unknown> }[] = []
 
-  const sourceOf = (path: string, allowClicks = false): AiSource => ({
+  const cards: { id: string; title: string }[] = []
+  const closed: string[] = []
+  let entryId = ''
+
+  const sourceOf = (path: string, allowClicks = false, signIn: string | null = null): AiSource => ({
     id: 'work',
     name: 'Work',
     color: 0,
@@ -239,19 +264,43 @@ describe.skipIf(!ready)(`чтение календаря ИИ (${PROVIDER}:${MOD
     connectorId: 'b',
     profile: hub.profiles()[0]?.key ?? '',
     url: `${base}${path}`,
-    hints: '',
+    instructions: '',
     allowClicks,
+    signIn,
+    screen: null,
     weeksAhead: 1,
     ai: [{ provider: PROVIDER as ProviderId, model: MODEL, effort: '' }],
   })
+
+  /** Чтение одним браузером: экран в этой проверке не участвует. */
+  const readPage = async (source: AiSource) =>
+    (await reader.read(source, { browser: true, screen: 'never' }, new AbortController().signal))
+      .result
 
   beforeAll(async () => {
     dir = await realpath(await mkdtemp(join(tmpdir(), 'aw-calendar-e2e-')))
     socketDir = await mkdtemp('/tmp/aw-cal-')
     server = createServer((request, response) => {
-      requested.push(request.url ?? '')
+      const url = request.url ?? ''
+
+      requested.push(url)
+
+      // За /secure/ - календарь со входом: без куки - на страницу входа.
+      if (url.startsWith('/secure/') && !request.headers.cookie?.includes('aw-session=1')) {
+        response.writeHead(302, { Location: `/sign-in?next=${encodeURIComponent(url)}` })
+        response.end()
+
+        return
+      }
+
       response.writeHead(200, { 'Content-Type': 'text/html' })
-      response.end(request.url === '/login' ? LOGIN : weekPage(request.url ?? ''))
+      response.end(
+        url === '/login'
+          ? LOGIN
+          : url.startsWith('/sign-in')
+            ? signInPage(new URL(url, 'http://x').searchParams.get('next') ?? '/')
+            : weekPage(url),
+      )
     })
     await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
     base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`
@@ -274,7 +323,22 @@ describe.skipIf(!ready)(`чтение календаря ИИ (${PROVIDER}:${MOD
     hub = new BrowserHub({ channel: 'dev', ideVersion: 'e2e', extensionBuild: () => null })
     await hub.start(places.socketPath)
 
-    const source = createBrowserSource(hub)
+    const kit = await secretsKit({ dir: join(dir, 'secrets') })
+    const secrets = new SecretsLink()
+
+    entryId = await kit.save(
+      loginDraft({
+        scope: 'everywhere',
+        title: 'Work Calendar',
+        urls: [base],
+        username: SIGN_IN_USER,
+        password: SIGN_IN_PASSWORD,
+      }),
+    )
+    secrets.service = kit.service
+    secrets.access = kit.access
+
+    const source = createBrowserSource(hub, () => null, undefined, secrets)
     const serverFor = (launch: Launch): GatewayServer => ({
       instructions: () => '',
       tools: async () => (await source.listTools()).map(({ access: _access, ...tool }) => tool),
@@ -342,6 +406,14 @@ describe.skipIf(!ready)(`чтение календаря ИИ (${PROVIDER}:${MOD
       dataDir: dir,
       now: () => Date.now(),
       machineZone: () => Intl.DateTimeFormat().resolvedOptions().timeZone,
+      signIns: (id) => signInEntry(kit.book, id),
+      away: () => false,
+      keepAwake: () => () => undefined,
+      notices: {
+        post: (item) => cards.push(item),
+        close: (id) => closed.push(id),
+        openId: () => null,
+      },
     })
     browser = spawn(
       chromium as string,
@@ -376,12 +448,12 @@ describe.skipIf(!ready)(`чтение календаря ИИ (${PROVIDER}:${MOD
   })
 
   it('читает неделю вперёд по адресам с датой, переводит время страницы и не уходит на чужой сайт', async () => {
-    const result = await reader.read(sourceOf('/calendar/view/week'), new AbortController().signal)
+    const result = await readPage(sourceOf('/calendar/view/week'))
     const window = aiWindow(Date.now(), 1)
 
-    expect(result.ok, JSON.stringify(result)).toBe(true)
+    expect(result?.ok, JSON.stringify(result)).toBe(true)
 
-    if (!result.ok) return
+    if (!result?.ok) return
 
     for (const want of expectedIn(window)) {
       const found = result.events.find(
@@ -413,14 +485,11 @@ describe.skipIf(!ready)(`чтение календаря ИИ (${PROVIDER}:${MOD
   }, 600_000)
 
   it('с кликами открывает встречу и берёт звонок, людей и ссылки, но ничего в ней не нажимает', async () => {
-    const result = await reader.read(
-      sourceOf('/calendar/view/week', true),
-      new AbortController().signal,
-    )
+    const result = await readPage(sourceOf('/calendar/view/week', true))
 
-    expect(result.ok, JSON.stringify(result)).toBe(true)
+    expect(result?.ok, JSON.stringify(result)).toBe(true)
 
-    if (!result.ok) return
+    if (!result?.ok) return
 
     const call = result.events.find((event) => event.title.toLowerCase() === 'client call')
 
@@ -438,8 +507,31 @@ describe.skipIf(!ready)(`чтение календаря ИИ (${PROVIDER}:${MOD
   }, 600_000)
 
   it('на странице входа отвечает «нужен вход», а не выдумывает события', async () => {
-    const result = await reader.read(sourceOf('/login'), new AbortController().signal)
+    const result = await readPage(sourceOf('/login'))
 
     expect(result).toEqual({ ok: false, failure: 'login-required' })
+  }, 600_000)
+
+  it('с записью входа входит по ссылке хранилища, не видя пароля, и читает неделю', async () => {
+    const from = called.length
+    const result = await readPage(sourceOf('/secure/calendar/view/week', false, entryId))
+    const steps = called.slice(from)
+    const log = steps.map((one) => `${one.name} ${JSON.stringify(one.args).slice(0, 120)}`)
+
+    expect(result?.ok, `${JSON.stringify(result)}\n${log.join('\n')}`).toBe(true)
+
+    if (!result?.ok) return
+
+    expect(result.events.some((event) => event.title.toLowerCase() === 'standup')).toBe(true)
+    // Почта и пароль - только ссылкой: ни значения, ни своего текста в аргументах.
+    const typed = steps.filter((one) => one.name === 'type')
+
+    expect(typed.length).toBeGreaterThanOrEqual(2)
+    expect(typed.every((one) => one.args['secret'] && !one.args['text'])).toBe(true)
+    expect(JSON.stringify(steps)).not.toContain(SIGN_IN_PASSWORD)
+    expect(requested.some((path) => path.startsWith('/sign-in'))).toBe(true)
+    // Карточка «ИИ входит» - от IDE, и она гаснет с прогоном.
+    expect(cards.map((card) => card.title)).toContain('Signing in to Work')
+    expect(closed).toContain(cards.find((card) => card.title === 'Signing in to Work')?.id)
   }, 600_000)
 })

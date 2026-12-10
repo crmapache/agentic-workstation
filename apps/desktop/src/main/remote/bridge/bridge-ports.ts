@@ -177,6 +177,8 @@ export type SearchPort = {
 export type AccountsPort = {
   /** Аккаунты и их лимиты, как в состоянии панели (AgentPanelState.accounts). */
   state: () => AccountsState
+  /** Видны ли лимиты одной модели (PanelPrefs.modelLimits панели Claude, ADR 0178). */
+  modelLimits: () => boolean
   /** Освежить лимиты аккаунтов - каждый не чаще своего шага; ответ - когда цифры пришли. */
   refreshUsage: (accountIds: string[]) => Promise<unknown>
   /** Спросить каждое хранилище, вошёл ли CLI (accounts:refresh окна); ответ - когда спросили. */

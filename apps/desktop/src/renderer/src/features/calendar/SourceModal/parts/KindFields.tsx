@@ -8,8 +8,13 @@ import type { KindFieldsProps } from '../SourceModal.types'
 import { BrowserProfileField } from './BrowserProfileField'
 import { ConnectorField } from './ConnectorField'
 import { GoogleCalendars } from './GoogleCalendars'
+import { ScreenFallbackFields } from './ScreenFallbackFields'
+import { SignInField } from './SignInField'
 
-/** Поля выбранного вида: коннектор, календари, ссылка, страница, профиль Chrome, приложение. */
+/**
+ * Поля выбранного вида: коннектор, календари, ссылка, страница, профиль Chrome, вход и запасной
+ * путь по экрану, приложение.
+ */
 export const KindFields = ({ form, onChange, editing }: KindFieldsProps) => {
   const { t } = useTranslation()
 
@@ -50,6 +55,8 @@ export const KindFields = ({ form, onChange, editing }: KindFieldsProps) => {
             checked={form.allowClicks}
             onChange={(allowClicks) => onChange({ allowClicks })}
           />
+          <SignInField form={form} onChange={onChange} />
+          <ScreenFallbackFields form={form} onChange={onChange} />
         </>
       )
     case 'ai-screen':

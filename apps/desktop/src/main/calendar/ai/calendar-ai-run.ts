@@ -1,48 +1,34 @@
 import { randomUUID } from 'node:crypto'
 import { join } from 'node:path'
 
-import type { CalendarFailure } from '@shared/calendar'
+import type { ScreenFallback, CalendarFailure } from '@shared/calendar'
 import { CALENDAR_AI_PROVIDERS } from '@shared/calendar'
 import type { AiChoice } from '@shared/ide-prefs'
 import type { ProviderId } from '@shared/providers'
-import { MINUTE_MS } from '@shared/time-units'
 
 import type { SourceResult } from '../calendar-snapshot'
 import type { AiSource } from '../calendar-sync'
 import type { SyncWindow } from '../calendar-window'
 import { aiWindow } from '../calendar-window'
 import type { ClaudeService } from '../../claude/claude-service'
-import { askStructured } from '../../claude/structured-ask'
 import type { CalendarConnectors } from '../../connectors/calendar-access'
 import type { ScenarioProvider } from '../../providers/scenario-provider'
-import type { LaunchGrant, GatewayLaunch } from '../../connectors/gateway/launches'
+import type { LaunchGrant } from '../../connectors/gateway/launches'
+import { askClaudeCalendar, askRunnerCalendar } from './calendar-ai-ask'
 import { calendarBrief } from './calendar-ai-brief'
+import type { BriefWay } from './calendar-ai-brief'
+import {
+  SCREEN_MS,
+  BROWSER_MS,
+  screenGrant,
+  browserGrant,
+  isScreenWorthy,
+  BROWSER_SIGN_IN_MS,
+} from './calendar-ai-grant'
+import type { SignInEntry } from './calendar-ai-grant'
 import { parseCalendarAnswer } from './calendar-ai-parse'
-import { CALENDAR_AI_SCHEMA } from './calendar-ai-schema'
-
-/** Чтение страницы - минуты: листание недель рукой со скоростью человека. Дольше - зависло. */
-const BROWSER_MS = 8 * MINUTE_MS
-const SCREEN_MS = 10 * MINUTE_MS
-
-/**
- * Инструменты чтения календаря. Набора текста, скриптов, загрузки, чужих вкладок и списка вкладок
- * человека нет: читать календарь они не помогают, а страница могла бы уговорить модель на них.
- */
-const BROWSER_TOOLS = [
-  'open',
-  'navigate',
-  'snapshot',
-  'screenshot',
-  'scroll',
-  'wait',
-  'back',
-  'forward',
-  'reload',
-  'finish',
-  'close_tab',
-]
-const BROWSER_CLICK_TOOLS = ['click', 'press', 'hover']
-const SCREEN_TOOLS = ['screenshot', 'zoom', 'open_app', 'scroll', 'click', 'key']
+import { SignInNotice } from './calendar-sign-in'
+import type { CalendarNotices } from './calendar-sign-in'
 
 export type CalendarAiDeps = {
   connectors: CalendarConnectors
@@ -53,15 +39,40 @@ export type CalendarAiDeps = {
   dataDir: string
   now: () => number
   machineZone: () => string
+  /** Общая запись входа хранилища по id, без значений; нет её или это не вход - null. */
+  signIns: (id: string) => SignInEntry | null
+  /** Человек отошёл от компьютера (давно не трогал, экран не заперт): экран можно брать. */
+  away: () => boolean
+  /** Не дать дисплею уснуть, пока ИИ читает экран; ответ - отпустить. */
+  keepAwake: () => () => void
+  /** Карточки IDE: «ИИ входит в календарь». */
+  notices: CalendarNotices
   /** Кому можно читать календарь; по умолчанию - прошедшим проверку (CALENDAR_AI_PROVIDERS). */
   providers?: readonly ProviderId[]
 }
 
+/**
+ * Как читать (ADR 0177): браузер - да или нет; экран - сразу (кнопка человека), только если
+ * человек отошёл (утро и его ожидание) или никогда (просьба ИИ из разговора).
+ */
+export type AiReadPlan = { browser: boolean; screen: 'now' | 'away' | 'never' }
+
+/**
+ * Итог чтения: result - прочитанное или причина (null - не пробовали ничего); screenLeft - экран
+ * не брали, потому что человек за компьютером, - прочитать его, когда отойдёт.
+ */
+export type AiRead = { result: SourceResult | null; screenLeft: boolean }
+
 /** Ответ одного провайдера; next - он сам не смог (нет CLI, сбой), пора спросить следующего. */
 type Attempt = { result: SourceResult; next: boolean }
 
+/** Что нужно одному прогону: допуск шлюза, путь для промпта и срок. */
+type Run = { grant: LaunchGrant; way: BriefWay; timeoutMs: number }
+
+const fail = (failure: CalendarFailure): SourceResult => ({ ok: false, failure })
+
 const failed = (failure: CalendarFailure, next = false): Attempt => ({
-  result: { ok: false, failure },
+  result: fail(failure),
   next,
 })
 
@@ -71,27 +82,13 @@ const noteOf = (output: unknown): string =>
     ? `${String((output as Record<string, unknown>)['status'])}: ${String((output as Record<string, unknown>)['note'])}`
     : String(output)
 
-const grantOf = (source: AiSource, serverName: string): LaunchGrant => {
-  if (source.kind === 'ai-screen') {
-    return {
-      tools: new Map([[serverName, SCREEN_TOOLS]]),
-      pin: { browserProfile: null, hosts: [] },
-    }
-  }
-
-  return {
-    tools: new Map([
-      [serverName, [...BROWSER_TOOLS, ...(source.allowClicks ? BROWSER_CLICK_TOOLS : [])]],
-    ]),
-    pin: { browserProfile: source.profile, hosts: [new URL(source.url).hostname] },
-  }
-}
-
 /**
- * Чтение календаря ИИ (ADR 0114): разовый прогон провайдера со схемой ответа, только с выбранным
- * коннектором (Browser или Computer) через допуск шлюза, в своей папке. Провайдеры - цепочкой
- * источника: не ответил (нет CLI, сбой) - следующий; страница сказала «нужен вход» - это ответ.
- * Вкладки разговора закрываются сразу после ответа (end), а не через десять минут ожидания.
+ * Чтение календаря ИИ (ADR 0114, 0177): разовый прогон провайдера со схемой ответа, только с
+ * выбранным коннектором через допуск шлюза, в своей папке. Источник в браузере читается
+ * страницей (и входит записью хранилища, если человек её выбрал), не вышло - экраном, если у
+ * источника есть запасной путь и план его пускает. Провайдеры - цепочкой источника: не ответил
+ * (нет CLI, сбой) - следующий; страница сказала «нужен вход» - это ответ. Вкладки разговора
+ * закрываются сразу после ответа (end), а не через десять минут ожидания.
  */
 export class CalendarAiReader {
   /** Идущие прогоны по разговору: Stop в капсуле Computer гасит и их. */
@@ -104,38 +101,121 @@ export class CalendarAiReader {
     this.active.get(conversationId)?.abort()
   }
 
-  async read(source: AiSource, signal: AbortSignal): Promise<SourceResult> {
-    const kind = source.kind === 'ai-browser' ? 'browser' : 'computer'
-    const connector = this.deps.connectors.connector(source.connectorId, [kind])
+  async read(source: AiSource, plan: AiReadPlan, signal: AbortSignal): Promise<AiRead> {
+    if (source.kind === 'ai-screen') {
+      const place = { connectorId: source.connectorId, app: source.app }
 
-    if (typeof connector === 'string') return { ok: false, failure: connector }
-    if (kind === 'computer' && !this.deps.computer.ready()) {
-      return { ok: false, failure: 'computer-denied' }
-    }
-    if (kind === 'computer' && this.deps.computer.holding()) {
-      return { ok: false, failure: 'computer-busy' }
+      return this.viaScreen(source, place, false, plan.screen, null, signal)
     }
 
+    const first = plan.browser ? await this.viaBrowser(source, signal) : null
+
+    if (!source.screen || first?.ok || (first && !isScreenWorthy(first.failure))) {
+      return { result: first, screenLeft: false }
+    }
+
+    return this.viaScreen(source, source.screen, true, plan.screen, first, signal)
+  }
+
+  private async viaBrowser(
+    source: Extract<AiSource, { kind: 'ai-browser' }>,
+    signal: AbortSignal,
+  ): Promise<SourceResult> {
+    const connector = this.deps.connectors.connector(source.connectorId, ['browser'])
+
+    if (typeof connector === 'string') return fail(connector)
+
+    const entry = source.signIn ? this.deps.signIns(source.signIn) : null
+
+    if (source.signIn && !entry) return fail('sign-in-entry-missing')
+
+    const notice = entry && new SignInNotice(this.deps.notices, source, entry.title)
+    const grant = browserGrant(
+      source,
+      connector.serverName,
+      entry && {
+        entry,
+        pin: { who: `Calendar · ${source.name}`, typed: () => notice?.show() },
+      },
+    )
+    const signIn = entry && { id: entry.id, title: entry.title, hasTotp: entry.hasTotp }
+
+    try {
+      return await this.chain(
+        source,
+        {
+          grant,
+          way: { kind: 'browser', signIn },
+          timeoutMs: entry ? BROWSER_SIGN_IN_MS : BROWSER_MS,
+        },
+        signal,
+      )
+    } finally {
+      notice?.close()
+    }
+  }
+
+  /**
+   * Экран: приложение источника или запасной путь источника в браузере. «Когда отойдёт» - не
+   * брать мышь у человека за компьютером и не толкаться с разговором, который держит компьютер:
+   * экран остаётся на потом, а причиной - то, что сказал браузер.
+   */
+  private async viaScreen(
+    source: AiSource,
+    place: ScreenFallback,
+    fallback: boolean,
+    when: AiReadPlan['screen'],
+    before: SourceResult | null,
+    signal: AbortSignal,
+  ): Promise<AiRead> {
+    if (when === 'never') return { result: before, screenLeft: false }
+
+    const connector = this.deps.connectors.connector(place.connectorId, ['computer'])
+
+    if (typeof connector === 'string') return { result: fail(connector), screenLeft: false }
+    if (!this.deps.computer.ready()) return { result: fail('computer-denied'), screenLeft: false }
+
+    const busy = this.deps.computer.holding() !== null
+
+    if (when === 'away' && (busy || !this.deps.away())) return { result: before, screenLeft: true }
+    if (busy) return { result: fail('computer-busy'), screenLeft: false }
+
+    const release = this.deps.keepAwake()
+
+    try {
+      const run = {
+        grant: screenGrant(connector.serverName),
+        way: { kind: 'screen' as const, app: place.app, fallback },
+        timeoutMs: SCREEN_MS,
+      }
+
+      return { result: await this.chain(source, run, signal), screenLeft: false }
+    } finally {
+      release()
+    }
+  }
+
+  /** Цепочка провайдеров источника на один путь чтения. */
+  private async chain(source: AiSource, run: Run, signal: AbortSignal): Promise<SourceResult> {
     const allowed = this.deps.providers ?? CALENDAR_AI_PROVIDERS
     const chain = source.ai.filter((choice) => allowed.includes(choice.provider))
     const window = aiWindow(this.deps.now(), source.weeksAhead)
-    const grant = grantOf(source, connector.serverName)
     let last: CalendarFailure = chain.length ? 'provider-missing' : 'provider-unsupported'
 
     for (const choice of chain) {
-      const attempt = await this.attempt(source, choice, grant, window, signal)
+      const attempt = await this.attempt(source, choice, run, window, signal)
 
       if (!attempt.next) return attempt.result
       if (!attempt.result.ok) last = attempt.result.failure
     }
 
-    return { ok: false, failure: last }
+    return fail(last)
   }
 
   private async attempt(
     source: AiSource,
     choice: AiChoice,
-    grant: LaunchGrant,
+    run: Run,
     window: SyncWindow,
     signal: AbortSignal,
   ): Promise<Attempt> {
@@ -143,13 +223,12 @@ export class CalendarAiReader {
     const workDir = join(this.deps.dataDir, 'calendar', 'Calendar')
     const conversationId = `calendar:${source.id}:${randomUUID()}`
     const controller = new AbortController()
-    const timeoutMs = source.kind === 'ai-browser' ? BROWSER_MS : SCREEN_MS
-    const stop = AbortSignal.any([signal, controller.signal, AbortSignal.timeout(timeoutMs)])
-    const prompt = calendarBrief(source, window, this.deps.now(), this.deps.machineZone())
+    const stop = AbortSignal.any([signal, controller.signal, AbortSignal.timeout(run.timeoutMs)])
+    const prompt = calendarBrief(source, run.way, window, this.deps.now(), this.deps.machineZone())
     const gateway = this.deps.connectors.gateway
     // Claude Code берёт шлюз файлом конфига, остальные - серверами и ключом в памяти.
-    const file = choice.provider === 'claude' ? await gateway.openGranted(workDir, grant) : null
-    const launch = file ?? gateway.openGrantedInMemory(workDir, grant)
+    const file = choice.provider === 'claude' ? await gateway.openGranted(workDir, run.grant) : null
+    const launch = file ?? gateway.openGrantedInMemory(workDir, run.grant)
 
     if (!launch) return failed('connector-off')
 
@@ -157,9 +236,10 @@ export class CalendarAiReader {
     this.active.set(conversationId, controller)
 
     try {
+      const ask = { choice, prompt, cwd: workDir, timeoutMs: run.timeoutMs, signal: stop }
       const answer = file
-        ? await this.askClaude(choice, prompt, file.path, file.allowed, workDir, timeoutMs, stop)
-        : await this.askRunner(choice, prompt, launch, workDir, timeoutMs, stop)
+        ? await askClaudeCalendar(this.deps.claude, ask, file.path, file.allowed)
+        : await askRunnerCalendar(this.deps.runners, ask, launch)
 
       if (signal.aborted || controller.signal.aborted) return failed('cancelled')
       if ('error' in answer) {
@@ -180,77 +260,5 @@ export class CalendarAiReader {
       launch.end()
       launch.release()
     }
-  }
-
-  private async askClaude(
-    choice: AiChoice,
-    prompt: string,
-    mcpConfig: string,
-    mcpTools: readonly string[],
-    cwd: string,
-    timeoutMs: number,
-    signal: AbortSignal,
-  ): Promise<{ output: unknown } | { error: string; missing: boolean }> {
-    const { claude } = this.deps
-    const cli = await claude.cli.locate()
-
-    if (!cli) return { error: 'Claude Code is not found.', missing: true }
-
-    const result = await askStructured(
-      { ...cli, env: claude.accounts.envFor(cli.env) },
-      {
-        prompt,
-        schema: CALENDAR_AI_SCHEMA,
-        tools: [],
-        ...(choice.model && { model: choice.model }),
-        ...(choice.effort && { effort: choice.effort }),
-        mcpConfig,
-        mcpTools,
-        cwd,
-        timeoutMs,
-        signal,
-      },
-    )
-
-    if ('output' in result) return { output: result.output }
-
-    console.warn('[calendar] Claude не прочитал календарь:', result.failure, result.detail)
-
-    return { error: result.detail || result.failure, missing: false }
-  }
-
-  private async askRunner(
-    choice: AiChoice,
-    prompt: string,
-    gateway: GatewayLaunch,
-    cwd: string,
-    timeoutMs: number,
-    signal: AbortSignal,
-  ): Promise<{ output: unknown } | { error: string; missing: boolean }> {
-    const askOnce = this.deps.runners.get(choice.provider)?.askOnce
-
-    if (!askOnce)
-      return { error: `${choice.provider} cannot read in the background.`, missing: true }
-
-    const result = await askOnce({
-      prompt,
-      schema: CALENDAR_AI_SCHEMA,
-      model: choice.model,
-      effort: choice.effort,
-      cwd,
-      timeoutMs,
-      signal,
-      gateway,
-    })
-
-    if ('error' in result) {
-      console.warn(`[calendar] ${choice.provider} не прочитал календарь:`, result.error)
-
-      return { error: result.error, missing: false }
-    }
-
-    return result.output === null
-      ? { error: 'not JSON', missing: false }
-      : { output: result.output }
   }
 }

@@ -1,6 +1,8 @@
 import { X, RefreshCw } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
+import { isReading } from '@shared/calendar'
+
 import { Button } from '@agentic-workstation/ui/Button'
 import { IconButton } from '@agentic-workstation/ui/IconButton'
 import { Spinner } from '@agentic-workstation/ui/Spinner'
@@ -16,7 +18,7 @@ import { useCalendarActions } from '../../calendar.actions'
 export const SyncButton = ({ sources }: SyncButtonProps) => {
   const { t } = useTranslation()
   const { sync, cancel } = useCalendarActions()
-  const busy = sources.filter((source) => source.sync.phase !== 'idle').length
+  const busy = sources.filter((source) => isReading(source.sync)).length
 
   if (busy > 0) {
     return (

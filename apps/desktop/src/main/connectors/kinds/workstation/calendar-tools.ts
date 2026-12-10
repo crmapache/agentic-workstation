@@ -1,5 +1,5 @@
 import type { EventPerson, CalendarSourceView } from '@shared/calendar'
-import { isAiSourceKind } from '@shared/calendar'
+import { isReading, isAiSourceKind } from '@shared/calendar'
 import type { CalendarMeeting } from '@shared/calendar-overlaps'
 import { DAY_MS } from '@shared/time-units'
 import { offsetAt } from '@shared/zone-time'
@@ -100,7 +100,8 @@ const sourcesView = (sources: readonly CalendarSourceView[]) =>
     read_by_ai: isAiSourceKind(source.kind),
     last_synced: source.sync.lastOkAt ? localIso(source.sync.lastOkAt) : null,
     problem: source.sync.failure,
-    syncing: source.sync.phase !== 'idle',
+    syncing: isReading(source.sync),
+    waits_for_free_screen: source.sync.phase === 'away',
   }))
 
 /**
@@ -175,7 +176,7 @@ export const CALENDAR_TOOLS: NativeTool<WorkstationPorts>[] = [
   {
     name: 'calendar_sync',
     description:
-      'Refresh the call calendar from its sources now. Google and ICS sources sync in seconds; include_ai also starts the sources read by AI in the browser (minutes, uses tokens, opens a tab in Chrome) - only when the user asked. Sources read on the screen sync only from the Calendar view.',
+      'Refresh the call calendar from its sources now. Google and ICS sources sync in seconds; include_ai also starts the sources read by AI in the browser (minutes, uses tokens, opens a tab in Chrome) - only when the user asked. The screen (sources read on the screen and the screen fallback of browser sources) never syncs from a chat: it takes the mouse.',
     access: 'write',
     inputSchema: {
       type: 'object',

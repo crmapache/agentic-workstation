@@ -1,9 +1,11 @@
 import { Plus } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
+import { shownUsage } from '@shared/account-usage'
+
 import { Button } from '@agentic-workstation/ui/Button'
 
-import { usePanelState, usePanelCapabilities } from '../panel.queries'
+import { usePanelPrefs, usePanelState, usePanelCapabilities } from '../panel.queries'
 import { PanelScreen } from '../PanelScreen/PanelScreen'
 import { OUTCOME_VIEWS, UNAVAILABLE_KEYS } from './AccountsScreen.constants'
 import { useAccountsScreen } from './AccountsScreen.hooks'
@@ -35,6 +37,7 @@ const AccountsList = ({ accounts }: AccountsListProps) => {
   const { t } = useTranslation()
   const screen = useAccountsScreen(accounts)
   const isClaude = usePanelCapabilities().accounts === 'claude'
+  const { modelLimits } = usePanelPrefs()
   const isSigningIn = accounts.signingIn !== null
   const outcome = accounts.lastOutcome ? OUTCOME_VIEWS[accounts.lastOutcome] : null
   const unavailable = accounts.capability ? UNAVAILABLE_KEYS[accounts.capability] : undefined
@@ -57,20 +60,24 @@ const AccountsList = ({ accounts }: AccountsListProps) => {
       {/* Проба: CLI не держит два входа порознь - словами, почему (и Add неактивна). */}
       {unavailable && <div className={styles.unavailable}>{t(unavailable)}</div>}
       <ul className={styles.list}>
-        {accounts.accounts.map((account) => (
-          <AccountCard
-            key={account.id || 'default'}
-            account={account}
-            usage={accounts.usage[account.id]}
-            refusedUntil={accounts.refusedUntil?.[account.id]}
-            isCurrent={account.id === accounts.current}
-            busy={screen.busy || isSigningIn}
-            onSelect={screen.select}
-            onSignIn={screen.signIn}
-            onRename={screen.setRenaming}
-            onForget={screen.askForget}
-          />
-        ))}
+        {accounts.accounts.map((account) => {
+          const usage = accounts.usage[account.id]
+
+          return (
+            <AccountCard
+              key={account.id || 'default'}
+              account={account}
+              usage={usage && shownUsage(usage, modelLimits)}
+              refusedUntil={accounts.refusedUntil?.[account.id]}
+              isCurrent={account.id === accounts.current}
+              busy={screen.busy || isSigningIn}
+              onSelect={screen.select}
+              onSignIn={screen.signIn}
+              onRename={screen.setRenaming}
+              onForget={screen.askForget}
+            />
+          )
+        })}
       </ul>
       <div className={styles.footer}>
         <Button

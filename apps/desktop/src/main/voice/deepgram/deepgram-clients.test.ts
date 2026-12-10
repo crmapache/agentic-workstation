@@ -241,6 +241,42 @@ describe('FluxSpeak', () => {
     expect(sockets).toHaveLength(2)
   })
 
+  // Брошенное соединение закрывается не сразу: его поздний close обнулял новое, а звук играл.
+  it('keeps the new line when the dropped one answers or closes late', () => {
+    const { speak, sockets, events } = setup()
+
+    speak.say('Ответ.')
+    sockets[0]?.handlers.open()
+    speak.interrupt(0)
+    sockets[0]?.handlers.text(JSON.stringify({ type: 'Warning', code: 'NO_AUDIO_GENERATED' }))
+    speak.say('Новый.')
+    sockets[1]?.handlers.open()
+    sockets[0]?.handlers.audio(Buffer.alloc(PLAY_BYTES_PER_MS * 100))
+    sockets[0]?.handlers.text(JSON.stringify({ type: 'SpeechMetadata', speech_id: 'a' }))
+    sockets[0]?.handlers.close(1000)
+    speak.say('Ещё.')
+
+    expect(sockets).toHaveLength(2)
+    expect(json(sockets[1]?.sent ?? [])).toEqual([
+      { type: 'Speak', text: 'Новый. ' },
+      { type: 'Speak', text: 'Ещё. ' },
+    ])
+    expect(events).toEqual([{ kind: 'interrupted', spoken: '', remaining: '' }])
+    expect(speak.busy).toBe(true)
+  })
+
+  it('stays silent after stop, whatever the old line still says', () => {
+    const { speak, sockets, events } = setup()
+
+    speak.say('Ответ.')
+    sockets[0]?.handlers.open()
+    speak.stop()
+    sockets[0]?.handlers.audio(Buffer.alloc(PLAY_BYTES_PER_MS * 100))
+    sockets[0]?.handlers.close(1006)
+
+    expect(events).toEqual([])
+  })
+
   it('does not leave the call waiting when the line drops mid answer', () => {
     const { speak, sockets, events } = setup()
 

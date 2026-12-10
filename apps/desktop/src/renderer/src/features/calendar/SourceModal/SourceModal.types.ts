@@ -24,8 +24,15 @@ export type SourceForm = {
   url: string
   profile: string
   app: string
-  hints: string
+  /** Как читать этот календарь - слова человека для ИИ. */
+  instructions: string
   allowClicks: boolean
+  /** Общая запись входа хранилища (id); пусто - не входить. */
+  signIn: string
+  /** Запасной путь по экрану у источника в браузере (ADR 0177). */
+  screenOn: boolean
+  screenConnectorId: string
+  screenApp: string
   weeksAhead: number
   provider: ProviderId
   model: string

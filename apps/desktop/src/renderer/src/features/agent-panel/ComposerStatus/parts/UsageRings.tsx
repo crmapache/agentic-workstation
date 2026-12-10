@@ -1,6 +1,8 @@
 import clsx from 'clsx'
 import { useTranslation } from 'react-i18next'
 
+import { shownUsage } from '@shared/account-usage'
+
 import { RingMeter } from '@agentic-workstation/ui/RingMeter'
 import { Tooltip } from '@agentic-workstation/ui/Tooltip'
 
@@ -16,12 +18,13 @@ import { usageRings } from '../../usage.utils'
  * неделя, неделя модели) - кольцо и процент цветом темпа, без подписи. Что за окно и когда
  * сбросится - в подсказке своего кольца. Горящее (идёт доплата) - без процента: он застрял
  * на ста. Пока цифр нет - ничего: пустые кольца только отвлекали бы. Кольцо, спрятанное в
- * Settings → Usage meters, не рисуется.
+ * Settings → Usage meters, не рисуется, как и окна одной модели, выключенные в Settings → Model
+ * limits.
  */
 export const UsageRings = () => {
   const { t } = useTranslation()
   const { data: state } = usePanelState()
-  const { hiddenMeters } = usePanelPrefs()
+  const { hiddenMeters, modelLimits } = usePanelPrefs()
   const now = useNow(true, USAGE_TICK_MS)
   const current = state?.accounts.current ?? ''
 
@@ -31,7 +34,9 @@ export const UsageRings = () => {
 
   if (!usage) return null
 
-  const rings = usageRings(usage, now, t).filter((ring) => !hiddenMeters.includes(ring.key))
+  const rings = usageRings(shownUsage(usage, modelLimits), now, t).filter(
+    (ring) => !hiddenMeters.includes(ring.key),
+  )
 
   return rings.map((ring) => (
     <Tooltip key={ring.key} label={ring.label} details={ring.details} placement="top">

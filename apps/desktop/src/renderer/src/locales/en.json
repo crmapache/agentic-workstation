@@ -3235,6 +3235,9 @@
         "meters": {
           "title": "Usage meters"
         },
+        "modelLimits": {
+          "title": "Model limits"
+        },
         "newChat": {
           "title": "New chats"
         },
@@ -3305,6 +3308,10 @@
           "label": "Usage meters",
           "sub": "Limit rings and today's tokens below the message box"
         },
+        "modelLimits": {
+          "label": "Model limits",
+          "sub": "Separate limits of a single model"
+        },
         "newChat": {
           "label": "New chats",
           "sub": "Model, effort and permission mode"
@@ -3354,6 +3361,12 @@
         "sub": "Across all projects on this machine"
       },
       "noLimits": "Limit rings show up here once {{cli}} reports the limits of this account."
+    },
+    "modelLimits": {
+      "label": "Show model limits",
+      "hint": "Limits of a single model - in accounts, below the message box and on the phone",
+      "hintNamed": "{{windows}} - in accounts, below the message box and on the phone",
+      "help": "Plan limits (5-hour, Week) always stay: they stop all work. A model limit stops only that one model, and many people never use it."
     },
     "newChats": {
       "rows": {
@@ -5006,6 +5019,7 @@
       "show": "Show {{name}}",
       "menu": "Actions for {{name}}",
       "stop": "Stop",
+      "stopWaiting": "Stop waiting for the screen",
       "sync": "Sync now",
       "edit": "Edit",
       "countOverlaps": "Count in overlaps",
@@ -5022,6 +5036,7 @@
       "reading": "AI is reading…",
       "syncing": "Syncing…",
       "queued": "Waiting for its turn",
+      "away": "Reads on screen once you leave the computer",
       "suspiciousEmpty": "AI found no events where there were some; check the page",
       "never": "Not synced yet",
       "synced_one": "{{count}} event · {{when}}",
@@ -5043,6 +5058,8 @@
       "timeout": "Took too long",
       "cancelled": "Stopped",
       "login-required": "Sign in to the calendar in that Chrome profile",
+      "sign-in-failed": "AI could not sign in with the Vault entry",
+      "sign-in-entry-missing": "Its Vault sign-in entry is gone",
       "not-found": "Calendar not found",
       "profile-offline": "The Chrome profile is not open",
       "computer-busy": "Another chat is using the computer",
@@ -5124,8 +5141,8 @@
         "label": "About this source",
         "google": "Pick a Google Calendar account connected in Connectors and the calendars to show. It is read directly through Google, without AI, and refreshes every 15 minutes.",
         "ics": "Paste a subscription link (ICS or webcal). Outlook: Settings → Calendar → Shared calendars → Publish a calendar → ICS. iCloud: share the calendar publicly. The link works like a password, so it is stored encrypted on this computer.",
-        "ai-browser": "For a calendar without a connector, such as a work Outlook. AI opens the page in your Chrome, in the profile where you are signed in, and reads the weeks ahead. It may open only that site, cannot type, answer invites or touch your tabs, and closes its tab when done. Allow clicking so AI can open each event and read its join link, guests and links; it is also how AI changes weeks when the address has no date. Each read takes a few minutes and uses tokens, so it runs when you press Sync and once at the start of your work day.",
-        "ai-screen": "AI reads a calendar app on your screen through Computer Use. It takes the mouse and keyboard while reading, with Pause and Stop at the bottom of the screen, so it runs only when you press Sync."
+        "ai-browser": "For a calendar without a connector, such as a work Outlook. AI opens the page in your Chrome, in the profile where you are signed in, and reads the weeks ahead. It may open only that site and the sites of its sign-in entry, cannot type its own text, answer invites or touch your tabs, and closes its tab when done. Allow clicking so AI can open each event and read its join link, guests and links; it is also how AI changes weeks when the address has no date.\n\nIf the calendar signs you out, pick a shared Vault login: AI signs in with it by reference and never sees the password. The entry's sites must include the sign-in page (for Microsoft, login.microsoftonline.com). If your phone asks to approve the sign-in, a notification tells you.\n\nIf the browser still cannot read it, AI can read the same calendar on your screen, for example in a KVM window that shows your work laptop. That takes the mouse, so in the morning it waits until you leave the computer for a few minutes; Sync reads it at once.\n\nInstructions are your own words about this calendar: which account to pick, where the week view is, what the KVM window shows. AI follows them before its usual steps, but never answers invites or types text of its own.\n\nEach read takes a few minutes and uses tokens, so it runs when you press Sync and once at the start of your work day.",
+        "ai-screen": "AI reads a calendar app on your screen through Computer Use, such as Outlook or a KVM window that shows another computer. It takes the mouse and keyboard while reading, with Pause and Stop at the bottom of the screen. Sync reads it at once; in the morning it waits until you leave the computer for a few minutes.\n\nInstructions are your own words about this calendar: where the week view is, what the window shows. AI follows them before its usual steps."
       },
       "failures": {
         "invalid": "Something in the form is not right",
@@ -5155,6 +5172,18 @@
       "pageUrl": "Calendar page",
       "allowClicks": "Let AI click in the calendar",
       "allowClicksNote": "To open events and read join links, guests and links, and to change weeks when the address has no date. AI never answers invites",
+      "signIn": "Sign in when signed out",
+      "signInNone": "Don't sign in",
+      "signInMissing": "The entry is gone from Vault",
+      "signInAnySite": "Any site",
+      "signInNoPassword": "No password in this entry",
+      "signInNote": "Shared Vault logins. AI types them by reference and never sees them; the entry's sites must include the sign-in page, for Microsoft login.microsoftonline.com",
+      "signInEmpty": "No shared login in Vault yet",
+      "signInNoVault": "Vault is unavailable on this computer",
+      "openVault": "Open Vault",
+      "screenFallback": "Read on screen if the browser cannot",
+      "screenFallbackNote": "For example in a KVM window that shows your work laptop. It takes the mouse, so in the morning it waits until you leave the computer",
+      "screenApp": "App or window on screen",
       "app": "App",
       "noConnector": {
         "google": "No Google Calendar account is connected yet",
@@ -5175,11 +5204,11 @@
       "primary": "Main calendar of the account",
       "profile": "Chrome profile",
       "noProfiles": "No Chrome profile with the Agentic Workstation extension is connected",
-      "hints": "Hints for AI",
-      "hintsPlaceholder": {
+      "instructions": "Instructions for AI",
+      "instructionsPlaceholder": {
         "google": "",
         "ics": "",
-        "ai-browser": "For example: switch to the Work calendar, week view",
+        "ai-browser": "For example: pick the account max@company.com; the KVM window shows the laptop with Outlook open",
         "ai-screen": "For example: the calendar is the second icon in the sidebar"
       },
       "provider": "AI",

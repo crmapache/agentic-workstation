@@ -312,4 +312,24 @@ describe('SecretAccess', () => {
       await kit.access.resolveVars(caller, id, { purpose: 'command', where: 'curl' }, signal),
     ).toEqual({ STRIPE_KEY: 'sk_test_123456', STRIPE_HOOK: 'whsec_abcdef' })
   })
+
+  it('a run with a grant sees only its own entries, wherever they live, under its own name', async () => {
+    const kit = await secretsKit()
+    const granted = await kit.save(loginDraft({ title: 'Work Outlook' }), OTHER)
+    await kit.save(loginDraft())
+    const run = {
+      projectPath: '/data/calendar/Calendar',
+      conversationId: 'calendar:work:1',
+      only: [granted],
+      who: 'Calendar · Work',
+    }
+
+    await expect(
+      kit.access.resolve(run, { entry: granted, field: 'password' }, onGithub, signal),
+    ).resolves.toMatchObject({ secret: true })
+    await expect(
+      kit.access.resolve(run, { entry: 'github', field: 'password' }, onGithub, signal),
+    ).rejects.toThrow(SecretError)
+    expect(kit.book.uses(granted)[0]).toMatchObject({ who: 'Calendar · Work', refused: false })
+  })
 })

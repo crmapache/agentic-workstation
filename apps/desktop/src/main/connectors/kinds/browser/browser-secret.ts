@@ -72,6 +72,11 @@ export const typeSecret = async (
   if (!call.launch) throw new SecretError('The vault works only in conversations of the IDE.')
   if (!ref) throw new ArgumentError('A secret goes only into a field named by ref.')
 
+  const { pin } = call.launch
+
+  // Процесс с допуском (чтение календаря) входит только записями, которые выдала ему IDE.
+  if (pin && !pin.signIn) throw new SecretError('This run has no access to the vault.')
+
   const field = await callOn<{ tag: string; type: string; editable: boolean }>(page, ref, DESCRIBE)
 
   if (field.tag !== 'input' || field.editable || !TEXT_INPUTS.includes(field.type))
@@ -82,7 +87,11 @@ export const typeSecret = async (
 
   const pageUrl = await urlOf(page)
   const resolved = await access.resolve(
-    { projectPath: call.launch.projectPath, conversationId: call.launch.conversationId },
+    {
+      projectPath: call.launch.projectPath,
+      conversationId: call.launch.conversationId,
+      ...(pin?.signIn && { only: pin.signIn.entries, who: pin.signIn.who }),
+    },
     secret,
     { purpose: 'browser', where: hostOfUrl(pageUrl) ?? pageUrl, pageUrl },
     call.signal ?? new AbortController().signal,
@@ -97,6 +106,7 @@ export const typeSecret = async (
     if (field.type !== 'password') await callOn(page, ref, MASK)
 
     typedOn.set(page, pageUrl)
+    pin?.signIn?.typed?.()
   }
 
   return `${resolved.label} of "${resolved.entry.title}"`

@@ -1,26 +1,44 @@
-import type { InboxItem } from '@shared/inbox'
+import type { CalendarSource } from '@shared/calendar'
 import { MINUTE_MS, SECOND_MS } from '@shared/time-units'
 
-import { staleCard, morningDue, morningPlan } from './calendar-morning'
+import {
+  awayCard,
+  localDay,
+  AWAY_CARD,
+  staleCard,
+  isWorkTime,
+  morningDue,
+  morningPlan,
+  leftForScreen,
+} from './calendar-morning'
 import { dueReminders, reminderCard } from './calendar-reminders'
 import type { CalendarService } from './calendar-service'
 import type { CalendarSync } from './calendar-sync'
+import { localMidnight } from './calendar-window'
+import type { CalendarNotices } from './ai/calendar-sign-in'
 
 /** Тик часов: напоминание приходит не позже полуминуты после срока. */
 const TICK_MS = 30 * SECOND_MS
 
 /**
- * Часы календаря (ADR 0116): раз в полминуты - напоминания о звонках и утренний синк. Один
- * таймер на оба: оба смотрят на время и настройки, а не на события синка.
+ * Часы календаря (ADR 0116, 0177): раз в полминуты - напоминания о звонках, утренний синк и
+ * экраны, которые ждут, пока человек отойдёт. Один таймер на всё: всё смотрит на время,
+ * настройки и простой компьютера, а не на события синка.
  */
 export class CalendarClock {
   private timer: ReturnType<typeof setInterval> | null = null
   private ticking = false
+  /** Карточка «экран ждёт»: её id и источники, о которых она. */
+  private waitCard: { id: string; sources: string[] } | null = null
+  /** Первый шаг после старта IDE уже вернул ожидание экрана. */
+  private resumed = false
 
   constructor(
     private readonly service: CalendarService,
     private readonly sync: CalendarSync,
-    private readonly post: (item: InboxItem) => void,
+    private readonly notices: CalendarNotices,
+    /** Человек отошёл от компьютера: экран можно брать без него. */
+    private readonly away: () => boolean,
     private readonly now: () => number = () => Date.now(),
   ) {}
 
@@ -43,8 +61,11 @@ export class CalendarClock {
     try {
       const now = this.now()
 
+      if (!this.resumed) this.resume(now)
+
       await this.remind(now)
       await this.morning(now)
+      this.waitForAway(now)
     } finally {
       this.ticking = false
     }
@@ -59,7 +80,7 @@ export class CalendarClock {
       JSON.stringify(Object.keys(reminded)) !==
       JSON.stringify(Object.keys(this.service.marks.reminded))
 
-    for (const one of due) this.post(reminderCard(one, this.service.sources))
+    for (const one of due) this.notices.post(reminderCard(one, this.service.sources))
 
     if (changed) await this.service.setMarks({ reminded })
   }
@@ -77,10 +98,76 @@ export class CalendarClock {
       now,
     )
 
+    // Новый день - новое ожидание: вчерашняя карточка о нём уже не к месту, и та, что пережила
+    // перезапуск IDE, тоже.
+    this.closeWaitCard('withdrawn')
+
+    const stale = this.notices.openId(AWAY_CARD)
+
+    if (stale) this.notices.close(stale, 'withdrawn')
+
     this.sync.syncMorning(read)
 
-    if (remind.length) this.post(staleCard(remind))
+    if (remind.length) this.notices.post(staleCard(remind))
 
     await this.service.setMarks({ morningOn: today })
+  }
+
+  /**
+   * Экраны, которые ждут человека (ADR 0177): отошёл - в очередь, рабочий день кончился - больше
+   * не ждут. Карточка с кнопкой Sync - пока хоть один не прочитан сегодня.
+   */
+  private waitForAway(now: number): void {
+    const waiting = this.sync.awaiting()
+
+    if (waiting.length && !isWorkTime(this.service.settings, now)) this.sync.dropAway()
+    else if (waiting.length && this.away()) this.sync.retryAway()
+
+    const card = this.waitCard
+    const today = localMidnight(now)
+
+    if (card?.sources.every((id) => (this.service.lastOkAt(id) ?? 0) >= today)) {
+      this.closeWaitCard('done')
+    }
+    if (waiting.length && !waiting.every((id) => this.waitCard?.sources.includes(id))) {
+      const sources = [...new Set([...(this.waitCard?.sources ?? []), ...waiting])]
+      const item = awayCard(
+        sources
+          .map((id) => this.service.source(id))
+          .filter((source): source is CalendarSource => source !== null),
+        now,
+      )
+
+      this.closeWaitCard('withdrawn')
+      this.notices.post(item)
+      this.waitCard = { id: item.id, sources }
+    }
+  }
+
+  /**
+   * Старт IDE после утреннего синка: память часов пуста, а экраны, которым браузер сегодня не
+   * помог, всё ещё ждут человека. Ожидание и своя карточка возвращаются по состоянию источников.
+   */
+  private resume(now: number): void {
+    this.resumed = true
+
+    const { settings, marks } = this.service
+
+    if (settings.morningSync !== 'sync' || marks.morningOn !== localDay(now)) return
+
+    const left = this.service
+      .state()
+      .sources.filter((source) => leftForScreen(source, now))
+      .map((source) => source.id)
+    const card = this.notices.openId(`${AWAY_CARD}${localDay(now)}:`)
+
+    if (card) this.waitCard = { id: card, sources: left }
+    if (isWorkTime(settings, now)) this.sync.awaitAway(left)
+  }
+
+  private closeWaitCard(outcome: string): void {
+    if (this.waitCard) this.notices.close(this.waitCard.id, outcome)
+
+    this.waitCard = null
   }
 }

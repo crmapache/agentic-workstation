@@ -94,7 +94,7 @@ export const CALENDAR_AI_SCHEMA = {
   properties: {
     status: {
       type: 'string',
-      enum: ['ok', 'partial', 'login_required', 'not_found', 'failed'],
+      enum: ['ok', 'partial', 'login_required', 'sign_in_failed', 'not_found', 'failed'],
     },
     time_zone: {
       type: 'string',

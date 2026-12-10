@@ -135,6 +135,30 @@ describe('инструменты браузера', () => {
     ).toBe(false)
   })
 
+  // Чтение календаря с допуском (ADR 0177): свой текст в страницу - это ответ на приглашение.
+  it('процесс с закреплением набирает только секреты хранилища, свой текст - нет', async () => {
+    const { hub, source } = await withFocus('input')
+    const pinned = {
+      id: 'p2',
+      projectPath: project,
+      workDir: project,
+      conversationId: 'calendar:work:1',
+      pin: { browserProfile: null, hosts: ['chat.example'] },
+    }
+    const refused = await source.callTool('type', { text: 'Accepted' }, undefined, pinned)
+
+    expect(refused.isError).toBe(true)
+    expect(text(refused)).toMatch(/only vault secrets/)
+
+    const letters = await source.callTool('press', { keys: 'O K Shift+K' }, undefined, pinned)
+
+    expect(letters.isError).toBe(true)
+    expect(text(letters)).toMatch(/only named keys/)
+    expect(
+      hub.calls('cdp').some((item) => String(item.params['method']).startsWith('Input.')),
+    ).toBe(false)
+  })
+
   it('описание type говорит модели про Shift+Enter и проверку до Enter', async () => {
     const { source } = setup()
     const type = (await source.listTools()).find((tool) => tool.name === 'type')

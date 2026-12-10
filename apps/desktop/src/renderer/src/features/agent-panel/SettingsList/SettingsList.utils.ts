@@ -15,6 +15,9 @@ export const offersRow = (screen: SettingsScreen, capabilities: PanelCapabilitie
       return capabilities.customModels
     case 'presets':
       return capabilities.presets
+    // Окна одной модели бывают только у лимитов подписки (Claude - Fable, Codex - свои корзины).
+    case 'modelLimits':
+      return capabilities.accounts === 'claude' || capabilities.accounts === 'codex'
     default:
       return true
   }
@@ -36,6 +39,10 @@ export const settingValue = (screen: SettingsScreen, prefs: PanelPrefs, t: TFunc
       return prefs.hiddenMeters.length > 0
         ? t('agentPanel.settings.values.hidden', { count: prefs.hiddenMeters.length })
         : t('agentPanel.settings.values.all')
+    case 'modelLimits':
+      return prefs.modelLimits
+        ? t('agentPanel.settings.values.on')
+        : t('agentPanel.settings.values.off')
     case 'shareEditor':
       return prefs.shareEditor
         ? t('agentPanel.settings.values.on')

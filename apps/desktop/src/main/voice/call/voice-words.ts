@@ -181,7 +181,7 @@ export const isAddressed = (text: string): boolean => hasStopWord(text) || hasAt
 export const isStopOnly = (text: string): boolean => hasStopWord(text) && wordsOf(text).length <= 2
 
 /**
- * Эхо собственного ответа: распознанные слова подряд стоят в том, что агент только что сказал.
+ * Эхо собственного ответа: распознанные слова подряд стоят в том, что звучит из колонок.
  * Системное эхоподавление телефона убирает почти всё, это - вторая линия.
  */
 export const isEcho = (heard: string, spoken: string): boolean => {

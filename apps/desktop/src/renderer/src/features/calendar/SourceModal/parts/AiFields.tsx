@@ -12,7 +12,7 @@ import { modelChoices, providerChoices } from '../../../../lib/provider-choices'
 import { useProviders } from '../../../../state/providers.queries'
 
 /**
- * Чтение ИИ: подсказки человека о своём календаре, на сколько недель вперёд и кто читает.
+ * Чтение ИИ: инструкции человека о своём календаре, на сколько недель вперёд и кто читает.
  * Провайдер, не прошедший проверку чтения календаря, погашен с причиной.
  */
 export const AiFields = ({ form, onChange }: SourceFieldsProps) => {
@@ -32,10 +32,10 @@ export const AiFields = ({ form, onChange }: SourceFieldsProps) => {
   return (
     <>
       <TextArea
-        label={t('calendar.form.hints')}
-        placeholder={t(`calendar.form.hintsPlaceholder.${form.kind}`)}
-        value={form.hints}
-        onChange={(hints) => onChange({ hints })}
+        label={t('calendar.form.instructions')}
+        placeholder={t(`calendar.form.instructionsPlaceholder.${form.kind}`)}
+        value={form.instructions}
+        onChange={(instructions) => onChange({ instructions })}
       />
       <div className={styles.row}>
         <div className={styles.grow}>

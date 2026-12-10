@@ -1,5 +1,7 @@
 import { useTranslation } from 'react-i18next'
 
+import { shownUsage } from '@shared/account-usage'
+
 import { Menu } from '@agentic-workstation/ui/Menu'
 import { MenuItem } from '@agentic-workstation/ui/MenuItem'
 
@@ -16,10 +18,12 @@ import { toggleMeter, meterChoices } from './MetersScreen.utils'
  */
 export const MetersScreen = () => {
   const { t } = useTranslation()
-  const { hiddenMeters } = usePanelPrefs()
+  const { hiddenMeters, modelLimits } = usePanelPrefs()
   const { data: state } = usePanelState()
   const { setPrefs } = useConversationActions()
-  const usage = state ? state.accounts.usage[state.accounts.current] : undefined
+  const current = state?.accounts.usage[state.accounts.current]
+  // Окна одной модели, выключенные в Settings → Model limits, здесь и не предлагаются (ADR 0178).
+  const usage = current && shownUsage(current, modelLimits)
   const choices = meterChoices(usage, t, usePanelCapabilities().todayTokens)
   const title = t('agentPanel.menu.titles.meters.title')
 

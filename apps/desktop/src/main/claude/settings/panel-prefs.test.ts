@@ -55,6 +55,14 @@ describe('настройки панели', () => {
     expect(applyPrefsPatch(prefs, { hiddenMeters: [] }).hiddenMeters).toEqual([])
   })
 
+  it('лимиты одной модели видны по умолчанию, выключатель - только да или нет', () => {
+    expect(parsePanelPrefs({}).modelLimits).toBe(true)
+    expect(parsePanelPrefs({ modelLimits: false }).modelLimits).toBe(false)
+    expect(parsePanelPrefs({ modelLimits: 'no' }).modelLimits).toBe(true)
+    expect(applyPrefsPatch(DEFAULT_PANEL_PREFS, { modelLimits: false }).modelLimits).toBe(false)
+    expect(() => applyPrefsPatch(DEFAULT_PANEL_PREFS, { modelLimits: 0 })).toThrow()
+  })
+
   it('путь к CLI - пусто или абсолютный путь одной строкой', () => {
     expect(parsePanelPrefs({ cliPath: ' /opt/claude/bin/claude ' }).cliPath).toBe(
       '/opt/claude/bin/claude',

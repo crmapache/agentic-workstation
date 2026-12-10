@@ -50,6 +50,7 @@ export const MENU_PARENT: Record<MenuScreen, MenuScreen> = {
   settings: 'menu',
   calmColors: 'settings',
   meters: 'settings',
+  modelLimits: 'settings',
   newChat: 'settings',
   newChatModel: 'newChat',
   newChatEffort: 'newChat',

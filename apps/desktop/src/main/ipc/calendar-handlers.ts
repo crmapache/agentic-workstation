@@ -75,6 +75,7 @@ export const createCalendarHandlers = (
 
       return service.state()
     },
+    'calendar:signIns': () => calendar.signIns(),
     'calendar:setSettings': ({ settings }) =>
       service.setSettings(parseCalendarSettings(settings, service.settings)),
     'calendar:viewed': () => {

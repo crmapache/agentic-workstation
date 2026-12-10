@@ -222,6 +222,7 @@ export const saveFileOf =
 
 export const accountsPortOf = (record: Record, state: AgentPanelState): AccountsPort => ({
   state: () => state.accounts,
+  modelLimits: () => state.prefs.modelLimits,
   refreshUsage: (ids) => Promise.resolve(record('accounts.refreshUsage', ids)),
   refreshStatus: () => Promise.resolve(record('accounts.refreshStatus')),
   use: (id) => {

@@ -40,9 +40,13 @@ export const formOf = (source: CalendarSourceView | null, color: CalendarColor):
     url: source?.kind === 'ai-browser' ? source.url : '',
     profile: source?.kind === 'ai-browser' ? source.profile : '',
     app: source?.kind === 'ai-screen' ? source.app : '',
-    hints: source && 'hints' in source ? source.hints : '',
+    instructions: source && 'instructions' in source ? source.instructions : '',
     // Новому - с кликами: без них ИИ не откроет встречу и не возьмёт звонок и людей (ADR 0116).
     allowClicks: source?.kind === 'ai-browser' ? source.allowClicks : true,
+    signIn: source?.kind === 'ai-browser' ? (source.signIn ?? '') : '',
+    screenOn: source?.kind === 'ai-browser' && source.screen !== null,
+    screenConnectorId: source?.kind === 'ai-browser' ? (source.screen?.connectorId ?? '') : '',
+    screenApp: source?.kind === 'ai-browser' ? (source.screen?.app ?? '') : '',
     weeksAhead: source && 'weeksAhead' in source ? source.weeksAhead : AI_WEEKS_DEFAULT,
     provider: ai?.provider ?? 'claude',
     model: ai?.model ?? '',
@@ -59,6 +63,10 @@ export const problemOf = (form: SourceForm, editing: boolean): SourceFormProblem
   }
   if (form.kind === 'ai-browser' && !form.profile) return 'profile'
   if (form.kind === 'ai-screen' && !form.app.trim()) return 'app'
+  if (form.kind === 'ai-browser' && form.screenOn) {
+    if (!form.screenConnectorId) return 'connector'
+    if (!form.screenApp.trim()) return 'app'
+  }
   if (
     (form.kind === 'ai-browser' || form.kind === 'ai-screen') &&
     !CALENDAR_AI_PROVIDERS.includes(form.provider)
@@ -97,8 +105,12 @@ export const draftOf = (form: SourceForm, id: string | null): CalendarSourceDraf
         connectorId: form.connectorId,
         profile: form.profile,
         url: form.url.trim(),
-        hints: form.hints.trim(),
+        instructions: form.instructions.trim(),
         allowClicks: form.allowClicks,
+        signIn: form.signIn || null,
+        screen: form.screenOn
+          ? { connectorId: form.screenConnectorId, app: form.screenApp.trim() }
+          : null,
         weeksAhead: form.weeksAhead,
         ai,
       }
@@ -108,7 +120,7 @@ export const draftOf = (form: SourceForm, id: string | null): CalendarSourceDraf
         kind: 'ai-screen',
         connectorId: form.connectorId,
         app: form.app.trim(),
-        hints: form.hints.trim(),
+        instructions: form.instructions.trim(),
         weeksAhead: form.weeksAhead,
         ai,
       }

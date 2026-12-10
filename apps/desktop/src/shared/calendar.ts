@@ -30,8 +30,19 @@ export const CALENDAR_AI_PROVIDERS: readonly ProviderId[] = ['claude', 'codex']
 export const AI_WEEKS_DEFAULT = 2
 export const AI_WEEKS_MAX = 8
 
-/** Подсказки ИИ и адрес - слова человека, но не роман: они уходят в промпт целиком. */
-export const AI_HINTS_MAX = 1000
+/** Инструкции ИИ - слова человека, но не роман: они уходят в промпт целиком. */
+export const AI_INSTRUCTIONS_MAX = 2000
+
+/**
+ * Запасной путь источника в браузере (ADR 0177): тот же календарь на экране, например в окне
+ * KVM, где виден другой компьютер. ИИ идёт туда, когда браузер не прочитал.
+ */
+export type ScreenFallback = {
+  /** Коннектор Computer Use. */
+  connectorId: string
+  /** Приложение или окно, где виден календарь (окно KVM, Outlook). */
+  app: string
+}
 
 export type GoogleSourceSpec = {
   kind: 'google'
@@ -53,11 +64,19 @@ export type AiBrowserSourceSpec = {
   connectorId: string
   /** Профиль Chrome, где выполнен вход: модель не может уйти в другой. */
   profile: string
-  /** Страница календаря; ИИ переходит только по этому сайту. */
+  /** Страница календаря; ИИ переходит только по этому сайту (и сайтам записи входа). */
   url: string
-  hints: string
+  /** Как читать этот календарь - слова человека; модель следует им прежде своего порядка. */
+  instructions: string
   /** Можно ли нажимать кнопки листания: нужно календарю без даты в адресе. */
   allowClicks: boolean
+  /**
+   * Общая запись входа хранилища (id): страница попросила войти - ИИ входит ею по ссылке, не
+   * видя значений (ADR 0177). null - не входить, ответ «нужен вход».
+   */
+  signIn: string | null
+  /** Не прочитал браузер - прочитать на экране; null - без запасного пути. */
+  screen: ScreenFallback | null
   weeksAhead: number
   /** Кто читает: основной и запасные, как цепочка Commit and push. */
   ai: AiChoice[]
@@ -67,9 +86,10 @@ export type AiScreenSourceSpec = {
   kind: 'ai-screen'
   /** Коннектор Computer Use. */
   connectorId: string
-  /** Приложение, где календарь (Outlook, Teams). */
+  /** Приложение, где календарь (Outlook, Teams, окно KVM). */
   app: string
-  hints: string
+  /** Как читать этот календарь - слова человека. */
+  instructions: string
   weeksAhead: number
   ai: AiChoice[]
 }
@@ -184,6 +204,8 @@ export const CALENDAR_FAILURES = [
   'timeout',
   'cancelled',
   'login-required',
+  'sign-in-failed',
+  'sign-in-entry-missing',
   'not-found',
   'profile-offline',
   'computer-busy',
@@ -193,7 +215,11 @@ export const CALENDAR_FAILURES = [
 export type CalendarFailure = (typeof CALENDAR_FAILURES)[number]
 
 export type SourceSync = {
-  phase: 'idle' | 'queued' | 'running'
+  /**
+   * away - браузер не прочитал, а экран ждёт, пока человек отойдёт от компьютера: чтение по
+   * экрану забирает мышь (ADR 0177).
+   */
+  phase: 'idle' | 'queued' | 'running' | 'away'
   /** Последний удачный синк, мс; null - ещё не было. */
   lastOkAt: number | null
   lastTriedAt: number | null
@@ -205,6 +231,10 @@ export type SourceSync = {
   /** Событий источника в снимке. */
   count: number
 }
+
+/** Идёт ли чтение: стоит в очереди или читается. Экран, ждущий человека, - не чтение. */
+export const isReading = (sync: SourceSync): boolean =>
+  sync.phase === 'queued' || sync.phase === 'running'
 
 export const IDLE_SYNC: SourceSync = {
   phase: 'idle',
@@ -236,6 +266,21 @@ export type CalendarState = {
 export type CalendarOutcome =
   | { ok: true; state: CalendarState; id: string }
   | { ok: false; code: 'invalid' | 'not-found' | 'vault-unavailable' | 'connector-missing' }
+
+/**
+ * Запись входа для формы источника (ADR 0177): общая запись хранилища вида «вход», без значений.
+ * sites - адреса записи (пароль идёт только на них), пусто - любой сайт.
+ */
+export type CalendarSignInOption = {
+  id: string
+  title: string
+  sites: string[]
+  hasPassword: boolean
+  hasTotp: boolean
+}
+
+/** Записи входа для формы; available - хранилище работает (есть связка ключей). */
+export type CalendarSignIns = { available: boolean; entries: CalendarSignInOption[] }
 
 /** Календари аккаунта Google для формы источника. */
 export type GoogleCalendarsOutcome =

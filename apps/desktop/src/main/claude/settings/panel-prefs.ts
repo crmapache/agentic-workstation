@@ -151,6 +151,7 @@ const parseFields = (value: unknown, rules: PrefsRules): PanelPrefsPatch => {
     gaugeVivid: clamp(input['gaugeVivid'], GAUGE_VIVID_CALM, GAUGE_VIVID_FULL),
     shareEditor: typeof input['shareEditor'] === 'boolean' ? input['shareEditor'] : undefined,
     hiddenMeters: meterKeys(input['hiddenMeters']),
+    modelLimits: typeof input['modelLimits'] === 'boolean' ? input['modelLimits'] : undefined,
     customModels: Array.isArray(input['customModels'])
       ? [
           ...new Set(input['customModels'].map(usableModel).filter((name) => name !== undefined)),

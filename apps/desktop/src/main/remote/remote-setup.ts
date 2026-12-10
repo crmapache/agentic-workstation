@@ -31,6 +31,7 @@ import { safeVault } from './store/safe-vault'
 /** Аккаунты Claude для моста - те же действия, что у каналов accounts:* окна. */
 export const accountsPort = (claude: ClaudeService): AccountsPort => ({
   state: () => claude.getState().accounts,
+  modelLimits: () => claude.getState().prefs.modelLimits,
   refreshUsage: (accountIds) => claude.usage.refresh(accountIds),
   refreshStatus: () => claude.accounts.refresh(),
   use: (accountId) => {

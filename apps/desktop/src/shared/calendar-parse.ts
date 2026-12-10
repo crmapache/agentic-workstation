@@ -1,6 +1,7 @@
 import type {
   CalendarColor,
   CalendarSource,
+  ScreenFallback,
   GoogleSourceSpec,
   CalendarDraftSpec,
   AiScreenSourceSpec,
@@ -10,7 +11,7 @@ import type {
   CalendarSourceDraft,
   CalendarSourcePatch,
 } from './calendar'
-import { AI_HINTS_MAX, AI_WEEKS_MAX, CALENDAR_COLORS, AI_WEEKS_DEFAULT } from './calendar'
+import { AI_WEEKS_MAX, CALENDAR_COLORS, AI_WEEKS_DEFAULT, AI_INSTRUCTIONS_MAX } from './calendar'
 import type { CalendarSettings } from './calendar-settings'
 import {
   REMINDERS_MAX,
@@ -84,10 +85,20 @@ const baseOf = (input: Record<string, unknown>): Omit<CalendarSourceBase, 'id'> 
 
 type SharedSpec = GoogleSourceSpec | AiBrowserSourceSpec | AiScreenSourceSpec
 
+/** Запасной путь по экрану: коннектор и приложение; чего-то нет - пути нет. */
+const screenOf = (value: unknown): ScreenFallback | null => {
+  const input = isRecord(value) ? value : {}
+  const connectorId = text(input['connectorId'], NAME_MAX * 2)
+  const app = text(input['app'], NAME_MAX)
+
+  return connectorId && app ? { connectorId, app } : null
+}
+
 /** Поля вида, общие форме и диску: всё, кроме ICS. */
 const sharedSpecOf = (input: Record<string, unknown>): SharedSpec | null => {
   const connectorId = text(input['connectorId'], NAME_MAX * 2)
-  const hints = text(input['hints'], AI_HINTS_MAX)
+  // До ADR 0177 инструкции звались подсказками: старый calendar.json читается как есть.
+  const instructions = text(input['instructions'] ?? input['hints'], AI_INSTRUCTIONS_MAX)
   const ai = parseAiChain(input['ai']) ?? DEFAULT_AI
 
   switch (input['kind']) {
@@ -110,8 +121,10 @@ const sharedSpecOf = (input: Record<string, unknown>): SharedSpec | null => {
             connectorId,
             profile,
             url: url.href,
-            hints,
+            instructions,
             allowClicks: flag(input['allowClicks'], false),
+            signIn: text(input['signIn'], NAME_MAX * 2) || null,
+            screen: screenOf(input['screen']),
             weeksAhead: weeksOf(input['weeksAhead']),
             ai,
           }
@@ -125,7 +138,7 @@ const sharedSpecOf = (input: Record<string, unknown>): SharedSpec | null => {
             kind: 'ai-screen',
             connectorId,
             app,
-            hints,
+            instructions,
             weeksAhead: weeksOf(input['weeksAhead']),
             ai,
           }

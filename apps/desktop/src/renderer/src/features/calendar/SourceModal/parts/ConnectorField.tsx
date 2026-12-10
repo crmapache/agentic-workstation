@@ -11,25 +11,32 @@ import { useConnectors } from '../../../../state/connectors.queries'
 import { useLayoutStore } from '../../../../state/layout.store'
 
 /**
- * Коннектор, через который читается источник: аккаунт Google Calendar, Browser или Computer.
- * Один подходящий - выбран сам; ни одного - кнопка на вид Connectors, где его подключают.
+ * Коннектор, через который читается источник: аккаунт Google Calendar, Browser или Computer;
+ * screen - Computer запасного пути источника в браузере (ADR 0177). Один подходящий - выбран
+ * сам; ни одного - кнопка на вид Connectors, где его подключают.
  */
-export const ConnectorField = ({ form, onChange }: SourceFieldsProps) => {
+export const ConnectorField = ({
+  form,
+  onChange,
+  screen = false,
+}: SourceFieldsProps & { screen?: boolean }) => {
   const { t } = useTranslation()
   const { data } = useConnectors()
-  const kind = CONNECTOR_KIND[form.kind]
+  const words = screen ? 'ai-screen' : form.kind
+  const kind = CONNECTOR_KIND[words]
+  const value = screen ? form.screenConnectorId : form.connectorId
   const fitting = (data?.connectors ?? []).filter((one) => one.kind === kind)
   const [only] = fitting
 
   useEffect(() => {
-    if (fitting.length === 1 && only && form.connectorId !== only.id)
-      onChange({ connectorId: only.id })
-  }, [fitting.length, only, form.connectorId, onChange])
+    if (fitting.length === 1 && only && value !== only.id)
+      onChange(screen ? { screenConnectorId: only.id } : { connectorId: only.id })
+  }, [fitting.length, only, value, screen, onChange])
 
   if (fitting.length === 0) {
     return (
       <div className={styles.field}>
-        <span className={styles.caption}>{t(`calendar.form.noConnector.${form.kind}`)}</span>
+        <span className={styles.caption}>{t(`calendar.form.noConnector.${words}`)}</span>
         <div>
           <Button
             variant="secondary"
@@ -46,14 +53,16 @@ export const ConnectorField = ({ form, onChange }: SourceFieldsProps) => {
 
   return (
     <ChoiceField
-      label={t(`calendar.form.connector.${form.kind}`)}
-      value={form.connectorId}
+      label={t(`calendar.form.connector.${words}`)}
+      value={value}
       options={fitting.map((one) => ({
         value: one.id,
         label: one.account || one.label || one.serverName,
         description: one.enabled ? undefined : t('calendar.form.connectorOff'),
       }))}
-      onPick={(connectorId) => onChange({ connectorId, calendarIds: [] })}
+      onPick={(connectorId) =>
+        onChange(screen ? { screenConnectorId: connectorId } : { connectorId, calendarIds: [] })
+      }
     />
   )
 }

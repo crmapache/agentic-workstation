@@ -129,7 +129,7 @@ export class MachineCommands {
       patience.abort()
     }
 
-    return done(accountsWire(state()))
+    return done(accountsWire(state(), accounts.modelLimits()))
   }
 
   private account(id: string) {

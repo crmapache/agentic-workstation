@@ -1,0 +1,5 @@
+// Поле Switch под подсветку наведения - в поле карточки, как у Open file and selection
+// (ShareEditorScreen): подпись по краю карточки, а не двойным отступом от него.
+.row {
+  margin-inline: calc(-1 * var(--space-2));
+}

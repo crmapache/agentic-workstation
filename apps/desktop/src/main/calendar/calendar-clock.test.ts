@@ -104,7 +104,7 @@ describe('morning sync', () => {
     expect(morningDue({ ...settings, morningSync: 'off' }, '', at(10))).toBeNull()
   })
 
-  it('reads browser sources, only reminds about the screen one, skips what was read today', () => {
+  it('reads AI sources not read today, the screen one too (it waits for a free screen)', () => {
     const sources = [
       source('outlook', 'ai-browser'),
       source('app', 'ai-screen'),
@@ -114,8 +114,8 @@ describe('morning sync', () => {
     const lastOk = (id: string) => (id === 'fresh' ? at(7) : at(17, 0, 23))
     const plan = morningPlan(settings, sources, lastOk, at(9))
 
-    expect(plan.read.map((one) => one.id)).toEqual(['outlook'])
-    expect(plan.remind.map((one) => one.id)).toEqual(['app'])
+    expect(plan.read.map((one) => one.id)).toEqual(['outlook', 'app'])
+    expect(plan.remind).toEqual([])
     expect(
       morningPlan({ ...settings, morningSync: 'remind' }, sources, lastOk, at(9)).remind,
     ).toHaveLength(2)
