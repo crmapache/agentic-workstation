@@ -5,13 +5,14 @@ import { scenariosPort } from '../remote/remote-setup'
 import type { ScenarioService } from '../scenarios/scenario-service'
 import type { TaskService } from '../tasks/task-service'
 import type { TrackerRuntime } from '../tracker/tracker-setup'
+import type { UpdateService } from '../updates/update-service'
 import type { WorkspaceService } from '../workspace/workspace-service'
 import type { PanelRegistry } from '../agents/panel/panel-registry'
 import type { ExtensionsPort, WorkstationPorts } from './workstation-link'
 
 /**
- * Порты самой IDE для её коннектора (ADR 0090): проекты, сценарии, задания, трекер и панели -
- * теми же публичными методами, что у окна и у телефона Remote Control.
+ * Порты самой IDE для её коннектора (ADR 0090): проекты, сценарии, задания, трекер, панели и
+ * обновление - теми же публичными методами, что у окна и у телефона Remote Control.
  */
 export const workstationPorts = (setup: {
   workspace: WorkspaceService
@@ -25,6 +26,8 @@ export const workstationPorts = (setup: {
   extensions: () => ExtensionsPort | null
   /** Календарь звонков (ADR 0114). */
   calendar: CalendarRuntime
+  /** Самообновление IDE (ADR 0182). */
+  updates: UpdateService
 }): WorkstationPorts => {
   const panels = panelsPort(setup.claude, setup.panels)
 
@@ -48,5 +51,6 @@ export const workstationPorts = (setup: {
       meetingsIn: (from, to) => setup.calendar.service.meetingsIn(from, to),
       sync: (withAi) => setup.calendar.sync.syncFromAi(withAi),
     }),
+    updates: setup.updates,
   }
 }

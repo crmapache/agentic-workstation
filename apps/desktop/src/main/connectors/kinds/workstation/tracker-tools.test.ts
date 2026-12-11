@@ -14,7 +14,11 @@ import type { SourceLaunch } from '../../connector-source'
 import { TrackerRuns } from '../../../tracker/tracker-runs'
 import { trackerKit } from '../../../tracker/tracker-test-kit'
 import { WorkstationLink } from '../../../workstation/workstation-link'
-import type { TasksPort, WorkstationPorts } from '../../../workstation/workstation-link'
+import type {
+  TasksPort,
+  UpdatesPort,
+  WorkstationPorts,
+} from '../../../workstation/workstation-link'
 import type { ScenariosPort } from '../../../remote/bridge/bridge-ports'
 import { TRACKER_TOOLS } from './tracker-tools'
 import { createWorkstationSource } from './workstation-tools'
@@ -137,6 +141,7 @@ const ideOf = async (allowed?: (path: string) => boolean) => {
     panels: () => [],
     extensions: () => null,
     calendar: () => null,
+    updates: {} as UpdatesPort,
   }
   const link = new WorkstationLink()
 

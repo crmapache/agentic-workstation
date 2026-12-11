@@ -1,6 +1,7 @@
 import { rm } from 'node:fs/promises'
 import { join, dirname } from 'node:path'
 
+import { powerMonitor } from 'electron'
 import { gt } from 'semver'
 
 import type { UpdateStatus, ManualUpdateReason } from '@shared/updates'
@@ -18,6 +19,7 @@ import {
   CHECK_INTERVAL_MS,
   INSTALLER_WAIT_MS,
   FIRST_CHECK_DELAY_MS,
+  RESUME_CHECK_DELAY_MS,
 } from './update.constants'
 import { browserHostKeys } from './win-install-watch'
 import { watchInstaller, verifyInstaller } from './win-update'
@@ -53,12 +55,28 @@ type Offer = {
   manualReason: ManualUpdateReason | null
 }
 
+/**
+ * Итог проверки - тому, кто о ней попросил (коннектор IDE, ADR 0182): показано ли уведомление, а
+ * если нет - почему.
+ */
+export type UpdateCheck =
+  /** Новая версия есть, уведомление о ней - в окне IDE. */
+  | { kind: 'offered'; version: string }
+  /** Новее нет, или у новой нет сборки для этой платформы. */
+  | { kind: 'current'; latest: string }
+  /** Новая есть, но человек отложил её до перезапуска IDE. */
+  | { kind: 'dismissed'; version: string }
+  /** Новая уже качается или ставится. */
+  | { kind: 'busy'; version: string }
+  /** Манифест не прочитался: нет сети, GitHub не ответил. */
+  | { kind: 'unreachable'; error: string }
+
 const describeError = (error: unknown) => (error instanceof Error ? error.message : String(error))
 
 /**
- * Обновление приложения. Раз в несколько часов смотрит манифест последнего
- * релиза; нашлась версия новее - сообщает окну. По команде из окна качает zip,
- * проверяет подпись, подменяет себя и перезапускается. Почему так, а не через
+ * Обновление приложения. Раз в 10 минут, после сна и по просьбе /build через коннектор IDE
+ * смотрит манифест последнего релиза (ADR 0182); нашлась версия новее - сообщает окну. По
+ * команде из окна качает zip, проверяет подпись, подменяет себя и перезапускается. Почему так, а не через
  * electron-updater, - docs/adr/0004-self-update.md. На Windows - установщик целиком с подписью
  * ключа выпуска, он ставит себя сам (ADR 0048).
  */
@@ -67,55 +85,104 @@ export class UpdateService {
   private offer: Offer | null = null
   private dismissedVersion: string | null = null
   private lastProgressPercent = -1
+  /** Проверка, которая идёт сейчас: таймер, сон и коннектор, совпавшие по времени, ждут её. */
+  private pending: Promise<UpdateCheck> | null = null
 
   constructor(private readonly options: UpdateServiceOptions) {}
 
   start(): void {
     setTimeout(() => void this.check(), FIRST_CHECK_DELAY_MS)
     setInterval(() => void this.check(), CHECK_INTERVAL_MS)
+    // Таймер во сне стоит, а выпуск мог выйти, пока крышка была закрыта. Сразу после
+    // пробуждения сеть ещё поднимается, поэтому с паузой.
+    powerMonitor.on('resume', () => {
+      setTimeout(() => void this.check(), RESUME_CHECK_DELAY_MS)
+    })
   }
 
   getStatus(): UpdateStatus {
     return this.status
   }
 
+  get currentVersion(): string {
+    return this.options.currentVersion
+  }
+
   /**
    * Тихая проверка: нет сети или релизов - не повод тревожить человека, только
-   * строка в журнале.
+   * строка в журнале. Итог - для того, кто попросил проверить (коннектор IDE).
    */
-  async check(): Promise<void> {
-    if (this.status.kind === 'downloading' || this.status.kind === 'installing') return
+  check(): Promise<UpdateCheck> {
+    this.pending ??= this.lookup().finally(() => {
+      this.pending = null
+    })
+
+    return this.pending
+  }
+
+  private async lookup(): Promise<UpdateCheck> {
+    const busyBefore = this.busy()
+
+    if (busyBefore) return busyBefore
 
     try {
       const manifest = await fetchUpdateManifest(this.options.feedUrl)
+      const { version } = manifest
       const asset = manifest.assets[UPDATE_ASSET_KEY]
-      const isNewer = gt(manifest.version, this.options.currentVersion)
 
-      if (!isNewer || asset === undefined || manifest.version === this.dismissedVersion) return
+      if (!gt(version, this.options.currentVersion) || asset === undefined) {
+        return { kind: 'current', latest: version }
+      }
+
+      if (version === this.dismissedVersion) return { kind: 'dismissed', version }
+      // Уведомление о ней уже в окне (или сбой установки с повтором): проверка каждые 10 минут
+      // не должна заново рассылать то же самое и стирать причину сбоя.
+      if (this.offer?.manifest.version === version && this.isOfferShown()) {
+        return { kind: 'offered', version }
+      }
 
       const manualReason = await getManualUpdateReason(
         this.options.isPackaged,
         this.options.executablePath,
       )
+      // Пока шёл запрос, человек мог нажать «Установить»: загрузку не перебиваем уведомлением.
+      const busyAfter = this.busy()
+
+      if (busyAfter) return busyAfter
 
       this.offer = { manifest, asset, manualReason }
       this.setStatus({
         kind: 'available',
-        version: manifest.version,
+        version,
         notes: manifest.notes,
         install: manualReason ? { mode: 'manual', reason: manualReason } : { mode: 'automatic' },
       })
+
+      return { kind: 'offered', version }
     } catch (error) {
       console.warn('[updates] проверка не удалась:', describeError(error))
+
+      return { kind: 'unreachable', error: describeError(error) }
     }
+  }
+
+  private busy(): UpdateCheck | null {
+    const { status } = this
+
+    return status.kind === 'downloading' || status.kind === 'installing'
+      ? { kind: 'busy', version: status.version }
+      : null
+  }
+
+  private isOfferShown(): boolean {
+    return this.status.kind === 'available' || this.status.kind === 'failed'
   }
 
   /** Поставить найденную версию. Повторный вызов во время загрузки ничего не делает. */
   async install(): Promise<void> {
     const offer = this.offer
-    const isOfferShown = this.status.kind === 'available' || this.status.kind === 'failed'
 
-    if (offer === null || !isOfferShown || offer.manualReason !== null) return
+    if (offer === null || !this.isOfferShown() || offer.manualReason !== null) return
     if (IS_WINDOWS) return this.installOnWindows(offer)
 
     const { version } = offer.manifest

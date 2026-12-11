@@ -12,6 +12,7 @@ import type { WorkspaceState } from '@shared/workspace'
 import type { ExtensionsService } from '../extensions/extensions-service'
 import type { TaskService } from '../tasks/task-service'
 import type { TrackerPlace } from '../tracker/tracker-spaces'
+import type { UpdateService } from '../updates/update-service'
 import { ArgumentError } from '../connectors/kinds/native-tools'
 import type { ScenariosPort, ConversationsPort } from '../remote/bridge/bridge-ports'
 
@@ -65,7 +66,12 @@ export type WorkstationPorts = {
   extensions: () => ExtensionsPort | null
   /** Календарь звонков (ADR 0114): на всю IDE, не на проект. */
   calendar: () => CalendarPort | null
+  /** Обновление самой IDE (ADR 0182): проверить выпуск сейчас, не дожидаясь таймера. */
+  updates: UpdatesPort
 }
+
+/** Обновление IDE для ИИ: какая версия стоит и проверка новой. */
+export type UpdatesPort = Pick<UpdateService, 'currentVersion' | 'check'>
 
 /** Календарь звонков для ИИ в разговорах: звонки, накладки, синк. */
 export type CalendarPort = {

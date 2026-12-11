@@ -44,6 +44,7 @@ import type { TaskService } from './tasks/task-service'
 import { startTasks } from './tasks/tasks-setup'
 import type { TrackerRuntime } from './tracker/tracker-setup'
 import { startTracker } from './tracker/tracker-setup'
+import type { UpdateService } from './updates/update-service'
 import { desktopEndpoint, microphoneAllowed } from './voice/desktop-endpoint'
 import type { VoiceRuntime } from './voice/voice-setup'
 import { startVoice } from './voice/voice-setup'
@@ -136,6 +137,8 @@ export const startIdeFeatures = async (setup: {
   inboxLink: InboxLink
   /** Папка расширений IDE (ADR 0091): своя у копии с отдельным профилем. */
   extensionsRoot: string
+  /** Самообновление: коннектор IDE проверяет выпуск по просьбе /build (ADR 0182). */
+  updates: UpdateService
 }): Promise<IdeFeatures> => {
   const { workspace, claude } = setup
   const taps: ScenarioTaps = { onQueues: () => undefined, onRun: () => undefined }
@@ -283,13 +286,11 @@ export const startIdeFeatures = async (setup: {
   let extensions: ExtensionsRuntime | null = null
 
   setup.connectors.workstation.ports = workstationPorts({
-    workspace,
+    ...setup,
     scenarios,
     tasks: automation.tasks,
     tracker,
     calendar,
-    claude,
-    panels: setup.panels,
     extensions: () => extensions?.service ?? null,
   })
   extensions = await startExtensions({

@@ -1,6 +1,6 @@
 # 0004. Своё самообновление вместо electron-updater
 
-- **Статус:** Частично заменено [0038](0038-rename-agentic-workstation.md)
+- **Статус:** Частично заменено [0038](0038-rename-agentic-workstation.md), [0182](0182-update-check-right-after-release.md)
 - **Дата:** 2026-10-15
 
 ## Контекст

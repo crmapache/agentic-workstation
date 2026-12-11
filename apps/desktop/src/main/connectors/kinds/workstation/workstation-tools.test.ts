@@ -10,6 +10,7 @@ import { WorkstationLink } from '../../../workstation/workstation-link'
 import type {
   TasksPort,
   TrackerPort,
+  UpdatesPort,
   WorkstationPorts,
 } from '../../../workstation/workstation-link'
 import type { ScenariosPort, ConversationsPort } from '../../../remote/bridge/bridge-ports'
@@ -114,6 +115,8 @@ const ideOf = ({
     panels: () => [panel, codex] as unknown as ConversationsPort[],
     extensions: () => null,
     calendar: () => null,
+    // Проверку обновления - update-tools.test.ts.
+    updates: {} as UpdatesPort,
   }
   const link = new WorkstationLink()
 

@@ -11,7 +11,8 @@ paths:
 
 # Обновления, сборка и выпуск
 
-Устройство - ADR 0004, выпуск - `docs/releasing.md`, подпись - `docs/code-signing.md`.
+Устройство - ADR 0004, когда IDE проверяет выпуск - ADR 0182, выпуск - `docs/releasing.md`,
+подпись - `docs/code-signing.md`.
 
 - **После любой правки здесь - `pnpm --filter @agentic-workstation/desktop update:e2e`.**
   Около двух минут, две настоящие сборки, оба сценария (подделка отвергнута, честное

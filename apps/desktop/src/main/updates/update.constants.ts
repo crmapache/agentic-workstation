@@ -1,3 +1,5 @@
+import { MINUTE_MS } from '@shared/time-units'
+
 import { IS_WINDOWS } from '../platform'
 import packageJson from '../../../package.json'
 
@@ -61,7 +63,14 @@ export const WATCH_LOG_COMMAND_CHARS = 300
 /** Первая проверка не мешает старту окна. */
 export const FIRST_CHECK_DELAY_MS = 10_000
 
-export const CHECK_INTERVAL_MS = 4 * 60 * 60 * 1000
+/**
+ * Раз в 10 минут (ADR 0182): выпуск, сделанный не из панели этой IDE (терминал, другой
+ * компьютер), должен всплыть вскоре, а не через часы. Манифест - пара килобайт с GitHub.
+ */
+export const CHECK_INTERVAL_MS = 10 * MINUTE_MS
+
+/** После пробуждения: Wi-Fi переподключается несколько секунд. */
+export const RESUME_CHECK_DELAY_MS = 10_000
 
 export const FEED_TIMEOUT_MS = 15_000
 

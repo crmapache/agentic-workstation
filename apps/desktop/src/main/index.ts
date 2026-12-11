@@ -239,6 +239,7 @@ const bootstrap = async () => {
     silent: () => sounds.prefs.muteAll,
     inboxLink,
     extensionsRoot: extensionsFolderPath(PROFILE_DIR),
+    updates,
   })
 
   observeState = features.observeState
