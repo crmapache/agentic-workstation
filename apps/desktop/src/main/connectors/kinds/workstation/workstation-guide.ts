@@ -14,6 +14,6 @@ export const WORKSTATION_GUIDE = [
   'Read first (list_*, get_*), then act. Ids come from the lists. Times are local to this computer.',
   'Scenarios live in the IDE: create and change them only with save_scenario (to change one, read it with get_scenario and save the whole object). Never edit their files on disk or generate them with scripts.',
   'A queue runs scenarios one at a time; one without a worktree waits by itself while another works in its folder.',
-  "Tracker: put work agreed in the chat on the board (tracker_add_cards). Steps of one job are tasks of one group, in order; a follow-up is only a later check of its task (did it work, on new data), not a step. Flows and tracker projects are the user's: suggest a new flow and wait for a yes, a tracker project only for a very weighty reason. Cards go to queues (tracker_send_to_queue), repeat and run at their due (repeat, auto_run).",
+  "Tracker: put work agreed in the chat on the board (tracker_add_cards). Steps of one job are tasks of one group, in order; a follow-up is only a later check of its task (did it work, on new data), not a step. Flows and tracker projects are the user's: suggest a new flow and wait for a yes, a tracker project only for a very weighty reason. A group for one day gets its day: a card moved there takes it as due. Cards go to queues (tracker_send_to_queue), repeat and run at their due (repeat, auto_run).",
   'aw://tracker/card/<id> is a tracker card: tracker_card reads it.',
 ].join('\n')

@@ -13,6 +13,7 @@ import type {
 } from '@shared/connectors'
 import { walkthroughMissing } from '@shared/walkthrough'
 
+import type { DebugBarControl } from '../browser/debug-bar-control'
 import type { ComputerRuntime } from '../computer/computer-runtime'
 import type { SecretsLink } from '../secrets/secrets-link'
 import type { WorkstationLink } from '../workstation/workstation-link'
@@ -60,6 +61,8 @@ export class ConnectorsService {
   /** Перенос MCP-серверов из конфига Claude Code. */
   readonly imports: ImportDesk
   private readonly browser: BrowserDesk
+  /** Перезапуск браузера без плашки отладчика по кнопке окна (ADR 0180). */
+  readonly debugBar: Pick<DebugBarControl, 'restart' | 'cancel'>
   private readonly types: ConnectorTypeDesk
   /** Вход в IDE снаружи (ADR 0090): сервер workstation на постоянном порту с ключом. */
   readonly outside: OutsideAccess
@@ -137,6 +140,7 @@ export class ConnectorsService {
       adopted: events.onAiJobAdded,
     })
     this.browser = new BrowserDesk(places.browser, registry)
+    this.debugBar = places.browser.debugBar
     this.outside = outsideAccess(places, registry, this.live, () => this.broadcast())
     this.types = new ConnectorTypeDesk({
       registry,

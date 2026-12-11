@@ -10,6 +10,7 @@ import { CHROME_EXTENSIONS_URL } from '@shared/connectors'
 import { IS_MAC, IS_WINDOWS } from '../platform'
 import { SHOWS_WINDOW } from '../windows/console-hide'
 import { macBrowserApp } from './browser-places'
+import { QUIET_SWITCH } from './debug-bar'
 
 /** Chrome: стандартное имя приложения в /Applications. */
 const CHROME_APP = 'Google Chrome'
@@ -55,6 +56,8 @@ const windowsChrome = (): string | null =>
  * Окно браузера в нужном профиле (ADR 0053): `--profile-directory` с папкой профиля - Chrome,
  * если уже запущен, открывает окно этого профиля, иначе стартует с ним. На маке - через `open`
  * приложением этой папки данных, на Windows - chrome.exe. Не открылось - false.
+ *
+ * Стартует браузер - сразу без плашки отладчика (ADR 0180); уже запущенный ключ пропускает.
  */
 export const openBrowserProfile = (dataDir: string, profileDir: string): Promise<boolean> =>
   new Promise((resolve) => {
@@ -70,7 +73,7 @@ export const openBrowserProfile = (dataDir: string, profileDir: string): Promise
       }
 
       const options = { detached: true, stdio: 'ignore', [SHOWS_WINDOW]: true } as SpawnOptions
-      const child = spawn(chrome, [flag], options)
+      const child = spawn(chrome, [flag, QUIET_SWITCH], options)
 
       child.once('error', () => resolve(false))
       child.once('spawn', () => {
@@ -89,14 +92,14 @@ export const openBrowserProfile = (dataDir: string, profileDir: string): Promise
       return
     }
 
-    execFile('open', ['-na', app, '--args', flag], (error) => resolve(!error))
+    execFile('open', ['-na', app, '--args', flag, QUIET_SWITCH], (error) => resolve(!error))
   })
 
 /**
  * chrome://extensions в Google Chrome. Электрон такие адреса наружу не открывает
  * (shell.openExternal только для сайтов), поэтому - `open -a`: macOS передаёт адрес самому
  * Chrome; на Windows - сам chrome.exe с адресом. Chrome не установлен или не принял - false,
- * окно копирует адрес.
+ * окно копирует адрес. Не был запущен - стартует без плашки отладчика (ADR 0180).
  */
 export const openChromeExtensions = (): Promise<boolean> =>
   new Promise((resolve) => {
@@ -110,7 +113,7 @@ export const openChromeExtensions = (): Promise<boolean> =>
       }
 
       const options = { detached: true, stdio: 'ignore', [SHOWS_WINDOW]: true } as SpawnOptions
-      const child = spawn(chrome, [CHROME_EXTENSIONS_URL], options)
+      const child = spawn(chrome, [QUIET_SWITCH, CHROME_EXTENSIONS_URL], options)
 
       child.once('error', () => resolve(false))
       child.once('spawn', () => {
@@ -121,5 +124,7 @@ export const openChromeExtensions = (): Promise<boolean> =>
       return
     }
 
-    execFile('open', ['-a', CHROME_APP, CHROME_EXTENSIONS_URL], (error) => resolve(!error))
+    execFile('open', ['-a', CHROME_APP, CHROME_EXTENSIONS_URL, '--args', QUIET_SWITCH], (error) =>
+      resolve(!error),
+    )
   })

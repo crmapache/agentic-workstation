@@ -312,6 +312,7 @@ describe.skipIf(!ready)(`чтение календаря ИИ (${PROVIDER}:${MOD
       hostDir: join(dir, 'native-host'),
       extensionDir: join(dir, 'chrome-extension'),
       legacyExtensionDir: null,
+      restartsFile: join(dir, 'restarts.json'),
     }
 
     await installBridge(

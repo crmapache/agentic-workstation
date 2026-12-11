@@ -388,6 +388,7 @@ describe.skipIf(!ready)(
         hostDir: join(dir, `native-host-${channel}`),
         extensionDir: join(dir, 'chrome-extension'),
         legacyExtensionDir: null,
+        restartsFile: join(dir, 'restarts.json'),
       })
 
       // Chromium со своей папкой профиля ищет манифесты host в <профиль>/NativeMessagingHosts.

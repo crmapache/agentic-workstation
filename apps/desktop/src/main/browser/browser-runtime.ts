@@ -1,11 +1,22 @@
 import { rm } from 'node:fs/promises'
+import { join } from 'node:path'
 
-import type { BrowserState, BrowserSetupFailure } from '@shared/connectors'
+import type { BrowserState, DebugBarState, BrowserSetupFailure } from '@shared/connectors'
 
 import { IS_WINDOWS } from '../platform'
 import { BrowserHub } from './browser-hub'
 import type { BrowserPlaces } from './browser-places'
 import type { ChromeLookup, ProfileOpening, ChromeProfileEntry } from './chrome-profiles'
+import { fileQuitAsks } from './debug-bar-asks'
+import { DebugBarControl } from './debug-bar-control'
+import type { DebugBarPorts } from './debug-bar-control'
+import {
+  launchBrowser,
+  isProcessAlive,
+  handOffRelaunch,
+  askBrowserToQuit,
+} from './debug-bar-launch'
+import { listBrowserProcesses } from './debug-bar-processes'
 import { ensureBridgeKey } from './hub-auth'
 import { installBridge, uninstallBridge } from './native-host-install'
 import type { BridgeSource } from './native-host-install'
@@ -28,6 +39,24 @@ export type BrowserRuntimeOptions = {
   changed: () => void
 }
 
+/** Моста нет - и плашки показывать не для чего. */
+const NO_DEBUG_BAR: DebugBarState = { browsers: [], restart: null, failure: null }
+
+/**
+ * Настоящие процессы машины: браузеры с host этой IDE, выход, запуск, общий файл перезапусков и
+ * помощник, который ждёт за IDE, если она выходит посреди перезапуска.
+ */
+const systemDebugBar = (places: BrowserPlaces, changed: () => void): DebugBarPorts => ({
+  list: () => listBrowserProcesses(join(places.hostDir, 'host.js')),
+  askToQuit: askBrowserToQuit,
+  isAlive: isProcessAlive,
+  launch: launchBrowser,
+  asks: fileQuitAsks(places.restartsFile),
+  self: process.pid,
+  handOff: handOffRelaunch,
+  changed,
+})
+
 /**
  * Мост браузера одной IDE (ADR 0040): сокет для расширений (BrowserHub) и установка host и
  * расширения. Ставится, только когда у человека есть коннектор Browser, - не на каждом старте
@@ -36,6 +65,8 @@ export type BrowserRuntimeOptions = {
  */
 export class BrowserRuntime {
   readonly hub: BrowserHub
+  /** Плашка «started debugging this browser» и перезапуск браузера без неё (ADR 0180). */
+  readonly debugBar: DebugBarControl
   private installed = false
   private failure: BrowserSetupFailure | null = null
   private extensionBuild: string | null = null
@@ -57,6 +88,9 @@ export class BrowserRuntime {
       options.changed()
       void this.refreshChromeProfiles()
     })
+    this.debugBar = new DebugBarControl(systemDebugBar(options.places, options.changed))
+    // Профиль подключился или ушёл - его host запущен или погас: браузеры перечитываются.
+    this.hub.onLink(() => this.debugBar.refreshSoon())
   }
 
   /** Поставить мост и открыть сокет. Ошибку не бросает - она в state().failure. */
@@ -90,8 +124,9 @@ export class BrowserRuntime {
     })
   }
 
-  stop(): Promise<void> {
-    return this.hub.stop()
+  async stop(): Promise<void> {
+    await this.debugBar.dispose()
+    await this.hub.stop()
   }
 
   state(): BrowserState {
@@ -108,6 +143,7 @@ export class BrowserRuntime {
       failure: this.failure,
       namesDenied: this.namesDenied,
       chromeProfiles: this.chromeProfiles,
+      debugBar: this.installed ? this.debugBar.state() : NO_DEBUG_BAR,
     }
   }
 

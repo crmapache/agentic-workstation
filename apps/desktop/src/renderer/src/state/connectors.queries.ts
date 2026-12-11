@@ -172,6 +172,9 @@ export const useConnectorActions = () => {
     /** chrome://extensions в Chrome; Chrome не открылся - false. */
     openBrowserExtensions: () => invoke('connectors:openBrowserExtensions'),
     openDiskAccess: () => invoke('connectors:openDiskAccess'),
+    /** Перезапуск браузера без плашки отладчика (ADR 0180): ход - в состоянии Browser. */
+    restartBrowser: (pid: number) => run(() => invoke('connectors:restartBrowser', { pid })),
+    cancelBrowserRestart: () => run(() => invoke('connectors:cancelBrowserRestart')),
     /** Разрешение macOS для Computer Use: IDE - в список, открыть настройку; не мак - false. */
     allowComputer: (permission: ComputerPermission) => invoke('computer:allow', { permission }),
     /** Вход в IDE снаружи (ADR 0090): сервер на постоянном порту с ключом. */

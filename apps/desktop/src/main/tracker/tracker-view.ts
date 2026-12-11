@@ -14,7 +14,7 @@ import { isInQueue, TRACKER_PRIORITIES, TRACKER_ARCHIVE_DAYS } from '@shared/tra
 import { dueKey } from '@shared/tracker-repeat'
 
 import type { RunLink, AutoRunLink } from './tracker-book'
-import { dueOf, repeatOf, scenarioOf } from './tracker-fields'
+import { dayOf, dueOf, repeatOf, scenarioOf } from './tracker-fields'
 import type { TrackerRecord } from './tracker-records'
 import { flagOf, textOf, valueOf, numberOf } from './tracker-records'
 import type { TrackerTree } from './tracker-tree'
@@ -42,6 +42,10 @@ const safely = <T>(read: () => T, fallback: T): T => {
 
 export const dueValue = (record: TrackerRecord): TrackerDue | null =>
   safely(() => dueOf(valueOf(record, 'due') ?? null), null)
+
+/** День группы (ADR 0181); не прошедший бы проверку правки и нет группы - группа не за день. */
+export const groupDay = (record: TrackerRecord | undefined): string | null =>
+  record ? safely(() => dayOf(valueOf(record, 'day') ?? null), null) : null
 
 /** Повтор без срока не повторяет ничего - читается как пустой. */
 export const repeatValue = (record: TrackerRecord): TrackerRepeat | null =>
@@ -149,6 +153,7 @@ export const boardOf = (
             id: group.id,
             title: textOf(group.record, 'title'),
             subtitle: textOf(group.record, 'subtitle'),
+            day: groupDay(group.record),
             tasks: tree.tasks(group.id).map((one) => task(one.record)),
           })),
         })),

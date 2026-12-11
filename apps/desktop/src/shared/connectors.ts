@@ -292,6 +292,40 @@ export type BrowserSetupFailure =
   'install-failed' | 'extension-missing' | 'socket-failed' | 'socket-path'
 
 /**
+ * Браузер, в котором работает расширение IDE (ADR 0180): quiet - запущен с ключом, при котором
+ * Chrome не показывает плашку «started debugging this browser».
+ */
+export type DebugBarBrowser = { pid: number; name: string; quiet: boolean }
+
+/**
+ * Перезапуск браузера без плашки. closing - IDE попросила его выйти; waiting - он всё ещё
+ * открыт: страница спрашивает «Покинуть сайт?», или (manual) выйти должен человек сам - на
+ * Windows всегда, на маке, если этот процесс уже просили выйти; opening - браузер вышел, IDE
+ * запускает его снова.
+ */
+export type DebugBarRestart = {
+  pid: number
+  name: string
+  step: 'closing' | 'waiting' | 'opening'
+  manual: boolean
+}
+
+/**
+ * Перезапуск не удался: браузер не закрылся за отведённое время, не запустился снова, его уже нет
+ * (закрыли до нажатия) или его уже перезапускает другая IDE (dev и установленная видят один Chrome).
+ */
+export type DebugBarFailure = {
+  name: string
+  reason: 'not-closed' | 'not-opened' | 'gone' | 'elsewhere'
+}
+
+export type DebugBarState = {
+  browsers: DebugBarBrowser[]
+  restart: DebugBarRestart | null
+  failure: DebugBarFailure | null
+}
+
+/**
  * Браузер для ИИ: установлен ли мост (native host в Chrome и копия расширения), папка, из
  * которой человек ставит расширение, и профили Chrome, которые сейчас на связи.
  */
@@ -310,6 +344,8 @@ export type BrowserState = {
    * (ADR 0053). Без «Полного доступа к диску» пусто: выбор - из подключённых.
    */
   chromeProfiles: { name: string; hasExtension: boolean }[]
+  /** Плашка отладчика Chrome в браузерах с расширением и её перезапуск без неё (ADR 0180). */
+  debugBar: DebugBarState
 }
 
 /** Имя сервера браузера для ИИ: тип в начале - правило коннекторов (ADR 0028). */

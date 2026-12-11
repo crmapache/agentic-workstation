@@ -10,6 +10,7 @@ import type {
   CustomType,
   BrowserState,
   ConnectorKind,
+  DebugBarState,
   GoogleAppState,
   ConnectorsState,
   AddConnectorError,
@@ -149,6 +150,9 @@ export type ConnectorModalProps = {
 /** Установка расширения браузера и профили Chrome на связи. */
 export type BrowserSetupProps = { browser: BrowserState }
 
+/** Плашка отладчика Chrome в браузерах с расширением и перезапуск без неё (ADR 0180). */
+export type BrowserDebugBarProps = { debugBar: DebugBarState }
+
 /** Разрешения macOS для Computer Use. */
 export type ComputerSetupProps = { computer: ComputerState }
 
@@ -203,6 +207,7 @@ export type ConnectorsHelpProps = {
     | 'forgotten'
     | 'google'
     | 'browser'
+    | 'debugBar'
     | 'computer'
     | 'walkthrough'
     | 'inProject'

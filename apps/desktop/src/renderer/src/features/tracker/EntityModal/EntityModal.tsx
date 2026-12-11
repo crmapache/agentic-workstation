@@ -3,6 +3,7 @@ import { Columns3, SquareKanban, GalleryHorizontalEnd } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
 import { Button } from '@agentic-workstation/ui/Button'
+import { HelpButton } from '@agentic-workstation/ui/HelpButton'
 import { Modal } from '@agentic-workstation/ui/Modal'
 import { TextArea } from '@agentic-workstation/ui/TextArea'
 import { TextField } from '@agentic-workstation/ui/TextField'
@@ -12,17 +13,19 @@ import { useTrackerStore } from '../tracker.store'
 import styles from './EntityModal.module.scss'
 import type { EntityModalProps } from './EntityModal.types'
 import { entityOp } from './EntityModal.utils'
+import { GroupDayField } from './parts/GroupDayField'
 
 /**
- * Проект, поток или группа: заголовок и подзаголовок (у проекта - описание). Одно окно на три
- * вида - отличаются только подписи и правка.
+ * Проект, поток или группа: заголовок и подзаголовок (у проекта - описание), у группы ещё день
+ * (ADR 0181). Одно окно на три вида - отличаются только подписи, поля и правка.
  */
-export const EntityModal = ({ editor, title, subtitle, onCreated }: EntityModalProps) => {
+export const EntityModal = ({ editor, title, subtitle, day, onCreated }: EntityModalProps) => {
   const { t } = useTranslation()
   const { apply } = useTrackerActions()
   const edit = useTrackerStore((state) => state.edit)
   const [name, setName] = useState(title)
   const [note, setNote] = useState(subtitle)
+  const [groupDay, setGroupDay] = useState(day)
   const isNew = editor.id === null
   const icon =
     editor.kind === 'project'
@@ -38,7 +41,12 @@ export const EntityModal = ({ editor, title, subtitle, onCreated }: EntityModalP
 
   const handleClose = () => edit(null)
   const handleSave = async () => {
-    const op = entityOp(editor, { opened: { title, subtitle }, title: name, subtitle: note })
+    const op = entityOp(editor, {
+      opened: { title, subtitle, day },
+      title: name,
+      subtitle: note,
+      day: groupDay,
+    })
 
     if (!op) {
       handleClose()
@@ -61,6 +69,16 @@ export const EntityModal = ({ editor, title, subtitle, onCreated }: EntityModalP
       title={heading}
       closeLabel={t('common.close')}
       onClose={handleClose}
+      headerActions={
+        editor.kind === 'group' && (
+          <HelpButton
+            label={t('tracker.entity.dayHelpLabel')}
+            title={t('tracker.entity.dayHelpLabel')}
+            text={t('tracker.entity.dayHelp')}
+            closeLabel={t('common.close')}
+          />
+        )
+      }
       footer={
         <div className={styles.footer}>
           <Button variant="ghost" onClick={handleClose}>
@@ -88,6 +106,7 @@ export const EntityModal = ({ editor, title, subtitle, onCreated }: EntityModalP
         ) : (
           <TextField label={t('tracker.entity.subtitle')} value={note} onChange={setNote} />
         )}
+        {editor.kind === 'group' && <GroupDayField day={groupDay} onChange={setGroupDay} />}
       </form>
     </Modal>
   )

@@ -57,6 +57,7 @@ const groupView = (group: TrackerGroup) => ({
   id: group.id,
   title: group.title,
   ...(group.subtitle && { subtitle: group.subtitle }),
+  ...(group.day && { day: group.day }),
   tasks: group.tasks.map(taskView),
 })
 

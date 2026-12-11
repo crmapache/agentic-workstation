@@ -13,6 +13,7 @@ import type { ConnectorsService } from '../connectors/connectors-service'
 import { openSlackAppCreation } from '../connectors/slack-app'
 import {
   field,
+  assertPid,
   assertKeys,
   assertTell,
   MAX_SECRET,
@@ -110,6 +111,16 @@ export const createConnectorsHandlers = (
     revealExtensionFolder(connectors.getState().browser.extensionDir),
   'connectors:openBrowserExtensions': () => openChromeExtensions(),
   'connectors:openDiskAccess': () => openDiskAccessSettings(),
+  'connectors:restartBrowser': async ({ pid }) => {
+    await connectors.debugBar.restart(assertPid(pid))
+
+    return connectors.getState()
+  },
+  'connectors:cancelBrowserRestart': () => {
+    connectors.debugBar.cancel()
+
+    return connectors.getState()
+  },
   'connectors:setOutside': async ({ enabled }) => {
     await connectors.outside.setEnabled(assertBoolean(enabled, 'enabled'))
 

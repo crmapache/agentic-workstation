@@ -29,6 +29,7 @@ describe('мост браузера: установка и уборка', () => 
     hostDir: join(dir, 'native-host/dev'),
     extensionDir: join(dir, 'chrome-extension'),
     legacyExtensionDir: null,
+    restartsFile: join(dir, 'restarts.json'),
   })
 
   const source = async () => {

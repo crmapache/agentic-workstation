@@ -1,6 +1,7 @@
 import type { TrackerOp, TrackerRepeated, TrackerCardFields } from '@shared/tracker'
 
 import { timingOf, completeCard } from './tracker-complete'
+import { dayFollower } from './tracker-day'
 import { cardFieldsOf, TrackerError } from './tracker-fields'
 import type { OpContext } from './tracker-guards'
 import { own, openBranch, slotBefore, assertOpenFields } from './tracker-guards'
@@ -193,10 +194,11 @@ const carryFollowUps = (
 /**
  * Перенос карточки. В группу - задачей (продолжения задачи едут с ней сами: они держатся за
  * задачу, а не за группу). В цепочку - продолжением; задача со своими продолжениями встаёт в
- * чужую цепочку вся, по порядку.
+ * чужую цепочку вся, по порядку. В колонку за день - со сроком на этот день (dayFollower).
  */
 export const moveCard = (ctx: OpContext, tree: TrackerTree, op: CardMove) => {
   const card = openBranch(ctx, tree, op.id, 'card')
+  const followDay = dayFollower(ctx, tree, card)
 
   if (!op.followUpOf) {
     openBranch(ctx, tree, op.groupId, 'group')
@@ -208,6 +210,7 @@ export const moveCard = (ctx: OpContext, tree: TrackerTree, op: CardMove) => {
       { group: op.groupId, parent: '', rank: slotBefore(ctx, list, op.beforeId) },
       true,
     )
+    followDay(op.groupId)
 
     return
   }
@@ -227,4 +230,5 @@ export const moveCard = (ctx: OpContext, tree: TrackerTree, op: CardMove) => {
 
   ctx.book.write(card.id, { parent: root.id, group, rank }, true)
   carryFollowUps(ctx, { id: root.id, group }, rank, next, carried)
+  followDay(group)
 }

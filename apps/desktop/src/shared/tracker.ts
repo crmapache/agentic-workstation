@@ -141,7 +141,17 @@ export type TrackerCard = TrackerCardFields & {
 /** Задача группы с продолжениями слева направо. */
 export type TrackerTask = TrackerCard & { followUps: TrackerCard[] }
 
-export type TrackerGroup = { id: string; title: string; subtitle: string; tasks: TrackerTask[] }
+/**
+ * Группа - колонка задач. day - день колонки `YYYY-MM-DD`, когда группа стоит за день (поток
+ * недели с колонками по дням): карточка, перенесённая в неё, получает этот день сроком (ADR 0181).
+ */
+export type TrackerGroup = {
+  id: string
+  title: string
+  subtitle: string
+  day: string | null
+  tasks: TrackerTask[]
+}
 
 export type TrackerFlow = { id: string; title: string; subtitle: string; groups: TrackerGroup[] }
 
@@ -183,8 +193,14 @@ export type TrackerOp =
   | { kind: 'flow.update'; id: string; title?: string; subtitle?: string }
   | { kind: 'flow.move'; id: string; projectId: string; beforeId: string | null }
   | { kind: 'flow.delete'; id: string }
-  | { kind: 'group.create'; flowId: string; title: string; subtitle?: string }
-  | { kind: 'group.update'; id: string; title?: string; subtitle?: string }
+  | {
+      kind: 'group.create'
+      flowId: string
+      title: string
+      subtitle?: string
+      day?: string | null
+    }
+  | { kind: 'group.update'; id: string; title?: string; subtitle?: string; day?: string | null }
   | { kind: 'group.move'; id: string; flowId: string; beforeId: string | null }
   | { kind: 'group.delete'; id: string }
   | {
@@ -213,6 +229,7 @@ export type TrackerCode =
   | 'wrongBoard'
   | 'badTitle'
   | 'badDue'
+  | 'badDay'
   | 'badRepeat'
   | 'badFollowUp'
   | 'badScenario'

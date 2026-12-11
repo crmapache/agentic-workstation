@@ -714,7 +714,11 @@
       },
       "browser": {
         "title": "Browser for the AI",
-        "text": "The extension connects Chrome to Agentic Workstation through a small helper that Chrome starts itself; nothing listens on a network port.\n\nEach conversation gets its own orange tab group. When the AI finishes, it closes its tabs and the group, and lets go of the tabs you shared. Stop in the extension window ends it at any time; so does Cancel on Chrome's \"started debugging\" bar.\n\nCopy tab reference for AI (right-click on a page or on the extension icon) copies a reference the AI understands: paste it into the chat to point it at that tab. A reference works until Chrome restarts. The AI tells profiles apart by the name you give each one in the extension window.\n\nThe AI can see and use every tab of a connected profile. Uploading files to a site is off until you turn it on in the connector's tools, and even then the AI uploads and opens only files inside the conversation's project. Turn the connector off or limit it to some projects to keep it out."
+        "text": "The extension connects Chrome to Agentic Workstation through a small helper that Chrome starts itself; nothing listens on a network port.\n\nEach conversation gets its own orange tab group. When the AI finishes, it closes its tabs and the group, and lets go of the tabs you shared. Stop in the extension window ends it at any time; so does Cancel on Chrome's \"started debugging\" bar, when Chrome shows it.\n\nCopy tab reference for AI (right-click on a page or on the extension icon) copies a reference the AI understands: paste it into the chat to point it at that tab. A reference works until Chrome restarts. The AI tells profiles apart by the name you give each one in the extension window.\n\nThe AI can see and use every tab of a connected profile. Uploading files to a site is off until you turn it on in the connector's tools, and even then the AI uploads and opens only files inside the conversation's project. Turn the connector off or limit it to some projects to keep it out."
+      },
+      "debugBar": {
+        "title": "Chrome's debugging bar",
+        "text": "While the AI works in Chrome, Chrome shows the bar \"Agentic Workstation Browser started debugging this browser\" in every window. Chrome puts it up for any extension that uses its debugger, and no extension can hide it.\n\nRestart without the bar closes the browser the way its Quit menu does and opens it again with a switch that turns the bar off. Your windows and tabs come back. If a page asks whether to leave, answer it in the browser. On Windows you quit the browser from its menu yourself, and the IDE opens it again.\n\nThe switch turns the bar off for every extension that uses the browser's debugger, not only this one. It lasts until the browser is closed and opened again the usual way, so after your computer restarts the button shows up again. When the IDE opens Chrome itself, it adds the switch."
       },
       "computer": {
         "title": "Computer Use",
@@ -751,6 +755,27 @@
         "detailProfile": "Chrome profile \"{{profile}}\" · {{browser}} · extension {{version}}",
         "denied": "macOS doesn't let the IDE read Chrome's profile names, so every profile shows up as Google Chrome. Give Agentic Workstation Full Disk Access, then reopen the IDE.",
         "openDiskAccess": "Open Full Disk Access"
+      },
+      "debugBar": {
+        "title": "Debugging bar",
+        "shown": "Shows \"started debugging this browser\" while the AI works",
+        "hidden": "Runs without the debugging bar",
+        "off": "No bar",
+        "restart": "Restart without the bar",
+        "cancel": "Cancel",
+        "step": {
+          "closing": "Closing…",
+          "waiting": "Still open. If a page asks whether to leave, answer there.",
+          "manual": "Quit it from its menu: ⋮ › Exit. The IDE opens it again without the bar.",
+          "manualMac": "Quit it yourself with ⌘Q. The IDE opens it again without the bar.",
+          "opening": "Opening {{name}} again with your windows and tabs…"
+        },
+        "failure": {
+          "not-closed": "{{name}} did not close, so the IDE stopped waiting. To try again, press Restart and quit it yourself.",
+          "not-opened": "The IDE could not open {{name}} again. Open it yourself.",
+          "gone": "{{name}} is already closed.",
+          "elsewhere": "Another Agentic Workstation window is already restarting {{name}}."
+        }
       },
       "setup": {
         "title": "Install in Chrome",
@@ -3703,8 +3728,6 @@
     "commitPush": {
       "label": "Commit and push all changes - AI writes the message",
       "running": "Committing and pushing…",
-      "pushed": "Committed and pushed",
-      "by": "Message by {{provider}}",
       "pushFailed": "Committed, but push failed",
       "committedAs": "The commit is local: {{message}}",
       "failed": {
@@ -4593,7 +4616,7 @@
     "help": {
       "label": "About the tracker",
       "title": "Tracker",
-      "text": "Your own task board for this project. Projects are tabs; inside a project, flows hold groups of tasks in the order you do them, and a task can have follow-ups to its right.\n\nDrag tabs, flows, groups and cards to reorder them, or use Alt and the arrow keys on a card. Done cards stay where they are.\n\nBind a scenario to a card, then send a whole group to a scenario queue from the group's menu: its open cards go in, in board order. A card without a scenario stands in the queue greyed out, and the queue passes it. When a card's run is done, the card is marked done.\n\nThe board scrolls sideways with the bar at the bottom of the window, and opens at the first column with something left to do.\n\nAI in this IDE can read and edit the board through the Agentic Workstation connector. It puts the steps of one piece of work into a group, keeps follow-ups for what comes after a task is done, like checking later that it worked, and asks you before adding a flow or a tracker project.\n\nImplement in a card's menu starts a new chat with the AI you pick and puts the card into it; you send it when you are ready. Copy link gives a link to the card: paste it into any chat in the IDE, and the AI there reads the card by it.\n\nThe board syncs to your cloud encrypted with your account key."
+      "text": "Your own task board for this project. Projects are tabs; inside a project, flows hold groups of tasks in the order you do them, and a task can have follow-ups to its right.\n\nDrag tabs, flows, groups and cards to reorder them, or use Alt and the arrow keys on a card. Done cards stay where they are.\n\nBind a scenario to a card, then send a whole group to a scenario queue from the group's menu: its open cards go in, in board order. A card without a scenario stands in the queue greyed out, and the queue passes it. When a card's run is done, the card is marked done.\n\nThe board scrolls sideways with the bar at the bottom of the window, and opens at the first column with something left to do.\n\nA group can stand for a day, like a column of a week. Set its day in the group: a card moved into it gets that day as its due date.\n\nAI in this IDE can read and edit the board through the Agentic Workstation connector. It puts the steps of one piece of work into a group, keeps follow-ups for what comes after a task is done, like checking later that it worked, and asks you before adding a flow or a tracker project.\n\nImplement in a card's menu starts a new chat with the AI you pick and puts the card into it; you send it when you are ready. Copy link gives a link to the card: paste it into any chat in the IDE, and the AI there reads the card by it.\n\nThe board syncs to your cloud encrypted with your account key."
     },
     "empty": {
       "noProject": "Open a project to see its board",
@@ -4631,7 +4654,7 @@
     "group": {
       "new": "New group",
       "menu": "Group actions",
-      "edit": "Rename",
+      "edit": "Edit",
       "send": "Send to queue",
       "moveLeft": "Move left",
       "moveRight": "Move right",
@@ -4797,6 +4820,11 @@
       "title": "Title",
       "subtitle": "Subtitle",
       "description": "Description",
+      "day": "Day",
+      "addDay": "Set a day",
+      "clearDay": "Remove day",
+      "dayHelpLabel": "About the day",
+      "dayHelp": "Give a group a day when it stands for one day, like a column of a week.\n\nA card you move into it from another group gets that day as its due date and keeps its time. Follow-ups that move with the card shift by as many days, so a check two days later stays two days later.\n\nMoving cards within the group, or into a group without a day, leaves due dates as they are.",
       "save": "Save",
       "create": "Create",
       "cancel": "Cancel"
@@ -4860,6 +4888,7 @@
       "wrongBoard": "It belongs to another project's board.",
       "badTitle": "Give it a name.",
       "badDue": "That due date is not a real date.",
+      "badDay": "That day is not a real date.",
       "badFollowUp": "A task cannot follow itself.",
       "badScenario": "The scenario binding is not valid.",
       "tooLong": "That text is too long.",

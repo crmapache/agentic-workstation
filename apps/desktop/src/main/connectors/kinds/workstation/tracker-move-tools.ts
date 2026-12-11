@@ -7,7 +7,7 @@ import type { TrackerPlace } from '../../../tracker/tracker-spaces'
 import type { WorkstationPorts } from '../../../workstation/workstation-link'
 import { applied, checkBefore, trackerPlaceOf } from './tracker-args'
 import type { Slot } from './tracker-views'
-import { locate, cardsOf, slotOrder } from './tracker-views'
+import { locate, cardsOf, dueText, slotOrder } from './tracker-views'
 import {
   timeOf,
   hoursArg,
@@ -88,6 +88,20 @@ const moveOf = (
 }
 
 /**
+ * Карточки, срок которых сдвинул перенос (ADR 0181): карточка, вставшая в группу за день, и
+ * продолжения, которые ехали с ней. Модель видит новый срок, а не узнаёт его следующим чтением.
+ */
+const redatedOf = (before: TrackerBoard, after: TrackerBoard) => {
+  const was = new Map(cardsOf(before).map((card) => [card.id, card.due && dueText(card.due)]))
+
+  return cardsOf(after).flatMap((card) => {
+    const due = card.due && dueText(card.due)
+
+    return was.has(card.id) && was.get(card.id) !== due ? [{ id: card.id, due: due ?? '' }] : []
+  })
+}
+
+/**
  * Карточки группы, которые не пошли запуском, и почему: без сценария - пометкой, мимо которой
  * очередь пройдёт (или уже стояла пометкой в этой очереди); сделанные и уже стоящие в очереди не
  * пошли вовсе.
@@ -144,6 +158,7 @@ export const TRACKER_MOVE_TOOLS: NativeTool<WorkstationPorts>[] = [
     description: [
       'Move a tracker project, flow, group or card; before_id puts it before that sibling, without it - last.',
       'A flow can go to another tracker project, a group to another flow; a card becomes a task of a group (group_id) or a follow-up in a task chain (follow_up_of) - a task moves with its follow-ups. Without a target it stays where it is and only changes order.',
+      'A card moved into another group that has a day gets that day as its due, its follow-ups shift by as many days; due_moved lists the cards whose due changed.',
     ].join(' '),
     access: 'write',
     inputSchema: {
@@ -177,8 +192,13 @@ export const TRACKER_MOVE_TOOLS: NativeTool<WorkstationPorts>[] = [
       checkBefore(board, 'beforeId' in op ? op.beforeId : null, slot, id)
 
       const outcome = await applied(ports, place, op)
+      const redated = redatedOf(board, outcome.board)
 
-      return { moved: id, order: slotOrder(outcome.board, slot) }
+      return {
+        moved: id,
+        order: slotOrder(outcome.board, slot),
+        ...(redated.length > 0 && { due_moved: redated }),
+      }
     },
   },
   {

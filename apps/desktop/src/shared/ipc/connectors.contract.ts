@@ -135,6 +135,13 @@ export type ConnectorsInvokeContract = {
    * Chrome (ADR 0052). Не macOS или настройки не открылись - false.
    */
   'connectors:openDiskAccess': { request: void; response: boolean }
+  /**
+   * Перезапустить браузер без плашки отладчика (ADR 0180): pid - его главный процесс из
+   * состояния Browser. Ход перезапуска и сбой - в состоянии, событием.
+   */
+  'connectors:restartBrowser': { request: { pid: number }; response: ConnectorsState }
+  /** Не ждать выхода браузера и не запускать его снова. */
+  'connectors:cancelBrowserRestart': { request: void; response: ConnectorsState }
   /** Вход в IDE снаружи (ADR 0090): включить или выключить сервер на постоянном порту. */
   'connectors:setOutside': { request: { enabled: boolean }; response: ConnectorsState }
   /**
@@ -188,6 +195,8 @@ export const CONNECTORS_CHANNELS = {
   'connectors:revealBrowserExtension': true,
   'connectors:openBrowserExtensions': true,
   'connectors:openDiskAccess': true,
+  'connectors:restartBrowser': true,
+  'connectors:cancelBrowserRestart': true,
   'connectors:setOutside': true,
   'connectors:copyOutside': true,
   'connectors:renewOutsideKey': true,

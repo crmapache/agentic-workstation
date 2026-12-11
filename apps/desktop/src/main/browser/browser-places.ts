@@ -27,6 +27,11 @@ export type BrowserPlaces = {
    * этом месте остаётся ссылка на новую папку - иначе Chrome отключил бы расширение.
    */
   legacyExtensionDir: string | null
+  /**
+   * Перезапуски браузеров без плашки отладчика (ADR 0180): общий файл всех IDE этого человека -
+   * dev, установленной и копий, - потому что браузер у них один.
+   */
+  restartsFile: string
 }
 
 /** У unix-сокета на macOS путь не длиннее 103 байт (sun_path - 104 с нулём). */
@@ -105,6 +110,7 @@ export const browserPlaces = ({
       ? join(base, `chrome-extension-${tag}`)
       : join(home, VISIBLE_DIR_NAME, EXTENSION_DIR_NAME),
     legacyExtensionDir: profileDir ? null : join(base, 'chrome-extension'),
+    restartsFile: join(base, 'browser', 'restarts.json'),
   }
 }
 

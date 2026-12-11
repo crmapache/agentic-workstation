@@ -54,6 +54,17 @@ export const assertBoolean = (value: unknown, name: string): boolean => {
   return value
 }
 
+/**
+ * Номер процесса браузера из состояния Browser (ADR 0180). Главный процесс перезапускает только
+ * браузер из своего списка, но 0, отрицательное и дробное не доходят и до него.
+ */
+export const assertPid = (value: unknown): number => {
+  if (typeof value !== 'number' || !Number.isSafeInteger(value) || value <= 1)
+    throw new Error('Плохой номер процесса')
+
+  return value
+}
+
 const paths = (value: unknown, name: string): string[] => {
   if (!Array.isArray(value) || value.length > MAX_PROJECTS) throw new Error(`Плохой список ${name}`)
 

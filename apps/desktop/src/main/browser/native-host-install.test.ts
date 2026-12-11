@@ -47,6 +47,7 @@ describe('места моста браузера', () => {
       // Папку расширения выбирают в окне Chrome - она видимая, не в скрытой .agentic-workstation.
       extensionDir: '/Users/u/Agentic Workstation/Chrome Extension',
       legacyExtensionDir: '/Users/u/.agentic-workstation/chrome-extension',
+      restartsFile: '/Users/u/.agentic-workstation/browser/restarts.json',
     })
     expect(dev.socketPath).toBe('/Users/u/.agentic-workstation/browser/dev.sock')
     expect(copy.channel).toBe('dev')
@@ -115,6 +116,7 @@ describe('установка моста', () => {
       hostDir: join(dir, 'home/native-host/dev'),
       extensionDir: join(dir, 'home/chrome-extension'),
       legacyExtensionDir: null,
+      restartsFile: join(dir, 'restarts.json'),
     }
     const manifests = join(dir, 'Chrome/NativeMessagingHosts')
 
@@ -191,6 +193,7 @@ describe('переезд папки расширения из скрытой в 
     hostDir: join(dir, 'home/.agentic-workstation/native-host/dev'),
     extensionDir: join(dir, 'home/Agentic Workstation/Chrome Extension'),
     legacyExtensionDir: join(dir, 'home/.agentic-workstation/chrome-extension'),
+    restartsFile: join(dir, 'home/.agentic-workstation/browser/restarts.json'),
   })
 
   it('старая скрытая папка становится ссылкой на новую: загруженное оттуда расширение живо', async () => {

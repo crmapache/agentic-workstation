@@ -27,6 +27,7 @@ const group = (id: string, tasks: TrackerGroup['tasks']): TrackerGroup => ({
   id,
   title: id,
   subtitle: '',
+  day: null,
   tasks,
 })
 

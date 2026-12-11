@@ -51,26 +51,48 @@ export const textOf = (value: unknown, limit: number): string => {
   return text
 }
 
+/** Настоящая дата календаря `YYYY-MM-DD` (не 31 февраля); null - не она. */
+const realDate = (value: unknown): string | null => {
+  const match = typeof value === 'string' ? DATE.exec(value) : null
+
+  if (!match) return null
+
+  const [year, month, day] = [Number(match[1]), Number(match[2]), Number(match[3])]
+  const real = new Date(year, month - 1, day)
+
+  return real.getFullYear() === year && real.getMonth() === month - 1 && real.getDate() === day
+    ? match[0]
+    : null
+}
+
 /** Срок: настоящая дата календаря и, если есть, время суток. */
 export const dueOf = (value: unknown): TrackerDue | null => {
   if (value === null) return null
   if (typeof value !== 'object') throw new TrackerError('badDue')
 
   const { date, time } = value as { date?: unknown; time?: unknown }
-  const match = typeof date === 'string' ? DATE.exec(date) : null
+  const real = realDate(date)
 
-  if (!match) throw new TrackerError('badDue')
-
-  const [year, month, day] = [Number(match[1]), Number(match[2]), Number(match[3])]
-  const real = new Date(year, month - 1, day)
-
-  if (real.getFullYear() !== year || real.getMonth() !== month - 1 || real.getDate() !== day)
-    throw new TrackerError('badDue')
+  if (!real) throw new TrackerError('badDue')
 
   if (time !== null && time !== undefined && (typeof time !== 'string' || !TIME.test(time)))
     throw new TrackerError('badDue')
 
-  return { date: match[0], time: typeof time === 'string' ? time : null }
+  return { date: real, time: typeof time === 'string' ? time : null }
+}
+
+/**
+ * День группы (ADR 0181): настоящая дата календаря. null и пустая строка - группа не стоит за
+ * день: модель снимает день пустой строкой, как пустым подзаголовком.
+ */
+export const dayOf = (value: unknown): string | null => {
+  if (value === null || value === '') return null
+
+  const day = realDate(value)
+
+  if (!day) throw new TrackerError('badDay')
+
+  return day
 }
 
 /**

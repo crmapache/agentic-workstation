@@ -38,6 +38,7 @@ const PROJECT: TrackerProject = {
           id: 'g',
           title: 'G',
           subtitle: '',
+          day: null,
           tasks: [{ ...card('a'), followUps: [card('a1')] }],
         },
       ],

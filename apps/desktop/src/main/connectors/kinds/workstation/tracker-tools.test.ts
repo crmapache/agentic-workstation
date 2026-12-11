@@ -391,6 +391,38 @@ describe('трекер в инструментах самой IDE', () => {
     expect(moved.json).toEqual({ moved: flowId, order: [flowId] })
   })
 
+  it('колонка за день (ADR 0181): день группы, перенос называет сдвинутые сроки, пустая строка снимает', async () => {
+    const { call, columns, card } = await ideOf()
+    const { flowId, groupId } = await columns()
+    const friday = (
+      await call('tracker_save_group', { flow_id: flowId, title: 'Friday', day: '2026-12-11' })
+    ).json
+    const reply = await card({ group_id: groupId, title: 'Reply', due: '2026-12-09 08:00' })
+    const check = await card({ follow_up_of: reply, title: 'Check', due: '2026-12-10' })
+
+    expect(friday).toMatchObject({ title: 'Friday', day: '2026-12-11', tasks: [] })
+    expect(
+      (await call('tracker_move', { kind: 'card', id: reply, group_id: friday.id })).json,
+    ).toEqual({
+      moved: reply,
+      order: [reply],
+      due_moved: [
+        { id: reply, due: '2026-12-11 08:00' },
+        { id: check, due: '2026-12-12' },
+      ],
+    })
+    expect(
+      (await call('tracker_move', { kind: 'card', id: reply, group_id: friday.id })).json,
+    ).toEqual({ moved: reply, order: [reply] })
+    expect((await call('tracker_save_group', { id: friday.id, day: '' })).json).not.toHaveProperty(
+      'day',
+    )
+    expect((await call('tracker_save_group', { id: friday.id, day: 'Friday' })).text).toBe(
+      'The day of a group is not a real date: YYYY-MM-DD, or an empty string to clear it.',
+    )
+    expect(JSON.stringify(TRACKER_TOOLS)).toContain('gets that day as its due')
+  })
+
   it('удаление: проект - в архив с датой и назад, ветка - сразу со всем, что в ней', async () => {
     const { call, columns, card } = await ideOf()
     const { projectId, groupId } = await columns()

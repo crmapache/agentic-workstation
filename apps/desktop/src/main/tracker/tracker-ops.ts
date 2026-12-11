@@ -2,7 +2,7 @@ import type { TrackerOp, TrackerRepeated } from '@shared/tracker'
 import { TRACKER_LIMITS } from '@shared/tracker'
 
 import { moveCard, createCard, updateCard } from './tracker-card-ops'
-import { textOf, titleOf, TrackerError } from './tracker-fields'
+import { dayOf, textOf, titleOf, TrackerError } from './tracker-fields'
 import type { OpContext } from './tracker-guards'
 import { own, openBranch, slotBefore, openProject, openProjects } from './tracker-guards'
 import { rankBefore } from './tracker-rank'
@@ -115,7 +115,10 @@ const branchOps = (ctx: OpContext, tree: TrackerTree, op: TrackerOp): OpDone | n
     case 'flow.update':
     case 'group.update':
       openBranch(ctx, tree, op.id, op.kind === 'flow.update' ? 'flow' : 'group')
-      book.write(op.id, textFields(op))
+      book.write(op.id, {
+        ...textFields(op),
+        ...(op.kind === 'group.update' && op.day !== undefined && { day: dayOf(op.day) }),
+      })
 
       return done()
     case 'flow.move':
@@ -138,6 +141,7 @@ const branchOps = (ctx: OpContext, tree: TrackerTree, op: TrackerOp): OpDone | n
         book.create('group', {
           flow: op.flowId,
           ...textFields({ subtitle: '', ...op }),
+          day: dayOf(op.day ?? null),
           rank: rankBefore(tree.children(op.flowId, 'group'), null),
         }),
       )

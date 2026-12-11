@@ -12,6 +12,7 @@ import { BROWSER_STEPS } from '../ConnectorsView.constants'
 import styles from '../ConnectorsView.module.scss'
 import type { BrowserSetupProps } from '../ConnectorsView.types'
 import { useConnectorActions } from '../../../../state/connectors.queries'
+import { BrowserDebugBar } from './BrowserDebugBar'
 import { ConnectorsHelp } from './ConnectorsHelp'
 
 /**
@@ -80,6 +81,7 @@ export const BrowserSetup = ({ browser }: BrowserSetupProps) => {
           )}
         </div>
       </Section>
+      <BrowserDebugBar debugBar={browser.debugBar} />
       <Section
         size="sm"
         title={t('connectors.browser.setup.title')}

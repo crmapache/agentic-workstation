@@ -16,6 +16,13 @@ const idArg = (what: string) => ({
   description: `The ${what} to change (give only what changes). Without it a new one is made.`,
 })
 
+/** День группы (ADR 0181): только у группы, пустая строка - снять. */
+const DAY_ARG = {
+  type: 'string',
+  description:
+    'Group only: YYYY-MM-DD when the group stands for one day (a flow of a week with a column per day). Cards moved into it get that day as their due. Empty string - not a day.',
+}
+
 /** Поток или группа: оба - заголовок и подзаголовок под родителем; новый встаёт в его конец. */
 const branchTool = (
   kind: 'flow' | 'group',
@@ -33,11 +40,16 @@ const branchTool = (
       [parentKey]: { type: 'string', description: `New ${kind} only: where it goes (at the end).` },
       title: { type: 'string' },
       subtitle: { type: 'string' },
+      ...(kind === 'group' && { day: DAY_ARG }),
     },
   },
   run: (args, ports, call) => {
     const id = stringArg(args, 'id')
-    const text = present({ title: textArg(args, 'title'), subtitle: textArg(args, 'subtitle') })
+    const text = present({
+      title: textArg(args, 'title'),
+      subtitle: textArg(args, 'subtitle'),
+      ...(kind === 'group' && { day: textArg(args, 'day') }),
+    })
 
     if (id) {
       noMove(args, [parentKey])
@@ -69,6 +81,7 @@ export const TRACKER_TOOLS: NativeTool<WorkstationPorts>[] = [
       'Laying out work: the steps of one piece of work are tasks of one group, in order - a new sequence gets its own group in the flow it belongs to. A follow-up is not a step of its task but what to do after it is done, like checking later, once new data comes in, that it really worked (give it a due if the time is known).',
       "Tracker projects and flows are the user's: put cards into the ones that fit. If no flow fits, suggest a new one and make it only after the user agrees; suggest a new tracker project only for a very weighty reason - the user makes those.",
       'A card may be bound to a scenario: sent to a queue (tracker_send_to_queue) it runs that scenario with the card text and is marked done when its queue item is done (a repeating card moves to its next due instead - do not mark it done again).',
+      'A group with a day stands for that day (a flow of a week with a column per day): a card moved into it from another group gets that day as its due (its time stays), and the follow-ups that ride with it shift by as many days. Give the day to every group you make for one day.',
       'Ids here are what the other tracker_* tools take. Empty fields are left out; priority 1 is most urgent, 4 none; in_progress and done show only when true; due is local time; run is the queue item of the card on this computer.',
       'locked: run - the scenario of the card is queued or running, locked: done - it has done the card; a locked card takes only description, in_progress and done.',
     ].join(' '),
@@ -172,7 +185,7 @@ export const TRACKER_TOOLS: NativeTool<WorkstationPorts>[] = [
     'group',
     'flow_id',
     [
-      'Create a group (a column of tasks inside a flow; groups go left to right in work order, the first to do on the left; a new one goes last) or change its title or subtitle.',
+      'Create a group (a column of tasks inside a flow; groups go left to right in work order, the first to do on the left; a new one goes last) or change its title, subtitle or day.',
       'A group is one piece of work, its tasks are the steps in order: a new sequence of steps gets its own group without asking.',
     ].join(' '),
   ),
