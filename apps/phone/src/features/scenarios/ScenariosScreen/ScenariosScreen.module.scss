@@ -1,3 +1,5 @@
+@use '@agentic-workstation/ui/mixins' as *;
+
 .note {
   margin: 0;
   color: var(--color-fg-muted);
@@ -21,4 +23,13 @@
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-2);
+}
+
+// Время, длительность и цена прогона рядом с меткой состояния - серединой заглавных по середине
+// строки, на одной линии с подписью метки (ADR 0184).
+.runFacts {
+  @include truncate;
+  @include cap-centered;
+
+  min-width: 0;
 }

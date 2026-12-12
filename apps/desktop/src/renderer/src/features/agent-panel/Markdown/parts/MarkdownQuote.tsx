@@ -2,6 +2,7 @@ import clsx from 'clsx'
 import { Copy, Check } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
+import { letterCase } from '@agentic-workstation/ui/Badge.utils'
 import { IconButton } from '@agentic-workstation/ui/IconButton'
 
 import styles from '../Markdown.module.scss'
@@ -20,7 +21,7 @@ export const MarkdownQuote = ({ quote }: MarkdownQuoteProps) => {
   const { isCopied, copy } = useCopy()
 
   return (
-    <blockquote className={styles.quote}>
+    <blockquote className={styles.quote} data-case={letterCase(quote.text)}>
       <span className={clsx(styles.quoteCopy, isCopied && styles.quoteCopied)}>
         <IconButton
           icon={isCopied ? Check : Copy}

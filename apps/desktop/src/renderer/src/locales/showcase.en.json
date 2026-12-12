@@ -58,6 +58,7 @@
     "fileIconsSmall": "Small file icons - next to text and in chips",
     "badgeMarkers": "Status markers",
     "badgeStatus": "Status",
+    "badgeSmall": "Status, size sm - next to text sm",
     "badgeSoft": "Soft badges",
     "badgeIcons": "Badges with an icon",
     "kbd": "Shortcuts",

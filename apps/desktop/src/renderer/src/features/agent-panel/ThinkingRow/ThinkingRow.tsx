@@ -3,6 +3,7 @@ import clsx from 'clsx'
 import { useTranslation } from 'react-i18next'
 
 import { Badge } from '@agentic-workstation/ui/Badge'
+import { letterCase } from '@agentic-workstation/ui/Badge.utils'
 import { Disclosure } from '@agentic-workstation/ui/Disclosure'
 
 import styles from './ThinkingRow.module.scss'
@@ -23,13 +24,15 @@ export const ThinkingRow = memo(({ items }: ThinkingRowProps) => {
 
   if (!last) return null
 
+  const firstLine = last.text.trim().split('\n')[0]
+
   return (
     <div className={styles.thinkingRow}>
-      <Disclosure expanded={isOpen} onClick={handleToggle}>
+      <Disclosure expanded={isOpen} data-case={letterCase(firstLine)} onClick={handleToggle}>
         <span className={clsx(styles.chip, isWriting && styles.writing)}>
           <Badge variant="soft">{t('agentPanel.feed.think.chip')}</Badge>
         </span>
-        <span className={styles.lastThought}>{last.text.trim().split('\n')[0]}</span>
+        <span className={styles.lastThought}>{firstLine}</span>
         {items.length > 1 && !isOpen && <span className={styles.count}>{items.length}</span>}
       </Disclosure>
       {isOpen && (

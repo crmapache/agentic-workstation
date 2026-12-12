@@ -2,6 +2,7 @@ import type { MouseEvent, CSSProperties } from 'react'
 import clsx from 'clsx'
 import { X } from 'lucide-react'
 
+import { letterCase } from '../Badge/Badge.utils'
 import { CallLight } from '../CallLight/CallLight'
 import { IconButton } from '../IconButton/IconButton'
 import { Tooltip } from '../Tooltip/Tooltip'
@@ -95,15 +96,17 @@ export const ClosableTab = ({
             {leading && <span className={styles.leading}>{leading}</span>}
             {pinned ? null : isGrow ? (
               <span ref={boxRef} className={styles.cut}>
-                <span ref={wholeRef} className={styles.cutWhole}>
+                <span ref={wholeRef} className={styles.cutWhole} data-case={letterCase(label)}>
                   {label}
                 </span>
-                <span className={styles.cutShown} aria-hidden>
+                <span className={styles.cutShown} data-case={letterCase(label)} aria-hidden>
                   {shown}
                 </span>
               </span>
             ) : (
-              <span className={styles.text}>{label}</span>
+              <span className={styles.text} data-case={letterCase(label)}>
+                {label}
+              </span>
             )}
             {trailing && <span className={styles.trailing}>{trailing}</span>}
           </button>

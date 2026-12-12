@@ -28,7 +28,10 @@ export const GroupBody = ({ group }: GroupBodyProps) => {
       {group.tasks.map((task) => (
         <TaskRow key={task.id} task={task} groupId={group.id} />
       ))}
-      <div className={styles.end} data-group-end="">
+      <div
+        className={styles.end}
+        data-group-end=""
+        data-align-ignore="Add task стоит под своей колонкой, а колонки разной высоты">
         {adding ? (
           <QuickAdd
             placeholder={t('tracker.card.taskPlaceholder')}

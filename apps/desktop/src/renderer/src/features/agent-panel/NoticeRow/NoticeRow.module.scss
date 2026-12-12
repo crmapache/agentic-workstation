@@ -153,19 +153,18 @@
 }
 
 // Ошибка - красная плашка с крестиком: текст CLI как есть, адреса в нём - ссылки. Крестик стоит
-// по первой строке и не раздувает её (control-on-line) - по середине строчных букв, поэтому и
-// поля сверху и снизу сдвинуты на ту же поправку: середина строчных и крестик приходятся ровно
-// на середину однострочной плашки, а глаз центрирует текст по строчным. Справа поле узкое: у
-// крестика своё поле вокруг значка. Кегль и межстрочный - здесь, чтобы крестик мерил ту же
-// строку, что и текст.
+// по первой строке и не раздувает её (control-on-line), а первая строка текста - серединой
+// заглавных на середине своей строки (ADR 0184): крестик и середина заглавных приходятся ровно
+// на середину однострочной плашки, поля сверху и снизу равные. Справа поле узкое: у крестика
+// своё поле вокруг значка. Кегль и межстрочный - здесь, чтобы крестик мерил ту же строку, что и
+// текст.
 .error {
   @include tinted-plaque(var(--color-danger));
 
   display: flex;
   align-items: flex-start;
   gap: var(--space-2);
-  padding: calc(var(--space-3) - var(--offset-lowercase)) var(--space-1)
-    calc(var(--space-3) + var(--offset-lowercase)) var(--space-3);
+  padding: var(--space-3) var(--space-1) var(--space-3) var(--space-3);
   border-radius: var(--radius-md);
   font-size: var(--font-size-sm);
   line-height: var(--line-height-snug);
@@ -184,6 +183,10 @@
   flex-direction: column;
   gap: var(--space-1);
   min-width: 0;
+
+  > :first-child {
+    @include first-line-cap-centered;
+  }
 }
 
 .errorTitle {

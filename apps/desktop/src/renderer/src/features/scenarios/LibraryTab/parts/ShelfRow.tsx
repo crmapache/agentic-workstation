@@ -1,6 +1,8 @@
 import type { MouseEvent } from 'react'
 import clsx from 'clsx'
 
+import { letterCase } from '@agentic-workstation/ui/Badge.utils'
+
 import { OWN_PRESS } from '../LibraryTab.constants'
 import styles from '../LibraryTab.module.scss'
 import type { ShelfRowProps } from '../LibraryTab.types'
@@ -41,7 +43,9 @@ export const ShelfRow = ({ scenario, rowKey, shelf, hidden, kit }: ShelfRowProps
       <ShelfGrip rowKey={rowKey} shelf={shelf} id={idOfRow(rowKey)} kit={kit} />
       <button type="button" className={styles.rowText} onClick={handleEdit}>
         <span className={styles.rowHead}>
-          <span className={styles.rowName}>{scenario.name}</span>
+          <span className={styles.rowName} data-case={letterCase(scenario.name)}>
+            {scenario.name}
+          </span>
           <ShelfLoad load={load} />
         </span>
         <ShelfFacts facts={facts} />

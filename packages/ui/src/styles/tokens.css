@@ -476,6 +476,14 @@
   --size-control-sm: round(calc(24px * var(--font-scale)), 1px);
   --size-control-md: round(calc(30px * var(--font-scale)), 1px);
   --size-control-lg: round(calc(36px * var(--font-scale)), 1px);
+
+  /* Мягкая плашка (Badge soft): значок xs и по space-1 сверху и снизу. На высоте контрола xs
+     значку оставалось по 2 px, и плашка читалась тесной (ADR 0184). */
+  --size-plaque: round(calc(20px * var(--font-scale)), 1px);
+
+  /* Значок в метке мелкого текста (xs): 14 px был заметно выше заглавных и забирал поля
+     плашки (ADR 0184). */
+  --size-icon-xs: 12px;
   --size-icon-sm: 14px;
   --size-icon-md: 16px;
   --size-avatar-sm: round(calc(20px * var(--font-scale)), 1px);
@@ -489,12 +497,6 @@
   --size-switch-height: 18px;
   --size-switch-thumb: 12px;
   --offset-switch-thumb: 12px;
-
-  /* Насколько середина строчных букв ниже середины строки текста интерфейса - доля кегля
-     (em), замер по system-ui. Значок, который ставят по строке текста (кнопки в углу
-     ответа), опускается на неё: глаз центрирует по строчным, и значок ровно по середине
-     строки выглядит задранным. */
-  --offset-lowercase: 0.12em;
 
   /* Значение справа от ползунка («70%», «13 pt»): шкала не прыгает, когда цифр меньше.
      С размером текста не растёт: ползунок размера текста иначе укорачивал бы себя под

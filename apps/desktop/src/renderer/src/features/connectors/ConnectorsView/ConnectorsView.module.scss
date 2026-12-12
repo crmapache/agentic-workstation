@@ -315,6 +315,7 @@
 
 .specName {
   @include code-font;
+  @include cap-centered;
 
   color: var(--color-fg);
   font-size: var(--font-size-sm);
@@ -328,6 +329,11 @@
   min-width: 0;
   color: var(--color-fg-subtle);
   font-size: var(--font-size-xs);
+}
+
+// Путь вызова стоит в ряду с меткой доступа - по середине заглавных, как её подпись (ADR 0184).
+.specPath {
+  @include cap-centered;
 }
 
 .forgottenPath {

@@ -67,12 +67,16 @@
   opacity: var(--opacity-muted);
 }
 
+// Галочка - центром на середине заглавных первой строки заголовка (ADR 0184): кегль и межстрочный
+// - заголовка, чтобы 1lh у них совпадал.
 .check {
   @include button-reset;
+  @include mark-on-first-line(var(--size-icon-md));
 
   display: inline-flex;
-  padding-top: var(--space-0-5);
   border-radius: var(--radius-xs);
+  font-size: var(--font-size-md);
+  line-height: var(--line-height-snug);
 }
 
 .text {
@@ -82,8 +86,10 @@
   min-width: 0;
 }
 
+// Заголовок - первой строкой по заглавным, на одной середине с галочкой слева (ADR 0184).
 .title {
   @include button-reset;
+  @include first-line-cap-centered;
 
   overflow-wrap: anywhere;
   color: var(--color-fg);
@@ -141,13 +147,15 @@
   gap: var(--space-1-5);
 }
 
-// Знак повтора внутри метки срока, после даты: в строке текста метки, по середине строчных.
+// Знак повтора внутри метки срока, после даты: в строке текста метки, центром на середине
+// заглавных, как значок метки слева (ADR 0184), и той же величины. middle ставил бы его на
+// середину строчных - на пиксель ниже.
 .metaIcon {
   display: inline-block;
-  width: var(--size-icon-sm);
-  height: var(--size-icon-sm);
+  width: var(--size-icon-xs);
+  height: var(--size-icon-xs);
   margin-left: var(--space-1);
-  vertical-align: middle;
+  vertical-align: calc(0.5cap - var(--size-icon-xs) / 2);
 }
 
 // Подвал: значок сценария, имя (режется) и состояние прогона справа. Линия - во всю ширину
@@ -169,13 +177,13 @@
   color: var(--color-fg-subtle);
 }
 
-// Имя приподнято на поправку строчных, как подпись метки рядом: значок сценария стоит ровно
-// по середине подвала, а середина строчных ниже неё.
+// Имя - серединой заглавных по середине подвала, как подпись метки прогона справа (она того же
+// кегля, Badge sm): значок, имя, точка и состояние стоят на одной линии (ADR 0184).
 .scenarioName {
   @include truncate;
+  @include cap-centered;
 
   flex: 1 1 auto;
   min-width: 0;
   color: var(--color-fg-muted);
-  translate: 0 calc(var(--offset-lowercase) * -1);
 }

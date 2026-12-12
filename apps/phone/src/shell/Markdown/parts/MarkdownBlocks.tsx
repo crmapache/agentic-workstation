@@ -1,5 +1,7 @@
 import type { Token, Tokens } from 'marked'
 
+import { letterCase } from '@agentic-workstation/ui/Badge.utils'
+
 import styles from '../Markdown.module.scss'
 import { listMarker, codeLanguage, isProseBlock, clipboardText } from '../Markdown.utils'
 import { CodeBlock } from './CodeBlock'
@@ -96,7 +98,7 @@ const Block = ({ token }: { token: Token }) => {
 
       // Цитатой модель отдаёт текст, который несут дальше (письмо, сообщение) - у неё копия.
       return (
-        <blockquote className={styles.quote}>
+        <blockquote className={styles.quote} data-case={letterCase(quote.text)}>
           <span className={styles.quoteCopy}>
             <CopyButton text={clipboardText(quote.text)} />
           </span>

@@ -29,11 +29,11 @@ $dot-lane: calc(var(--size-status-dot) + var(--space-2));
   gap: var(--space-2);
 
   // Точка тона, как отметки в журнале событий: оранжевая у обычного уведомления, красная у ошибки.
-  // Стоит по середине строчных букв, а не строки: глаз центрирует по ним.
+  // Стоит по середине первой строки - это середина заглавных строки (.lead, ADR 0184).
   &::before {
     content: '';
     position: absolute;
-    top: calc((1lh - var(--size-status-dot)) / 2 + var(--offset-lowercase));
+    top: calc((1lh - var(--size-status-dot)) / 2);
     right: calc(100% + var(--space-2));
     width: var(--size-status-dot);
     height: var(--size-status-dot);
@@ -42,7 +42,11 @@ $dot-lane: calc(var(--size-status-dot) + var(--space-2));
   }
 }
 
+// Первая строка - серединой заглавных (из одних строчных - строчных) на середине своей строки, где
+// стоят точка и крестик (ADR 0184).
 .lead {
+  @include first-line-cap-centered;
+
   flex: 1;
   min-width: 0;
 }
@@ -117,7 +121,7 @@ $dot-lane: calc(var(--size-status-dot) + var(--space-2));
   margin-top: var(--space-2);
 }
 
-// Значки по первой строке - тоже по середине строчных, как кнопки в углу ответа.
+// Значки по первой строке - на её середине, как кнопки в углу ответа.
 .tools {
   @include control-on-line;
 

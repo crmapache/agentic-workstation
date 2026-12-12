@@ -60,6 +60,8 @@
 }
 
 .provider {
+  @include cap-centered;
+
   flex-shrink: 0;
   color: var(--color-fg-subtle);
   font-size: var(--font-size-xs);
@@ -204,6 +206,7 @@
 
 .itemName {
   @include truncate;
+  @include cap-centered;
 
   color: var(--color-fg);
   font-size: var(--font-size-sm);
@@ -213,6 +216,7 @@
 .itemOpen {
   @include button-reset;
   @include truncate;
+  @include cap-centered;
 
   color: var(--color-fg);
   font-size: var(--font-size-sm);

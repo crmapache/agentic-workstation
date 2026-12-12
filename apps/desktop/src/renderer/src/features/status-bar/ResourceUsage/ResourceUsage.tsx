@@ -21,7 +21,9 @@ export const ResourceUsage = () => {
 
   return (
     <Tooltip label={t('statusBar.usageHint')} placement="top">
-      <span className={styles.usage}>
+      <span
+        className={styles.usage}
+        data-align-ignore="метрики справа и путь слева - разные группы на краях строки состояния: каждая стоит по центру строки по своим буквам, общая базовая линия с путём из строчных им не нужна">
         <span className={styles.metric}>
           {t('statusBar.cpu')}
           <span className={styles.value}>

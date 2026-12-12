@@ -24,6 +24,7 @@
 
 .title {
   @include truncate;
+  @include cap-centered;
 
   flex: 1;
   min-width: 0;
@@ -33,6 +34,8 @@
 }
 
 .meta {
+  @include cap-centered;
+
   flex-shrink: 0;
   color: var(--color-fg-subtle);
   font-size: var(--font-size-xs);

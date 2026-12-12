@@ -23,14 +23,15 @@
   white-space: nowrap;
 }
 
-// Подпись приподнята на поправку строчных (как у ClosableTab): глаз центрирует по середине
-// строчных, а она ниже середины строки. Точка и значок стоят ровно по середине метки, и
-// подпись обычным регистром строго по рамкам читалась ниже них (ADR 0183).
+// Середина заглавных подписи - по середине метки, на одной линии с точкой и значком (ADR 0184).
+// Строка обычная, а не плотная метки: поля над заглавными хватает на надстрочный знак (Й, Ё), и
+// обрезка многоточием его не режет.
 .label {
   @include truncate;
+  @include cap-centered;
 
   min-width: 0;
-  translate: 0 calc(var(--offset-lowercase) * -1);
+  line-height: var(--line-height-normal);
 }
 
 .marker,
@@ -63,8 +64,19 @@
 .icon {
   display: block;
   flex: none;
-  width: var(--size-icon-sm);
-  height: var(--size-icon-sm);
+  width: var(--size-icon-xs);
+  height: var(--size-icon-xs);
+}
+
+// sm - метка в строке текста sm рядом с другой подписью (подвал карточки трекера): кегль и
+// значок на ступень крупнее, и подписи стоят на одной линии, а не мельче соседа (ADR 0184).
+.sm {
+  font-size: var(--font-size-sm);
+
+  .icon {
+    width: var(--size-icon-sm);
+    height: var(--size-icon-sm);
+  }
 }
 
 .marker .icon,
@@ -73,14 +85,20 @@
 }
 
 // Капса и рамки нет (ADR 0183): капс с разрядкой у каждой метки перекрикивал текст рядом, а
-// рамка удваивала край плашки на фоне карточки.
+// рамка удваивала край плашки на фоне карточки. Высота - своя, плашки: значку xs остаются поля
+// сверху и снизу (ADR 0184).
 .soft {
   @include tinted-fill(var(--tone));
 
   gap: var(--space-1);
+  height: var(--size-plaque);
   padding: 0 var(--space-1-5);
   border-radius: var(--radius-sm);
   font-weight: var(--font-weight-medium);
+}
+
+.sm.soft {
+  height: var(--size-control-sm);
 }
 
 .neutral {

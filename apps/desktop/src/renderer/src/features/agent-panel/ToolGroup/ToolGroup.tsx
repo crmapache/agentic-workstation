@@ -2,6 +2,7 @@ import { memo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Badge } from '@agentic-workstation/ui/Badge'
+import { letterCase } from '@agentic-workstation/ui/Badge.utils'
 import { Disclosure } from '@agentic-workstation/ui/Disclosure'
 
 import { useFeedScope, useAwaitingTool } from '../feed-scope.context'
@@ -41,7 +42,10 @@ export const ToolGroup = memo(({ items }: ToolGroupProps) => {
 
   return (
     <div className={styles.toolGroup}>
-      <Disclosure expanded={isOpen} onClick={handleToggle}>
+      <Disclosure
+        expanded={isOpen}
+        data-case={letterCase(isCollapsed ? count : toolTarget(current, projectPath))}
+        onClick={handleToggle}>
         {isCollapsed ? (
           <span className={styles.target}>{count}</span>
         ) : (

@@ -2,6 +2,7 @@ import { Workflow, AlarmClock } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
 import { Badge } from '@agentic-workstation/ui/Badge'
+import { letterCase } from '@agentic-workstation/ui/Badge.utils'
 
 import styles from '../CardTile.module.scss'
 import type { CardScenarioProps } from '../CardTile.types'
@@ -30,9 +31,11 @@ export const CardScenario = ({ card }: CardScenarioProps) => {
       ) : (
         <Workflow className={styles.footerIcon} aria-hidden />
       )}
-      <span className={styles.scenarioName}>{name}</span>
+      <span className={styles.scenarioName} data-case={letterCase(name)}>
+        {name}
+      </span>
       {run && (
-        <Badge tone={run.tone} variant="status">
+        <Badge tone={run.tone} variant="status" size="sm">
           {run.label}
         </Badge>
       )}

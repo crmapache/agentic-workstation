@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next'
 
 import { Badge } from '@agentic-workstation/ui/Badge'
+import { letterCase } from '@agentic-workstation/ui/Badge.utils'
 
 import styles from '../AgentLog.module.scss'
 import type { ProgressStepsProps } from '../AgentLog.types'
@@ -21,7 +22,10 @@ export const ProgressSteps = ({ steps }: ProgressStepsProps) => {
         const chip = toolChip(step)
 
         return (
-          <div key={index} className={styles.step}>
+          <div
+            key={index}
+            className={styles.step}
+            data-case={letterCase(step.activity || step.tool)}>
             <Badge tone={chipTone(chip)} variant="soft">
               {t(CHIP_KEYS[chip])}
             </Badge>

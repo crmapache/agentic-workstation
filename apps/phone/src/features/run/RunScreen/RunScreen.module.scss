@@ -77,6 +77,7 @@
 
 .stepTitle {
   @include truncate;
+  @include cap-centered;
 
   flex: 1;
   color: var(--color-fg);
@@ -85,6 +86,7 @@
 
 .stepCost {
   @include code-font;
+  @include cap-centered;
 
   flex: none;
   color: var(--color-fg-subtle);

@@ -22,10 +22,13 @@
   min-width: 0;
 }
 
+// Путь - серединой букв по середине строки состояния (ADR 0184): по рамке строки он стоял на
+// пиксель ниже.
 .path {
   @include button-reset;
   @include truncate;
   @include code-font;
+  @include cap-centered;
 
   min-width: 0;
   color: inherit;

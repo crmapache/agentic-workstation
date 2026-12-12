@@ -8,31 +8,32 @@
 
 // Чип вида: мягкая плашка, как у вызовов (Badge soft, ADR 0183) - обычным регистром, заливка
 // без рамки. Тон - свой цвет агента: серым он сливался с Think соседней строки; красный -
-// только у упавшего (цвет смыслом, ADR 0006). Badge тона агента не знает, поэтому чип свой.
-// Снизу поле шире на две поправки строчных: подпись встаёт на поправку выше середины, как
-// подпись Badge, - глаз центрирует по строчным.
+// только у упавшего (цвет смыслом, ADR 0006). Badge тона агента не знает, поэтому чип свой, но
+// той же высоты и с той же середины заглавных (ADR 0184).
 .chip {
   --tone: var(--color-agent);
 
   @include tinted-fill(var(--tone));
+  @include cap-centered(var(--size-plaque));
 
-  display: inline-flex;
+  display: inline-block;
   flex-shrink: 0;
-  align-items: center;
-  height: var(--size-control-xs);
-  padding: 0 var(--space-1-5) calc(var(--offset-lowercase) * 2);
+  padding-inline: var(--space-1-5);
   border-radius: var(--radius-sm);
   font-size: var(--font-size-xs);
   font-weight: var(--font-weight-medium);
-  line-height: var(--line-height-tight);
+  white-space: nowrap;
 }
 
 .chipFailed {
   --tone: var(--color-danger);
 }
 
+// Подпись строки ленты - серединой заглавных по середине строки, как подпись метки и центр
+// стрелки рядом (ADR 0184): иначе текст стоял на пиксель ниже метки.
 .type {
   @include code-font;
+  @include cap-centered;
 
   flex-shrink: 0;
   color: var(--color-fg);
@@ -45,6 +46,7 @@
 
 .description {
   @include truncate;
+  @include cap-centered;
 
   flex: 1;
   min-width: 0;
@@ -54,6 +56,7 @@
 
 .duration {
   @include code-font;
+  @include cap-centered;
 
   flex-shrink: 0;
   color: var(--color-fg-disabled);

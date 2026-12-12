@@ -4,6 +4,7 @@ import { ChevronRight } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
 import { Badge } from '@agentic-workstation/ui/Badge'
+import { letterCase } from '@agentic-workstation/ui/Badge.utils'
 
 import { useFeedScope, useAwaitingTool } from '../feed-scope.context'
 import { ROW_ICON_SIZE, ROW_ICON_STROKE } from '../panel.constants'
@@ -45,6 +46,7 @@ export const ToolHead = ({ tool, meta, canOpen, expanded, onToggle }: ToolHeadPr
   return (
     <div
       className={clsx(styles.toolHead, canOpen && styles.openable)}
+      data-case={letterCase(target)}
       role={canOpen ? 'button' : undefined}
       tabIndex={canOpen ? 0 : undefined}
       aria-expanded={canOpen ? expanded : undefined}

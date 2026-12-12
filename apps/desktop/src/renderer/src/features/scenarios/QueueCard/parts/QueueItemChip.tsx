@@ -3,6 +3,7 @@ import clsx from 'clsx'
 import { OctagonPause } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
+import { letterCase } from '@agentic-workstation/ui/Badge.utils'
 import { isAreaPress } from '@agentic-workstation/ui/Card.utils'
 import { Tooltip } from '@agentic-workstation/ui/Tooltip'
 
@@ -71,12 +72,18 @@ export const QueueItemChip = ({ queue, item, number, run, goOn }: QueueItemChipP
           <div className={styles.itemHead}>
             {item.runId ? (
               <Tooltip label={t('scenarios.queues.items.open')}>
-                <button type="button" className={styles.itemOpen} onClick={handleOpen}>
+                <button
+                  type="button"
+                  className={styles.itemOpen}
+                  data-case={letterCase(item.scenarioName)}
+                  onClick={handleOpen}>
                   {item.scenarioName}
                 </button>
               </Tooltip>
             ) : (
-              <span className={styles.itemName}>{item.scenarioName}</span>
+              <span className={styles.itemName} data-case={letterCase(item.scenarioName)}>
+                {item.scenarioName}
+              </span>
             )}
             {item.placeholder || item.state === 'skipped' ? (
               <ScenarioStatePill of="step" state="skipped" />

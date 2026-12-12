@@ -56,13 +56,15 @@ export const RunHistory = ({
                   <Badge tone={RUN_TONES[run.state] ?? 'neutral'}>
                     {t(`runState.${run.state}`, { defaultValue: run.state })}
                   </Badge>
-                  {[
-                    momentText(run.startedAt - screen.offset, now),
-                    run.startedAt > 0 && durationText(t, runWorked(run, now + screen.offset)),
-                    costText(run.cost),
-                  ]
-                    .filter(Boolean)
-                    .join(' · ')}
+                  <span className={styles.runFacts}>
+                    {[
+                      momentText(run.startedAt - screen.offset, now),
+                      run.startedAt > 0 && durationText(t, runWorked(run, now + screen.offset)),
+                      costText(run.cost),
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </span>
                 </>
               }
               aside={

@@ -1,3 +1,5 @@
+@use '@agentic-workstation/ui/mixins' as *;
+
 .callBar {
   display: flex;
   align-items: center;
@@ -9,6 +11,8 @@
 // Живой текст реплики - одной строкой: длинная реплика уходит многоточием, целиком она будет
 // в ленте, когда уйдёт в чат.
 .heard {
+  @include cap-centered;
+
   flex: 1;
   min-width: 0;
   overflow: hidden;

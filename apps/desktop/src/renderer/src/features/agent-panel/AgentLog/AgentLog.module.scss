@@ -41,6 +41,7 @@
 .stepText {
   @include truncate;
   @include code-font;
+  @include cap-centered;
 
   min-width: 0;
   color: var(--color-fg-muted);

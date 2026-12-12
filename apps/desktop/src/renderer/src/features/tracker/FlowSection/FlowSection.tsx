@@ -2,6 +2,8 @@ import { clsx } from 'clsx'
 import { Pencil, Trash2, ArrowUp, ArrowDown, ChevronRight } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
+import { letterCase } from '@agentic-workstation/ui/Badge.utils'
+
 import { useTrackerActions } from '../tracker.actions'
 import { useTrackerStore } from '../tracker.store'
 import { ActionsMenu } from '../ActionsMenu/ActionsMenu'
@@ -74,17 +76,24 @@ export const FlowSection = ({ flow, projectId }: FlowSectionProps) => {
           onClick={() => toggleFlow(flow.id)}>
           <ChevronRight className={clsx(styles.chevron, !collapsed && styles.open)} aria-hidden />
           <span className={styles.titles}>
-            <span className={styles.title}>{flow.title}</span>
+            <span className={styles.title} data-case={letterCase(flow.title)}>
+              {flow.title}
+            </span>
             {flow.subtitle && <span className={styles.subtitle}>{flow.subtitle}</span>}
           </span>
-          <span className={styles.count}>
+          <span
+            className={styles.count}
+            data-align-ignore="счётчик стоит на базовой линии заголовка, а не по центру шапки: подписи разного кегля в одной строке - по базовой линии">
             {t('tracker.flow.summary', {
               groups: t('tracker.flow.groups', { count: flow.groups.length }),
               tasks: t('tracker.flow.tasks', { count: tasks }),
             })}
           </span>
         </button>
-        <span className={styles.tools} onMouseDown={(event) => event.stopPropagation()}>
+        <span
+          className={styles.tools}
+          data-align-ignore="меню всего потока - по середине шапки, на середине заглавных заголовка; счётчик рядом стоит на базовой линии заголовка"
+          onMouseDown={(event) => event.stopPropagation()}>
           <ActionsMenu label={t('tracker.flow.menu')} items={items} />
         </span>
       </header>

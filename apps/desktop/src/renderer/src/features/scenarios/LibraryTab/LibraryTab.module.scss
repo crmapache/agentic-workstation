@@ -112,6 +112,7 @@
 
 .rowName {
   @include truncate;
+  @include cap-centered;
 
   min-width: 0;
   color: var(--color-fg-strong);

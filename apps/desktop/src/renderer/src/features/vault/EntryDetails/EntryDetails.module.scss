@@ -198,6 +198,7 @@
 
 .useWhen {
   @include code-font;
+  @include cap-centered;
 
   flex: none;
   color: var(--color-fg-muted);

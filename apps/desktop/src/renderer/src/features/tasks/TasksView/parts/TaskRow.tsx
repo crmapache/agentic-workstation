@@ -47,7 +47,9 @@ export const TaskRow = ({ task, lastRun, life, now }: TaskRowProps) => {
         {lastRun ? (
           <button type="button" className={styles.lastRun} onClick={() => openRun(lastRun.id)}>
             <Badge tone={STATE_TONES[lastRun.state]}>{t(`tasks.states.${lastRun.state}`)}</Badge>
-            {t('tasks.row.lastRun', { when: words.moment(lastRun.startedAt, now) })}
+            <span className={styles.lastRunWhen}>
+              {t('tasks.row.lastRun', { when: words.moment(lastRun.startedAt, now) })}
+            </span>
           </button>
         ) : (
           <span className={styles.when}>

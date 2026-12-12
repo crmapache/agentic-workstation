@@ -206,16 +206,12 @@
   }
 }
 
-// Подпись приподнята на поправку строчных: глаз центрирует по середине строчных, а она ниже
-// середины строки. Точка слева и крестик стоят ровно по середине вкладки, и подпись строго по
-// рамкам читалась ниже них. Знаки остаются на месте, приподнята только подпись.
-.text,
-.cut {
-  translate: 0 calc(var(--offset-lowercase) * -1);
-}
-
+// Подпись - серединой заглавных по середине вкладки, на одной линии с точкой слева и крестиком
+// (ADR 0184). Поднятая на поправку строчных, она читалась на пиксель выше середины капсулы
+// (замечание владельца).
 .text {
   @include truncate;
+  @include cap-centered;
 }
 
 .fill:has(.leading, .trailing) .text {
@@ -256,6 +252,8 @@
 }
 
 .cutWhole {
+  @include cap-centered;
+
   display: block;
   overflow: hidden;
   white-space: pre;
@@ -263,6 +261,8 @@
 }
 
 .cutShown {
+  @include cap-centered;
+
   position: absolute;
   inset: 0;
   overflow: hidden;

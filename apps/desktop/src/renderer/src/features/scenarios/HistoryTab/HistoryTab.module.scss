@@ -61,6 +61,7 @@
 
 .runName {
   @include truncate;
+  @include cap-centered;
 
   flex: 0 1 auto;
   min-width: 0;
@@ -91,6 +92,7 @@
 .colCost {
   @include truncate;
   @include code-font;
+  @include cap-centered;
 
   color: var(--color-fg-subtle);
   font-size: var(--font-size-xs);

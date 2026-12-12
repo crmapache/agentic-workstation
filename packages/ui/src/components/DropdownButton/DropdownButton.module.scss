@@ -44,8 +44,11 @@
   background-color: var(--color-bg-selected);
 }
 
+// Подпись - серединой заглавных (из одних строчных, как «main», - строчных) по середине кнопки, на
+// одной линии со значком и шевроном (ADR 0184).
 .label {
   @include truncate;
+  @include cap-centered;
 }
 
 .chevron {

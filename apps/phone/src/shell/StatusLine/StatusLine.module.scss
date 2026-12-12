@@ -8,6 +8,7 @@
 
 .text {
   @include truncate;
+  @include cap-centered;
 
   flex: 1 1 auto;
   min-width: 0;

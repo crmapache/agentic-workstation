@@ -203,6 +203,8 @@
 }
 
 .stepPlace {
+  @include cap-centered;
+
   color: var(--color-fg-subtle);
   font-size: var(--font-size-xs);
   white-space: nowrap;
@@ -214,6 +216,7 @@
 
 .stepTime {
   @include code-font;
+  @include cap-centered;
 
   color: var(--color-fg-subtle);
   font-size: var(--font-size-xs);

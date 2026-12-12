@@ -102,6 +102,8 @@
 
 // Цитата - свой блок раскладки (flow-root): плавающая копия не вылезает из неё в следующий блок.
 .quote {
+  @include first-line-cap-centered;
+
   display: flow-root;
   margin: 0;
   padding-left: var(--space-3);
@@ -109,17 +111,18 @@
   color: var(--color-fg-muted);
 }
 
-// Копия цитаты - справа вверху, центром на середине строчных первой строки; наведения нет, она
+// Копия цитаты - справа вверху, центром на середине заглавных первой строки (ADR 0184); наведения нет, она
 // видна всегда. Текст первых строк её обтекает, дальше цитата идёт во всю ширину, а не отдаёт
 // полосу под кнопку на всю высоту. Блоки после неё - с зазором, как в корне (там это gap флекса,
 // а флекс плавающую кнопку не обтекает).
 .quoteCopy {
-  --line: calc(var(--font-size-md) * var(--line-height-normal));
+  @include control-in-first-line(var(--size-touch-target));
 
   display: flex;
   float: right;
-  margin: round(calc((var(--line) - var(--size-touch-target)) / 2 + var(--offset-lowercase)), 1px)
-    calc(var(--space-2) * -1) 0 var(--space-1);
+  margin-right: calc(var(--space-2) * -1);
+  margin-bottom: 0;
+  margin-left: var(--space-1);
   user-select: none;
 
   ~ * + * {

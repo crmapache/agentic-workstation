@@ -31,6 +31,8 @@
 }
 
 .grantName {
+  @include cap-centered;
+
   color: var(--color-fg);
   font-size: var(--font-size-md);
 }

@@ -6,9 +6,12 @@
   min-width: 0;
 }
 
+// Подпись строки ленты - серединой заглавных по середине строки, как подпись метки и центр
+// стрелки рядом (ADR 0184): иначе текст стоял на пиксель ниже метки.
 .target {
   @include truncate;
   @include code-font;
+  @include cap-centered;
 
   min-width: 0;
   color: var(--color-fg-muted);
@@ -17,6 +20,7 @@
 
 .count {
   @include code-font;
+  @include cap-centered;
 
   flex-shrink: 0;
   color: var(--color-fg-subtle);

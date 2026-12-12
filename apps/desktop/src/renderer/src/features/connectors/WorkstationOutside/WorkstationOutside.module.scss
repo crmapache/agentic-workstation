@@ -17,6 +17,7 @@
 
 .address {
   @include code-font;
+  @include cap-centered;
 
   overflow: hidden;
   color: var(--color-fg-muted);

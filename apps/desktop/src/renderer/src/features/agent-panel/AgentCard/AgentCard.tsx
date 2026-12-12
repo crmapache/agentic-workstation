@@ -2,6 +2,7 @@ import { memo, useState } from 'react'
 import clsx from 'clsx'
 import { useTranslation } from 'react-i18next'
 
+import { letterCase } from '@agentic-workstation/ui/Badge.utils'
 import { Disclosure } from '@agentic-workstation/ui/Disclosure'
 
 import { agentType, isWorkflow, agentDescription } from '../agents.utils'
@@ -24,14 +25,21 @@ export const AgentCard = memo(({ tool, steps }: AgentCardProps) => {
   const isFailed = tool.status === 'error' || tool.status === 'denied'
 
   const handleToggle = () => setIsOpen((value) => !value)
+  const chip = isWorkflow(tool)
+    ? t('agentPanel.agents.chipWorkflow')
+    : t('agentPanel.agents.chipAgent')
 
   return (
     <div className={styles.agentCard}>
-      <Disclosure expanded={isOpen && canOpen} disabled={!canOpen} onClick={handleToggle}>
-        <span className={clsx(styles.chip, isFailed && styles.chipFailed)}>
-          {isWorkflow(tool)
-            ? t('agentPanel.agents.chipWorkflow')
-            : t('agentPanel.agents.chipAgent')}
+      <Disclosure
+        expanded={isOpen && canOpen}
+        disabled={!canOpen}
+        data-case={letterCase(agentType(tool, t))}
+        onClick={handleToggle}>
+        <span
+          className={clsx(styles.chip, isFailed && styles.chipFailed)}
+          data-case={letterCase(chip)}>
+          {chip}
         </span>
         <span className={clsx(styles.type, isFailed && styles.failed)}>{agentType(tool, t)}</span>
         {/* Поручение стоит в шапке и пока агент работает: «чем он занят» - единственное, что

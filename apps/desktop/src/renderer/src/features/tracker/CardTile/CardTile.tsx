@@ -3,6 +3,7 @@ import { useMemo } from 'react'
 import { clsx } from 'clsx'
 import { useTranslation } from 'react-i18next'
 
+import { letterCase } from '@agentic-workstation/ui/Badge.utils'
 import { ChoiceMark } from '@agentic-workstation/ui/ChoiceMark'
 
 import { useTrackerActions } from '../tracker.actions'
@@ -81,6 +82,7 @@ export const CardTile = ({ card, groupId, followUp, rootId }: CardTileProps) => 
           <button
             type="button"
             className={styles.title}
+            data-case={letterCase(card.title)}
             onClick={handleTitleClick}
             onKeyDown={handleKey}>
             {card.title}

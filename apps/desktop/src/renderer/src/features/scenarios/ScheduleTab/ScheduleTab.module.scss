@@ -118,14 +118,20 @@
 }
 
 .rhythm {
+  @include cap-centered;
+
   color: var(--color-fg-muted);
 }
 
 .missedNote {
+  @include cap-centered;
+
   color: var(--color-warning);
 }
 
 .noAnswers {
+  @include cap-centered;
+
   color: var(--color-fg-subtle);
 }
 

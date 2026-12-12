@@ -1,6 +1,7 @@
 import { useId } from 'react'
 import clsx from 'clsx'
 
+import { letterCase } from '../Badge/Badge.utils'
 import { ProgressBar } from '../ProgressBar/ProgressBar'
 import { useFold, useCountdown } from './Toast.hooks'
 import styles from './Toast.module.scss'
@@ -39,7 +40,9 @@ export const Toast = ({
       {...holdProps}>
       {/* Первая строка - та, у которой точка тона и кнопки: «от кого», а без него - заголовок. */}
       <div className={clsx(styles.header, eyebrow ? styles.eyebrow : styles.title)}>
-        <div className={styles.lead}>{eyebrow || title}</div>
+        <div className={styles.lead} data-case={letterCase(eyebrow || title)}>
+          {eyebrow || title}
+        </div>
         <ToastTools
           fold={more && canFold ? { more, isExpanded, textId, onToggle: toggle } : undefined}
           expand={expand}

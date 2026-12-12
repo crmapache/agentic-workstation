@@ -1,6 +1,7 @@
 import { X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
+import { letterCase } from '@agentic-workstation/ui/Badge.utils'
 import { IconButton } from '@agentic-workstation/ui/IconButton'
 
 import { ERROR_TITLE_KEYS } from '../NoticeRow.constants'
@@ -35,9 +36,13 @@ export const ErrorRow = ({ item }: NoticeItemProps) => {
   return (
     <div role="alert" className={styles.error}>
       <div className={styles.errorBody}>
-        {title && <span className={styles.errorTitle}>{title}</span>}
+        {title && (
+          <span className={styles.errorTitle} data-case={letterCase(title)}>
+            {title}
+          </span>
+        )}
         {text && (
-          <span className={styles.errorText}>
+          <span className={styles.errorText} data-case={letterCase(text)}>
             <LinkedText text={text} pathTone="inherit" />
           </span>
         )}

@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 
 import { isInQueue, isLockedWith } from '@shared/tracker'
 
+import { letterCase } from '@agentic-workstation/ui/Badge.utils'
 import { HelpButton } from '@agentic-workstation/ui/HelpButton'
 import { Modal } from '@agentic-workstation/ui/Modal'
 
@@ -134,7 +135,11 @@ export const CardModal = (props: CardModalProps) => {
         {isLocked && lock && (
           <p className={styles.lock}>
             <Lock className={styles.lockIcon} aria-hidden />
-            {t(`tracker.cardModal.locked.${lock}`)}
+            <span
+              className={styles.lockText}
+              data-case={letterCase(t(`tracker.cardModal.locked.${lock}`))}>
+              {t(`tracker.cardModal.locked.${lock}`)}
+            </span>
           </p>
         )}
         {editing || !card ? (

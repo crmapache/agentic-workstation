@@ -1,6 +1,7 @@
 import clsx from 'clsx'
 import { ChevronDown } from 'lucide-react'
 
+import { letterCase } from '../Badge/Badge.utils'
 import {
   BUTTON_ICON_SIZE,
   BUTTON_CHEVRON_SIZE,
@@ -16,6 +17,8 @@ import type { ButtonProps } from './Button.types'
  * необратимое (удалить), тонированное красным, dashed - приглашение добавить (рамка пунктиром),
  * tinted - действие внутри цветной плашки, в её тоне. menu - открывает меню действий: стрелка
  * справа, открытое меню держит кнопку нажатой. Кнопка только с иконкой - IconButton.
+ * Простой текст встаёт серединой заглавных (из одних строчных - строчных) по середине кнопки
+ * (ADR 0184); сложное содержимое (подсказка клавиши, счётчик) - как есть, рядами с зазором.
  */
 export const Button = ({
   variant = 'secondary',
@@ -39,7 +42,13 @@ export const Button = ({
         aria-hidden
       />
     )}
-    {children}
+    {typeof children === 'string' || typeof children === 'number' ? (
+      <span className={styles.label} data-case={letterCase(children)}>
+        {children}
+      </span>
+    ) : (
+      children
+    )}
     {menu && (
       <ChevronDown
         className={styles.chevron}

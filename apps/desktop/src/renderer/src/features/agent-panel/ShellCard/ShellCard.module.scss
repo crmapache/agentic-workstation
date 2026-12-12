@@ -22,6 +22,7 @@
 .running {
   @include breathing;
   @include code-font;
+  @include cap-centered;
 
   flex-shrink: 0;
   color: var(--color-fg-accent);
@@ -31,6 +32,7 @@
 .command {
   @include truncate;
   @include code-font;
+  @include cap-centered;
 
   flex: 1;
   min-width: 0;

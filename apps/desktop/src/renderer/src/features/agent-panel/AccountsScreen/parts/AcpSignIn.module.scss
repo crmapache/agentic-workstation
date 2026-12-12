@@ -17,6 +17,8 @@
 }
 
 .name {
+  @include cap-centered;
+
   color: var(--color-fg-strong);
   font-size: var(--font-size-md);
 }

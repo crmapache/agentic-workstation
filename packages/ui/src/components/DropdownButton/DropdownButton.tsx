@@ -1,6 +1,7 @@
 import clsx from 'clsx'
 import { ChevronDown } from 'lucide-react'
 
+import { letterCase } from '../Badge/Badge.utils'
 import { CHEVRON_SIZE, CHEVRON_STROKE_WIDTH } from './DropdownButton.constants'
 import styles from './DropdownButton.module.scss'
 import type { DropdownButtonProps } from './DropdownButton.types'
@@ -28,7 +29,9 @@ export const DropdownButton = ({
     className={clsx(styles.dropdownButton, styles[size])}
     {...rest}>
     {leading}
-    <span className={styles.label}>{labelContent ?? label}</span>
+    <span className={styles.label} data-case={letterCase(labelContent ?? label)}>
+      {labelContent ?? label}
+    </span>
     {chevron && (
       <ChevronDown
         className={styles.chevron}

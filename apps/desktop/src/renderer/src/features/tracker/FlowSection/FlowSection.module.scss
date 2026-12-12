@@ -24,11 +24,14 @@
   user-select: none;
 }
 
+// Заголовок и счётчик разного кегля - на одной базовой линии (ADR 0184): по центру строки их
+// базовые линии расходились на 2 px. Стрелка - у первой строки заголовка, центром на середине
+// его заглавных, и с подзаголовком тоже.
 .toggle {
   @include button-reset;
 
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: var(--space-2);
   min-width: 0;
   text-align: left;
@@ -36,10 +39,14 @@
 }
 
 .chevron {
+  @include mark-on-first-line(var(--size-icon-md));
+
   display: block;
   flex: none;
   width: var(--size-icon-md);
   height: var(--size-icon-md);
+  font-size: var(--font-size-lg);
+  line-height: var(--line-height-normal);
   color: var(--color-fg-muted);
   transition: transform var(--duration-fast) var(--easing-standard);
 }
@@ -51,15 +58,18 @@
 .titles {
   display: flex;
   flex-direction: column;
+  align-self: baseline;
   gap: var(--space-0-5);
   min-width: 0;
 }
 
 .title {
   @include truncate;
+  @include cap-centered;
 
   color: var(--color-fg-strong);
   font-size: var(--font-size-lg);
+  line-height: var(--line-height-normal);
   font-weight: var(--font-weight-semibold);
 }
 
@@ -75,6 +85,7 @@
   @include code-font;
 
   flex: none;
+  align-self: baseline;
   margin-left: auto;
   color: var(--color-fg-subtle);
   font-size: var(--font-size-xs);

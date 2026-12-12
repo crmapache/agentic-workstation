@@ -3,6 +3,7 @@ import clsx from 'clsx'
 import { Star, Trash2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
+import { letterCase } from '@agentic-workstation/ui/Badge.utils'
 import { IconButton } from '@agentic-workstation/ui/IconButton'
 import { Tooltip } from '@agentic-workstation/ui/Tooltip'
 
@@ -47,7 +48,9 @@ export const PastRunRow = ({ run, now, words, onOpen, onStar, onDelete }: PastRu
       role="presentation"
       onClick={handlePress}>
       <button type="button" className={clsx(styles.colRun, styles.runOpen)} onClick={handleOpen}>
-        <span className={styles.runName}>{run.scenarioName}</span>
+        <span className={styles.runName} data-case={letterCase(run.scenarioName)}>
+          {run.scenarioName}
+        </span>
         {hasAnswers && (
           <span className={styles.answers}>
             <ScenarioFormsAnswers inputs={run.inputs} />

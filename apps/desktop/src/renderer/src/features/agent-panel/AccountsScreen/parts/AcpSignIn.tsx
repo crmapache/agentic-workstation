@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import type { AccountsState } from '@shared/accounts'
 
 import { Badge } from '@agentic-workstation/ui/Badge'
+import { letterCase } from '@agentic-workstation/ui/Badge.utils'
 import { Button } from '@agentic-workstation/ui/Button'
 
 import { OUTCOME_VIEWS } from '../AccountsScreen.constants'
@@ -38,7 +39,9 @@ export const AcpSignIn = ({ accounts }: { accounts: AccountsState }) => {
       }>
       <div className={styles.card}>
         <div className={styles.row}>
-          <span className={styles.name}>
+          <span
+            className={styles.name}
+            data-case={letterCase(account?.email || t('agentPanel.accounts.acp.account'))}>
             {account?.email || t('agentPanel.accounts.acp.account')}
           </span>
           {account?.signedIn === true && (

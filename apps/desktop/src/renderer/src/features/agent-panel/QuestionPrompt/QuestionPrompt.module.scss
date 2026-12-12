@@ -34,6 +34,8 @@
 }
 
 .pickAny {
+  @include cap-centered;
+
   color: var(--color-fg-muted);
   font-size: var(--font-size-xs);
 }

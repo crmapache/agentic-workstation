@@ -3,6 +3,7 @@
 // Время справа в шапке - моно с ровными цифрами: соседние строки не пляшут, пока тикают.
 .elapsedTime {
   @include code-font;
+  @include cap-centered;
 
   flex-shrink: 0;
   color: var(--color-fg-subtle);

@@ -1,6 +1,7 @@
 import { clsx } from 'clsx'
 import { useTranslation } from 'react-i18next'
 
+import { letterCase } from '@agentic-workstation/ui/Badge.utils'
 import { ChoiceMark } from '@agentic-workstation/ui/ChoiceMark'
 
 import styles from '../CardModal.module.scss'
@@ -30,7 +31,11 @@ export const CardView = ({ card, today, onToggleDone }: CardViewProps) => {
             <ChoiceMark shape="square" checked={card.done} tone="success" />
           </button>
           <div className={styles.titles}>
-            <h3 className={clsx(styles.viewTitle, card.done && styles.viewDone)}>{card.title}</h3>
+            <h3
+              className={clsx(styles.viewTitle, card.done && styles.viewDone)}
+              data-case={letterCase(card.title)}>
+              {card.title}
+            </h3>
             {card.subtitle && <p className={styles.viewSubtitle}>{card.subtitle}</p>}
           </div>
         </div>

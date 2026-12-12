@@ -3,6 +3,7 @@
 // Итог вызова - мелким моно тише цели: это подпись, а не содержание строки.
 .meta {
   @include code-font;
+  @include cap-centered;
 
   flex-shrink: 0;
   color: var(--color-fg-subtle);

@@ -2,6 +2,7 @@ import { Fragment } from 'react'
 import clsx from 'clsx'
 import { useTranslation } from 'react-i18next'
 
+import { letterCase } from '@agentic-workstation/ui/Badge.utils'
 import { Tooltip } from '@agentic-workstation/ui/Tooltip'
 
 import { ExtensionItems } from '../ExtensionItems/ExtensionItems'
@@ -42,6 +43,7 @@ export const StatusBar = ({ items = [] }: StatusBarProps) => {
             <button
               type="button"
               className={clsx(styles.path, isCopied && styles.copied)}
+              data-case={letterCase(path.shown)}
               onClick={handleCopy}>
               {path.shown}
             </button>

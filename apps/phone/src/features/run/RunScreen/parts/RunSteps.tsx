@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 
 import type { RunWire, RunStepWire } from '@agentic-workstation/remote-protocol/wire-types'
 import { Badge } from '@agentic-workstation/ui/Badge'
+import { letterCase } from '@agentic-workstation/ui/Badge.utils'
 import { Disclosure } from '@agentic-workstation/ui/Disclosure'
 import { IconButton } from '@agentic-workstation/ui/IconButton'
 import { Section } from '@agentic-workstation/ui/Section'
@@ -41,7 +42,7 @@ const Step = ({
             expanded={isOpen}
             disabled={!words}
             onClick={() => setIsOpen((open) => !open)}>
-            <span className={styles.stepTitle}>
+            <span className={styles.stepTitle} data-case={letterCase(step.title)}>
               {step.pass > 1 ? t('run.pass', { title: step.title, pass: step.pass }) : step.title}
             </span>
             {worked !== null && <span className={styles.stepCost}>{durationText(t, worked)}</span>}

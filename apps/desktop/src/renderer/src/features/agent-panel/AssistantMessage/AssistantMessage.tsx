@@ -4,6 +4,7 @@ import { Copy } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { useSmoothText, RevealProvider } from 'smooth-stream-text/react'
 
+import { letterCase } from '@agentic-workstation/ui/Badge.utils'
 import { MenuItem } from '@agentic-workstation/ui/MenuItem'
 
 import { useFeedScope } from '../feed-scope.context'
@@ -69,23 +70,25 @@ export const AssistantMessage = memo(({ item }: AssistantMessageProps) => {
           {!readOnly && <PinItem conversationId={conversationId} itemId={item.id} />}
         </MessageMenu>
       </div>
-      {review ? (
-        <>
-          {review.intro && <Markdown text={review.intro} />}
-          <FindingsCard findings={review.findings} />
-        </>
-      ) : (
-        <RevealContext value={isRevealed}>
-          {isRevealed ? (
-            // Одна волна на весь ответ: иначе каждый абзац начинал бы её заново.
-            <RevealProvider resetKey={item.id} {...reveal}>
+      <div className={styles.body} data-case={letterCase(item.text.trimStart().split('\n')[0])}>
+        {review ? (
+          <>
+            {review.intro && <Markdown text={review.intro} />}
+            <FindingsCard findings={review.findings} />
+          </>
+        ) : (
+          <RevealContext value={isRevealed}>
+            {isRevealed ? (
+              // Одна волна на весь ответ: иначе каждый абзац начинал бы её заново.
+              <RevealProvider resetKey={item.id} {...reveal}>
+                <Markdown text={text} />
+              </RevealProvider>
+            ) : (
               <Markdown text={text} />
-            </RevealProvider>
-          ) : (
-            <Markdown text={text} />
-          )}
-        </RevealContext>
-      )}
+            )}
+          </RevealContext>
+        )}
+      </div>
     </div>
   )
 })

@@ -2,6 +2,7 @@ import clsx from 'clsx'
 
 import styles from './Badge.module.scss'
 import type { BadgeProps } from './Badge.types'
+import { letterCase } from './Badge.utils'
 
 /**
  * Метка состояния: точка цвета состояния и короткий текст. Статус в строке списка,
@@ -12,17 +13,27 @@ import type { BadgeProps } from './Badge.types'
 export const Badge = ({
   tone = 'neutral',
   variant = 'marker',
+  size = 'xs',
   icon: Icon,
   iconLabel,
   children,
 }: BadgeProps) => (
-  <span className={clsx(styles.badge, styles[tone], styles[variant], Icon && styles.withIcon)}>
+  <span
+    className={clsx(
+      styles.badge,
+      styles[tone],
+      styles[variant],
+      size === 'sm' && styles.sm,
+      Icon && styles.withIcon,
+    )}>
     {Icon &&
       (iconLabel ? (
         <Icon className={styles.icon} role="img" aria-label={iconLabel} />
       ) : (
         <Icon className={styles.icon} aria-hidden />
       ))}
-    <span className={styles.label}>{children}</span>
+    <span className={styles.label} data-case={letterCase(children)}>
+      {children}
+    </span>
   </span>
 )

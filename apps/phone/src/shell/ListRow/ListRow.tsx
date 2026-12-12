@@ -1,6 +1,8 @@
 import clsx from 'clsx'
 import { ChevronRight } from 'lucide-react'
 
+import { letterCase } from '@agentic-workstation/ui/Badge.utils'
+
 import { ROW_CHEVRON_SIZE } from './ListRow.constants'
 import styles from './ListRow.module.scss'
 import type { ListRowProps } from './ListRow.types'
@@ -24,7 +26,9 @@ export const ListRow = ({
     <>
       {leading && <span className={styles.leading}>{leading}</span>}
       <span className={styles.texts}>
-        <span className={styles.title}>{title}</span>
+        <span className={styles.title} data-case={letterCase(title)}>
+          {title}
+        </span>
         {description && <span className={styles.description}>{description}</span>}
         {detail && <span className={styles.detail}>{detail}</span>}
       </span>

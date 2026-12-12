@@ -233,6 +233,12 @@
   font-size: var(--font-size-md);
 }
 
+// Заголовок без описания стоит в строке один - серединой заглавных по середине строки, на одной
+// линии с меткой сбоку (ADR 0184). С описанием это блок из двух строк, его не трогаем.
+.listTitle:only-child {
+  @include cap-centered;
+}
+
 .listDescription {
   @include truncate;
 

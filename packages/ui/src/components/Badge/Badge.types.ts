@@ -10,9 +10,17 @@ export type BadgeTone = 'neutral' | 'accent' | 'success' | 'warning' | 'danger' 
  */
 export type BadgeVariant = 'marker' | 'status' | 'soft'
 
+/**
+ * xs - обычная метка: кегль xs, значок xs. sm - метка в строке текста sm рядом с другой
+ * подписью (состояние прогона в подвале карточки): той же величины, что сосед, иначе подписи
+ * встают на разные линии.
+ */
+export type BadgeSize = 'xs' | 'sm'
+
 export type BadgeProps = {
   tone?: BadgeTone | undefined
   variant?: BadgeVariant | undefined
+  size?: BadgeSize | undefined
   /**
    * Значок перед текстом: о чём метка (срок, приоритет, сценарий). У marker и status он встаёт
    * на место точки и берёт её цвет тона - точка рядом со значком ничего не добавляла бы.

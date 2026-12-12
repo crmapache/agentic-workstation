@@ -167,3 +167,11 @@
   align-items: center;
   gap: var(--space-1-5);
 }
+
+// Подпись рядом с меткой прогона - серединой заглавных по середине кнопки, на одной линии с
+// подписью метки (ADR 0184).
+.lastRunWhen {
+  @include cap-centered;
+
+  white-space: nowrap;
+}
