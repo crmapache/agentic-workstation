@@ -20,7 +20,6 @@ import { IS_MAC, IS_WINDOWS, WINDOWS_APP_ID } from './platform'
 import { attachGateway, connectorLinks, startProviderPanels } from './provider-panels'
 import { hostChannel } from './browser/browser-places'
 import { startConnectors } from './connectors/connectors-setup'
-import { extensionsFolderPath } from './extensions/extensions-folder'
 import { OutsideWatchers } from './fs/outside-watchers'
 import { ProjectWatchers } from './fs/project-watchers'
 import { settleWrites } from './fs/text-write'
@@ -238,7 +237,6 @@ const bootstrap = async () => {
     getWindow: () => mainWindow,
     silent: () => sounds.prefs.muteAll,
     inboxLink,
-    extensionsRoot: extensionsFolderPath(PROFILE_DIR),
     updates,
   })
 

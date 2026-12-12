@@ -12,7 +12,7 @@ import type { OpenModelsConnections } from '@shared/ipc/open-models.contract'
 import { parseStoredClaude } from '../claude/claude-state'
 import type { JsonFile } from '../storage/json-file'
 import { makeThumbnail } from '../agents/images/thumbnail'
-import type { PanelDriver, PanelEvents } from '../agents/panel/agent-panel'
+import type { PanelDriver } from '../agents/panel/agent-panel'
 import { AgentPanel } from '../agents/panel/agent-panel'
 import type { ConversationOps } from '../agents/panel/panel-actions'
 import type { StoredPanel } from '../agents/panel/panel-state'
@@ -38,7 +38,7 @@ import { rewindOpenCode, previewOpenCodeRewind } from './conversation/opencode-r
 import { isSessionOf } from './conversation/session-place'
 import type { OpenCodeDirs } from './server/opencode-server'
 
-export type OpenModelsEvents = Pick<PanelEvents, 'hooks'> & {
+export type OpenModelsEvents = {
   onState: (state: AgentPanelState) => void
   onFeed: (patch: FeedPatch) => void
   onCall: (call: ConversationCall) => void
@@ -96,7 +96,7 @@ export class OpenModelsService extends AgentPanel {
     readonly models: ModelConnections,
     private readonly root: string,
   ) {
-    super(stored, file, { onState: events.onState, onCall: events.onCall, hooks: events.hooks })
+    super(stored, file, { onState: events.onState, onCall: events.onCall })
     this.prefs = stored.prefs
     this.restore(stored)
   }

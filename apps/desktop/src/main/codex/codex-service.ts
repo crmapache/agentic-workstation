@@ -10,7 +10,7 @@ import { parseStoredClaude } from '../claude/claude-state'
 import type { JsonFile } from '../storage/json-file'
 import { makeThumbnail } from '../agents/images/thumbnail'
 import { AccountFollowers } from '../agents/panel/account-followers'
-import type { PanelDriver, PanelEvents } from '../agents/panel/agent-panel'
+import type { PanelDriver } from '../agents/panel/agent-panel'
 import { AgentPanel } from '../agents/panel/agent-panel'
 import type { ConversationOps } from '../agents/panel/panel-actions'
 import type { StoredPanel } from '../agents/panel/panel-state'
@@ -34,7 +34,7 @@ import { codexDriver } from './conversation/codex-driver'
 import { forkSessionFor } from './conversation/codex-fork'
 import { rewindCodex, previewCodexRewind } from './conversation/codex-rewind'
 
-export type CodexEvents = Pick<PanelEvents, 'hooks'> & {
+export type CodexEvents = {
   onState: (state: AgentPanelState) => void
   onFeed: (patch: FeedPatch) => void
   onCall: (call: ConversationCall) => void
@@ -72,7 +72,7 @@ export class CodexService extends AgentPanel {
     private readonly version: string,
     accounts: CodexAccounts,
   ) {
-    super(stored, file, { onState: events.onState, onCall: events.onCall, hooks: events.hooks })
+    super(stored, file, { onState: events.onState, onCall: events.onCall })
     this.prefs = stored.prefs
     // Каталог аккаунта в работе: окружение входа берётся на каждом подъёме процесса.
     this.catalog = new CodexCatalog({

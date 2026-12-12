@@ -6,7 +6,6 @@ import type { BarMenuEntry, ActivityBarId } from '@shared/window'
 
 import type { BarAction } from '../ActivityBar/ActivityBar.types'
 import { viewsOfGroup } from '../views/view-group'
-import { viewLabel } from '../views/view-label'
 import type { ViewDescriptor } from '../views/views.types'
 import { invoke } from '../../lib/ipc'
 import { useIpcEvent } from '../../lib/ipc.hooks'
@@ -18,9 +17,9 @@ import { menuGroups } from '../../state/bar-buttons.utils'
 type BarContents = { views: readonly ViewDescriptor<string>[]; footer: readonly BarAction[] }
 
 /**
- * Меню View - зеркало кнопок полос (ADR 0112): на каждое изменение (спрятали, переставили,
- * расширение принесло свой вид) окно шлёт главному процессу кнопки всех полос с галочками, а
- * нажатую там галочку и «вернуть как было» получает событием и кладёт в тот же стор.
+ * Меню View - зеркало кнопок полос (ADR 0112): на каждое изменение (спрятали, переставили) окно
+ * шлёт главному процессу кнопки всех полос с галочками, а нажатую там галочку и «вернуть как было»
+ * получает событием и кладёт в тот же стор.
  */
 export const useBarMenu = (bars: Record<ActivityBarId, BarContents>) => {
   const { t } = useTranslation()
@@ -29,7 +28,7 @@ export const useBarMenu = (bars: Record<ActivityBarId, BarContents>) => {
   const reset = useBarButtonsStore((state) => state.reset)
   const entries: BarMenuEntry[] = ACTIVITY_BAR_IDS.map((bar) => {
     const { views, footer } = bars[bar]
-    const named = (view: ViewDescriptor<string>) => ({ id: view.id, name: viewLabel(view, t) })
+    const named = (view: ViewDescriptor<string>) => ({ id: view.id, name: t(view.labelKey) })
     const groups = {
       top: viewsOfGroup(views, 'top').map(named),
       bottom: [

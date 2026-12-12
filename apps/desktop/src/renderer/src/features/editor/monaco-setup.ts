@@ -4,7 +4,6 @@ import EditorWorker from 'monaco-editor/editor/editor.worker.js?worker'
 import 'monaco-editor/features/register.all.js'
 import './monaco.css'
 
-import { onExtensionThemeApplied } from '../../state/extension-theme'
 /**
  * Monaco по частям (ADR 0005): ядро, все функции правки VS Code и свои языки с
  * подсветкой shiki - без встроенных языковых сервисов, интеллект кода придёт от LSP.
@@ -21,9 +20,6 @@ import { defineEditorTheme } from './monaco-theme'
 
 registerLanguages(monaco)
 defineEditorTheme(monaco)
-// Тема расширений (ADR 0091) меняет роли --color-*: Monaco цвета из CSS сам не перечитывает,
-// тема переопределяется заново и сразу ложится на все редакторы окна.
-onExtensionThemeApplied(() => defineEditorTheme(monaco))
 
 // ⌘⇧O в IDE - поиск файлов (поиск везде), а не переход к символу Monaco: иначе в
 // редакторе открывались бы оба окна разом.

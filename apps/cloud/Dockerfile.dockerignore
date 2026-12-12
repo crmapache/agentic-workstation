@@ -31,5 +31,3 @@ apps/relay/*
 !apps/relay/package.json
 apps/site/*
 !apps/site/package.json
-apps/store/*
-!apps/store/package.json

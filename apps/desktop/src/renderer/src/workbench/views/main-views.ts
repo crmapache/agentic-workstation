@@ -3,7 +3,6 @@ import {
   Bell,
   Plug,
   Layers,
-  Puzzle,
   FileCode,
   KeyRound,
   Workflow,
@@ -19,8 +18,8 @@ import type { ViewDescriptor } from './views.types'
 /**
  * Виды середины окна (зона 6) в порядке иконок полосы слева от неё. Файл - то, что
  * открыли из левой панели; трекер задач (ADR 0101), сценарии, задания по расписанию, статистика, коннекторы (ADR 0029) и
- * уведомления (ADR 0069), расширения (ADR 0091), хранилище секретов (ADR 0168), харнесс провайдеров (ADR 0185) - возможности всей IDE, а не одного провайдера LLM. Новый вид: id в MainViewId и MAIN_VIEW_IDS, компонент в своей
- * фиче, запись здесь. Задания, коннекторы, харнесс, расширения, уведомления и хранилище открывают реже - их
+ * уведомления (ADR 0069), хранилище секретов (ADR 0168), харнесс провайдеров (ADR 0185) - возможности всей IDE, а не одного провайдера LLM. Новый вид: id в MainViewId и MAIN_VIEW_IDS, компонент в своей
+ * фиче, запись здесь. Задания, коннекторы, харнесс, уведомления и хранилище открывают реже - их
  * кнопки прижаты к низу полосы: задания - первыми в нижней группе, хранилище - сразу под
  * колокольчиком уведомлений.
  */
@@ -123,18 +122,6 @@ export const MAIN_VIEWS: readonly ViewDescriptor<MainViewId>[] = [
     Component: lazy(() =>
       import('../../features/harness/HarnessView/HarnessView').then((module) => ({
         default: module.HarnessView,
-      })),
-    ),
-  },
-  {
-    id: 'extensions',
-    group: 'bottom',
-    icon: Puzzle,
-    labelKey: 'mainViews.extensions',
-    keywords: ['plugins', 'addons', 'store', 'marketplace', 'mods', 'customize'],
-    Component: lazy(() =>
-      import('../../features/extensions/ExtensionsView/ExtensionsView').then((module) => ({
-        default: module.ExtensionsView,
       })),
     ),
   },

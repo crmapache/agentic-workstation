@@ -8,7 +8,7 @@ import type { TrackerRuntime } from '../tracker/tracker-setup'
 import type { UpdateService } from '../updates/update-service'
 import type { WorkspaceService } from '../workspace/workspace-service'
 import type { PanelRegistry } from '../agents/panel/panel-registry'
-import type { HarnessPort, ExtensionsPort, WorkstationPorts } from './workstation-link'
+import type { HarnessPort, WorkstationPorts } from './workstation-link'
 
 /**
  * Порты самой IDE для её коннектора (ADR 0090): проекты, сценарии, задания, трекер, панели и
@@ -22,8 +22,6 @@ export const workstationPorts = (setup: {
   tracker: Pick<TrackerRuntime, 'tracker' | 'runs'>
   claude: ClaudeService
   panels: PanelRegistry
-  /** Расширения IDE: поднимаются позже портов (ADR 0091), до того - null. */
-  extensions: () => ExtensionsPort | null
   /** Календарь звонков (ADR 0114). */
   calendar: CalendarRuntime
   /** Самообновление IDE (ADR 0182). */
@@ -47,7 +45,6 @@ export const workstationPorts = (setup: {
       pathsOf: (id) => setup.tracker.tracker.pathsOf(id),
     },
     panels: () => panels.list(),
-    extensions: setup.extensions,
     calendar: () => ({
       state: () => setup.calendar.service.state(),
       meetingsIn: (from, to) => setup.calendar.service.meetingsIn(from, to),

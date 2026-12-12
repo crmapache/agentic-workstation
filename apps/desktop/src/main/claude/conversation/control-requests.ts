@@ -35,5 +35,5 @@ export const takeControlRequest = (
     return process.respond(request.request_id, { behavior: 'deny', message: UNSUPPORTED_REQUEST })
   }
 
-  void runtime.hold(held)
+  runtime.hold(held)
 }

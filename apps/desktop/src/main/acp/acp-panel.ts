@@ -16,7 +16,7 @@ import { parseStoredClaude } from '../claude/claude-state'
 import { JsonFile } from '../storage/json-file'
 import { withLocalTime } from '../agents/conversation/local-time-briefing'
 import { makeThumbnail } from '../agents/images/thumbnail'
-import type { PanelDriver, PanelEvents } from '../agents/panel/agent-panel'
+import type { PanelDriver } from '../agents/panel/agent-panel'
 import { AgentPanel } from '../agents/panel/agent-panel'
 import type { ConversationOps } from '../agents/panel/panel-actions'
 import type { StoredPanel } from '../agents/panel/panel-state'
@@ -38,7 +38,7 @@ import { rewindAcp, previewAcpRewind } from './conversation/acp-rewind'
 import { withoutPromptTitles } from './conversation/acp-title'
 import type { AcpConfigOption } from './protocol/acp-types'
 
-export type AcpPanelEvents = Pick<PanelEvents, 'hooks'> & {
+export type AcpPanelEvents = {
   onState: (state: AgentPanelState) => void
   onFeed: (patch: FeedPatch) => void
   onCall: (call: ConversationCall) => void
@@ -84,7 +84,7 @@ export class AcpPanel extends AgentPanel {
     private readonly options: AcpPanelOptions,
     account: StoredAcpAccount,
   ) {
-    super(stored, file, { onState: events.onState, onCall: events.onCall, hooks: events.hooks })
+    super(stored, file, { onState: events.onState, onCall: events.onCall })
     this.prefs = stored.prefs
     this.catalog = new AcpCatalog({
       agent: options.agent,

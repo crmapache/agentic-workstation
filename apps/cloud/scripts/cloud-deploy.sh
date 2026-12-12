@@ -1,9 +1,8 @@
 #!/usr/bin/env bash
 # Выкладка облака из этого рабочего дерева на
-# https://agentic-workstation-cloud.mzpizote.com (ADR 0102). Тот же приём, что у магазина
-# (apps/store/scripts/store-deploy.sh): образ собирается на сервере (он x86_64, Mac - arm64) из
-# корня репозитория, кладётся в локальный реестр сервера, Coolify тянет его оттуда. База -
-# SQLite в томе /data приложения и выкладку переживает.
+# https://agentic-workstation-cloud.mzpizote.com (ADR 0102). Образ собирается на сервере (он
+# x86_64, Mac - arm64) из корня репозитория, кладётся в локальный реестр сервера, Coolify тянет
+# его оттуда. База - SQLite в томе /data приложения и выкладку переживает.
 #
 #   apps/cloud/scripts/cloud-deploy.sh          # спросит перед выкладкой
 #   apps/cloud/scripts/cloud-deploy.sh --yes    # без вопроса, когда никто не смотрит

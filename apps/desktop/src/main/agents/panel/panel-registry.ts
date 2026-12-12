@@ -1,7 +1,6 @@
 import type { ProviderId } from '@shared/providers'
 import { isProviderId } from '@shared/providers'
 
-import { ConversationHooksLink } from '../hooks/conversation-hooks'
 import type { AgentPanel } from './agent-panel'
 import type { ConversationErased } from './conversation-erase'
 
@@ -14,11 +13,6 @@ export type ErasedListener = (provider: ProviderId, erased: ConversationErased) 
  */
 export class PanelRegistry {
   private readonly panels = new Map<ProviderId, AgentPanel>()
-  /**
-   * Хуки расширений IDE во всех панелях (ADR 0091): панели получают связку при подъёме, а
-   * расширения встают в неё позже, когда поднимутся.
-   */
-  readonly hooks = new ConversationHooksLink()
   private readonly erasedListeners = new Set<ErasedListener>()
 
   add(provider: ProviderId, panel: AgentPanel): void {

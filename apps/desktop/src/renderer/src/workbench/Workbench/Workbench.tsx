@@ -17,14 +17,15 @@ import { TitleBar } from '../TitleBar/TitleBar'
 import { useBarFooters } from '../views/bar-footers'
 import { CLOUD_BUTTON } from '../views/cloud-button'
 import { CONVERSATION_LOG } from '../views/conversation-log'
-import { useViewLists, useGoneViewFallback } from '../views/extension-views'
 import { useMainViewBadges } from '../views/main-view-badges'
+import { MAIN_VIEWS, MAIN_BAR_VIEWS } from '../views/main-views'
 import { useProjectCalls } from '../views/project-calls'
 import { useProjectWork } from '../views/project-work'
 import { useProviderCalls } from '../views/provider-calls'
 import { PROVIDER_VIEWS } from '../views/provider-views'
 import { ShowcaseLayer } from '../views/showcase-view'
 import { useSideViewMarks } from '../views/side-view-marks'
+import { SIDE_VIEWS } from '../views/side-views'
 import { ViewStack } from '../ViewStack/ViewStack'
 import { CloudButtonContext } from '../../state/cloud-button.context'
 import { ConversationLogContext } from '../../state/conversation-log.context'
@@ -65,9 +66,8 @@ export const Workbench = () => {
   const openFile = useOpenFile()
   const toggleClaudePanel = useClaudePanelToggle()
   const terminal = useTerminalToggle()
-  const views = useViewLists()
   const footers = useBarFooters(terminal.toggle)
-  const mainBadges = { ...useMainViewBadges(), ...views.badges }
+  const mainBadges = useMainViewBadges()
   const sideMarks = useSideViewMarks()
   const projectCallsOf = useProjectCalls()
   const projectWorkOf = useProjectWork()
@@ -82,11 +82,10 @@ export const Workbench = () => {
   // Settings… (⌘,) и размер текста (⌘+, ⌘-, ⌘0) из меню приложения.
   useWindowCommands()
   usePresence()
-  useGoneViewFallback(views.main, views.side)
   // Галочки кнопок полос в меню View (ADR 0112).
   useBarMenu({
-    side: { views: views.side, footer: footers.side },
-    main: { views: views.mainBar, footer: [] },
+    side: { views: SIDE_VIEWS, footer: footers.side },
+    main: { views: MAIN_BAR_VIEWS, footer: [] },
     provider: { views: PROVIDER_VIEWS, footer: footers.provider },
   })
 
@@ -102,7 +101,7 @@ export const Workbench = () => {
               bar="side"
               edge="start"
               label={t('sideViews.label')}
-              views={views.side}
+              views={SIDE_VIEWS}
               marks={sideMarks}
               activeViewId={side.activeViewId}
               isPanelOpen={arrangement.isSideShown}
@@ -112,7 +111,7 @@ export const Workbench = () => {
             <SidePanel
               ref={sideRef}
               placement="start"
-              views={views.side}
+              views={SIDE_VIEWS}
               activeViewId={side.activeViewId}
               isOpen={arrangement.isSideShown}
               width={arrangement.side}
@@ -124,7 +123,7 @@ export const Workbench = () => {
               bar="main"
               edge="start"
               label={t('mainViews.label')}
-              views={views.mainBar}
+              views={MAIN_BAR_VIEWS}
               badges={mainBadges}
               activeViewId={main.activeViewId}
               isPanelOpen={arrangement.isMainShown}
@@ -137,7 +136,7 @@ export const Workbench = () => {
                   <InboxCardContext value={InboxCard}>
                     <CloudButtonContext value={CLOUD_BUTTON}>
                       <ViewStack
-                        views={views.main}
+                        views={MAIN_VIEWS}
                         activeViewId={main.activeViewId}
                         isOpen={arrangement.isMainShown}
                       />

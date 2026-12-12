@@ -11,10 +11,7 @@ import type { BarGroup } from '../../state/bar-buttons.types'
 export type ViewDescriptor<ViewId extends string> = {
   id: ViewId
   icon: LucideIcon
-  /** Подпись ключом i18n - у видов IDE. */
-  labelKey?: ParseKeys | undefined
-  /** Подпись готовой строкой - у видов расширений (ADR 0091): их имена приходят от расширения. */
-  label?: string | undefined
+  labelKey: ParseKeys
   /** Слова, по которым вид находит поиск везде, кроме его имени (gmail - коннекторы). */
   keywords?: string[]
   /**

@@ -15,7 +15,6 @@ export const featureServices = (features: IdeFeatures) => ({
   inbox: features.inbox,
   definitions: features.definitions,
   memorySaver: features.memorySaver,
-  extensions: features.extensions,
   tracker: features.tracker,
   voice: features.voice,
   calendar: features.calendar,

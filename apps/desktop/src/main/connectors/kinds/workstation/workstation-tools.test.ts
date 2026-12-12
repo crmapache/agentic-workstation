@@ -113,7 +113,6 @@ const ideOf = ({
     // Трекер проверяет tracker-tools.test.ts на настоящем сервисе.
     tracker: {} as TrackerPort,
     panels: () => [panel, codex] as unknown as ConversationsPort[],
-    extensions: () => null,
     calendar: () => null,
     // Проверку обновления - update-tools.test.ts.
     updates: {} as UpdatesPort,

@@ -8,15 +8,6 @@ import type { StatsSource, StatsProviderFilter } from '@shared/statistics'
  */
 export const QUERY_KEYS = {
   appInfo: ['app', 'info'],
-  /** Расширения IDE (ADR 0091): состояние, деревья видов по ключу, журнал расширения. */
-  extensions: ['extensions'],
-  extensionViews: ['extensions', 'views'],
-  extensionLogs: (id: string) => ['extensions', 'logs', id],
-  /** Магазин расширений: страницы каталога, карточка, обновления, имя автора. */
-  storeList: (q: string, sort: string) => ['extensions', 'store', 'list', q, sort],
-  storeView: (id: string) => ['extensions', 'store', 'view', id],
-  storeUpdates: ['extensions', 'store', 'updates'],
-  storeIdentity: ['extensions', 'store', 'identity'],
   resourceUsage: ['app', 'resource-usage'],
   workspace: ['workspace'],
   /** Доска трекера проекта IDE (ADR 0101) - по пути: id проекта меняется с каждым открытием. */

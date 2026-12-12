@@ -9,7 +9,6 @@ import type {
 } from '@shared/tracker'
 import type { WorkspaceState } from '@shared/workspace'
 
-import type { ExtensionsService } from '../extensions/extensions-service'
 import type { HarnessService } from '../harness/harness-service'
 import type { TaskService } from '../tasks/task-service'
 import type { TrackerPlace } from '../tracker/tracker-spaces'
@@ -63,8 +62,6 @@ export type WorkstationPorts = {
   tracker: TrackerPort
   /** Панели провайдеров по порядку: первой - Claude Code. */
   panels: () => readonly ConversationsPort[]
-  /** Расширения IDE (ADR 0091): поднимаются после портов, до того - null. */
-  extensions: () => ExtensionsPort | null
   /** Календарь звонков (ADR 0114): на всю IDE, не на проект. */
   calendar: () => CalendarPort | null
   /** Обновление самой IDE (ADR 0182): проверить выпуск сейчас, не дожидаясь таймера. */
@@ -89,12 +86,6 @@ export type CalendarPort = {
   /** Запустить синк; ответ - сколько источников встало. */
   sync: (withAi: boolean) => number
 }
-
-/** Расширения IDE для ИИ, который их пишет: состояние, журнал, перезапуск, команда. */
-export type ExtensionsPort = Pick<
-  ExtensionsService,
-  'state' | 'logsOf' | 'reloadOne' | 'runCommand' | 'tools' | 'callTool'
->
 
 /**
  * Связь коннектора Agentic Workstation с IDE: коннекторы поднимаются раньше сценариев, заданий

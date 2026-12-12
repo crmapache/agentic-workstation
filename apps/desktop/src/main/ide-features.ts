@@ -18,8 +18,6 @@ import { wireComputerChats } from './computer/computer-chats'
 import type { ConnectorsService } from './connectors/connectors-service'
 import type { DefinitionService } from './definitions/definition-service'
 import { createEditorServices } from './definitions/definition-setup'
-import type { ExtensionsRuntime } from './extensions/extensions-setup'
-import { startExtensions } from './extensions/extensions-setup'
 import type { HarnessService } from './harness/harness-service'
 import { IdePrefsService } from './ide-prefs/ide-prefs-service'
 import type { InboxLink } from './inbox/inbox-agent'
@@ -97,8 +95,6 @@ export type IdeFeatures = {
   observeCall: (call: ConversationCall) => void
   /** Проекты открыли или закрыли. */
   projectsChanged: () => void
-  /** Расширения IDE (ADR 0091): песочницы, работа с ИИ над ними, магазин. */
-  extensions: ExtensionsRuntime
   /** Трекер задач (ADR 0101) с облаком (ADR 0102) и карточками в очередях сценариев. */
   tracker: TrackerRuntime
   /** Голосовой режим (ADR 0104): звонок из панели и с телефона. */
@@ -138,8 +134,6 @@ export const startIdeFeatures = async (setup: {
   silent: () => boolean
   /** Связь коннектора уведомлений: в неё встанут уведомления IDE (ADR 0069). */
   inboxLink: InboxLink
-  /** Папка расширений IDE (ADR 0091): своя у копии с отдельным профилем. */
-  extensionsRoot: string
   /** Самообновление: коннектор IDE проверяет выпуск по просьбе /build (ADR 0182). */
   updates: UpdateService
 }): Promise<IdeFeatures> => {
@@ -280,10 +274,7 @@ export const startIdeFeatures = async (setup: {
   })
   // Календарь - после Stop капсулы: его чтение по экрану гаснет тем же Stop.
   const calendar = await startCalendar({ ...setup, inbox: automation.inbox, secrets: secrets.book })
-  // Коннектор самой IDE оживает, когда поднялось всё, чем он управляет; расширения - вслед за
-  // портами: их ручка ide.control зовёт те же инструменты.
-  let extensions: ExtensionsRuntime | null = null
-
+  // Коннектор самой IDE оживает, когда поднялось всё, чем он управляет.
   setup.connectors.workstation.ports = workstationPorts({
     ...setup,
     scenarios,
@@ -291,16 +282,6 @@ export const startIdeFeatures = async (setup: {
     tracker,
     calendar,
     harness,
-    extensions: () => extensions?.service ?? null,
-  })
-  extensions = await startExtensions({
-    root: setup.extensionsRoot,
-    userData: setup.dataDir,
-    workspace,
-    inbox: automation.inbox,
-    workstation: setup.connectors.workstation,
-    panels: setup.panels,
-    connectors: setup.connectors,
   })
   // Прогоны, поднятые до этой строки (наверстывание при старте), телефон узнаёт сразу.
   taskRuns.runs = () => automation.tasks.view().runs
@@ -322,7 +303,6 @@ export const startIdeFeatures = async (setup: {
     taskAuthor: automation.author,
     definitions,
     memorySaver,
-    extensions,
     idePrefs,
     commitPush,
     tracker,
@@ -365,8 +345,6 @@ export const startIdeFeatures = async (setup: {
 
         // Звонок кладётся первым: его реплики уходят в разговоры, которые гаснут ниже.
         voice.service.shutdown()
-        // Расширения - первыми: их хуки и вызовы ходят в то, что гаснет ниже.
-        await extensions?.shutdown().catch(warnShutdown)
         setup.connectors.workstation.ports = null
         calendar.shutdown()
         await harness.dispose().catch(warnShutdown)

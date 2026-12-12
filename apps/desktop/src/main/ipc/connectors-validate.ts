@@ -174,13 +174,8 @@ export const assertAddRequest = (value: unknown): AddConnectorRequest => {
   const request = recordOf(value)
   const kind = assertOneOf(request['kind'], CONNECTOR_KINDS, 'kind')
 
-  // Встроенные (уведомления IDE, сама IDE, расширения) заводит сама IDE: второй не добавить.
-  if (
-    kind === 'notifications' ||
-    kind === 'workstation' ||
-    kind === 'extensions' ||
-    kind === 'vault'
-  ) {
+  // Встроенные (уведомления IDE, сама IDE, хранилище) заводит сама IDE: второй не добавить.
+  if (kind === 'notifications' || kind === 'workstation' || kind === 'vault') {
     throw new Error('Встроенный коннектор не добавляется')
   }
 

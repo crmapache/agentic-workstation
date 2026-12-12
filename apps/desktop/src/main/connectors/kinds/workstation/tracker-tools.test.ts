@@ -139,7 +139,6 @@ const ideOf = async (allowed?: (path: string) => boolean) => {
       pathsOf: (id) => kit.service.pathsOf(id),
     },
     panels: () => [],
-    extensions: () => null,
     calendar: () => null,
     updates: {} as UpdatesPort,
     harness: () => null,

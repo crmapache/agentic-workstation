@@ -6,7 +6,6 @@ import { shortcutLabel } from '../../lib/keys'
 import { useArrangement, useLayoutStore } from '../../state/layout.store'
 import { useSettingsStore } from '../../features/settings/settings.store'
 import { MAIN_VIEWS, FOOTER_MAIN_VIEW_ID } from './main-views'
-import { viewLabel } from './view-label'
 
 /**
  * Кнопки низа полос - действия, а не виды своей полосы. Левая: статистика и под ней настройки
@@ -33,7 +32,7 @@ export const useBarFooters = (
             {
               id: statistics.id,
               icon: statistics.icon,
-              name: viewLabel(statistics, t),
+              name: t(statistics.labelKey),
               active: isMainShown && activeMainView === statistics.id,
               onClick: () => selectMainView(statistics.id),
             },

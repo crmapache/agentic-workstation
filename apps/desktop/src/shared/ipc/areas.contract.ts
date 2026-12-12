@@ -23,10 +23,6 @@ import type { ConnectorsEventContract, ConnectorsInvokeContract } from './connec
 import { CONNECTORS_EVENTS, CONNECTORS_CHANNELS } from './connectors.contract'
 import type { EditorEventContract, EditorInvokeContract } from './editor.contract'
 import { EDITOR_EVENTS, EDITOR_CHANNELS } from './editor.contract'
-import type { ExtensionStoreInvokeContract } from './extension-store.contract'
-import { EXTENSION_STORE_CHANNELS } from './extension-store.contract'
-import type { ExtensionsEventContract, ExtensionsInvokeContract } from './extensions.contract'
-import { EXTENSIONS_EVENTS, EXTENSIONS_CHANNELS } from './extensions.contract'
 import type { FileOpsInvokeContract } from './file-ops.contract'
 import { FILE_OPS_CHANNELS } from './file-ops.contract'
 import type { FsPathsInvokeContract } from './fs-paths.contract'
@@ -109,8 +105,6 @@ export type AreaInvokeContract = AgentInvokeContract &
   TasksInvokeContract &
   InboxInvokeContract &
   OpenModelsInvokeContract &
-  ExtensionsInvokeContract &
-  ExtensionStoreInvokeContract &
   TrackerInvokeContract &
   CalendarInvokeContract &
   SecretsInvokeContract &
@@ -140,7 +134,6 @@ export type AreaEventContract = AgentEventContract &
   TasksEventContract &
   InboxEventContract &
   OpenModelsEventContract &
-  ExtensionsEventContract &
   TrackerEventContract &
   CalendarEventContract &
   SecretsEventContract &
@@ -177,8 +170,6 @@ export const AREA_CHANNELS = {
   ...TASKS_CHANNELS,
   ...INBOX_CHANNELS,
   ...OPEN_MODELS_CHANNELS,
-  ...EXTENSIONS_CHANNELS,
-  ...EXTENSION_STORE_CHANNELS,
   ...TRACKER_CHANNELS,
   ...CALENDAR_CHANNELS,
   ...SECRETS_CHANNELS,
@@ -211,7 +202,6 @@ export const AREA_EVENTS = {
   ...TASKS_EVENTS,
   ...INBOX_EVENTS,
   ...OPEN_MODELS_EVENTS,
-  ...EXTENSIONS_EVENTS,
   ...TRACKER_EVENTS,
   ...CALENDAR_EVENTS,
   ...SECRETS_EVENTS,

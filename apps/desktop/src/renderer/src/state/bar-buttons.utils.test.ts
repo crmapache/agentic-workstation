@@ -11,7 +11,7 @@ import {
   restoreArrangements,
 } from './bar-buttons.utils'
 
-const DEFAULTS = ['files', 'changes', 'ext:todo.list']
+const DEFAULTS = ['files', 'changes', 'outline']
 
 describe('порядок кнопок полосы', () => {
   it('без своего порядка - как задумано в IDE', () => {
@@ -25,18 +25,18 @@ describe('порядок кнопок полосы', () => {
 
   it('кнопка, которой сейчас нет, держит своё место и возвращается на него', () => {
     const arrangement: BarArrangement = {
-      order: { top: ['ext:todo.list', 'changes', 'files'] },
+      order: { top: ['outline', 'changes', 'files'] },
       hidden: [],
     }
 
     expect(shownIds(['files', 'changes'], arrangement, 'top')).toEqual(['changes', 'files'])
-    expect(shownIds(DEFAULTS, arrangement, 'top')).toEqual(['ext:todo.list', 'changes', 'files'])
+    expect(shownIds(DEFAULTS, arrangement, 'top')).toEqual(['outline', 'changes', 'files'])
   })
 
   it('спрятанная пропадает из полосы, но остаётся в меню на своём месте', () => {
     const arrangement: BarArrangement = { order: {}, hidden: ['changes'] }
 
-    expect(shownIds(DEFAULTS, arrangement, 'top')).toEqual(['files', 'ext:todo.list'])
+    expect(shownIds(DEFAULTS, arrangement, 'top')).toEqual(['files', 'outline'])
     expect(arrangedIds(DEFAULTS, arrangement, 'top')).toEqual(DEFAULTS)
   })
 

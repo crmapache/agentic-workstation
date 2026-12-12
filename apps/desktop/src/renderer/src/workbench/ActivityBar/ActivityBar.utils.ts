@@ -1,7 +1,6 @@
 import type { TFunction } from 'i18next'
 
 import { viewsOfGroup } from '../views/view-group'
-import { viewLabel } from '../views/view-label'
 import type { ViewDescriptor } from '../views/views.types'
 import type { BarButtonModel, BarButtonGroups, ActivityBarProps } from './ActivityBar.types'
 
@@ -25,7 +24,7 @@ export const barButtons = <ViewId extends string>(
   t: TFunction,
 ): BarButtonGroups => {
   const viewButton = (view: ViewDescriptor<ViewId>): BarButtonModel => {
-    const name = viewLabel(view, t)
+    const name = t(view.labelKey)
     const count: number = badges?.[view.id] ?? 0
     const mark = count > 0 ? undefined : marks?.[view.id]
     const isShown = isPanelOpen && view.id === activeViewId

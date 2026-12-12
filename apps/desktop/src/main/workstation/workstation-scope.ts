@@ -195,8 +195,7 @@ export const scopedPorts = (
   tasks: scopedTasks(ports.tasks, allowed),
   tracker: scopedTracker(ports.tracker, allowed),
   panels: () => ports.panels().map((port) => scopedPanel(port, allowed)),
-  // Расширения, календарь и обновление - на всю IDE, а не на проект: сужать нечего.
-  extensions: ports.extensions,
+  // Календарь и обновление - на всю IDE, а не на проект: сужать нечего.
   calendar: ports.calendar,
   updates: ports.updates,
   // Харнесс - проекта вызова: чужой проект разговору не виден, как его очереди и доска.

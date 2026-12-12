@@ -205,7 +205,6 @@ describe('ensureBuiltIns', () => {
       { kind: 'command', serverName: 'workstation', label: 'workstation' },
       { kind: 'notifications', serverName: 'notifications', label: 'Agentic Workstation' },
       { kind: 'workstation', serverName: 'workstation-ide', label: '' },
-      { kind: 'extensions', serverName: 'extensions', label: '' },
       { kind: 'vault', serverName: 'vault', label: '' },
     ])
   })
@@ -246,7 +245,6 @@ describe('migrateRegistry: чистая установка', () => {
     expect(registry.connectors.map(({ kind }) => kind)).toEqual([
       'notifications',
       'workstation',
-      'extensions',
       'vault',
       'computer',
     ])

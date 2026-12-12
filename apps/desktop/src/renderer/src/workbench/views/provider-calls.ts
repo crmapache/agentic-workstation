@@ -8,7 +8,6 @@ import { useTabCallsStore } from '../../features/agent-panel/tab-calls.store'
 import { tabName } from '../../features/agent-panel/ConversationTabs/ConversationTabs.utils'
 import { providerCalls } from './provider-calls.utils'
 import { PROVIDER_VIEWS } from './provider-views'
-import { viewLabel } from './view-label'
 
 /**
  * Свет на иконках провайдеров (зона 3): разговор открытого проекта позвал человека (закончил
@@ -44,7 +43,7 @@ export const useProviderCalls = (): Partial<Record<ProviderViewId, ActivityCall>
               {
                 tone: call.tone,
                 at: call.at,
-                label: [viewLabel(view, t), ...call.lines].join('\n'),
+                label: [t(view.labelKey), ...call.lines].join('\n'),
               },
             ],
           ]

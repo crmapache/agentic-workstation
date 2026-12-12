@@ -178,7 +178,7 @@ const askPermission = async (
       return
     }
 
-    void runtime.hold(held)
+    runtime.hold(held)
   })
 }
 
@@ -207,7 +207,9 @@ export const routeRequest = (
     // Только формы: переход по ссылке IDE не объявляет.
     if (request.mode !== 'form') return Promise.resolve({ action: 'decline' })
 
-    return new Promise((reply) => void runtime.hold(holdForm(requestId, request, reply)))
+    return new Promise((reply) => {
+      runtime.hold(holdForm(requestId, request, reply))
+    })
   }
 
   return unsupported(method)

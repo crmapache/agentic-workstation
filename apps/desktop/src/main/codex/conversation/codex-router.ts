@@ -259,5 +259,5 @@ export const takeServerRequest = (
     return session.answer(held, { kind: 'permission', decision: { behavior: 'allow' } })
   }
 
-  void runtime.hold(held)
+  runtime.hold(held)
 }

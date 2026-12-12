@@ -115,7 +115,7 @@ const asked = (session: OpenCodeSession, data: Record<string, unknown>) => {
     openCodeOf(runtime).servers,
   )
 
-  void runtime.hold(held)
+  runtime.hold(held)
 }
 
 const formCreated = (session: OpenCodeSession, data: Record<string, unknown>) => {

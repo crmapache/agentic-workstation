@@ -2,7 +2,6 @@ import { useCalendarSync } from '../../state/calendar.queries'
 import { useCloudSync } from '../../state/cloud.queries'
 import { useComputerReturnSync } from '../../state/computer-return.hooks'
 import { useConnectorsSync } from '../../state/connectors.queries'
-import { useExtensionsSync } from '../../state/extensions.queries'
 import { useGitChangesSync } from '../../state/git-changes.queries'
 import { useGitStatusSync } from '../../state/git-status.queries'
 import { useIdePrefsSync } from '../../state/ide-prefs.queries'
@@ -67,7 +66,6 @@ export const MainProcessSync = () => {
   useCalendarSync()
   useHarnessSync()
   useConnectionsSync()
-  useExtensionsSync()
   useComputerReturnSync()
   useSecretsSync()
 
