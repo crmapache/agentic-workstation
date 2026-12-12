@@ -132,7 +132,14 @@
 // подложке - как статусы «ACTIVE», «EN ROUTE». $tone - токен роли или локальная
 // переменная тона, объявленная в том же файле.
 @mixin tinted-plaque($tone) {
+  @include tinted-fill($tone);
+
   border: var(--border-width) solid color-mix(in srgb, #{$tone} var(--tint-border), transparent);
+}
+
+// Тонированная подложка без рамки: текст цвета тона на его же полупрозрачной заливке.
+// Мягкая метка (Badge soft) среди текста: рамка у каждой метки шумела громче заголовка рядом.
+@mixin tinted-fill($tone) {
   background-color: color-mix(in srgb, #{$tone} var(--tint-soft), transparent);
   color: $tone;
 }

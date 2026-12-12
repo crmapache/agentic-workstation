@@ -1,8 +1,13 @@
 @use '../../styles/mixins' as *;
 
-// Метка состояния. marker - точка цвета состояния и текст, как «On Patrol» в
-// списках референса; soft - тонированная плашка капсом, как «ON PATROL» в шапке.
-// Тон задаёт класс тона через --tone.
+// Метка состояния. marker - точка цвета состояния и тихий текст, для строк и таблиц;
+// status - точка и текст цветом тона, состояние, которое надо заметить в плотной строке;
+// soft - мягкая плашка: обычный регистр, заливка тона без рамки. Тон задаёт класс тона
+// через --tone.
+
+// Метка не шире своего места: длинный текст режется многоточием, а не вылезает за край
+// карточки (жалоба владельца на метку сценария в трекере). Сжиматься раньше соседей она
+// по-прежнему не сжимается - режет её только край контейнера.
 .badge {
   --tone: var(--color-fg-subtle);
 
@@ -10,6 +15,7 @@
   flex-shrink: 0;
   align-items: center;
   gap: var(--space-1-5);
+  max-width: 100%;
   height: var(--size-control-xs);
   font-size: var(--font-size-xs);
   font-variant-numeric: tabular-nums;
@@ -17,11 +23,21 @@
   white-space: nowrap;
 }
 
-.marker {
-  color: var(--color-fg-muted);
+// Подпись приподнята на поправку строчных (как у ClosableTab): глаз центрирует по середине
+// строчных, а она ниже середины строки. Точка и значок стоят ровно по середине метки, и
+// подпись обычным регистром строго по рамкам читалась ниже них (ADR 0183).
+.label {
+  @include truncate;
 
+  min-width: 0;
+  translate: 0 calc(var(--offset-lowercase) * -1);
+}
+
+.marker,
+.status {
   &::before {
     content: '';
+    flex: none;
     width: var(--size-status-dot);
     height: var(--size-status-dot);
     border-radius: var(--radius-full);
@@ -29,8 +45,18 @@
   }
 }
 
+.marker {
+  color: var(--color-fg-muted);
+}
+
+.status {
+  color: var(--tone);
+  font-weight: var(--font-weight-medium);
+}
+
 // Значок говорит, о чём метка, и встаёт на место точки: точка рядом с ним - лишний знак.
-.withIcon.marker::before {
+.withIcon.marker::before,
+.withIcon.status::before {
   content: none;
 }
 
@@ -41,20 +67,31 @@
   height: var(--size-icon-sm);
 }
 
-.marker .icon {
+.marker .icon,
+.status .icon {
   color: var(--tone);
 }
 
+// Капса и рамки нет (ADR 0183): капс с разрядкой у каждой метки перекрикивал текст рядом, а
+// рамка удваивала край плашки на фоне карточки.
 .soft {
-  @include tinted-plaque(var(--tone));
-  @include caps-label;
+  @include tinted-fill(var(--tone));
 
+  gap: var(--space-1);
   padding: 0 var(--space-1-5);
-  border-radius: var(--radius-xs);
+  border-radius: var(--radius-sm);
+  font-weight: var(--font-weight-medium);
 }
 
 .neutral {
   --tone: var(--color-fg-subtle);
+}
+
+// Спокойный тон тише текста рядом: на его подложке и в статусе текст - тихим цветом текста,
+// иначе серый на сером не добирает контраста. Точка и значок остаются цвета тона.
+.neutral.soft,
+.neutral.status {
+  color: var(--color-fg-muted);
 }
 
 .accent {

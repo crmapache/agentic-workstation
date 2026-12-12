@@ -287,7 +287,10 @@
   font-size: var(--font-size-md);
 }
 
+// Дата рядом с меткой срока приподнята на поправку строчных, как подпись самой метки (ADR 0183):
+// иначе строчные даты стояли ниже строчных метки.
 .factNote {
   color: var(--color-fg-muted);
   font-size: var(--font-size-sm);
+  translate: 0 calc(var(--offset-lowercase) * -1);
 }

@@ -11,6 +11,8 @@ import type {
   TrackerSendCode,
 } from '@shared/tracker'
 
+import type { BadgeTone } from '@agentic-workstation/ui/Badge.types'
+
 /** Что правится в окне по центру: карточка, новая карточка или заголовок проекта, потока, группы. */
 export type TrackerEditor =
   | { kind: 'card'; cardId: string }
@@ -65,3 +67,6 @@ export type TrackerNode =
       flow: TrackerFlow
       project: TrackerProject
     }
+
+/** Прогон сценария карточки меткой: тон состояния и его слово («Queued», «Failed»). */
+export type RunBadge = { tone: BadgeTone; label: string }

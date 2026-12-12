@@ -2324,8 +2324,8 @@
       }
     },
     "agents": {
-      "chipAgent": "AGENT",
-      "chipWorkflow": "WORKFLOW",
+      "chipAgent": "Agent",
+      "chipWorkflow": "Workflow",
       "agent": "agent",
       "workflow": "workflow",
       "errand": "WHAT IT WAS ASKED",
@@ -2659,16 +2659,16 @@
       "loadEarlier": "load earlier messages",
       "truncated": "Output is cut: only the beginning is shown.",
       "chips": {
-        "read": "READ",
-        "grep": "GREP",
-        "edit": "EDIT",
-        "write": "WRITE",
-        "bash": "BASH",
-        "watch": "WATCH",
-        "web": "WEB",
+        "read": "Read",
+        "grep": "Grep",
+        "edit": "Edit",
+        "write": "Write",
+        "bash": "Bash",
+        "watch": "Watch",
+        "web": "Web",
         "mcp": "MCP",
-        "skill": "SKILL",
-        "tool": "TOOL"
+        "skill": "Skill",
+        "tool": "Tool"
       },
       "tool": {
         "running": "· running",
@@ -2711,7 +2711,7 @@
         "note": "+{{added}} −{{removed}}"
       },
       "think": {
-        "chip": "THINK",
+        "chip": "Think",
         "thoughts_one": "{{count}} thought",
         "thoughts_other": "{{count}} thoughts"
       },
@@ -4682,6 +4682,7 @@
       "markDoing": "Mark in progress",
       "markNotDoing": "Mark not in progress",
       "doing": "In progress",
+      "links": "{{host}} +{{count}}",
       "taskPlaceholder": "Task name, Enter to add"
     },
     "quickAdd": {
@@ -4754,13 +4755,13 @@
       "sent": "Already sent for this due time: it runs again at the next one."
     },
     "run": {
-      "waiting": "{{name}} · queued",
-      "running": "{{name}} · running",
-      "done": "{{name}} · done",
-      "failed": "{{name}} · failed",
-      "stopped": "{{name}} · stopped",
-      "refused": "{{name}} · held",
-      "skipped": "{{name}} · skipped"
+      "waiting": "Queued",
+      "running": "Running",
+      "done": "Done",
+      "failed": "Failed",
+      "stopped": "Stopped",
+      "refused": "Held",
+      "skipped": "Skipped"
     },
     "cardModal": {
       "newTask": "New task",

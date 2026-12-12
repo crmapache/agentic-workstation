@@ -1,4 +1,4 @@
-import { Flag, Workflow, CalendarDays } from 'lucide-react'
+import { Flag, Link, Workflow, CircleCheck, CalendarDays } from 'lucide-react'
 
 import type { BadgeTone } from '@agentic-workstation/ui/Badge.types'
 import type { BarChartPoint } from '@agentic-workstation/ui/BarChart.types'
@@ -74,13 +74,14 @@ export const BADGE_SAMPLES: readonly BadgeSample[] = [
   { tone: 'neutral', labelKey: 'samples.idle' },
 ]
 
-// Метки со значком - как нижняя строка карточки трекера: срок и приоритет плашкой, сценарий -
-// значком на месте точки.
+// Метки со значком - как карточка трекера (ADR 0183): срок, приоритет и ссылка мягкой плашкой,
+// сценарий - значком на месте точки, его прогон - статусом.
 export const ICON_BADGE_SAMPLES: readonly IconBadgeSample[] = [
-  { tone: 'warning', variant: 'soft', icon: CalendarDays, labelKey: 'samples.dueToday' },
+  { tone: 'accent', variant: 'soft', icon: CalendarDays, labelKey: 'samples.dueToday' },
   { tone: 'danger', variant: 'soft', icon: Flag, labelKey: 'samples.priority' },
+  { tone: 'neutral', variant: 'soft', icon: Link, labelKey: 'samples.link' },
   { tone: 'neutral', variant: 'marker', icon: Workflow, labelKey: 'samples.scenario' },
-  { tone: 'success', variant: 'marker', icon: Workflow, labelKey: 'samples.scenarioDone' },
+  { tone: 'success', variant: 'status', icon: CircleCheck, labelKey: 'samples.scenarioDone' },
 ]
 
 // Обозначения клавиш - символы, а не слова: не переводятся.

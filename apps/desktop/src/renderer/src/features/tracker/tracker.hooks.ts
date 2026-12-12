@@ -4,13 +4,16 @@ import type {
   TrackerDue,
   TrackerCode,
   TrackerRepeat,
+  TrackerCardRun,
+  TrackerRunState,
   TrackerScenario,
   TrackerSendCode,
 } from '@shared/tracker'
 
 import { useScenarioShelves } from '../../state/scenarios.queries'
 import { useActiveProject } from '../../state/workspace.queries'
-import { dueLabel, repeatWords } from './tracker.utils'
+import type { RunBadge } from './tracker.types'
+import { runTone, dueLabel, repeatWords } from './tracker.utils'
 
 /** Сценарии открытого проекта с обеих полок: выбор для карточки и имя на её метке. */
 export const useShelfScenarios = () => {
@@ -64,4 +67,17 @@ export const useDueLabel = (due: TrackerDue | null, today: number): string => {
         yesterday: t('tracker.due.yesterday'),
       })
     : ''
+}
+
+/**
+ * Прогон сценария карточки меткой - на плитке и в её окне: тон и слово состояния. Прогона нет
+ * или его состояние не показывают (пропущен, исчез) - null, и остаётся одно имя сценария.
+ */
+export const useRunBadge = (run: TrackerCardRun | null): RunBadge | null => {
+  const { t } = useTranslation()
+  const tone = run && runTone(run)
+
+  if (!run || !tone) return null
+
+  return { tone, label: t(`tracker.run.${run.state as Exclude<TrackerRunState, 'gone'>}`) }
 }

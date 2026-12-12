@@ -1,16 +1,12 @@
 @use '@agentic-workstation/ui/mixins' as *;
 
-// Карточка доски - плитка ширины колонки: в ряд с продолжениями они стоят ровной сеткой.
-// Галочка - своей колонкой, всё остальное (заголовок, описание, нижняя строка) - во второй: текст
-// карточки начинается с одной линии, а не заголовок с отступом, а описание - от края.
+// Карточка доски - плитка ширины колонки: в ряд с продолжениями они стоят ровной сеткой. Сверху
+// тело, снизу - подвал сценария через линию во всю ширину (ADR 0183).
 .card {
   position: relative;
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  align-items: start;
-  gap: var(--space-2);
+  display: flex;
+  flex-direction: column;
   width: var(--size-tile-min);
-  padding: var(--space-3);
   border: var(--border-width) solid var(--color-border);
   border-radius: var(--radius-lg);
   background: var(--color-surface-raised);
@@ -36,12 +32,32 @@
   }
 }
 
-// Выполненная гаснет на месте: зачёркнутый заголовок, тише всё остальное.
+// Тело: галочка своей колонкой, всё остальное (заголовок, описание, метки) - во второй: текст
+// карточки начинается с одной линии, а не заголовок с отступом, а описание - от края.
+.body {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-2);
+  padding: var(--space-3);
+}
+
+// Выполненная гаснет на месте: зачёркнутый заголовок, тише текст, метки и подвал. Галочка
+// остаётся яркой - по ней и видно, что карточка сделана.
 .done {
-  opacity: var(--opacity-muted);
+  .title,
+  .subtitle,
+  .description {
+    color: var(--color-fg-subtle);
+  }
 
   .title {
     text-decoration: line-through;
+  }
+
+  .meta,
+  .footer {
+    opacity: var(--opacity-muted);
   }
 }
 
@@ -73,7 +89,7 @@
   color: var(--color-fg);
   font-size: var(--font-size-md);
   font-weight: var(--font-weight-semibold);
-  line-height: var(--line-height-tight);
+  line-height: var(--line-height-snug);
   text-align: left;
   cursor: pointer;
 }
@@ -101,8 +117,8 @@
   pointer-events: none;
 }
 
-// Начало описания - три строки: карточка - не заметка, всё описание - в её окне. Длинная ссылка
-// переносится, а не режется о правый край, как у заголовка.
+// Начало описания - две строки: карточка - не заметка, всё описание - в её окне. Адресов в нём
+// нет (cardPreview), длинное слово всё равно переносится, а не режется о правый край.
 .description {
   grid-column: 2;
   display: -webkit-box;
@@ -113,22 +129,53 @@
   font-size: var(--font-size-sm);
   white-space: pre-line;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;
+  -webkit-line-clamp: 2;
 }
 
-// Между метками шире, чем между строками: метка без плашки (сценарий) иначе липнет к соседней.
+// Мягкие плашки меток переносятся рядами; одна длинная режется краем колонки, а не вылезает.
 .meta {
   display: flex;
   flex-wrap: wrap;
   grid-column: 2;
   align-items: center;
-  gap: var(--space-1) var(--space-2);
+  gap: var(--space-1-5);
 }
 
-// Знак повтора внутри метки срока, после даты.
+// Знак повтора внутри метки срока, после даты: в строке текста метки, по середине строчных.
 .metaIcon {
+  display: inline-block;
+  width: var(--size-icon-sm);
+  height: var(--size-icon-sm);
+  margin-left: var(--space-1);
+  vertical-align: middle;
+}
+
+// Подвал: значок сценария, имя (режется) и состояние прогона справа. Линия - во всю ширину
+// карточки, отступы - те же, что у тела, чтобы значок стоял под галочкой.
+.footer {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-top: var(--border-width) solid var(--color-border);
+  font-size: var(--font-size-sm);
+}
+
+.footerIcon {
   display: block;
   flex: none;
   width: var(--size-icon-sm);
   height: var(--size-icon-sm);
+  color: var(--color-fg-subtle);
+}
+
+// Имя приподнято на поправку строчных, как подпись метки рядом: значок сценария стоит ровно
+// по середине подвала, а середина строчных ниже неё.
+.scenarioName {
+  @include truncate;
+
+  flex: 1 1 auto;
+  min-width: 0;
+  color: var(--color-fg-muted);
+  translate: 0 calc(var(--offset-lowercase) * -1);
 }

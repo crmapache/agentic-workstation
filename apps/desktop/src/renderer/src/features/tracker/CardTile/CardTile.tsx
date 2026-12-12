@@ -1,4 +1,5 @@
 import type { MouseEvent, KeyboardEvent } from 'react'
+import { useMemo } from 'react'
 import { clsx } from 'clsx'
 import { useTranslation } from 'react-i18next'
 
@@ -11,13 +12,15 @@ import { useBoard } from '../Board/Board.context'
 import { useCardMenu } from './CardTile.hooks'
 import styles from './CardTile.module.scss'
 import type { CardTileProps } from './CardTile.types'
+import { cardPreview } from './CardTile.utils'
 import { CardMeta } from './parts/CardMeta'
+import { CardScenario } from './parts/CardScenario'
 
 /**
- * Карточка задачи или продолжения: галочка, заголовок, подзаголовок, начало описания и строка
- * срока, приоритета и сценария. Выполненная остаётся на своём месте, только гаснет. Нажатие
- * открывает её окно, перетаскивание - переносит; Alt+стрелки сдвигают на шаг. Все действия, и
- * новое продолжение тоже, - в меню «⋯»: вторая кнопка рядом с ним закрывала заголовок.
+ * Карточка задачи или продолжения: галочка, заголовок, подзаголовок, начало описания без адресов,
+ * метки и подвал сценария с прогоном (ADR 0183). Выполненная остаётся на своём месте, только
+ * гаснет. Нажатие открывает её окно, перетаскивание - переносит; Alt+стрелки сдвигают на шаг. Все
+ * действия, и новое продолжение тоже, - в меню «⋯»: вторая кнопка рядом закрывала заголовок.
  */
 export const CardTile = ({ card, groupId, followUp, rootId }: CardTileProps) => {
   const { t } = useTranslation()
@@ -26,6 +29,7 @@ export const CardTile = ({ card, groupId, followUp, rootId }: CardTileProps) => 
   const edit = useTrackerStore((state) => state.edit)
   const source = { kind: 'card' as const, id: card.id }
   const items = useCardMenu({ card, groupId, followUp, rootId })
+  const preview = useMemo(() => cardPreview(card.description), [card.description])
 
   const handleOpen = () => edit({ kind: 'card', cardId: card.id })
   // Заголовок - кнопка для клавиатуры: открывает сам и не даёт нажатию дойти до плитки,
@@ -63,30 +67,33 @@ export const CardTile = ({ card, groupId, followUp, rootId }: CardTileProps) => 
       )}
       onMouseDown={(event) => press(event, source)}
       onClick={handleOpen}>
-      <button
-        type="button"
-        className={styles.check}
-        aria-pressed={card.done}
-        aria-label={card.done ? t('tracker.card.markUndone') : t('tracker.card.markDone')}
-        onMouseDown={handleStop}
-        onClick={handleToggle}>
-        <ChoiceMark shape="square" checked={card.done} tone="success" />
-      </button>
-      <div className={styles.text}>
+      <div className={styles.body}>
         <button
           type="button"
-          className={styles.title}
-          onClick={handleTitleClick}
-          onKeyDown={handleKey}>
-          {card.title}
+          className={styles.check}
+          aria-pressed={card.done}
+          aria-label={card.done ? t('tracker.card.markUndone') : t('tracker.card.markDone')}
+          onMouseDown={handleStop}
+          onClick={handleToggle}>
+          <ChoiceMark shape="square" checked={card.done} tone="success" />
         </button>
-        {card.subtitle && <span className={styles.subtitle}>{card.subtitle}</span>}
+        <div className={styles.text}>
+          <button
+            type="button"
+            className={styles.title}
+            onClick={handleTitleClick}
+            onKeyDown={handleKey}>
+            {card.title}
+          </button>
+          {card.subtitle && <span className={styles.subtitle}>{card.subtitle}</span>}
+        </div>
+        {preview.text && <p className={styles.description}>{preview.text}</p>}
+        <CardMeta card={card} today={today} preview={preview} />
       </div>
       <div className={styles.actions}>
         <ActionsMenu label={t('tracker.card.menu', { title: card.title })} items={items} />
       </div>
-      {card.description && <p className={styles.description}>{card.description}</p>}
-      <CardMeta card={card} today={today} />
+      <CardScenario card={card} />
     </div>
   )
 }

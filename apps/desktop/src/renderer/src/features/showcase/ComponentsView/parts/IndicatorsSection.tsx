@@ -95,6 +95,14 @@ export const IndicatorsSection = () => {
         ))}
       </Specimen>
 
+      <Specimen label={t('specimens.badgeStatus')}>
+        {BADGE_SAMPLES.map(({ tone, labelKey }) => (
+          <Badge key={tone} tone={tone} variant="status">
+            {t(labelKey)}
+          </Badge>
+        ))}
+      </Specimen>
+
       <Specimen label={t('specimens.badgeSoft')}>
         {BADGE_SAMPLES.map(({ tone, labelKey }) => (
           <Badge key={tone} tone={tone} variant="soft">

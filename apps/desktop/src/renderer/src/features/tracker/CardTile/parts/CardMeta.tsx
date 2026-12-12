@@ -1,35 +1,31 @@
-import {
-  Flag,
-  Repeat,
-  Workflow,
-  AlarmClock,
-  CirclePlay,
-  CalendarDays,
-  AlarmClockOff,
-} from 'lucide-react'
+import { Flag, Link, Repeat, CirclePlay, CalendarDays, AlarmClockOff } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
 import { Badge } from '@agentic-workstation/ui/Badge'
 
 import styles from '../CardTile.module.scss'
 import type { CardMetaProps } from '../CardTile.types'
-import { useDueLabel, useRepeatLabel, useScenarioName } from '../../tracker.hooks'
-import { dueTone, runTone, priorityTone } from '../../tracker.utils'
+import { useDueLabel, useRepeatLabel } from '../../tracker.hooks'
+import { dueTone, priorityTone } from '../../tracker.utils'
 
 /**
- * Нижняя строка карточки: «в работе» первым (ADR 0158), срок (со знаком повтора), приоритет и
- * сценарий с состоянием прогона - будильник вместо значка сценария, если он запускается в срок, и
- * метка, если запуск не ушёл.
+ * Метки карточки мягкими плашками под описанием: «в работе» первым (ADR 0158), срок (со знаком
+ * повтора), приоритет, ссылка из описания хостом и «запуск в срок не ушёл». Сценарий с прогоном
+ * сюда не входит - он подвалом (CardScenario, ADR 0183).
  */
-export const CardMeta = ({ card, today }: CardMetaProps) => {
+export const CardMeta = ({ card, today, preview }: CardMetaProps) => {
   const { t } = useTranslation()
   const dueLabel = useDueLabel(card.due, today)
-  const scenarioName = useScenarioName(card.scenario)
   const repeatLabel = useRepeatLabel()
   const priority = priorityTone(card.priority)
-  const run = card.run && runTone(card.run)
+  const didNotStart = Boolean(card.scenario && card.autoRun && card.autoRunFailure)
+  const link =
+    preview.host &&
+    (preview.more > 0
+      ? t('tracker.card.links', { host: preview.host, count: preview.more })
+      : preview.host)
 
-  if (!card.doing && !card.due && !priority && !card.scenario) return null
+  if (!card.doing && !card.due && !priority && !link && !didNotStart) return null
 
   return (
     <div className={styles.meta}>
@@ -55,20 +51,12 @@ export const CardMeta = ({ card, today }: CardMetaProps) => {
           {t('tracker.priority.short', { level: card.priority })}
         </Badge>
       )}
-      {card.scenario && (
-        <Badge
-          tone={run ?? 'neutral'}
-          variant={run ? 'soft' : 'marker'}
-          icon={card.autoRun ? AlarmClock : Workflow}
-          iconLabel={card.autoRun ? t('tracker.autoRun.badge') : undefined}>
-          {run && card.run
-            ? t(`tracker.run.${card.run.state as Exclude<typeof card.run.state, 'gone'>}`, {
-                name: scenarioName,
-              })
-            : scenarioName}
+      {link && (
+        <Badge variant="soft" icon={Link}>
+          {link}
         </Badge>
       )}
-      {card.scenario && card.autoRun && card.autoRunFailure && (
+      {didNotStart && (
         <Badge tone="danger" variant="soft" icon={AlarmClockOff}>
           {t('tracker.autoRun.didNotStart')}
         </Badge>

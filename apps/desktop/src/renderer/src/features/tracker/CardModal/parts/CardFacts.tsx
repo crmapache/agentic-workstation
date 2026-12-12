@@ -14,20 +14,22 @@ import { Badge } from '@agentic-workstation/ui/Badge'
 import styles from '../CardModal.module.scss'
 import type { CardFactsProps } from '../CardModal.types'
 import { statusOf } from '../CardModal.utils'
-import { useDueLabel, useRepeatLabel, useScenarioName } from '../../tracker.hooks'
-import { dueTone, runTone, dueDayOf, priorityTone } from '../../tracker.utils'
+import { useDueLabel, useRunBadge, useRepeatLabel, useScenarioName } from '../../tracker.hooks'
+import { dueTone, dueDayOf, priorityTone } from '../../tracker.utils'
 import { fullDayLabel, weekdayDayLabel } from '../../../../lib/dates.utils'
 
 /**
  * Свойства карточки на чтение - колонкой справа, подпись над значением: статус и приоритет
- * всегда, срок, повтор и сценарий - если есть. Метки те же, что на плитке, а ближний срок ещё и
- * полной датой: на плитке «Fri» понятно рядом с соседями, в окне - нет.
+ * всегда, срок, повтор и сценарий - если есть. Метки те же, что на плитке (сценарий - имя и
+ * отдельно состояние прогона), а ближний срок ещё и полной датой: на плитке «Fri» понятно рядом
+ * с соседями, в окне - нет.
  */
 export const CardFacts = ({ card, today }: CardFactsProps) => {
   const { t } = useTranslation()
   const dueLabel = useDueLabel(card.due, today)
   const repeatLabel = useRepeatLabel()
   const scenarioName = useScenarioName(card.scenario)
+  const run = useRunBadge(card.run)
   const status = statusOf(card)
   const priority = priorityTone(card.priority)
   const dueDay = card.due ? dueDayOf(card.due) : null
@@ -35,7 +37,6 @@ export const CardFacts = ({ card, today }: CardFactsProps) => {
   // пишет датой, и второй раз её не повторяем.
   const dueNote =
     dueDay !== null && !dueLabel.startsWith(weekdayDayLabel(dueDay)) ? fullDayLabel(dueDay) : null
-  const run = card.run && runTone(card.run)
 
   return (
     <dl className={styles.facts}>
@@ -89,13 +90,14 @@ export const CardFacts = ({ card, today }: CardFactsProps) => {
         <div className={styles.fact}>
           <dt className={styles.factLabel}>{t('tracker.cardModal.scenario')}</dt>
           <dd className={styles.factValue}>
-            <Badge tone={run ?? 'neutral'} variant={run ? 'soft' : 'marker'} icon={Workflow}>
-              {run && card.run
-                ? t(`tracker.run.${card.run.state as Exclude<typeof card.run.state, 'gone'>}`, {
-                    name: scenarioName,
-                  })
-                : scenarioName}
+            <Badge tone="neutral" variant="marker" icon={Workflow}>
+              {scenarioName}
             </Badge>
+            {run && (
+              <Badge tone={run.tone} variant="status">
+                {run.label}
+              </Badge>
+            )}
             {card.autoRun && (
               <Badge tone="neutral" variant="marker" icon={AlarmClock}>
                 {t('tracker.autoRun.badge')}

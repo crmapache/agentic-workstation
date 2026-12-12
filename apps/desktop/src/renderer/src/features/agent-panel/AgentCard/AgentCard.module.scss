@@ -6,19 +6,25 @@
   min-width: 0;
 }
 
-// Чип вида: тонированная плашка, как у вызовов. Тон - свой цвет агента: серым он сливался
-// с THINK соседней строки; красный - только у упавшего (цвет смыслом, ADR 0006).
+// Чип вида: мягкая плашка, как у вызовов (Badge soft, ADR 0183) - обычным регистром, заливка
+// без рамки. Тон - свой цвет агента: серым он сливался с Think соседней строки; красный -
+// только у упавшего (цвет смыслом, ADR 0006). Badge тона агента не знает, поэтому чип свой.
+// Снизу поле шире на две поправки строчных: подпись встаёт на поправку выше середины, как
+// подпись Badge, - глаз центрирует по строчным.
 .chip {
-  @include code-font;
-
   --tone: var(--color-agent);
 
-  @include tinted-plaque(var(--tone));
-  @include caps-label;
+  @include tinted-fill(var(--tone));
 
+  display: inline-flex;
   flex-shrink: 0;
-  padding: 0 var(--space-1);
-  border-radius: var(--radius-xs);
+  align-items: center;
+  height: var(--size-control-xs);
+  padding: 0 var(--space-1-5) calc(var(--offset-lowercase) * 2);
+  border-radius: var(--radius-sm);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-medium);
+  line-height: var(--line-height-tight);
 }
 
 .chipFailed {
