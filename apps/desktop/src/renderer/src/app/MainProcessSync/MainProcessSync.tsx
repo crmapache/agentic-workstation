@@ -26,6 +26,7 @@ import { useEditorSync } from '../../features/editor/editor-sync.hooks'
 import { useLocalHistorySync } from '../../features/editor/local-history.queries'
 import { useDirectorySync } from '../../features/file-tree/file-tree.queries'
 import { useGitHeadSync, useGitLineStatsSync } from '../../features/git/git.queries'
+import { useHarnessSync } from '../../features/harness/harness.queries'
 import { useRemoteSync } from '../../features/remote/remote.queries'
 import { useTerminalSync } from '../../features/terminal/terminal.queries'
 import { useSecretsSync } from '../../features/vault/vault.queries'
@@ -64,6 +65,7 @@ export const MainProcessSync = () => {
   useTrackerSync()
   useCloudSync()
   useCalendarSync()
+  useHarnessSync()
   useConnectionsSync()
   useExtensionsSync()
   useComputerReturnSync()

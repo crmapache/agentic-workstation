@@ -69,10 +69,12 @@
     "react-i18next": "17.0.18",
     "sass": "1.105.2",
     "shiki": "4.5.0",
+    "smol-toml": "^1.9.1",
     "smooth-stream-text": "0.2.2",
     "typescript": "6.0.3",
     "vite": "8.3.4",
     "vitest": "5.0.5",
+    "yaml": "^2.9.1",
     "zod": "4.6.7",
     "zustand": "5.0.15"
   }

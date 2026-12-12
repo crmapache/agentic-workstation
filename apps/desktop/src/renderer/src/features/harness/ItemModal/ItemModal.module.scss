@@ -1,0 +1,89 @@
+@use '@agentic-workstation/ui/mixins' as *;
+
+// Тело окна: суть, предупреждения, шаги и сведения - столбиком с воздухом.
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+// Суть - главный текст окна: обычный кегль и цвет, читается первой.
+.summary {
+  margin: 0;
+  color: var(--color-fg);
+  font-size: var(--font-size-md);
+  line-height: var(--line-height-normal);
+}
+
+.hint,
+.inactive,
+.note {
+  margin: 0;
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-snug);
+}
+
+.hint,
+.inactive {
+  color: var(--color-fg-muted);
+}
+
+.note {
+  color: var(--color-warning);
+}
+
+.details {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1-5);
+  margin: 0;
+  padding-left: var(--space-5);
+  color: var(--color-fg);
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-snug);
+}
+
+// Сведения сеткой в две колонки: подпись тише сверху, значение под ней.
+.facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3) var(--space-6);
+  margin: 0;
+  padding-top: var(--space-4);
+  border-top: var(--border-width) solid var(--color-border);
+}
+
+.fact {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.factLabel {
+  color: var(--color-fg-subtle);
+  font-size: var(--font-size-xs);
+}
+
+.factValue {
+  margin: 0;
+  color: var(--color-fg);
+  font-size: var(--font-size-sm);
+  overflow-wrap: anywhere;
+}
+
+// Путь файла: моноширинным и во всю ширину окна - он длинный.
+.code {
+  @include code-font;
+}
+
+.fact:has(.code) {
+  grid-column: 1 / -1;
+}
+
+.footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}

@@ -22,6 +22,7 @@ export const MAIN_VIEW_IDS: readonly MainViewId[] = [
   'inbox',
   'vault',
   'extensions',
+  'harness',
 ]
 export const PROVIDER_VIEW_IDS: readonly ProviderViewId[] = [
   'claude-code',

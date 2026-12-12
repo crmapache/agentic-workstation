@@ -9,6 +9,7 @@ import type { ExtensionsRuntime } from '../extensions/extensions-setup'
 import { FileOpsService } from '../fs/file-ops-service'
 import type { OutsideWatchers } from '../fs/outside-watchers'
 import type { GitStatusService } from '../git/git-status-service'
+import type { HarnessService } from '../harness/harness-service'
 import type { LocalHistory } from '../history/local-history'
 import type { IdePrefsService } from '../ide-prefs/ide-prefs-service'
 import type { InboxService } from '../inbox/inbox-service'
@@ -51,6 +52,7 @@ import { createFsHandlers } from './fs-handlers'
 import { createGitChangesHandlers } from './git-changes-handlers'
 import { createGitHandlers } from './git-handlers'
 import type { InvokeHandlers } from './handle'
+import { createHarnessHandlers } from './harness-handlers'
 import { createIdePrefsHandlers } from './ide-prefs-handlers'
 import { createInboxHandlers } from './inbox-handlers'
 import { createLocalHistoryHandlers } from './local-history-handlers'
@@ -125,6 +127,8 @@ type Services = HandlerContext & {
   calendar: CalendarRuntime
   /** Хранилище секретов (ADR 0168): записи, «глаз» и копирование по нажатию человека. */
   secrets: SecretsRuntime
+  /** Харнесс провайдеров (ADR 0185): скан и карточки вида Harness. */
+  harness: HarnessService
   /** Меню приложения: кнопки полос окна в View (ADR 0112). */
   menu: ApplicationMenu
 }
@@ -169,6 +173,7 @@ export const createInvokeHandlers = (services: Services): InvokeHandlers => {
     ),
     ...createCalendarHandlers(services.calendar),
     ...createSecretsHandlers(workspace, services.secrets.service),
+    ...createHarnessHandlers(workspace, services.harness),
     ...createOpenModelsHandlers(services.openModels),
     ...createEditorHandlers(workspace, history, services.definitions, (root, path) =>
       services.extensions.service.fileSaved(root, path),

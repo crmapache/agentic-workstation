@@ -16,6 +16,7 @@ export type MainViewId =
   | 'inbox'
   | 'vault'
   | 'extensions'
+  | 'harness'
   | ExtensionViewId
 
 /**

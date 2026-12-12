@@ -5,6 +5,7 @@ import { scopedPorts } from '../../../workstation/workstation-scope'
 import { CALENDAR_TOOLS } from './calendar-tools'
 import { CONVERSATION_TOOLS } from './conversation-tools'
 import { EXTENSION_TOOLS } from './extension-tools'
+import { HARNESS_TOOLS } from './harness-tools'
 import { PROJECT_TOOLS } from './project-tools'
 import { QUEUE_TOOLS } from './queue-tools'
 import { RUN_TOOLS } from './run-tools'
@@ -16,7 +17,7 @@ import { isOutside } from './workstation-args'
 
 /**
  * Инструменты самой IDE (ADR 0090): то, что окно делает с проектами, сценариями, очередями,
- * заданиями, трекером задач, разговорами и обновлением, - теми же сервисами, без мыши. Ступени: чтение и
+ * заданиями, трекером задач, разговорами, обновлением и харнессом провайдеров, - теми же сервисами, без мыши. Ступени: чтение и
  * запись; людям ничего не отправляется - outbound нет.
  */
 export const WORKSTATION_TOOLS: NativeTool<WorkstationPorts>[] = [
@@ -30,6 +31,7 @@ export const WORKSTATION_TOOLS: NativeTool<WorkstationPorts>[] = [
   ...EXTENSION_TOOLS,
   ...CALENDAR_TOOLS,
   ...UPDATE_TOOLS,
+  ...HARNESS_TOOLS,
 ]
 
 /** Инструменты на чтение: шлюз разрешает их CLI без вопроса человеку. */

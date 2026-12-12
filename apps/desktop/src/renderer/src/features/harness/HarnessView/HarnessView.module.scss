@@ -1,0 +1,71 @@
+// Вид середины окна: шапка вида прибита сверху, прокручивается только страница под ней.
+.view {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.scroller {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+// Страница на всю ширину середины: поиск, затем уровни с воздухом между ними. Поля по бокам -
+// общее поле зоны окна, как у ленты Claude Code рядом.
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+  padding: var(--space-4) var(--size-panel-gutter);
+}
+
+// Кнопки шапки: язык карточек и Sync - в ряд, по центру строки.
+.actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+// Идёт Sync: крутилка, ход числом и «Stop» на месте кнопки.
+.syncRunning {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.syncProgress {
+  color: var(--color-fg-muted);
+  font-size: var(--font-size-sm);
+  white-space: nowrap;
+}
+
+// Раскладка и фильтр видов - тихими кнопками у правого края ряда вкладок.
+.filters {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+// Группы видов внутри уровня: плотнее, чем уровни между собой.
+.groups {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+// Плитки сеткой: колонок сколько влезет. В отличие от коннекторов, узкой середине - одна
+// колонка: на плитке харнесса название и суть читают целиком, и в половине узкого ряда они
+// рвались на шесть строк.
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(var(--size-tile-min), 100%), 1fr));
+  gap: var(--space-3);
+}
+
+.warning {
+  margin: 0;
+  color: var(--color-warning);
+  font-size: var(--font-size-xs);
+  line-height: var(--line-height-snug);
+}

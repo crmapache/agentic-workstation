@@ -4,6 +4,7 @@ import {
   Mail,
   Plus,
   FilePlus,
+  Sparkles,
   FileCheck2,
   FolderOpen,
   MoreHorizontal,
@@ -97,6 +98,16 @@ export const SurfacesSection = () => {
             meta={t('samples.tileMeta')}
             status={<Badge tone="neutral">{t('samples.tileOff')}</Badge>}
             muted
+            onClick={() => undefined}
+          />
+          <Tile
+            icon={Sparkles}
+            iconTone="accent"
+            title={t('samples.tileWrapTitle')}
+            description={t('samples.tileWrapDescription')}
+            wrapTitle
+            wrapDescription
+            meta={t('samples.tileWrapMeta')}
             onClick={() => undefined}
           />
           <Tile

@@ -10,6 +10,7 @@ import { isWalkthroughReady } from '@shared/walkthrough'
 
 import { PROFILE_DIR_ENV } from './app-profile'
 import { eraseChatTraces } from './chat-traces'
+import { startServiceDesks } from './service-desks'
 import type { CalendarRuntime } from './calendar/calendar-setup'
 import { startCalendar } from './calendar/calendar-setup'
 import type { ClaudeService } from './claude/claude-service'
@@ -19,12 +20,12 @@ import type { DefinitionService } from './definitions/definition-service'
 import { createEditorServices } from './definitions/definition-setup'
 import type { ExtensionsRuntime } from './extensions/extensions-setup'
 import { startExtensions } from './extensions/extensions-setup'
+import type { HarnessService } from './harness/harness-service'
 import { IdePrefsService } from './ide-prefs/ide-prefs-service'
 import type { InboxLink } from './inbox/inbox-agent'
 import type { InboxService } from './inbox/inbox-service'
 import { broadcast } from './ipc/broadcast'
 import type { MemorySaverService } from './memory-saver/memory-saver-service'
-import { askProviderOf } from './providers/ask-provider'
 import { ProviderWatch } from './providers/provider-registry'
 import type { ScenarioProvider } from './providers/scenario-provider'
 import { panelsPort } from './remote/panel-ports'
@@ -55,7 +56,7 @@ import { workstationPorts } from './workstation/workstation-ports'
 import type { PanelRegistry } from './agents/panel/panel-registry'
 import { latestSaying } from './claude/feed/latest-saying'
 import type { SearchDesk } from './claude/search/search-desk'
-import { CommitPushDesk } from './git/commit-push/commit-push'
+import type { CommitPushDesk } from './git/commit-push/commit-push'
 import type { TasksPort } from './remote/bridge/bridge-ports'
 
 /** Сколько выход из IDE ждёт возможности IDE поверх провайдеров. */
@@ -106,6 +107,8 @@ export type IdeFeatures = {
   calendar: CalendarRuntime
   /** Хранилище секретов (ADR 0168): записи проектов, доступ ИИ по ссылкам. */
   secrets: SecretsRuntime
+  /** Харнесс провайдеров (ADR 0185): скан с диска и карточки от служебного ИИ. */
+  harness: HarnessService
   /** Выход из IDE: связь с телефонами гаснет, прогоны пишутся остановленными, база закрывается. */
   shutdown: () => Promise<void>
 }
@@ -223,11 +226,7 @@ export const startIdeFeatures = async (setup: {
       microphone: microphoneAllowed,
       start: (request) => voice.service.start(desktopEndpoint, request),
     })
-  const commitPush = new CommitPushDesk({
-    ask: askProviderOf(claude, runners),
-    chain: () => idePrefs.value.commitAi,
-    dataDir: setup.dataDir,
-  })
+  const { commitPush, harness } = await startServiceDesks({ ...setup, idePrefs })
   const scenarios = await startScenarios({
     ...setup,
     providers: [...runners.values()],
@@ -291,6 +290,7 @@ export const startIdeFeatures = async (setup: {
     tasks: automation.tasks,
     tracker,
     calendar,
+    harness,
     extensions: () => extensions?.service ?? null,
   })
   extensions = await startExtensions({
@@ -329,6 +329,7 @@ export const startIdeFeatures = async (setup: {
     voice,
     calendar,
     secrets,
+    harness,
     observeState: (provider, state) => {
       secrets.observe(provider, state)
       voice.service.state(provider, state)
@@ -368,6 +369,7 @@ export const startIdeFeatures = async (setup: {
         await extensions?.shutdown().catch(warnShutdown)
         setup.connectors.workstation.ports = null
         calendar.shutdown()
+        await harness.dispose().catch(warnShutdown)
         await automation.shutdown().catch(warnShutdown)
         await remote.shutdown().catch(warnShutdown)
         await tracker.shutdown().catch(warnShutdown)

@@ -21,7 +21,7 @@ export type LayerSettings = { layer: SettingsLayer; settings: Record<string, unk
  * Политика организации: файл и папка его кусков рядом (CLI читает все). Место - как в
  * документации Claude Code: на маке в /Library, на Windows - в Program Files.
  */
-const MANAGED_DIR = IS_WINDOWS
+export const MANAGED_DIR = IS_WINDOWS
   ? join(process.env['ProgramFiles'] ?? 'C:\\Program Files', 'ClaudeCode')
   : '/Library/Application Support/ClaudeCode'
 const MANAGED_FILE = 'managed-settings.json'

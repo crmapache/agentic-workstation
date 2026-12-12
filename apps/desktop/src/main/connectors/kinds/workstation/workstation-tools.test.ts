@@ -117,6 +117,7 @@ const ideOf = ({
     calendar: () => null,
     // Проверку обновления - update-tools.test.ts.
     updates: {} as UpdatesPort,
+    harness: () => null,
   }
   const link = new WorkstationLink()
 

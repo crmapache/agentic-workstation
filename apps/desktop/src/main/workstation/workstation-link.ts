@@ -10,6 +10,7 @@ import type {
 import type { WorkspaceState } from '@shared/workspace'
 
 import type { ExtensionsService } from '../extensions/extensions-service'
+import type { HarnessService } from '../harness/harness-service'
 import type { TaskService } from '../tasks/task-service'
 import type { TrackerPlace } from '../tracker/tracker-spaces'
 import type { UpdateService } from '../updates/update-service'
@@ -68,7 +69,12 @@ export type WorkstationPorts = {
   calendar: () => CalendarPort | null
   /** Обновление самой IDE (ADR 0182): проверить выпуск сейчас, не дожидаясь таймера. */
   updates: UpdatesPort
+  /** Харнесс провайдеров проекта (ADR 0185): то же, что на виде Harness. */
+  harness: () => HarnessPort | null
 }
+
+/** Харнесс для ИИ в разговорах: состояние проекта со свежим сканом и карточками из кэша. */
+export type HarnessPort = Pick<HarnessService, 'state'>
 
 /** Обновление IDE для ИИ: какая версия стоит и проверка новой. */
 export type UpdatesPort = Pick<UpdateService, 'currentVersion' | 'check'>

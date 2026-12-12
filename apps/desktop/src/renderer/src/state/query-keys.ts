@@ -26,6 +26,7 @@ export const QUERY_KEYS = {
    * секретов здесь нет: открытое «глазом» живёт только в состоянии окна записи.
    */
   secrets: (projectPath: string) => ['secrets', projectPath],
+  harness: (projectPath: string | null) => ['harness', projectPath ?? ''],
   /** Облако IDE (ADR 0102): синхронизация доски, аккаунт. */
   cloudState: ['cloud', 'state'],
   /** Календарь звонков (ADR 0114): источники и синк. */

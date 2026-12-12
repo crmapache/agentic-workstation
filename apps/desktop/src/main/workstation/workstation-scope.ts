@@ -199,4 +199,18 @@ export const scopedPorts = (
   extensions: ports.extensions,
   calendar: ports.calendar,
   updates: ports.updates,
+  // Харнесс - проекта вызова: чужой проект разговору не виден, как его очереди и доска.
+  harness: () => {
+    const harness = ports.harness()
+
+    return (
+      harness && {
+        state: (projectPath) => {
+          if (projectPath !== null && !allowed(projectPath)) throw closed(projectPath)
+
+          return harness.state(projectPath)
+        },
+      }
+    )
+  },
 })

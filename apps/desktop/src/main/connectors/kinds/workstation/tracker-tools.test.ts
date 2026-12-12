@@ -142,6 +142,7 @@ const ideOf = async (allowed?: (path: string) => boolean) => {
     extensions: () => null,
     calendar: () => null,
     updates: {} as UpdatesPort,
+    harness: () => null,
   }
   const link = new WorkstationLink()
 

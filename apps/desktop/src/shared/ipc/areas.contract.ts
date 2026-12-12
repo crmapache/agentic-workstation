@@ -33,6 +33,8 @@ import type { FsPathsInvokeContract } from './fs-paths.contract'
 import { FS_PATHS_CHANNELS } from './fs-paths.contract'
 import type { GitChangesEventContract, GitChangesInvokeContract } from './git-changes.contract'
 import { GIT_CHANGES_EVENTS, GIT_CHANGES_CHANNELS } from './git-changes.contract'
+import type { HarnessEventContract, HarnessInvokeContract } from './harness.contract'
+import { HARNESS_EVENTS, HARNESS_CHANNELS } from './harness.contract'
 import type { IdePrefsEventContract, IdePrefsInvokeContract } from './ide-prefs.contract'
 import { IDE_PREFS_EVENTS, IDE_PREFS_CHANNELS } from './ide-prefs.contract'
 import type { InboxEventContract, InboxInvokeContract } from './inbox.contract'
@@ -111,7 +113,8 @@ export type AreaInvokeContract = AgentInvokeContract &
   ExtensionStoreInvokeContract &
   TrackerInvokeContract &
   CalendarInvokeContract &
-  SecretsInvokeContract
+  SecretsInvokeContract &
+  HarnessInvokeContract
 
 export type AreaEventContract = AgentEventContract &
   ClaudeTabsEventContract &
@@ -140,7 +143,8 @@ export type AreaEventContract = AgentEventContract &
   ExtensionsEventContract &
   TrackerEventContract &
   CalendarEventContract &
-  SecretsEventContract
+  SecretsEventContract &
+  HarnessEventContract
 
 /** Каналы областей в рантайме: их разворачивает INVOKE_CHANNELS. */
 export const AREA_CHANNELS = {
@@ -178,6 +182,7 @@ export const AREA_CHANNELS = {
   ...TRACKER_CHANNELS,
   ...CALENDAR_CHANNELS,
   ...SECRETS_CHANNELS,
+  ...HARNESS_CHANNELS,
 } satisfies Record<keyof AreaInvokeContract, true>
 
 /** События областей: их разворачивает EVENT_CHANNELS. */
@@ -210,4 +215,5 @@ export const AREA_EVENTS = {
   ...TRACKER_EVENTS,
   ...CALENDAR_EVENTS,
   ...SECRETS_EVENTS,
+  ...HARNESS_EVENTS,
 } satisfies Record<keyof AreaEventContract, true>

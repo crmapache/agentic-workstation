@@ -17,6 +17,7 @@ export const Tile = ({
   title,
   description,
   wrapDescription = false,
+  wrapTitle = false,
   meta,
   status,
   variant = 'solid',
@@ -36,8 +37,8 @@ export const Tile = ({
     onClick={onClick}>
     <IconPlaque icon={icon} tone={iconTone} muted={muted} />
     <span className={styles.text}>
-      <span className={styles.head}>
-        <span className={styles.title}>{title}</span>
+      <span className={clsx(styles.head, wrapTitle && styles.headWrap)}>
+        <span className={clsx(styles.title, wrapTitle && styles.wrapTitle)}>{title}</span>
         {status && <span className={styles.status}>{status}</span>}
       </span>
       {description && (

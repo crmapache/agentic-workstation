@@ -933,7 +933,8 @@
     "connectors": "Connectors",
     "inbox": "Notifications",
     "vault": "Vault",
-    "extensions": "Extensions"
+    "extensions": "Extensions",
+    "harness": "Harness"
   },
   "providerViews": {
     "label": "LLM providers",
@@ -5470,6 +5471,154 @@
       "badFolder": "That folder is gone. Pick another one",
       "folderName": "Give the folder a name",
       "folderExists": "There is already a folder with this name here"
+    }
+  },
+  "harness": {
+    "title": "Harness",
+    "help": {
+      "label": "About Harness",
+      "title": "Harness",
+      "text": "Everything your AI assistants work with in this project, for each provider: instructions, rules, memory, skills, commands, agents, hooks, MCP servers, plugins and permissions.\n\nLevels go from general to particular: what is built into the provider, your organization's policy, your own setup for all projects, plugins, what Agentic Workstation adds, this project and its folders.\n\nThe IDE finds all of it on disk by itself and keeps the list current while this view is open. Cards with a plain title and a short summary come from the service AI in Settings → AI. Sync describes only what is new or changed: a card belongs to the content, so a moved file, the same skill shared by two providers or an undone edit is not described again.\n\nSome items exist on disk but do not work in IDE chats: your own MCP servers (the IDE gives providers only its connectors), personal settings of a provider the IDE runs with its own config folder, or an item shadowed by one with the same name on another level. Their cards are dimmed and say why.\n\nThe weight next to a level is roughly how many tokens it puts into the context from the first message."
+    },
+    "providers": "Providers",
+    "search": "Search the harness",
+    "levels": {
+      "builtin": "Built into the provider",
+      "policy": "Organization policy",
+      "user": "Yours, for all projects",
+      "plugin": "Plugins",
+      "ide": "Agentic Workstation",
+      "project": "This project",
+      "folder": "Project folders"
+    },
+    "kinds": {
+      "instructions": "Instructions",
+      "rule": "Rules",
+      "memory": "Memory",
+      "skill": "Skills",
+      "command": "Commands",
+      "agent": "Agents",
+      "hook": "Hooks",
+      "mcp": "MCP servers",
+      "plugin": "Plugins",
+      "permissions": "Permissions"
+    },
+    "kind": {
+      "instructions": "Instructions",
+      "rule": "Rule",
+      "memory": "Memory note",
+      "skill": "Skill",
+      "command": "Command",
+      "agent": "Agent",
+      "hook": "Hook",
+      "mcp": "MCP server",
+      "plugin": "Plugin",
+      "permissions": "Permissions"
+    },
+    "section": {
+      "countTokens": "{{count}} · {{tokens}} tokens at start"
+    },
+    "grouping": {
+      "label": "Group by",
+      "level": "By level",
+      "kind": "By kind"
+    },
+    "filter": {
+      "label": "Kinds to show",
+      "all": "All kinds",
+      "some_one": "{{count}} kind",
+      "some_other": "{{count}} kinds"
+    },
+    "trigger": {
+      "always": "Always in context",
+      "tools": "Tools for the model",
+      "settings": "Through settings",
+      "paths": "Files {{globs}}",
+      "pathsMore": "Files {{globs}} +{{count}}",
+      "folder": "Working in {{folder}}",
+      "event": "On {{event}}",
+      "eventMatcher": "On {{event}} · {{matcher}}",
+      "commandOrModel": "{{command}} or by the model",
+      "command": "{{command}}",
+      "model": "Picked by the model",
+      "manual": "Only by hand"
+    },
+    "status": {
+      "new": "New",
+      "changed": "Changed",
+      "check": "Check"
+    },
+    "inactive": {
+      "ide-mcp": {
+        "short": "Not in IDE",
+        "long": "Agentic Workstation gives providers only its own connectors, so this MCP server does not run in IDE chats. Add it on the Connectors view to use it here."
+      },
+      "ide-home": {
+        "short": "Not in IDE",
+        "long": "The IDE runs this provider with its own config folder, so your personal settings in this file are not read in IDE chats."
+      },
+      "ide-unsupported": {
+        "short": "Not in IDE",
+        "long": "The provider cannot use this inside the IDE."
+      },
+      "untrusted": {
+        "short": "Untrusted",
+        "long": "The provider does not trust this project folder, so it skips this file."
+      },
+      "disabled": {
+        "short": "Off",
+        "long": "Turned off in the provider's settings."
+      },
+      "shadowed": {
+        "short": "Shadowed",
+        "long": "An item with the same name in “{{level}}” wins, so this one is not used."
+      }
+    },
+    "notes": {
+      "missing-file": "Refers to a file that does not exist: {{path}}",
+      "no-description": "Has no description, so the model does not know when to use it.",
+      "no-match": "Its file masks match no file in this project.",
+      "ignored": "The provider skips it: the {{field}} field is missing or wrong.",
+      "over-limit": "Longer than the provider reads ({{limit}} bytes): the end is cut off."
+    },
+    "sync": {
+      "button": "Sync",
+      "buttonCount": "Sync · {{count}}",
+      "pending": "{{added}} new, {{changed}} changed",
+      "upToDate": "All cards are up to date",
+      "running": "Describing {{done}} of {{total}}",
+      "stop": "Stop",
+      "failed": {
+        "provider": "The service AI did not answer. Check Settings → AI and press Sync again.",
+        "answer_one": "The service AI answered in a wrong form for {{count}} item. Press Sync again.",
+        "answer_other": "The service AI answered in a wrong form for {{count}} items. Press Sync again.",
+        "partial_one": "{{count}} item was not described. Press Sync again.",
+        "partial_other": "{{count}} items were not described. Press Sync again."
+      }
+    },
+    "language": {
+      "label": "Card language"
+    },
+    "modal": {
+      "kind": "Kind",
+      "level": "Level",
+      "provider": "Provider",
+      "shared": "Also read by",
+      "when": "When",
+      "weight": "In context",
+      "weightValue": "{{tokens}} tokens from the first message",
+      "onDemand": "Loaded when needed",
+      "file": "File",
+      "status": "In IDE chats",
+      "notes": "Check",
+      "noCard": "No card yet: Sync writes one.",
+      "steps": "What it does",
+      "open": "Open file",
+      "useInChat": "Use in chat"
+    },
+    "empty": {
+      "title": "Nothing here yet",
+      "search": "Nothing matches the search"
     }
   }
 }

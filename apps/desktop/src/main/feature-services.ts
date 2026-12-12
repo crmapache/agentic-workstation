@@ -20,4 +20,5 @@ export const featureServices = (features: IdeFeatures) => ({
   voice: features.voice,
   calendar: features.calendar,
   secrets: features.secrets,
+  harness: features.harness,
 })

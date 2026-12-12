@@ -40,35 +40,50 @@ const enabledPlugins = async (projectPath: string, home: string) => {
   >
 }
 
+/** Установленный плагин, видимый в проекте: id (имя@маркетплейс), папка и включён ли он. */
+export type VisiblePlugin = { id: string; name: string; installPath: string; enabled: boolean }
+
 /**
- * Папки установленных плагинов, видимых в этом проекте: установка для человека - везде,
- * установка для проекта - только в нём. Выключенный плагин - мимо.
+ * Установленные плагины, видимые в этом проекте: установка для человека - везде, установка
+ * для проекта - только в нём. Проекта нет (null) - только установки для человека, включение -
+ * по его настройкам. Его же читает вид харнесса (ADR 0185).
  */
-export const pluginShelves = async (projectPath: string, home: string): Promise<CommandShelf[]> => {
+export const visiblePlugins = async (
+  projectPath: string | null,
+  home: string,
+): Promise<VisiblePlugin[]> => {
   const installed = record(
     (await readJson(join(home, 'plugins', 'installed_plugins.json')))['plugins'],
   )
-  const enabled = await enabledPlugins(projectPath, home)
+  const enabled = projectPath
+    ? await enabledPlugins(projectPath, home)
+    : record((await readJson(join(home, 'settings.json')))['enabledPlugins'])
 
   return Object.entries(installed).flatMap(([id, entries]) => {
-    if (enabled[id] === false || !Array.isArray(entries)) return []
+    if (!Array.isArray(entries)) return []
 
     const entry = entries.map(record).find((item) => {
       const scope = item['scope']
 
-      return scope === 'user' || item['projectPath'] === projectPath
+      return scope === 'user' || (projectPath !== null && item['projectPath'] === projectPath)
     })
     const installPath = entry?.['installPath']
 
     if (typeof installPath !== 'string') return []
 
-    const prefix = `${id.split('@')[0] ?? id}:`
-
-    return [
-      { commands: join(installPath, 'commands'), skills: join(installPath, 'skills'), prefix },
-    ]
+    return [{ id, name: id.split('@')[0] ?? id, installPath, enabled: enabled[id] !== false }]
   })
 }
+
+/** Папки включённых плагинов, видимых в этом проекте: выключенный плагин - мимо. */
+export const pluginShelves = async (projectPath: string, home: string): Promise<CommandShelf[]> =>
+  (await visiblePlugins(projectPath, home))
+    .filter((plugin) => plugin.enabled)
+    .map(({ name, installPath }) => ({
+      commands: join(installPath, 'commands'),
+      skills: join(installPath, 'skills'),
+      prefix: `${name}:`,
+    }))
 
 /** Все полки проекта по старшинству. */
 export const commandShelves = async (

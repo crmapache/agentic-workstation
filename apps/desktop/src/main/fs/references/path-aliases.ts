@@ -1,5 +1,6 @@
 import { posix } from 'node:path'
 
+import { parseJsonc } from '../jsonc'
 import type { PathAlias } from './resolve'
 
 /** Конфиги TypeScript и JavaScript, где живут синонимы путей. */
@@ -9,46 +10,6 @@ const CONFIG_NAME = /(?:^|\/)(?:tsconfig(?:\.[\w-]+)?|jsconfig)\.json$/
 const EXTENDS_DEPTH = 5
 
 export const isPathConfig = (path: string): boolean => CONFIG_NAME.test(path)
-
-/**
- * JSON с комментариями и висячими запятыми - как пишут tsconfig. Строки проходятся целиком:
- * «//» внутри адреса - не комментарий.
- */
-export const parseJsonc = (text: string): unknown => {
-  let out = ''
-  let at = 0
-
-  while (at < text.length) {
-    const char = text[at]
-
-    if (char === '"') {
-      const end = /"(?:[^"\\]|\\.)*"/y
-
-      end.lastIndex = at
-
-      const string = end.exec(text)?.[0] ?? text.slice(at)
-
-      out += string
-      at += string.length
-    } else if (char === '/' && text[at + 1] === '/') {
-      at = text.indexOf('\n', at)
-      if (at < 0) break
-    } else if (char === '/' && text[at + 1] === '*') {
-      const close = text.indexOf('*/', at + 2)
-
-      at = close < 0 ? text.length : close + 2
-    } else {
-      out += char
-      at += 1
-    }
-  }
-
-  try {
-    return JSON.parse(out.replace(/,(\s*[}\]])/g, '$1')) as unknown
-  } catch {
-    return null
-  }
-}
 
 type Options = { baseUrl?: string; paths?: Record<string, string[]>; pathsFrom: string }
 

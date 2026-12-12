@@ -73,10 +73,10 @@ importers:
         version: 6.0.3
       vite:
         specifier: 8.3.4
-        version: 8.3.4(@types/node@24.13.3)(jiti@2.7.0)(sass@1.105.2)
+        version: 8.3.4(@types/node@24.13.3)(jiti@2.7.0)(sass@1.105.2)(yaml@2.9.1)
       vitest:
         specifier: 5.0.5
-        version: 5.0.5(@types/node@24.13.3)(happy-dom@21.0.3)(vite@8.3.4(@types/node@24.13.3)(jiti@2.7.0)(sass@1.105.2))
+        version: 5.0.5(@types/node@24.13.3)(happy-dom@21.0.3)(vite@8.3.4(@types/node@24.13.3)(jiti@2.7.0)(sass@1.105.2)(yaml@2.9.1))
 
   apps/cloud:
     dependencies:
@@ -95,7 +95,7 @@ importers:
         version: 6.0.3
       vitest:
         specifier: 5.0.5
-        version: 5.0.5(@types/node@24.13.3)(happy-dom@21.0.3)(vite@8.3.4(@types/node@24.13.3)(jiti@2.7.0)(sass@1.105.2))
+        version: 5.0.5(@types/node@24.13.3)(happy-dom@21.0.3)(vite@8.3.4(@types/node@24.13.3)(jiti@2.7.0)(sass@1.105.2)(yaml@2.9.1))
 
   apps/desktop:
     dependencies:
@@ -165,7 +165,7 @@ importers:
         version: 7.8.0
       '@vitejs/plugin-react':
         specifier: 6.1.2
-        version: 6.1.2(vite@8.3.4(@types/node@24.13.3)(jiti@2.7.0)(sass@1.105.2))
+        version: 6.1.2(vite@8.3.4(@types/node@24.13.3)(jiti@2.7.0)(sass@1.105.2)(yaml@2.9.1))
       '@xterm/addon-fit':
         specifier: 0.11.0
         version: 0.11.0
@@ -189,7 +189,7 @@ importers:
         version: 26.15.3(electron-builder-squirrel-windows@26.15.3)
       electron-vite:
         specifier: 6.0.0
-        version: 6.0.0(vite@8.3.4(@types/node@24.13.3)(jiti@2.7.0)(sass@1.105.2))
+        version: 6.0.0(vite@8.3.4(@types/node@24.13.3)(jiti@2.7.0)(sass@1.105.2)(yaml@2.9.1))
       happy-dom:
         specifier: 21.0.3
         version: 21.0.3
@@ -232,6 +232,9 @@ importers:
       shiki:
         specifier: 4.5.0
         version: 4.5.0
+      smol-toml:
+        specifier: ^1.9.1
+        version: 1.9.1
       smooth-stream-text:
         specifier: 0.2.2
         version: 0.2.2(react@19.3.1)
@@ -240,10 +243,13 @@ importers:
         version: 6.0.3
       vite:
         specifier: 8.3.4
-        version: 8.3.4(@types/node@24.13.3)(jiti@2.7.0)(sass@1.105.2)
+        version: 8.3.4(@types/node@24.13.3)(jiti@2.7.0)(sass@1.105.2)(yaml@2.9.1)
       vitest:
         specifier: 5.0.5
-        version: 5.0.5(@types/node@24.13.3)(happy-dom@21.0.3)(vite@8.3.4(@types/node@24.13.3)(jiti@2.7.0)(sass@1.105.2))
+        version: 5.0.5(@types/node@24.13.3)(happy-dom@21.0.3)(vite@8.3.4(@types/node@24.13.3)(jiti@2.7.0)(sass@1.105.2)(yaml@2.9.1))
+      yaml:
+        specifier: ^2.9.1
+        version: 2.9.1
       zod:
         specifier: 4.6.7
         version: 4.6.7
@@ -307,7 +313,7 @@ importers:
         version: 19.3.0(@types/react@19.3.0)
       '@vitejs/plugin-react':
         specifier: 6.1.2
-        version: 6.1.2(vite@8.3.4(@types/node@24.13.3)(jiti@2.7.0)(sass@1.105.2))
+        version: 6.1.2(vite@8.3.4(@types/node@24.13.3)(jiti@2.7.0)(sass@1.105.2)(yaml@2.9.1))
       playwright-core:
         specifier: 1.65.0
         version: 1.65.0
@@ -322,10 +328,10 @@ importers:
         version: 6.0.3
       vite:
         specifier: 8.3.4
-        version: 8.3.4(@types/node@24.13.3)(jiti@2.7.0)(sass@1.105.2)
+        version: 8.3.4(@types/node@24.13.3)(jiti@2.7.0)(sass@1.105.2)(yaml@2.9.1)
       vitest:
         specifier: 5.0.5
-        version: 5.0.5(@types/node@24.13.3)(happy-dom@21.0.3)(vite@8.3.4(@types/node@24.13.3)(jiti@2.7.0)(sass@1.105.2))
+        version: 5.0.5(@types/node@24.13.3)(happy-dom@21.0.3)(vite@8.3.4(@types/node@24.13.3)(jiti@2.7.0)(sass@1.105.2)(yaml@2.9.1))
 
   apps/relay:
     dependencies:
@@ -353,7 +359,7 @@ importers:
         version: 6.0.3
       vitest:
         specifier: 5.0.5
-        version: 5.0.5(@types/node@24.13.3)(happy-dom@21.0.3)(vite@8.3.4(@types/node@24.13.3)(jiti@2.7.0)(sass@1.105.2))
+        version: 5.0.5(@types/node@24.13.3)(happy-dom@21.0.3)(vite@8.3.4(@types/node@24.13.3)(jiti@2.7.0)(sass@1.105.2)(yaml@2.9.1))
 
   apps/site:
     devDependencies:
@@ -377,7 +383,7 @@ importers:
         version: 6.0.3
       vite:
         specifier: 8.3.4
-        version: 8.3.4(@types/node@24.13.3)(jiti@2.7.0)(sass@1.105.2)
+        version: 8.3.4(@types/node@24.13.3)(jiti@2.7.0)(sass@1.105.2)(yaml@2.9.1)
 
   apps/store:
     dependencies:
@@ -396,7 +402,7 @@ importers:
         version: 6.0.3
       vitest:
         specifier: 5.0.5
-        version: 5.0.5(@types/node@24.13.3)(happy-dom@21.0.3)(vite@8.3.4(@types/node@24.13.3)(jiti@2.7.0)(sass@1.105.2))
+        version: 5.0.5(@types/node@24.13.3)(happy-dom@21.0.3)(vite@8.3.4(@types/node@24.13.3)(jiti@2.7.0)(sass@1.105.2)(yaml@2.9.1))
 
   packages/browser-protocol:
     devDependencies:
@@ -408,7 +414,7 @@ importers:
         version: 6.0.3
       vitest:
         specifier: 5.0.5
-        version: 5.0.5(@types/node@24.13.3)(happy-dom@21.0.3)(vite@8.3.4(@types/node@24.13.3)(jiti@2.7.0)(sass@1.105.2))
+        version: 5.0.5(@types/node@24.13.3)(happy-dom@21.0.3)(vite@8.3.4(@types/node@24.13.3)(jiti@2.7.0)(sass@1.105.2)(yaml@2.9.1))
 
   packages/cloud-protocol:
     dependencies:
@@ -424,7 +430,7 @@ importers:
         version: 6.0.3
       vitest:
         specifier: 5.0.5
-        version: 5.0.5(@types/node@24.13.3)(happy-dom@21.0.3)(vite@8.3.4(@types/node@24.13.3)(jiti@2.7.0)(sass@1.105.2))
+        version: 5.0.5(@types/node@24.13.3)(happy-dom@21.0.3)(vite@8.3.4(@types/node@24.13.3)(jiti@2.7.0)(sass@1.105.2)(yaml@2.9.1))
 
   packages/remote-protocol:
     dependencies:
@@ -440,7 +446,7 @@ importers:
         version: 6.0.3
       vitest:
         specifier: 5.0.5
-        version: 5.0.5(@types/node@24.13.3)(happy-dom@21.0.3)(vite@8.3.4(@types/node@24.13.3)(jiti@2.7.0)(sass@1.105.2))
+        version: 5.0.5(@types/node@24.13.3)(happy-dom@21.0.3)(vite@8.3.4(@types/node@24.13.3)(jiti@2.7.0)(sass@1.105.2)(yaml@2.9.1))
 
   packages/store-protocol:
     dependencies:
@@ -456,7 +462,7 @@ importers:
         version: 6.0.3
       vitest:
         specifier: 5.0.5
-        version: 5.0.5(@types/node@24.13.3)(happy-dom@21.0.3)(vite@8.3.4(@types/node@24.13.3)(jiti@2.7.0)(sass@1.105.2))
+        version: 5.0.5(@types/node@24.13.3)(happy-dom@21.0.3)(vite@8.3.4(@types/node@24.13.3)(jiti@2.7.0)(sass@1.105.2)(yaml@2.9.1))
 
   packages/ui:
     dependencies:
@@ -481,7 +487,7 @@ importers:
         version: 6.0.3
       vitest:
         specifier: 5.0.5
-        version: 5.0.5(@types/node@24.13.3)(happy-dom@21.0.3)(vite@8.3.4(@types/node@24.13.3)(jiti@2.7.0)(sass@1.105.2))
+        version: 5.0.5(@types/node@24.13.3)(happy-dom@21.0.3)(vite@8.3.4(@types/node@24.13.3)(jiti@2.7.0)(sass@1.105.2)(yaml@2.9.1))
 
   packages/voice-audio:
     devDependencies:
@@ -490,7 +496,7 @@ importers:
         version: 6.0.3
       vitest:
         specifier: 5.0.5
-        version: 5.0.5(@types/node@24.13.3)(happy-dom@21.0.3)(vite@8.3.4(@types/node@24.13.3)(jiti@2.7.0)(sass@1.105.2))
+        version: 5.0.5(@types/node@24.13.3)(happy-dom@21.0.3)(vite@8.3.4(@types/node@24.13.3)(jiti@2.7.0)(sass@1.105.2)(yaml@2.9.1))
 
 packages:
 
@@ -3613,6 +3619,10 @@ packages:
     resolution: {integrity: sha512-qMCMfhY040cVHT43K9BFygqYbUPFZKHOg7K73mtTWJRb8pyP3fzf4Ixd5SzdEJQ6MRUg/WBnOLxghZtKKurENQ==}
     engines: {node: '>=10'}
 
+  smol-toml@1.9.1:
+    resolution: {integrity: sha512-j7WyPdf0CJoutMzMoPLF/bVXHtKZIT9Rb4eGeEbWw8X2t5oirjPgpL+OpaENZrILYaXqYwnVH+qgUwVbl+pUJQ==}
+    engines: {node: '>= 18'}
+
   smooth-stream-text@0.2.2:
     resolution: {integrity: sha512-KX1zAJaHEDbWYj5X5jp1vpRik4RJ3C6SjL2t3pAK2ueyc1S1QgedEj0dzKJ4CbIXNse3PNQ5pFWnF2HqMzlRSA==}
     engines: {node: '>=18'}
@@ -4143,6 +4153,11 @@ packages:
   yallist@5.0.0:
     resolution: {integrity: sha512-YgvUTfwqyc7UXVMrB+SImsVYSmTS8X/tSrtdNZMImM+n7+QTriRXyXim0mBrTXNeqzVF0KWGgHPeiyViFFrNDw==}
     engines: {node: '>=18'}
+
+  yaml@2.9.1:
+    resolution: {integrity: sha512-3NxN8+78OdzbT7C/WjGsyfPAtJaN3FNDsWxv7Y7mcDsT/oOmgW8BpyQQFFBnvZE3j9Y2Sdz1ULFLezL7Eb2yFw==}
+    engines: {node: '>= 14.6'}
+    hasBin: true
 
   yargs-parser@21.1.1:
     resolution: {integrity: sha512-tVpsJW7DdjecAiFpbIB1e3qxIQsE6NoPc5/eTdrbbIC4h0LVsWhnoa3g+m2HclBIujHzsxZ4VJVA+GUuc2/LBw==}
@@ -5118,19 +5133,19 @@ snapshots:
   '@unrs/resolver-binding-win32-x64-msvc@1.12.2':
     optional: true
 
-  '@vitejs/plugin-react@6.1.2(vite@8.3.4(@types/node@24.13.3)(jiti@2.7.0)(sass@1.105.2))':
+  '@vitejs/plugin-react@6.1.2(vite@8.3.4(@types/node@24.13.3)(jiti@2.7.0)(sass@1.105.2)(yaml@2.9.1))':
     dependencies:
       '@rolldown/pluginutils': 1.0.1
-      vite: 8.3.4(@types/node@24.13.3)(jiti@2.7.0)(sass@1.105.2)
+      vite: 8.3.4(@types/node@24.13.3)(jiti@2.7.0)(sass@1.105.2)(yaml@2.9.1)
 
-  '@vitest/mocker@5.0.5(vite@8.3.4(@types/node@24.13.3)(jiti@2.7.0)(sass@1.105.2))':
+  '@vitest/mocker@5.0.5(vite@8.3.4(@types/node@24.13.3)(jiti@2.7.0)(sass@1.105.2)(yaml@2.9.1))':
     dependencies:
       '@jridgewell/trace-mapping': 0.3.31
       '@vitest/spy': 5.0.5
       estree-walker: 3.0.3
       magic-string: 1.4.3
     optionalDependencies:
-      vite: 8.3.4(@types/node@24.13.3)(jiti@2.7.0)(sass@1.105.2)
+      vite: 8.3.4(@types/node@24.13.3)(jiti@2.7.0)(sass@1.105.2)(yaml@2.9.1)
 
   '@vitest/spy@5.0.5': {}
 
@@ -5677,7 +5692,7 @@ snapshots:
 
   electron-to-chromium@1.5.456: {}
 
-  electron-vite@6.0.0(vite@8.3.4(@types/node@24.13.3)(jiti@2.7.0)(sass@1.105.2)):
+  electron-vite@6.0.0(vite@8.3.4(@types/node@24.13.3)(jiti@2.7.0)(sass@1.105.2)(yaml@2.9.1)):
     dependencies:
       '@babel/core': 7.29.7
       '@babel/plugin-transform-arrow-functions': 7.29.7(@babel/core@7.29.7)
@@ -5685,7 +5700,7 @@ snapshots:
       magic-string: 1.4.3
       picocolors: 1.1.1
       rolldown: 1.2.14
-      vite: 8.3.4(@types/node@24.13.3)(jiti@2.7.0)(sass@1.105.2)
+      vite: 8.3.4(@types/node@24.13.3)(jiti@2.7.0)(sass@1.105.2)(yaml@2.9.1)
     transitivePeerDependencies:
       - supports-color
 
@@ -7471,6 +7486,8 @@ snapshots:
       astral-regex: 2.0.0
       is-fullwidth-code-point: 3.0.0
 
+  smol-toml@1.9.1: {}
+
   smooth-stream-text@0.2.2(react@19.3.1):
     optionalDependencies:
       react: 19.3.1
@@ -7902,7 +7919,7 @@ snapshots:
       '@types/unist': 3.0.3
       vfile-message: 4.0.3
 
-  vite@8.3.4(@types/node@24.13.3)(jiti@2.7.0)(sass@1.105.2):
+  vite@8.3.4(@types/node@24.13.3)(jiti@2.7.0)(sass@1.105.2)(yaml@2.9.1):
     dependencies:
       lightningcss: 1.33.0
       picomatch: 4.0.7
@@ -7914,11 +7931,12 @@ snapshots:
       fsevents: 2.3.3
       jiti: 2.7.0
       sass: 1.105.2
+      yaml: 2.9.1
 
-  vitest@5.0.5(@types/node@24.13.3)(happy-dom@21.0.3)(vite@8.3.4(@types/node@24.13.3)(jiti@2.7.0)(sass@1.105.2)):
+  vitest@5.0.5(@types/node@24.13.3)(happy-dom@21.0.3)(vite@8.3.4(@types/node@24.13.3)(jiti@2.7.0)(sass@1.105.2)(yaml@2.9.1)):
     dependencies:
       '@types/chai': 5.2.3
-      '@vitest/mocker': 5.0.5(vite@8.3.4(@types/node@24.13.3)(jiti@2.7.0)(sass@1.105.2))
+      '@vitest/mocker': 5.0.5(vite@8.3.4(@types/node@24.13.3)(jiti@2.7.0)(sass@1.105.2)(yaml@2.9.1))
       chai: 6.3.0
       es-module-lexer: 2.3.2
       expect-type: 1.4.0
@@ -7929,7 +7947,7 @@ snapshots:
       tinybench: 6.2.2
       tinyexec: 1.3.1
       tinyglobby: 0.2.17
-      vite: 8.3.4(@types/node@24.13.3)(jiti@2.7.0)(sass@1.105.2)
+      vite: 8.3.4(@types/node@24.13.3)(jiti@2.7.0)(sass@1.105.2)(yaml@2.9.1)
       why-is-node-running: 3.2.1
     optionalDependencies:
       '@types/node': 24.13.3
@@ -8043,6 +8061,8 @@ snapshots:
   yallist@4.0.0: {}
 
   yallist@5.0.0: {}
+
+  yaml@2.9.1: {}
 
   yargs-parser@21.1.1: {}
 

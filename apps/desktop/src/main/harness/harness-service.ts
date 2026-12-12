@@ -1,0 +1,268 @@
+import type { HarnessSync, HarnessState, HarnessLanguage } from '@shared/harness'
+import { isHarnessLanguage, DEFAULT_HARNESS_LANGUAGE } from '@shared/harness'
+
+import type { JsonFile } from '../storage/json-file'
+import { itemView, pendingOf, pendingJobs } from './harness-view'
+import type { PendingJob } from './harness-view'
+import { HarnessWatch } from './harness-watch'
+import { SCAN_FRESH_MS } from './harness.constants'
+import type { CardCache } from './cards/card-cache'
+import { cardKey } from './cards/card-cache'
+import type { SyncHost } from './cards/card-sync'
+import { describe } from './cards/card-sync'
+import type { ScanContext, HarnessSource } from './scan/found-item'
+import { hashOf } from './scan/harness-files'
+import { scanHarness } from './scan/harness-scan'
+import type { HarnessScan, ScannedItem } from './scan/harness-scan'
+
+/** Настройки вида на диске: язык карточек. */
+export type HarnessSettings = { language: HarnessLanguage }
+
+export type HarnessHost = {
+  sources: readonly HarnessSource[]
+  cards: CardCache
+  settings: JsonFile<HarnessSettings>
+  language: HarnessLanguage
+  /** Контекст скана проекта: дома провайдеров, коннекторы проекта, файлы проекта. */
+  context: (projectPath: string | null) => Promise<ScanContext>
+  /** Вопрос модели и папка для него - всё, кроме готовых карточек. */
+  sync: Omit<SyncHost, 'onCards'>
+  /** Новое состояние окну. */
+  publish: (state: HarnessState) => void
+}
+
+type Scanned = {
+  projectPath: string | null
+  result: HarnessScan
+  at: number
+  byId: Map<string, ScannedItem>
+  fingerprint: string
+}
+
+const keyOf = (language: HarnessLanguage) => (item: ScannedItem) =>
+  cardKey(item.kind, item.hash, language)
+
+/** Отпечаток скана: поменялось ли то, что видит окно (элементы, содержимое, «не работает»). */
+const fingerprintOf = (items: readonly ScannedItem[]): string =>
+  hashOf(
+    ...items.map(
+      (item) =>
+        `${item.id}:${item.hash}:${JSON.stringify(item.inactive)}:${JSON.stringify(item.notes)}:${item.sharedWith.join()}`,
+    ),
+  )
+
+/**
+ * Харнесс провайдеров (ADR 0185): скан без модели, карточки из кэша по содержимому, Sync только
+ * нового и изменённого. Держит последний скан (проект открытого вида), язык карточек и ход
+ * Sync; окну - состояние целиком после каждой перемены. Один Sync за раз: кнопка в это время
+ * показывает ход, а не начинает второй.
+ */
+export class HarnessService {
+  private scanned: Scanned | null = null
+  private scanning: { projectPath: string | null; promise: Promise<Scanned> } | null = null
+  private syncState: HarnessSync = { status: 'idle' }
+  private syncAbort: AbortController | null = null
+  /** Чей харнесс смотрит вид; undefined - вид закрыт, слежения нет. */
+  private watched: string | null | undefined = undefined
+  private readonly watcher = new HarnessWatch(() => void this.rescanWatched())
+  private language: HarnessLanguage
+
+  constructor(private readonly host: HarnessHost) {
+    this.language = host.language
+  }
+
+  /** Состояние проекта; скан свежее пары секунд берётся как есть. */
+  async state(projectPath: string | null): Promise<HarnessState> {
+    return this.view(await this.scanFor(projectPath, false))
+  }
+
+  /** Вид открыт на проекте (null - без проекта) или закрыт (undefined): слежение за его папками. */
+  async watch(projectPath: string | null | undefined): Promise<void> {
+    this.watched = projectPath
+
+    if (projectPath === undefined) {
+      this.watcher.set([])
+
+      return
+    }
+
+    const scanned = await this.scanFor(projectPath, false)
+
+    // Пока шёл скан, вид могли закрыть или переключить на другой проект: слежение - за тем, что смотрят сейчас.
+    if (this.watched === projectPath) this.watcher.set(scanned.result.watch)
+  }
+
+  /** Sync: описать новое и изменённое проекта. Уже идёт или описывать нечего - состояние как есть. */
+  async sync(projectPath: string | null): Promise<HarnessState> {
+    const scanned = await this.scanFor(projectPath, true)
+
+    if (this.syncState.status === 'running') return this.view(scanned)
+
+    const jobs = this.jobsOf(scanned)
+
+    if (jobs.length === 0) {
+      this.syncState = { status: 'idle' }
+
+      return this.view(scanned)
+    }
+
+    this.syncState = { status: 'running', done: 0, total: jobs.length }
+    this.syncAbort = new AbortController()
+    void this.runSync(jobs, this.language, this.syncAbort.signal)
+
+    return this.view(scanned)
+  }
+
+  /** Остановить Sync: готовые карточки остаются, остальные ждут следующего. */
+  async cancel(projectPath: string | null): Promise<HarnessState> {
+    this.syncAbort?.abort()
+
+    return this.state(projectPath)
+  }
+
+  /** Язык карточек: карточки на нём - из кэша, остальные ждут Sync. */
+  async setLanguage(projectPath: string | null, language: HarnessLanguage): Promise<HarnessState> {
+    this.language = language
+    await this.host.settings.write({ language }).catch((error: unknown) => {
+      console.warn('[harness] the card language was not saved:', error)
+    })
+
+    return this.state(projectPath)
+  }
+
+  dispose(): Promise<void> {
+    this.syncAbort?.abort()
+    this.watcher.dispose()
+
+    return this.host.cards.flush()
+  }
+
+  private view(scanned: Scanned): HarnessState {
+    const language = this.language
+    const keys = keyOf(language)
+    const items = scanned.result.items.map((item) =>
+      itemView(item, keys(item), this.host.cards, language),
+    )
+
+    // Отметки «карточкой пользовались» - на диск, но не чаще открытия вида.
+    void this.host.cards.flush()
+
+    return {
+      projectPath: scanned.projectPath,
+      items,
+      language,
+      pending: pendingOf(pendingJobs(items, scanned.byId, keys)),
+      sync: this.syncState,
+    }
+  }
+
+  private jobsOf(scanned: Scanned): PendingJob[] {
+    const keys = keyOf(this.language)
+    const items = scanned.result.items.map((item) =>
+      itemView(item, keys(item), this.host.cards, this.language),
+    )
+
+    return pendingJobs(items, scanned.byId, keys)
+  }
+
+  private async runSync(
+    jobs: readonly PendingJob[],
+    language: HarnessLanguage,
+    signal: AbortSignal,
+  ): Promise<void> {
+    const owners = new Map(jobs.map((job) => [job.key, job.itemIds]))
+    let done = 0
+    const outcome = await describe(
+      {
+        ...this.host.sync,
+        onCards: (cards) => {
+          for (const [key, card] of cards)
+            this.host.cards.put(key, card, owners.get(key) ?? [], language)
+
+          done += cards.size
+          this.syncState = { status: 'running', done, total: jobs.length }
+          void this.host.cards.flush()
+          this.publishLatest()
+        },
+      },
+      jobs,
+      language,
+      signal,
+    )
+
+    this.syncAbort = null
+    this.syncState =
+      outcome.failed && !signal.aborted
+        ? {
+            status: 'failed',
+            failure: done > 0 ? 'partial' : (outcome.failure ?? 'provider'),
+            failed: jobs.length - done,
+          }
+        : { status: 'idle' }
+    await this.host.cards.flush()
+    this.publishLatest()
+  }
+
+  /** Окну - состояние последнего скана: его проект и смотрит вид. */
+  private publishLatest(): void {
+    if (this.scanned) this.host.publish(this.view(this.scanned))
+  }
+
+  /** Слежение увидело запись: скан заново, окну - только если что-то поменялось. */
+  private async rescanWatched(): Promise<void> {
+    const projectPath = this.watched
+
+    if (projectPath === undefined) return
+
+    const before = this.scanned?.projectPath === projectPath ? this.scanned.fingerprint : null
+    const scanned = await this.scanFor(projectPath, true)
+
+    if (this.watched === projectPath) this.watcher.set(scanned.result.watch)
+    if (scanned.fingerprint !== before) this.host.publish(this.view(scanned))
+  }
+
+  private async scanFor(projectPath: string | null, force: boolean): Promise<Scanned> {
+    const known = this.scanned
+
+    if (!force && known?.projectPath === projectPath && Date.now() - known.at < SCAN_FRESH_MS) {
+      return known
+    }
+
+    if (this.scanning?.projectPath === projectPath) return this.scanning.promise
+
+    const promise = this.runScan(projectPath)
+
+    this.scanning = { projectPath, promise }
+
+    try {
+      return await promise
+    } finally {
+      if (this.scanning.promise === promise) this.scanning = null
+    }
+  }
+
+  private async runScan(projectPath: string | null): Promise<Scanned> {
+    const result = await scanHarness(this.host.sources, await this.host.context(projectPath))
+    const scanned: Scanned = {
+      projectPath,
+      result,
+      at: Date.now(),
+      byId: new Map(result.items.map((item) => [item.id, item])),
+      fingerprint: fingerprintOf(result.items),
+    }
+
+    this.scanned = scanned
+
+    return scanned
+  }
+}
+
+/** Язык из файла настроек вида; нет или негодный - язык интерфейса. */
+export const languageOf = (value: unknown): HarnessLanguage => {
+  const language =
+    typeof value === 'object' && value !== null
+      ? (value as Record<string, unknown>)['language']
+      : null
+
+  return isHarnessLanguage(language) ? language : DEFAULT_HARNESS_LANGUAGE
+}

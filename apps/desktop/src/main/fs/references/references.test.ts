@@ -2,7 +2,7 @@ import { it, expect, describe } from 'vitest'
 
 import type { FileMove } from '@shared/file-ops'
 
-import { parseJsonc, pathAliases } from './path-aliases'
+import { pathAliases } from './path-aliases'
 import { applyEdits, projectIndex, planReferences } from './reference-plan'
 
 /**
@@ -179,12 +179,5 @@ describe('ссылки при переименовании и переносе',
     expect(
       applyEdits('import x from "./b"', [{ start: 15, end: 18, was: './a', now: './c' }]),
     ).toBe(null)
-  })
-
-  it('JSON с комментариями: «//» внутри строки - не комментарий', () => {
-    expect(parseJsonc('{ "a": "https://x" // c\n, "b": [1,], }')).toEqual({
-      a: 'https://x',
-      b: [1],
-    })
   })
 })

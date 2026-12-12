@@ -8,7 +8,7 @@ import type { TrackerRuntime } from '../tracker/tracker-setup'
 import type { UpdateService } from '../updates/update-service'
 import type { WorkspaceService } from '../workspace/workspace-service'
 import type { PanelRegistry } from '../agents/panel/panel-registry'
-import type { ExtensionsPort, WorkstationPorts } from './workstation-link'
+import type { HarnessPort, ExtensionsPort, WorkstationPorts } from './workstation-link'
 
 /**
  * Порты самой IDE для её коннектора (ADR 0090): проекты, сценарии, задания, трекер, панели и
@@ -28,6 +28,8 @@ export const workstationPorts = (setup: {
   calendar: CalendarRuntime
   /** Самообновление IDE (ADR 0182). */
   updates: UpdateService
+  /** Харнесс провайдеров (ADR 0185). */
+  harness: HarnessPort
 }): WorkstationPorts => {
   const panels = panelsPort(setup.claude, setup.panels)
 
@@ -52,5 +54,6 @@ export const workstationPorts = (setup: {
       sync: (withAi) => setup.calendar.sync.syncFromAi(withAi),
     }),
     updates: setup.updates,
+    harness: () => setup.harness,
   }
 }
