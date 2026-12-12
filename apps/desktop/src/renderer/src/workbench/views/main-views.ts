@@ -19,8 +19,9 @@ import type { ViewDescriptor } from './views.types'
  * Виды середины окна (зона 6) в порядке иконок полосы слева от неё. Файл - то, что
  * открыли из левой панели; трекер задач (ADR 0101), сценарии, задания по расписанию, статистика, коннекторы (ADR 0029) и
  * уведомления (ADR 0069), расширения (ADR 0091), хранилище секретов (ADR 0168) - возможности всей IDE, а не одного провайдера LLM. Новый вид: id в MainViewId и MAIN_VIEW_IDS, компонент в своей
- * фиче, запись здесь. Коннекторы, расширения, уведомления и хранилище открывают реже - их кнопки
- * прижаты к низу полосы, хранилище - сразу под колокольчиком уведомлений.
+ * фиче, запись здесь. Задания, коннекторы, расширения, уведомления и хранилище открывают реже - их
+ * кнопки прижаты к низу полосы: задания - первыми в нижней группе, хранилище - сразу под
+ * колокольчиком уведомлений.
  */
 export const MAIN_VIEWS: readonly ViewDescriptor<MainViewId>[] = [
   {
@@ -55,17 +56,6 @@ export const MAIN_VIEWS: readonly ViewDescriptor<MainViewId>[] = [
     ),
   },
   {
-    id: 'tasks',
-    icon: CalendarClock,
-    labelKey: 'mainViews.tasks',
-    keywords: ['schedule', 'scheduled', 'cron', 'routine', 'recurring', 'timer'],
-    Component: lazy(() =>
-      import('../../features/tasks/TasksView/TasksView').then((module) => ({
-        default: module.TasksView,
-      })),
-    ),
-  },
-  {
     id: 'calendar',
     icon: CalendarDays,
     labelKey: 'mainViews.calendar',
@@ -83,6 +73,18 @@ export const MAIN_VIEWS: readonly ViewDescriptor<MainViewId>[] = [
     Component: lazy(() =>
       import('../../features/statistics/StatisticsView/StatisticsView').then((module) => ({
         default: module.StatisticsView,
+      })),
+    ),
+  },
+  {
+    id: 'tasks',
+    group: 'bottom',
+    icon: CalendarClock,
+    labelKey: 'mainViews.tasks',
+    keywords: ['schedule', 'scheduled', 'cron', 'routine', 'recurring', 'timer'],
+    Component: lazy(() =>
+      import('../../features/tasks/TasksView/TasksView').then((module) => ({
+        default: module.TasksView,
       })),
     ),
   },
