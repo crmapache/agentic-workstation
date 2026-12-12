@@ -117,7 +117,7 @@ export class CallShow {
   say(text: string): Spoken {
     const language = textLanguage(speakableLines(text).join(' '), this.options.language())
 
-    return this.speak(`walkthrough-say:${(this.said += 1)}`, text, language)
+    return this.speak(`walkthrough-say:${(this.said += 1)}`, text, language, false)
   }
 
   /** Фраза звонка о молчании человека - на языке разговора. */
@@ -131,7 +131,7 @@ export class CallShow {
           ? phrases.giveUp
           : phrases.askAgain(cue.question)
 
-    return this.speak(`walkthrough-say:${(this.said += 1)}`, text, language)
+    return this.speak(`walkthrough-say:${(this.said += 1)}`, text, language, true)
   }
 
   /**
@@ -147,15 +147,16 @@ export class CallShow {
     const text = heard[this.acks % heard.length] ?? ''
 
     this.acks += 1
-    this.speak(`walkthrough-heard:${this.acks}`, text, language)
+    this.speak(`walkthrough-heard:${this.acks}`, text, language, true)
   }
 
-  private speak(id: string, text: string, language: VoiceLanguage): Spoken {
+  /** own - фраза самого звонка, а не модели: её звук - не ответ модели (ADR 0187). */
+  private speak(id: string, text: string, language: VoiceLanguage, own: boolean): Spoken {
     if (this.options.isEnded()) return NOT_SPOKEN
 
     const mouth = this.options.mouth()
 
-    mouth.say(id, text, language)
+    mouth.say(id, text, language, own)
 
     return { spoken: mouth.drained(id) }
   }

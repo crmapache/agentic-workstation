@@ -3,7 +3,7 @@ import type { VoiceLanguage, VoiceSettings } from '@shared/voice'
 import type { VoiceReadRefusal } from '@shared/voice-reading'
 
 import type { VoiceSamples } from '../voice-samples'
-import type { SpokenAnswer } from '../call/call-mouth'
+import type { SpokenAnswer } from '../call/mouth-answer'
 import type { Timer } from '../call/utterances'
 import type { DeepgramDial } from '../deepgram/deepgram-link'
 import { speakableSentences } from '../speech/speakable'

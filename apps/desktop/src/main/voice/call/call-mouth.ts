@@ -1,23 +1,23 @@
 import { readLanguage, textLanguage } from '@shared/text-language'
 import type { VoiceRegion, VoiceLanguage } from '@shared/voice'
 
-import type { SampleRequest } from '../voice-samples'
 import type { DeepgramDial } from '../deepgram/deepgram-link'
-import type { SpeakEvent } from '../deepgram/flux-speak'
-import { FluxSpeak, PLAY_BYTES_PER_MS } from '../deepgram/flux-speak'
+import type { FluxSpeak, SpeakEvent } from '../deepgram/flux-speak'
 import { speakableLines } from '../speech/speakable'
-import type { Answer } from './mouth-answer'
-import { rewind, heardPart, newAnswer, HEARD_SLACK_MS } from './mouth-answer'
+import type { Answer, SpokenAnswer } from './mouth-answer'
+import { rewind, heardOf, spokenOf, newAnswer, audibleAnswer, HEARD_SLACK_MS } from './mouth-answer'
+import type { SaidNow } from './mouth-echo'
 import { MouthEcho } from './mouth-echo'
+import type { FloorHeard } from './mouth-floor'
+import { MouthFloor } from './mouth-floor'
+import { MouthSpeakers } from './mouth-speakers'
+import { MouthStream } from './mouth-stream'
 import { SpokenWaiters } from './spoken-waiters'
 import type { Timer } from './utterances'
 import type { VoiceEndpoint } from './voice-endpoint'
 
 /** Конечная точка не сообщила, что дослушано, - считать ответ прозвучавшим через столько сверх. */
 const DRAIN_GRACE_MS = 400
-
-/** Ответ, который прозвучал целиком: его звук годится кнопке «Прочитать вслух». */
-export type SpokenAnswer = SampleRequest & { pcm: Uint8Array }
 
 export type CallMouthOptions = {
   key: string
@@ -31,26 +31,26 @@ export type CallMouthOptions = {
   onSpeaking: (speaking: boolean) => void
   /** Ответ оборван: что из него успело прозвучать. */
   onCut: (itemId: string, spoken: string) => void
+  /** Зазвучал ответ модели, а не фраза самого звонка (ADR 0187). */
+  onReply?: (() => void) | undefined
   /** Ответ ленты синтезирован целиком, без обрыва: его звук - в запас чтения вслух. */
   onSpoken?: ((spoken: SpokenAnswer) => void) | undefined
 }
 
 /**
  * Рот звонка: ответы агента - в Flux TTS по фразам, звук - конечной точке кадрами эпохи;
- * дослушано ли, говорит конечная точка. Перебили - Interrupt на месте, которое человек
- * слышит, новая эпоха и отчёт, что он успел услышать. Пауза звонка (ADR 0150) - тишина сразу,
- * ответы ждут продолжения с оборванного предложения.
+ * дослушано ли, говорит конечная точка. Перебили словом остановки - Interrupt на месте, которое
+ * человек слышит, новая эпоха и отчёт, что он успел услышать. Пауза звонка (ADR 0150) и слово
+ * человека (ADR 0187) - тишина сразу, ответы ждут с оборванного предложения: после паузы - до
+ * продолжения, после слова - до решения, что сказал человек.
  */
 export class CallMouth {
-  private readonly speakers = new Map<string, FluxSpeak>()
+  private readonly speakers: MouthSpeakers
   private answers: Answer[] = []
-  private epoch = 0
-  private frame = 0
-  private sentMs = 0
-  private playedMs = 0
+  private readonly stream: MouthStream
   private speaking = false
   /** Что из сказанного может звучать из колонок: проверка эха. */
-  private readonly echo = new MouthEcho()
+  private readonly echo: MouthEcho
   private cutting: Answer | null = null
   /** Оборванные ответы: агент может дописывать их ещё секунду, озвучивать нельзя. */
   private readonly silenced = new Set<string>()
@@ -60,18 +60,25 @@ export class CallMouth {
   private stopped = false
   /** Звонок на паузе: ответы копятся во рту, синтез закрыт до продолжения. */
   private paused = false
+  /** Человек говорит: ответы копятся во рту, синтез закрыт до решения (ADR 0187). */
+  private readonly floor = new MouthFloor()
   /** Кто ждёт, пока прозвучат ответы, которые рот держал в момент вопроса (drained). */
   private readonly waiters = new SpokenWaiters()
 
   constructor(private readonly options: CallMouthOptions) {
     this.speed = options.speed
+    this.stream = new MouthStream(options.endpoint)
+    this.echo = new MouthEcho(options.timer)
+    this.speakers = new MouthSpeakers({
+      ...options,
+      onEvent: (voice, speaker, event) => this.event(voice, speaker, event),
+    })
   }
 
   /** Скорость речи на лету (spec: «скорость и перебивание можно менять на лету»). */
   setSpeed(speed: number): void {
     this.speed = speed
-
-    for (const speaker of this.speakers.values()) speaker.setSpeed(speed)
+    this.speakers.setSpeed(speed)
 
     // Ответ, который звучал на двух скоростях, ни одной из них не соответствует.
     for (const answer of this.answers) answer.pcm = null
@@ -81,31 +88,45 @@ export class CallMouth {
     return this.speaking
   }
 
+  /**
+   * Рот держит слова модели, пока человек говорит (ADR 0187): агент заговорил бы поверх него, для
+   * ушей он занят - «угу» не реплика. Свои фразы звонка («понял») не в счёт.
+   */
+  get holds(): boolean {
+    return this.floor.isOn && this.answers.some((answer) => !answer.own)
+  }
+
   /** Что из сказанного может звучать из колонок сейчас - для проверки эха (MouthEcho). */
-  get recentlySaid(): string {
-    return this.echo.text(this.answers, this.playedMs)
+  get recentlySaid(): SaidNow {
+    return this.echo.said(this.answers, this.stream.playedMs)
   }
 
   /**
    * Прозвучит ли всё, что рот держит сейчас (такт показа Walkthrough, ADR 0134), или один этот
    * ответ (itemId - фраза инструмента показа, ADR 0135): true - дослушано, false - оборвано
    * (перебили, «Стоп», конец звонка). Пауза звонка не обрыв: ждут и её, ответ дозвучит после.
-   * Ответы, начатые после вопроса, не ждутся: модель уже пишет следующую фразу. Держать нечего
-   * (дослушанный ответ рот забывает) - сразу true.
+   * Человек говорит - ждут и решения (ADR 0187): реплика - false, эхо или «угу» - ждут голоса
+   * дальше. Ответы, начатые после вопроса, не ждутся: модель уже пишет следующую фразу. Держать
+   * нечего (дослушанный ответ рот забывает) - сразу true.
    */
   drained(itemId?: string): Promise<boolean> {
     if (this.stopped || this.silenced.has(itemId ?? '')) return Promise.resolve(false)
 
     const held = this.answers.filter((answer) => !itemId || answer.itemId === itemId)
+    const ids = new Set(held.map((answer) => answer.itemId))
 
-    return this.waiters.wait(new Set(held.map((answer) => answer.itemId)))
+    const floorId = itemId ? null : this.floor.id
+
+    if (floorId) ids.add(floorId)
+
+    return this.waiters.wait(ids)
   }
 
   /** Открыть синтез голоса заранее, чтобы первая фраза не ждала рукопожатия. */
   warm(language: VoiceLanguage): void {
     if (this.stopped || this.paused) return
 
-    this.speakerOf(this.options.voices[language]).warm()
+    this.speakers.of(this.options.voices[language]).warm()
   }
 
   /**
@@ -121,7 +142,7 @@ export class CallMouth {
 
     if (!answer) {
       if (!text.trim()) return
-      answer = this.open(itemId, null)
+      answer = this.open(itemId, null, false)
     }
 
     if (answer.closed) return
@@ -140,12 +161,15 @@ export class CallMouth {
     this.speak(answer, streaming)
   }
 
-  /** Сказать фразу от звонка (разрешение, «ты ещё тут?») - отдельным ответом, на её языке. */
-  say(id: string, text: string, language: VoiceLanguage): void {
+  /**
+   * Сказать фразу отдельным ответом, на её языке: фразу инструмента показа или самого звонка
+   * (own - разрешение, «ты ещё тут?», «понял»; её звук не ответ модели на реплику).
+   */
+  say(id: string, text: string, language: VoiceLanguage, own = false): void {
     if (this.stopped || this.silenced.has(id)) return
     if (this.answers.some((known) => known.itemId === id)) return
 
-    const answer = this.open(id, language)
+    const answer = this.open(id, language, own)
 
     answer.waiting.push(...answer.feed.take(text, false))
     this.speak(answer, false)
@@ -153,53 +177,89 @@ export class CallMouth {
 
   /** Конечная точка сообщила, сколько эпохи проиграно. */
   played(epoch: number, ms: number): void {
-    if (epoch !== this.epoch) return
-
-    this.playedMs = Math.max(this.playedMs, ms)
-    this.settle()
+    if (this.stream.report(epoch, ms)) this.settle()
   }
 
   /**
-   * Человек перебил: оборвать то, что звучит, на месте, которое он слышит; всё, что ждало (и
-   * ответы, у которых звука ещё нет), - выкинуть. Новая эпоха - конечная точка сбрасывает
-   * непроигранное. Что услышано, говорит Deepgram, пока ход ещё синтезируется; ход уже весь у нас -
-   * считаем сами по доле проигранного. always - кнопка «Стоп»: новая эпоха и сигнал конечной
-   * точке, даже если рот считает, что всё уже прозвучало, - конечная точка могла ещё играть
-   * хвост, а телефон, замолчавший у себя по нажатию, ждёт новой эпохи.
+   * Слово остановки или кнопка «Стоп»: оборвать то, что звучит, на месте, которое человек слышит;
+   * всё, что ждало (и ответы, у которых звука ещё нет), - выкинуть. Новая эпоха - конечная точка
+   * сбрасывает непроигранное. Что услышано, говорит Deepgram, пока ход ещё синтезируется; ход уже
+   * весь у нас - считаем сами по доле проигранного. always - кнопка «Стоп»: новая эпоха и сигнал
+   * конечной точке, даже если рот считает, что всё уже прозвучало, - конечная точка могла ещё
+   * играть хвост, а телефон, замолчавший у себя по нажатию, ждёт новой эпохи.
    */
   cut(always = false): void {
     if (!always && this.answers.length === 0 && !this.speaking) return
 
-    const heard =
-      this.answers.find(
-        (answer) => answer.started && this.playedMs < answer.streamStart + answer.audioMs,
-      ) ??
-      this.answers.find((answer) => answer.started) ??
-      null
-    const offset = heard ? Math.max(0, this.playedMs - heard.streamStart) : 0
+    // «Стоп», пока человек говорит: ждавшие его слова узнают об обрыве, а новое ждёт и дальше.
+    const floor = this.floor.renew()
+
+    if (floor) this.silenced.add(floor.id)
+    this.report(floor?.heard ?? null)
+
+    const heard = audibleAnswer(this.answers, this.stream.playedMs)
+    const offset = heard ? Math.max(0, this.stream.playedMs - heard.streamStart) : 0
     const heardVoice = heard?.voice ?? null
     const askDeepgram =
       heard !== null && !heard.done && !!heardVoice && !!this.speakers.get(heardVoice)?.busy
 
-    for (const [voice, speaker] of this.speakers) {
+    for (const [voice, speaker] of this.speakers.entries()) {
       if (askDeepgram && voice === heardVoice) speaker.interrupt(heard.sessionStart + offset)
-      else if (speaker.busy) {
-        speaker.stop()
-        this.speakers.delete(voice)
-      }
+      else if (speaker.busy) this.speakers.close(voice)
     }
 
     for (const answer of this.answers) this.silenced.add(answer.itemId)
 
-    this.cutting = askDeepgram ? heard : null
-    if (heard && !askDeepgram) {
-      const said = heard.sent.join(' ')
-
-      this.options.onCut(heard.itemId, heardPart(said, offset / Math.max(1, heard.audioMs)))
-    }
+    // Своя фраза звонка («понял») - не ответ модели: что из неё услышано, модели не нужно.
+    this.cutting = askDeepgram && !heard.own ? heard : null
+    if (heard && !askDeepgram) this.report(this.heardIn(heard))
     this.answers = []
-    this.restart()
+    this.stream.restart()
     this.setSpeaking(false)
+    this.wake()
+  }
+
+  /**
+   * Человек заговорил (ADR 0187): рот замолкает сразу, как на паузе, и держит ответы с начала
+   * оборванного предложения, новые копятся за ними. Решит его реплика: release - договорить, drop -
+   * выбросить. true - он заговорил поверх звучащего ответа, а не в тишине.
+   */
+  hold(): boolean {
+    const audible = this.paused ? null : audibleAnswer(this.answers, this.stream.playedMs)
+
+    if (this.stopped || !this.floor.take(audible && this.heardIn(audible))) return false
+
+    const cutIn = this.speaking
+
+    // Говорить нечего (и Interrupt слова остановки ещё ждёт ответа Deepgram) - глушить нечего.
+    if (!this.paused && (this.speaking || this.answers.length > 0)) this.hush()
+
+    return cutIn
+  }
+
+  /** Это было не слово человека (эхо, «угу», чужая речь): договорить с оборванного предложения. */
+  release(): void {
+    if (!this.floor.end()) return
+
+    this.speakHeld()
+    this.wake()
+  }
+
+  /**
+   * Человек сказал своё (ADR 0187): недосказанное и написанное за его реплику не звучит, модели -
+   * что он успел услышать; кто ждал этих слов, узнаёт об обрыве.
+   */
+  drop(): void {
+    const floor = this.floor.end()
+
+    if (!floor) return
+
+    this.silenced.add(floor.id)
+
+    for (const answer of this.answers) this.silenced.add(answer.itemId)
+
+    this.answers = []
+    this.report(floor.heard)
     this.wake()
   }
 
@@ -212,17 +272,7 @@ export class CallMouth {
     if (this.paused || this.stopped) return
 
     this.paused = true
-    this.cancelDrain?.()
-    this.cancelDrain = null
-
-    for (const speaker of this.speakers.values()) speaker.stop()
-
-    this.speakers.clear()
-    this.cutting = null
-    this.answers = this.answers.flatMap((answer) => rewind(answer, this.playedMs) ?? [])
-    this.restart()
-    this.setSpeaking(false)
-    this.wake()
+    this.hush()
   }
 
   /** Продолжение: ответы звучат с того места, где их оборвала пауза, новые - за ними. */
@@ -231,25 +281,55 @@ export class CallMouth {
 
     this.paused = false
     // Конечная точка могла за паузу проиграть хвост прежней эпохи (телефон с погасшим экраном).
-    this.restart()
-
-    for (const answer of [...this.answers]) this.speak(answer, !answer.closed)
+    this.stream.restart()
+    this.speakHeld()
   }
 
   stop(): void {
     this.stopped = true
     this.cancelDrain?.()
-
-    for (const speaker of this.speakers.values()) speaker.stop()
-
-    this.speakers.clear()
+    this.speakers.closeAll()
     this.answers = []
     this.waiters.cancel()
   }
 
+  /**
+   * Замолчать сразу и держать ответы с начала оборванного предложения: пауза звонка и слово
+   * человека. Синтез закрыт, новая эпоха - конечная точка выкидывает непроигранное.
+   */
+  private hush(): void {
+    this.cancelDrain?.()
+    this.cancelDrain = null
+    this.speakers.closeAll()
+    this.cutting = null
+    this.answers = this.answers.flatMap((answer) => rewind(answer, this.stream.playedMs) ?? [])
+    this.stream.restart()
+    this.setSpeaking(false)
+    this.wake()
+  }
+
+  /** Рот снова может говорить (пауза снята, слово человека решилось): держанное - в синтез. */
+  private speakHeld(): void {
+    if (this.paused || this.floor.isOn || this.stopped) return
+
+    for (const answer of [...this.answers]) this.speak(answer, !answer.closed)
+  }
+
+  /** Что человек услышал из ответа; своя фраза звонка - не ответ модели, ей это не нужно. */
+  private heardIn(answer: Answer): FloorHeard | null {
+    return answer.own
+      ? null
+      : { itemId: answer.itemId, text: heardOf(answer, this.stream.playedMs) }
+  }
+
+  /** Модели - что человек успел услышать из ответа, который оборвали. */
+  private report(heard: FloorHeard | null): void {
+    if (heard?.text) this.options.onCut(heard.itemId, heard.text)
+  }
+
   /** Новый ответ; language - язык известен заранее (фраза звонка), иначе его решит текст. */
-  private open(itemId: string, language: VoiceLanguage | null): Answer {
-    const answer = newAnswer(itemId, this.speed)
+  private open(itemId: string, language: VoiceLanguage | null, own: boolean): Answer {
+    const answer = newAnswer(itemId, this.speed, own)
 
     if (language) this.choose(answer, language)
 
@@ -271,19 +351,19 @@ export class CallMouth {
 
     if (!streaming && answer.sent.length === 0 && answer.waiting.length === 0) {
       // Ни одной фразы (только код или таблица) - и звучать нечему.
-      this.drop(answer)
+      this.forget(answer)
 
       return
     }
 
-    // Пауза: фразы ждут в waiting, конец текста помечен - синтез продолжит с resume.
-    if (this.paused) {
+    // Пауза или слово человека: фразы ждут в waiting, конец текста помечен - синтез продолжит потом.
+    if (this.paused || this.floor.isOn) {
       if (!streaming) answer.closed = true
 
       return
     }
 
-    const speaker = this.speakerOf(voice)
+    const speaker = this.speakers.of(voice)
 
     for (const sentence of answer.waiting) {
       speaker.say(sentence)
@@ -298,31 +378,8 @@ export class CallMouth {
     }
   }
 
-  private speakerOf(voice: string): FluxSpeak {
-    const known = this.speakers.get(voice)
-
-    if (known) return known
-
-    const { key, region, dial, timer } = this.options
-    const speaker: FluxSpeak = new FluxSpeak({
-      key,
-      region,
-      voice,
-      speed: this.speed,
-      dial,
-      timer,
-      onEvent: (event) => this.event(voice, speaker, event),
-    })
-
-    this.speakers.set(voice, speaker)
-
-    return speaker
-  }
-
+  /** Событие текущего синтеза голоса: закрытый (пауза, перебивание) рту уже не говорит. */
   private event(voice: string, speaker: FluxSpeak, event: SpeakEvent): void {
-    // Синтез уже закрыт (пауза, перебивание): его опоздавший звук - не звук нового ответа.
-    if (this.speakers.get(voice) !== speaker) return
-
     if (event.kind === 'interrupted') {
       const cut = this.cutting
 
@@ -344,39 +401,26 @@ export class CallMouth {
     if (event.kind === 'started') {
       answer.started = true
       answer.sessionStart = speaker.position
-      answer.streamStart = this.sentMs
+      answer.streamStart = this.stream.sentMs
       this.setSpeaking(true)
+      if (!answer.own) this.options.onReply?.()
     } else if (event.kind === 'audio') {
-      const ms = event.pcm.byteLength / PLAY_BYTES_PER_MS
-
-      this.options.endpoint.play(event.pcm, this.epoch, this.frame)
-      this.frame += 1
-      this.sentMs += ms
-      answer.audioMs += ms
+      answer.audioMs += this.stream.play(event.pcm)
       answer.pcm?.push(event.pcm)
     } else {
       answer.done = true
-      this.keep(answer)
+
+      const spoken = spokenOf(answer)
+
+      if (spoken) this.options.onSpoken?.(spoken)
       this.settle()
     }
-  }
-
-  /** Ответ синтезирован целиком: звук - в запас чтения вслух, если он годится. */
-  private keep(answer: Answer): void {
-    const { pcm, language, voice, speed } = answer
-    const said = answer.sent.join(' ')
-
-    answer.pcm = null
-
-    if (!pcm || pcm.length === 0 || !language || !voice || !said) return
-
-    this.options.onSpoken?.({ language, voice, speed, text: said, pcm: Buffer.concat(pcm) })
   }
 
   /** Всё прозвучавшее и дослушанное - убрать; ничего не осталось - звонок замолчал. */
   private settle(): void {
     const isHeard = (answer: Answer) =>
-      answer.done && this.playedMs >= answer.streamStart + answer.audioMs - HEARD_SLACK_MS
+      answer.done && this.stream.playedMs >= answer.streamStart + answer.audioMs - HEARD_SLACK_MS
 
     this.echo.keep(this.answers.filter(isHeard))
     this.answers = this.answers.filter((answer) => !isHeard(answer))
@@ -392,10 +436,10 @@ export class CallMouth {
 
     // Конечная точка молчит о проигранном (окно свёрнуто) - не висеть в «говорю» вечно.
     if (this.answers.every((answer) => answer.done)) {
-      const left = Math.max(0, this.sentMs - this.playedMs) + DRAIN_GRACE_MS
+      const left = Math.max(0, this.stream.sentMs - this.stream.playedMs) + DRAIN_GRACE_MS
 
       this.cancelDrain = this.options.timer(() => {
-        this.playedMs = this.sentMs
+        this.stream.drain()
         this.settle()
       }, left)
     }
@@ -403,7 +447,7 @@ export class CallMouth {
 
   /** Синтез голоса оборвался посреди ответа: его ответы недоговорены и больше не звучат. */
   private lost(voice: string): void {
-    this.speakers.delete(voice)
+    this.speakers.forget(voice)
 
     for (const answer of this.answers) {
       if (answer.voice === voice && !answer.done) this.silenced.add(answer.itemId)
@@ -418,28 +462,30 @@ export class CallMouth {
     this.settle()
   }
 
-  private drop(answer: Answer): void {
+  /** Ответ, которому нечего сказать, уходит из рта. */
+  private forget(answer: Answer): void {
     this.answers = this.answers.filter((known) => known !== answer)
     if (this.answers.length === 0) this.setSpeaking(false)
     this.wake()
   }
 
-  /** Ответы ушли из рта: тот, кто ждал их все, узнаёт, прозвучали они или их оборвали. */
+  /**
+   * Ответы ушли из рта: тот, кто ждал их все, узнаёт, прозвучали они или их оборвали. Слово
+   * человека держит ждущих, пока оно не решится (ADR 0187).
+   */
   private wake(): void {
-    this.waiters.wake(new Set(this.answers.map((answer) => answer.itemId)), this.silenced)
-  }
+    const left = new Set(this.answers.map((answer) => answer.itemId))
 
-  /** Новая эпоха с начала: конечная точка сбрасывает всё непроигранное прежней. */
-  private restart(): void {
-    this.epoch += 1
-    this.frame = 0
-    this.sentMs = 0
-    this.playedMs = 0
-    this.options.endpoint.cue({ kind: 'stopPlayback', epoch: this.epoch })
+    const floorId = this.floor.id
+
+    if (floorId) left.add(floorId)
+
+    this.waiters.wake(left, this.silenced)
   }
 
   private setSpeaking(speaking: boolean): void {
-    if (!speaking) this.echo.clear()
+    if (speaking) this.echo.goOn()
+    else this.echo.fade()
 
     if (this.speaking === speaking) return
 

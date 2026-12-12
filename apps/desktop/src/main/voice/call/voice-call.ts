@@ -18,15 +18,15 @@ import type { AgentWork, CallAgent } from './call-brain'
 import { CallBrain } from './call-brain'
 import type { BargeIn } from './call-ears'
 import { CallEars } from './call-ears'
+import { CallFloor } from './call-floor'
 import { earsLine, mouthLine } from './call-line'
-import type { SpokenAnswer } from './call-mouth'
 import { CallMouth } from './call-mouth'
 import { CallPause } from './call-pause'
 import { CallShow, type ShowHooks } from './call-show'
+import type { SpokenAnswer } from './mouth-answer'
 import type { Timer } from './utterances'
 import type { VoiceEndpoint } from './voice-endpoint'
 import { phrasesOf } from './voice-phrases'
-import { isStopOnly } from './voice-words'
 
 /** Связь с телефоном потеряна - сессия ждёт его столько (spec: 60 с). */
 export const LINE_LOST_MS = 60_000
@@ -58,12 +58,14 @@ export type VoiceCallOptions = {
  * выполняю, думаю, слушаю. Пауза (кнопка звонка, телефон заблокирован, ADR 0150) - звонок не
  * слышит и молчит сразу, Deepgram закрыт и минуты не идут; разговор не трогается, что агент
  * скажет за паузу, ждёт во рту. Продолжение открывает Deepgram заново, рот договаривает с
- * оборванного предложения.
+ * оборванного предложения. Человек заговорил - слово у него (ADR 0187, CallFloor).
  */
 export class VoiceCall {
   private ears: CallEars
   private readonly mouth: CallMouth
   private readonly brain: CallBrain
+  /** Слово человека: рот ждёт его реплики, она решает, договорить или остановить агента. */
+  private readonly floor: CallFloor
   private work: AgentWork = { state: 'idle', tool: null }
   private heard = ''
   private muted = false
@@ -95,7 +97,7 @@ export class VoiceCall {
       askStillThere: () => {
         const language = this.replyLanguage
 
-        this.mouth.say(`still-there:${Date.now()}`, phrasesOf(language).stillThere, language)
+        this.mouth.say(`still-there:${Date.now()}`, phrasesOf(language).stillThere, language, true)
       },
       hangUp: () => this.end('silence'),
       tone: () => this.options.endpoint.cue({ kind: 'tone' }),
@@ -114,6 +116,18 @@ export class VoiceCall {
       },
       screen: () => this.screen,
       drawn: options.show?.drawn,
+      now: options.now,
+    })
+    this.floor = new CallFloor({
+      mouth: () => this.mouth,
+      brain: this.brain,
+      isShowing: () => this.show.isShowing,
+      alarms: this.alarms,
+      show: (utterance) => {
+        if (this.show.isShowing) this.show.acknowledge(utterance.language)
+
+        return this.options.show?.intercept(utterance) ?? false
+      },
     })
     this.show = new CallShow({
       mouth: () => this.mouth,
@@ -221,8 +235,10 @@ export class VoiceCall {
   pause(): void {
     if (this.ended || !this.pausing.start()) return
 
-    // Сказанное до паузы уходит, недоговорённое - нет: человек прервал себя кнопкой.
+    // Сказанное до паузы уходит, недоговорённое - нет: человек прервал себя кнопкой. Его слово
+    // без реплики не держит рот: после паузы агент договорит.
     this.ears.flush()
+    this.floor.passed()
     this.heard = ''
     // Deepgram закрыт, пока звонок на паузе; что агент скажет за это время, ждёт во рту.
     this.mouth.pause()
@@ -315,6 +331,7 @@ export class VoiceCall {
       ...mouthLine(this.options, this.settings),
       onSpeaking: () => this.changed(),
       onCut: (_, spoken) => this.brain.cut(spoken),
+      onReply: () => this.brain.replied(),
       onSpoken: this.options.onSpoken,
     })
   }
@@ -328,26 +345,30 @@ export class VoiceCall {
       onHeard: (text) => {
         this.heard = text
         if (text) this.watch.silence()
+        if (text) this.floor.hearing()
         this.changed()
       },
       language,
       also,
-      onAside: (text) => this.options.agent.notice('voice-aside', text),
-      onUtterance: (utterance) => {
-        // «Стоп» и сейчас останавливает работу; остальное может быть ответом ожидания показа.
-        if (isStopOnly(utterance.text)) return this.brain.utterance(utterance)
-        if (this.show.isShowing) this.show.acknowledge(utterance.language)
-        if (this.options.show?.intercept(utterance)) return
-        this.brain.utterance(utterance)
+      onAside: (text) => {
+        this.floor.passed()
+        this.options.agent.notice('voice-aside', text)
       },
+      onDropped: () => this.floor.passed(),
+      onUtterance: (utterance) => this.floor.said(utterance),
       onBargeIn: (action) => this.bargeIn(action),
       onStopWord: () => this.brain.halt(),
       onTrouble: (trouble) => void this.trouble(trouble),
     })
   }
 
+  /**
+   * Человек заговорил поверх ответа: точно к ИИ (stop) - оборвать и отдать ему слово; похоже, он
+   * (hold) - слово ему, рот держит недосказанное до его реплики (ADR 0187); ещё неясно - приглушить.
+   */
   private bargeIn(action: BargeIn): void {
     if (action === 'stop') this.mouth.cut()
+    if (action === 'stop' || action === 'hold') this.floor.take(action === 'stop')
     else this.options.endpoint.cue({ kind: 'duck', level: action === 'duck' ? DUCK_LEVEL : 1 })
   }
 

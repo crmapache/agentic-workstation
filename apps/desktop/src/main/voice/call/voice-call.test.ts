@@ -2,141 +2,11 @@ import { it, vi, expect, describe } from 'vitest'
 
 import type { Conversation } from '@shared/conversation'
 import type { FeedPatch } from '@shared/conversation-feed'
-import type {
-  VoiceCue,
-  VoiceScreen,
-  VoiceCallEnd,
-  VoiceOutgoing,
-  VoiceSettings,
-} from '@shared/voice'
-import { DEFAULT_VOICE_SETTINGS } from '@shared/voice'
 
-import type { DeepgramDial, DeepgramHandlers } from '../deepgram/deepgram-link'
 import { PLAY_BYTES_PER_MS } from '../deepgram/flux-speak'
 import { SILENCE_MS, AFTER_SHOW_MS } from './call-alarms'
-import type { SpokenAnswer } from './call-mouth'
 import { PAUSE_MS } from './utterances'
-import type { Utterance } from './utterances'
-import { VoiceCall } from './voice-call'
-
-type Socket = { url: string; handlers: DeepgramHandlers; sent: Array<string | Uint8Array> }
-
-const harness = (
-  screen: VoiceScreen | null = null,
-  intercept?: (utterance: Utterance) => boolean,
-  drawn?: () => number,
-  settings: Partial<VoiceSettings> = {},
-) => {
-  const sockets: Socket[] = []
-  const dial: DeepgramDial = (url, _key, handlers) => {
-    const socket: Socket = { url, handlers, sent: [] }
-
-    sockets.push(socket)
-    queueMicrotask(() => handlers.open())
-
-    return { send: (data) => socket.sent.push(data), close: () => undefined }
-  }
-  const timers: Array<{ run: () => void; ms: number }> = []
-  const cues: VoiceCue[] = []
-  const played: Array<{ epoch: number; frame: number }> = []
-  const sent: Array<{ text: string; voice: VoiceOutgoing }> = []
-  const ended: VoiceCallEnd[] = []
-  const interrupt = vi.fn()
-  const notices: Array<{ code: string; detail: string }> = []
-  const checkKey = vi.fn(() => Promise.resolve('ok' as const))
-  const spoken: SpokenAnswer[] = []
-  const call = new VoiceCall({
-    id: 'call',
-    conversationId: 'c1',
-    view: { provider: 'claude', origin: 'desktop', screen, startedAt: 0 },
-    settings: { ...DEFAULT_VOICE_SETTINGS, enabled: true, ...settings },
-    key: 'k',
-    dial,
-    timer: (run, ms) => {
-      const entry = { run, ms }
-
-      timers.push(entry)
-
-      return () => timers.splice(timers.indexOf(entry), 1)
-    },
-    now: () => 0,
-    endpoint: {
-      origin: 'desktop',
-      play: (_pcm, epoch, frame) => played.push({ epoch, frame }),
-      cue: (cue) => cues.push(cue),
-    },
-    agent: {
-      send: (text, voice) => {
-        sent.push({ text, voice })
-
-        return Promise.resolve()
-      },
-      interrupt,
-      notice: (code, detail) => notices.push({ code, detail }),
-    },
-    checkKey,
-    onView: () => undefined,
-    onEnded: (reason) => ended.push(reason),
-    onSpoken: (answer) => spoken.push(answer),
-    show:
-      intercept || drawn
-        ? { intercept: intercept ?? (() => false), drawn: drawn ?? (() => 0) }
-        : undefined,
-  })
-
-  const listen = () => sockets.filter((socket) => socket.url.includes('/v2/listen')).at(-1)
-  const speak = () => sockets.filter((socket) => socket.url.includes('/v2/speak')).at(-1)
-  const speakers = () => sockets.filter((socket) => socket.url.includes('/v2/speak'))
-  const says = (socket: Socket | undefined) =>
-    (socket?.sent ?? [])
-      .filter((data) => typeof data === 'string')
-      .map((data) => JSON.parse(data) as { type: string; text?: string })
-  const turn = (event: string, transcript: string, languages = ['ru']) =>
-    listen()?.handlers.text(
-      JSON.stringify({
-        type: 'TurnInfo',
-        event,
-        turn_index: 0,
-        transcript,
-        words: transcript.split(' ').map((word) => ({ word, confidence: 0.95 })),
-        languages,
-      }),
-    )
-  const state = (status: Conversation['status'], pending: Conversation['pending'] = null) =>
-    call.conversation({ id: 'c1', status, pending } as Conversation)
-  const answer = (text: string, streaming: boolean, id = 'a1'): FeedPatch => ({
-    conversationId: 'c1',
-    upserts: [{ kind: 'assistant', id, parentToolUseId: null, text, streaming }],
-  })
-  const lastState = () => cues.filter((cue) => cue.kind === 'state').at(-1)
-  /** Человек замолчал дольше паузы: реплика, что её ждала, уходит в чат. */
-  const pause = () => timers.find((timer) => timer.ms === PAUSE_MS)?.run()
-
-  return {
-    call,
-    sockets,
-    timers,
-    cues,
-    played,
-    sent,
-    spoken,
-    speakers,
-    ended,
-    interrupt,
-    notices,
-    checkKey,
-    listen,
-    speak,
-    says,
-    turn,
-    state,
-    answer,
-    lastState,
-    pause,
-  }
-}
-
-const settle = () => new Promise((resolve) => setTimeout(resolve, 0))
+import { settle, harness } from './__fixtures__/call-harness'
 
 describe('VoiceCall', () => {
   it('sends a spoken line with its language and speaks the answer back', async () => {
@@ -243,8 +113,10 @@ describe('VoiceCall', () => {
     h.speak()?.handlers.text(JSON.stringify({ type: 'SpeechStarted' }))
     h.speak()?.handlers.audio(Buffer.alloc(PLAY_BYTES_PER_MS * 1000))
   }
+  /** Ответ замолчал: оборван Interrupt или удержан до реплики человека (ADR 0187). */
   const interrupted = (h: ReturnType<typeof harness>) =>
-    h.says(h.speak()).some((message) => message.type === 'Interrupt')
+    h.says(h.speak()).some((message) => message.type === 'Interrupt') ||
+    h.cues.some((cue) => cue.kind === 'stopPlayback')
 
   // Колонки: звучащая фраза показа старше последних, ушедших в синтез, - и всё равно своя.
   it('knows its own voice in a show phrase while later ones wait their turn', async () => {
@@ -871,8 +743,10 @@ describe('VoiceCall with the screen: a walkthrough inside the call (ADR 0134, 01
 
     h.turn('EndOfTurn', 'А где тёмная тема')
     h.pause()
+    await settle()
 
-    expect(h.says(h.speak())).toContainEqual({ type: 'Speak', text: 'Так, смотрю. ' })
+    // Прежний отклик ещё не звучал - он устарел: звучит новый.
+    expect(h.says(h.speak())).toEqual([{ type: 'Speak', text: 'Так, смотрю. ' }, { type: 'Flush' }])
   })
 
   it('does not answer a plain call line or a stop on its own', async () => {

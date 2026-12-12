@@ -6,12 +6,16 @@ import { FluxListen } from '../deepgram/flux-listen'
 import type { FluxTurn } from '../deepgram/flux-turn'
 import { judgeBargeIn, BARGE_IN_WINDOW_MS } from './barge-in'
 import { isForeignSpeech } from './call-language'
+import type { SaidNow } from './mouth-echo'
 import type { Timer, Utterance } from './utterances'
 import { UtteranceDesk } from './utterances'
-import { hasStopWord } from './voice-words'
+import { isEcho, wordsOf, hasStopWord, isBackchannel } from './voice-words'
 
-/** Что делать с ответом, пока человек, кажется, заговорил поверх. */
-export type BargeIn = 'duck' | 'unduck' | 'stop'
+/**
+ * Что делать с ответом, пока человек, кажется, заговорил: приглушить и вернуть громкость, держать
+ * до его реплики (hold, ADR 0187) или оборвать - он точно обращается к ИИ (stop).
+ */
+export type BargeIn = 'duck' | 'unduck' | 'hold' | 'stop'
 
 export type CallEarsOptions = {
   key: string
@@ -24,13 +28,15 @@ export type CallEarsOptions = {
   now: () => number
   /** Говорит ли сейчас агент (рот звонка) и что из сказанного может звучать из колонок. */
   isSpeaking: () => boolean
-  recentlySaid: () => string
+  recentlySaid: () => SaidNow
   /** Говорит или работает ли агент: поддакивание тогда не реплика. */
   isAgentBusy: () => boolean
   onHeard: (text: string) => void
   onUtterance: (utterance: Utterance) => void
   /** Реплика не на языке звонка или неразборчивая (ADR 0138). */
   onAside: (text: string) => void
+  /** Человек сказал что-то, что репликой не стало: шум, поддакивание, пустой ход (ADR 0187). */
+  onDropped: () => void
   /** Язык звонка, который уже есть (возобновление после паузы). */
   language: VoiceLanguage | null
   /** Другие языки человека в звонке, которые уже есть (ADR 0151). */
@@ -44,9 +50,10 @@ export type CallEarsOptions = {
 /**
  * Уши звонка: микрофон - в Flux STT, ходы - в реплики чата. Пока агент говорит, ход сначала
  * проверяется на перебивание (spec, «Перебивание», два шага): начало реплики приглушает ответ,
- * подтверждённые слова обрывают его, окно без слов возвращает громкость. Реплика поверх ответа,
- * которая его не оборвала (эхо, «угу»), в чат не идёт. Слово остановки действует сразу, а реплика
- * с ним, как любая, уходит после паузы.
+ * подтверждённые слова его держат (ADR 0187), окно без слов возвращает громкость. Реплика поверх
+ * ответа, которая его не остановила (эхо, «угу»), в чат не идёт. Человек заговорил, пока агент
+ * молчит, - то, что агент скажет за это время, тоже ждёт его реплики. Слово остановки действует
+ * сразу, а реплика с ним, как любая, уходит, когда человек договорил.
  */
 export class CallEars {
   private readonly listen: FluxListen
@@ -55,6 +62,8 @@ export class CallEars {
   private ducked = false
   /** В этом ходе «стоп» уже сработал: дальше ход только дописывает слова. */
   private stopHeard = false
+  /** Ход Flux, который начался эхом ответа, пока агент говорил (ADR 0187): его хвост - не человек. */
+  private echoTurn: number | null = null
   private bargeIn: VoiceBargeIn
 
   constructor(private readonly options: CallEarsOptions) {
@@ -70,6 +79,7 @@ export class CallEars {
       also: options.also,
       onUtterance: options.onUtterance,
       onAside: options.onAside,
+      onDropped: options.onDropped,
       isAgentBusy: options.isAgentBusy,
     })
     this.listen = new FluxListen({
@@ -119,8 +129,20 @@ export class CallEars {
   private turn(turn: FluxTurn): void {
     this.noteStop(turn)
 
+    const isForeign = isForeignSpeech(turn.transcript, turn.languages, this.desk.languages)
+
     if (!this.options.isSpeaking()) {
       this.endWindow()
+
+      if (this.isEchoTail(turn)) {
+        if (turn.event === 'EndOfTurn') this.desk.skip()
+
+        return
+      }
+
+      // Слово у человека (ADR 0187): что агент начнёт говорить, пока он говорит, ждёт его реплики.
+      // Чужая речь рядом слова не берёт - агент не молчит из-за телевизора.
+      if (!isForeign && wordsOf(turn.transcript).length > 0) this.options.onBargeIn('hold')
       this.desk.turn(turn)
 
       return
@@ -128,13 +150,15 @@ export class CallEars {
 
     // Чужая речь (приложение озвучивает ходы, человек говорит не с ИИ) ответ не обрывает (ADR
     // 0138); чужая - не на одном из языков человека в звонке (ADR 0151).
-    const verdict = isForeignSpeech(turn.transcript, turn.languages, this.desk.languages)
+    const verdict = isForeign
       ? 'wait'
       : judgeBargeIn(this.bargeIn, turn, this.options.recentlySaid())
 
-    if (verdict === 'stop') {
+    this.echoTurn = verdict === 'wait' ? turn.turnIndex : null
+
+    if (verdict === 'stop' || verdict === 'hold') {
       this.endWindow()
-      this.options.onBargeIn('stop')
+      this.options.onBargeIn(verdict)
       // Агент замолчал - реплика идёт обычным путём: живой текст и чат. Перебил - значит, это
       // человек: реплика уйдёт агенту и не на языке звонка (ADR 0151).
       this.desk.cutsIn()
@@ -159,6 +183,25 @@ export class CallEars {
         this.unduck()
       }, BARGE_IN_WINDOW_MS)
     }
+  }
+
+  /**
+   * Хвост хода Flux, который начался эхом, пока агент говорил, а кончается уже в тишине (ADR 0187):
+   * пока в нём только эхо прозвучавшего, это не человек. Новый ход и слова человека в хвосте - уже
+   * он; «угу» и «да» решает реплика, как всегда.
+   */
+  private isEchoTail(turn: FluxTurn): boolean {
+    if (turn.event === 'StartOfTurn') this.echoTurn = null
+    if (turn.turnIndex !== this.echoTurn || isBackchannel(turn.transcript)) return false
+
+    const said = this.options.recentlySaid()
+    const words = wordsOf(turn.transcript).length
+
+    if (words > 0 && isEcho(turn.transcript, words <= 2 ? said.near : said.all)) return true
+
+    this.echoTurn = null
+
+    return false
   }
 
   /** Слово остановки - раз за ход, на первом же его появлении, хоть ход ещё идёт. */

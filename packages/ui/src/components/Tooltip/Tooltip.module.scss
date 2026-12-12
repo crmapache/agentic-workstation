@@ -14,16 +14,16 @@
 // Плашка со стрелкой - общая у Tooltip и ChartTip (parts/TipBubble). Место - left и top от
 // Floating UI, поэтому стили браузера для popover (по центру экрана, с полями) сброшены.
 // Плотная, а не стекло: стрелка за краем рисуется отдельным SVG, и полупрозрачный фон двоился бы
-// на стыке. Фон - под полями, рамка лежит на том, что под подсказкой, - как обводка стрелки:
-// контур плашки и стрелки один и того же тона.
+// на стыке. Рамка тоже плотная, тем же цветом, что обводка стрелки: обводка лежит за краем, на
+// том, что под подсказкой, и полупрозрачная светлела над полосой вкладок и темнела под тенью -
+// контур расходился на рамку и отдельную светлую стрелку.
 .bubble {
   inset: auto;
   margin: 0;
   overflow: visible;
-  border: var(--border-width) solid var(--color-border-strong);
+  border: var(--border-width) solid var(--color-border-strong-solid);
   border-radius: var(--radius-md);
   background-color: var(--color-surface-raised);
-  background-clip: padding-box;
   box-shadow: var(--shadow-overlay);
   pointer-events: none;
 
@@ -72,7 +72,7 @@
 // Стрелка: заливка - currentColor плашки, обводка - цвет рамки (её наследует контур стрелки).
 .arrow {
   color: var(--color-surface-raised);
-  stroke: var(--color-border-strong);
+  stroke: var(--color-border-strong-solid);
 }
 
 .tooltip {

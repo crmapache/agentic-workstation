@@ -13,11 +13,13 @@ export type Utterance = { text: string; language: VoiceLanguage }
 /** Меньше стольких слов язык берётся из прошлой реплики: «ок» не переключает разговор. */
 const LANGUAGE_MIN_WORDS = 3
 /**
- * Столько тишины после последнего слова реплика ждёт продолжения, прежде чем уйти в чат
- * (владелец, 2026-11-22). Flux закрывает ход и на короткой паузе посреди фразы, и фраза уходила
- * в чат двумя сообщениями. Заговорил раньше - следующий ход приклеивается к этому.
+ * Столько тишины после последнего слова реплика ждёт продолжения, когда Flux уже закрыл ход
+ * (ADR 0187). Конец реплики решает Flux по смыслу (порог `EOT_THRESHOLD`), а не пауза: три секунды
+ * на каждую реплику (владелец, 2026-11-22) делали разговор неживым. Заговорил за это время -
+ * следующий ход приклеивается к этому; позже, но до ответа агента, - звонок останавливает агента и
+ * досылает продолжение той же мыслью (CallFloor).
  */
-export const PAUSE_MS = 3000
+export const PAUSE_MS = 800
 /** Одно-два слова с уверенностью ниже этой - скорее шум, в чат не идут (spec). */
 const NOISE_CONFIDENCE = 0.5
 /**
@@ -69,6 +71,8 @@ export type UtteranceDeskOptions = {
   onUtterance: (utterance: Utterance) => void
   /** Реплика на другом языке или неразборчивая: агенту не идёт, в ленте - отметкой (ADR 0138). */
   onAside: (text: string) => void
+  /** Ход или реплика кончились ничем: пустой ход, шум, поддакивание (ADR 0187). */
+  onDropped: () => void
   /** Говорит или работает ли агент: поддакивание тогда не реплика. */
   isAgentBusy: () => boolean
 }
@@ -147,11 +151,12 @@ export class UtteranceDesk {
     if (wordsOf(held.text).length === 0) {
       this.held = null
       this.options.onHeard('')
+      this.options.onDropped()
 
       return
     }
 
-    // «Стоп» и «подожди» сами по себе паузы не ждут: остановка не должна ждать три секунды.
+    // «Стоп» и «подожди» сами по себе паузы не ждут: остановка не ждёт ничего.
     if (isStopOnly(held.text)) {
       this.cancelRelease()
       this.release()
@@ -164,14 +169,16 @@ export class UtteranceDesk {
   }
 
   /**
-   * Ход поверх ответа агента отброшен (эхо, поддакивание) - его слова не реплика. То, что
-   * человек сказал до него, по-прежнему уходит после паузы.
+   * Ход поверх ответа агента или хвост его эха отброшен (эхо, поддакивание) - его слова не
+   * реплика. То, что человек сказал до него, по-прежнему уходит после паузы.
    */
   skip(): void {
     this.turnWords = ''
     this.cutIn = false
     this.options.onHeard(this.held?.text ?? '')
+    // Ждать нечего - ход кончился ничем: слово человека, если было, решилось (ADR 0187).
     if (this.held) this.waitForPause()
+    else this.options.onDropped()
   }
 
   /** Отдать то, что ждёт паузы, сразу: звонок кончается. */
@@ -225,8 +232,14 @@ export class UtteranceDesk {
 
     this.options.onHeard('')
 
-    if (this.options.isAgentBusy() && isBackchannel(held.text)) return
-    if (words <= 2 && confidence < NOISE_CONFIDENCE) return
+    if (
+      (this.options.isAgentBusy() && isBackchannel(held.text)) ||
+      (words <= 2 && confidence < NOISE_CONFIDENCE)
+    ) {
+      this.options.onDropped()
+
+      return
+    }
 
     const asked = askedLanguage(held.text)
     const call = this.language

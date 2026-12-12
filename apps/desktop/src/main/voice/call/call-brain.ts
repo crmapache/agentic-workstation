@@ -20,11 +20,12 @@ export type CallAgent = {
 
 export type CallBrainOptions = {
   agent: CallAgent
-  /** Рот звонка: на паузе он сам держит ответы до продолжения (ADR 0150). */
-  mouth: () => Pick<CallMouth, 'answer' | 'say' | 'isSpeaking' | 'cut'>
+  /** Рот звонка: на паузе и пока говорит человек он сам держит ответы (ADR 0150, 0187). */
+  mouth: () => Pick<CallMouth, 'answer' | 'say' | 'isSpeaking' | 'holds' | 'cut'>
   /** Язык ответа сейчас: последней реплики или выбранный. */
   language: () => VoiceLanguage
   onWork: (work: AgentWork) => void
+  now: () => number
   /**
    * Экран в звонке сейчас (ADR 0140): может показывать или показ идёт - реплики уходят с этой
    * пометкой; null или нет - звонок только голосом.
@@ -52,10 +53,21 @@ const announce = (pending: PendingRequest, language: VoiceLanguage): string => {
 }
 
 /**
+ * Столько после реплики, начавшей ход, следующая ещё может быть её продолжением (ADR 0187): пауза
+ * посреди мысли, а не замечание через минуту молчаливой работы агента - то уходит ему посреди хода.
+ */
+export const CONTINUE_MS = 10_000
+
+/** Как реплика уходит агенту (ADR 0187): остановить его ход и продолжает ли она прошлую. */
+export type UtteranceWay = { interrupt?: boolean; continues?: boolean }
+
+/**
  * Мозг звонка: реплики - в разговор, ответ разговора - во рту. Реплика, пока агент пишет ответ
  * или говорит, останавливает его и уходит после конца хода (spec, «Новая реплика во время
- * работы агента»); посреди инструмента - уходит сразу, модель прочтёт её на следующем шаге;
- * «стоп» и «отмена» останавливают работу сразу. Вопрос агента к человеку звонок произносит.
+ * работы агента»); так же - сказанная поверх его ответа или до его первого слова (ADR 0187, как
+ * решает CallFloor); посреди молчаливого инструмента - уходит сразу, модель прочтёт её на
+ * следующем шаге; «стоп» и «отмена» останавливают работу сразу. Вопрос агента к человеку звонок
+ * произносит.
  */
 export class CallBrain {
   private readonly known = new Set<string>()
@@ -64,6 +76,13 @@ export class CallBrain {
   private tool: string | null = null
   private writing = false
   private waiting: Utterance[] = []
+  /** Ждущая реплика продолжает прошлую: человек договорил мысль до ответа агента (ADR 0187). */
+  private continuing = false
+  /**
+   * Когда ушла реплика, начавшая ход модели, а её ответа ещё не прозвучало (ADR 0187); null - нет
+   * такой. Реплика посреди хода (модель прочтёт её на следующем шаге) - не в счёт.
+   */
+  private owedSince: number | null = null
   private heard: string | null = null
   /** Кто ждёт, пока лента покажет идущий инструмент (toolStarted). */
   private toolWaiters: (() => void)[] = []
@@ -72,9 +91,26 @@ export class CallBrain {
 
   constructor(private readonly options: CallBrainOptions) {}
 
-  /** Агент говорит, пишет или работает: поддакивание тогда не реплика. */
+  /** Агент говорит, держит недосказанное, пишет или работает: поддакивание тогда не реплика. */
   get isBusy(): boolean {
-    return this.status !== 'idle' || this.options.mouth().isSpeaking
+    const mouth = this.options.mouth()
+
+    return this.status !== 'idle' || mouth.isSpeaking || mouth.holds
+  }
+
+  /**
+   * Реплика ушла, модель работает над ней, а её ответа ещё не прозвучало (ADR 0187): заговоривший
+   * снова человек договаривает ту же мысль.
+   */
+  get awaitsReply(): boolean {
+    const since = this.owedSince
+
+    return since !== null && this.status === 'running' && this.options.now() - since <= CONTINUE_MS
+  }
+
+  /** Зазвучал ответ модели: следующая реплика - уже новая, а не продолжение. */
+  replied(): void {
+    this.owedSince = null
   }
 
   /**
@@ -128,6 +164,9 @@ export class CallBrain {
   }
 
   state(conversation: Conversation): void {
+    // Ход кончился, а ответа не прозвучало (модель ответила кодом): продолжать нечего.
+    if (this.status === 'running' && conversation.status === 'idle') this.owedSince = null
+
     this.status = conversation.status
 
     const { pending } = conversation
@@ -147,23 +186,28 @@ export class CallBrain {
     this.report()
   }
 
-  utterance(utterance: Utterance): void {
+  utterance(utterance: Utterance, way: UtteranceWay = {}): void {
     const running = this.status === 'running'
     const stops = hasStopWord(utterance.text)
 
     // «Стоп» глушит и ответ, у которого звука ещё нет: иначе он дозвучал бы после остановки.
     if (stops) this.options.mouth().cut()
 
-    if (running && (stops || this.writing || this.options.mouth().isSpeaking)) {
+    const overAgent = stops || way.interrupt || this.writing || this.options.mouth().isSpeaking
+
+    if (running && overAgent) {
       this.interrupt()
-      if (!isStopOnly(utterance.text)) this.waiting.push(utterance)
+      if (!isStopOnly(utterance.text)) {
+        this.waiting.push(utterance)
+        this.continuing ||= way.continues === true
+      }
 
       return
     }
 
     if (isStopOnly(utterance.text) && this.status === 'idle') return
 
-    void this.send([utterance])
+    void this.send([utterance], way.continues === true)
   }
 
   /**
@@ -210,13 +254,14 @@ export class CallBrain {
   private sendWaiting(): void {
     if (this.waiting.length === 0) return
 
-    const waiting = this.waiting
+    const { waiting, continuing } = this
 
     this.waiting = []
-    void this.send(waiting)
+    this.continuing = false
+    void this.send(waiting, continuing)
   }
 
-  private async send(utterances: Utterance[]): Promise<void> {
+  private async send(utterances: Utterance[], continues: boolean): Promise<void> {
     const last = utterances.at(-1)
 
     if (!last) return
@@ -233,9 +278,11 @@ export class CallBrain {
       heard,
       ...(screen ? { screen } : {}),
       ...(drawn > 0 ? { drawn } : {}),
+      ...(continues ? { continues } : {}),
     }
 
     this.sending += 1
+    this.owedSince = this.status === 'running' ? null : this.options.now()
     // Звонок узнаёт сразу: реплика в пути - он не тих (ADR 0151).
     this.report()
 

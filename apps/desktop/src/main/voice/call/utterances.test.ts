@@ -28,6 +28,7 @@ const desk = (busy = false) => {
   const heard: string[] = []
   const said: Utterance[] = []
   const aside: string[] = []
+  const dropped: number[] = []
   const timers: Array<{ run: () => void; ms: number }> = []
   const clock = { now: 0 }
   const subject = new UtteranceDesk({
@@ -43,12 +44,13 @@ const desk = (busy = false) => {
     onHeard: (text) => heard.push(text),
     onUtterance: (utterance) => said.push(utterance),
     onAside: (text) => aside.push(text),
+    onDropped: () => dropped.push(clock.now),
     isAgentBusy: () => busy,
   })
   /** Человек молчит, пока не кончится пауза: то, что ждало, уходит. */
   const pause = () => timers.shift()?.run()
 
-  return { subject, heard, said, aside, timers, clock, pause }
+  return { subject, heard, said, aside, dropped, timers, clock, pause }
 }
 
 describe('UtteranceDesk', () => {
@@ -102,13 +104,13 @@ describe('UtteranceDesk', () => {
     const { subject, said, timers, clock } = desk()
 
     subject.turn(turn('StartOfTurn', 'Посмотри'))
-    clock.now = 900
+    clock.now = 300
     subject.turn(turn('Update', 'Посмотри почту'))
-    clock.now = 1500
+    clock.now = 500
     subject.turn(turn('Update', 'Посмотри почту'))
-    clock.now = 1700
+    clock.now = 600
     subject.turn(turn('EndOfTurn', 'Посмотри почту.'))
-    expect(timers.map((timer) => timer.ms)).toEqual([PAUSE_MS - 800])
+    expect(timers.map((timer) => timer.ms)).toEqual([PAUSE_MS - 300])
     expect(said).toEqual([])
   })
 
@@ -248,6 +250,7 @@ describe('UtteranceDesk', () => {
       onHeard: (text) => heard.push(text),
       onUtterance: (utterance) => said.push(utterance),
       onAside: (text) => aside.push(text),
+      onDropped: () => undefined,
       isAgentBusy: () => false,
     })
 
@@ -297,7 +300,8 @@ describe('pickLanguage', () => {
 })
 
 describe('judgeBargeIn', () => {
-  const spoken = 'Сейчас посмотрю твой календарь на завтра'
+  const sentence = 'Сейчас посмотрю твой календарь на завтра'
+  const spoken = { near: sentence, all: sentence }
 
   it('stops on a stop word at any level, even button only', () => {
     expect(judgeBargeIn('button', turn('Update', 'стоп'), spoken)).toBe('stop')
@@ -309,14 +313,28 @@ describe('judgeBargeIn', () => {
     expect(judgeBargeIn('high', turn('Update', 'твой календарь'), spoken)).toBe('wait')
   })
 
-  it('counts words and confidence by level', () => {
-    expect(judgeBargeIn('high', turn('StartOfTurn', 'Нет'), spoken)).toBe('stop')
-    expect(judgeBargeIn('medium', turn('Update', 'Нет', 0.7), spoken)).toBe('wait')
-    expect(judgeBargeIn('medium', turn('Update', 'Нет', 0.9), spoken)).toBe('stop')
-    expect(judgeBargeIn('medium', turn('Update', 'Не надо', 0.6), spoken)).toBe('stop')
+  // ADR 0187: замолчать по слову человека не страшно ошибиться - агент договорит после эха.
+  it('holds the answer on one sure word at the medium level and counts words by level', () => {
+    expect(judgeBargeIn('high', turn('StartOfTurn', 'Нет'), spoken)).toBe('hold')
+    expect(judgeBargeIn('medium', turn('Update', 'Нет', 0.6), spoken)).toBe('wait')
+    expect(judgeBargeIn('medium', turn('Update', 'Нет', 0.7), spoken)).toBe('hold')
+    expect(judgeBargeIn('medium', turn('Update', 'Не надо', 0.6), spoken)).toBe('hold')
     expect(judgeBargeIn('low', turn('Update', 'Не надо', 0.9), spoken)).toBe('wait')
-    expect(judgeBargeIn('low', turn('Update', 'Не надо так', 0.75), spoken)).toBe('stop')
+    expect(judgeBargeIn('low', turn('Update', 'Не надо так', 0.75), spoken)).toBe('hold')
     expect(judgeBargeIn('button', turn('Update', 'Не надо так'), spoken)).toBe('ignore')
+  })
+
+  it('checks a word or two against what sounds now, a longer line against the whole echo', () => {
+    const said = {
+      near: 'Теперь открою настройки звука.',
+      all: 'Это задача из трекера. Теперь открою настройки звука.',
+    }
+
+    // «задача» звучала раньше, а не сейчас: это человек, а не эхо.
+    expect(judgeBargeIn('medium', turn('Update', 'задача'), said)).toBe('hold')
+    expect(judgeBargeIn('medium', turn('Update', 'настройки'), said)).toBe('wait')
+    // Длинный ход Flux тянется через фразы - сверяется со всем сказанным.
+    expect(judgeBargeIn('medium', turn('Update', 'из трекера теперь открою'), said)).toBe('wait')
   })
 
   // ADR 0151: так человек на самом деле перебивает говорящего.
@@ -361,6 +379,7 @@ describe('UtteranceDesk: the languages of the person (ADR 0151)', () => {
       onHeard: () => undefined,
       onUtterance: (utterance) => said.push(utterance),
       onAside: (text) => aside.push(text),
+      onDropped: () => undefined,
       isAgentBusy: () => false,
     })
     const line = (text: string, languages = ['ru']) => {

@@ -29,6 +29,14 @@ describe('voiceNote', () => {
     expect(note).toContain('heard it only up to: "First sentence. Second"')
   })
 
+  // ADR 0187: человек договорил мысль до ответа - модель отвечает на обе части вместе.
+  it('tells the model the words continue the previous message only when they do', () => {
+    expect(voiceNote({ lang: 'ru', continues: true })).toContain(
+      "continue the user's previous message",
+    )
+    expect(voiceNote({ lang: 'ru' })).not.toContain('previous message')
+  })
+
   it('a call that can show tells the model it may show on the screen when asked (ADR 0140)', () => {
     const note = voiceNote({ lang: 'en', screen: 'ready' })
 

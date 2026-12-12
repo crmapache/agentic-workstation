@@ -54,9 +54,10 @@ const SHOWING =
  * приходится больше, чем 1-3 фразы, а как показывать - в пояснении сервера Walkthrough; вопрос -
  * только его инструментом ask, иначе молчание человека некому считать (ADR 0135). Трубку модель
  * не кладёт: конец показа (finish) звонок не кончает. drawn - сколько пометок человек нарисовал к
- * этой реплике.
+ * этой реплике. continues - реплика договаривает прошлую (ADR 0187): ход модели над прошлой
+ * остановлен, и без пометки она ответила бы на обрывок мысли.
  */
-export const voiceNote = ({ lang, heard, screen, drawn }: VoiceOutgoing): string => {
+export const voiceNote = ({ lang, heard, screen, drawn, continues }: VoiceOutgoing): string => {
   const name = LANGUAGE_NAMES[lang]
   const showing = screen === 'showing'
   const lines = [
@@ -76,6 +77,12 @@ export const voiceNote = ({ lang, heard, screen, drawn }: VoiceOutgoing): string
   if (drawn) {
     lines.push(
       `- While talking, the user drew ${drawn === 1 ? 'a mark' : `${drawn} marks`} on the screen: call the walkthrough tool user_marks to see what they point at before you answer.`,
+    )
+  }
+
+  if (continues) {
+    lines.push(
+      "- These words continue the user's previous message: they paused and went on before you answered. Answer both together as one request.",
     )
   }
 

@@ -65,7 +65,7 @@ describe('FluxListen', () => {
 
   it('asks for flux multi with the expected languages as hints', () => {
     expect(listenUrl('eu', 'multi', ['ru', 'es'])).toBe(
-      'wss://api.eu.deepgram.com/v2/listen?model=flux-general-multi&encoding=linear16&sample_rate=16000&eot_timeout_ms=3000&language_hint=ru&language_hint=es',
+      'wss://api.eu.deepgram.com/v2/listen?model=flux-general-multi&encoding=linear16&sample_rate=16000&eot_threshold=0.8&eot_timeout_ms=2000&language_hint=ru&language_hint=es',
     )
   })
 

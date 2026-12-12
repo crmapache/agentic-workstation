@@ -115,6 +115,7 @@ export const COLOR_GROUPS: readonly ColorGroup[] = [
     tokens: [
       '--color-border',
       '--color-border-strong',
+      '--color-border-strong-solid',
       '--color-focus',
       '--color-scrollbar',
       '--color-scrollbar-hover',

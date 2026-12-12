@@ -1,6 +1,10 @@
 import type { VoiceLanguage } from '@shared/voice'
 
+import type { SampleRequest } from '../voice-samples'
 import { SentenceFeed } from '../speech/sentence-feed'
+
+/** Ответ, который прозвучал целиком: его звук годится кнопке «Прочитать вслух». */
+export type SpokenAnswer = SampleRequest & { pcm: Uint8Array }
 
 /** Ответ агента в озвучке: один элемент ленты - один ход синтеза. */
 export type Answer = {
@@ -28,6 +32,11 @@ export type Answer = {
    */
   pcm: Buffer[] | null
   speed: number
+  /**
+   * Фраза самого звонка («понял», «ты ещё тут?», что показ идёт дальше), а не ответ модели: её звук
+   * не значит, что модель ответила на реплику (ADR 0187).
+   */
+  own: boolean
 }
 
 /**
@@ -36,8 +45,9 @@ export type Answer = {
  */
 export const HEARD_SLACK_MS = 50
 
-export const newAnswer = (itemId: string, speed: number): Answer => ({
+export const newAnswer = (itemId: string, speed: number, own = false): Answer => ({
   itemId,
+  own,
   voice: null,
   language: null,
   feed: new SentenceFeed(),
@@ -53,6 +63,21 @@ export const newAnswer = (itemId: string, speed: number): Answer => ({
   speed,
 })
 
+/**
+ * Ответ синтезирован целиком: его звук - в запас чтения вслух (ADR 0106), если годится; копилка
+ * звука ответа освобождается в любом случае.
+ */
+export const spokenOf = (answer: Answer): SpokenAnswer | null => {
+  const { pcm, language, voice, speed } = answer
+  const said = answer.sent.join(' ')
+
+  answer.pcm = null
+
+  if (!pcm || pcm.length === 0 || !language || !voice || !said) return null
+
+  return { language, voice, speed, text: said, pcm: Buffer.concat(pcm) }
+}
+
 const wordsOf = (text: string): string[] => text.split(/\s+/).filter(Boolean)
 
 /**
@@ -65,8 +90,24 @@ export const heardPart = (said: string, ratio: number): string => {
   return words.slice(0, Math.round(words.length * Math.min(1, Math.max(0, ratio)))).join(' ')
 }
 
+/**
+ * Ответ, который человек слышит сейчас: тот, до чьего звука дошла конечная точка и не прошла его, а
+ * нет такого - первый начатый; ничего не звучит - null.
+ */
+export const audibleAnswer = (answers: readonly Answer[], playedMs: number): Answer | null =>
+  answers.find((answer) => answer.started && playedMs < answer.streamStart + answer.audioMs) ??
+  answers.find((answer) => answer.started) ??
+  null
+
+/**
+ * Что человек успел услышать из ответа, по доле проигранного. У ответа, чей синтез ещё идёт, доля
+ * считается от пришедшего звука: синтез быстрее речи, и звук почти всегда догнал отправленные фразы.
+ */
+export const heardOf = (answer: Answer, playedMs: number): string =>
+  heardPart(answer.sent.join(' '), (playedMs - answer.streamStart) / Math.max(1, answer.audioMs))
+
 /** С какого предложения продолжить: того, в котором стоит первое неуслышанное слово. */
-const sentenceAt = (sentences: readonly string[], ratio: number): number => {
+export const sentenceAt = (sentences: readonly string[], ratio: number): number => {
   const counts = sentences.map((sentence) => wordsOf(sentence).length)
   const total = counts.reduce((sum, count) => sum + count, 0)
   let heard = Math.floor(total * Math.min(1, Math.max(0, ratio)))

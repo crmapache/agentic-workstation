@@ -6,9 +6,9 @@ import { VOICE_PLAY_RATE, DEFAULT_VOICE_SETTINGS } from '@shared/voice'
 
 import { previewVoice } from './voice-preview'
 import { realTimer } from './voice-service'
-import { PAUSE_MS } from './call/utterances'
 import { VoiceCall } from './call/voice-call'
 import { dialDeepgram } from './deepgram/deepgram-link'
+import { EOT_TIMEOUT_MS } from './deepgram/flux-listen'
 
 /**
  * Звонок на настоящем Deepgram (ADR 0104): речь Flux TTS идёт в звонок микрофоном, звонок
@@ -57,8 +57,11 @@ const previewVoiceText = (text: string) =>
     text,
   })
 
-/** Тишина после фразы: пауза, после которой реплика уходит в чат, и запас на путь до Deepgram. */
-const SILENCE_MS = PAUSE_MS + 1500
+/**
+ * Тишина после фразы: потолок хода Flux, когда он не уверен, что фраза кончилась, пауза после
+ * последнего слова и запас на путь до Deepgram (ADR 0187).
+ */
+const SILENCE_MS = EOT_TIMEOUT_MS + 1500
 
 /** Микрофон в реальном времени кадрами по 80 мс, с тишиной после. */
 const talk = async (call: VoiceCall, pcm: Uint8Array, silenceMs = SILENCE_MS) => {
@@ -73,12 +76,19 @@ const talk = async (call: VoiceCall, pcm: Uint8Array, silenceMs = SILENCE_MS) =>
   }
 }
 
-/** Звонок на живом Deepgram: что ушло в разговор, сигналы конечной точки, сколько звука сыграно. */
+const conversation = (status: Conversation['status']) =>
+  ({ id: 'c1', status, pending: null }) as Conversation
+
+/**
+ * Звонок на живом Deepgram: что ушло в разговор, сигналы конечной точки (с временем), сколько
+ * звука сыграно. Разговор, как настоящий, работает над ушедшей репликой и стоит после остановки.
+ */
 const liveCall = () => {
   const sent: Array<{ text: string; voice: VoiceOutgoing }> = []
   const cues: VoiceCue[] = []
-  const heard = { audioMs: 0, turnEnds: 0 }
-  const call = new VoiceCall({
+  const cueTimes: Array<{ cue: VoiceCue; at: number }> = []
+  const heard = { audioMs: 0, turnEnds: 0, interrupts: 0 }
+  const call: VoiceCall = new VoiceCall({
     id: 'live',
     conversationId: 'c1',
     view: { provider: 'claude', origin: 'desktop', screen: null, startedAt: Date.now() },
@@ -100,15 +110,22 @@ const liveCall = () => {
       play: (pcm) => {
         heard.audioMs += (pcm.byteLength / 2 / VOICE_PLAY_RATE) * 1000
       },
-      cue: (cue) => cues.push(cue),
+      cue: (cue) => {
+        cues.push(cue)
+        cueTimes.push({ cue, at: Date.now() })
+      },
     },
     agent: {
       send: (text, voice) => {
         sent.push({ text, voice })
+        queueMicrotask(() => call.conversation(conversation('running')))
 
         return Promise.resolve()
       },
-      interrupt: () => undefined,
+      interrupt: () => {
+        heard.interrupts += 1
+        queueMicrotask(() => call.conversation(conversation('idle')))
+      },
       notice: () => undefined,
     },
     checkKey: () => Promise.resolve('ok'),
@@ -116,7 +133,24 @@ const liveCall = () => {
     onEnded: () => undefined,
   })
 
-  return { call, sent, cues, heard }
+  return { call, sent, cues, cueTimes, heard }
+}
+
+const ANSWER =
+  'Завтра у тебя три встречи. Первая в девять утра с командой дизайна, вторая в полдень с заказчиком, третья вечером в шесть, это созвон по планированию на следующую неделю.'
+
+/** Агент отвечает: ответ звучит, конечная точка «проиграла» полторы секунды. */
+const answering = async (call: VoiceCall, heard: { audioMs: number }) => {
+  call.conversation(conversation('running'))
+  call.feed({
+    conversationId: 'c1',
+    upserts: [
+      { kind: 'assistant', id: 'a1', parentToolUseId: null, text: ANSWER, streaming: false },
+    ],
+  })
+  await sleep(2500)
+  expect(heard.audioMs).toBeGreaterThan(1000)
+  call.played(0, 1500)
 }
 
 describe.runIf(LIVE)('voice call on live Deepgram', () => {
@@ -133,29 +167,12 @@ describe.runIf(LIVE)('voice call on live Deepgram', () => {
       expect(sent.at(-1)?.voice.lang).toBe('ru')
       expect(sent.at(-1)?.text.toLowerCase()).toContain('встречи')
 
-      call.conversation({ id: 'c1', status: 'running', pending: null } as Conversation)
-      call.feed({
-        conversationId: 'c1',
-        upserts: [
-          {
-            kind: 'assistant',
-            id: 'a1',
-            parentToolUseId: null,
-            text: 'Завтра у тебя три встречи. Первая в девять утра с командой дизайна, вторая в полдень с заказчиком, третья вечером в шесть, это созвон по планированию на следующую неделю.',
-            streaming: false,
-          },
-        ],
-      })
-      await sleep(2500)
-      expect(heard.audioMs).toBeGreaterThan(1000)
-
       // Человек «слушает» полторы секунды ответа и перебивает.
-      call.played(0, 1500)
+      await answering(call, heard)
       await talk(call, await speech('Стоп, подожди, покажи только первую.'))
 
       expect(cues).toContainEqual({ kind: 'stopPlayback', epoch: 1 })
 
-      call.conversation({ id: 'c1', status: 'idle', pending: null } as Conversation)
       await sleep(500)
       expect(sent.at(-1)?.text.toLowerCase()).toContain('первую')
       expect(sent.at(-1)?.voice.heard).toBeTruthy()
@@ -164,8 +181,42 @@ describe.runIf(LIVE)('voice call on live Deepgram', () => {
     },
   )
 
+  // ADR 0187: обычная фраза поверх ответа - без слова остановки - тоже обрывает агента.
   it(
-    'keeps a phrase with a short pause in the middle as one line (owner call 2026-11-22)',
+    'goes quiet within a second of a plain line over the answer and gives the line to the agent',
+    { timeout: 90_000 },
+    async () => {
+      const { call, sent, cueTimes, heard } = liveCall()
+
+      call.start([])
+      await sleep(1500)
+      await talk(call, await speech('Посмотри, какие встречи у меня завтра.'))
+      await answering(call, heard)
+
+      const line = await speech('Нет, давай лучше только про первую.')
+      const spokeAt = Date.now()
+
+      await talk(call, line)
+
+      const quietAt = cueTimes.find(({ cue }) => cue.kind === 'stopPlayback')?.at ?? Infinity
+
+      console.log(`voice e2e: quiet ${quietAt - spokeAt} ms after the person started talking`)
+      expect(quietAt - spokeAt).toBeLessThan(1500)
+      expect(heard.interrupts).toBe(1)
+
+      await sleep(500)
+      expect(sent.at(-1)?.text.toLowerCase()).toContain('первую')
+      expect(sent.at(-1)?.voice.heard).toBeTruthy()
+
+      call.end('hangup')
+    },
+  )
+
+  // Владелец 2026-11-22: фраза с паузой посреди не должна теряться обрывком. С ADR 0187 Flux
+  // может закрыть ход на паузе - тогда продолжение до ответа агента останавливает его и уходит той
+  // же мыслью.
+  it(
+    'gives the agent a phrase with a pause in the middle as one thought',
     { timeout: 60_000 },
     async () => {
       const { call, sent, heard } = liveCall()
@@ -177,10 +228,16 @@ describe.runIf(LIVE)('voice call on live Deepgram', () => {
       await talk(call, start, 1200)
       await talk(call, rest)
 
-      expect(heard.turnEnds).toBeGreaterThanOrEqual(2)
-      expect(sent).toHaveLength(1)
-      expect(sent[0]?.text.toLowerCase()).toContain('точку')
-      expect(sent[0]?.text.toLowerCase()).toContain('маршрут')
+      const said = sent.map((line) => line.text.toLowerCase()).join(' ')
+
+      console.log(`voice e2e: the phrase went as ${sent.length} line(s)`)
+      expect(said).toContain('точку')
+      expect(said).toContain('маршрут')
+
+      if (sent.length > 1) {
+        expect(heard.interrupts).toBe(1)
+        expect(sent[1]?.voice.continues).toBe(true)
+      }
 
       call.end('hangup')
     },
