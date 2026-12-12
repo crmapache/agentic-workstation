@@ -116,7 +116,6 @@ export const ConversationTab = ({
       ref={handleRef}
       width="grow"
       label={name}
-      hint={name}
       active={isActive}
       closeLabel={closeLabel}
       closable={isClosableTab(conversation, tabCount)}

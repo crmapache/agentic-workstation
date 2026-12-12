@@ -4632,8 +4632,7 @@
       "edit": "Rename and describe",
       "archive": "Archive",
       "moveLeft": "Move left",
-      "moveRight": "Move right",
-      "hint": "{{title}}"
+      "moveRight": "Move right"
     },
     "flow": {
       "new": "New flow",

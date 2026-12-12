@@ -22,7 +22,6 @@ export const TerminalTabs = ({ sessions, activeId, onPick, onClose, onAdd }: Ter
             <ClosableTab
               key={session.id}
               label={label}
-              hint={label}
               active={session.id === activeId}
               width="fit"
               closeLabel={t('terminal.closeTab', { name: label })}

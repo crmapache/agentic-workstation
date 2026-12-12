@@ -1,16 +1,21 @@
 import clsx from 'clsx'
 
+import { NextFloatingDelayGroup } from '@floating-ui/react'
+
+import { letterCase } from '../Badge/Badge.utils'
+import { TOOLTIP_DELAY, TOOLTIP_GROUP_TIMEOUT_MS } from './Tooltip.constants'
 import { useTooltip } from './Tooltip.hooks'
 import styles from './Tooltip.module.scss'
-import type { TooltipProps } from './Tooltip.types'
+import type { TooltipProps, TooltipGroupProps } from './Tooltip.types'
+import { TipBubble } from './parts/TipBubble'
 import { TooltipDetailsBody } from './parts/TooltipDetailsBody'
 
 /**
- * Подсказка над элементом вместо системного title: стеклянная, в стиле окна, и
- * появляется с задержкой при наведении или фокусе с клавиатуры. Держится на
- * popover="hint" и CSS anchor positioning. С details - справка в несколько строк
- * (показание и его числа), без - строка текста. Для скринридера не дублируется: у
- * элемента внутри должно быть своё имя (aria-label или текст).
+ * Подсказка у элемента вместо системного title: плашка со стрелкой к нему, появляется с
+ * задержкой при наведении или фокусе с клавиатуры. Место, переворот у края окна и стрелку
+ * считает Floating UI, плашка лежит в верхнем слое (popover="hint"). С details - справка в
+ * несколько строк (показание и его числа), без - строка текста. Для скринридера не
+ * дублируется: у элемента внутри должно быть своё имя (aria-label или текст).
  */
 export const Tooltip = ({
   label,
@@ -20,18 +25,43 @@ export const Tooltip = ({
   disabled = false,
   children,
 }: TooltipProps) => {
-  const { anchorRef, tooltipRef, handlers } = useTooltip(disabled)
+  const { tip, isOpen, isInstant, setReference, referenceProps, floatingProps } = useTooltip(
+    placement,
+    disabled,
+  )
 
   return (
-    <span ref={anchorRef} className={clsx(styles.anchor, stretch && styles.stretch)} {...handlers}>
+    <span
+      ref={setReference}
+      className={clsx(styles.anchor, stretch && styles.stretch)}
+      {...referenceProps}>
       {children}
-      <span
-        ref={tooltipRef}
-        popover="hint"
-        aria-hidden
-        className={clsx(styles.tooltip, details && styles.details, styles[placement])}>
-        {details ? <TooltipDetailsBody title={label} details={details} /> : label}
-      </span>
+      {isOpen && (
+        <TipBubble
+          {...floatingProps}
+          tip={tip}
+          instant={isInstant}
+          className={clsx(styles.tooltip, details && styles.details)}>
+          {details ? (
+            <TooltipDetailsBody title={label} details={details} />
+          ) : (
+            <span className={styles.text} data-case={letterCase(label)}>
+              {label}
+            </span>
+          )}
+        </TipBubble>
+      )}
     </span>
   )
 }
+
+/**
+ * Общая задержка подсказок области: первая ждёт, а соседняя, наведённая вскоре после неё,
+ * открывается сразу - по полосе иконок ведут рукой и читают подписи подряд. Ставится один раз
+ * у корня окна; без неё каждая подсказка ждёт сама.
+ */
+export const TooltipGroup = ({ children }: TooltipGroupProps) => (
+  <NextFloatingDelayGroup delay={TOOLTIP_DELAY} timeoutMs={TOOLTIP_GROUP_TIMEOUT_MS}>
+    {children}
+  </NextFloatingDelayGroup>
+)

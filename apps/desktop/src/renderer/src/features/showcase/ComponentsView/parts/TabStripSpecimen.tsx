@@ -23,7 +23,6 @@ export const TabStripSpecimen = () => {
           tinted
           active
           label={t('samples.chatTitle')}
-          hint={t('samples.chatTitle')}
           closeLabel={t('samples.close')}
           onActivate={noop}
           onClose={noop}
@@ -36,7 +35,6 @@ export const TabStripSpecimen = () => {
           groupEnd
           active={false}
           label={t('samples.chatFork')}
-          hint={t('samples.chatFork')}
           closeLabel={t('samples.close')}
           onActivate={noop}
           onClose={noop}
@@ -47,7 +45,6 @@ export const TabStripSpecimen = () => {
           groupEnd
           active={false}
           label={t('samples.chatLong')}
-          hint={t('samples.chatLong')}
           closeLabel={t('samples.close')}
           onActivate={noop}
           onClose={noop}
@@ -59,7 +56,6 @@ export const TabStripSpecimen = () => {
           groupEnd
           active={false}
           label={t('samples.chatCalling')}
-          hint={t('samples.chatCalling')}
           closeLabel={t('samples.close')}
           onActivate={noop}
           onClose={noop}
@@ -71,7 +67,6 @@ export const TabStripSpecimen = () => {
           calm
           active={false}
           label={t('samples.otherItem')}
-          hint={t('samples.otherItem')}
           closeLabel={t('samples.close')}
           onActivate={noop}
           onClose={noop}
@@ -84,7 +79,6 @@ export const TabStripSpecimen = () => {
           active
           closable={false}
           label={t('samples.chatNew')}
-          hint={t('samples.chatNew')}
           closeLabel={t('samples.close')}
           onActivate={noop}
           onClose={noop}

@@ -1,7 +1,37 @@
-import type { ReactNode } from 'react'
+import type { ReactNode, CSSProperties, HTMLAttributes } from 'react'
+
+import type { Side, FloatingContext, OpenChangeReason } from '@floating-ui/react'
 
 /** С какой стороны элемента встаёт подсказка. Не помещается - перевернётся сама. */
 export type TooltipPlacement = 'top' | 'bottom' | 'start' | 'end'
+
+export type TipPositionOptions = {
+  open: boolean
+  onOpenChange?: ((open: boolean, event?: Event, reason?: OpenChangeReason) => void) | undefined
+  placement: TooltipPlacement
+  /** Элемент снаружи, у которого подсказка (метка графика). Нет - ставит context.refs. */
+  reference?: Element | null | undefined
+}
+
+/** Подсказка, поставленная у элемента: всё, что нужно TipBubble, чтобы встать и навести стрелку. */
+export type TipHandle = {
+  context: FloatingContext
+  floatingStyles: CSSProperties
+  /** Сторона, где подсказка встала на деле: у края окна она переворачивается. */
+  side: Side
+  attachArrow: (node: SVGSVGElement | null) => void
+  attachFloating: (node: HTMLElement | null) => void
+}
+
+export type TipBubbleProps = HTMLAttributes<HTMLSpanElement> & {
+  tip: TipHandle
+  /** Без появления: соседняя подсказка группы сменяет только что закрытую. */
+  instant?: boolean | undefined
+  className?: string | undefined
+  children: ReactNode
+}
+
+export type TooltipGroupProps = { children: ReactNode }
 
 /**
  * Ступень показания в справке - роли --color-gauge-*, как у колец и полос, которые она

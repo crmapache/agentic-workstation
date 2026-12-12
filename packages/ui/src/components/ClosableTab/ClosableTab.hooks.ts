@@ -70,3 +70,35 @@ export const useMiddleCut = (title: string) => {
 
   return { boxRef, wholeRef, shown, isCut: shown !== title }
 }
+
+/**
+ * Подпись в ряду fit или fill обрезана многоточием: шире своего места. Меряется на любую смену
+ * ширины и когда догрузился шрифт, как useMiddleCut у полосы grow. enabled - мерить: подсказка
+ * с подписью нужна, только когда подсказки своей нет.
+ */
+export const useEllipsis = (label: string, enabled: boolean) => {
+  const textRef = useRef<HTMLSpanElement>(null)
+  const [isCut, setIsCut] = useState(false)
+
+  useLayoutEffect(() => {
+    const text = textRef.current
+
+    if (!enabled || !text) return
+
+    const measure = () => setIsCut(text.scrollWidth > text.clientWidth)
+    const observer = new ResizeObserver(measure)
+    let live = true
+
+    observer.observe(text)
+    void document.fonts.ready.then(() => {
+      if (live) measure()
+    })
+
+    return () => {
+      live = false
+      observer.disconnect()
+    }
+  }, [label, enabled])
+
+  return { textRef, isCut }
+}

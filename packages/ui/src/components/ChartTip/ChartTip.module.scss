@@ -1,22 +1,13 @@
 @use '../../styles/mixins' as *;
 
-// Как подсказка Tooltip - стекло над меткой, - но сразу: рука идёт по столбцам, и задержка
-// на каждом прятала бы числа. Не помещается сверху - перевернётся вниз.
+// Плашка и стрелка - как у подсказки Tooltip (TipBubble), но сразу: рука идёт по столбцам, и
+// задержка на каждом прятала бы числа. Не помещается сверху - перевернётся вниз.
 .chartTip {
-  @include glass-overlay;
-
-  inset: auto;
-  margin: var(--space-1-5);
   padding: var(--space-1-5) var(--space-2);
-  overflow: visible;
-  border-radius: var(--radius-sm);
   color: var(--color-fg-muted);
   font-size: var(--font-size-xs);
   line-height: var(--line-height-snug);
   white-space: nowrap;
-  pointer-events: none;
-  position-area: block-start;
-  position-try-fallbacks: flip-block, flip-inline;
 
   &:popover-open {
     display: flex;

@@ -11,16 +11,73 @@
   align-self: stretch;
 }
 
-.tooltip {
-  @include glass-overlay;
-
-  // Стили браузера для popover - по центру экрана с рамкой. Сбрасываем.
+// Плашка со стрелкой - общая у Tooltip и ChartTip (parts/TipBubble). Место - left и top от
+// Floating UI, поэтому стили браузера для popover (по центру экрана, с полями) сброшены.
+// Плотная, а не стекло: стрелка за краем рисуется отдельным SVG, и полупрозрачный фон двоился бы
+// на стыке. Фон - под полями, рамка лежит на том, что под подсказкой, - как обводка стрелки:
+// контур плашки и стрелки один и того же тона.
+.bubble {
   inset: auto;
-  margin: var(--space-1-5);
-  padding: var(--space-1) var(--space-2);
+  margin: 0;
   overflow: visible;
+  border: var(--border-width) solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  background-color: var(--color-surface-raised);
+  background-clip: padding-box;
+  box-shadow: var(--shadow-overlay);
+  pointer-events: none;
+
+  // Насколько плашка отходит от элемента, проступая: вполовину сдвига окон - она мелкая.
+  --tip-enter: calc(var(--offset-enter) / 2);
+
+  // Проступает и чуть отходит от элемента; исчезает сразу.
+  transition:
+    opacity var(--duration-fast) var(--easing-standard),
+    translate var(--duration-fast) var(--easing-out);
+
+  @starting-style {
+    opacity: 0;
+  }
+
+  &[data-side='top'] {
+    @starting-style {
+      translate: 0 var(--tip-enter);
+    }
+  }
+
+  &[data-side='bottom'] {
+    @starting-style {
+      translate: 0 calc(-1 * var(--tip-enter));
+    }
+  }
+
+  &[data-side='left'] {
+    @starting-style {
+      translate: var(--tip-enter) 0;
+    }
+  }
+
+  &[data-side='right'] {
+    @starting-style {
+      translate: calc(-1 * var(--tip-enter)) 0;
+    }
+  }
+
+  // Соседняя подсказка группы сменяет только что закрытую - без появления, как одна плашка.
+  &[data-instant] {
+    transition: none;
+  }
+}
+
+// Стрелка: заливка - currentColor плашки, обводка - цвет рамки (её наследует контур стрелки).
+.arrow {
+  color: var(--color-surface-raised);
+  stroke: var(--color-border-strong);
+}
+
+.tooltip {
+  padding: var(--space-1) var(--space-2);
   max-width: min(var(--size-tooltip-max), 100vw - 2 * var(--space-1-5));
-  border-radius: var(--radius-sm);
   color: var(--color-fg);
 
   // Подсказка лежит в DOM внутри элемента и наследует его текст: у чипа и вкладки это запрет
@@ -37,15 +94,14 @@
   text-transform: none;
   white-space: pre-line;
   overflow-wrap: anywhere;
-  pointer-events: none;
-  position-try-fallbacks: flip-block, flip-inline;
+}
 
-  // Появляется с задержкой, исчезает сразу: проскочивший мимо курсор её не зажжёт.
-  transition: opacity var(--duration-fast) var(--easing-standard) var(--duration-tooltip-delay);
+// Подпись - серединой заглавных по середине плашки (из одних строчных - по строчным), а не по
+// рамке строки: так она стоит ровно напротив стрелки (ADR 0184).
+.text {
+  @include cap-centered;
 
-  @starting-style {
-    opacity: 0;
-  }
+  display: block;
 }
 
 // Справка: шире по полям, строки - колонками, а не переносами текста. Заголовок от строк
@@ -141,20 +197,4 @@
 
 .danger {
   color: var(--color-gauge-4);
-}
-
-.top {
-  position-area: block-start;
-}
-
-.bottom {
-  position-area: block-end;
-}
-
-.start {
-  position-area: inline-start;
-}
-
-.end {
-  position-area: inline-end;
 }

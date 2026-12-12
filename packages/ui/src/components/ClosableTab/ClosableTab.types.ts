@@ -15,8 +15,11 @@ export type ClosableTabCall = CallLightTone
 
 export type ClosableTabProps = {
   label: string
-  /** Подсказка над вкладкой: полный путь проекта, полный заголовок разговора. */
-  hint: string
+  /**
+   * Подсказка над вкладкой: полный путь проекта, файла. Нет - подсказка с самой подписью и
+   * только когда подпись обрезана: имя целиком на виду, и повторять его незачем.
+   */
+  hint?: string | undefined
   active: boolean
   /** Подпись крестика для скринридера и подсказки: «Close agentic-workstation». */
   closeLabel: string

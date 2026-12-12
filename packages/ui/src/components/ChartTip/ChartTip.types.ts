@@ -1,4 +1,4 @@
-import type { Ref } from 'react'
+import type { TipHandle } from '../Tooltip/Tooltip.types'
 
 /**
  * Тон ряда графика - роль --color-chart-1..4 (кто или что, а не состояние) или other -
@@ -15,9 +15,16 @@ export type ChartTipRow = {
   tone?: ChartTone | undefined
 }
 
+/** Подсказка, поставленная у метки под рукой: что даёт useChartTip и берёт ChartTip. */
+export type ChartTipHandle = {
+  tip: TipHandle
+  /** Метка под рукой нашлась - подсказка видна. */
+  isOpen: boolean
+}
+
 export type ChartTipProps = {
   /** Связка с меткой под рукой - из useChartTip. */
-  tipRef: Ref<HTMLSpanElement>
+  handle: ChartTipHandle
   /** О чём подсказка: шаг графика, день календаря. */
   title: string
   rows: readonly ChartTipRow[]

@@ -30,7 +30,7 @@ export const BarChart = ({
 }: BarChartProps) => {
   const plotRef = useRef<HTMLDivElement>(null)
   const { mark, handlers } = useMarkCursor(points.length, BAR_STEPS)
-  const tipRef = useChartTip(plotRef, mark)
+  const tip = useChartTip(plotRef, mark, points)
 
   const maxima = maximaOf(points, series.length)
   const top = niceTop(scaleMaxOf(points, layout), integer)
@@ -86,7 +86,7 @@ export const BarChart = ({
       </div>
       <BarTable label={label} series={series} points={points} formatValue={formatValue} />
       <ChartTip
-        tipRef={tipRef}
+        handle={tip}
         title={active?.label ?? ''}
         rows={series.map((item, index) => ({
           key: item.key,

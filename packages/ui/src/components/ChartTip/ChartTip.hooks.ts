@@ -1,38 +1,34 @@
-import { useRef, useState, useLayoutEffect } from 'react'
+import { useState, useLayoutEffect } from 'react'
 import type { RefObject, FocusEvent, PointerEvent, KeyboardEvent } from 'react'
 
-import type { MarkSteps } from './ChartTip.types'
+import { useTipPosition } from '../Tooltip/Tooltip.hooks'
+import type { MarkSteps, ChartTipHandle } from './ChartTip.types'
 import { markOf, nextMark } from './ChartTip.utils'
 
 /**
  * Подсказка у метки графика: одна на график, встаёт к метке с data-mark={mark} внутри
  * frameRef, переходит от метки к метке без задержки (в отличие от Tooltip у кнопки: по
- * столбцам ведут рукой и ждать на каждом некогда). mark null - спрятана. Показ - после
- * каждой отрисовки: содержимое подсказки уже про новую метку, а пришли новые данные под тем
- * же номером - метка уже другой элемент, и подсказка переходит к нему, а не висит у старого.
+ * столбцам ведут рукой и ждать на каждом некогда). mark null - спрятана. marks - данные
+ * меток: пришли новые, и метка под тем же номером ищется заново - это уже другой элемент, и
+ * подсказка переходит к нему, а не висит у старого.
  */
-export const useChartTip = (frameRef: RefObject<HTMLElement | null>, mark: number | null) => {
-  const tipRef = useRef<HTMLSpanElement>(null)
-  const shownAt = useRef<Element | null>(null)
+export const useChartTip = (
+  frameRef: RefObject<HTMLElement | null>,
+  mark: number | null,
+  marks: readonly unknown[],
+): ChartTipHandle => {
+  const [anchor, setAnchor] = useState<HTMLElement | null>(null)
 
   useLayoutEffect(() => {
-    const tip = tipRef.current
-    const anchor =
-      mark === null ? null : (frameRef.current?.querySelector(`[data-mark="${mark}"]`) ?? null)
+    const found = mark === null ? null : frameRef.current?.querySelector(`[data-mark="${mark}"]`)
 
-    if (!tip) return
+    setAnchor(found instanceof HTMLElement ? found : null)
+  }, [frameRef, mark, marks])
 
-    const open = tip.matches(':popover-open')
+  const isOpen = anchor !== null
+  const tip = useTipPosition({ open: isOpen, placement: 'top', reference: anchor })
 
-    if (open && anchor === shownAt.current) return
-    if (open) tip.hidePopover()
-
-    shownAt.current = anchor
-
-    if (anchor instanceof HTMLElement) tip.showPopover({ source: anchor })
-  })
-
-  return tipRef
+  return { tip, isOpen }
 }
 
 /**

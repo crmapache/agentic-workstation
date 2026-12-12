@@ -34,7 +34,7 @@ export const CalendarHeatmap = ({
   const shown = days.slice(from)
   const levels = allLevels.slice(from)
   const { mark, handlers } = useMarkCursor(shown.length, CALENDAR_STEPS)
-  const tipRef = useChartTip(gridRef, mark)
+  const tip = useChartTip(gridRef, mark, shown)
   const active = mark === null ? undefined : shown[mark]
 
   return (
@@ -86,7 +86,7 @@ export const CalendarHeatmap = ({
         {moreLabel}
       </div>
       <ChartTip
-        tipRef={tipRef}
+        handle={tip}
         title={active?.label ?? ''}
         rows={[{ key: 'value', value: active?.valueLabel ?? '', label: seriesLabel, tone }]}
       />

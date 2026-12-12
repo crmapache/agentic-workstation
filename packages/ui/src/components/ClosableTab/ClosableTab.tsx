@@ -7,7 +7,7 @@ import { CallLight } from '../CallLight/CallLight'
 import { IconButton } from '../IconButton/IconButton'
 import { Tooltip } from '../Tooltip/Tooltip'
 import { MIDDLE_MOUSE_BUTTON } from './ClosableTab.constants'
-import { useMiddleCut } from './ClosableTab.hooks'
+import { useEllipsis, useMiddleCut } from './ClosableTab.hooks'
 import styles from './ClosableTab.module.scss'
 import type { ClosableTabProps } from './ClosableTab.types'
 
@@ -47,9 +47,17 @@ export const ClosableTab = ({
   onActivate,
   onClose,
 }: ClosableTabProps) => {
-  const { boxRef, wholeRef, shown, isCut } = useMiddleCut(label)
   const isGrow = !pinned && width === 'grow'
+  const { boxRef, wholeRef, shown, isCut: isMiddleCut } = useMiddleCut(label)
+  const { textRef, isCut: isEllipsed } = useEllipsis(
+    label,
+    hint === undefined && !pinned && !isGrow && !editor,
+  )
   const isClosable = closable && !pinned
+  // Подсказка без своего текста повторяет подпись - только когда та обрезана: целиком она и
+  // так на виду. В полосе grow молчит и подсказка со своим текстом, пока имя целиком.
+  const isQuiet =
+    hint === undefined ? !pinned && !(isGrow ? isMiddleCut : isEllipsed) : isGrow && !isMiddleCut
   const place = {
     '--tab-indent': indent,
     ...(offset && { transform: `translate(${offset.x}px, ${offset.y}px)` }),
@@ -84,7 +92,7 @@ export const ClosableTab = ({
           {editor}
         </span>
       ) : (
-        <Tooltip label={hint} stretch disabled={isGrow && !isCut}>
+        <Tooltip label={hint ?? label} stretch disabled={isQuiet}>
           <button
             type="button"
             role="tab"
@@ -104,7 +112,7 @@ export const ClosableTab = ({
                 </span>
               </span>
             ) : (
-              <span className={styles.text} data-case={letterCase(label)}>
+              <span ref={textRef} className={styles.text} data-case={letterCase(label)}>
                 {label}
               </span>
             )}

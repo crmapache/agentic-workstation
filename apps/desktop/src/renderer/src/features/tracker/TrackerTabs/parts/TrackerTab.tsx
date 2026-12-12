@@ -34,7 +34,6 @@ export const TrackerTab = ({
     <ClosableTab
       ref={handleRef}
       label={project.title}
-      hint={project.description || project.title}
       active={active}
       closable={false}
       closeLabel={t('tracker.tabs.archive')}

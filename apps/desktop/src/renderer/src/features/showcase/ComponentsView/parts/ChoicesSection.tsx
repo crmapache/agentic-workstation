@@ -94,7 +94,6 @@ export const ChoicesSection = () => {
           <ClosableTab
             pinned
             label={t('samples.home')}
-            hint={t('samples.home')}
             active={false}
             leading={<House size={PINNED_TAB_ICON_SIZE} aria-hidden />}
             closeLabel={t('samples.close')}
