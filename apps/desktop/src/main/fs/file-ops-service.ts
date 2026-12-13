@@ -1,177 +1,273 @@
-import { stat, readFile } from 'node:fs/promises'
+import { isAbsolute } from 'node:path'
 
 import type {
   FileMove,
   EntryKind,
+  DroppedItem,
+  ClipboardMode,
+  FileClipboard,
   FileOpOutcome,
   ReferencePlan,
-  FileMoveOutcome,
+  FileOpsOutcome,
 } from '@shared/file-ops'
-import type { HistoryCause } from '@shared/local-history'
 import type { ProjectFileList } from '@shared/search'
 
-import { checkMove, copyEntry, moveEntry, trashEntry, createEntry, revealEntry } from './file-ops'
-import { resolveInsideRoot } from './project-paths'
-import { decodeText } from './text-file.utils'
-import { writeTextFile } from './text-write'
-import { pathAliases, isPathConfig } from './references/path-aliases'
-import type { FileEdits } from './references/reference-plan'
-import { planFile, applyEdits, indexedMove, projectIndex } from './references/reference-plan'
-import { flavorOf } from './references/specifiers'
+import type { FileClipboardPort } from './file-clipboard'
+import { FileBatch, FileJournal } from './file-journal'
+import { placeOf, trashEntry, createEntry, revealEntry } from './file-ops'
+import { copyIn, moveIn, IMAGE_NAME, insideRoot, writeBytes } from './file-paste'
+import type { FileOpsHistory } from './file-references'
+import { ReferenceMover } from './file-references'
+import { revertSteps } from './file-revert'
+import type { TrashPlaces } from './trash-places'
 
-/** Файл больше этого - сборка, лог или данные, а не исходник со ссылками: не читаем. */
-const MAX_SOURCE_BYTES = 1_000_000
-
-/** Сколько файлов читать разом: проект на десятки тысяч файлов - не десятки тысяч открытых. */
-const READ_BATCH = 64
-
-/** Сколько файлов разбирать подряд, не отдавая цикл событий: главный процесс не замирает. */
-const PLAN_BATCH = 200
-
-const breathe = () => new Promise((resolve) => setImmediate(resolve))
-
-/**
- * Локальная история (ADR 0045): перенос едет вместе с историей файла, правка ссылок - своей
- * причиной, а не «извне», удаляемое запоминается до корзины.
- */
-export type FileOpsHistory = {
-  expect: (root: string, path: string, cause: HistoryCause) => void
-  settle: (root: string, paths: readonly string[], cause?: HistoryCause) => Promise<void>
-  /** Перенос - работой в очереди истории проекта: её сверка не увидит его наполовину. */
-  move: (root: string, from: string, rename: () => Promise<FileOpOutcome>) => Promise<FileOpOutcome>
-}
+export type { FileOpsHistory } from './file-references'
 
 export type FileOpsHost = {
   /** Файлы проекта без игнорируемых - тот же список, что у поиска по имени. */
   listFiles: (root: string) => Promise<ProjectFileList>
-  /** В корзину системы (shell.trashItem). */
-  trash: (absolute: string) => Promise<void>
+  /** Корзина системы с местом убранного (trash-places.ts). */
+  trash: TrashPlaces
   /** Показать в Finder или Проводнике (shell.showItemInFolder). */
   reveal: (absolute: string) => void
+  /** Системный буфер обмена (file-clipboard.ts). */
+  clipboard: FileClipboardPort
   history?: FileOpsHistory
 }
 
-/** Тексты файлов, где могут быть ссылки, и конфигов с синонимами путей. */
-const readSources = async (
-  root: string,
-  paths: readonly string[],
-): Promise<Map<string, string>> => {
-  const texts = new Map<string, string>()
-  const wanted = paths.filter((path) => flavorOf(path) !== null || isPathConfig(path))
-
-  for (let at = 0; at < wanted.length; at += READ_BATCH) {
-    await Promise.all(
-      wanted.slice(at, at + READ_BATCH).map(async (path) => {
-        const absolute = resolveInsideRoot(root, path)
-        // Размер - до чтения: собранный бандл в репозитории не читается целиком зря.
-        const size = absolute ? (await stat(absolute).catch(() => null))?.size : undefined
-        const buffer =
-          absolute && size !== undefined && size <= MAX_SOURCE_BYTES
-            ? await readFile(absolute).catch(() => null)
-            : null
-
-        // Только честный UTF-8: файл в cp1251 после «правки» потерял бы всю кириллицу.
-        const decoded = buffer ? decodeText(buffer) : null
-
-        if (decoded) texts.set(path, decoded.text)
-      }),
-    )
-  }
-
-  return texts
-}
+/** Папка, где лежит путь от корня: '' - корень. */
+const folderOf = (path: string) => path.slice(0, Math.max(path.lastIndexOf('/'), 0))
 
 /**
- * Действия с файлами из дерева (ADR 0043): создать, переименовать и перенести с правкой ссылок,
- * скопировать, в корзину. Ссылки ищутся заново на каждый перенос - по текущему диску, а не по
- * снимку, сделанному, пока человек набирал имя.
+ * Действия с файлами из дерева (ADR 0043, 0189): создать, перенести с правкой ссылок, дублировать,
+ * в корзину, вставить из системного буфера и отменить любое из них. Каждое действие над набором
+ * отвечает, что вышло, и ключом отмены в журнале.
  */
 export class FileOpsService {
   /** Действия проекта - по очереди: второй перенос считает план по диску после первого. */
   private readonly queues = new Map<string, Promise<unknown>>()
+  private readonly journal = new FileJournal()
+  private readonly mover: ReferenceMover
 
-  constructor(private readonly host: FileOpsHost) {}
-
-  create(root: string, parent: string, name: string, kind: EntryKind): Promise<FileOpOutcome> {
-    return this.queued(root, () => createEntry(root, parent, name, kind))
+  constructor(private readonly host: FileOpsHost) {
+    this.mover = new ReferenceMover(host.listFiles, host.history)
   }
 
-  async references(root: string, move: FileMove): Promise<ReferencePlan> {
-    const { edits, truncated } = await this.plan(root, move)
+  create(root: string, parent: string, name: string, kind: EntryKind): Promise<FileOpsOutcome> {
+    return this.queued(root, async () => {
+      const batch = new FileBatch()
+      const created = await createEntry(root, parent, name, kind)
 
-    return {
-      files: edits.map((file) => ({ path: file.path, count: file.edits.length })),
-      total: edits.reduce((sum, file) => sum + file.edits.length, 0),
-      truncated,
-    }
+      if (created.ok) batch.done({ kind: 'add', path: created.path })
+      else batch.fail(created.code)
+
+      return batch.outcome(this.journal, root)
+    })
   }
 
-  /**
-   * Перенос; с updateReferences - сначала план правок по старым местам, потом перенос, потом
-   * правки в файлах уже на новых местах. Файл, поменявшийся между планом и записью, не
-   * трогается: правка легла бы мимо.
-   */
-  move(root: string, move: FileMove, updateReferences: boolean): Promise<FileMoveOutcome> {
-    return this.queued(root, () => this.moveNow(root, move, updateReferences))
+  references(root: string, moves: readonly FileMove[]): Promise<ReferencePlan> {
+    return this.mover.plan(root, moves)
   }
 
-  private async moveNow(
+  /** Перенос набора по одному: каждый следующий планирует ссылки по диску после предыдущего. */
+  move(
     root: string,
-    move: FileMove,
+    moves: readonly FileMove[],
     updateReferences: boolean,
-  ): Promise<FileMoveOutcome> {
-    const checked = await checkMove(root, move.from, move.to)
+  ): Promise<FileOpsOutcome> {
+    return this.queued(root, async () => {
+      const batch = new FileBatch()
 
-    if ('ok' in checked) return checked
+      for (const move of moves) await this.moveOne(root, move, updateReferences, batch)
 
-    const { edits } = updateReferences ? await this.plan(root, move) : { edits: [] }
-    const { history } = this.host
-    const rename = () => moveEntry(root, move.from, move.to)
-    const moved = await (history ? history.move(root, move.from, rename) : rename())
-
-    if (!moved.ok) return moved
-
-    for (const file of edits) history?.expect(root, file.movedTo, 'refactor')
-
-    const written = await Promise.all(edits.map((file) => this.rewrite(root, file)))
-
-    await history?.settle(
-      root,
-      edits.map((file) => file.movedTo),
-      'refactor',
-    )
-
-    return {
-      ok: true,
-      path: moved.path,
-      references: written.reduce((sum, count) => sum + count, 0),
-      files: written.filter((count) => count > 0).length,
-      skipped: written.filter((count) => count === 0).length,
-    }
+      return batch.outcome(this.journal, root)
+    })
   }
 
-  copy(root: string, from: string, toDirectory: string): Promise<FileOpOutcome> {
-    return this.queued(root, () => copyEntry(root, from, toDirectory))
+  /** Копии рядом с оригиналами - «имя copy», как Duplicate в Finder. */
+  duplicate(root: string, paths: readonly string[]): Promise<FileOpsOutcome> {
+    return this.queued(root, async () => {
+      const batch = new FileBatch()
+
+      for (const path of paths) {
+        const source = placeOf(root, path)
+
+        this.note(batch, source ? await copyIn(root, source, folderOf(path)) : 'invalidName')
+      }
+
+      return batch.outcome(this.journal, root)
+    })
   }
 
   /** В корзину; история сначала запоминает последнее содержимое - его можно вернуть. */
-  trash(root: string, path: string): Promise<FileOpOutcome> {
+  trash(root: string, paths: readonly string[]): Promise<FileOpsOutcome> {
     return this.queued(root, async () => {
-      const { history } = this.host
+      const batch = new FileBatch()
 
-      await history?.settle(root, [path])
+      for (const path of paths) await this.trashOne(root, path, batch)
 
-      const outcome = await trashEntry(root, path, this.host.trash)
+      return batch.outcome(this.journal, root)
+    })
+  }
 
-      if (outcome.ok) await history?.settle(root, [path])
+  /**
+   * Вставка из системного буфера в папку toDirectory: файлы - копией (вырезанные - переносом),
+   * а без файлов - картинка файлом PNG. Вырезанное после переноса уходит из буфера.
+   */
+  paste(root: string, toDirectory: string): Promise<FileOpsOutcome> {
+    return this.queued(root, async () => {
+      const { clipboard } = this.host
+      const board = await clipboard.read()
+      const batch = new FileBatch()
 
-      return outcome
+      if (board.files.length === 0) {
+        const bytes = board.image ? await clipboard.readImage() : null
+
+        if (!bytes) return { ok: false, code: 'empty' }
+
+        this.note(batch, await writeBytes(root, toDirectory, IMAGE_NAME, bytes))
+      }
+
+      for (const source of board.files) {
+        this.note(batch, await (board.cut ? moveIn : copyIn)(root, source, toDirectory))
+      }
+
+      if (board.cut && batch.steps.length > 0) await clipboard.releaseIf(board.files)
+
+      return batch.outcome(this.journal, root)
+    })
+  }
+
+  /**
+   * Брошенное мышью - копией в папку toDirectory: пути с диска (Finder, Проводник, строки дерева с
+   * ⌥) и файлы без пути байтами. Источник не трогается, как у копии в Finder между дисками.
+   */
+  importFiles(
+    root: string,
+    toDirectory: string,
+    items: readonly DroppedItem[],
+  ): Promise<FileOpsOutcome> {
+    return this.queued(root, async () => {
+      const batch = new FileBatch()
+
+      for (const item of items) {
+        this.note(
+          batch,
+          item.kind === 'bytes'
+            ? await writeBytes(root, toDirectory, item.name, item.bytes)
+            : isAbsolute(item.path)
+              ? await copyIn(root, item.path, toDirectory)
+              : 'invalidName',
+        )
+      }
+
+      return batch.outcome(this.journal, root)
+    })
+  }
+
+  /** Что в буфере для вставки в этот проект: свои файлы - путём от корня, чужие - null. */
+  async clipboard(root: string): Promise<FileClipboard> {
+    const board = await this.host.clipboard.read()
+
+    return {
+      files: await Promise.all(board.files.map((path) => insideRoot(root, path))),
+      image: board.image,
+      cut: board.cut,
+    }
+  }
+
+  /** Файлы проекта - в системный буфер: Finder, Проводник, чат и само дерево вставят их. */
+  async copyToClipboard(
+    root: string,
+    paths: readonly string[],
+    mode: ClipboardMode,
+  ): Promise<FileOpOutcome> {
+    const places = paths.map((path) => placeOf(root, path))
+
+    if (places.length === 0 || places.some((place) => place === null)) {
+      return { ok: false, code: 'invalidName' }
+    }
+
+    try {
+      await this.host.clipboard.write(places as string[], mode)
+
+      return { ok: true, path: paths[0] ?? '' }
+    } catch (error) {
+      console.warn('[files] буфер не принял файлы:', error)
+
+      return { ok: false, code: 'failed' }
+    }
+  }
+
+  /** Вырезанное перенесли окном переноса - убрать его из буфера, если оно всё ещё там. */
+  async releaseClipboard(root: string, paths: readonly string[]): Promise<void> {
+    const places = paths.map((path) => placeOf(root, path)).filter((place) => place !== null)
+
+    await this.host.clipboard.releaseIf(places)
+  }
+
+  /**
+   * Отменить действие по ключу журнала; ответ несёт ключ, которым отменяется уже сама отмена, -
+   * это и есть повтор. Забытый ключ (перезапуск IDE, давно) - отказ «expired».
+   */
+  revert(root: string, token: string): Promise<FileOpsOutcome> {
+    return this.queued(root, async () => {
+      const steps = this.journal.take(root, token)
+
+      if (!steps) return { ok: false, code: 'expired' }
+
+      const batch = new FileBatch()
+
+      await revertSteps(steps, batch, {
+        root,
+        trash: (path) => this.trashOne(root, path, batch),
+        move: (move, references) => this.moveOne(root, move, references, batch),
+        restore: (place, absolute) => this.host.trash.restore(place, absolute),
+        settle: (paths) => this.host.history?.settle(root, paths) ?? Promise.resolve(),
+      })
+
+      return batch.outcome(this.journal, root)
     })
   }
 
   /** Показать в Finder или Проводнике: диск только читается, очередь проекта не нужна. */
   reveal(root: string, path: string): Promise<FileOpOutcome> {
     return revealEntry(root, path, this.host.reveal)
+  }
+
+  private async moveOne(
+    root: string,
+    move: FileMove,
+    references: boolean,
+    batch: FileBatch,
+  ): Promise<void> {
+    const moved = await this.mover.move(root, move, references)
+
+    if (!moved.ok) return batch.fail(moved.code)
+
+    batch.done({ kind: 'move', from: move.from, to: moved.path, references })
+    batch.references.count += moved.references
+    batch.references.files += moved.files
+    batch.references.skipped += moved.skipped
+  }
+
+  private async trashOne(root: string, path: string, batch: FileBatch): Promise<void> {
+    const { history, trash } = this.host
+
+    await history?.settle(root, [path])
+
+    const trashed = await trashEntry(root, path, trash.trash)
+
+    if (!trashed.ok) return batch.fail(trashed.code)
+
+    await history?.settle(root, [path])
+    batch.done({ kind: 'trash', path, place: trashed.place })
+  }
+
+  private note(batch: FileBatch, result: Awaited<ReturnType<typeof copyIn>>): void {
+    if (result === null) return
+    if (typeof result === 'string') batch.fail(result)
+    else batch.done(result)
   }
 
   private queued<T>(root: string, job: () => Promise<T>): Promise<T> {
@@ -183,63 +279,5 @@ export class FileOpsService {
     )
 
     return run
-  }
-
-  private async plan(
-    root: string,
-    move: FileMove,
-  ): Promise<{ edits: FileEdits[]; truncated: boolean }> {
-    const { paths, truncated } = await this.host.listFiles(root)
-    const texts = await readSources(root, paths)
-    const read = (path: string) => texts.get(path) ?? null
-    const aliases = pathAliases(paths.filter(isPathConfig), read)
-    const index = projectIndex(paths)
-    const planned = indexedMove(index, move)
-    const edits: FileEdits[] = []
-
-    for (const [at, [path, body]] of [...texts].entries()) {
-      if (at > 0 && at % PLAN_BATCH === 0) await breathe()
-
-      try {
-        const file = planFile(index, aliases, planned, path, body)
-
-        if (file) edits.push(file)
-      } catch (error) {
-        // Один странный файл не мешает переносу: его ссылки просто не правятся.
-        console.warn('[files] ссылки в файле не разобрались:', path, error)
-      }
-    }
-
-    return { edits: edits.sort((left, right) => left.path.localeCompare(right.path)), truncated }
-  }
-
-  /**
-   * Правки одного файла на его новом месте; ответ - сколько легло (0 - файл не тронут). Пишет
-   * обычная запись файлов проекта: целиком через временный файл, не за проект по ссылке, и
-   * выход из IDE её дождётся.
-   */
-  private async rewrite(root: string, file: FileEdits): Promise<number> {
-    const absolute = resolveInsideRoot(root, file.movedTo)
-
-    if (!absolute) return 0
-
-    try {
-      const decoded = decodeText(await readFile(absolute))
-      const next = decoded ? applyEdits(decoded.text, file.edits) : null
-
-      if (!decoded || next === null) return 0
-
-      const written = await writeTextFile(root, file.movedTo, {
-        text: next,
-        bom: decoded.bom,
-        expected: null,
-      })
-
-      return written.kind === 'saved' ? file.edits.length : 0
-    } catch (error) {
-      console.warn('[files] ссылки не переписались:', error)
-
-      return 0
-    }
   }
 }

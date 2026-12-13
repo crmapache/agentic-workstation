@@ -1,15 +1,32 @@
 import { useRef, useEffect } from 'react'
-import type { DragEvent } from 'react'
+import type { DragEvent, MouseEvent } from 'react'
 import clsx from 'clsx'
 import { ChevronRight } from 'lucide-react'
 
+import { letterCase } from '@agentic-workstation/ui/Badge.utils'
 import { FileIcon } from '@agentic-workstation/ui/FileIcon'
 
-import { ROW_PATH, ROW_DIRECTORY } from '../file-tree.constants'
-import { useIsCut, useIsExpanded, useRevealSerial, useFileTreeStore } from '../file-tree.store'
+import { ROW_PATH, TREE_ROWS, ROW_DIRECTORY } from '../file-tree.constants'
+import {
+  useIsCut,
+  useIsExpanded,
+  useIsDropTarget,
+  useRevealSerial,
+  useFileTreeStore,
+} from '../file-tree.store'
+import { rowsOf, rangeOf, pathOfRow, draggedPaths } from '../file-tree.utils'
 import { useTreeStatus } from '../git-status.queries'
+import {
+  useIsLead,
+  useHasLead,
+  selectionOf,
+  useIsPicked,
+  useWantsFocus,
+  useTreeSelectionStore,
+} from '../tree-selection.store'
+import { withMacKeys } from '../../../lib/keys'
 import { writeProjectPaths } from '../../../lib/project-drag'
-import { useSelectedPath, useSelectionStore } from '../../../state/selection.store'
+import { useSelectionStore } from '../../../state/selection.store'
 import { TREE_ICON_SIZE, TREE_ICON_STROKE_WIDTH } from './FileTreeNode.constants'
 import styles from './FileTreeNode.module.scss'
 import type { FileTreeNodeProps } from './FileTreeNode.types'
@@ -17,51 +34,96 @@ import { depthStyle } from './FileTreeNode.utils'
 import { DirectoryChildren } from './parts/DirectoryChildren'
 
 /**
- * Строка дерева: папка раскрывается и сворачивается, файл выбирается и уходит в
- * редактор. Иконка - по типу файла, цвет имени - по статусу git, как в WebStorm.
- * Вложенное содержимое папки рисует DirectoryChildren - тот же узел на уровень глубже. Меню
- * правой кнопки и клавиши ловит дерево целиком - по атрибутам строки; вырезанная - бледнее. У
- * файла место стрелки пустое - иконки встают под иконки папок, а без папок (flat) его нет.
+ * Строка дерева: щелчок выделяет её и раскрывает папку или открывает файл, ⌘-щелчок (Ctrl на
+ * Windows) добавляет в набор, ⇧-щелчок - диапазон, как в Finder (ADR 0189). Иконка - по типу
+ * файла, цвет имени - по статусу git, как в WebStorm. Вложенное рисует DirectoryChildren - тот же
+ * узел на уровень глубже. Меню правой кнопки и клавиши ловит дерево целиком - по атрибутам
+ * строки. Tab входит в дерево на ведущей строке (на первой, пока её нет); вырезанная - бледнее.
  */
-export const FileTreeNode = ({ projectId, entry, depth, flat = false }: FileTreeNodeProps) => {
+export const FileTreeNode = ({
+  projectId,
+  entry,
+  depth,
+  flat = false,
+  tabStop = false,
+}: FileTreeNodeProps) => {
+  const path = entry.relativePath
   const isDirectory = entry.kind === 'directory'
-  const isExpanded = useIsExpanded(projectId, entry.relativePath)
-  const isSelected = useSelectedPath(projectId) === entry.relativePath
+  const isExpanded = useIsExpanded(projectId, path)
+  const isPicked = useIsPicked(projectId, path)
+  const isLead = useIsLead(projectId, path)
+  const hasLead = useHasLead(projectId)
+  const wantsFocus = useWantsFocus(projectId, path)
   const toggleDirectory = useFileTreeStore((state) => state.toggleDirectory)
   const selectFile = useSelectionStore((state) => state.selectFile)
-  const revealSerial = useRevealSerial(projectId, entry.relativePath)
-  const status = useTreeStatus(projectId, entry.relativePath, isDirectory)
-  const isCut = useIsCut(projectId, entry.relativePath)
+  const revealSerial = useRevealSerial(projectId, path)
+  const status = useTreeStatus(projectId, path, isDirectory)
+  const isCut = useIsCut(projectId, path)
+  const isDropTarget = useIsDropTarget(projectId, path)
   const ref = useRef<HTMLButtonElement>(null)
 
-  // Файл выбрали поиском (и даже тот же самый ещё раз), а строка за краем панели -
-  // прокрутить к ней. Кликнутая строка и так видна, для неё это ничего не делает.
-  // Папку не выбирают, её только показывают (ссылка в ленте) - к ней по просьбе.
+  // Строка стала ведущей (стрелкой, открытым в редакторе файлом) или её попросили показать
+  // (поиск, ссылка в ленте), а она за краем панели - прокрутить к ней.
   useEffect(() => {
-    if (isSelected || (isDirectory && revealSerial > 0)) {
-      ref.current?.scrollIntoView({ block: 'nearest' })
+    if (isLead || revealSerial > 0) ref.current?.scrollIntoView({ block: 'nearest' })
+  }, [isLead, revealSerial])
+
+  // Фокус после действия: вставленное и перенесённое встаёт строкой позже ответа - ждём её.
+  useEffect(() => {
+    if (!wantsFocus) return
+
+    ref.current?.focus()
+    useTreeSelectionStore.getState().focusTaken()
+  }, [wantsFocus])
+
+  const handleClick = (event: MouseEvent<HTMLButtonElement>) => {
+    const picked = useTreeSelectionStore.getState()
+
+    if (withMacKeys(event).metaKey) return picked.toggle(projectId, path)
+    if (event.shiftKey) {
+      const paths = rowsOf(event.currentTarget.closest(`[${TREE_ROWS}]`)).map(pathOfRow)
+
+      return picked.select(projectId, rangeOf(paths, selectionOf(projectId).anchor, path), {
+        lead: path,
+        keepAnchor: true,
+      })
     }
-  }, [isSelected, isDirectory, revealSerial])
 
-  const handleClick = () =>
-    isDirectory
-      ? toggleDirectory(projectId, entry.relativePath)
-      : selectFile(projectId, entry.relativePath)
+    picked.select(projectId, [path])
 
-  // Строку можно бросить в поле Claude Code: файл или папка встанут туда чипом.
+    if (!isDirectory) return selectFile(projectId, path)
+
+    toggleDirectory(projectId, path)
+
+    if (isExpanded) picked.collapsed(projectId, path)
+  }
+
+  // Строки можно бросить в поле Claude Code: файлы и папки встанут туда чипами. Тащат
+  // выделенную - едет весь набор.
   const handleDragStart = (event: DragEvent<HTMLButtonElement>) =>
-    writeProjectPaths(event.dataTransfer, [
-      isDirectory ? `${entry.relativePath}/` : entry.relativePath,
-    ])
+    writeProjectPaths(
+      event.dataTransfer,
+      draggedPaths(
+        event.currentTarget.closest(`[${TREE_ROWS}]`),
+        isPicked ? selectionOf(projectId).paths : [path],
+      ),
+    )
 
   return (
     <>
       <button
         ref={ref}
         type="button"
+        tabIndex={isLead || (tabStop && !hasLead) ? 0 : -1}
         aria-expanded={isDirectory ? isExpanded : undefined}
-        className={clsx(styles.row, isSelected && styles.selected, isCut && styles.cut)}
-        {...{ [ROW_PATH]: entry.relativePath, [ROW_DIRECTORY]: isDirectory ? '' : undefined }}
+        aria-selected={isPicked}
+        className={clsx(
+          styles.row,
+          isPicked && styles.selected,
+          isCut && styles.cut,
+          isDropTarget && styles.dropTarget,
+        )}
+        {...{ [ROW_PATH]: path, [ROW_DIRECTORY]: isDirectory ? '' : undefined }}
         // eslint-disable-next-line no-restricted-syntax -- отступ зависит от глубины
         style={depthStyle(depth)}
         draggable
@@ -77,19 +139,15 @@ export const FileTreeNode = ({ projectId, entry, depth, flat = false }: FileTree
           )}
           aria-hidden
         />
-        <FileIcon
-          path={entry.relativePath}
-          kind={isDirectory ? 'folder' : 'file'}
-          expanded={isExpanded}
-        />
-        <span className={clsx(styles.name, status && styles[status])}>{entry.name}</span>
+        <FileIcon path={path} kind={isDirectory ? 'folder' : 'file'} expanded={isExpanded} />
+        <span
+          className={clsx(styles.name, status && styles[status])}
+          data-case={letterCase(entry.name)}>
+          {entry.name}
+        </span>
       </button>
       {isDirectory && isExpanded && (
-        <DirectoryChildren
-          projectId={projectId}
-          relativePath={entry.relativePath}
-          depth={depth + 1}
-        />
+        <DirectoryChildren projectId={projectId} relativePath={path} depth={depth + 1} />
       )}
     </>
   )

@@ -9,42 +9,50 @@ import { useAnchoredPopover } from '@agentic-workstation/ui/Popover.hooks'
 
 import { MENU_GROUPS, COMMAND_LOOK } from '../FileTreeView.constants'
 import type { TreeMenuProps } from '../FileTreeView.types'
-import { allows, commandLabel } from '../FileTreeView.utils'
+import { allows, commandKeys, commandLabel } from '../FileTreeView.utils'
+import { useFileClipboard } from '../../file-tree.queries'
 import { shortcutLabel } from '../../../../lib/keys'
 
 /**
- * Меню правой кнопки в дереве, как в WebStorm: у папки - создать файл и папку, у всех -
- * вырезать, копировать, вставить (в папку, а у файла - рядом с ним), полный путь, показать в
- * Finder (Проводнике), переименовать, в корзину и локальная история. У пустого места - корень
- * проекта: создать, вставить, путь, Finder, история всего проекта.
+ * Меню правой кнопки в дереве, как в WebStorm: создать файл и папку (у файла - рядом), у выделенного -
+ * вырезать, копировать, дублировать, у всех - вставить (в папку, а у файла - рядом с ним),
+ * полный путь, показать в Finder (Проводнике), переименовать, в корзину и локальная история.
+ * У пустого места - корень проекта: создать, вставить, путь, Finder, история всего проекта.
+ * «Вставить» гаснет, когда в системном буфере нет ни файлов, ни картинки.
  * Пустые группы не рисуются, линии стоят только между непустыми.
  */
-export const TreeMenu = ({ target, canPaste, onCommand, onClose }: TreeMenuProps) => {
+export const TreeMenu = ({ projectId, menu, onCommand, onClose }: TreeMenuProps) => {
   const { t } = useTranslation()
-  const { id, ref, onToggle } = useAnchoredPopover(target?.anchor ?? null, onClose)
-  const groups = target
-    ? MENU_GROUPS.map((group) => group.filter((command) => allows(command, target.item))).filter(
+  const { id, ref, onToggle } = useAnchoredPopover(menu?.anchor ?? null, onClose)
+  const { data: board } = useFileClipboard(projectId, menu !== null)
+  const canPaste = !board || board.files.length > 0 || board.image
+  const groups = menu
+    ? MENU_GROUPS.map((group) => group.filter((command) => allows(command, menu.target))).filter(
         (group) => group.length > 0,
       )
     : []
 
   return (
     <Popover id={id} ref={ref} onToggle={onToggle}>
-      {target && (
+      {menu && (
         <Menu label={t('fileTree.menu.label')} autoFocus>
           {groups.map((group, index) => (
             <Fragment key={group[0]}>
               {index > 0 && <MenuSeparator />}
-              {group.map((command) => (
-                <MenuItem
-                  key={command}
-                  icon={COMMAND_LOOK[command].icon}
-                  label={t(commandLabel(command))}
-                  hint={COMMAND_LOOK[command].keys && shortcutLabel(COMMAND_LOOK[command].keys)}
-                  disabled={command === 'paste' && !canPaste}
-                  onSelect={() => onCommand(command, target.item)}
-                />
-              ))}
+              {group.map((command) => {
+                const keys = commandKeys(command)
+
+                return (
+                  <MenuItem
+                    key={command}
+                    icon={COMMAND_LOOK[command].icon}
+                    label={t(commandLabel(command))}
+                    hint={keys && shortcutLabel(keys)}
+                    disabled={command === 'paste' && !canPaste}
+                    onSelect={() => onCommand(command, menu.target)}
+                  />
+                )
+              })}
             </Fragment>
           ))}
         </Menu>

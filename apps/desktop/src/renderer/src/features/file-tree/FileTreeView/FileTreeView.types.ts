@@ -1,34 +1,41 @@
+import type { LucideIcon } from 'lucide-react'
+
 import type { FileMove, EntryKind } from '@shared/file-ops'
 import type { Project } from '@shared/workspace'
 
+import type { TreeItem, TreeTarget } from '../file-tree.types'
 import type { REVEAL_LABEL } from '../../../state/reveal.constants'
 
-/** Строка дерева или корень проекта (пустое место под строками): путь от корня, '' - корень. */
-export type TreeItem = { path: string; isDirectory: boolean }
-
-/** Где открыто меню правой кнопки: у строки или у точки нажатия на пустом месте. */
-export type TreeMenuTarget = { item: TreeItem; anchor: HTMLElement } | null
+/** Где открыто меню правой кнопки: над чем действие и у чего встать (строка или точка нажатия). */
+export type TreeMenuTarget = { target: TreeTarget; anchor: HTMLElement } | null
 
 /** Окно поверх дерева: имя нового, новое имя, перенос вырезанного, корзина. */
 export type TreeDialog =
   | { kind: 'create'; parent: string; entry: EntryKind }
   | { kind: 'rename'; item: TreeItem }
-  | { kind: 'move'; move: FileMove }
-  | { kind: 'trash'; item: TreeItem }
+  | { kind: 'move'; moves: FileMove[]; label: 'paste' | 'move' }
+  | { kind: 'trash'; paths: string[]; isDirectory: boolean }
   | null
 
-/** Действие над строкой - из меню или клавишей. */
+/** Действие над строками - из меню или клавишей. */
 export type TreeCommand =
   | 'newFile'
   | 'newFolder'
   | 'cut'
   | 'copy'
   | 'paste'
+  | 'duplicate'
   | 'copyPath'
   | 'reveal'
   | 'rename'
   | 'trash'
   | 'history'
+
+/** Клавиши дерева без пункта меню: отмена, повтор, выделить всё, снять выделение. */
+export type TreeKeyAction = 'undo' | 'redo' | 'selectAll' | 'deselect'
+
+/** Ход по строкам стрелками и Home/End; extend - растянуть выделение от опоры (⇧). */
+export type TreeStep = { to: 'up' | 'down' | 'left' | 'right' | 'home' | 'end'; extend: boolean }
 
 /**
  * Подпись пункта меню в en.json: свой у дерева (корзина на Windows - свои слова), общий - у
@@ -38,14 +45,20 @@ export type TreeMenuLabel =
   | `fileTree.menu.${Exclude<TreeCommand, 'trash' | 'reveal'> | 'delete' | 'deleteWindows'}`
   | typeof REVEAL_LABEL
 
+/** Иконка пункта и подсказка клавиши: на Windows бывает своя (Delete) или нет никакой. */
+export type CommandLook = { icon: LucideIcon; keys?: string; windowsKeys?: string | null }
+
+/** Пояснение окна корзины в en.json: что уходит и где его потом искать. */
+export type TrashNoteKey = `fileTree.trash.${'file' | 'folder' | 'many'}Note${'' | 'Windows'}`
+
 export type ProjectTreeProps = { project: Project }
 
 export type TreeHeaderProps = { projectId: string }
 
 export type TreeMenuProps = {
-  target: TreeMenuTarget
-  canPaste: boolean
-  onCommand: (command: TreeCommand, item: TreeItem) => void
+  projectId: string
+  menu: TreeMenuTarget
+  onCommand: (command: TreeCommand, target: TreeTarget) => void
   onClose: () => void
 }
 
@@ -61,14 +74,26 @@ export type CreateDialogProps = {
 
 export type RenameDialogProps = { project: TreeProject; item: TreeItem; onClose: () => void }
 
-export type MoveDialogProps = { project: TreeProject; move: FileMove; onClose: () => void }
+export type MoveDialogProps = {
+  project: TreeProject
+  moves: FileMove[]
+  /** Откуда перенос: вставка вырезанного (уходит из буфера) или строки, брошенные мышью. */
+  label: 'paste' | 'move'
+  onClose: () => void
+}
 
-export type TrashDialogProps = { project: TreeProject; item: TreeItem; onClose: () => void }
+export type TrashDialogProps = {
+  project: TreeProject
+  paths: string[]
+  /** Одна папка - «всё внутри уйдёт тоже». */
+  isDirectory: boolean
+  onClose: () => void
+}
 
 export type ReferencesSwitchProps = {
   projectId: string
-  /** Перенос, для которого искать ссылки; null - имя ещё не годится, искать нечего. */
-  move: FileMove | null
+  /** Переносы, для которых искать ссылки; null - имя ещё не годится, искать нечего. */
+  moves: FileMove[] | null
   checked: boolean
   onChange: (checked: boolean) => void
 }

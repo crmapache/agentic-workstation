@@ -1,5 +1,5 @@
 import type { Stats } from 'node:fs'
-import { cp, lstat, mkdir, rename, readdir, writeFile } from 'node:fs/promises'
+import { lstat, mkdir, rename, writeFile } from 'node:fs/promises'
 import { posix, dirname } from 'node:path'
 
 import type { EntryKind, FileOpCode, FileOpFailure, FileOpOutcome } from '@shared/file-ops'
@@ -172,57 +172,22 @@ export const moveEntry = async (root: string, from: string, to: string): Promise
   }
 }
 
-/** Копия файла или папки в папку toDirectory - под свободным именем. */
-export const copyEntry = async (
-  root: string,
-  from: string,
-  toDirectory: string,
-): Promise<FileOpOutcome> => {
-  const source = placeOf(root, from)
-  const directory = placeOf(root, toDirectory, true)
+/** Убрано в корзину; place - где оно там (null - система не сказала, вернуть отменой нельзя). */
+export type TrashOutcome = { ok: true; place: string | null } | FileOpFailure
 
-  if (!source || !directory) return failed('invalidName')
-  if (toDirectory === from || toDirectory.startsWith(`${from}/`)) return failed('intoItself')
-  if (!(await exists(source))) return failed('missing')
-
-  const taken = new Set(await readdir(directory).catch(() => []))
-  const name = copyName(posix.basename(from), taken)
-  const path = toDirectory ? `${toDirectory}/${name}` : name
-  const target = placeOf(root, path)
-
-  if (!target) return failed('invalidName')
-
-  try {
-    await cp(source, target, {
-      recursive: true,
-      errorOnExist: true,
-      force: false,
-      verbatimSymlinks: true,
-    })
-
-    return { ok: true, path }
-  } catch (error) {
-    console.warn('[files] не скопировалось:', error)
-
-    return failed('failed')
-  }
-}
-
-/** В корзину системы: trash - shell.trashItem у Electron, в тестах - своя. */
+/** В корзину системы: trash - корзина с местом (trash-places.ts), в тестах - своя. */
 export const trashEntry = async (
   root: string,
   path: string,
-  trash: (absolute: string) => Promise<void>,
-): Promise<FileOpOutcome> => {
+  trash: (absolute: string) => Promise<string | null>,
+): Promise<TrashOutcome> => {
   const absolute = placeOf(root, path)
 
   if (!absolute) return failed('invalidName')
   if (!(await exists(absolute))) return failed('missing')
 
   try {
-    await trash(absolute)
-
-    return { ok: true, path }
+    return { ok: true, place: await trash(absolute) }
   } catch (error) {
     console.warn('[files] не ушло в корзину:', error)
 

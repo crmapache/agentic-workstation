@@ -6,67 +6,58 @@ import { it, expect, describe, afterEach, beforeEach } from 'vitest'
 
 import { copyName, childPath } from './file-ops'
 import { FileOpsService } from './file-ops-service'
+import {
+  projectAt,
+  serviceAt,
+  folderTrash,
+  listFilesOf,
+  MemoryClipboard,
+} from './file-ops-test-kit'
 
 /**
- * Действия из дерева на настоящей папке: создать, переименовать с правкой ссылок, скопировать,
+ * Действия из дерева на настоящей папке: создать, переименовать с правкой ссылок, дублировать,
  * в корзину - и отказы, которые окно показывает словами.
  */
 
 let root = ''
-let trashed: string[] = []
-let revealed: string[] = []
+let bin = ''
 
-const listFiles = async (dir: string) => {
-  const paths: string[] = []
-  const walk = async (relative: string) => {
-    for (const entry of await readdir(join(dir, relative), { withFileTypes: true })) {
-      const path = relative ? `${relative}/${entry.name}` : entry.name
+const files = () => serviceAt(bin).service
 
-      if (entry.isDirectory()) await walk(path)
-      else paths.push(path)
-    }
-  }
+const put = (path: string, text: string) => projectAt(root).put(path, text)
 
-  await walk('')
+const read = (path: string) => projectAt(root).read(path)
 
-  return { paths, truncated: false }
-}
-
-const files = () =>
-  new FileOpsService({
-    listFiles,
-    trash: async (absolute) => {
-      trashed.push(absolute)
-      await rm(absolute, { recursive: true })
-    },
-    reveal: (absolute) => void revealed.push(absolute),
-  })
-
-const put = async (path: string, text: string) => {
-  await mkdir(join(root, path, '..'), { recursive: true })
-  await writeFile(join(root, path), text)
-}
-
-const read = (path: string) => readFile(join(root, path), 'utf8')
+/** Итог действия, вышедшего целиком, - без ключа отмены (он случайный). */
+const done = (
+  effect: { moved?: { from: string; to: string }[]; added?: string[]; removed?: string[] },
+  references = { count: 0, files: 0, skipped: 0 },
+) => ({
+  ok: true,
+  effect: { moved: [], added: [], removed: [], ...effect },
+  undo: expect.any(String) as string,
+  failed: 0,
+  code: null,
+  references,
+})
 
 beforeEach(async () => {
   root = await mkdtemp(join(tmpdir(), 'file-ops-'))
-  trashed = []
-  revealed = []
+  bin = await mkdtemp(join(tmpdir(), 'file-ops-bin-'))
 })
 
 afterEach(async () => {
   await rm(root, { recursive: true, force: true })
+  await rm(bin, { recursive: true, force: true })
 })
 
 describe('действия с файлами из дерева', () => {
   it('новый файл с подпапками в имени, занятое имя и негодное - отказ', async () => {
     const service = files()
 
-    expect(await service.create(root, 'src', 'ui/Button.tsx', 'file')).toEqual({
-      ok: true,
-      path: 'src/ui/Button.tsx',
-    })
+    expect(await service.create(root, 'src', 'ui/Button.tsx', 'file')).toEqual(
+      done({ added: ['src/ui/Button.tsx'] }),
+    )
     expect(await read('src/ui/Button.tsx')).toBe('')
     expect(await service.create(root, 'src', 'ui/Button.tsx', 'file')).toEqual({
       ok: false,
@@ -76,7 +67,7 @@ describe('действия с файлами из дерева', () => {
       ok: false,
       code: 'invalidName',
     })
-    expect(await service.create(root, '', 'docs', 'directory')).toEqual({ ok: true, path: 'docs' })
+    expect(await service.create(root, '', 'docs', 'directory')).toEqual(done({ added: ['docs'] }))
   })
 
   it('переименование правит ссылки, план до него говорит, где они', async () => {
@@ -88,7 +79,7 @@ describe('действия с файлами из дерева', () => {
 
     const move = { from: 'src/Foo.ts', to: 'src/Bar.ts' }
 
-    expect(await service.references(root, move)).toEqual({
+    expect(await service.references(root, [move])).toEqual({
       files: [
         { path: 'README.md', count: 1 },
         { path: 'src/a.ts', count: 1 },
@@ -96,13 +87,9 @@ describe('действия с файлами из дерева', () => {
       total: 2,
       truncated: false,
     })
-    expect(await service.move(root, move, true)).toEqual({
-      ok: true,
-      path: 'src/Bar.ts',
-      references: 2,
-      files: 2,
-      skipped: 0,
-    })
+    expect(await service.move(root, [move], true)).toEqual(
+      done({ moved: [move] }, { count: 2, files: 2, skipped: 0 }),
+    )
     expect(await read('src/a.ts')).toBe("import { foo } from './Bar'")
     expect(await read('README.md')).toBe('[foo](src/Bar.ts)')
   })
@@ -114,17 +101,17 @@ describe('действия с файлами из дерева', () => {
     await put('src/a.ts', "import './Foo'")
     await put('src/b.ts', '')
 
-    expect(await service.move(root, { from: 'src', to: 'src/inner' }, true)).toEqual({
+    expect(await service.move(root, [{ from: 'src', to: 'src/inner' }], true)).toEqual({
       ok: false,
       code: 'intoItself',
     })
-    expect(await service.move(root, { from: 'src/Foo.ts', to: 'src/b.ts' }, true)).toEqual({
+    expect(await service.move(root, [{ from: 'src/Foo.ts', to: 'src/b.ts' }], true)).toEqual({
       ok: false,
       code: 'exists',
     })
-    expect(await service.move(root, { from: 'src/Foo.ts', to: 'lib/Foo.ts' }, false)).toMatchObject(
-      { ok: true, references: 0 },
-    )
+    expect(
+      await service.move(root, [{ from: 'src/Foo.ts', to: 'lib/Foo.ts' }], false),
+    ).toMatchObject({ ok: true, references: { count: 0 } })
     expect(await read('src/a.ts')).toBe("import './Foo'")
   })
 
@@ -132,7 +119,7 @@ describe('действия с файлами из дерева', () => {
     await put('AGENTS.md', 'rules')
     await symlink('AGENTS.md', join(root, 'CLAUDE.md'))
 
-    expect(await files().move(root, { from: 'CLAUDE.md', to: 'AGENTS.md' }, false)).toEqual({
+    expect(await files().move(root, [{ from: 'CLAUDE.md', to: 'AGENTS.md' }], false)).toEqual({
       ok: false,
       code: 'exists',
     })
@@ -152,7 +139,7 @@ describe('действия с файлами из дерева', () => {
     await mkdir(join(root, 'old'), { recursive: true })
     await writeFile(join(root, 'old/index.html'), bytes)
 
-    await files().move(root, { from: 'about.html', to: 'info.html' }, true)
+    await files().move(root, [{ from: 'about.html', to: 'info.html' }], true)
 
     expect((await readFile(join(root, 'old/index.html'))).equals(bytes)).toBe(true)
   })
@@ -160,28 +147,23 @@ describe('действия с файлами из дерева', () => {
   it('смена одного регистра - то же место, а не «занято»', async () => {
     await put('src/foo.ts', 'x')
 
-    expect(await files().move(root, { from: 'src/foo.ts', to: 'src/Foo.ts' }, false)).toMatchObject(
-      {
-        ok: true,
-        path: 'src/Foo.ts',
-      },
-    )
+    expect(
+      await files().move(root, [{ from: 'src/foo.ts', to: 'src/Foo.ts' }], false),
+    ).toMatchObject({ ok: true, effect: { moved: [{ from: 'src/foo.ts', to: 'src/Foo.ts' }] } })
     expect(await readdir(join(root, 'src'))).toEqual(['Foo.ts'])
   })
 
-  it('копия под свободным именем, папка в себя не копируется', async () => {
+  it('дубликат - рядом под свободным именем, как в Finder; набор - одним действием', async () => {
     const service = files()
 
     await put('src/a.ts', 'a')
 
-    expect(await service.copy(root, 'src/a.ts', 'src')).toEqual({ ok: true, path: 'src/a copy.ts' })
-    expect(await service.copy(root, 'src/a.ts', 'src')).toEqual({
-      ok: true,
-      path: 'src/a copy 2.ts',
-    })
-    expect(await service.copy(root, 'src', 'src')).toEqual({ ok: false, code: 'intoItself' })
-    expect(await service.copy(root, 'src', '')).toEqual({ ok: true, path: 'src copy' })
+    expect(await service.duplicate(root, ['src/a.ts'])).toEqual(done({ added: ['src/a copy.ts'] }))
+    expect(await service.duplicate(root, ['src/a.ts', 'src'])).toEqual(
+      done({ added: ['src/a copy 2.ts', 'src copy'] }),
+    )
     expect(await read('src copy/a.ts')).toBe('a')
+    expect(await service.duplicate(root, ['gone.ts'])).toEqual({ ok: false, code: 'missing' })
   })
 
   it('корень проекта и пути не в виде дерева - отказ, а не весь проект в корзине', async () => {
@@ -190,8 +172,8 @@ describe('действия с файлами из дерева', () => {
     await put('src/a.ts', '')
 
     for (const path of ['.', 'src/..', './src/a.ts', 'src//a.ts', '/etc/hosts', '../x']) {
-      expect(await service.trash(root, path)).toEqual({ ok: false, code: 'invalidName' })
-      expect(await service.move(root, { from: path, to: 'b.ts' }, true)).toEqual({
+      expect(await service.trash(root, [path])).toEqual({ ok: false, code: 'invalidName' })
+      expect(await service.move(root, [{ from: path, to: 'b.ts' }], true)).toEqual({
         ok: false,
         code: 'invalidName',
       })
@@ -201,7 +183,6 @@ describe('действия с файлами из дерева', () => {
       ok: false,
       code: 'invalidName',
     })
-    expect(trashed).toEqual([])
     expect(await read('src/a.ts')).toBe('')
   })
 
@@ -210,26 +191,32 @@ describe('действия с файлами из дерева', () => {
     await put('docs/a.md', '[p](100%.md) [b](b.md)')
     await put('docs/b.md', 'b')
 
-    expect(await files().move(root, { from: 'docs/b.md', to: 'docs/c.md' }, true)).toMatchObject({
+    expect(await files().move(root, [{ from: 'docs/b.md', to: 'docs/c.md' }], true)).toMatchObject({
       ok: true,
-      references: 1,
+      references: { count: 1 },
     })
     expect(await read('docs/a.md')).toBe('[p](100%.md) [b](c.md)')
   })
 
-  it('в корзину - через систему; того, чего нет, нет', async () => {
-    const service = files()
+  it('в корзину - через систему; того, чего нет, нет; часть набора - отказом с причиной', async () => {
+    const { service, trashed } = serviceAt(bin)
 
     await put('old.ts', '')
+    await put('new.ts', '')
 
-    expect(await service.trash(root, 'old.ts')).toEqual({ ok: true, path: 'old.ts' })
+    expect(await service.trash(root, ['old.ts'])).toEqual(done({ removed: ['old.ts'] }))
     expect(trashed).toEqual([join(root, 'old.ts')])
-    expect(await service.trash(root, 'old.ts')).toEqual({ ok: false, code: 'missing' })
-    expect(await service.trash(root, '')).toEqual({ ok: false, code: 'invalidName' })
+    expect(await service.trash(root, ['old.ts'])).toEqual({ ok: false, code: 'missing' })
+    expect(await service.trash(root, [''])).toEqual({ ok: false, code: 'invalidName' })
+    expect(await service.trash(root, ['old.ts', 'new.ts'])).toEqual({
+      ...done({ removed: ['new.ts'] }),
+      failed: 1,
+      code: 'missing',
+    })
   })
 
   it('показать в Finder: файл и корень проекта - да, чего нет и путь мимо дерева - отказ', async () => {
-    const service = files()
+    const { service, revealed } = serviceAt(bin)
 
     await put('src/a.ts', '')
 
@@ -247,9 +234,10 @@ describe('действия с файлами из дерева', () => {
   it('локальной истории - перенос в её очереди, правка ссылок своей причиной, корзина', async () => {
     const calls: string[] = []
     const service = new FileOpsService({
-      listFiles,
-      trash: async (absolute) => rm(absolute, { recursive: true }),
+      listFiles: listFilesOf,
+      trash: folderTrash(bin),
       reveal: () => undefined,
+      clipboard: new MemoryClipboard(),
       history: {
         expect: (_root, path, cause) => void calls.push(`expect ${path} ${cause}`),
         settle: (_root, paths, cause) => {
@@ -269,8 +257,8 @@ describe('действия с файлами из дерева', () => {
 
     await put('src/Foo.ts', '')
     await put('src/a.ts', "import './Foo'")
-    await service.move(root, { from: 'src/Foo.ts', to: 'src/Bar.ts' }, true)
-    await service.trash(root, 'src/a.ts')
+    await service.move(root, [{ from: 'src/Foo.ts', to: 'src/Bar.ts' }], true)
+    await service.trash(root, ['src/a.ts'])
 
     expect(calls).toEqual([
       'move src/Foo.ts src/Bar.ts',

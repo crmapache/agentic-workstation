@@ -26,21 +26,27 @@ type FileTreeStore = {
   revealPath: (projectId: string, relativePath: string, options?: RevealOptions) => void
   /** Свернуть все папки проекта (Collapse All). */
   collapseAll: (projectId: string) => void
-  clipboard: TreeClipboard | null
-  setClipboard: (clipboard: TreeClipboard | null) => void
-  /** Перенесли или переименовали: раскрытое и буфер смотрят на новое место. */
+  cut: TreeCut | null
+  setCut: (cut: TreeCut | null) => void
+  /** Куда бросят перетаскиваемое: папка под курсором ('' - корень); null - ничего не несут. */
+  dropTarget: DropTarget | null
+  setDropTarget: (target: DropTarget | null) => void
+  /** Перенесли или переименовали: раскрытое и вырезанное смотрят на новое место. */
   moved: (projectId: string, from: string, to: string) => void
-  /** Убрали в корзину: забыть раскрытое внутри и буфер с ним. */
+  /** Убрали в корзину: забыть раскрытое внутри и вырезанное с ним. */
   removed: (projectId: string, path: string) => void
 }
 
 type RevealOptions = { expand?: boolean }
 
 /**
- * Скопированный или вырезанный в дереве файл или папка: вставка копирует или переносит его в
- * выбранную папку того же проекта. Вырезанный после вставки забывается, скопированный - нет.
+ * Вырезанное в дереве (⌘X): сами файлы лежат в системном буфере (ADR 0189), а здесь - только
+ * чтобы строки были бледнее до вставки, как в Finder и WebStorm.
  */
-export type TreeClipboard = { projectId: string; path: string; mode: 'copy' | 'cut' }
+export type TreeCut = { projectId: string; paths: string[] }
+
+/** Папка проекта, над которой держат перетаскиваемое. */
+export type DropTarget = { projectId: string; path: string }
 
 /** Какие папки раскрыты в дереве. Нужно только дереву, поэтому живёт в его фиче. */
 export const useFileTreeStore = create<FileTreeStore>()(
@@ -77,18 +83,26 @@ export const useFileTreeStore = create<FileTreeStore>()(
         }),
       collapseAll: (projectId) =>
         set((state) => ({ expandedByProject: { ...state.expandedByProject, [projectId]: [] } })),
-      clipboard: null,
-      setClipboard: (clipboard) => set({ clipboard }),
+      cut: null,
+      setCut: (cut) => set({ cut }),
+      dropTarget: null,
+      setDropTarget: (dropTarget) =>
+        set((state) =>
+          state.dropTarget?.projectId === dropTarget?.projectId &&
+          state.dropTarget?.path === dropTarget?.path
+            ? {}
+            : { dropTarget },
+        ),
       moved: (projectId, from, to) =>
         set((state) => ({
           expandedByProject: {
             ...state.expandedByProject,
             [projectId]: movedExpanded(state.expandedByProject[projectId] ?? [], from, to),
           },
-          clipboard:
-            state.clipboard?.projectId === projectId
-              ? { ...state.clipboard, path: movedPathOf(state.clipboard.path, from, to) }
-              : state.clipboard,
+          cut:
+            state.cut?.projectId === projectId
+              ? { ...state.cut, paths: state.cut.paths.map((path) => movedPathOf(path, from, to)) }
+              : state.cut,
         })),
       removed: (projectId, path) =>
         set((state) => ({
@@ -96,13 +110,13 @@ export const useFileTreeStore = create<FileTreeStore>()(
             ...state.expandedByProject,
             [projectId]: withoutExpanded(state.expandedByProject[projectId] ?? [], path),
           },
-          clipboard:
-            state.clipboard?.projectId === projectId && isInsideAny(state.clipboard.path, [path])
-              ? null
-              : state.clipboard,
+          cut:
+            state.cut?.projectId === projectId
+              ? { ...state.cut, paths: state.cut.paths.filter((cut) => !isInsideAny(cut, [path])) }
+              : state.cut,
         })),
     }),
-    // Просьба показать файл и буфер - события этого запуска, переживать перезапуск им незачем.
+    // Просьба показать файл и вырезанное - события этого запуска, переживать перезапуск им незачем.
     {
       name: FILE_TREE_STORAGE_KEY,
       partialize: ({ expandedByProject }) => ({ expandedByProject }),
@@ -124,8 +138,11 @@ export const useRevealSerial = (projectId: string, relativePath: string) =>
 /** Вырезан ли путь в буфер: строка тогда бледнее, как в Finder и WebStorm. */
 export const useIsCut = (projectId: string, relativePath: string) =>
   useFileTreeStore(
-    (state) =>
-      state.clipboard?.mode === 'cut' &&
-      state.clipboard.projectId === projectId &&
-      state.clipboard.path === relativePath,
+    (state) => state.cut?.projectId === projectId && state.cut.paths.includes(relativePath),
+  )
+
+/** Сюда ли бросят перетаскиваемое: строка папки (или дерево целиком для корня) подсвечена. */
+export const useIsDropTarget = (projectId: string, relativePath: string) =>
+  useFileTreeStore(
+    (state) => state.dropTarget?.projectId === projectId && state.dropTarget.path === relativePath,
   )

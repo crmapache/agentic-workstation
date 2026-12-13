@@ -1,4 +1,5 @@
-import type { FileMove, EntryKind } from '@shared/file-ops'
+import type { FileMove, EntryKind, DroppedItem, ClipboardMode } from '@shared/file-ops'
+import { DROPPED_BYTES_MAX } from '@shared/file-ops'
 import type { FileOpsInvokeContract } from '@shared/ipc/file-ops.contract'
 
 import type { FileOpsService } from '../fs/file-ops-service'
@@ -15,13 +16,63 @@ const assertKind = (kind: unknown): EntryKind => {
   return kind
 }
 
-const assertMove = (move: unknown): FileMove => {
-  const { from, to } = (typeof move === 'object' && move !== null ? move : {}) as Partial<FileMove>
+const assertMode = (mode: unknown): ClipboardMode => {
+  if (mode !== 'copy' && mode !== 'cut') throw new Error('Ожидалось copy или cut')
 
-  assertString(from, 'move.from')
-  assertString(to, 'move.to')
+  return mode
+}
 
-  return { from, to }
+/** Непустой список строк: набор, над которым действие. */
+const assertPaths = (paths: unknown, name: string): string[] => {
+  if (!Array.isArray(paths) || paths.length === 0) throw new Error(`Ожидался список в поле ${name}`)
+
+  paths.forEach((path, index) => assertString(path, `${name}[${index}]`))
+
+  return paths as string[]
+}
+
+const assertMoves = (moves: unknown): FileMove[] => {
+  if (!Array.isArray(moves) || moves.length === 0) throw new Error('Ожидался список переносов')
+
+  return moves.map((move: unknown, index) => {
+    const { from, to } = (
+      typeof move === 'object' && move !== null ? move : {}
+    ) as Partial<FileMove>
+
+    assertString(from, `moves[${index}].from`)
+    assertString(to, `moves[${index}].to`)
+
+    return { from, to }
+  })
+}
+
+/** Брошенное мышью: путь с диска или имя с байтами; ничего иного окно прислать не может. */
+const assertDropped = (items: unknown): DroppedItem[] => {
+  if (!Array.isArray(items) || items.length === 0) throw new Error('Ожидался список брошенного')
+
+  return items.map((item: unknown, index) => {
+    const { kind, path, name, bytes } = (
+      typeof item === 'object' && item !== null ? item : {}
+    ) as Partial<{ kind: string; path: string; name: string; bytes: unknown }>
+
+    if (kind === 'path') {
+      assertString(path, `items[${index}].path`)
+
+      return { kind, path }
+    }
+
+    assertString(name, `items[${index}].name`)
+
+    if (
+      kind !== 'bytes' ||
+      !(bytes instanceof Uint8Array) ||
+      bytes.byteLength > DROPPED_BYTES_MAX
+    ) {
+      throw new Error(`Ожидались байты файла не больше потолка в items[${index}]`)
+    }
+
+    return { kind, name, bytes }
+  })
 }
 
 const assertFlag = (value: unknown, name: string): boolean => {
@@ -32,7 +83,8 @@ const assertFlag = (value: unknown, name: string): boolean => {
 
 /**
  * Каналы действий с файлами из дерева: проект - только открытый, поля - строки. Пути внутри
- * проекта проверяет сам модуль (resolveInsideRoot): там же, где по ним ходят.
+ * проекта проверяет сам модуль (placeOf): там же, где по ним ходят. Ключ отмены - только тот,
+ * что журнал выдал этому проекту.
  */
 export const createFileOpsHandlers = (
   workspace: WorkspaceService,
@@ -44,24 +96,41 @@ export const createFileOpsHandlers = (
 
     return files.create(projectRootOf(workspace, projectId), parent, name, assertKind(kind))
   },
-  'files:references': ({ projectId, move }) =>
-    files.references(projectRootOf(workspace, projectId), assertMove(move)),
-  'files:move': ({ projectId, move, updateReferences }) =>
+  'files:references': ({ projectId, moves }) =>
+    files.references(projectRootOf(workspace, projectId), assertMoves(moves)),
+  'files:move': ({ projectId, moves, updateReferences }) =>
     files.move(
       projectRootOf(workspace, projectId),
-      assertMove(move),
+      assertMoves(moves),
       assertFlag(updateReferences, 'updateReferences'),
     ),
-  'files:copy': ({ projectId, from, toDirectory }) => {
-    assertString(from, 'from')
+  'files:duplicate': ({ projectId, paths }) =>
+    files.duplicate(projectRootOf(workspace, projectId), assertPaths(paths, 'paths')),
+  'files:trash': ({ projectId, paths }) =>
+    files.trash(projectRootOf(workspace, projectId), assertPaths(paths, 'paths')),
+  'files:paste': ({ projectId, toDirectory }) => {
     assertString(toDirectory, 'toDirectory')
 
-    return files.copy(projectRootOf(workspace, projectId), from, toDirectory)
+    return files.paste(projectRootOf(workspace, projectId), toDirectory)
   },
-  'files:trash': ({ projectId, path }) => {
-    assertString(path, 'path')
+  'files:import': ({ projectId, toDirectory, items }) => {
+    assertString(toDirectory, 'toDirectory')
 
-    return files.trash(projectRootOf(workspace, projectId), path)
+    return files.importFiles(projectRootOf(workspace, projectId), toDirectory, assertDropped(items))
+  },
+  'files:clipboard': ({ projectId }) => files.clipboard(projectRootOf(workspace, projectId)),
+  'files:toClipboard': ({ projectId, paths, mode }) =>
+    files.copyToClipboard(
+      projectRootOf(workspace, projectId),
+      assertPaths(paths, 'paths'),
+      assertMode(mode),
+    ),
+  'files:releaseClipboard': ({ projectId, paths }) =>
+    files.releaseClipboard(projectRootOf(workspace, projectId), assertPaths(paths, 'paths')),
+  'files:revert': ({ projectId, token }) => {
+    assertString(token, 'token')
+
+    return files.revert(projectRootOf(workspace, projectId), token)
   },
   'files:reveal': ({ projectId, path }) => {
     assertString(path, 'path')

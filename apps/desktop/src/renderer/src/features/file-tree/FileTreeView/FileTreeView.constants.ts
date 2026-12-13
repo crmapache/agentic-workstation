@@ -1,8 +1,8 @@
-import type { LucideIcon } from 'lucide-react'
 import {
   Copy,
   Trash2,
   History,
+  CopyPlus,
   FilePlus,
   Scissors,
   FolderOpen,
@@ -12,44 +12,53 @@ import {
   ClipboardPaste,
 } from 'lucide-react'
 
-import type { TreeItem, TreeCommand } from './FileTreeView.types'
+import type { TreeItem } from '../file-tree.types'
+import type { CommandLook, TreeCommand } from './FileTreeView.types'
 
-/** Пункт меню дерева: иконка и подсказка клавиши - те же, что ловит дерево (treeShortcut). */
-export const COMMAND_LOOK: Record<TreeCommand, { icon: LucideIcon; keys?: string }> = {
-  newFile: { icon: FilePlus },
-  newFolder: { icon: FolderPlus },
+/**
+ * Пункт меню дерева: иконка и подсказка клавиши - те же, что ловит дерево (treeShortcut). На
+ * Windows клавиши свои, как в Проводнике: Delete - в корзину, дублирования клавишей там нет
+ * (Ctrl+D в Проводнике - удалить).
+ */
+export const COMMAND_LOOK: Record<TreeCommand, CommandLook> = {
+  newFile: { icon: FilePlus, keys: '⌘N' },
+  newFolder: { icon: FolderPlus, keys: '⇧⌘N' },
   cut: { icon: Scissors, keys: '⌘X' },
   copy: { icon: Copy, keys: '⌘C' },
   paste: { icon: ClipboardPaste, keys: '⌘V' },
+  duplicate: { icon: CopyPlus, keys: '⌘D', windowsKeys: null },
   copyPath: { icon: ClipboardCopy, keys: '⌥⌘C' },
   reveal: { icon: FolderOpen, keys: '⌥⌘R' },
-  rename: { icon: PencilLine, keys: '⇧F6' },
-  trash: { icon: Trash2, keys: '⌘⌫' },
+  rename: { icon: PencilLine, keys: '⇧F6', windowsKeys: 'F2' },
+  trash: { icon: Trash2, keys: '⌘⌫', windowsKeys: '⌦' },
   history: { icon: History },
 }
 
 /**
- * Группы меню через линию. «Создать» - только у папки и корня: файл внутри файла не создать.
- * У корня проекта нет вырезать, копировать, переименовать и корзины - это сам проект; путь и
- * Finder у него есть. Локальная история - последней, как в WebStorm: у файла - его версии, у
- * папки и корня - всё внутри.
+ * Группы меню через линию. «Создать» у файла - рядом с ним, в его папке, как в WebStorm и Finder.
+ * У корня проекта нет вырезать, копировать, дублировать, переименовать и корзины - это сам
+ * проект; путь и Finder у него есть. Локальная история - последней, как в WebStorm: у файла -
+ * его версии, у папки и корня - всё внутри.
  */
 export const MENU_GROUPS: readonly (readonly TreeCommand[])[] = [
   ['newFile', 'newFolder'],
-  ['cut', 'copy', 'paste'],
+  ['cut', 'copy', 'paste', 'duplicate'],
   ['copyPath', 'reveal'],
   ['rename', 'trash'],
   ['history'],
 ]
 
-/** Только у папки (и корня). */
-export const DIRECTORY_ONLY: ReadonlySet<TreeCommand> = new Set(['newFile', 'newFolder'])
+/** Над выделенным набором: у корня набора нет, это сам проект. */
+export const ON_SELECTION: ReadonlySet<TreeCommand> = new Set(['cut', 'copy', 'duplicate', 'trash'])
 
-/** Не у корня проекта. */
-export const NOT_ON_ROOT: ReadonlySet<TreeCommand> = new Set(['cut', 'copy', 'rename', 'trash'])
+/** Только над одним местом: имя и история у набора не общие. */
+export const SINGLE_ONLY: ReadonlySet<TreeCommand> = new Set(['rename', 'history'])
 
 /** Корень проекта - пустое место под строками. */
 export const ROOT_ITEM: TreeItem = { path: '', isDirectory: true }
+
+/** Сколько держать перетаскиваемое над свёрнутой папкой, чтобы она раскрылась, как в Finder. */
+export const SPRING_OPEN_MS = 700
 
 /** Пауза после набора имени перед поиском ссылок: не искать на каждую букву. */
 export const REFERENCES_DELAY_MS = 300

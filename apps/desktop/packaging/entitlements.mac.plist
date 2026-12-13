@@ -18,5 +18,8 @@
   <!-- Микрофон голосового звонка (ADR 0104): нужен, когда вернётся hardened runtime. -->
   <key>com.apple.security.device.audio-input</key>
   <true/>
+  <!-- Finder возвращает файл из Корзины при отмене удаления в дереве (ADR 0189). -->
+  <key>com.apple.security.automation.apple-events</key>
+  <true/>
 </dict>
 </plist>

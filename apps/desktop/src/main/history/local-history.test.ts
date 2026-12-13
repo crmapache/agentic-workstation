@@ -10,6 +10,7 @@ import type { FeedPatch } from '@shared/conversation-feed'
 import { DAY_MS, MINUTE_MS, SECOND_MS } from '@shared/time-units'
 
 import { FileOpsService } from '../fs/file-ops-service'
+import { folderTrash, MemoryClipboard } from '../fs/file-ops-test-kit'
 import { listProjectFiles } from '../search/project-files'
 import { claudeToolAction } from '../claude/feed/tool-action'
 import { contentKey } from './content-key'
@@ -360,14 +361,15 @@ describe('локальная история', () => {
   it('перенос и правка ссылок из дерева: у файла «moved», у правленых - «refactor»', async () => {
     const files = new FileOpsService({
       listFiles: listProjectFiles,
-      trash: (absolute) => rm(absolute, { recursive: true }),
+      trash: folderTrash(join(repo, '..', 'trash')),
       reveal: () => undefined,
+      clipboard: new MemoryClipboard(),
       history,
     })
 
     await put('src/main.ts', "import './app'\n")
     await changed('src/main.ts')
-    await files.move(repo, { from: 'src/app.ts', to: 'src/core.ts' }, true)
+    await files.move(repo, [{ from: 'src/app.ts', to: 'src/core.ts' }], true)
     await history.idle(repo)
 
     expect((await entries('src/core.ts')).map((entry) => entry.cause)).toEqual(['moved'])

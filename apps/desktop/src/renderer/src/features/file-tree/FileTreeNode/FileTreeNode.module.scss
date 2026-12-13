@@ -28,6 +28,11 @@
   color: var(--color-fg-strong);
 }
 
+// Папка, куда бросят перетаскиваемое, - тоном акцента, как рамка поля Claude Code при броске.
+.dropTarget {
+  background-color: var(--color-accent-soft);
+}
+
 // Вырезанное до вставки - бледнее, как в Finder и WebStorm.
 .cut {
   opacity: var(--opacity-muted);
@@ -54,6 +59,10 @@
 
 .name {
   @include truncate;
+
+  // Подпись по середине заглавных (у имени из одних строчных - строчных), как значки рядом:
+  // рамкой строки имя стояло на пиксель ниже значка (ADR 0184).
+  @include cap-centered;
 }
 
 // Статус git - цветом имени, как в WebStorm; иконка остаётся цветом типа файла.

@@ -17,6 +17,12 @@
   overflow: auto;
 }
 
+// Бросят в корень проекта (мимо строк) - тоном акцента всё дерево, как папку под курсором.
+.dropRoot {
+  border-radius: var(--radius-sm);
+  background-color: var(--color-accent-soft);
+}
+
 // Якорь меню корня: точка без размера, место ставит обработчик правого клика.
 .anchor {
   position: absolute;

@@ -10,12 +10,15 @@ import { renderFileIcon, resolveFileIcon } from './FileIcon.utils'
  * рядом всегда есть имя текстом.
  */
 export const FileIcon = ({ path, kind, expanded = false, size = 'md' }: FileIconProps) => {
-  const { viewBox, content } = renderFileIcon(resolveFileIcon(path, kind, expanded))
+  const icon = resolveFileIcon(path, kind, expanded)
+  const { viewBox, content } = renderFileIcon(icon)
 
   return (
     // eslint-disable-next-line no-restricted-syntax -- иконки типов файлов - картинки набора Catppuccin, в lucide их нет
     <svg
       aria-hidden
+      // Имя значка набора: по нему замер выравнивания узнаёт папки с бейджем (.ui-align.json).
+      data-icon={icon}
       className={clsx(styles.fileIcon, styles[size])}
       viewBox={viewBox}
       fill="none"

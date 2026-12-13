@@ -971,6 +971,7 @@
       "cut": "Cut",
       "copy": "Copy",
       "paste": "Paste",
+      "duplicate": "Duplicate",
       "copyPath": "Copy Path",
       "rename": "Rename…",
       "delete": "Move to Trash…",
@@ -991,6 +992,7 @@
     },
     "move": {
       "title": "Move {{name}}",
+      "titleMany": "Move {{count}} items",
       "into": "Into {{folder}}",
       "submit": "Move"
     },
@@ -1005,24 +1007,54 @@
     "trash": {
       "title": "Move to Trash?",
       "titleWindows": "Move to Recycle Bin?",
-      "fileNote": "You can put it back from the Trash in Finder.",
-      "fileNoteWindows": "You can put it back from the Recycle Bin.",
-      "folderNote": "Everything inside goes too. You can put it back from the Trash in Finder.",
-      "folderNoteWindows": "Everything inside goes too. You can put it back from the Recycle Bin.",
+      "items_one": "{{count}} item",
+      "items_other": "{{count}} items",
+      "fileNote": "You can undo this, or put it back from the Trash in Finder.",
+      "fileNoteWindows": "You can undo this, or put it back from the Recycle Bin.",
+      "folderNote": "Everything inside goes too. You can undo this, or put it back from the Trash in Finder.",
+      "folderNoteWindows": "Everything inside goes too. You can undo this, or put it back from the Recycle Bin.",
+      "manyNote": "Folders go with everything inside. You can undo this, or put them back from the Trash in Finder.",
+      "manyNoteWindows": "Folders go with everything inside. You can undo this, or put them back from the Recycle Bin.",
       "submit": "Move to Trash",
       "submitWindows": "Move to Recycle Bin"
     },
     "notices": {
       "renamed": "Renamed to {{name}}",
-      "moved": "Moved to {{folder}}",
-      "copied": "Copied as {{name}}",
+      "moved_one": "Moved to {{folder}}",
+      "moved_other": "Moved {{count}} items to {{folder}}",
+      "duplicated": "Duplicated as {{name}}",
+      "duplicatedMany_one": "Duplicated {{count}} item",
+      "duplicatedMany_other": "Duplicated {{count}} items",
+      "pasted": "Pasted {{name}}",
+      "pastedMany_one": "Pasted {{count}} item",
+      "pastedMany_other": "Pasted {{count}} items",
+      "copied": "Copied {{name}}",
+      "copiedMany_one": "Copied {{count}} item",
+      "copiedMany_other": "Copied {{count}} items",
       "trashed": "{{name}} is in the Trash",
       "trashedWindows": "{{name}} is in the Recycle Bin",
+      "trashedMany_one": "{{count}} item is in the Trash",
+      "trashedMany_other": "{{count}} items are in the Trash",
+      "trashedWindowsMany_one": "{{count}} item is in the Recycle Bin",
+      "trashedWindowsMany_other": "{{count}} items are in the Recycle Bin",
+      "undone": "Undid {{action}}",
+      "redone": "Redid {{action}}",
       "pathCopied": "Path copied",
       "references_one": "Updated {{count}} reference in {{files}} file",
       "references_other": "Updated {{count}} references in {{files}} files",
       "skipped_one": "{{count}} file changed meanwhile and was left as is",
-      "skipped_other": "{{count}} files changed meanwhile and were left as is"
+      "skipped_other": "{{count}} files changed meanwhile and were left as is",
+      "partial_one": "{{count}} item was skipped: {{reason}}",
+      "partial_other": "{{count}} items were skipped: {{reason}}"
+    },
+    "actions": {
+      "create": "Create",
+      "paste": "Paste",
+      "copy": "Copy",
+      "duplicate": "Duplicate",
+      "move": "Move",
+      "rename": "Rename",
+      "trash": "Delete"
     },
     "errors": {
       "exists": "Something with this name is already there.",
@@ -1030,7 +1062,12 @@
       "missing": "It is no longer on disk.",
       "intoItself": "A folder can't go inside itself.",
       "failed": "The file system refused. Check the folder's permissions.",
-      "unsaved": "This file has unsaved changes that conflict with the disk. Resolve them in the editor first."
+      "unsaved": "This file has unsaved changes that conflict with the disk. Resolve them in the editor first.",
+      "empty": "There is nothing to paste. Copy files or an image first.",
+      "notInTrash": "It is no longer in the Trash or Recycle Bin, so it can’t be put back.",
+      "trashLocked": "macOS did not let the IDE take it out of the Trash. Put it back from the Trash in Finder.",
+      "expired": "This can’t be undone anymore.",
+      "tooLarge": "A file without a path on disk is too large to drop here. Save it to disk and drop it from Finder."
     }
   },
   "reveal": {

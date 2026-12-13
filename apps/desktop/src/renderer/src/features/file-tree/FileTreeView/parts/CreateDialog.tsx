@@ -8,7 +8,7 @@ import { Dialog } from '@agentic-workstation/ui/Dialog'
 import { TextField } from '@agentic-workstation/ui/TextField'
 
 import type { CreateDialogProps } from '../FileTreeView.types'
-import { useFileActions } from '../../file-tree.queries'
+import { useFileActions } from '../../file-actions.hooks'
 
 /**
  * Новый файл или папка, как в WebStorm: одно поле имени, «/» в имени - подпапки по дороге

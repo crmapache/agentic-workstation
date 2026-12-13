@@ -1,15 +1,18 @@
 /**
- * Перетаскивание путей проекта между частями окна (дерево файлов → поле Claude Code):
+ * Перетаскивание путей проекта между частями окна (дерево файлов → поле Claude Code, в папку дерева):
  * свой MIME, пути от корня проекта по строке, папка кончается «/». Внутри страницы это
  * обычный DnD - системе пути не нужны.
  */
 export const PROJECT_PATHS_MIME = 'application/x-agentic-workstation-paths'
 
-/** Положить пути в перетаскивание; text/plain - тот же список, если бросят мимо панели. */
+/**
+ * Положить пути в перетаскивание; text/plain - тот же список, если бросят мимо панели. Копия или
+ * перенос: поле Claude Code берёт копией, дерево файлов переносит в папку (ADR 0189).
+ */
 export const writeProjectPaths = (transfer: DataTransfer, paths: readonly string[]): void => {
   transfer.setData(PROJECT_PATHS_MIME, paths.join('\n'))
   transfer.setData('text/plain', paths.join('\n'))
-  transfer.effectAllowed = 'copy'
+  transfer.effectAllowed = 'copyMove'
 }
 
 /** Пути из перетаскивания, если оно наше; иначе пусто. */

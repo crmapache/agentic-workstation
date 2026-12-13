@@ -5,18 +5,23 @@ import { Dialog } from '@agentic-workstation/ui/Dialog'
 
 import styles from '../FileTreeView.module.scss'
 import type { TrashDialogProps } from '../FileTreeView.types'
-import { useFileActions } from '../../file-tree.queries'
+import { trashNoteKey } from '../FileTreeView.utils'
+import { useFileActions } from '../../file-actions.hooks'
 import { splitPath } from '../../../../lib/path.utils'
 import { IS_MAC } from '../../../../lib/platform'
 
-/** «Move to Trash?» - в корзину системы, а не насовсем: вернуть можно из Finder. */
-export const TrashDialog = ({ project, item, onClose }: TrashDialogProps) => {
+/**
+ * «Move to Trash?» - в корзину системы, а не насовсем: вернуть можно отменой (⌘Z) или из
+ * Finder. Набор - числом, одно место - именем.
+ */
+export const TrashDialog = ({ project, paths, isDirectory, onClose }: TrashDialogProps) => {
   const { t } = useTranslation()
   const { trash } = useFileActions(project)
+  const [single] = paths
 
   const handleSubmit = () => {
     onClose()
-    trash.mutate(item.path)
+    trash.mutate(paths)
   }
 
   return (
@@ -36,18 +41,12 @@ export const TrashDialog = ({ project, item, onClose }: TrashDialogProps) => {
         </>
       }>
       <div className={styles.dialogBody}>
-        <div className={styles.dialogSubject}>{splitPath(item.path).name}</div>
-        <p className={styles.dialogNote}>
-          {t(
-            item.isDirectory
-              ? IS_MAC
-                ? 'fileTree.trash.folderNote'
-                : 'fileTree.trash.folderNoteWindows'
-              : IS_MAC
-                ? 'fileTree.trash.fileNote'
-                : 'fileTree.trash.fileNoteWindows',
-          )}
-        </p>
+        <div className={styles.dialogSubject}>
+          {paths.length === 1 && single !== undefined
+            ? splitPath(single).name
+            : t('fileTree.trash.items', { count: paths.length })}
+        </div>
+        <p className={styles.dialogNote}>{t(trashNoteKey(paths.length, isDirectory))}</p>
       </div>
     </Dialog>
   )

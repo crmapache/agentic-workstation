@@ -244,10 +244,19 @@ Changes левой панели (`features/git/ChangesView`), как окно Co
 клавиши, как в WebStorm ([ADR 0043](adr/0043-file-tree-actions.md)): создать, вырезать,
 копировать, вставить, полный путь, показать в Finder или Проводнике
 ([ADR 0164](adr/0164-card-digits-past-the-pane-reveal-in-finder.md)), переименовать и
-перенести с правкой ссылок, в корзину.
-Действия - `files:*` (`main/fs/file-ops*.ts`); ссылки ищет `main/fs/references/` по списку
+перенести с правкой ссылок, в корзину. Буфер у дерева - системный, выделение - набором, как в
+Finder, у любого действия есть отмена и повтор ([ADR 0189](adr/0189-file-tree-clipboard-selection-undo.md)):
+⌘C и ⌘X кладут файлы в буфер, ⌘V вставляет файлы Finder и Проводника и картинку, ⌘D дублирует,
+⌘N и ⇧⌘N создают, стрелки ходят по строкам, ⌘Z и ⇧⌘Z отменяют и повторяют, на Windows - клавиши
+Проводника. Брошенное мышью из Finder и Проводника копируется в папку под курсором, строки дерева
+переносятся в папку окном переноса (`tree-drop.hooks.ts`, канал `files:import`). Выделение - `features/file-tree/tree-selection.store.ts`, история отмены -
+`tree-undo.store.ts`, окно следом за действием - `file-effects.ts`.
+Действия - `files:*` (`main/fs/file-ops-service.ts`): буфер - `file-clipboard.ts` (Electron 44,
+`text/uri-list`), вставка - `file-paste.ts`, журнал отмены - `file-journal.ts` и
+`file-revert.ts`, корзина с местом убранного - `trash-places.ts` (мак - `mac-trash.ts`, Windows -
+`recycle-bin.ts`); ссылки ищет `main/fs/references/` (`file-references.ts`) по списку
 файлов проекта и синонимам tsconfig. Перед переносом окно дописывает несохранённое
-(`state/editor-documents.ts`) и переводит вкладки, раскрытое и буфер дерева на новые места.
+(`state/editor-documents.ts`) и переводит вкладки, раскрытое и выделение дерева на новые места.
 За диском открытых проектов следит главный процесс (`main/fs/project-watcher.ts`,
 fs.watch с recursive - FSEvents): пачкой говорит окну, какие папки перечитать и что
 поменялся `.git` (`fs:changed` - дерево и ветка в шапке), и перечитывает статус git

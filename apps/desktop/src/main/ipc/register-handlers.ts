@@ -5,8 +5,10 @@ import type { CalendarRuntime } from '../calendar/calendar-setup'
 import type { ClaudeService } from '../claude/claude-service'
 import type { ConnectorsService } from '../connectors/connectors-service'
 import type { DefinitionService } from '../definitions/definition-service'
+import { SystemFileClipboard } from '../fs/file-clipboard'
 import { FileOpsService } from '../fs/file-ops-service'
 import type { OutsideWatchers } from '../fs/outside-watchers'
+import { createTrashPlaces } from '../fs/trash-places'
 import type { GitStatusService } from '../git/git-status-service'
 import type { HarnessService } from '../harness/harness-service'
 import type { LocalHistory } from '../history/local-history'
@@ -144,8 +146,9 @@ export const createInvokeHandlers = (services: Services): InvokeHandlers => {
       workspace,
       new FileOpsService({
         listFiles: (root) => search.listFiles(root),
-        trash: (absolute) => shell.trashItem(absolute),
+        trash: createTrashPlaces((absolute) => shell.trashItem(absolute)),
         reveal: (absolute) => shell.showItemInFolder(absolute),
+        clipboard: new SystemFileClipboard(),
         history,
       }),
     ),

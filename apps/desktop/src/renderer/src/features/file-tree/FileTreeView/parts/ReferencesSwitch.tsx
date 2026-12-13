@@ -12,13 +12,18 @@ import { useDebouncedValue } from '../../../../lib/debounce.hooks'
  * файлах. Ссылок нет - переключатель погашен: переписывать нечего. Ищет главный процесс по
  * текущему диску; перенос переищет их ещё раз сам.
  */
-export const ReferencesSwitch = ({ projectId, move, checked, onChange }: ReferencesSwitchProps) => {
+export const ReferencesSwitch = ({
+  projectId,
+  moves,
+  checked,
+  onChange,
+}: ReferencesSwitchProps) => {
   const { t } = useTranslation()
-  // Откуда - не меняется, пока окно открыто; ждём, когда остановится набор нового места.
-  const settledTo = useDebouncedValue(move?.to ?? null, REFERENCES_DELAY_MS)
-  const settled = move && settledTo !== null ? { from: move.from, to: settledTo } : null
-  const { data, isFetching } = useFileReferences(projectId, settled)
-  const searching = (move?.to ?? null) !== settledTo || isFetching
+  // Ждём, когда остановится набор нового имени: сравниваем строкой, массив каждый раз новый.
+  const key = moves ? JSON.stringify(moves) : null
+  const settledKey = useDebouncedValue(key, REFERENCES_DELAY_MS)
+  const { data, isFetching } = useFileReferences(projectId, settledKey === key ? moves : null)
+  const searching = key !== settledKey || isFetching
   const found = data && data.total > 0
   const description = searching
     ? t('fileTree.references.searching')

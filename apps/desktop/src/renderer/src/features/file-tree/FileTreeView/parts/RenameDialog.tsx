@@ -10,7 +10,7 @@ import { TextField } from '@agentic-workstation/ui/TextField'
 import styles from '../FileTreeView.module.scss'
 import type { RenameDialogProps } from '../FileTreeView.types'
 import { stemLength, renamedPath } from '../FileTreeView.utils'
-import { useFileActions } from '../../file-tree.queries'
+import { useFileActions } from '../../file-actions.hooks'
 import { splitPath, isBadFileName } from '../../../../lib/path.utils'
 import { ReferencesSwitch } from './ReferencesSwitch'
 
@@ -47,7 +47,7 @@ export const RenameDialog = ({ project, item, onClose }: RenameDialogProps) => {
       return setError(isBadFileName(trimmed) ? 'invalidName' : null)
 
     moveAction.mutate(
-      { move, update },
+      { moves: [move], update, label: 'rename' },
       { onSuccess: (outcome) => (outcome.ok ? onClose() : setError(outcome.code)) },
     )
   }
@@ -79,7 +79,7 @@ export const RenameDialog = ({ project, item, onClose }: RenameDialogProps) => {
         />
         <ReferencesSwitch
           projectId={project.id}
-          move={move}
+          moves={move && [move]}
           checked={update}
           onChange={setUpdate}
         />

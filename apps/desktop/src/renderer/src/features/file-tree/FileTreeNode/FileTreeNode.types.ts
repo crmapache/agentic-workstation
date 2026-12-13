@@ -10,6 +10,8 @@ export type FileTreeNodeProps = {
    * стрелок отодвигал бы их от края панели.
    */
   flat?: boolean | undefined
+  /** Первая строка корня: на ней Tab входит в дерево, пока ведущей строки нет. */
+  tabStop?: boolean | undefined
 }
 
 export type DirectoryChildrenProps = {
