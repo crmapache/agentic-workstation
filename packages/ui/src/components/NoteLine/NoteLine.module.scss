@@ -1,0 +1,69 @@
+@use '../../styles/mixins' as *;
+
+// Служебная строка журнала (ADR 0190). Подпись - первое слово абзаца, обычным регистром и цветом
+// тона, текст обтекает её и переносится к левому краю. Раньше подпись стояла капсом в своей
+// колонке: длинная (BACKGROUND, CONNECTORS) уводила текст вправо, под ней оставалось пустое место,
+// а две такие строки подряд давали тяжёлый цветной столбец (жалоба владельца). Строка - журнал
+// хода: моно xs, как время и счётчики. Справа - подробность на базовой линии первой строки.
+.noteLine {
+  --tone: var(--color-fg-subtle);
+
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  min-width: 0;
+  font-size: var(--font-size-xs);
+  line-height: var(--line-height-normal);
+}
+
+.text {
+  @include code-font;
+
+  min-width: 0;
+  color: var(--color-fg-muted);
+  overflow-wrap: anywhere;
+}
+
+// Подпись - шрифтом интерфейса и полужирным, как подпись метки: без капса и плашки её отличают
+// от текста шрифт и цвет тона. Пробел после неё - символом в тексте: строка копируется словами.
+.label {
+  color: var(--tone);
+  font-family: var(--font-ui);
+  font-weight: var(--font-weight-medium);
+}
+
+.pending {
+  @include breathing;
+}
+
+.spacer {
+  flex: 1;
+}
+
+// Время, длительность, отсчёт - моно с ровными цифрами: тикают, а слова рядом стоят на месте.
+.meta {
+  @include code-font;
+
+  flex-shrink: 0;
+  color: var(--color-fg-subtle);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.neutral {
+  --tone: var(--color-fg-subtle);
+}
+
+.accent {
+  --tone: var(--color-accent-strong);
+}
+
+.warning {
+  --tone: var(--color-warning);
+}
+
+.danger {
+  --tone: var(--color-danger);
+}
+
+@include breathing-keyframes;

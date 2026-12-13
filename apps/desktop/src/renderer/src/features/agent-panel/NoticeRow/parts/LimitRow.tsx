@@ -1,14 +1,14 @@
 import { useTranslation } from 'react-i18next'
 
+import { NoteLine } from '@agentic-workstation/ui/NoteLine'
+
 import { LIMIT_TICK_MS } from '../NoticeRow.constants'
-import styles from '../NoticeRow.module.scss'
 import type { LimitRowProps } from '../NoticeRow.types'
 import { resetClock, untilReset, limitWindow } from '../NoticeRow.utils'
 import { useNow } from '../../clock.hooks'
-import { LabelRow } from './LabelRow'
 
 /**
- * LIMIT / EXTRA USAGE: лимит кончился - не красным, ничего не сломалось. Ожидание сброса
+ * Limit / Extra usage: лимит кончился - не красным, ничего не сломалось. Ожидание сброса
  * уходит из ленты, как только сброс наступил: стоя дальше, строка говорила бы неправду.
  */
 export const LimitRow = ({ item }: LimitRowProps) => {
@@ -21,20 +21,17 @@ export const LimitRow = ({ item }: LimitRowProps) => {
   if (isWaiting && left === null) return null
 
   return (
-    <LabelRow
+    <NoteLine
       label={
         item.state === 'extra'
           ? t('agentPanel.notice.limit.extraLabel')
           : t('agentPanel.notice.limit.label')
       }
       tone="warning"
-      aside={
-        isWaiting &&
-        left && (
-          <span className={styles.aside}>
-            {t('agentPanel.notice.limit.resetAt', { clock: resetClock(item.resetsAt), left })}
-          </span>
-        )
+      meta={
+        isWaiting && left
+          ? t('agentPanel.notice.limit.resetAt', { clock: resetClock(item.resetsAt), left })
+          : undefined
       }>
       {item.state === 'extra'
         ? window
@@ -43,6 +40,6 @@ export const LimitRow = ({ item }: LimitRowProps) => {
         : window
           ? t('agentPanel.notice.limit.waitingNamed', { window })
           : t('agentPanel.notice.limit.waiting')}
-    </LabelRow>
+    </NoteLine>
   )
 }

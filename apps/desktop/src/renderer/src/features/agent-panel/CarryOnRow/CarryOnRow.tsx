@@ -1,18 +1,18 @@
 import { useTranslation } from 'react-i18next'
 
 import { Button } from '@agentic-workstation/ui/Button'
+import { NoteLine } from '@agentic-workstation/ui/NoteLine'
 
 import { useNow } from '../clock.hooks'
 import { usePutPanelState } from '../panel-state.hooks'
 import { formatClock } from '../UserMessage/UserMessage.utils'
 import { invoke } from '../../../lib/ipc'
 import { CARRY_ON_TICK_MS } from './CarryOnRow.constants'
-import styles from './CarryOnRow.module.scss'
 import type { CarryOnRowProps } from './CarryOnRow.types'
 
 /**
- * План продолжить разговор после лимита - строкой в конце ленты (как в ACC): PANEL, когда
- * панель продолжит сама (или попробует, если лимит не сказал), и «Don't continue». Цвет
+ * План продолжить разговор после лимита - служебной строкой в конце ленты (как в ACC): Panel,
+ * когда панель продолжит сама (или попробует, если лимит не сказал), и «Don't continue». Тон
  * акцента, а не предупреждения: ничего не сломано, панель говорит, что сделает. Над идущим
  * ходом и после своего срока строки нет.
  */
@@ -30,16 +30,17 @@ export const CarryOnRow = ({ conversation }: CarryOnRowProps) => {
     void put(invoke('claudePanel:cancelCarryOn', { conversationId: conversation.id }))
 
   return (
-    <div className={styles.carryOnRow} role="status">
-      <span className={styles.label}>{t('agentPanel.carryOn.label')}</span>
-      <span className={styles.text}>
-        {plan.guess
-          ? t('agentPanel.carryOn.guessed', { clock })
-          : t('agentPanel.carryOn.planned', { clock })}
-      </span>
-      <Button size="sm" variant="ghost" onClick={handleCancel}>
-        {t('agentPanel.carryOn.cancel')}
-      </Button>
-    </div>
+    <NoteLine
+      label={t('agentPanel.carryOn.label')}
+      tone="accent"
+      action={
+        <Button size="sm" variant="ghost" onClick={handleCancel}>
+          {t('agentPanel.carryOn.cancel')}
+        </Button>
+      }>
+      {plan.guess
+        ? t('agentPanel.carryOn.guessed', { clock })
+        : t('agentPanel.carryOn.planned', { clock })}
+    </NoteLine>
   )
 }

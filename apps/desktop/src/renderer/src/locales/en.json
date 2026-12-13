@@ -2793,7 +2793,7 @@
         "earlier": "EARLIER"
       },
       "compact": {
-        "label": "CONTEXT",
+        "label": "Context",
         "running": "Compacting conversation…",
         "doneManual": "context manually compacted",
         "doneAuto": "context automatically compacted",
@@ -2804,7 +2804,7 @@
         "took": "in {{took}}"
       },
       "retry": {
-        "label": "RETRY",
+        "label": "Retry",
         "reason": {
           "rateLimited": "Rate limited",
           "overloaded": "API overloaded",
@@ -2823,12 +2823,12 @@
         "stopped_other": "stopped after {{count}} attempts"
       },
       "model": {
-        "label": "MODEL",
+        "label": "Model",
         "note": "switched by {{cli}}, not by you"
       },
       "limit": {
-        "label": "LIMIT",
-        "extraLabel": "EXTRA USAGE",
+        "label": "Limit",
+        "extraLabel": "Extra usage",
         "extra": "The usage limit is used up - the work goes on as extra usage, billed on top of the plan",
         "extraNamed": "The {{window}} limit is used up - the work goes on as extra usage, billed on top of the plan",
         "waiting": "The usage limit is used up - waiting for it to reset",
@@ -2842,7 +2842,7 @@
         }
       },
       "fast": {
-        "label": "FAST",
+        "label": "Fast",
         "title": "Fast mode did not turn on",
         "hint": "This conversation goes on at standard speed.",
         "reasons": {
@@ -2858,12 +2858,12 @@
         }
       },
       "outranked": {
-        "label": "SETTINGS",
+        "label": "Settings",
         "text": "This repository overrides the account chosen here:"
       },
       "sampling": "The newest models no longer accept a sampling parameter, and this request carried one. Claude Code adds none of its own, so it comes from whatever the requests are routed through - usually a gateway or proxy set by an address in the settings.",
       "crash": {
-        "label": "SESSION",
+        "label": "Session",
         "text": "{{cli}} stopped unexpectedly.",
         "withCode": "{{cli}} stopped unexpectedly (exit code {{code}})."
       },
@@ -2875,11 +2875,11 @@
         "none": "No ID yet - the conversation gets one with its first message"
       },
       "connectorsMissing": {
-        "label": "CONNECTORS",
+        "label": "Connectors",
         "text": "This conversation runs without IDE connectors: their config file couldn't be written. They come back when the conversation restarts."
       },
       "commandLost": {
-        "label": "BACKGROUND",
+        "label": "Background",
         "restarted": "{{cli}} was restarted here, and this background command stopped with it:",
         "exited": "{{cli}} stopped, and this background command stopped with it:"
       },
@@ -2900,7 +2900,7 @@
         "other": "A background task reported back:"
       },
       "voice": {
-        "label": "VOICE",
+        "label": "Voice",
         "started": {
           "desktop": "Voice call started from the chat field",
           "phone": "Voice call started from the phone"
@@ -3604,7 +3604,7 @@
     },
     "mods": {
       "label": "Mods",
-      "logLabel": "MOD",
+      "logLabel": "Mod",
       "asks": "A mod asks",
       "pane": "{{name}} opened its own window. The panel can't show mod windows yet: if the turn is standing still, that window is holding it, and Stop cancels it."
     },
@@ -3625,14 +3625,14 @@
       "argumentOff": "back to standard speed"
     },
     "modelNote": {
-      "label": "MODEL",
+      "label": "Model",
       "stuck": "picked, but the answers keep coming on {{running}}",
       "stuckTip": "The change did not reach {{cli}} - try picking the model again.",
       "switchedHint": "Model: {{model}} - {{cli}} switched to it on its own, off {{from}}",
       "stuckHint": "Model: {{model}} - {{picked}} was picked and did not take"
     },
     "carryOn": {
-      "label": "PANEL",
+      "label": "Panel",
       "planned": "Carries this conversation on by itself at {{clock}}, once the limit resets",
       "guessed": "Tries to carry this conversation on by itself at {{clock}} - the limit did not say when it resets",
       "cancel": "Don't continue",

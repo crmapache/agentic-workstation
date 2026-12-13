@@ -61,49 +61,7 @@
   border-top: var(--border-width) dashed var(--color-border-strong);
 }
 
-// Служебная строка с подписью капсом: CONTEXT, RETRY, MODEL, SESSION…
-.labelRow {
-  --tone: var(--color-fg-subtle);
-
-  display: flex;
-  align-items: baseline;
-  gap: var(--space-2);
-  min-width: 0;
-  font-size: var(--font-size-xs);
-}
-
-.neutral {
-  --tone: var(--color-fg-subtle);
-}
-
-.warning {
-  --tone: var(--color-warning);
-}
-
-.danger {
-  --tone: var(--color-danger);
-}
-
-.label {
-  @include caps-label;
-  @include code-font;
-
-  flex-shrink: 0;
-  color: var(--tone);
-}
-
-.pending {
-  @include breathing;
-}
-
-.text {
-  @include code-font;
-
-  min-width: 0;
-  color: var(--color-fg-muted);
-  overflow-wrap: anywhere;
-}
-
+// Части текста служебной строки (NoteLine, ADR 0190): сама строка и подпись - в дизайн-системе.
 .muted {
   color: var(--color-fg-subtle);
 }
@@ -125,15 +83,6 @@
   white-space: pre-wrap;
 }
 
-.aside {
-  @include code-font;
-
-  flex-shrink: 0;
-  color: var(--color-fg-subtle);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
 // Доля идущей работы сразу за словами строки (компакт): тихая, цифрами одной ширины -
 // тикает, а слова перед ней стоят на месте.
 .progress {
@@ -141,10 +90,6 @@
   color: var(--color-fg-subtle);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
-}
-
-.spacer {
-  flex: 1;
 }
 
 .quiet {
@@ -221,6 +166,11 @@
   border-radius: var(--radius-md);
 }
 
+.sessionLabel {
+  @include caps-label;
+  @include code-font;
+}
+
 .sessionField {
   display: flex;
   flex-direction: column;
@@ -267,5 +217,3 @@
   color: var(--color-fg);
   font-size: var(--font-size-xs);
 }
-
-@include breathing-keyframes;

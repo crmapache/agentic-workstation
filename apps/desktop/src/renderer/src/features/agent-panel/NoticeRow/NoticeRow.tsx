@@ -1,6 +1,8 @@
 import { memo } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { NoteLine } from '@agentic-workstation/ui/NoteLine'
+
 import { ModelNoteRow } from '../ModelNoteRow/ModelNoteRow'
 import { ModLogRow } from '../ModLogRow/ModLogRow'
 import { ACCOUNT_STOP } from './NoticeRow.constants'
@@ -10,7 +12,6 @@ import { CheckpointRow } from './parts/CheckpointRow'
 import { CompactRow } from './parts/CompactRow'
 import { ErrorRow } from './parts/ErrorRow'
 import { ForkSeam } from './parts/ForkSeam'
-import { LabelRow } from './parts/LabelRow'
 import { LimitRow } from './parts/LimitRow'
 import { NoticeLabelRow } from './parts/NoticeLabelRow'
 import { RetryRow } from './parts/RetryRow'
@@ -18,9 +19,9 @@ import { SessionRow } from './parts/SessionRow'
 import { VoiceNoticeRow } from './parts/VoiceNoticeRow'
 
 /**
- * Служебные строки ленты, как в ACC: отметки (cleared, rewound, шов форка), CONTEXT,
- * RETRY, MODEL, LIMIT, SESSION, FAST, SETTINGS и ошибки красной плашкой с крестиком
- * (сюда же - форк, который пришлось нести целиком).
+ * Служебные строки ленты, как в ACC: отметки (cleared, rewound, шов форка), строки с подписью
+ * (NoteLine: Context, Retry, Model, Limit, Session, Fast, Settings) и ошибки красной плашкой с
+ * крестиком (сюда же - форк, который пришлось нести целиком).
  */
 export const NoticeRow = memo(({ item }: NoticeRowProps) => {
   const { t } = useTranslation()
@@ -34,13 +35,13 @@ export const NoticeRow = memo(({ item }: NoticeRowProps) => {
       return <LimitRow item={item} />
     case 'model':
       return (
-        <LabelRow label={t('agentPanel.notice.model.label')} tone="warning">
+        <NoteLine label={t('agentPanel.notice.model.label')} tone="warning">
           <span className={styles.modelFrom}>{item.from}</span>
           {' → '}
           <span className={styles.modelTo}>{item.to}</span>{' '}
           <span className={styles.muted}>{t('agentPanel.notice.model.note')}</span>
           {item.reason && <span className={styles.reason}>{item.reason}</span>}
-        </LabelRow>
+        </NoteLine>
       )
     default:
       break

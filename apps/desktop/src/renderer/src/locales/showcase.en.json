@@ -61,6 +61,7 @@
     "badgeSmall": "Status, size sm - next to text sm",
     "badgeSoft": "Soft badges",
     "badgeIcons": "Badges with an icon",
+    "noteLine": "Note lines - the label is the first word, the text wraps under it",
     "kbd": "Shortcuts",
     "tabs": "Tabs",
     "textField": "Text field",
@@ -397,6 +398,18 @@
     "openSectionsModal": "Open with sections",
     "callDone": "Claude Code - a chat finished",
     "callAsks": "Codex - a chat asks",
-    "callFailed": "Kimi Code - a chat failed"
+    "callFailed": "Kimi Code - a chat failed",
+    "noteContext": "Context",
+    "noteContextText": "automatically compacted 156k of context into a 12k summary in 41s",
+    "noteRetry": "Retry",
+    "noteRetryText": "Rate limited · attempt 2/10",
+    "noteRetryAside": "retrying in 12s",
+    "notePanel": "Panel",
+    "notePanelText": "Carries this conversation on by itself at 6:00 PM, once the limit resets",
+    "notePanelAction": "Don't continue",
+    "noteBackground": "Background",
+    "noteBackgroundText": "Claude Code was restarted here, and this background command stopped with it: Run lint, styles, tests and format check",
+    "noteSession": "Session",
+    "noteSessionText": "Claude Code stopped unexpectedly (exit code 1)."
   }
 }

@@ -13,7 +13,7 @@ export const SessionRow = ({ item }: NoticeItemProps) => {
 
   return (
     <div className={styles.session}>
-      <span className={styles.label}>{t('agentPanel.notice.session.label')}</span>
+      <span className={styles.sessionLabel}>{t('agentPanel.notice.session.label')}</span>
       {item.detail ? (
         <>
           <SessionField name={t('agentPanel.notice.session.id')} value={item.detail} />

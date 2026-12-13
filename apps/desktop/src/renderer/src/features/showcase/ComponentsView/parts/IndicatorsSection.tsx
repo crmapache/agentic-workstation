@@ -27,10 +27,11 @@ import { Specimen } from '../../Specimen/Specimen'
 import { useGrowthFlash } from '../../../../lib/growth-flash.hooks'
 import { splitPath } from '../../../../lib/path.utils'
 import { AgentPointerSpecimen } from './AgentPointerSpecimen'
+import { NoteLineSpecimen } from './NoteLineSpecimen'
 
 /**
- * Раздел «Индикаторы»: значки проектов, иконки файлов, метки состояния, сочетания
- * клавиш, вкладки, стрелки ИИ.
+ * Раздел «Индикаторы»: значки проектов, иконки файлов, метки состояния, служебные строки,
+ * сочетания клавиш, вкладки, стрелки ИИ.
  */
 export const IndicatorsSection = () => {
   const { t } = useTranslation('showcase')
@@ -126,6 +127,8 @@ export const IndicatorsSection = () => {
           </Badge>
         ))}
       </Specimen>
+
+      <NoteLineSpecimen />
 
       <Specimen label={t('specimens.iconPlaque')}>
         {PLAQUE_TONES.map((tone) => (

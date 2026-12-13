@@ -16,17 +16,6 @@ export type NoticeRowProps = {
   item: ServiceItem
 }
 
-export type LabelRowProps = {
-  /** Подпись капсом слева: CONTEXT, RETRY, MODEL… */
-  label: string
-  /** Идёт: подпись «дышит». */
-  pending?: boolean | undefined
-  tone?: 'neutral' | 'warning' | 'danger' | undefined
-  /** Справа: время, кнопка. */
-  aside?: ReactNode
-  children: ReactNode
-}
-
 export type CheckpointRowProps = {
   /** Короткий чип отметки: CLEAR, REWIND, FORK, EARLIER. */
   chip: string
