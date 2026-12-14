@@ -7,7 +7,7 @@ import { useStalled } from '../Feed.hooks'
 import styles from '../Feed.module.scss'
 import type { WorkingLineProps } from '../Feed.types'
 import { statusParts, streamStatus } from '../Feed.utils'
-import { useNow } from '../../clock.hooks'
+import { useNow } from '../../../../lib/now.hooks'
 
 /**
  * Последняя строка ленты, как в ACC: «Claude is thinking · 12s» (время - всего запроса),

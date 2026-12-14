@@ -2,10 +2,10 @@ import { useMemo } from 'react'
 import { Sparkles } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
+import { snippetPieces } from '@agentic-workstation/feed-rules/snippet'
 import type { SearchHitWire } from '@agentic-workstation/remote-protocol/conversation-wire-types'
 
 import styles from '../SearchScreen.module.scss'
-import { snippetPieces } from '../SearchScreen.utils'
 import { momentText } from '../../../../lib/time.utils'
 import { ListRow } from '../../../../shell/ListRow/ListRow'
 import { PathText } from '../../../../shell/PathText/PathText'

@@ -1,4 +1,4 @@
-import { maskArgs } from '../claude/tools/secret-mask'
+import { maskArgs } from '../secrets/secret-mask'
 import type { ConnectorSecrets } from './connector-secrets'
 import type { StoredCommand, StoredConnector } from './connector-store'
 

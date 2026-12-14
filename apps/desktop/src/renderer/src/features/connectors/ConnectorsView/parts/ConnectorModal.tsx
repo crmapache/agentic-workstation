@@ -1,17 +1,12 @@
 import { useTranslation } from 'react-i18next'
 
-import { BUILT_IN_KINDS } from '@shared/connectors'
+import { isIdeOwnKind, isBuiltInKind } from '@shared/connector-kinds'
 
 import { Badge } from '@agentic-workstation/ui/Badge'
 import { Modal } from '@agentic-workstation/ui/Modal'
 import { Switch } from '@agentic-workstation/ui/Switch'
 
-import {
-  KIND_ICONS,
-  KIND_TONES,
-  STATUS_TONES,
-  NO_CONNECTION_KINDS,
-} from '../ConnectorsView.constants'
+import { KIND_ICONS, KIND_TONES, STATUS_TONES } from '../ConnectorsView.constants'
 import styles from '../ConnectorsView.module.scss'
 import type { ConnectorModalProps } from '../ConnectorsView.types'
 import { connectorNames, instructionProjects } from '../ConnectorsView.utils'
@@ -85,7 +80,7 @@ export const ConnectorModal = ({
         <>
           <ConnectorSignIn connector={connector} />
           {/* Встроенный (уведомления IDE, сама IDE) не удаляется: IDE завела бы его снова. */}
-          {!BUILT_IN_KINDS.includes(kind) && <RemoveConnector connector={connector} />}
+          {!isBuiltInKind(kind) && <RemoveConnector connector={connector} />}
         </>
       }
       closeLabel={t('connectors.modal.close')}
@@ -113,9 +108,7 @@ export const ConnectorModal = ({
             {kind === 'computer' && <ComputerSetup computer={computer} />}
             {kind === 'walkthrough' && <WalkthroughSetup />}
             {kind === 'workstation' && <WorkstationOutside outside={outside} />}
-            {!NO_CONNECTION_KINDS.includes(kind) && (
-              <ConnectorConnection connector={connector} google={google} />
-            )}
+            {!isIdeOwnKind(kind) && <ConnectorConnection connector={connector} google={google} />}
             <ProjectsPicker connector={connector} projects={projects} />
           </div>
           <div className={styles.toolsColumn}>

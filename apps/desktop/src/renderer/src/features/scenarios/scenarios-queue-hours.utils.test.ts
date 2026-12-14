@@ -59,8 +59,9 @@ describe('queue hours on screen', () => {
   })
 
   it('shows the window, or nothing for a whole day', () => {
-    expect(spanLabel(DEFAULT_HOURS)).toBe('10:00-19:00')
-    expect(spanLabel({ from: 0, to: 0, days: [6] })).toBeNull()
+    expect(spanLabel(DEFAULT_HOURS, '24h')).toBe('10:00-19:00')
+    expect(spanLabel(DEFAULT_HOURS, '12h')?.replace(/\s/gu, ' ')).toBe('10:00 AM - 7:00 PM')
+    expect(spanLabel({ from: 0, to: 0, days: [6] }, '12h')).toBeNull()
   })
 
   it('tells what saving the hours does right now', () => {

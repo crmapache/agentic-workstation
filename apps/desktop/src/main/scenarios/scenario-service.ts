@@ -25,12 +25,12 @@ import type { ScenarioCode } from '@shared/scenarios'
 
 import type { ScenarioProvider } from '../providers/scenario-provider'
 import { JsonFile } from '../storage/json-file'
-import { setHiddenConversations } from '../claude/history/hidden-conversations'
+import { setHiddenConversations } from '../agents/history/hidden-conversations'
 import { claudeHome } from '../claude/history/transcript-paths'
 import { QueueRunner } from './queue-runner'
 import { queueWorktree } from './queue-worktree'
 import { RunDesk, followAccounts } from './run-desk'
-import { tickHours, scheduleHour, unscheduleHour } from './scenario-hours'
+import { tickHours, runHourNow, scheduleHour, unscheduleHour } from './scenario-hours'
 import { ScenarioShelves } from './scenario-shelves'
 import { StepLogs } from './step-logs'
 import { QueueBook } from './queues/queue-book'
@@ -73,8 +73,8 @@ export class ScenarioService {
   private readonly desks = new Map<string, RunDesk>()
   private readonly providers: ReadonlyMap<ProviderId, ScenarioProvider>
   private readonly logs = new StepLogs()
-  /** Прогон кончился - для статистики: ставит связка статистики. */
-  onRunFinished: (run: ScenarioRun) => void = () => undefined
+  /** Кто слушает конец прогона (статистика и другие): каждый подписан сам, никто не затирает. */
+  private readonly finishedListeners = new Set<(run: ScenarioRun) => void>()
   readonly runner: QueueRunner
   readonly shelves: ScenarioShelves
   private readonly clock: NodeJS.Timeout
@@ -135,7 +135,7 @@ export class ScenarioService {
         onFinished: (run) => {
           void this.runner.finished(run)
           this.sendShelves(projectPath)
-          this.onRunFinished(run)
+          for (const listener of this.finishedListeners) listener(run)
         },
         notify: this.options.events.notify,
       })
@@ -146,6 +146,13 @@ export class ScenarioService {
   }
 
   /** Открытые проекты: их часы тикают, брошенные прогоны закрываются при открытии. */
+  /** Прогон кончился: слушатель получает его итог. Ответ - отписка. */
+  onRunFinished(listener: (run: ScenarioRun) => void): () => void {
+    this.finishedListeners.add(listener)
+
+    return () => this.finishedListeners.delete(listener)
+  }
+
   projectsChanged(paths: readonly string[]): void {
     this.open = paths
 
@@ -200,25 +207,13 @@ export class ScenarioService {
     return queue ? queueWorktree.facts(queue) : null
   }
 
-  async worktree(queueId: string, action: WorktreeAction): Promise<ScenarioCode | null> {
-    const queue = this.book.get(queueId)
-
-    if (!queue) return 'queueGone'
-    if (queue.workdir.kind !== 'worktree' || queue.workdir.removed) return 'worktreeFailed'
-    if (action.kind === 'open') {
-      this.options.events.openProject(queue.workdir.path)
-
-      return null
-    }
-
-    // Пока очередь в работе, её папку не трогают: прогон писал бы в удалённую.
-    if (runningItem(queue)) return 'queueBusy'
-
-    return queueWorktree.remove(queue, action.force, {
+  worktree(queueId: string, action: WorktreeAction): Promise<ScenarioCode | null> {
+    return queueWorktree.act(this.book.get(queueId), action, {
       book: this.book,
       onQueues: () => this.sendQueues(),
       worktreesRoot: this.options.worktreesRoot,
       removing: this.removing,
+      openProject: (path) => this.options.events.openProject(path),
     })
   }
 
@@ -260,7 +255,7 @@ export class ScenarioService {
     return this.desks.get(projectPath)?.tell(runId, text, images, null) ?? false
   }
 
-  /** Лог шага: его разговор, только если он и правда этого прогона. */
+  /** Лог шага прогона (StepLogs.ofRun). */
   async log(
     projectPath: string,
     runId: string,
@@ -268,20 +263,9 @@ export class ScenarioService {
     earlier: boolean,
   ): Promise<StepLogPage> {
     const run = await this.desk(projectPath).run(runId)
-    const step = run?.steps.find((one) => one.key === key)
-    const conversationId = key === 'head' ? run?.headConversationId : step?.conversationId
+    const feedOf = (run && this.providers.get(run.provider)?.stepFeed) ?? null
 
-    if (!run || !conversationId) return { found: false, feed: null }
-
-    // Идущую карточку читают заново: её транскрипт растёт.
-    if (!step || step.finishedAt === 0) this.logs.forget(conversationId)
-
-    return this.logs.page(
-      this.providers.get(run.provider)?.stepFeed ?? null,
-      run.cwd || projectPath,
-      conversationId,
-      earlier,
-    )
+    return this.logs.ofRun(run, key, earlier, feedOf, projectPath)
   }
 
   /**
@@ -317,6 +301,14 @@ export class ScenarioService {
         : Promise.resolve<ScenarioCode | null>('providerMissing')
 
     return this.afterShelves(projectPath, code)
+  }
+
+  /** «Run now» у часа: прогон этого часа сейчас, итог часа - здесь же (ADR 0209). */
+  runHour(projectPath: string, scheduleId: string): Promise<ScenarioStartOutcome> {
+    return this.afterShelves(
+      projectPath,
+      runHourNow(this.desk(projectPath), this.runner, scheduleId),
+    )
   }
 
   unschedule(projectPath: string, scheduleId: string) {
@@ -367,7 +359,7 @@ export class ScenarioService {
     this.options.events.onQueues(this.queuesView())
   }
 
-  private async afterShelves(projectPath: string, work: Promise<ScenarioCode | null>) {
+  private async afterShelves<T>(projectPath: string, work: Promise<T>): Promise<T> {
     const code = await work
 
     this.sendShelves(projectPath)

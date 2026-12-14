@@ -1,4 +1,5 @@
 import { PROVIDER_IDS } from '@shared/providers'
+import { isRecord } from '@shared/records'
 import type {
   StatsSource,
   StatsManualNote,
@@ -26,9 +27,6 @@ const count = (value: unknown): number =>
 
 const listOf = (value: unknown): unknown[] =>
   Array.isArray(value) ? value.slice(0, MAX_ENTRIES) : []
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null
 
 /** Каналы статистики: проверить запрос, превратить id проектов в пути и позвать сервис. */
 export const createStatisticsHandlers = (

@@ -1,8 +1,9 @@
 import { it, expect, describe } from 'vitest'
 
 import { sortAliases } from '@shared/connector-aliases'
+import { BUILT_IN_KINDS } from '@shared/connector-kinds'
 import type { Connector } from '@shared/connectors'
-import { CUSTOM_KINDS, BUILT_IN_KINDS, CONNECTOR_KINDS } from '@shared/connectors'
+import { CUSTOM_KINDS, CONNECTOR_KINDS } from '@shared/connectors'
 
 import { APP_KINDS, EMPTY_ADD_FIELDS } from './ConnectorsView.constants'
 import {

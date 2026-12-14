@@ -5,7 +5,8 @@ import { NoteLine } from '@agentic-workstation/ui/NoteLine'
 import { LIMIT_TICK_MS } from '../NoticeRow.constants'
 import type { LimitRowProps } from '../NoticeRow.types'
 import { resetClock, untilReset, limitWindow } from '../NoticeRow.utils'
-import { useNow } from '../../clock.hooks'
+import { useNow } from '../../../../lib/now.hooks'
+import { useClockFormat } from '../../../../state/ide-prefs.queries'
 
 /**
  * Limit / Extra usage: лимит кончился - не красным, ничего не сломалось. Ожидание сброса
@@ -13,6 +14,7 @@ import { useNow } from '../../clock.hooks'
  */
 export const LimitRow = ({ item }: LimitRowProps) => {
   const { t } = useTranslation()
+  const clockFormat = useClockFormat()
   const isWaiting = item.state === 'limit' && item.resetsAt > 0
   const now = useNow(isWaiting, LIMIT_TICK_MS)
   const left = item.resetsAt ? untilReset(item.resetsAt, now) : null
@@ -30,7 +32,10 @@ export const LimitRow = ({ item }: LimitRowProps) => {
       tone="warning"
       meta={
         isWaiting && left
-          ? t('agentPanel.notice.limit.resetAt', { clock: resetClock(item.resetsAt), left })
+          ? t('agentPanel.notice.limit.resetAt', {
+              clock: resetClock(item.resetsAt, clockFormat),
+              left,
+            })
           : undefined
       }>
       {item.state === 'extra'

@@ -16,6 +16,24 @@ import type { ProjectKeys } from './project-keys'
 
 export type ConversationCommand = Extract<Command, { name: `conversation.${string}` }>
 
+/**
+ * Команды одному разговору - всё, что run не разобрал сам. Тип - остаток: новая команда
+ * разговора, которую не разобрали ни здесь, ни в ConversationTools, не соберётся.
+ */
+type InConversationCommand = Exclude<
+  ConversationCommand,
+  {
+    name:
+      | 'conversation.new'
+      | 'conversation.history'
+      | 'conversation.openHistory'
+      | 'conversation.deleteHistory'
+      | 'conversation.search'
+      | 'conversation.searchAi'
+      | 'conversation.searchCancel'
+  }
+>
+
 type Decision = CommandArgs<'conversation.respond'>['decision']
 
 /** Ответ телефона - словом IDE. «Разрешать всегда» не выражается вовсе; план - без смены режима. */
@@ -110,8 +128,8 @@ export class ConversationCommands {
   }
 
   /** Команды одному разговору: он есть у какой-то панели и его проект открыт - иначе отказ. */
-  private async inConversation(command: ConversationCommand): Promise<Outcome> {
-    const id = 'conversationId' in command.args ? command.args.conversationId : ''
+  private async inConversation(command: InConversationCommand): Promise<Outcome> {
+    const id = command.args.conversationId
     const owner = ownerOf(this.ports.panels, id)
 
     if (!owner) return fail('notFound')

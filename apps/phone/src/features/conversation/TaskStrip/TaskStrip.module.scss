@@ -1,0 +1,73 @@
+@use '@agentic-workstation/ui/mixins' as *;
+
+// Полоса над низом экрана во всю ширину: фон и линия - как у низа, она читается его частью, а не
+// карточкой в ленте. Поля по бокам - те же, что у низа и ленты, с вырезами экрана.
+.taskStrip {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  min-width: 0;
+  padding: var(--space-1) max(var(--size-panel-gutter), var(--offset-safe-right)) var(--space-1)
+    max(var(--size-panel-gutter), var(--offset-safe-left));
+  border-top: var(--border-width) solid var(--color-border);
+  background-color: var(--color-surface-panel);
+  color: var(--color-fg-muted);
+  font-size: var(--font-size-sm);
+}
+
+.icon {
+  flex: none;
+  color: var(--color-fg-subtle);
+}
+
+.title {
+  flex: none;
+  color: var(--color-fg);
+  font-weight: var(--font-weight-medium);
+}
+
+.current {
+  @include truncate;
+
+  flex: 1;
+  min-width: 0;
+  color: var(--color-fg-muted);
+}
+
+// Раскрытый список растёт вверх, отнимая высоту у ленты, но не больше потолка: дальше листается
+// сам, и лента над ним остаётся видна.
+.tasks {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  max-height: var(--size-scroll-compact-max);
+  margin: 0;
+  padding: var(--space-1) var(--space-2) var(--space-2);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  list-style: none;
+}
+
+.task {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  color: var(--color-fg);
+  line-height: var(--line-height-snug);
+}
+
+// Отметка - на середине заглавных первой строки пункта (ADR 0184): длинный пункт переносится, и
+// отметка у его середины потеряла бы строку, к которой относится.
+.mark {
+  @include mark-on-first-line(var(--size-icon-md));
+
+  display: flex;
+  flex: none;
+}
+
+.subject {
+  @include first-line-cap-centered;
+
+  min-width: 0;
+  overflow-wrap: anywhere;
+}

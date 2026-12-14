@@ -1,4 +1,4 @@
-import type { CloudState, CloudKeyCode, CloudKeyOutcome } from '@shared/tracker'
+import type { CloudState, CloudKeyCode, CloudKeyOutcome } from '@shared/cloud'
 import { useQueryClient } from '@tanstack/react-query'
 
 import { invoke } from '../../lib/ipc'

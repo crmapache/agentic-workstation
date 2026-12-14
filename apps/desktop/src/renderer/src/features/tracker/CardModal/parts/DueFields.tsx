@@ -1,6 +1,8 @@
 import { X, Clock, CalendarDays } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
+import { timeMinutes } from '@shared/tracker-repeat'
+
 import { Button } from '@agentic-workstation/ui/Button'
 import { DateField } from '@agentic-workstation/ui/DateField'
 import { IconButton } from '@agentic-workstation/ui/IconButton'
@@ -9,19 +11,21 @@ import { TimeField } from '@agentic-workstation/ui/TimeField'
 import { MINUTE_STEP, DEFAULT_TIME } from '../CardModal.constants'
 import styles from '../CardModal.module.scss'
 import type { DueFieldsProps } from '../CardModal.types'
-import { dueDayOf, minutesOf } from '../../tracker.utils'
+import { dueDayOf } from '../../tracker.utils'
 import {
   isoDay,
   fullDayLabel,
   weekdayNames,
-  clockOfMinutes,
+  hhmmOfMinutes,
   monthYearLabel,
   weekdayDayLabel,
 } from '../../../../lib/dates.utils'
+import { useTimeFieldMeridiem } from '../../../../state/clock.hooks'
 
 /** Срок карточки: день и, если нужно, время; оба убираются крестиком. */
 export const DueFields = ({ form, today }: DueFieldsProps) => {
   const { t } = useTranslation()
+  const meridiem = useTimeFieldMeridiem()
   const { due } = form
 
   const handleAddDate = () => form.set('due', { date: isoDay(today), time: null })
@@ -37,7 +41,7 @@ export const DueFields = ({ form, today }: DueFieldsProps) => {
     if (due) form.set('due', { ...due, time: DEFAULT_TIME })
   }
   const handleTime = (minutes: number) => {
-    if (due) form.set('due', { ...due, time: clockOfMinutes(minutes) })
+    if (due) form.set('due', { ...due, time: hhmmOfMinutes(minutes) })
   }
   const handleClearTime = () => {
     if (due) form.set('due', { ...due, time: null })
@@ -78,10 +82,11 @@ export const DueFields = ({ form, today }: DueFieldsProps) => {
       ) : (
         <>
           <TimeField
+            meridiem={meridiem}
             label={t('tracker.cardModal.time')}
             hourLabel={t('tracker.cardModal.hour')}
             minuteLabel={t('tracker.cardModal.minute')}
-            value={minutesOf(due.time)}
+            value={timeMinutes(due.time)}
             minuteStep={MINUTE_STEP}
             onChange={handleTime}
           />

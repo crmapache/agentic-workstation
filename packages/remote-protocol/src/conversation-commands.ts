@@ -172,6 +172,15 @@ export const CONVERSATION_ARGS = {
     conversationId: CONVERSATION_ID,
     messageId: MESSAGE_ID,
   }),
+  /**
+   * Что сделал агент флота workflow - его разговор с диска: задание, шаги, ответ, как окно агента
+   * в панели IDE. Только чтение. fleetAgentId - имя транскрипта агента из отчёта флота
+   * (agent-<id>.jsonl), его IDE ищет только в папке этого разговора и его источника форка.
+   */
+  'conversation.readFleetAgent': z.object({
+    conversationId: CONVERSATION_ID,
+    fleetAgentId: TASK_ID,
+  }),
   'conversation.rewind': z.object({
     conversationId: CONVERSATION_ID,
     messageId: MESSAGE_ID,
@@ -214,6 +223,7 @@ export const CONVERSATION_LIMITS: Readonly<Record<keyof typeof CONVERSATION_ARGS
   'conversation.searchAi': 5,
   'conversation.searchCancel': 10,
   'conversation.rewindPreview': 10,
+  'conversation.readFleetAgent': 30,
   'conversation.rewind': 5,
 }
 

@@ -1,23 +1,18 @@
+@use '@agentic-workstation/ui/mixins' as *;
+
 // Вид середины окна: шапка вида прибита сверху, прокручивается только страница под ней.
 .view {
-  display: flex;
-  flex-direction: column;
-  height: 100%;
+  @include view-frame;
 }
 
 .scroller {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
+  @include view-scroller;
 }
 
 // Страница на всю ширину середины: поиск, затем уровни с воздухом между ними. Поля по бокам -
 // общее поле зоны окна, как у ленты Claude Code рядом.
 .page {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-8);
-  padding: var(--space-4) var(--size-panel-gutter);
+  @include view-page(var(--space-8));
 }
 
 // Кнопки шапки: язык карточек и Sync - в ряд, по центру строки.

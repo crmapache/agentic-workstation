@@ -5,9 +5,11 @@ import { Badge } from '@agentic-workstation/ui/Badge'
 import styles from '../CloudModal.module.scss'
 import type { CloudStatusLineProps } from '../CloudModal.types'
 import { clockLabel } from '../../../../lib/dates.utils'
+import { useClockFormat } from '../../../../state/ide-prefs.queries'
 
 /** Состояние облака строкой: метка, аккаунт, последняя синхронизация, что ждёт и почему не работает. */
 export const CloudStatusLine = ({ cloud }: CloudStatusLineProps) => {
+  const clockFormat = useClockFormat()
   const { t } = useTranslation()
   const tone =
     cloud.status === 'synced'
@@ -31,7 +33,7 @@ export const CloudStatusLine = ({ cloud }: CloudStatusLineProps) => {
         )}
         {cloud.lastSyncAt !== null && (
           <span className={styles.fact}>
-            {t('cloud.lastSync', { when: clockLabel(cloud.lastSyncAt) })}
+            {t('cloud.lastSync', { when: clockLabel(cloud.lastSyncAt, clockFormat) })}
           </span>
         )}
         {cloud.pending > 0 && (

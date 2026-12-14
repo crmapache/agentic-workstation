@@ -103,6 +103,30 @@ export const claimHour = (
   return list.map((one, index) => (index === at ? { ...one, nextAt: next.nextAt } : one))
 }
 
+/**
+ * «Run now» - прогон этого часа (ADR 0209): пропущенный разовый (срока нет, отметка пропуска есть)
+ * своё отслужил и уходит (null); у остальных пропуск наверстан - отметка снимается. Срок не
+ * трогается: будущий час сработает в своё время, а занять его - сдвинуть следующий запуск.
+ */
+export const ranByHand = (schedule: ScenarioSchedule, firedAt: number): ScenarioSchedule | null =>
+  schedule.repeat === 'once' && schedule.nextAt <= 0
+    ? null
+    : { ...schedule, lastAt: firedAt, missedAt: 0 }
+
+/** Итог «Run now» - накладыванием на перечитанную запись, как settleHour. */
+export const runHourByHand = (
+  list: ScenarioSchedule[],
+  id: string,
+  firedAt: number,
+): ScenarioSchedule[] =>
+  list.flatMap((one) => {
+    if (one.id !== id) return [one]
+
+    const result = ranByHand(one, firedAt)
+
+    return result ? [result] : []
+  })
+
 /** Итог - накладыванием на перечитанную запись: человек мог поменять время, пока шёл запуск. */
 export const settleHour = (
   list: ScenarioSchedule[],

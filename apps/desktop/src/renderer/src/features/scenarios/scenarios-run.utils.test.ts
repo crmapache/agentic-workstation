@@ -208,23 +208,23 @@ describe('слова IDE об аккаунте', () => {
   })
 
   it('переезд по выбору, а в старых прогонах - и по лимиту, и с аккаунта, который не смог', () => {
-    expect(moveWords(t, move({ reason: 'choice' }))).toBe(
+    expect(moveWords(t, move({ reason: 'choice' }), '12h')).toBe(
       'Moved the run to home@example.com - the account you chose.',
     )
-    expect(moveWords(t, move({}))).toBe(
+    expect(moveWords(t, move({}), '12h')).toBe(
       'The 5-hour limit of work@example.com ran out. Moved the run to home@example.com.',
     )
-    expect(moveWords(t, move({ reason: 'unfit', from: '' }))).toBe(
+    expect(moveWords(t, move({ reason: 'unfit', from: '' }), '12h')).toBe(
       'Claude Code sign-in could not take the run. Moved the run to home@example.com.',
     )
   })
 
   it('ожидание говорит, когда прогон пойдёт сам, - если знает', () => {
-    expect(moveWords(t, move({ waits: true, window: '' }))).toBe(
+    expect(moveWords(t, move({ waits: true, window: '' }), '12h')).toBe(
       'The usage limit of work@example.com ran out. The run waits for the reset.',
     )
     expect(
-      moveWords(t, move({ waits: true, until: new Date(2026, 9, 19, 22, 5).getTime() })),
+      moveWords(t, move({ waits: true, until: new Date(2026, 9, 19, 22, 5).getTime() }), '12h'),
     ).toMatch(
       /The run waits for the reset\. It goes on by itself at 10:05\sPM, or right away if you switch to another account\.$/,
     )
@@ -234,11 +234,15 @@ describe('слова IDE об аккаунте', () => {
     const until = new Date(2026, 9, 19, 7, 30).getTime()
 
     expect(
-      limitWords(t, { account: 'work@example.com', window: 'seven_day', until, reason: 'limit' }),
+      limitWords(
+        t,
+        { account: 'work@example.com', window: 'seven_day', until, reason: 'limit' },
+        '12h',
+      ),
     ).toMatch(
       /^The weekly limit of work@example\.com ran out - the run goes on by itself at 7:30\sAM, or right away if you switch to another account$/,
     )
-    expect(limitWords(t, { account: '', window: '', until, reason: 'unfit' })).toMatch(
+    expect(limitWords(t, { account: '', window: '', until, reason: 'unfit' }, '12h')).toMatch(
       /^Claude Code sign-in could not take the run/,
     )
   })

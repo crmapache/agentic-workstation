@@ -10,7 +10,6 @@ import {
   encodeAddress,
   heartbeatFrame,
 } from './frame'
-import { ReplayWindow } from './replay-window'
 
 const address = (fill: number) => new Uint8Array(16).fill(fill)
 
@@ -41,19 +40,5 @@ describe('конверт в главном процессе', () => {
     expect(decodeAddress(encodeAddress(address(0xfb))).equals(Buffer.from(address(0xfb)))).toBe(
       true,
     )
-  })
-})
-
-describe('окно повторов', () => {
-  it('один номер принимается один раз, порядок может плыть внутри окна', () => {
-    const window = new ReplayWindow()
-
-    expect(window.accept(5n)).toBe(true)
-    expect(window.accept(5n)).toBe(false)
-    expect(window.accept(3n)).toBe(true)
-    expect(window.accept(3n)).toBe(false)
-    expect(window.accept(70n)).toBe(true)
-    expect(window.accept(6n)).toBe(false)
-    expect(window.accept(-1n)).toBe(false)
   })
 })

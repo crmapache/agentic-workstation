@@ -26,11 +26,30 @@ export const toWindowRelative = (path: string): string =>
  */
 export const resolveInsideRoot = (rootPath: string, relativePath: string): string | null => {
   const absolute = resolve(rootPath, relativePath)
-  const fromRoot = relative(rootPath, absolute)
 
-  if (fromRoot === '..' || fromRoot.startsWith(`..${sep}`) || isAbsolute(fromRoot)) {
-    return null
-  }
+  return escapesRoot(relative(rootPath, absolute)) ? null : absolute
+}
 
-  return absolute
+/**
+ * Путь от корня (`relative(root, x)`) ведёт за корень: «..», «../...» или на другой диск
+ * (relative отдаёт тогда абсолютный путь). «..cache» - имя внутри проекта, не выход. Одно
+ * правило на все проверки «внутри ли проекта»; realpath, где он нужен, - шаг вызывающего.
+ */
+export const escapesRoot = (fromRoot: string): boolean =>
+  fromRoot === '..' || fromRoot.startsWith(`..${sep}`) || isAbsolute(fromRoot)
+
+/**
+ * Путь от корня для окна (NFC, через «/»), если абсолютный путь в проекте; за корнем - null.
+ * Сам корень - '' с allowRoot, иначе null (его не открывают определением и не вставляют в себя).
+ */
+export const windowPathInside = (
+  root: string,
+  absolute: string,
+  { allowRoot }: { allowRoot: boolean },
+): string | null => {
+  const fromRoot = relative(root, absolute)
+
+  if (escapesRoot(fromRoot) || (fromRoot === '' && !allowRoot)) return null
+
+  return toWindowRelative(fromRoot)
 }

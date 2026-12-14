@@ -7,6 +7,7 @@ import type { AgentPanelState } from '@shared/conversation'
 import type { FeedPatch } from '@shared/conversation-feed'
 import type { ConversationCall } from '@shared/panel-prefs'
 import type { ProviderId } from '@shared/providers'
+import { PROVIDER_IDS } from '@shared/providers'
 import type { SoundPrefs } from '@shared/sounds'
 import type { WorkspaceState } from '@shared/workspace'
 
@@ -20,10 +21,9 @@ import { IS_MAC, IS_WINDOWS, WINDOWS_APP_ID } from './platform'
 import { attachGateway, connectorLinks, startProviderPanels } from './provider-panels'
 import { hostChannel } from './browser/browser-places'
 import { startConnectors } from './connectors/connectors-setup'
-import { OutsideWatchers } from './fs/outside-watchers'
-import { ProjectWatchers } from './fs/project-watchers'
+import { startDiskWatch } from './fs/disk-watch-setup'
+import { createFileOps } from './fs/file-ops-setup'
 import { settleWrites } from './fs/text-write'
-import { GitStatusService } from './git/git-status-service'
 import { LocalHistory } from './history/local-history'
 import { InboxLink } from './inbox/inbox-agent'
 import { broadcast } from './ipc/broadcast'
@@ -139,7 +139,7 @@ const bootstrap = async () => {
       call: (call) => observeCall(call),
     },
   })
-  const { claude, codex, antigravity, kimi, openModels, registry: panels } = providerPanels
+  const { claude, openModels, registry: panels } = providerPanels
   // Исполнители провайдеров без вкладки - один набор на IDE: сценарии, задания, коннектор от ИИ.
   const userData = app.getPath('userData')
   const runners = runProviders({
@@ -171,8 +171,6 @@ const bootstrap = async () => {
     workspace,
   })
 
-  const rootOf = (projectId: string) =>
-    workspace.getState().projects.find((project) => project.id === projectId)?.rootPath
   // Локальная история файлов (ADR 0045): события - из слежения за диском, записи IDE и ленты
   // агента; окну - у каких файлов история пополнилась.
   const history = await LocalHistory.open({
@@ -187,37 +185,11 @@ const bootstrap = async () => {
   })
   // Точные правки агентов из потоков CLI - «до» правки, если снимок истории опоздал.
   watchAgentEdits((edit) => history.agentEdited(edit))
-  // Слежение за диском открытых проектов: окну - что перечитать в дереве и в редакторе и
-  // что .git поменялся (ветка), статусу git, списку изменений и счёту строк - повод перечитаться и
-  // разослать себя, если стали другими; истории - что сверить.
-  const gitStatus = new GitStatusService({
-    status: (projectId, status) => broadcast('git:status', { projectId, status }),
-    changes: (projectId, changes) => broadcast('git:changes', { projectId, changes }),
-    lines: (projectId, stats) => broadcast('git:lineStats', { projectId, stats }),
+  // Слежение за диском открытых проектов: дерево, редактор, статус git, история (fs/disk-watch-setup).
+  const { gitStatus, outsideWatchers, watchProjects, ...diskWatch } = startDiskWatch({
+    workspace,
+    history,
   })
-  const watchers = new ProjectWatchers((projectId, { directories, renamed, paths, git }) => {
-    if (paths === null || paths.length > 0 || git) {
-      broadcast('fs:changed', { projectId, directories, renamed, files: paths, git })
-    }
-
-    gitStatus.changed(projectId, { git, paths })
-
-    const root = rootOf(projectId)
-
-    if (root && (paths === null || paths.length > 0)) history.diskChanged(root, paths)
-  })
-  // Файлы вне проекта, открытые вкладками, - тем же событием проекта вкладки: редактор
-  // узнаёт их по абсолютному пути.
-  const outsideWatchers = new OutsideWatchers((projectId, files) =>
-    broadcast('fs:changed', { projectId, directories: [], renamed: [], files, git: false }),
-  )
-  const watchProjects = () => {
-    for (const projectId of watchers.sync(workspace.getState().projects)) {
-      gitStatus.forget(projectId)
-    }
-
-    history.projectsChanged(workspace.getState().projects.map((project) => project.rootPath))
-  }
 
   // Терминалы под панелью Claude Code (ADR 0037): закрытый проект гасит свои (onWorkspace ниже).
   const terminals = createTerminalService(app.getPath('userData'), app.getVersion())
@@ -271,6 +243,7 @@ const bootstrap = async () => {
     terminals,
     openModels,
     history,
+    files: createFileOps(search, history),
     sounds,
     getWindow: () => mainWindow,
   }
@@ -295,16 +268,11 @@ const bootstrap = async () => {
 
     try {
       conversationSearch.dispose()
-      watchers.dispose()
-      outsideWatchers.dispose()
+      diskWatch.dispose()
       // Прогоны сценариев - раньше процессов панели: их сессии пишутся остановленными.
       await features.shutdown()
       await Promise.allSettled([
-        claude.shutdown(),
-        antigravity.shutdown(),
-        kimi.shutdown(),
-        codex.shutdown(),
-        openModels.shutdown(),
+        ...PROVIDER_IDS.map((id) => providerPanels.byProvider[id].panel.shutdown()),
         settleWrites(),
         terminals.shutdown(),
       ])

@@ -17,7 +17,7 @@ import type { TranscriptPage } from '../history/transcript-pages'
 import { lastPage, pageAnchor, pageBefore } from '../history/transcript-pages'
 import { findTranscript } from '../history/transcript-paths'
 import { dropRewound } from '../history/transcript-rewinds'
-import { FEED_FLUSH_MS } from '../../agents/conversation/conversation.constants'
+import { FeedBatch } from '../../agents/feed/feed-batch'
 import { REPLAY_BATCH_LINES } from './conversation.constants'
 
 /** Строки транскрипта для страниц выше: свой файл или источник нерождённого форка до точки. */
@@ -36,7 +36,8 @@ export class ConversationFeedSync {
   readonly builder: FeedBuilder
   private loading: Promise<void> | null = null
   private paging: Promise<void> | null = null
-  private flushTimer: NodeJS.Timeout | null = null
+  /** Пачки окну раз в пару кадров. */
+  private readonly batch = new FeedBatch(() => this.send())
   /** Сколько миниатюр сделано: при чтении транскрипта после каждой - передышка. */
   private thumbnails = 0
   /** Выше загруженного в транскрипте есть ещё сообщения. */
@@ -142,15 +143,16 @@ export class ConversationFeedSync {
 
   /** Отправить окну накопившиеся изменения - не сразу, а пачкой. */
   schedule(): void {
-    this.flushTimer ??= setTimeout(() => this.flush(), FEED_FLUSH_MS)
+    this.batch.schedule()
   }
 
   /** Отправить сейчас: перед концом хода окно должно увидеть всё до итога. */
   flush(): void {
-    if (this.flushTimer) clearTimeout(this.flushTimer)
+    this.batch.flush()
+  }
 
-    this.flushTimer = null
-
+  /** Накопленное - окну одной заплаткой; пусто - ничего. */
+  private send(): void {
     const { upserts, removes, tasks } = this.builder.drain()
     const hasEarlier = this.earlierChanged ? this.hasEarlier : undefined
 
@@ -162,9 +164,7 @@ export class ConversationFeedSync {
   }
 
   dispose(): void {
-    if (this.flushTimer) clearTimeout(this.flushTimer)
-
-    this.flushTimer = null
+    this.batch.cancel()
   }
 
   /**

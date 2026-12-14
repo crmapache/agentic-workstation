@@ -1,5 +1,3 @@
-@use '@agentic-workstation/ui/mixins' as *;
-
 // Подвал: удаление слева, строка о копии посередине, действие режима справа.
 .footer {
   display: flex;
@@ -31,26 +29,4 @@
 
 .failure {
   color: var(--color-danger);
-}
-
-// Вопрос перед удалением: имя записи ярче пояснения.
-.question {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-}
-
-.subject {
-  @include truncate;
-
-  color: var(--color-fg-strong);
-  font-size: var(--font-size-sm);
-  font-weight: var(--font-weight-medium);
-}
-
-.note {
-  margin: 0;
-  color: var(--color-fg-muted);
-  font-size: var(--font-size-sm);
-  line-height: var(--line-height-snug);
 }

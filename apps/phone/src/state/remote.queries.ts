@@ -103,7 +103,7 @@ export const useShelves = (agentId: string, projectKey: string) => {
   return useQuery({
     queryKey: queryKeys.shelves(agentId, projectKey),
     queryFn: async (): Promise<ShelvesWire> =>
-      (await commandData(client, agentId, 'scenarios.shelves', { projectKey })) as ShelvesWire,
+      await commandData(client, agentId, 'scenarios.shelves', { projectKey }),
     staleTime: 30_000,
   })
 }
@@ -122,7 +122,7 @@ export const useHistory = (agentId: string, projectKey: string, provider: string
 
       if (!outcome.ok) throw new CommandError(outcome)
 
-      return outcome.data as HistoryWire
+      return outcome.data
     },
     staleTime: 30_000,
   })
@@ -141,9 +141,9 @@ export const useSlashCommands = (agentId: string, conversationId: string, wanted
     queryKey: queryKeys.slashCommands(agentId, conversationId),
     queryFn: wanted
       ? async (): Promise<SlashCommandsWire> =>
-          (await commandData(client, agentId, 'conversation.commands', {
+          await commandData(client, agentId, 'conversation.commands', {
             conversationId,
-          })) as SlashCommandsWire
+          })
       : skipToken,
     staleTime: 30_000,
     retry: false,
@@ -172,7 +172,7 @@ export const useMessageImage = (
 
           if (!outcome.ok) throw new CommandError(outcome)
 
-          return outcome.data as MessageImageWire
+          return outcome.data
         }
       : skipToken,
   })

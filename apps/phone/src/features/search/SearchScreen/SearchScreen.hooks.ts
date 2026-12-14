@@ -1,11 +1,6 @@
 import { useRef, useState, useEffect } from 'react'
 
-import type {
-  SearchWire,
-  AiSearchWire,
-  SearchHitWire,
-} from '@agentic-workstation/remote-protocol/conversation-wire-types'
-import type { OpenedConversationWire } from '@agentic-workstation/remote-protocol/wire-types'
+import type { SearchHitWire } from '@agentic-workstation/remote-protocol/conversation-wire-types'
 
 import { useClient } from '../../../lib/client'
 import { newId } from '../../../lib/ids'
@@ -57,7 +52,7 @@ export const useSearchScreen = (route: RouteOf<'search'>) => {
     try {
       setResult({
         kind: 'words',
-        data: (await search.mutateAsync({ projectKey, query: text })) as SearchWire,
+        data: await search.mutateAsync({ projectKey, query: text }),
       })
     } catch (failure) {
       setError(failure)
@@ -82,7 +77,7 @@ export const useSearchScreen = (route: RouteOf<'search'>) => {
     running.current = null
     setAiRun(null)
 
-    if (outcome.ok) setResult({ kind: 'ai', data: outcome.data as AiSearchWire })
+    if (outcome.ok) setResult({ kind: 'ai', data: outcome.data })
     else setError(new CommandError(outcome))
   }
 
@@ -94,9 +89,9 @@ export const useSearchScreen = (route: RouteOf<'search'>) => {
     if (open.isPending) return
 
     const navigate = navigateFromHere()
-    const data = (await open
+    const data = await open
       .mutateAsync({ projectKey, provider: hit.provider ?? provider, sessionId: hit.sessionId })
-      .catch(() => null)) as OpenedConversationWire | null
+      .catch(() => null)
 
     if (data?.conversationId) {
       navigate(

@@ -9,9 +9,6 @@ import { parseSoundPrefs, legacySoundPrefs } from './sound-prefs'
  * доходит до окна ни звуком, ни светом вкладки.
  */
 export class SoundsService {
-  /** Записи по очереди: две подряд писали бы один временный файл разом. */
-  private writing: Promise<void> = Promise.resolve()
-
   private constructor(
     private current: SoundPrefs,
     private readonly file: JsonFile<SoundPrefs>,
@@ -58,8 +55,7 @@ export class SoundsService {
     const next = parseSoundPrefs(value)
 
     this.current = next
-    this.writing = this.writing.catch(() => undefined).then(() => this.file.write(next))
-    await this.writing
+    await this.file.write(next)
     this.onChange(next)
 
     return next

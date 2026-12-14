@@ -1,4 +1,7 @@
-import { CLOSE_UNPROVEN, CLOSE_WRONG_KIND } from '@agentic-workstation/remote-protocol/relay-claim'
+import {
+  CLOSE_DISPLACED,
+  FATAL_CLOSE_CODES,
+} from '@agentic-workstation/remote-protocol/relay-close'
 
 /**
  * Сбой связи с релеем - три поведения, а не один цикл повторов (как Backoff в ACC):
@@ -25,15 +28,6 @@ const JITTER = 0.25
 /** «Приходи позже» по стандарту WebSocket. */
 export const TRY_AGAIN_LATER = 1013
 
-/** Адрес занял другой сокет - собственный код релея (apps/relay/src/hub.ts). */
-export const CLOSE_DISPLACED = 4009
-
-/**
- * Повтор ничего не изменит: адрес не адрес, версию не знаем, подпись адреса не сошлась, адрес
- * держит соединение другого вида (relay-claim.ts). «Не успели доказать» (4004) - это сеть.
- */
-export const FATAL_CODES: readonly number[] = [4001, 4002, CLOSE_UNPROVEN, CLOSE_WRONG_KIND]
-
 /** Сколько быстрых возвратов после вытеснения - дальше долгая пауза. */
 export const DISPLACED_LIMIT = 5
 
@@ -42,10 +36,14 @@ export const DISPLACED_PAUSE_MS = 5_000
 /** Пауза после серии вытеснений: вторая IDE на адресе держит его, мы спрашиваем изредка. */
 export const DISPLACED_LONG_PAUSE_MS = 5 * 60_000
 
-/** Что значит код закрытия; без ответа HTTP за ним это почти всегда сеть. */
+/**
+ * Что значит код закрытия; без ответа HTTP за ним это почти всегда сеть. Коды - общие с телефоном
+ * (relay-close.ts); 1008 (потолок кадров) IDE считает сетью: счёт кадров у релея свой на каждое
+ * соединение, и повтор через секунду проходит.
+ */
 export const classifyClose = (code: number): Failure => {
   if (code === CLOSE_DISPLACED) return 'displaced'
-  if (FATAL_CODES.includes(code)) return 'fatal'
+  if (FATAL_CLOSE_CODES.includes(code)) return 'fatal'
   if (code === TRY_AGAIN_LATER) return 'relay'
 
   return 'network'

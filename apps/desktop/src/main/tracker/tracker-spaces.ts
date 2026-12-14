@@ -2,45 +2,18 @@ import { randomUUID } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import { basename } from 'node:path'
 
-import { git } from '../git/git-runner'
 import type { TrackerBook } from './tracker-book'
 import { refOf, textOf, isAlive } from './tracker-records'
 import { TrackerTree } from './tracker-tree'
 
 /**
  * Пространство - доска одного проекта IDE, общая для всех компьютеров. Путь папки на каждом
- * компьютере свой, поэтому проект узнаётся по адресу origin в git, домашний - по отметке дома,
+ * компьютере свой, поэтому проект узнаётся по адресу origin в git (git/git-origin.ts), домашний - по отметке дома,
  * а без git - по имени папки. Привязка «путь → пространство» живёт только на этом компьютере.
  */
 
 /** Проект IDE, как его видит трекер. */
 export type TrackerPlace = { rootPath: string; name: string; home: boolean }
-
-/**
- * Адрес репозитория без способа доступа: `git@github.com:me/app.git` и
- * `https://github.com/me/app` - один проект.
- */
-export const normalizeRemote = (url: string): string | null => {
-  const text = url.trim().toLowerCase()
-
-  if (!text) return null
-
-  const scp = /^[^@/\s]+@([^:/\s]+):(.+)$/.exec(text)
-  const path = scp
-    ? `${scp[1]}/${scp[2]}`
-    : text.replace(/^[a-z+]+:\/\//, '').replace(/^[^@/]+@/, '')
-
-  return path.replace(/\/+$/, '').replace(/\.git$/, '') || null
-}
-
-/** Адрес origin проекта или null (не git, нет origin, git не ответил). */
-export const readRemote = async (rootPath: string): Promise<string | null> => {
-  try {
-    return normalizeRemote((await git(rootPath, ['remote', 'get-url', 'origin'])).stdout)
-  } catch {
-    return null
-  }
-}
 
 /** Ключ, по которому два компьютера узнают одно пространство. */
 const keyOf = (remote: string | null, home: boolean, folder: string) =>

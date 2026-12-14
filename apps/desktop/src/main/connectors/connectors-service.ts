@@ -2,7 +2,8 @@ import { randomUUID } from 'node:crypto'
 
 import type { ConnectorAvailability } from '@shared/connector-availability'
 import { isAvailableIn } from '@shared/connector-availability'
-import { runsCommand, BUILT_IN_KINDS } from '@shared/connectors'
+import { isBuiltInKind } from '@shared/connector-kinds'
+import { runsCommand } from '@shared/connectors'
 import type {
   ConnectorsState,
   AddToTypeRequest,
@@ -312,7 +313,7 @@ export class ConnectorsService {
     const connector = this.registry.find(id)
 
     // Встроенный (уведомления IDE, ADR 0069) не удаляется: IDE завела бы его снова на запуске.
-    if (!connector || BUILT_IN_KINDS.includes(connector.kind)) return this.getState()
+    if (!connector || isBuiltInKind(connector.kind)) return this.getState()
 
     const removing = this.registry.remove(id)
 

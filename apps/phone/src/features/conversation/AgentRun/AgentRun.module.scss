@@ -1,0 +1,161 @@
+@use '@agentic-workstation/ui/mixins' as *;
+
+// Раскрытый вызов агента: задание, флот, чем кончился и отчёт - колонкой с воздухом между ними.
+.agentRun {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+// Задание и ответ агента - текст как есть, с переносами модели.
+.text {
+  margin: 0;
+  color: var(--color-fg);
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-snug);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.report {
+  min-width: 0;
+}
+
+.note {
+  margin: 0;
+  color: var(--color-fg-subtle);
+  font-size: var(--font-size-sm);
+}
+
+.bad {
+  color: var(--color-danger);
+}
+
+// Флот строками, а не карточками: девять агентов видны разом.
+.fleet {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+  color: var(--color-fg-subtle);
+  font-size: var(--font-size-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+// Счётчики врозь: «3 running» и «5 done» не должны читаться одним числом.
+.counts {
+  display: flex;
+  flex: none;
+  gap: var(--space-2);
+}
+
+.running {
+  color: var(--color-warning);
+}
+
+.failed {
+  color: var(--color-danger);
+}
+
+.phase {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0-5);
+  min-width: 0;
+}
+
+.phaseTitle {
+  margin: 0 0 var(--space-0-5);
+  color: var(--color-fg-disabled);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-regular);
+}
+
+// Вся строка - цель нажатия: подпись сверху, факты под ней.
+.agent {
+  @include button-reset;
+  @include interactive-surface;
+
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0-5);
+  width: 100%;
+  min-width: 0;
+  padding: var(--space-1-5) var(--space-2);
+  border-radius: var(--radius-sm);
+  text-align: left;
+
+  &:disabled {
+    cursor: default;
+  }
+}
+
+// Подпись не шире строки: метка режется многоточием у её края.
+.agentLabel {
+  display: flex;
+  min-width: 0;
+}
+
+// Ждущий, снятый и оборванный - не работа и не итог: тише остальных.
+.quiet {
+  opacity: var(--opacity-muted);
+}
+
+// Факты - под подписью, а не под точкой: точка метки и её зазор (Badge) - отступом слева.
+.facts {
+  @include truncate;
+
+  padding-left: calc(var(--size-status-dot) + var(--space-1-5));
+  color: var(--color-fg-subtle);
+  font-size: var(--font-size-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.log {
+  @include code-font;
+
+  margin: 0;
+  color: var(--color-fg-subtle);
+  font-size: var(--font-size-xs);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+// Окно агента: разделы колонкой.
+.sheet {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.error {
+  margin: 0;
+  color: var(--color-danger);
+  font-size: var(--font-size-sm);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+// Шаги - строками, как в окне агента IDE: номер у каждого не нужен, а за край листа он вылезал.
+.steps {
+  @include code-font;
+
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--color-fg-muted);
+  font-size: var(--font-size-xs);
+  overflow-wrap: anywhere;
+}

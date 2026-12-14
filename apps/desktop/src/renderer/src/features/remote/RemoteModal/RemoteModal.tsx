@@ -5,6 +5,7 @@ import { Badge } from '@agentic-workstation/ui/Badge'
 import { Card } from '@agentic-workstation/ui/Card'
 import { HelpButton } from '@agentic-workstation/ui/HelpButton'
 import { Modal } from '@agentic-workstation/ui/Modal'
+import { Notice } from '@agentic-workstation/ui/Notice'
 import { Switch } from '@agentic-workstation/ui/Switch'
 
 import { useRemote, useRemoteActions } from '../remote.queries'
@@ -58,9 +59,15 @@ export const RemoteModal = () => {
       onClose={close}>
       <div className={styles.layout}>
         {view.state === 'displaced' && (
-          <p className={styles.warning}>{t('remote.displacedHint')}</p>
+          <Notice tone="warning" role="none">
+            {t('remote.displacedHint')}
+          </Notice>
         )}
-        {!view.keysKept && <p className={styles.warning}>{t('remote.keysNotKept')}</p>}
+        {!view.keysKept && (
+          <Notice tone="warning" role="none">
+            {t('remote.keysNotKept')}
+          </Notice>
+        )}
         {view.fingerprint && (
           <Card title={t('remote.thisIde')} description={t('remote.fingerprintNote')}>
             <div className={styles.identity}>

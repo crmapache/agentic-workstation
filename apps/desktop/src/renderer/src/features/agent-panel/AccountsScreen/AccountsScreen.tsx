@@ -52,7 +52,7 @@ const AccountsList = ({ accounts }: AccountsListProps) => {
       }
       noticeAction={
         isSigningIn && (
-          <Button size="sm" variant="ghost" onClick={screen.cancelSignIn}>
+          <Button size="sm" variant="tinted" onClick={screen.cancelSignIn}>
             {t('agentPanel.accounts.cancel')}
           </Button>
         )

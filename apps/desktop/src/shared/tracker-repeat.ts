@@ -1,3 +1,4 @@
+import { parseDay } from './task-clock'
 import type { TrackerDue, TrackerRepeat } from './tracker'
 
 /**
@@ -122,10 +123,25 @@ const shiftFrom = (repeat: TrackerRepeat, day: number): number => {
   }
 }
 
-const minutesOf = (time: string): number => {
+/** Минуты от полуночи времени срока `HH:MM` (не смещение пояса - то minutesOf в zone-time). */
+export const timeMinutes = (time: string): number => {
   const [hours, minutes] = time.split(':').map(Number)
 
   return (hours ?? 0) * 60 + (minutes ?? 0)
+}
+
+/**
+ * Момент срока по часам машины: срок без времени - начало дня; null - не дата. Одна функция на
+ * автозапуск карточки в главном процессе и подсказку «уйдёт в очередь» в окне.
+ */
+export const dueMoment = (due: TrackerDue): number | null => {
+  const day = parseDay(due.date)
+
+  if (!day) return null
+
+  const minutes = timeMinutes(due.time ?? '00:00')
+
+  return day.setHours(Math.floor(minutes / 60), minutes % 60, 0, 0)
 }
 
 /** Срок словами, «2026-11-21» или «2026-11-21 09:30»: метка круга - на него уже отправляли. */
@@ -135,7 +151,7 @@ export const dueKey = (due: TrackerDue): string => (due.time ? `${due.date} ${du
 const dayAfter = (due: TrackerDue, at: number): number => {
   const clock = new Date(at)
   const passed =
-    due.time === null || clock.getHours() * 60 + clock.getMinutes() >= minutesOf(due.time)
+    due.time === null || clock.getHours() * 60 + clock.getMinutes() >= timeMinutes(due.time)
 
   return todayNumber(at) + (passed ? 1 : 0)
 }
@@ -162,7 +178,7 @@ export const nextRepeat = (
   const start = dayNumber(repeat.start) ?? current
   const clock = new Date(now)
   const late =
-    due.time !== null && clock.getHours() * 60 + clock.getMinutes() >= minutesOf(due.time)
+    due.time !== null && clock.getHours() * 60 + clock.getMinutes() >= timeMinutes(due.time)
   const floor = Math.max(late ? today + 1 : today, sentAt === null ? 0 : dayAfter(due, sentAt))
 
   return {

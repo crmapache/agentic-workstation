@@ -1,6 +1,6 @@
 import type { CustomType, TypeSignIn } from '@shared/connectors'
 
-import { maskArgs } from '../claude/tools/secret-mask'
+import { maskArgs } from '../secrets/secret-mask'
 import { labelSlug } from './connector-names'
 import type { StoredType, StoredConnector } from './connector-store'
 

@@ -1,6 +1,6 @@
 import { basename } from 'node:path'
 
-import { readRemote } from '../tracker/tracker-spaces'
+import { readRemote } from '../git/git-origin'
 
 /**
  * Чья запись хранилища (ADR 0168). Путь папки на каждом компьютере свой, поэтому проект

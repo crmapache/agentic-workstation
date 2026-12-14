@@ -1,29 +1,23 @@
 @use '@agentic-workstation/ui/mixins' as *;
 
-.card,
+// Список из одного аккаунта - как у аккаунтов других провайдеров (SettingsItem).
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+// Шаг входа - инструкция (ссылка и код), а не карточка аккаунта: тонкая рамка без подложки, и на
+// экране аккаунта, и на экране «войдите» вместо панели.
 .step {
   display: flex;
   flex-direction: column;
   gap: var(--space-1-5);
   padding: var(--space-3);
-  border: 1px solid var(--color-border);
+  border: var(--border-width) solid var(--color-border);
   border-radius: var(--radius-md);
 }
 
-.row {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-.name {
-  @include cap-centered;
-
-  color: var(--color-fg-strong);
-  font-size: var(--font-size-md);
-}
-
-.plan,
 .hint {
   color: var(--color-fg-muted);
   font-size: var(--font-size-sm);
@@ -40,7 +34,7 @@
 
   color: var(--color-fg-strong);
   font-size: var(--font-size-xl);
-  letter-spacing: 0.1em;
+  letter-spacing: var(--letter-spacing-code);
 }
 
 .codeForm {

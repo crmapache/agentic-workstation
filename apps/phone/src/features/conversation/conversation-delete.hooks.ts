@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next'
 
 import { CAP_DELETE } from '@agentic-workstation/remote-protocol/agent-messages'
+import type { DeletedWire } from '@agentic-workstation/remote-protocol/command-results'
 
 import type { RouteOf } from '../../lib/route.types'
 import { navigateFromHere } from '../../lib/router.store'
@@ -9,9 +10,8 @@ import { useCommand } from '../../state/commands.hooks'
 import { useInventory } from '../../state/remote.queries'
 import { useToastStore } from '../../state/toast.store'
 
-/** Итог удаления от IDE: complete false - что-то осталось на диске. */
-const isComplete = (data: unknown): boolean =>
-  !(typeof data === 'object' && data !== null && 'complete' in data && data.complete === false)
+/** Итог удаления от IDE: complete false - что-то осталось на диске; ответа нет - не о чем говорить. */
+const isComplete = (data: DeletedWire | null): boolean => data?.complete !== false
 
 /**
  * Итог удаления разговора уведомлением (ADR 0155): удалён или удалён не весь - что-то осталось на
@@ -21,7 +21,7 @@ export const useDeletedNotice = () => {
   const { t } = useTranslation()
   const show = useToastStore((state) => state.show)
 
-  return (data: unknown) => {
+  return (data: DeletedWire | null) => {
     if (isComplete(data)) {
       show(t('conversation.delete.done'), undefined, 'neutral')
     } else {
@@ -49,7 +49,7 @@ export const useDeleteConversation = (route: RouteOf<'conversation'>) => {
 
   const handleDelete = async () => {
     const navigate = navigateFromHere()
-    const data: unknown = await remove
+    const data = await remove
       .mutateAsync({ conversationId: route.conversationId })
       .catch(() => null)
 

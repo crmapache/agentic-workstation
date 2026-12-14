@@ -142,6 +142,28 @@ export const controlsOf = (ide: ExtrasIde): Controls => {
 
       return null
     },
+    // Как loadFleetTranscript: имя транскрипта, которого нет, - found false.
+    readFleetAgent: (id, fleetAgentId) => {
+      ide.record('readFleetAgent', id, fleetAgentId)
+
+      if (fleetAgentId === 'gone') {
+        return Promise.resolve({
+          found: false,
+          prompt: '',
+          steps: [],
+          output: '',
+          truncated: false,
+        })
+      }
+
+      return Promise.resolve({
+        found: true,
+        prompt: `Review ${ide.projectPath}/src/login.ts`,
+        steps: [`Read ${ide.projectPath}/src/login.ts`],
+        output: 'Two findings.',
+        truncated: false,
+      })
+    },
     rewindPreview: (id, messageId) => {
       ide.record('rewindPreview', id, messageId)
 
@@ -225,8 +247,10 @@ export const accountsPortOf = (record: Record, state: AgentPanelState): Accounts
   modelLimits: () => state.prefs.modelLimits,
   refreshUsage: (ids) => Promise.resolve(record('accounts.refreshUsage', ids)),
   refreshStatus: () => Promise.resolve(record('accounts.refreshStatus')),
-  use: (id) => {
+  // Как служба: аккаунт становится текущим не сразу (сначала каталог моделей).
+  use: async (id) => {
     record('accounts.use', id)
+    await Promise.resolve()
     state.accounts = { ...state.accounts, current: id }
   },
   rename: (id, alias) => {

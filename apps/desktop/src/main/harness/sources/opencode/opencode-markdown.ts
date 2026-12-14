@@ -1,10 +1,11 @@
 import { join, dirname, basename } from 'node:path'
 
 import type { HarnessLevel, HarnessInactive } from '@shared/harness'
+import { isRecord } from '@shared/records'
 
 import type { FoundItem } from '../../scan/found-item'
 import { foundItem } from '../../scan/found-item'
-import { realOf, filesIn, isRecord, readText } from '../../scan/harness-files'
+import { realOf, filesIn, readText } from '../../scan/harness-files'
 import { metaFlag, metaText, tokensOf, firstLineOf } from '../../scan/harness-markdown'
 import { markdownFiles } from '../../scan/markdown-files'
 import { skillItems } from '../../scan/skill-items'

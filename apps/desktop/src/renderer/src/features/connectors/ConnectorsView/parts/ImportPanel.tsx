@@ -8,7 +8,8 @@ import { Switch } from '@agentic-workstation/ui/Switch'
 import { useImportPanel } from '../ConnectorsView.hooks'
 import styles from '../ConnectorsView.module.scss'
 import type { ImportPanelProps } from '../ConnectorsView.types'
-import { isRenamed, importScope } from '../ConnectorsView.utils'
+import { isRenamed } from '../ConnectorsView.utils'
+import { importScope } from '../../connectors.utils'
 
 /**
  * Перенос MCP-серверов из конфига Claude Code (ADR 0029): у Claude в IDE других MCP нет.

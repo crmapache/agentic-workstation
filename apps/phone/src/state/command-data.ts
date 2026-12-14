@@ -1,3 +1,4 @@
+import type { CommandResult } from '@agentic-workstation/remote-protocol/command-results'
 import type { CommandArgs, CommandName } from '@agentic-workstation/remote-protocol/commands'
 
 import type { RemoteClient } from '../remote/remote-client'
@@ -12,7 +13,7 @@ export const commandData = async <N extends CommandName>(
   agentId: string,
   name: N,
   args: CommandArgs<N>,
-): Promise<unknown> => {
+): Promise<CommandResult<N>> => {
   const outcome = await client.command(agentId, name, args)
 
   if (!outcome.ok) throw new CommandError(outcome)

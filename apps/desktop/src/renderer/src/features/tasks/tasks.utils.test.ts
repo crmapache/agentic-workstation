@@ -20,6 +20,7 @@ const words = (patch: Partial<TaskSchedule>) =>
     schedule(patch),
     (day) => names[day] ?? '',
     () => 'Tue, Dec 1',
+    '24h',
   )
 
 describe('scheduleWords', () => {

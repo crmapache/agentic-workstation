@@ -1,3 +1,4 @@
+import type { ClockFormat } from '@shared/clock'
 import { isAlwaysOn, nextClosing, nextOpening, isWorkingTime } from '@shared/queue-hours'
 import type { QueueHours, ScenarioQueue } from '@shared/scenario-queues'
 
@@ -49,9 +50,17 @@ export const daysWords = (days: readonly number[], name: (day: number) => string
   return { key: 'list', days: parts.join(', ') }
 }
 
-/** Окно словами: «10:00-19:00»; null - сутки целиком (начало и конец совпали). */
-export const spanLabel = (hours: QueueHours): string | null =>
-  hours.from === hours.to ? null : `${clockOfMinutes(hours.from)}-${clockOfMinutes(hours.to)}`
+/**
+ * Окно словами: «10:00-19:00» или «10:00 AM - 7:00 PM» (у 12-часового формата слитный дефис
+ * склеил бы «AM-7»); null - сутки целиком (начало и конец совпали).
+ */
+export const spanLabel = (hours: QueueHours, format: ClockFormat): string | null => {
+  if (hours.from === hours.to) return null
+
+  const separator = format === '24h' ? '-' : ' - '
+
+  return `${clockOfMinutes(hours.from, format)}${separator}${clockOfMinutes(hours.to, format)}`
+}
 
 /** Что часы сделают, если сохранить их сейчас. */
 export type HoursNow =

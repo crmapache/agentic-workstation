@@ -1,8 +1,10 @@
 import type { TFunction } from 'i18next'
 
+import type { ClockFormat } from '@shared/clock'
 import type { LimitFeedItem, RetryFeedItem, CompactFeedItem } from '@shared/conversation-feed'
 
-import { formatClock, formatTokens, formatDuration } from '../panel.utils'
+import { formatTokens, formatDuration } from '../panel.utils'
+import { clockLabel } from '../../../lib/dates.utils'
 import {
   LIMIT_WINDOW_KEYS,
   RETRY_REASON_KEYS,
@@ -70,8 +72,9 @@ export const untilReset = (resetsAt: number, now: number): string | null => {
   return `${Math.floor(minutes / 60)}h ${minutes % 60}m`
 }
 
-/** Время сброса по часам: с этим сравнивают свой день. */
-export const resetClock = (resetsAt: number): string => formatClock(resetsAt)
+/** Время сброса по часам (формат IDE): с этим сравнивают свой день. */
+export const resetClock = (resetsAt: number, format: ClockFormat): string =>
+  clockLabel(resetsAt, format)
 
 /** Имя окна лимита: известное - словами, незнакомое - как назвал CLI, пустое - без имени. */
 export const limitWindow = (t: TFunction, item: LimitFeedItem): string => {

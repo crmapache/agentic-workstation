@@ -17,6 +17,9 @@ import { ShelfCommands } from './shelf-commands'
 
 export type ScenarioCommand = Extract<Command, { name: `scenarios.${string}` }>
 
+/** Команды идущему прогону. */
+type RunCommand = Extract<ScenarioCommand, { name: 'scenarios.control' | 'scenarios.answer' }>
+
 const NO_LOG: StepLogWire = { found: false, items: [], hasEarlier: false }
 
 /**
@@ -114,9 +117,9 @@ export class ScenarioCommands {
   }
 
   /** Команды идущему прогону: проект находит IDE по очереди прогона. */
-  private runCommand(command: ScenarioCommand, view: ScenarioQueuesView): Outcome {
+  private runCommand(command: RunCommand, view: ScenarioQueuesView): Outcome {
     const { scenarios } = this.ports
-    const runId = 'runId' in command.args ? command.args.runId : ''
+    const { runId } = command.args
     const path = runProjectPath(view, runId)
 
     if (!path) return fail('notFound')
@@ -132,8 +135,6 @@ export class ScenarioCommands {
 
         return scenarios.answer(path, runId, allow, text, question) ? done() : fail('questionGone')
       }
-      default:
-        return fail('unknownCommand')
     }
   }
 

@@ -5,9 +5,9 @@ import { Section } from '@agentic-workstation/ui/Section'
 import styles from '../AiJobModal.module.scss'
 import type { AiJobSideProps } from '../AiJobModal.types'
 import viewStyles from '../../ConnectorsView/ConnectorsView.module.scss'
-import { AiSpecReview } from '../../ConnectorsView/parts/AiSpecReview'
 import { AiExistingReview } from './AiExistingReview'
 import { AiMcpReview } from './AiMcpReview'
+import { AiSpecReview } from './AiSpecReview'
 
 /**
  * Правая колонка окна работы: что ИИ предлагает добавить - с проверкой, ключом и кнопкой, - и

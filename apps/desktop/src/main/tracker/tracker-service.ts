@@ -1,11 +1,12 @@
 import type { TrackerOp, TrackerBoard, TrackerOutcome } from '@shared/tracker'
 
+import { readRemote } from '../git/git-origin'
 import type { TrackerBook } from './tracker-book'
 import { TrackerError } from './tracker-fields'
 import { healOrphans } from './tracker-heal'
 import { applyOp } from './tracker-ops'
 import type { TrackerPlace } from './tracker-spaces'
-import { readRemote, resolveSpace, mergeTwinSpaces } from './tracker-spaces'
+import { resolveSpace, mergeTwinSpaces } from './tracker-spaces'
 import { TrackerTree } from './tracker-tree'
 import type { CardLocal, RunStateOf } from './tracker-view'
 import { boardOf, expiredArchives } from './tracker-view'

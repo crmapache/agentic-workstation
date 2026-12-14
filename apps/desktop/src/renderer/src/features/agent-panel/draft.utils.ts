@@ -16,13 +16,6 @@ import type { ComposerDraft } from './draft.types'
 /** Пустой черновик: ни слова, ни вложения, ни цитаты. */
 export const EMPTY_DRAFT: ComposerDraft = { tokens: [], quotes: [] }
 
-/** Подпись вставленной картинки - «Image #N», та же, что модель видит в тексте. */
-const PASTED_CAPTION = /^Image #\d+$/
-
-/** Вставленная картинка: едет байтами рядом с текстом, а не путём. */
-export const isPastedImage = (chip: DraftChip): boolean =>
-  chip.kind === 'img' && (Boolean(chip.data) || PASTED_CAPTION.test(chip.value))
-
 const hasBytes = (token: DraftToken): boolean =>
   token.kind === 'chip' && token.chip.kind === 'img' && Boolean(token.chip.data)
 

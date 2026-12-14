@@ -3,8 +3,9 @@ import type { TFunction } from 'i18next'
 import type { ScenarioRun } from '@shared/scenario-runs'
 import { isRunFinished } from '@shared/scenario-runs'
 
+import { stepWorked } from '@agentic-workstation/feed-rules/run-clock'
+
 import { stepFacts } from '../scenarios-run.utils'
-import { stepWorked } from '../scenarios-timeline.utils'
 import type { ConversationSpeaker } from '../../../state/conversation-log.context'
 import { HEAD_LOG } from './ScenarioStepLog.constants'
 

@@ -7,6 +7,7 @@ import { useCalendarStore } from '../../calendar.store'
 import { startOfDay } from '../../calendar.utils'
 import { OverlapActions } from '../../OverlapActions/OverlapActions'
 import { clockLabel, weekdayDayLabel } from '../../../../lib/dates.utils'
+import { useClockFormat } from '../../../../state/ide-prefs.queries'
 import { MeetingLine } from './MeetingLine'
 
 /**
@@ -14,9 +15,10 @@ import { MeetingLine } from './MeetingLine'
  * «видел» и «Ask AI».
  */
 export const OverlapRow = ({ overlap, sources, withDay = false }: OverlapRowProps) => {
+  const clockFormat = useClockFormat()
   const { t } = useTranslation()
   const setAnchor = useCalendarStore((store) => store.setAnchor)
-  const span = `${clockLabel(overlap.start)} - ${clockLabel(overlap.end)}`
+  const span = `${clockLabel(overlap.start, clockFormat)} - ${clockLabel(overlap.end, clockFormat)}`
 
   return (
     <li

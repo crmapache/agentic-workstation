@@ -9,6 +9,7 @@ import { useDiffBehavior } from '../monaco-diff.hooks'
 import { monaco } from '../monaco-setup'
 import { clockLabel, weekdayDayLabel } from '../../../lib/dates.utils'
 import { languageOfPath } from '../../../lib/syntax-languages.utils'
+import { useClockFormat } from '../../../state/ide-prefs.queries'
 import type { HistoryDiffState } from './LocalHistoryView.types'
 import { dayName } from './LocalHistoryView.utils'
 
@@ -17,6 +18,7 @@ type Diff = editor.IStandaloneDiffEditor
 /** Подписи времени истории: «Today», «Yesterday» или «Tue, Nov 10»; с часами - для итога. */
 export const useWhenLabels = () => {
   const { t } = useTranslation()
+  const clockFormat = useClockFormat()
 
   const day = (at: number) => {
     const name = dayName(at, Date.now())
@@ -24,7 +26,7 @@ export const useWhenLabels = () => {
     return name ? t(`localHistory.${name}`) : weekdayDayLabel(at)
   }
 
-  return { day, when: (at: number) => `${day(at)}, ${clockLabel(at)}` }
+  return { day, when: (at: number) => `${day(at)}, ${clockLabel(at, clockFormat)}` }
 }
 
 /**

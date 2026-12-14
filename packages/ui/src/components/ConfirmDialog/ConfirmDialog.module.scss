@@ -1,0 +1,38 @@
+@use '../../styles/mixins' as *;
+
+// Вопрос «точно?»: что уходит - ярче, что из этого выйдет - приглушённо. Оба - кеглем sm
+// (роль «подробности под заголовком» в tokens.css), одной ступенью во всех диалогах. Что уходит -
+// целиком, с переносом: имя или команду перед необратимым дочитывают до конца.
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.subject {
+  color: var(--color-fg-strong);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.subjectCode {
+  @include code-font;
+
+  font-weight: var(--font-weight-regular);
+}
+
+.note {
+  margin: 0;
+  color: var(--color-fg-muted);
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-snug);
+}
+
+.error {
+  margin: 0;
+  color: var(--color-danger);
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-snug);
+}

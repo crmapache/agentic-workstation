@@ -52,7 +52,6 @@ export class InboxService implements TaskInboxPort {
   routes: InboxRoutes | null = null
   /** Синк всех календарей, кнопкой карточки календаря; ставит календарь при старте (ADR 0116). */
   calendarSync: (() => void) | null = null
-  private writing: Promise<unknown> = Promise.resolve()
   /** Уведомления, чья кнопка нажата и ответ ещё идёт. */
   private readonly pressing = new Set<string>()
   /** Вопросы, ответа на которые ждёт сам вызов (хранилище, ADR 0168): id → ответ. */
@@ -396,8 +395,8 @@ export class InboxService implements TaskInboxPort {
   private changed() {
     const snapshot: StoredInbox = { items: this.items }
 
-    this.writing = this.writing
-      .then(() => this.file.write(snapshot))
+    this.file
+      .write(snapshot)
       .catch((error: unknown) => console.warn('[inbox] уведомления не записались:', error))
     this.events.onState(this.view())
   }

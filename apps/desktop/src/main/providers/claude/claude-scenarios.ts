@@ -1,15 +1,13 @@
-import { join } from 'node:path'
-
 import type { ScenarioProvider } from '../scenario-provider'
-import { titleOf, TITLE_MS, titlePrompt, TITLE_SCHEMA } from '../scenario-titles'
+import { titleAsker } from '../scenario-titles'
 import type { ClaudeService } from '../../claude/claude-service'
-import { askStructured } from '../../claude/structured-ask'
 import { releaseHead } from '../../agents/history/released-runs'
 import { makeThumbnail } from '../../agents/images/thumbnail'
 import { ConversationFeedSync } from '../../claude/conversation/conversation-feed'
 import { claudeHome, findTranscript, transcriptDirs } from '../../claude/history/transcript-paths'
-import { ScenarioAuthor } from '../../scenarios/author/scenario-author'
+import { claudeAskOnce } from './claude-ask'
 import { scenarioAccounts } from './claude-scenario-accounts'
+import { ScenarioAuthor } from './claude-scenario-author'
 import { claudeSessions } from './claude-sessions'
 
 /** Имена моделей Claude Code: семьи и полные id; чужое имя (модель Codex, OpenCode) - не его. */
@@ -30,7 +28,8 @@ const claudeModelOr = (model: string, claude: ClaudeService): string => {
 
 /**
  * Claude Code как исполнитель сценариев: процессы `claude -p` движка сценариев (claude-sessions),
- * аккаунт в работе у панели с ожиданием сброса лимита, имя очереди от haiku.
+ * аккаунт в работе у панели с ожиданием сброса лимита, имя очереди от haiku, разовый вопрос
+ * служебной работы (claude-ask.ts).
  */
 export const claudeScenarioProvider = (
   claude: ClaudeService,
@@ -39,6 +38,7 @@ export const claudeScenarioProvider = (
   serviceModel: () => string = () => '',
 ): ScenarioProvider => {
   const sessions = claudeSessions(claude)
+  const askOnce = claudeAskOnce(claude)
   const defaults = () => {
     const prefs = claude.panel.newTabPrefs(claude.settings.prefs)
 
@@ -46,11 +46,7 @@ export const claudeScenarioProvider = (
   }
   // Сценарий пишет и оплачивает выбранный аккаунт - тот, на ком он потом пойдёт.
   const author = new ScenarioAuthor({
-    cli: async () => {
-      const located = await claude.cli.locate()
-
-      return located && { ...located, env: claude.accounts.envFor(located.env) }
-    },
+    cli: () => claude.cli.onAccount(),
     home: claudeHome,
     defaults: () => ({ ...defaults(), model: serviceModel() || defaults().model }),
   })
@@ -76,30 +72,14 @@ export const claudeScenarioProvider = (
     },
     defaults,
     accounts: scenarioAccounts(claude),
-    suggestTitle: async (description) => {
-      const located = await claude.cli.locate()
-
-      if (!located) return null
-
-      const result = await askStructured(
-        { ...located, env: claude.accounts.envFor(located.env) },
-        {
-          prompt: titlePrompt(description),
-          schema: TITLE_SCHEMA,
-          tools: [],
-          model: serviceModel() || 'haiku',
-          // Своя пустая папка: без хуков и CLAUDE.md чужого проекта.
-          cwd: join(dataDir, 'scenario-titles'),
-          timeoutMs: TITLE_MS,
-          signal: AbortSignal.timeout(TITLE_MS),
-        },
-      )
-
-      return 'output' in result ? titleOf(result.output) : null
-    },
+    suggestTitle: titleAsker(askOnce, dataDir, () => ({
+      model: serviceModel() || 'haiku',
+      effort: '',
+    })),
     draft: (projectPath, draftId, description, scope) =>
       author.draft(projectPath, draftId, description, scope),
     cancelDraft: (draftId) => author.cancel(draftId),
+    askOnce,
     openChat: async (cwd, sessionId) => {
       releaseHead(sessionId)
 

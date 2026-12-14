@@ -4,10 +4,11 @@ import { join } from 'node:path'
 
 import { it, expect, describe } from 'vitest'
 
+import { encodeRecord } from '../cloud/sync-records'
 import { Vault } from '../storage/vault'
 import { SecretBook } from './secret-book'
 import type { SecretRecord } from './secret-records'
-import { encodeSecret, FOLDER_RECORD_KIND } from './secret-records'
+import { FOLDER_RECORD_KIND } from './secret-records'
 import { REVERSING } from './secret-test-kit'
 
 const vaultIn = async () =>
@@ -42,7 +43,7 @@ describe('SecretBook', () => {
       fields: { place: ['home', stamp], name: ['Banks', stamp] },
     }
 
-    book.absorb([{ id: 'f1', rev: 1, text: encodeSecret(folder) }])
+    book.absorb([{ id: 'f1', rev: 1, text: encodeRecord(folder) }])
 
     expect(book.folders().map((one) => one.name)).toEqual(['Banks'])
     expect(book.all()).toEqual([])

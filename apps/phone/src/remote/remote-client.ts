@@ -213,7 +213,7 @@ export class RemoteClient {
     agentId: string,
     name: N,
     args: CommandArgs<N>,
-  ): Promise<CommandOutcome> {
+  ): Promise<CommandOutcome<N>> {
     return this.commands.run(agentId, name, args)
   }
 

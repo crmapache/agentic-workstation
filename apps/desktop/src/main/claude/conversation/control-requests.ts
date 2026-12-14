@@ -14,13 +14,7 @@ export const takeControlRequest = (
   process: CliProcess,
   request: ControlRequest,
 ): void => {
-  if (request.type === 'control_cancel_request') {
-    runtime.held = runtime.held.filter((held) => held.pending.requestId !== request.request_id)
-    runtime.syncStatus()
-    runtime.applyPendingRestart()
-
-    return void runtime.outbox.drain()
-  }
+  if (request.type === 'control_cancel_request') return runtime.withdraw(request.request_id)
 
   if (request.request?.subtype !== 'can_use_tool') {
     return process.write({

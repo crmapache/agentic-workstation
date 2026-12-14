@@ -23,6 +23,7 @@ export type QuestionBlockProps = {
   /** Поле «Other» открыли нажатием сейчас: только оно забирает фокус. */
   grabsFocus: boolean
   onPick: (label: string) => void
+  /** Нажата «Other»: открыть поле своего ответа, у нескольких вариантов - и закрыть. */
   onOther: () => void
   onOwnAnswer: (tokens: DraftToken[]) => void
   /** Enter в поле своего ответа: отправить ответы или перейти к следующему вопросу. */

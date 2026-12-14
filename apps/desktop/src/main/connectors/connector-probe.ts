@@ -12,17 +12,28 @@ import { isToolEnabled } from './tool-access'
 export type ProbeResult = { text: string } | { error: string }
 
 /**
- * Кого сторожить нельзя: Browser, Computer и Walkthrough действуют на экране человека, Playwright
- * поднимает браузер, уведомления - лента самого человека. Сторож дёргает инструмент раз в
- * несколько минут.
+ * Можно ли сторожить коннектор вида - у каждого вида (новый не соберётся без строки). Нельзя:
+ * Browser, Computer и Walkthrough действуют на экране человека, Playwright поднимает браузер,
+ * уведомления - лента самого человека. Сторож дёргает инструмент раз в несколько минут.
  */
-const UNWATCHABLE: readonly ConnectorKind[] = [
-  'browser',
-  'computer',
-  'walkthrough',
-  'playwright',
-  'notifications',
-]
+const WATCHABLE: Record<ConnectorKind, boolean> = {
+  gmail: true,
+  calendar: true,
+  notion: true,
+  slack: true,
+  atlassian: true,
+  todoist: true,
+  playwright: false,
+  browser: false,
+  computer: false,
+  walkthrough: false,
+  notifications: false,
+  workstation: true,
+  vault: true,
+  mcp: true,
+  command: true,
+  http: true,
+}
 
 const textOf = (result: CallToolResult): string =>
   result.content.map((part) => (part.type === 'text' ? part.text : `[${part.type}]`)).join('\n')
@@ -50,7 +61,7 @@ export const probeTool = async (
     return { error: `There is no connector ${server} in this project.` }
   }
 
-  if (UNWATCHABLE.includes(connector.kind)) {
+  if (!WATCHABLE[connector.kind]) {
     return { error: `${server} cannot be watched: use look or until instead.` }
   }
 
@@ -91,7 +102,7 @@ export const readToolsIn = (registry: ConnectorRegistry, projectPath: string): s
     .filter(
       (connector) =>
         connector.enabled &&
-        !UNWATCHABLE.includes(connector.kind) &&
+        WATCHABLE[connector.kind] &&
         isAvailableIn(connector.availability, projectPath),
     )
     .flatMap((connector) =>

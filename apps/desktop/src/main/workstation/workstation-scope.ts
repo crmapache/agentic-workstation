@@ -1,7 +1,13 @@
 import type { TrackerPlace } from '../tracker/tracker-spaces'
 import { ArgumentError } from '../connectors/kinds/native-tools'
-import type { ScenariosPort, ConversationsPort } from '../remote/bridge/bridge-ports'
-import type { TasksPort, TrackerPort, ProjectsPort, WorkstationPorts } from './workstation-link'
+import type {
+  PanelPort,
+  TasksPort,
+  TrackerPort,
+  ProjectsPort,
+  WorkstationPorts,
+  ScopedScenariosPort,
+} from './workstation-link'
 
 /** Проект, где человек сузил коннектор самой IDE: разговорам его там не видно. */
 const closed = (path: string) =>
@@ -27,15 +33,25 @@ const scopedProjects = (
   },
 })
 
+/** Действие с путём проекта - только в разрешённом проекте, иначе отказ. */
+const inProjectOf =
+  (allowed: (path: string) => boolean) =>
+  <A extends unknown[], R>(act: (path: string, ...rest: A) => R) =>
+  (path: string, ...rest: A): R => {
+    if (!allowed(path)) throw closed(path)
+
+    return act(path, ...rest)
+  }
+
 /**
  * Сценарии в пределах проектов: очереди и прогоны чужих проектов не видны, действие по id чужой
- * очереди или прогона - отказ. Остальное и так берёт проект через projectOf, а он видит только
- * разрешённые проекты.
+ * очереди или прогона и по пути чужого проекта - отказ. Каждый метод обёрнут явно, без «остальное
+ * как есть»: новый метод порта без обёртки не соберётся (ScopedScenariosPort).
  */
 const scopedScenarios = (
-  scenarios: ScenariosPort,
+  scenarios: ScopedScenariosPort,
   allowed: (path: string) => boolean,
-): ScenariosPort => {
+): ScopedScenariosPort => {
   const view = () => {
     const all = scenarios.queuesView()
 
@@ -57,16 +73,9 @@ const scopedScenarios = (
 
     if (queue && !allowed(queue.projectPath)) throw closed(queue.projectPath)
   }
-  const inProject =
-    <A extends unknown[], R>(act: (path: string, ...rest: A) => R) =>
-    (path: string, ...rest: A): R => {
-      if (!allowed(path)) throw closed(path)
-
-      return act(path, ...rest)
-    }
+  const inProject = inProjectOf(allowed)
 
   return {
-    ...scenarios,
     queuesView: view,
     act: (queueId, action) => {
       queueOf(queueId)
@@ -84,16 +93,16 @@ const scopedScenarios = (
 
       return scenarios.start(request)
     },
-    run: inProject(scenarios.run),
-    control: inProject(scenarios.control),
-    answer: inProject(scenarios.answer),
-    tell: inProject(scenarios.tell),
-    shelves: inProject(scenarios.shelves),
-    fetch: inProject(scenarios.fetch),
-    save: inProject(scenarios.save),
-    delete: inProject(scenarios.delete),
-    schedule: inProject(scenarios.schedule),
-    unschedule: inProject(scenarios.unschedule),
+    run: inProject((path, runId) => scenarios.run(path, runId)),
+    control: inProject((path, ...rest) => scenarios.control(path, ...rest)),
+    answer: inProject((path, ...rest) => scenarios.answer(path, ...rest)),
+    tell: inProject((path, ...rest) => scenarios.tell(path, ...rest)),
+    shelves: inProject((path) => scenarios.shelves(path)),
+    fetch: inProject((path, ...rest) => scenarios.fetch(path, ...rest)),
+    save: inProject((path, ...rest) => scenarios.save(path, ...rest)),
+    delete: inProject((path, ...rest) => scenarios.delete(path, ...rest)),
+    schedule: inProject((path, hour) => scenarios.schedule(path, hour)),
+    unschedule: inProject((path, scheduleId) => scenarios.unschedule(path, scheduleId)),
   }
 }
 
@@ -164,21 +173,44 @@ const scopedTracker = (tracker: TrackerPort, allowed: (path: string) => boolean)
   }
 }
 
-/** Панель провайдера, где видны только разговоры разрешённых проектов. */
-const scopedPanel = (
-  port: ConversationsPort,
-  allowed: (path: string) => boolean,
-): ConversationsPort => ({
-  ...port,
-  getState: () => {
-    const state = port.getState()
+/**
+ * Панель провайдера, где видны только разговоры разрешённых проектов: разговор чужого проекта не
+ * виден и по id, новый разговор и история - только в разрешённом. Каждый метод обёрнут явно
+ * (PanelPort): новый метод без обёртки не соберётся.
+ */
+const scopedPanel = (port: PanelPort, allowed: (path: string) => boolean): PanelPort => {
+  const inProject = inProjectOf(allowed)
+  const owned = (conversationId: string) => {
+    const conversation = port.getState().conversations.find((one) => one.id === conversationId)
 
-    return {
-      ...state,
-      conversations: state.conversations.filter((one) => allowed(one.projectPath)),
-    }
-  },
-})
+    if (conversation && !allowed(conversation.projectPath)) throw closed(conversation.projectPath)
+  }
+  const { newTabMode } = port
+
+  return {
+    provider: port.provider,
+    info: () => port.info(),
+    getState: () => {
+      const state = port.getState()
+
+      return {
+        ...state,
+        conversations: state.conversations.filter((one) => allowed(one.projectPath)),
+      }
+    },
+    getFeed: (conversationId) => (owned(conversationId), port.getFeed(conversationId)),
+    send: (conversationId, ...rest) => (owned(conversationId), port.send(conversationId, ...rest)),
+    enqueue: (conversationId, ...rest) => (
+      owned(conversationId),
+      port.enqueue(conversationId, ...rest)
+    ),
+    interrupt: (conversationId) => (owned(conversationId), port.interrupt(conversationId)),
+    history: inProject((path) => port.history(path)),
+    openHistory: inProject((path, sessionId) => port.openHistory(path, sessionId)),
+    newConversation: inProject((path, options) => port.newConversation(path, options)),
+    newTabMode: newTabMode && inProject((path) => newTabMode(path)),
+  }
+}
 
 /**
  * Порты самой IDE в пределах проектов, где человек оставил коннектор (ADR 0090): сужение по

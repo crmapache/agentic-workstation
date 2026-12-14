@@ -1,6 +1,8 @@
+import { isRecord } from '@shared/records'
+
 import { OUTRANKING } from '../accounts/account-env'
 import type { LayerFile } from './setting-layers'
-import { isRecord, repositoryFiles, readSettingsObject } from './setting-layers'
+import { repositoryFiles, readSettingsObject } from './setting-layers'
 
 /**
  * Адрес, куда уходит вход. Сам не ключ, но с ним выбранный аккаунт не в деле так же,

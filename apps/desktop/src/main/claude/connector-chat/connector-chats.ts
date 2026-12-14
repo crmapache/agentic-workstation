@@ -27,7 +27,7 @@ export const connectorChats =
       {
         spawn: (resume, wires) =>
           new DeferredProcess(async (wanted) => {
-            const cli = await claude.cli.locate()
+            const cli = await claude.cli.onAccount()
 
             if (!cli) {
               wires.onMissing()
@@ -57,7 +57,7 @@ export const connectorChats =
                 binary: cli.binary,
                 args: connectorChatArgs(launch, cli.features),
                 cwd,
-                env: claude.accounts.envFor(cli.env),
+                env: cli.env,
               },
               wires,
             )

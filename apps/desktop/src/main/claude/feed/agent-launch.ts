@@ -1,7 +1,9 @@
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 
-import { isRecord, stringField } from '../cli/cli-messages'
+import { isRecord } from '@shared/records'
+
+import { stringField } from '../cli/cli-messages'
 import { transcriptDirs } from '../history/transcript-paths'
 import { isAgentName } from './fleet-transcript'
 

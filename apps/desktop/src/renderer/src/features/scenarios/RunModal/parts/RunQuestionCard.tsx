@@ -7,6 +7,7 @@ import { Badge } from '@agentic-workstation/ui/Badge'
 import { Button } from '@agentic-workstation/ui/Button'
 import { Card } from '@agentic-workstation/ui/Card'
 import { CodeSnippet } from '@agentic-workstation/ui/CodeSnippet'
+import { Notice } from '@agentic-workstation/ui/Notice'
 import { TextField } from '@agentic-workstation/ui/TextField'
 
 import styles from '../RunModal.module.scss'
@@ -65,16 +66,18 @@ export const RunQuestionCard = ({ place, runId, question, onOpenLog }: RunQuesti
           </div>
         )}
         {question.truncated && (
-          <div role="note" className={styles.questionTrimmed}>
-            <span className={styles.questionTrimmedText}>
-              {t('scenarios.run.question.trimmed')}
-            </span>
-            {onOpenLog && (
-              <Button size="sm" variant="secondary" icon={ScrollText} onClick={onOpenLog}>
-                {t('scenarios.run.question.openLog')}
-              </Button>
-            )}
-          </div>
+          <Notice
+            tone="warning"
+            role="note"
+            actions={
+              onOpenLog && (
+                <Button size="sm" variant="tinted" icon={ScrollText} onClick={onOpenLog}>
+                  {t('scenarios.run.question.openLog')}
+                </Button>
+              )
+            }>
+            {t('scenarios.run.question.trimmed')}
+          </Notice>
         )}
         {!isPermission && (
           <div className={styles.questionOptions}>

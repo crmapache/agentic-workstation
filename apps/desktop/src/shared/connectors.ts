@@ -26,25 +26,7 @@ import type { ComputerState } from './computer'
  * MCP-сервер по адресу (Linear, Sentry, свой); command - MCP-сервер командой на этой машине
  * (npx, node); http - описанный ИИ по документации сервиса (ADR 0029).
  */
-export type ConnectorKind =
-  | 'gmail'
-  | 'calendar'
-  | 'notion'
-  | 'slack'
-  | 'atlassian'
-  | 'todoist'
-  | 'playwright'
-  | 'browser'
-  | 'computer'
-  | 'walkthrough'
-  | 'notifications'
-  | 'workstation'
-  | 'vault'
-  | 'mcp'
-  | 'command'
-  | 'http'
-
-export const CONNECTOR_KINDS: readonly ConnectorKind[] = [
+export const CONNECTOR_KINDS = [
   'gmail',
   'calendar',
   'notion',
@@ -61,15 +43,10 @@ export const CONNECTOR_KINDS: readonly ConnectorKind[] = [
   'mcp',
   'command',
   'http',
-]
+] as const
 
-/**
- * Встроенные коннекторы, которые есть всегда: IDE заводит их сама и в каталоге нового их нет.
- * Уведомления IDE (ADR 0069) - то, чем любой разговор зовёт человека кнопками и напоминаниями;
- * Agentic Workstation (ADR 0090) - то, чем разговор управляет самой IDE без мыши; Vault (ADR 0168) -
- * секреты человека, которые ИИ подставляет, не видя.
- */
-export const BUILT_IN_KINDS: readonly ConnectorKind[] = ['notifications', 'workstation', 'vault']
+/** Вид коннектора - из списка выше; признаки каждого вида - в connector-kinds.ts. */
+export type ConnectorKind = (typeof CONNECTOR_KINDS)[number]
 
 /** Имя сервера уведомлений IDE: тип в начале, как у всех (ADR 0028). */
 export const NOTIFICATIONS_SERVER_NAME = 'notifications'

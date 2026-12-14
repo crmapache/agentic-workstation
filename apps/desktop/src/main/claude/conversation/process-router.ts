@@ -33,13 +33,8 @@ const applyInit = (runtime: ConversationRuntime, init: CliMessage) => {
     sessionId: sessionId || meta.sessionId,
   })
 
-  if (!runtime.turnActive) {
-    // Ход начал сам CLI: нашего сообщения за ним нет, отметки прошлого к нему не относятся.
-    runtime.turnActive = true
-    claudeOf(runtime).turnCommand = null
-    runtime.update({ turnStartedAt: Date.now() })
-    runtime.syncStatus()
-  }
+  // Ход начал сам CLI: нашего сообщения за ним нет, отметки прошлого к нему не относятся.
+  if (runtime.beginOwnTurn()) claudeOf(runtime).state.turnCommand = null
 
   // Окно контекста - с первого хода вкладки: итог хода принёс бы его только в конце, и
   // весь первый ход, сколько бы он ни шёл, кольцо стояло бы на нуле. Как в ACC - на
@@ -72,8 +67,8 @@ const STRAY_TYPES = new Set(['result', 'assistant', 'stream_event', 'user'])
 const closeTurn = (runtime: ConversationRuntime, end: TurnEnd) => {
   const claude = claudeOf(runtime)
 
-  claude.freshProcess = false
-  claude.turnCommand = null
+  claude.state.settle()
+  claude.state.turnCommand = null
   // Файлы хода - по точным правкам и сверкой с диском, пока их никто не тронул. Список
   // уточняется синхронно, до отправки окну: промежуточного окно не видит.
   claude.turnRevert.captureEnd().catch((error: unknown) => {
@@ -96,8 +91,8 @@ const applyResult = (runtime: ConversationRuntime, result: CliMessage): boolean 
   const { feed } = claudeOf(runtime)
   const interrupted = meta.stopRequestedAt !== null
 
-  if (isStartupResult(result, claudeOf(runtime).freshProcess, interrupted)) {
-    claudeOf(runtime).freshProcess = false
+  if (isStartupResult(result, claudeOf(runtime).state.freshProcess, interrupted)) {
+    claudeOf(runtime).state.settle()
 
     return false
   }
@@ -127,14 +122,20 @@ const applyResult = (runtime: ConversationRuntime, result: CliMessage): boolean 
  * него, а не висит «в работе» с вечным Stop.
  */
 const applyLifecycle = (runtime: ConversationRuntime, uuid: string, state: string) => {
-  if (!uuid || claudeOf(runtime).turnCommand !== uuid) return
+  // Признаки того процесса, чья это отметка: таймер закрывает только его ход. Процесс сменился за
+  // паузу - ход идёт уже у следующего, и отметка прошлого его не касается.
+  const owner = claudeOf(runtime).state
 
-  if (state === 'started') claudeOf(runtime).freshProcess = false
+  if (!uuid || owner.turnCommand !== uuid) return
+
+  if (state === 'started') owner.settle()
 
   if (!isFinalState(state)) return
 
   setTimeout(() => {
-    if (runtime.isDisposed || claudeOf(runtime).turnCommand !== uuid || !runtime.turnActive) return
+    const isOwnersTurn = claudeOf(runtime).state === owner && owner.turnCommand === uuid
+
+    if (runtime.isDisposed || !isOwnersTurn || !runtime.turnActive) return
 
     console.warn('[claude] команда хода кончилась, а итога нет - ход закрыт без него:', uuid)
 
@@ -174,10 +175,10 @@ const routeLine = (runtime: ConversationRuntime, message: CliMessage): void => {
   // Новый основной ход (его мог начать и сам CLI, когда досрочно кончился фоновый
   // агент) - уже не хвост отрезанного: иначе его итог потерялся бы, и разговор навсегда
   // остался бы «в работе».
-  if (isMainInit && isMain) claudeOf(runtime).discardStray = false
+  if (isMainInit && isMain) claudeOf(runtime).state.discardStray = false
 
   // Хвост хода, отрезанного откатом: CLI про него молчит, а то, что всё же пришло, - лишнее.
-  if (claudeOf(runtime).discardStray && STRAY_TYPES.has(message.type)) return
+  if (claudeOf(runtime).state.discardStray && STRAY_TYPES.has(message.type)) return
 
   // Строки панели (прогресс вопроса сбоку, моды) - не события разговора: ленте их не нести.
   if (host.panel?.line(runtime, message)) return
@@ -232,7 +233,7 @@ const routeLine = (runtime: ConversationRuntime, message: CliMessage): void => {
       usage: { ...meta.usage, contextTokens: 0 },
     })
   } else if ((message.type === 'assistant' || message.type === 'stream_event') && isMain) {
-    claudeOf(runtime).freshProcess = false
+    claudeOf(runtime).state.settle()
   }
 
   if (message.type === 'assistant' && isMain) {

@@ -45,4 +45,11 @@ describe('общие настройки IDE', () => {
     expect(legacyIdePrefs({ prefs: {} })).toBeNull()
     expect(legacyIdePrefs(null)).toBeNull()
   })
+
+  it('часы - по умолчанию 12-часовые, негодное значение не ломает остальное', () => {
+    expect(DEFAULT_IDE_PREFS.clockFormat).toBe('12h')
+    expect(parseIdePrefs({ clockFormat: '24h' }).clockFormat).toBe('24h')
+    expect(parseIdePrefs({ clockFormat: 'am' }).clockFormat).toBe('12h')
+    expect(parseIdePrefs({ clockFormat: '24h', pasteCollapse: 4 }).pasteCollapse).toBe(4)
+  })
 })

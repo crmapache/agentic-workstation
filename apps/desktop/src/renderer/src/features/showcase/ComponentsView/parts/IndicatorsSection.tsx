@@ -28,6 +28,7 @@ import { useGrowthFlash } from '../../../../lib/growth-flash.hooks'
 import { splitPath } from '../../../../lib/path.utils'
 import { AgentPointerSpecimen } from './AgentPointerSpecimen'
 import { NoteLineSpecimen } from './NoteLineSpecimen'
+import { NoticeSpecimen } from './NoticeSpecimen'
 
 /**
  * Раздел «Индикаторы»: значки проектов, иконки файлов, метки состояния, служебные строки,
@@ -129,6 +130,8 @@ export const IndicatorsSection = () => {
       </Specimen>
 
       <NoteLineSpecimen />
+
+      <NoticeSpecimen />
 
       <Specimen label={t('specimens.iconPlaque')}>
         {PLAQUE_TONES.map((tone) => (

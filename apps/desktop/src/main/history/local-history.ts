@@ -1,5 +1,5 @@
 import { stat, rename, realpath } from 'node:fs/promises'
-import { join, relative, isAbsolute } from 'node:path'
+import { join } from 'node:path'
 
 import type { FeedPatch } from '@shared/conversation-feed'
 import type { FileOpOutcome } from '@shared/file-ops'
@@ -12,7 +12,7 @@ import type {
 import type { ProjectFileList } from '@shared/search'
 
 import { placeOf } from '../fs/file-ops'
-import { toWindowPath, toWindowRelative } from '../fs/project-paths'
+import { windowPathInside } from '../fs/project-paths'
 import { decodeText, relativeInside } from '../fs/text-file.utils'
 import { writeProjectBytes } from '../fs/text-write'
 import type { EditEntry } from '../claude/changes/turn-edits'
@@ -331,9 +331,7 @@ export class LocalHistory {
     if (absolute === null) return null
 
     try {
-      const real = relativeInside(await realpath(root), await realpath(absolute))
-
-      return real === null ? null : toWindowPath(real)
+      return relativeInside(await realpath(root), await realpath(absolute))
     } catch {
       return path
     }
@@ -342,11 +340,9 @@ export class LocalHistory {
   /** Абсолютный путь агента - в проект и путь от его корня; не в открытом проекте - null. */
   private placeOfAbsolute(absolute: string): { history: RootHistory; path: string } | null {
     for (const history of this.roots.values()) {
-      const path = toWindowRelative(relative(history.path, absolute))
+      const path = windowPathInside(history.path, absolute, { allowRoot: false })
 
-      if (path && !path.startsWith('..') && !isAbsolute(path) && placeOf(history.path, path)) {
-        return { history, path }
-      }
+      if (path !== null && placeOf(history.path, path)) return { history, path }
     }
 
     return null

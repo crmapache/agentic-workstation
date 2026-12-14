@@ -1,8 +1,9 @@
 import type { ModelInfo, ConversationOptions } from '@shared/conversation'
 import { losesFastMode } from '@shared/fast-mode'
+import { isRecord } from '@shared/records'
 
 import type { CliMessage } from '../cli/cli-messages'
-import { isRecord, recordField, stringField } from '../cli/cli-messages'
+import { recordField, stringField } from '../cli/cli-messages'
 import type { CliProcess } from '../cli/cli-process'
 import { claudeOf } from '../conversation/claude-conversation'
 import { MODEL_FALLBACK_SUBTYPES } from '../feed/feed.constants'

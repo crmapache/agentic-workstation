@@ -9,7 +9,7 @@ import type {
   RequestResponse,
   ConversationOptions,
 } from '@shared/conversation'
-import type { VoiceNoticeCode, ConversationFeed } from '@shared/conversation-feed'
+import type { FleetTranscript, VoiceNoticeCode, ConversationFeed } from '@shared/conversation-feed'
 import type { CommandHint } from '@shared/message-draft'
 import type { AsideExchange } from '@shared/panel-extras'
 import type { ProviderId, ProviderInfo } from '@shared/providers'
@@ -144,6 +144,12 @@ export type ConversationsPort = {
     | ((conversationId: string, question: string, askId: string) => Promise<AsideExchange | null>)
     | undefined
   cancelAside?: ((conversationId: string, askId: string) => unknown) | undefined
+  /**
+   * Разговор агента флота workflow с диска (claude:readFleetAgent): у панели без флота (не
+   * Claude Code) его нет - отказ notSupported.
+   */
+  readFleetAgent?:
+    ((conversationId: string, fleetAgentId: string) => Promise<FleetTranscript>) | undefined
 }
 
 /** Панели провайдеров IDE - всё, что телефону о разговорах, с чьими бы они ни были. */
@@ -181,10 +187,16 @@ export type AccountsPort = {
   modelLimits: () => boolean
   /** Освежить лимиты аккаунтов - каждый не чаще своего шага; ответ - когда цифры пришли. */
   refreshUsage: (accountIds: string[]) => Promise<unknown>
-  /** Спросить каждое хранилище, вошёл ли CLI (accounts:refresh окна); ответ - когда спросили. */
+  /**
+   * Обновить аккаунты, как accounts:refresh окна: проверка входа, обслуживание и каталоги
+   * моделей - в фоне (ClaudeService.refreshAccounts); ответ - когда вход проверен.
+   */
   refreshStatus: () => Promise<unknown>
-  /** Выбрать аккаунт для всех разговоров: процессы переезжают, как освободятся. */
-  use: (accountId: string) => void
+  /**
+   * Выбрать аккаунт для всех разговоров: процессы переезжают, как освободятся. Сбывается, когда
+   * аккаунт стал текущим (до этого служба узнаёт его каталог моделей).
+   */
+  use: (accountId: string) => Promise<unknown>
   rename: (accountId: string, alias: string) => void
   forget: (accountId: string) => Promise<unknown>
   /** Выйти из обычного входа и перейти на соседний вошедший (PanelDesk.logout). */

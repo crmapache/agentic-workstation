@@ -13,6 +13,7 @@ import { capabilitiesOf } from '@shared/panel-capabilities'
 import type { PanelPrefs } from '@shared/panel-prefs'
 import { DEFAULT_PANEL_PREFS } from '@shared/panel-prefs'
 import type { ProviderId } from '@shared/providers'
+import { PROVIDER_IDS } from '@shared/providers'
 import type { WorkspaceState } from '@shared/workspace'
 import type { UseQueryResult } from '@tanstack/react-query'
 import { useQuery, useQueries, queryOptions, useQueryClient } from '@tanstack/react-query'
@@ -20,7 +21,6 @@ import { useQuery, useQueries, queryOptions, useQueryClient } from '@tanstack/re
 import { invoke } from '../../lib/ipc'
 import { useIpcEvent } from '../../lib/ipc.hooks'
 import { applyFeedPatch } from '../../state/feed-patch.utils'
-import { PANEL_PROVIDERS } from '../../state/layout.constants'
 import { usePanelProvider } from '../../state/panel-provider.context'
 import { QUERY_KEYS } from '../../state/query-keys'
 import { useActiveProject } from '../../state/workspace.queries'
@@ -58,7 +58,7 @@ const allConversations = (results: UseQueryResult<AgentPanelState>[]): Conversat
  * на вкладках проектов): разговор Codex зовёт и работает так же, как разговор Claude.
  */
 export const useAllConversations = (): Conversation[] =>
-  useQueries({ queries: PANEL_PROVIDERS.map(panelStateQuery), combine: allConversations })
+  useQueries({ queries: PROVIDER_IDS.map(panelStateQuery), combine: allConversations })
 
 /**
  * Каталог моделей CLI; пусто, пока CLI не ответил. Выборка из того же кэша:

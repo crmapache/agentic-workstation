@@ -1,7 +1,8 @@
 import type { ModelInfo, SlashCommand } from '@shared/conversation'
+import { isRecord } from '@shared/records'
 
 import type { CliMessage } from '../cli/cli-messages'
-import { isRecord, stringField, recordsField } from '../cli/cli-messages'
+import { stringField, recordsField } from '../cli/cli-messages'
 
 /** Команды из `system/init`: только имена, описаний там нет. */
 export const commandsFromInit = (init: CliMessage): SlashCommand[] => {

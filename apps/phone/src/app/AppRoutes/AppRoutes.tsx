@@ -1,3 +1,5 @@
+import type { ReactElement } from 'react'
+
 import { useRouter } from '../../lib/router.store'
 import { AccountsScreen } from '../../features/accounts/AccountsScreen/AccountsScreen'
 import { BoardScreen } from '../../features/board/BoardScreen/BoardScreen'
@@ -18,8 +20,11 @@ import { ScheduleScreen } from '../../features/scenarios/ScheduleScreen/Schedule
 import { SearchScreen } from '../../features/search/SearchScreen/SearchScreen'
 import { StartScenarioScreen } from '../../features/start-scenario/StartScenarioScreen/StartScenarioScreen'
 
-/** Экран по адресу. Ключ - сам адрес: другой разговор - новый экран, без остатков прежнего. */
-export const AppRoutes = () => {
+/**
+ * Экран по адресу. Ключ - сам адрес: другой разговор - новый экран, без остатков прежнего. Тип
+ * возврата объявлен: экран из Route без своей ветки не соберётся (TS2366).
+ */
+export const AppRoutes = (): ReactElement => {
   const route = useRouter((state) => state.route)
 
   switch (route.name) {

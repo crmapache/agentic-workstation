@@ -63,9 +63,9 @@ export const NewConversationScreen = ({ route }: { route: RouteOf<'newConversati
     if (!provider) return
 
     const navigate = navigateFromHere()
-    const data = (await create
+    const data = await create
       .mutateAsync(newConversationArgs(projectKey, provider.id, choice))
-      .catch(() => null)) as { conversationId?: string } | null
+      .catch(() => null)
 
     if (data?.conversationId) {
       navigate(

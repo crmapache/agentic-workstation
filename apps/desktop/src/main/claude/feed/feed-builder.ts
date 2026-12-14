@@ -11,10 +11,11 @@ import type {
   UserFeedItem,
   ShellFeedItem,
 } from '@shared/conversation-feed'
+import { isRecord } from '@shared/records'
 
 import { turnChanges } from '../changes/turn-changes'
 import type { CliMessage } from '../cli/cli-messages'
-import { isRecord, numberField, recordField, stringField } from '../cli/cli-messages'
+import { numberField, recordField, stringField } from '../cli/cli-messages'
 import { awaitsBackground } from '../../agents/feed/background-work'
 import { FeedStore } from '../../agents/feed/feed-store'
 import { TurnTracker } from '../../agents/feed/turn-tracker'

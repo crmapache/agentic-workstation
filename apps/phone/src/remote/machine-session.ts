@@ -4,11 +4,11 @@ import { encodeBody } from '@agentic-workstation/remote-protocol/body'
 import type { Frame } from '@agentic-workstation/remote-protocol/frame'
 import { encodeFrame, encodeHeader, FRAME_SEALED } from '@agentic-workstation/remote-protocol/frame'
 import { PROTOCOL_VERSION } from '@agentic-workstation/remote-protocol/phone-messages'
+import { ReplayWindow } from '@agentic-workstation/remote-protocol/replay-window'
 
 import type { SessionKeys } from './crypto'
 import { open, seal, exportPublic, generateKeyPair, deriveResumeKeys } from './crypto'
 import type { MachineRecord } from './keystore'
-import { ReplayWindow } from './replay-window'
 
 /**
  * connecting - рукопожатие в пути; online - ключи есть и IDE недавно отвечала; offline - IDE не

@@ -4,10 +4,8 @@ import type { RunStep, RunLimit, RunQuestion, ScenarioRun } from '@shared/scenar
 import type { RunPlace } from '@shared/ipc/scenarios.contract'
 
 import type { ScenariosModal } from '../scenarios.types'
-import type { ScenariosProject } from '../ScenariosView/ScenariosView.types'
 
 export type RunModalProps = {
-  project: ScenariosProject
   request: Extract<ScenariosModal, { kind: 'run' }>
 }
 

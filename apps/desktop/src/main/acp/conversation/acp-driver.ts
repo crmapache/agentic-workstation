@@ -45,7 +45,7 @@ export const acpDriver = (host: () => AcpHost): AgentDriver => ({
     let session: AcpSession | null = null
 
     connectors.launch?.own({ conversationId: runtime.meta.id, workDir: runtime.meta.projectPath })
-    if (connectors.launch) runtime.connectors = connectors.launch
+    if (connectors.launch) runtime.attachConnectors(connectors.launch)
     kit.servers = connectors.servers.map((server) => server.name)
     kit.allowed = connectors.launch?.allowed ?? []
 

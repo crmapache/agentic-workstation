@@ -1,10 +1,10 @@
 import type { HarnessLevel, HarnessInactive } from '@shared/harness'
 import type { ProviderId } from '@shared/providers'
+import { isRecord } from '@shared/records'
 
-import { maskUrl, maskArgs } from '../../claude/tools/secret-mask'
+import { maskUrl, maskArgs } from '../../secrets/secret-mask'
 import type { FoundItem, IdeConnector } from './found-item'
 import { foundItem } from './found-item'
-import { isRecord } from './harness-files'
 
 /** Серверы MCP одного файла: { имя: описание сервера } в любом из форматов провайдеров. */
 export type McpBlock = {

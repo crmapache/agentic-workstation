@@ -45,6 +45,3 @@ export type SearchGroup = {
   messages: number
   hits: SearchHit[]
 }
-
-/** Кусок строки находки: закрашенный или нет. */
-export type SnippetPiece = { text: string; hit: boolean }

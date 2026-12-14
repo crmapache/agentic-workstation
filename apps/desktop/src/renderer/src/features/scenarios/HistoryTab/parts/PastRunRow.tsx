@@ -3,6 +3,7 @@ import clsx from 'clsx'
 import { Star, Trash2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
+import { runWorked } from '@agentic-workstation/feed-rules/run-clock'
 import { letterCase } from '@agentic-workstation/ui/Badge.utils'
 import { IconButton } from '@agentic-workstation/ui/IconButton'
 import { Tooltip } from '@agentic-workstation/ui/Tooltip'
@@ -10,13 +11,13 @@ import { Tooltip } from '@agentic-workstation/ui/Tooltip'
 import { OWN_PRESS } from '../HistoryTab.constants'
 import styles from '../HistoryTab.module.scss'
 import type { PastRunRowProps } from '../HistoryTab.types'
+import { answerChips } from '../../scenarios-answers.utils'
 import { formatCost, formatDuration } from '../../scenarios-format.utils'
-import { answerChips } from '../../scenarios-forms.utils'
 import { endedLabel, momentLabel } from '../../scenarios-moments.utils'
-import { runWorked } from '../../scenarios-timeline.utils'
 import { AccRunBadge } from '../../AccRunBadge/AccRunBadge'
 import { ScenarioFormsAnswers } from '../../ScenarioFormsAnswers/ScenarioFormsAnswers'
 import { ScenarioStatePill } from '../../ScenarioStatePill/ScenarioStatePill'
+import { useClockFormat } from '../../../../state/ide-prefs.queries'
 
 /**
  * Строка прошлого прогона: какой (имя и ответы - то, чем две ночи одного сценария различаются,
@@ -27,6 +28,7 @@ import { ScenarioStatePill } from '../../ScenarioStatePill/ScenarioStatePill'
  */
 export const PastRunRow = ({ run, now, words, onOpen, onStar, onDelete }: PastRunRowProps) => {
   const { t } = useTranslation()
+  const clockFormat = useClockFormat()
   const failure =
     run.state === 'failed' && run.failure ? t(`scenarios.history.failures.${run.failure}`) : ''
   const isOver = run.finishedAt > 0
@@ -58,9 +60,11 @@ export const PastRunRow = ({ run, now, words, onOpen, onStar, onDelete }: PastRu
         )}
       </button>
       <span className={styles.colOrigin}>{isAcc && <AccRunBadge />}</span>
-      <span className={styles.colStarted}>{momentLabel(run.startedAt, words, now)}</span>
+      <span className={styles.colStarted}>
+        {momentLabel(run.startedAt, words, now, clockFormat)}
+      </span>
       <span className={styles.colFinished}>
-        {isOver ? endedLabel(run.startedAt, run.finishedAt, words, now) : ''}
+        {isOver ? endedLabel(run.startedAt, run.finishedAt, words, now, clockFormat) : ''}
       </span>
       <span className={styles.colTook}>
         {isOver ? formatDuration(runWorked(run, run.finishedAt)) : ''}

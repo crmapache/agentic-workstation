@@ -1,6 +1,8 @@
 import { readdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 
+import { isRecord } from '@shared/records'
+
 import { IS_WINDOWS } from '../../platform'
 
 /**
@@ -25,9 +27,6 @@ export const MANAGED_DIR = IS_WINDOWS
   ? join(process.env['ProgramFiles'] ?? 'C:\\Program Files', 'ClaudeCode')
   : '/Library/Application Support/ClaudeCode'
 const MANAGED_FILE = 'managed-settings.json'
-
-export const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
 
 /** Локальный и общий файлы настроек репозитория - сильный первым. */
 export const repositoryFiles = (projectPath: string): LayerFile[] => [

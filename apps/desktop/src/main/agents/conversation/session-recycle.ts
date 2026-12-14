@@ -1,6 +1,7 @@
 import type { ClosedReason } from '@shared/conversation-feed'
 
 import { awaitsBackground } from '../feed/background-work'
+import type { AgentSession } from './agent-parts'
 import type { ConversationRuntime } from './conversation-runtime'
 import { IDLE_SLEEP_MS } from './conversation.constants'
 
@@ -15,7 +16,11 @@ export class SessionRecycle {
   private restartPending = false
   private idleTimer: NodeJS.Timeout | null = null
 
-  constructor(private readonly runtime: ConversationRuntime) {}
+  /** letGo - снять сессию с разговора: она гаснет, а он остаётся (закрытая функция разговора). */
+  constructor(
+    private readonly runtime: ConversationRuntime,
+    private readonly letGo: () => AgentSession | null,
+  ) {}
 
   restart(): void {
     this.restartPending = true
@@ -35,10 +40,9 @@ export class SessionRecycle {
 
     if (!this.restartPending || isBusy) return
 
-    const session = runtime.session
-
     this.restartPending = false
-    runtime.session = null
+
+    const session = this.letGo()
 
     // Выход заменённой сессии сюда уже не дойдёт (она больше не наша): фон закрывается
     // здесь, иначе учёт команд держал бы следующую сессию без сна навсегда.
@@ -79,10 +83,7 @@ export class SessionRecycle {
 
       if (!runtime.isFree || hasOutgoing || this.hasBackground) return this.scheduleSleep()
 
-      const session = runtime.session
-
-      runtime.session = null
-      void session?.stop()
+      void this.letGo()?.stop()
     }, IDLE_SLEEP_MS)
     this.idleTimer.unref()
   }

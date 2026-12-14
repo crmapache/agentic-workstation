@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 
 import type {
+  NoticeCode,
   LimitFeedItem,
   RetryFeedItem,
   NoticeFeedItem,
@@ -25,6 +26,25 @@ export type CheckpointRowProps = {
 }
 
 export type NoticeItemProps = { item: NoticeFeedItem }
+
+/**
+ * Отметка, суженная до кодов своей строки: NoticeRow отдаёт строке только её коды, а строка
+ * разбирает их все - новый код без ветки не соберётся ни там, ни здесь.
+ */
+export type NoticeOf<C extends NoticeCode> = NoticeFeedItem & { code: C }
+
+/** Отметки с подписью (NoticeLabelRow). */
+export type LabelNoticeCode = Extract<
+  NoticeCode,
+  | 'process-exited'
+  | 'fast'
+  | 'outranked'
+  | 'connectors-missing'
+  | 'command-lost'
+  | 'monitor-lost'
+  | 'wakeup-lost'
+  | 'background-report'
+>
 
 export type CompactRowProps = { item: CompactFeedItem }
 

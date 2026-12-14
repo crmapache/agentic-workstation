@@ -1,11 +1,13 @@
+import type { ReactElement } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { NoteLine } from '@agentic-workstation/ui/NoteLine'
 
 import { FAST_REASON_KEYS, BACKGROUND_OUTCOMES } from '../NoticeRow.constants'
 import styles from '../NoticeRow.module.scss'
-import type { NoticeItemProps } from '../NoticeRow.types'
-import { formatClock } from '../../panel.utils'
+import type { NoticeOf, LabelNoticeCode } from '../NoticeRow.types'
+import { clockLabel } from '../../../../lib/dates.utils'
+import { useClockFormat } from '../../../../state/ide-prefs.queries'
 
 /**
  * Отметки с подписью, как в ACC: Session - процесс упал (с кодом выхода и причиной из
@@ -15,8 +17,9 @@ import { formatClock } from '../../panel.utils'
  * процессом: их чип пропал, а агент, который ждал отчёта, события или пробуждения, иначе ждал
  * бы молча; у Kimi он же - отчёт фоновой задачи, которым агент сам начал ход.
  */
-export const NoticeLabelRow = ({ item }: NoticeItemProps) => {
+export const NoticeLabelRow = ({ item }: { item: NoticeOf<LabelNoticeCode> }): ReactElement => {
   const { t } = useTranslation()
+  const clockFormat = useClockFormat()
 
   if (item.code === 'fast') {
     const reason = FAST_REASON_KEYS[item.detail]
@@ -47,7 +50,9 @@ export const NoticeLabelRow = ({ item }: NoticeItemProps) => {
     return (
       <NoteLine label={t('agentPanel.notice.commandLost.label')} tone="warning">
         {item.code === 'wakeup-lost' ? (
-          t(`agentPanel.notice.wakeupLost.${why}`, { clock: formatClock(Number(item.detail)) })
+          t(`agentPanel.notice.wakeupLost.${why}`, {
+            clock: clockLabel(Number(item.detail), clockFormat),
+          })
         ) : (
           <>
             {t(`agentPanel.notice.${lost}.${why}`)}{' '}
@@ -71,21 +76,25 @@ export const NoticeLabelRow = ({ item }: NoticeItemProps) => {
     )
   }
 
-  if (item.code === 'outranked') {
-    return (
-      <NoteLine label={t('agentPanel.notice.outranked.label')} tone="warning">
-        {t('agentPanel.notice.outranked.text')}{' '}
-        <span className={styles.modelTo}>{item.detail}</span>
-      </NoteLine>
-    )
+  switch (item.code) {
+    case 'outranked':
+      return (
+        <NoteLine label={t('agentPanel.notice.outranked.label')} tone="warning">
+          {t('agentPanel.notice.outranked.text')}{' '}
+          <span className={styles.modelTo}>{item.detail}</span>
+        </NoteLine>
+      )
+    case 'process-exited': {
+      const code = /^\d+$/.test(item.detail) ? item.detail : ''
+
+      return (
+        <NoteLine label={t('agentPanel.notice.crash.label')} tone="danger">
+          {code
+            ? t('agentPanel.notice.crash.withCode', { code })
+            : t('agentPanel.notice.crash.text')}
+          {item.detail && !code && <span className={styles.reason}>{item.detail}</span>}
+        </NoteLine>
+      )
+    }
   }
-
-  const code = /^\d+$/.test(item.detail) ? item.detail : ''
-
-  return (
-    <NoteLine label={t('agentPanel.notice.crash.label')} tone="danger">
-      {code ? t('agentPanel.notice.crash.withCode', { code }) : t('agentPanel.notice.crash.text')}
-      {item.detail && !code && <span className={styles.reason}>{item.detail}</span>}
-    </NoteLine>
-  )
 }

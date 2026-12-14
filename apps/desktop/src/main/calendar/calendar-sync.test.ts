@@ -86,6 +86,7 @@ describe('CalendarSync and the screen that waits for the person (ADR 0177)', () 
       onState: () => undefined,
       post: () => undefined,
       zone: () => 'UTC',
+      clockFormat: () => '24h',
     })
     const reader = fakeReader(person)
     const sync = new CalendarSync(
@@ -232,6 +233,7 @@ describe('CalendarSync and the screen that waits for the person (ADR 0177)', () 
       onState: () => undefined,
       post: () => undefined,
       zone: () => 'UTC',
+      clockFormat: () => '24h',
     })
     const reader = fakeReader(person)
     const sync = new CalendarSync(

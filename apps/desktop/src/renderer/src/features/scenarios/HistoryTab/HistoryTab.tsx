@@ -1,12 +1,12 @@
 import { History } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
+import { ConfirmDialog } from '@agentic-workstation/ui/ConfirmDialog'
 import { EmptyState } from '@agentic-workstation/ui/EmptyState'
 import { HelpButton } from '@agentic-workstation/ui/HelpButton'
 import { Section } from '@agentic-workstation/ui/Section'
 
 import { pastRuns } from '../scenarios-runs.utils'
-import { ScenarioConfirm } from '../ScenarioConfirm/ScenarioConfirm'
 import type { ScenariosTabProps } from '../ScenariosView/ScenariosView.types'
 import { useNow } from '../../../lib/now.hooks'
 import { useScenarioQueues, useScenarioShelves } from '../../../state/scenarios.queries'
@@ -57,13 +57,14 @@ export const HistoryTab = ({ project }: ScenariosTabProps) => {
           />
         )}
       </Section>
-      <ScenarioConfirm
+      <ConfirmDialog
+        cancelLabel={t('common.cancel')}
         open={history.doomed !== null}
         title={t('scenarios.history.confirmDelete.title')}
-        subject={history.doomed?.scenarioName ?? ''}
+        subject={history.doomed?.scenarioName || undefined}
         note={t('scenarios.history.confirmDelete.note')}
-        submit={t('scenarios.history.confirmDelete.submit')}
-        onSubmit={history.confirmDelete}
+        confirmLabel={t('scenarios.history.confirmDelete.submit')}
+        onConfirm={history.confirmDelete}
         onClose={history.cancelDelete}
       />
     </>

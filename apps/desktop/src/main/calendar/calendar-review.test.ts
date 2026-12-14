@@ -70,6 +70,7 @@ describe('overlap review', () => {
       onState: () => undefined,
       post: () => undefined,
       zone: () => 'UTC',
+      clockFormat: () => '24h',
     })
 
     const a = await service.save(ics('Client A', 'https://cal.example/a.ics'))

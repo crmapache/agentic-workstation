@@ -5,13 +5,9 @@
 .disclosure {
   @include button-reset;
   @include interactive-surface;
+  @include disclosure-row;
 
-  display: flex;
-  align-items: center;
-  gap: var(--space-1-5);
   width: 100%;
-  min-width: 0;
-  color: var(--color-fg-muted);
   text-align: left;
 
   &:disabled {
@@ -20,25 +16,19 @@
 }
 
 .sm {
-  min-height: var(--size-tree-row);
-  padding: 0 var(--space-1-5);
-  border-radius: var(--radius-sm);
+  @include disclosure-size;
 }
 
 // Строка ленты телефона: нажимается во всю ширину, поэтому ей хватает высоты контрола sm, а
 // не цели касания - строки журнала идут подряд списком. С высотой 44 px лента рассыпалась на
 // пустоты, с md строки всё ещё стояли врозь, и ответы между ними терялись (просьба владельца).
 .touch {
-  min-height: var(--size-control-sm);
-  padding: 0 var(--space-1-5);
-  border-radius: var(--radius-sm);
+  @include disclosure-size(var(--size-control-sm));
 }
 
 // Шапка карточки - радиус карточки; раскрытая продолжается телом, низ без скругления.
 .md {
-  min-height: var(--size-control-md);
-  padding: 0 var(--space-2);
-  border-radius: var(--radius-lg);
+  @include disclosure-size(var(--size-control-md), var(--space-2), var(--radius-lg));
 
   &.expanded {
     border-bottom-right-radius: 0;
@@ -47,9 +37,7 @@
 }
 
 .chevron {
-  flex-shrink: 0;
-  color: var(--color-fg-disabled);
-  transition: transform var(--duration-fast) var(--easing-standard);
+  @include disclosure-chevron;
 
   .expanded & {
     transform: rotate(90deg);

@@ -160,6 +160,10 @@ describe('команды по id разговора - панели, у кото�
     expect(
       await command('conversation.setFast', { conversationId: OPENCODE, fast: true }),
     ).toMatchObject(refusedFor('notSupported'))
+    // Флота workflow нет ни у кого, кроме Claude Code.
+    expect(
+      await command('conversation.readFleetAgent', { conversationId: CODEX, fleetAgentId: 'a1' }),
+    ).toMatchObject(refusedFor('notSupported'))
     // OpenCode откатывает код только вместе с разговором.
     const rewind = (scope: string) =>
       command('conversation.rewind', {

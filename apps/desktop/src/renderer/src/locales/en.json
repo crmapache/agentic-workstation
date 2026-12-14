@@ -6,7 +6,12 @@
     "showLess": "Show less",
     "notInstalled": "Not installed on this computer",
     "notBuiltYet": "not built yet",
-    "chatOnly": "Only in its own chat"
+    "chatOnly": "Only in its own chat",
+    "clock": {
+      "half": "AM or PM",
+      "am": "AM",
+      "pm": "PM"
+    }
   },
   "settings": {
     "title": "Settings",
@@ -73,6 +78,12 @@
       }
     },
     "appearanceDescription": "How the IDE looks",
+    "clock": {
+      "label": "Clock",
+      "description": "How times read across the IDE and in its notifications",
+      "12h": "12-hour",
+      "24h": "24-hour"
+    },
     "textSize": {
       "label": "Text size",
       "value": "{{percent}}%",
@@ -1367,6 +1378,7 @@
       "scenarioNotMoved": "The scenario could not be moved.",
       "orderNotWritten": "The order of the shelf could not be saved.",
       "schedulesNotWritten": "The schedule could not be saved.",
+      "scheduleGone": "This schedule is no longer there.",
       "queueGone": "This queue no longer exists.",
       "queueBusy": "Stop the running scenario first.",
       "queueClosed": "This queue is closed. Start a new one.",
@@ -1442,7 +1454,7 @@
       "running": {
         "progress": "Cards done",
         "cards": "{{done}}/{{total}} cards",
-        "asking": "It is asking",
+        "asking": "Question",
         "askingBlank": "It stopped to ask you something.",
         "answer": "Answer"
       },
@@ -2778,6 +2790,7 @@
       "logIn": "Log in",
       "switchAccount": "Switch account",
       "sendAgainAfter": "Finish the login in the terminal, then send your message again.",
+      "errorLabel": "Error",
       "dismiss": "Dismiss",
       "copied": "Copied",
       "clickToCopy": "Click to copy",
@@ -2954,6 +2967,8 @@
     "tasks": {
       "title": "Tasks",
       "progress": "{{done}} / {{total}}",
+      "expand": "Show the tasks",
+      "collapse": "Hide the tasks",
       "paused": "Paused: nothing is running in this conversation"
     },
     "queue": {

@@ -12,6 +12,7 @@ import { QuoteButton } from '../QuoteButton/QuoteButton'
 import { useQuotableSelection } from '../QuoteButton/QuoteButton.hooks'
 import { TaskCapsules } from '../TaskCapsules/TaskCapsules'
 import { taskCapsules } from '../TaskCapsules/TaskCapsules.utils'
+import { TaskStrip } from '../TaskStrip/TaskStrip'
 import { canReadAloud } from '../../read-aloud/read-aloud.utils'
 import { useCallOfConversation } from '../../voice-call/voice-call.hooks'
 import type { OutgoingMessage } from '../../../lib/attachments'
@@ -36,9 +37,9 @@ import { ConversationSubtitle } from './parts/ConversationSubtitle'
  * просьбе, решение хода над полем, очередь, поле с фото и Stop идущего хода - всё в низу, под
  * пальцем. Пока ход идёт, новое сообщение встаёт в очередь IDE. Вопрос сбоку и настройки
  * разговора (модель, усилие, имя, быстрый режим) - значками в шапке; идущие агенты и фоновые
- * команды - капсулами под шапкой, как в панели IDE; откат - у сообщения в ленте; выделенное в
- * ответе - цитатой в поле кнопкой над лентой. Чего провайдер не умеет (вопрос сбоку, откат,
- * остановка задачи), того на экране нет.
+ * команды - капсулами под шапкой, как в панели IDE; список дел модели - полосой над полем; откат -
+ * у сообщения в ленте; выделенное в ответе - цитатой в поле кнопкой над лентой. Чего провайдер не
+ * умеет (вопрос сбоку, откат, остановка задачи), того на экране нет.
  */
 export const ConversationScreen = ({ route }: { route: RouteOf<'conversation'> }) => {
   const { t } = useTranslation()
@@ -47,7 +48,7 @@ export const ConversationScreen = ({ route }: { route: RouteOf<'conversation'> }
   const deletion = useDeleteConversation(route)
   const { conversation, feed, inventory } = screen
   const provider = inventory?.providers.find((one) => one.id === conversation?.provider)
-  const sheets = useConversationSheets(provider, canReadAloud(inventory) ? route : null)
+  const sheets = useConversationSheets(provider, route, canReadAloud(inventory))
   const working = useWorkingText(conversation, inventory)
   const draftKey = `${route.agentId}|${route.conversationId}`
   const slash = useConversationSlash({
@@ -145,6 +146,7 @@ export const ConversationScreen = ({ route }: { route: RouteOf<'conversation'> }
       overlay={
         <QuoteButton selection={quotable.shown} onHold={quotable.hold} onQuote={handleQuote} />
       }
+      dock={feed && <TaskStrip tasks={feed.tasks} />}
       footer={
         <ConversationFooter
           conversation={conversation}

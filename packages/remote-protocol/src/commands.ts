@@ -57,7 +57,6 @@ export const REFUSED_COMMANDS: readonly string[] = [
   'conversation.shell',
   'conversation.revertChanges',
   'conversation.fork',
-  'conversation.readFleetAgent',
   'scenarios.close',
   'scenarios.save',
   'scenarios.place',

@@ -1,4 +1,4 @@
-import type { CloudState } from '@shared/tracker'
+import type { CloudState } from '@shared/cloud'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 
 import { invoke } from '../lib/ipc'

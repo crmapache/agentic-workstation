@@ -1,3 +1,4 @@
+import type { ScenarioRun } from '@shared/scenario-runs'
 import type { StepLogPage } from '@shared/scenario-view'
 
 import type { StepFeed } from '../providers/scenario-provider'
@@ -21,6 +22,26 @@ export class StepLogs {
    * обновление, и без этого счёта подгруженное начало пропадало бы через три секунды.
    */
   private readonly earlier = new Map<string, number>()
+
+  /**
+   * Лог шага прогона по ключу (`head` - голова): его разговор, только если он и правда этого
+   * прогона. Идущую карточку читают заново - её транскрипт растёт.
+   */
+  ofRun(
+    run: ScenarioRun | null,
+    key: string,
+    earlier: boolean,
+    feedOf: StepFeedOf | null,
+    projectPath: string,
+  ): Promise<StepLogPage> {
+    const step = run?.steps.find((one) => one.key === key)
+    const conversationId = key === 'head' ? run?.headConversationId : step?.conversationId
+
+    if (!run || !conversationId) return Promise.resolve({ found: false, feed: null })
+    if (!step || step.finishedAt === 0) this.forget(conversationId)
+
+    return this.page(feedOf, run.cwd || projectPath, conversationId, earlier)
+  }
 
   async page(
     feedOf: StepFeedOf | null,

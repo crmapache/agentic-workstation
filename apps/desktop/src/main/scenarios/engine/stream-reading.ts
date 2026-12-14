@@ -1,5 +1,7 @@
+import { isRecord } from '@shared/records'
+
 import type { CliMessage } from '../../claude/cli/cli-messages'
-import { isRecord, recordField, stringField, recordsField } from '../../claude/cli/cli-messages'
+import { recordField, stringField, recordsField } from '../../claude/cli/cli-messages'
 
 /**
  * Что движок читает из потока своих процессов: концовки хода, фоновых помощников и живые

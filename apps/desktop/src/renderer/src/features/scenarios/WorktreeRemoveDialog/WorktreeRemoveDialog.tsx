@@ -3,8 +3,7 @@ import { useTranslation } from 'react-i18next'
 
 import { useMutation } from '@tanstack/react-query'
 
-import { Button } from '@agentic-workstation/ui/Button'
-import { Dialog } from '@agentic-workstation/ui/Dialog'
+import { ConfirmDialog } from '@agentic-workstation/ui/ConfirmDialog'
 import { Spinner } from '@agentic-workstation/ui/Spinner'
 
 import { useScenarioActions } from '../scenarios.actions'
@@ -47,21 +46,14 @@ export const WorktreeRemoveDialog = ({ request }: WorktreeRemoveDialogProps) => 
       : t(`scenarios.worktree.${line.kind}`)
 
   return (
-    <Dialog
+    <ConfirmDialog
       open
       title={t('scenarios.worktree.title')}
-      onSubmit={handleSubmit}
-      onClose={close}
-      actions={
-        <>
-          <Button type="button" variant="ghost" onClick={close}>
-            {t('common.cancel')}
-          </Button>
-          <Button type="submit" variant="danger" disabled={!canRemove}>
-            {isDirty ? t('scenarios.worktree.removeAnyway') : t('scenarios.worktree.remove')}
-          </Button>
-        </>
-      }>
+      cancelLabel={t('common.cancel')}
+      confirmLabel={isDirty ? t('scenarios.worktree.removeAnyway') : t('scenarios.worktree.remove')}
+      confirmDisabled={!canRemove}
+      onConfirm={handleSubmit}
+      onClose={close}>
       <div className={styles.body}>
         {workdir?.kind === 'worktree' && (
           <div className={styles.where}>
@@ -86,6 +78,6 @@ export const WorktreeRemoveDialog = ({ request }: WorktreeRemoveDialogProps) => 
           <span>{t('scenarios.worktree.gone')}</span>
         )}
       </div>
-    </Dialog>
+    </ConfirmDialog>
   )
 }

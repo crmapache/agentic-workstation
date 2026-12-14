@@ -9,11 +9,12 @@ import { Tooltip } from '@agentic-workstation/ui/Tooltip'
 
 import styles from '../ScheduleTab.module.scss'
 import type { TimetableRowProps } from '../ScheduleTab.types'
-import { answerChips, minutesOfDay } from '../../scenarios-forms.utils'
-import { countdown, weekdayName } from '../../scenarios-hours.utils'
+import { answerChips } from '../../scenarios-answers.utils'
+import { countdown, weekdayName, minutesOfDay } from '../../scenarios-hours.utils'
 import { momentLabel } from '../../scenarios-moments.utils'
 import { ScenarioFormsAnswers } from '../../ScenarioFormsAnswers/ScenarioFormsAnswers'
 import { clockOfMinutes } from '../../../../lib/dates.utils'
+import { useClockFormat } from '../../../../state/ide-prefs.queries'
 
 /**
  * Строка расписания: час в жёлобе (консольным шрифтом - показание часов) и под ним одно слово о
@@ -21,6 +22,7 @@ import { clockOfMinutes } from '../../../../lib/dates.utils'
  * которого нет ни на одной полке, - серой строкой: с ней осталось одно дело, удалить.
  */
 export const TimetableRow = ({ row, now, onEdit, onRemove, onRunNow }: TimetableRowProps) => {
+  const clockFormat = useClockFormat()
   const { t } = useTranslation()
   const { schedule, scenario, missed } = row
   const rhythm = t(`scenarios.schedule.repeats.${schedule.repeat}`, {
@@ -37,7 +39,7 @@ export const TimetableRow = ({ row, now, onEdit, onRemove, onRunNow }: Timetable
       {/* Пропущенный час стоит по моменту пропуска, а не по нынешнему часу записи. */}
       <span className={styles.gutter}>
         <span className={styles.clock}>
-          {clockOfMinutes(missed ? minutesOfDay(row.at) : schedule.at)}
+          {clockOfMinutes(missed ? minutesOfDay(row.at) : schedule.at, clockFormat)}
         </span>
         <span className={clsx(styles.away, missed && styles.awayMissed)}>
           {missed
@@ -53,7 +55,7 @@ export const TimetableRow = ({ row, now, onEdit, onRemove, onRunNow }: Timetable
           {!missed && schedule.repeat !== 'once' && schedule.missedAt > 0 && (
             <span className={styles.missedNote}>
               {t('scenarios.schedule.missedAt', {
-                when: momentLabel(schedule.missedAt, words, now),
+                when: momentLabel(schedule.missedAt, words, now, clockFormat),
               })}
             </span>
           )}

@@ -55,13 +55,51 @@ export type TrackerPort = {
  * пользуются окно и телефон Remote Control. Сценарии и разговоры - теми же портами, что у моста
  * телефона: оба - управление IDE извне окна, и правила у них одни.
  */
+/**
+ * Сценарии для коннектора самой IDE - ровно то, что зовут его инструменты. Сужение по проектам
+ * (workstation-scope.ts) оборачивает каждый метод этого типа: новый метод без обёртки не соберётся.
+ */
+export type ScopedScenariosPort = Pick<
+  ScenariosPort,
+  | 'queuesView'
+  | 'start'
+  | 'act'
+  | 'run'
+  | 'control'
+  | 'answer'
+  | 'tell'
+  | 'carryOn'
+  | 'shelves'
+  | 'fetch'
+  | 'delete'
+  | 'save'
+  | 'schedule'
+  | 'unschedule'
+>
+
+/** Панель провайдера для коннектора самой IDE - то, что зовут его инструменты; сужение - так же. */
+export type PanelPort = Pick<
+  ConversationsPort,
+  | 'provider'
+  | 'info'
+  | 'getState'
+  | 'getFeed'
+  | 'send'
+  | 'enqueue'
+  | 'interrupt'
+  | 'history'
+  | 'openHistory'
+  | 'newConversation'
+  | 'newTabMode'
+>
+
 export type WorkstationPorts = {
   projects: ProjectsPort
-  scenarios: ScenariosPort
+  scenarios: ScopedScenariosPort
   tasks: TasksPort
   tracker: TrackerPort
   /** Панели провайдеров по порядку: первой - Claude Code. */
-  panels: () => readonly ConversationsPort[]
+  panels: () => readonly PanelPort[]
   /** Календарь звонков (ADR 0114): на всю IDE, не на проект. */
   calendar: () => CalendarPort | null
   /** Обновление самой IDE (ADR 0182): проверить выпуск сейчас, не дожидаясь таймера. */

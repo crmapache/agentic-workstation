@@ -97,10 +97,6 @@ export const widthOf = (items: readonly RoadItem[], metrics: RoadMetrics): numbe
     : items.reduce((sum, item) => sum + (item.kind === 'stop' ? metrics.stop : metrics.fold), 0) +
       (items.length - 1) * metrics.link
 
-/** Полная ширина дороги без складок. */
-export const roadWidth = (count: number, metrics: RoadMetrics): number =>
-  count > 0 ? count * metrics.stop + (count - 1) * metrics.link : 0
-
 /** Самая длинная раскладка, что влезает в width. */
 export const roadLayout = (
   count: number,

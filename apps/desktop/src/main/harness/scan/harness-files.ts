@@ -2,6 +2,8 @@ import { createHash } from 'node:crypto'
 import { stat, readdir, readFile, realpath } from 'node:fs/promises'
 import { join, relative } from 'node:path'
 
+import { isRecord } from '@shared/records'
+
 import { FILE_TEXT_MAX, READ_CACHE_MAX, FOLDER_FILES_MAX } from '../harness.constants'
 
 type Cached = { mtimeMs: number; size: number; text: string }
@@ -59,9 +61,6 @@ export const readJson = async (file: string): Promise<Record<string, unknown>> =
     return {}
   }
 }
-
-export const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
 
 export const isFile = (file: string): Promise<boolean> =>
   stat(file).then(

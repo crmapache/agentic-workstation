@@ -13,3 +13,6 @@ export const DRAFT_TITLE_CHARS = 60
  * пачка раз в два кадра гладкая для глаза и не забивает IPC.
  */
 export const FEED_FLUSH_MS = 33
+
+/** Сколько откат ждёт, пока остановленный ход отпустит разговор, прежде чем резать. */
+export const REWIND_STOP_WAIT_MS = 10_000

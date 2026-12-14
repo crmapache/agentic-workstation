@@ -2,30 +2,28 @@ import type { TFunction } from 'i18next'
 
 import type { FeedItem, ToolFeedItem } from '@shared/conversation-feed'
 
+import { agentEnd } from '@agentic-workstation/feed-rules/agent-run'
+
 import { CLOSED_KEYS } from '../agents.constants'
 import type { EndNote, JournalRow } from './AgentLog.types'
 
 /**
- * Чем кончился агент, если не ответом: закрыт без ответа (процесс умер, ход кончился,
- * транскрипт молчит) - причиной; упал или остановлен - так и сказано. Убитый агент без
- * этой строки выглядел бы точь-в-точь как закончивший, с обрывком отчёта на месте.
+ * Чем кончился агент, если не ответом, - строкой окна (правило - feed-rules/agent-run, одно с
+ * телефоном): убитый агент без неё выглядел бы точь-в-точь как закончивший.
  */
 export const endNoteOf = (t: TFunction, tool: ToolFeedItem): EndNote | null => {
-  if (tool.status === 'interrupted' && tool.closedReason) {
-    const tone = tool.closedReason === 'replay' || tool.closedReason === 'untracked' ? 'dim' : 'bad'
+  const end = agentEnd(tool.status, tool.closedReason, tool.task?.outcome ?? null)
 
-    return { text: t(CLOSED_KEYS[tool.closedReason]), tone }
+  if (!end) return null
+
+  switch (end.kind) {
+    case 'closed':
+      return { text: t(CLOSED_KEYS[end.reason]), tone: end.tone }
+    case 'failed':
+      return { text: t('agentPanel.agents.failedBeforeFinishing'), tone: end.tone }
+    case 'stopped':
+      return { text: t('agentPanel.agents.stoppedBeforeFinishing'), tone: end.tone }
   }
-
-  if (tool.task?.outcome === 'failed') {
-    return { text: t('agentPanel.agents.failedBeforeFinishing'), tone: 'bad' }
-  }
-
-  if (tool.task?.outcome === 'stopped' || tool.status === 'interrupted') {
-    return { text: t('agentPanel.agents.stoppedBeforeFinishing'), tone: 'bad' }
-  }
-
-  return null
 }
 
 /** Шаги агента строками журнала: мысли подряд - одной строкой, как в ленте. */

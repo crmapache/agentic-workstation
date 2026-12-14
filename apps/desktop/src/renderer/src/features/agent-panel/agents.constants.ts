@@ -10,12 +10,6 @@ import type { StreamSelection } from './streams.types'
  */
 export const MAX_JOURNAL_STEPS = 300
 
-/**
- * Сколько задания агента показывать (как в ACC): промпт пишется для машины и бывает
- * сколь угодно длинным, а суть поручения всегда в начале.
- */
-export const PROMPT_SHOWN_CHARS = 4_000
-
 /** Почему агент закрыт без ответа - словами со стороны агента: он «возвращается», а не «заканчивается». */
 export const CLOSED_KEYS: Record<ClosedReason, ParseKeys> = {
   replay: 'agentPanel.agents.closed.replay',

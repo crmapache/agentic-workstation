@@ -2,9 +2,9 @@ import { stat, lstat, rmdir, realpath } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join, dirname, resolve } from 'node:path'
 
-import { isGitScope } from '../search/git-scope'
 import { stderrOf, exitCodeOf, summarizeGitError } from './git-output'
 import { git } from './git-runner'
+import { isGitScope } from './git-scope'
 import { WorktreeError } from './git-worktree-state'
 
 /**

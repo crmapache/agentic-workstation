@@ -1,4 +1,5 @@
 import { isAvailableIn } from '@shared/connector-availability'
+import type { ConnectorKind } from '@shared/connectors'
 import { walkthroughMissing } from '@shared/walkthrough'
 
 import type { LiveConnector } from './connector-live'
@@ -21,6 +22,33 @@ export type LaunchEnds = {
   release: (launch: Launch) => void
   idle: (conversationId: string) => void
   endConversation: (conversationId: string) => void
+}
+
+/**
+ * Что разговору можно без вопроса «разрешить?» - у каждого вида: весь сервер, список инструментов
+ * или ничего. Уведомления самому человеку (ADR 0069) - весь сервер. Показ (ADR 0134, 0138) рисует
+ * поверх экрана и ждёт человека в звонке, который тот начал сам, - без вопроса; кусок показа
+ * (show) нажимает и печатает и спрашивается, как Computer Use. У самой IDE (ADR 0090) - только
+ * чтение: запуск сценария или письмо соседнему разговору человек разрешает сам. Хранилище
+ * (ADR 0168) - только список; команда с секретами - как Bash.
+ */
+const ALLOWED_WITHOUT_ASK: Record<ConnectorKind, 'server' | readonly string[]> = {
+  gmail: [],
+  calendar: [],
+  notion: [],
+  slack: [],
+  atlassian: [],
+  todoist: [],
+  playwright: [],
+  browser: [],
+  computer: [],
+  walkthrough: WALKTHROUGH_READ_TOOLS,
+  notifications: 'server',
+  workstation: WORKSTATION_READ_TOOLS,
+  vault: ['vault_list'],
+  mcp: [],
+  command: [],
+  http: [],
 }
 
 /**
@@ -129,17 +157,9 @@ export class GatewayHost {
   /**
    * Процесс с допуском (ADR 0114): только выданные серверы и инструменты, все - без вопроса
    * человеку (их выбрал он сам, настраивая источник), ни уведомлений, ни самой IDE. Выключенный
-   * коннектор не выдаётся. Нечего выдать - null.
+   * коннектор не выдаётся. Нечего выдать - null. Ключ - в памяти: исполнитель берёт серверы, как
+   * умеет его CLI (Claude Code пишет из них свой файл на время вопроса, providers/claude/claude-ask.ts).
    */
-  openGranted(workDir: string, grant: LaunchGrant): Promise<McpLaunch | null> {
-    const plan = this.grantedPlan(grant)
-
-    return plan
-      ? this.launches.issue(workDir, plan.entries, plan.allowed, grant)
-      : Promise.resolve(null)
-  }
-
-  /** То же без файла - процессу, который берёт серверы флагами (Codex, ACP, OpenCode). */
   openGrantedInMemory(workDir: string, grant: LaunchGrant): GatewayLaunch | null {
     const plan = this.grantedPlan(grant)
 
@@ -182,30 +202,18 @@ export class GatewayHost {
         : []
     })
 
-    // Уведомления самому человеку (ADR 0069) - без вопроса «разрешить?»: правило на весь сервер.
-    // У самой IDE (ADR 0090) без вопроса - только чтение: запуск сценария или письмо соседнему
-    // разговору человек разрешает сам, как любое действие.
+    // Без вопроса «разрешить?» - то, что разрешено виду (ALLOWED_WITHOUT_ASK).
     const allowed = this.registry.connectors
       .filter(
         (connector) =>
           connector.enabled && entries.some((entry) => entry.name === connector.serverName),
       )
       .flatMap((connector) => {
-        if (connector.kind === 'notifications') return [`mcp__${connector.serverName}`]
+        const rule = ALLOWED_WITHOUT_ASK[connector.kind]
 
-        // Показ (ADR 0134, 0138) рисует поверх экрана и ждёт человека в звонке, который тот начал
-        // сам, - без вопроса; кусок показа (show) нажимает и печатает и спрашивается, как Computer Use.
-        // Хранилище (ADR 0168): без вопроса - только список; команда с секретами - как Bash.
-        const tools =
-          connector.kind === 'walkthrough'
-            ? WALKTHROUGH_READ_TOOLS
-            : connector.kind === 'workstation'
-              ? WORKSTATION_READ_TOOLS
-              : connector.kind === 'vault'
-                ? ['vault_list']
-                : []
-
-        return tools.map((tool) => `mcp__${connector.serverName}__${tool}`)
+        return rule === 'server'
+          ? [`mcp__${connector.serverName}`]
+          : rule.map((tool) => `mcp__${connector.serverName}__${tool}`)
       })
     // Свои серверы IDE работают на сам разговор и разрешены без вопроса, как уведомления.
     const all = [...own, ...entries]

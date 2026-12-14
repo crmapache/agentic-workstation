@@ -225,6 +225,8 @@ describe('слова телефона', () => {
     expect(parsePhoneMessage(read)).toEqual(read)
     expect(parsePhoneMessage({ ...read, n: 70000 })).toBeNull()
     expect(parsePhoneMessage({ ...read, itemId: '' })).toBeNull()
+    // id разговора - той же формы, что в командах: с «_» его нет.
+    expect(parsePhoneMessage({ ...read, conversationId: 'a_b' })).toBeNull()
     expect(parsePhoneMessage({ p: 1, k: 'voice', act: 'stopReading', ref: 'r1' })).not.toBeNull()
   })
 

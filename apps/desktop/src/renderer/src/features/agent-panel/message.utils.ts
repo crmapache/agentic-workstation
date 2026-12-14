@@ -1,11 +1,11 @@
 import type { FeedItem, UserFeedItem } from '@shared/conversation-feed'
 import type { DraftChip, DraftToken, MessageDraft } from '@shared/message-draft'
+import { isPastedImage, pastedCaption } from '@shared/message-draft'
 
 import type { ClipboardPicture } from '../../lib/draft-clipboard'
 import type { FilePlace } from '../../state/selection.store'
 import { chipLabel, pasteLineCount } from './chips.utils'
 import { clipboardTextOf } from './draft-clipboard.utils'
-import { isPastedImage } from './draft.utils'
 import { normalise, kindOfPath, replayedDraft } from './message-replay.utils'
 import { RANGE_LABEL, PASTE_OPEN_CHARS, PASTE_BLOCK_CHARS } from './message.constants'
 
@@ -21,7 +21,7 @@ const withImageChips = (draft: MessageDraft, imageCount: number): MessageDraft =
 
   const added = Array.from({ length: imageCount - chipped }, (_, index): DraftToken[] => [
     ...(index > 0 || draft.tokens.length > 0 ? [{ kind: 'text', value: ' ' } as const] : []),
-    { kind: 'chip', chip: { kind: 'img', value: `Image #${chipped + index + 1}` } },
+    { kind: 'chip', chip: { kind: 'img', value: pastedCaption(chipped + index + 1) } },
   ])
 
   return { ...draft, tokens: mergeText([...draft.tokens, ...added.flat()]) }

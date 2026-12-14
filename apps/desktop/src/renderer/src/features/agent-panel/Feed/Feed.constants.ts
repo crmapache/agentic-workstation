@@ -1,7 +1,10 @@
 import type { FeedRow } from '../panel.types'
 import type { RowRhythm } from './Feed.types'
 
-/** На каком расстоянии от низа лента ещё считается «у низа» и держится там. */
+/**
+ * Запас у низа: докрутил вниз ближе - лента снова держится у низа. Отпускает её любой шаг вверх,
+ * и внутри запаса тоже (feed-rules/stick-to-bottom).
+ */
 export const PIN_THRESHOLD_PX = 32
 
 /**

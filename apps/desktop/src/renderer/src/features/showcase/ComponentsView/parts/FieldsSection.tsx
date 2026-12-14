@@ -1,8 +1,9 @@
 import { useState } from 'react'
-import { Search } from 'lucide-react'
+import { Search, CaseSensitive } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
 import { CodeSnippet } from '@agentic-workstation/ui/CodeSnippet'
+import { IconButton } from '@agentic-workstation/ui/IconButton'
 import { ProgressBar } from '@agentic-workstation/ui/ProgressBar'
 import { Spinner } from '@agentic-workstation/ui/Spinner'
 import { TextArea } from '@agentic-workstation/ui/TextArea'
@@ -25,6 +26,7 @@ import { SelectFieldSpecimen } from './SelectFieldSpecimen'
 export const FieldsSection = () => {
   const { t } = useTranslation('showcase')
   const [query, setQuery] = useState('')
+  const [chatQuery, setChatQuery] = useState('')
   const [branch, setBranch] = useState('main')
   const [note, setNote] = useState('')
 
@@ -38,6 +40,18 @@ export const FieldsSection = () => {
           placeholder={t('samples.searchPlaceholder')}
           value={query}
           onChange={setQuery}
+        />
+        {/* Кнопки внутри поля справа (trailing): поиск по чатам - стереть и переключатели. */}
+        <TextField
+          label={t('samples.search')}
+          hideLabel
+          icon={Search}
+          placeholder={t('samples.searchPlaceholder')}
+          value={chatQuery}
+          trailing={
+            <IconButton icon={CaseSensitive} size="sm" label={t('samples.matchCase')} active />
+          }
+          onChange={setChatQuery}
         />
         <TextField
           label={t('samples.fieldLabel')}

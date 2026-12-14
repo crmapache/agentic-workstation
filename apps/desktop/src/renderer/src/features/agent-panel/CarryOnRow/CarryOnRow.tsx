@@ -3,10 +3,11 @@ import { useTranslation } from 'react-i18next'
 import { Button } from '@agentic-workstation/ui/Button'
 import { NoteLine } from '@agentic-workstation/ui/NoteLine'
 
-import { useNow } from '../clock.hooks'
 import { usePutPanelState } from '../panel-state.hooks'
 import { formatClock } from '../UserMessage/UserMessage.utils'
 import { invoke } from '../../../lib/ipc'
+import { useNow } from '../../../lib/now.hooks'
+import { useClockFormat } from '../../../state/ide-prefs.queries'
 import { CARRY_ON_TICK_MS } from './CarryOnRow.constants'
 import type { CarryOnRowProps } from './CarryOnRow.types'
 
@@ -18,13 +19,14 @@ import type { CarryOnRowProps } from './CarryOnRow.types'
  */
 export const CarryOnRow = ({ conversation }: CarryOnRowProps) => {
   const { t } = useTranslation()
+  const clockFormat = useClockFormat()
   const put = usePutPanelState('claude')
   const plan = conversation.carryOn
   const now = useNow(plan !== undefined, CARRY_ON_TICK_MS)
 
   if (!plan || conversation.status !== 'idle' || plan.until <= now) return null
 
-  const clock = formatClock(plan.until)
+  const clock = formatClock(plan.until, clockFormat)
 
   const handleCancel = () =>
     void put(invoke('claudePanel:cancelCarryOn', { conversationId: conversation.id }))

@@ -19,8 +19,8 @@ import { openAiCostOf } from './openai-pricing'
  * (usage.speed = 'fast') - вдвое дороже обычного.
  *
  * Поменялись цены (здесь или в таблице другого провайдера) - поправить таблицу и поднять
- * PRICES_VERSION: при запуске стоимость ответов провайдеров из PRICED_PROVIDERS в базе
- * пересчитается (stats-engine.ts).
+ * PRICES_VERSION: при запуске стоимость ответов всех провайдеров в базе пересчитается тем же
+ * правилом answerCostOf (stats-engine.ts); записанное самим провайдером (открытые модели) - остаётся.
  */
 export const PRICES_VERSION = '2026-11-19'
 
@@ -103,9 +103,6 @@ export const costOf = (model: string, tokens: AnswerTokens): number => {
 
   return (dollars / 1_000_000) * (tokens.fast ? 2 : 1)
 }
-
-/** Провайдеры, чью стоимость считает таблица IDE: её и пересчитывает смена цен. */
-export const PRICED_PROVIDERS: readonly ProviderId[] = ['claude', 'codex', 'antigravity', 'kimi']
 
 /**
  * Antigravity гоняет и чужие модели: Claude - по таблице выше, остальное (Gemini, GPT-OSS) - по

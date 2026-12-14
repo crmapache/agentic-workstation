@@ -3,7 +3,7 @@ import type { FormEvent } from 'react'
 import { KeyRound } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
-import type { CloudKeyCode } from '@shared/tracker'
+import type { CloudKeyCode } from '@shared/cloud'
 
 import { Button } from '@agentic-workstation/ui/Button'
 import { TextField } from '@agentic-workstation/ui/TextField'

@@ -1,5 +1,3 @@
-@use '@agentic-workstation/ui/mixins' as *;
-
 .panelScreen {
   display: flex;
   flex-direction: column;
@@ -15,31 +13,7 @@
   margin-bottom: calc(-1 * var(--space-2));
 }
 
-// Итог действия - тонированная плашка; ошибка - красная, остальное - справочным тоном.
-.notice {
-  --tone: var(--color-info);
-
-  @include tinted-plaque(var(--tone));
-
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-2) var(--space-3);
-  border-radius: var(--radius-md);
-  font-size: var(--font-size-sm);
-
-  &[data-tone='success'] {
-    --tone: var(--color-success);
-  }
-
-  &[data-tone='danger'] {
-    --tone: var(--color-danger);
-  }
-}
-
+// Итог действия (Notice) - как его написал CLI, с переносами строк.
 .noticeText {
-  flex: 1;
-  min-width: 0;
   white-space: pre-wrap;
-  overflow-wrap: anywhere;
 }

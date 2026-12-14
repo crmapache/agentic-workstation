@@ -277,27 +277,3 @@ export type TrackerSendOutcome =
   /** sent - карточки, ушедшие запуском; placeholders - ушедшие пометками (без сценария). */
   | { ok: true; board: TrackerBoard; queueId: string; sent: string[]; placeholders: string[] }
   | { ok: false; code: TrackerSendCode; cardId: string | null }
-
-/** Состояние облака: окно показывает его значком на шапке трекера. */
-export type CloudStatus = 'off' | 'connecting' | 'synced' | 'syncing' | 'offline' | 'error'
-
-/** Почему облако не работает: код для окна. */
-export type CloudFailure =
-  'noKeychain' | 'keyLost' | 'rejected' | 'accountFull' | 'server' | 'badReply'
-
-export type CloudState = {
-  status: CloudStatus
-  /** Начало отпечатка ключа аккаунта: видно, один ли аккаунт на двух компьютерах. */
-  accountId: string | null
-  /** Ключ уже копировали: до этого значок облака зовёт сохранить ключ. */
-  keySaved: boolean
-  lastSyncAt: number | null
-  /** Правки, которые ещё не ушли в облако. */
-  pending: number
-  failure: CloudFailure | null
-}
-
-/** Почему ключ не принят: не ключ, нет связки ключей, человек отказался в окне подтверждения. */
-export type CloudKeyCode = 'badKey' | 'noKeychain' | 'cancelled'
-
-export type CloudKeyOutcome = { ok: true; state: CloudState } | { ok: false; code: CloudKeyCode }

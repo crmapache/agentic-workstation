@@ -1,7 +1,6 @@
 import { join } from 'node:path'
 
 import type { ClaudeService } from '../claude-service'
-import { locateClaudeCli } from '../cli/cli-locator'
 import { broadcast } from '../../ipc/broadcast'
 import type { WorkspaceService } from '../../workspace/workspace-service'
 import { SearchDesk } from './search-desk'
@@ -19,11 +18,7 @@ export const startConversationSearch = (setup: {
 }) => {
   const search = new SearchDesk({
     dir: join(setup.userData, SEARCH_DIR_NAME),
-    cli: async () => {
-      const cli = await locateClaudeCli()
-
-      return cli && { ...cli, env: setup.claude.accounts.envFor(cli.env) }
-    },
+    cli: () => setup.claude.cli.onAccount(),
     onStep: (step) => broadcast('claudeSearch:step', step),
   })
 

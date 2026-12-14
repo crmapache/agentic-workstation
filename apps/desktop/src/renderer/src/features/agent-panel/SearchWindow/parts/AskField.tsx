@@ -33,7 +33,9 @@ export const AskField = ({
 
   return (
     <div className={styles.ask}>
-      <div className={styles.askField}>
+      <div
+        className={styles.askField}
+        data-align-ignore="многострочное поле: кнопки стоят по первой строке, а не по середине поля">
         <textarea
           ref={areaRef}
           className={styles.area}

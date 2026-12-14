@@ -51,7 +51,7 @@ export const MoveDialog = ({ project, moves, label, onClose }: MoveDialogProps) 
       onClose={onClose}
       actions={
         <>
-          <Button type="button" onClick={onClose}>
+          <Button type="button" variant="ghost" onClick={onClose}>
             {t('common.cancel')}
           </Button>
           <Button type="submit" variant="primary" disabled={moveAction.isPending}>

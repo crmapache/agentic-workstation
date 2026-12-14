@@ -1,3 +1,4 @@
+import { slashQuery, matchCommands, matchArguments } from '@agentic-workstation/feed-rules/slash'
 import type { SlashCommandWire } from '@agentic-workstation/remote-protocol/conversation-wire-types'
 
 /**
@@ -42,35 +43,6 @@ export type LocalCommand = { name: string; argument: string }
 /** Список листается сам; потолок - от бесконечного списка, а не от полного. */
 export const MAX_SUGGESTIONS = 50
 
-/** Что набрано после «/»; пробел - имя кончилось, null - строка уже не про команду. */
-export const slashQuery = (head: string): string | null => {
-  if (!head.startsWith('/')) return null
-
-  const rest = head.slice(1)
-
-  return /\s/.test(rest) ? null : rest
-}
-
-/** Сначала начинающиеся с набранного - это и ищут, набирая первые буквы, потом содержащие. */
-export const matchCommands = (
-  commands: readonly SlashCommandWire[],
-  query: string,
-  limit = MAX_SUGGESTIONS,
-): SlashCommandWire[] => {
-  const needle = query.toLowerCase()
-
-  if (!needle) return commands.slice(0, limit)
-
-  const starts = commands.filter((command) => command.name.toLowerCase().startsWith(needle))
-  const contains = commands.filter((command) => {
-    const name = command.name.toLowerCase()
-
-    return !name.startsWith(needle) && name.includes(needle)
-  })
-
-  return [...starts, ...contains].slice(0, limit)
-}
-
 /** Где в подписи набранное: подсветка совпадения, как в списке окна. */
 const marksOf = (label: string, query: string, offset: number): SlashMark[] => {
   const at = query ? label.toLowerCase().indexOf(query.toLowerCase(), offset) : -1
@@ -99,13 +71,15 @@ export const slashState = (
   const query = slashQuery(head)
 
   if (query !== null) {
-    const rows = matchCommands(commands, query).map((command): SlashRow => ({
-      id: command.name,
-      label: `/${command.name}`,
-      description: command.hint || command.argumentHint,
-      group: command.group,
-      marks: marksOf(`/${command.name}`, query, 1),
-    }))
+    const rows = matchCommands(commands, query, (command) => command.name, MAX_SUGGESTIONS).map(
+      (command): SlashRow => ({
+        id: command.name,
+        label: `/${command.name}`,
+        description: command.hint || command.argumentHint,
+        group: command.group,
+        marks: marksOf(`/${command.name}`, query, 1),
+      }),
+    )
 
     return rows.length > 0
       ? { kind: 'commands', command: '', rows, total: commands.length, key: `/${query}` }
@@ -116,17 +90,18 @@ export const slashState = (
 
   if (!argument) return null
 
-  const needle = argument.query.toLowerCase()
-  const rows = argument.options
-    .filter((option) => option.value.toLowerCase().startsWith(needle))
-    .slice(0, MAX_SUGGESTIONS)
-    .map((option): SlashRow => ({
-      id: option.value,
-      label: option.value,
-      description: option.hint,
-      group: null,
-      marks: marksOf(option.value, argument.query, 0),
-    }))
+  const rows = matchArguments(
+    argument.options,
+    argument.query,
+    (option) => option.value,
+    MAX_SUGGESTIONS,
+  ).map((option): SlashRow => ({
+    id: option.value,
+    label: option.value,
+    description: option.hint,
+    group: null,
+    marks: marksOf(option.value, argument.query, 0),
+  }))
 
   return rows.length > 0
     ? {

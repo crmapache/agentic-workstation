@@ -8,6 +8,7 @@ import styles from '../RemoteModal.module.scss'
 import type { PhoneListProps } from '../RemoteModal.types'
 import { seenAt } from '../RemoteModal.utils'
 import { useRemoteActions } from '../../remote.queries'
+import { useClockFormat } from '../../../../state/ide-prefs.queries'
 
 /**
  * Спаренные телефоны: имя (его назвал сам телефон), отпечаток, на связи ли, включены ли на нём
@@ -15,6 +16,7 @@ import { useRemoteActions } from '../../remote.queries'
  */
 export const PhoneList = ({ devices }: PhoneListProps) => {
   const { t, i18n } = useTranslation()
+  const clockFormat = useClockFormat()
   const { revoke } = useRemoteActions()
 
   return (
@@ -31,7 +33,7 @@ export const PhoneList = ({ devices }: PhoneListProps) => {
                   {device.lastSeenAt > 0
                     ? t('remote.phones.seen', {
                         fingerprint: device.fingerprint,
-                        when: seenAt(device.lastSeenAt, i18n.language),
+                        when: seenAt(device.lastSeenAt, clockFormat, i18n.language),
                       })
                     : device.fingerprint}
                 </span>

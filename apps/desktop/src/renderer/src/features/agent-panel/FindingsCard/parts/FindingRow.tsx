@@ -1,10 +1,11 @@
 import { useState } from 'react'
-import clsx from 'clsx'
 import { useTranslation } from 'react-i18next'
 
+import { Badge } from '@agentic-workstation/ui/Badge'
+import { letterCase } from '@agentic-workstation/ui/Badge.utils'
 import { Disclosure } from '@agentic-workstation/ui/Disclosure'
 
-import { OUTCOME_KEYS } from '../FindingsCard.constants'
+import { OUTCOME_KEYS, OUTCOME_TONES } from '../FindingsCard.constants'
 import styles from '../FindingsCard.module.scss'
 import type { FindingRowProps } from '../FindingsCard.types'
 import { findingPlace } from '../FindingsCard.utils'
@@ -19,6 +20,7 @@ export const FindingRow = ({ finding }: FindingRowProps) => {
   const { t } = useTranslation()
   const [isOpen, setIsOpen] = useState(false)
   const outcome = finding.outcome
+  const unconfirmed = t('agentPanel.agents.findings.unconfirmed')
 
   const handleToggle = () => setIsOpen((value) => !value)
 
@@ -26,15 +28,21 @@ export const FindingRow = ({ finding }: FindingRowProps) => {
     <div className={styles.finding}>
       <Disclosure expanded={isOpen} onClick={handleToggle}>
         <span className={styles.place}>{findingPlace(finding)}</span>
-        {finding.category && <span className={styles.tag}>{finding.category}</span>}
+        {finding.category && (
+          <Badge variant="soft" tone="neutral">
+            {finding.category}
+          </Badge>
+        )}
         {/* PLAUSIBLE - проверка не подтвердила: читать это как установленный факт и есть ошибка. */}
         {finding.verdict === 'PLAUSIBLE' && (
-          <span className={styles.maybe}>{t('agentPanel.agents.findings.unconfirmed')}</span>
+          <span className={styles.maybe} data-case={letterCase(unconfirmed)}>
+            {unconfirmed}
+          </span>
         )}
         {outcome && (
-          <span className={clsx(styles.tag, outcome === 'fixed' ? styles.fixed : styles.skipped)}>
+          <Badge variant="soft" tone={OUTCOME_TONES[outcome]}>
             {t(OUTCOME_KEYS[outcome])}
-          </span>
+          </Badge>
         )}
       </Disclosure>
       <div className={styles.summary}>

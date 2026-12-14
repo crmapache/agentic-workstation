@@ -1,7 +1,9 @@
 import type { TFunction } from 'i18next'
 
+import type { ClockFormat } from '@shared/clock'
 import type { RunMove, RunNote, RunStep, RunLimit, ScenarioRun } from '@shared/scenario-runs'
 
+import { clockLabel } from '../../lib/dates.utils'
 import { formatCost, formatTokens, formatDuration } from './scenarios-format.utils'
 import { LIMIT_WINDOW_KEYS } from './scenarios-run.constants'
 import type { StageStanding } from './scenarios-timeline.utils'
@@ -85,10 +87,6 @@ export const stageVerdictWords = (
 export const itemLabelOf = (step: Pick<RunStep, 'item'>): string =>
   step.item && step.item.count > 0 ? step.item.label : ''
 
-/** Час по часам читающего: с ним сравнивают свой вечер. */
-export const clockOf = (at: number): string =>
-  new Date(at).toLocaleTimeString('en', { hour: 'numeric', minute: '2-digit' })
-
 /** Аккаунт, как его называет таймлайн: имя от человека или адрес; пусто - вход самого CLI. */
 const accountName = (t: TFunction, name: string): string =>
   name || t('scenarios.run.limit.defaultAccount')
@@ -101,7 +99,7 @@ export const limitName = (t: TFunction, window: string): string => {
 }
 
 /** Фраза заметки панели (who: panel): переехала на другой аккаунт или ждёт лимита. */
-export const moveWords = (t: TFunction, move: RunMove): string => {
+export const moveWords = (t: TFunction, move: RunMove, format: ClockFormat): string => {
   const to = accountName(t, move.to)
 
   if (move.reason === 'choice') return t('scenarios.run.moves.choice', { to })
@@ -119,16 +117,16 @@ export const moveWords = (t: TFunction, move: RunMove): string => {
   // Ожидание говорит, когда прогон пойдёт сам, - если это известно.
   const later =
     move.waits && move.until > 0
-      ? t('scenarios.run.moves.goesOnAt', { clock: clockOf(move.until) })
+      ? t('scenarios.run.moves.goesOnAt', { clock: clockLabel(move.until, format) })
       : ''
 
   return [sentence, later].filter(Boolean).join(' ')
 }
 
 /** Строка LIMIT, пока прогон пережидает лимит: чей, какое окно, когда пойдёт сам. */
-export const limitWords = (t: TFunction, limit: RunLimit): string => {
+export const limitWords = (t: TFunction, limit: RunLimit, format: ClockFormat): string => {
   const account = accountName(t, limit.account)
-  const clock = clockOf(limit.until)
+  const clock = clockLabel(limit.until, format)
 
   return limit.reason === 'unfit'
     ? t('scenarios.run.limit.unfitResting', { account, clock })

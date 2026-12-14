@@ -16,6 +16,26 @@ export const DRAFT_KEPT_MS = 10 * 60_000
 type Draft = { path: string; scenario: Scenario; scope: ScenarioScope; at: number }
 
 /**
+ * Полка сценариев - остаток команд сценариев после ScenarioCommands: новая команда, которую не
+ * разобрали ни там, ни здесь, не соберётся.
+ */
+export type ShelfCommand = Extract<
+  Command,
+  {
+    name:
+      | 'scenarios.shelves'
+      | 'scenarios.fetch'
+      | 'scenarios.duplicate'
+      | 'scenarios.delete'
+      | 'scenarios.draft'
+      | 'scenarios.saveDraft'
+      | 'scenarios.cancelDraft'
+      | 'scenarios.schedule'
+      | 'scenarios.unschedule'
+  }
+>
+
+/**
  * Черновики с телефона - под своей приставкой: номер называет телефон, с номером черновика окна
  * он не совпадёт и чужой черновик не отменит.
  */
@@ -37,7 +57,7 @@ export class ShelfCommands {
     private readonly clock: () => number = Date.now,
   ) {}
 
-  async run(command: Command): Promise<Outcome> {
+  async run(command: ShelfCommand): Promise<Outcome> {
     const { scenarios } = this.ports
 
     switch (command.name) {
@@ -91,8 +111,6 @@ export class ShelfCommands {
 
         return scenarioOutcome(await scenarios.unschedule(path, command.args.scheduleId))
       }
-      default:
-        return fail('unknownCommand')
     }
   }
 

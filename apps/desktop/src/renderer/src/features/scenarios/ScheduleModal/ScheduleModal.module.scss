@@ -1,5 +1,3 @@
-@use '@agentic-workstation/ui/mixins' as *;
-
 // Поля один под другим, каждое со своей подписью - как в окне запуска сценария.
 .body {
   display: flex;
@@ -42,25 +40,7 @@
   font-size: var(--font-size-xs);
 }
 
-.timeRow {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
-}
-
 // Вкладки ритма и дня - по своей ширине, а не на всю строку формы.
 .picker {
   display: flex;
-}
-
-.timeColon {
-  @include code-font;
-
-  color: var(--color-fg-subtle);
-}
-
-.due {
-  color: var(--color-fg-subtle);
-  font-size: var(--font-size-xs);
 }

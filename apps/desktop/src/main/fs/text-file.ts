@@ -10,10 +10,10 @@ import {
   failureOf,
   versionOf,
   decodeText,
-  insideRoot,
   isTextStart,
   outsideFile,
   relativeInside,
+  resolveInsideRootOrThrow,
 } from './text-file.utils'
 
 const MISSING: FileRead = { kind: 'missing' }
@@ -104,7 +104,7 @@ export const readTextFile = async (
   relativePath: string,
   known: FileVersion | null = null,
 ): Promise<FileRead> => {
-  const absolute = insideRoot(rootPath, relativePath)
+  const absolute = resolveInsideRootOrThrow(rootPath, relativePath)
 
   return readAt(absolute, relativePath, known, () => locateReal(rootPath, absolute, relativePath))
 }

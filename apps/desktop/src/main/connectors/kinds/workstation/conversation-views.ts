@@ -2,8 +2,8 @@ import type { Conversation, PendingRequest } from '@shared/conversation'
 import type { FeedItem, ToolAction } from '@shared/conversation-feed'
 
 import { ArgumentError } from '../native-tools'
-import type { WorkstationPorts } from '../../../workstation/workstation-link'
-import type { ConversationsPort } from '../../../remote/bridge/bridge-ports'
+import type { PanelPort, WorkstationPorts } from '../../../workstation/workstation-link'
+import { ownerOf as panelOwnerOf } from '../../../remote/bridge/panels'
 import { timeOf } from './workstation-args'
 
 /** Потолок одного сообщения в ответе read_conversation: длинный ответ модели - началом и концом. */
@@ -108,14 +108,10 @@ export const feedText = (items: readonly FeedItem[]) =>
 export const ownerOf = (
   ports: WorkstationPorts,
   conversationId: string,
-): { port: ConversationsPort; conversation: Conversation } => {
-  for (const port of ports.panels()) {
-    const conversation = port
-      .getState()
-      .conversations.find((candidate) => candidate.id === conversationId)
+): { port: PanelPort; conversation: Conversation } => {
+  const owner = panelOwnerOf({ list: ports.panels }, conversationId)
 
-    if (conversation) return { port, conversation }
-  }
+  if (owner) return { port: owner.panel, conversation: owner.conversation }
 
   throw new ArgumentError(
     `No open conversation ${conversationId}: list_conversations shows the open ones.`,

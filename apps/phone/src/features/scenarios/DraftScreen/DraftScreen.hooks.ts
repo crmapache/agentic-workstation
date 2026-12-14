@@ -1,11 +1,6 @@
 import { useRef, useState, useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import type {
-  DraftWire,
-  SavedDraftWire,
-} from '@agentic-workstation/remote-protocol/scenario-wire-types'
-
 import { useClient } from '../../../lib/client'
 import { newId } from '../../../lib/ids'
 import type { RouteOf } from '../../../lib/route.types'
@@ -66,7 +61,7 @@ export const useDraftScreen = (route: RouteOf<'draft'>) => {
       return setPhase({ kind: 'form', failure: failureText(t, new CommandError(outcome)) })
     }
 
-    const draft = outcome.data as DraftWire
+    const draft = outcome.data
 
     setPhase(
       draft.ok
@@ -95,9 +90,7 @@ export const useDraftScreen = (route: RouteOf<'draft'>) => {
 
     // Нажали «назад», пока IDE сохраняла: сценарий ляжет на полку, а экран останется тем, что выбран.
     const navigate = navigateFromHere()
-    const saved = (await save
-      .mutateAsync({ projectKey, draftId: phase.draftId })
-      .catch(() => null)) as SavedDraftWire | null
+    const saved = await save.mutateAsync({ projectKey, draftId: phase.draftId }).catch(() => null)
 
     if (saved) {
       navigate(

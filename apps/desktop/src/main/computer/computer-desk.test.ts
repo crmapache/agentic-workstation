@@ -135,7 +135,7 @@ describe('computer desk', () => {
 
     await settle()
 
-    // По этому ключу Stop в капсуле останавливает и ход разговора (ComputerRuntime.stopped).
+    // По этому ключу Stop в капсуле останавливает и ход разговора (ComputerRuntime.onStopped).
     expect(desk.holding).toBe('a')
 
     desk.stop()

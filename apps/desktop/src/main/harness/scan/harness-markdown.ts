@@ -1,7 +1,8 @@
 import { parse } from 'yaml'
 
+import { isRecord } from '@shared/records'
+
 import { SECTIONS_MAX, CHARS_PER_TOKEN } from '../harness.constants'
-import { isRecord } from './harness-files'
 
 /** Markdown с шапкой: поля шапки, тело и строка (с 1), с которой тело начинается. */
 export type Markdown = { meta: Record<string, unknown>; body: string; bodyLine: number }

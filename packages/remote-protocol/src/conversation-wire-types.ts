@@ -77,6 +77,19 @@ export type RewindPreviewWire =
   | { state: 'unavailable'; detail: string }
 
 /**
+ * Разговор агента флота с диска (conversation.readFleetAgent): задание, шаги словами, ответ.
+ * found false - файла нет, телефон показывает превью из отчёта флота. truncated - ответ длиннее
+ * предела IDE или кадра и обрезан.
+ */
+export type FleetTranscriptWire = {
+  found: boolean
+  prompt: string
+  steps: string[]
+  output: string
+  truncated: boolean
+}
+
+/**
  * Итог отката. prefill - текст отрезанного сообщения (телефон кладёт его в поле, как IDE);
  * filesFailed - разговор откатился, а файлы нет (слова CLI). Отказ - причиной IDE (busy, gone,
  * moved, midCall, notSaved, code, unsupported, noProcess, ended, other).

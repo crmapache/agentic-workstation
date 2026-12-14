@@ -6,6 +6,7 @@ import type {
 import { CAP_PARTS, COMMAND_MEMORY_MS } from '@agentic-workstation/remote-protocol/agent-messages'
 import { toBase64Url } from '@agentic-workstation/remote-protocol/base64'
 import { utf8Length } from '@agentic-workstation/remote-protocol/body'
+import type { CommandResult } from '@agentic-workstation/remote-protocol/command-results'
 import type { CommandArgs, CommandName } from '@agentic-workstation/remote-protocol/commands'
 import {
   COMMAND_ARGS,
@@ -25,8 +26,10 @@ import { PROTOCOL_VERSION } from '@agentic-workstation/remote-protocol/phone-mes
 export type CommandFailure =
   RemoteErrorCode | 'offline' | 'timeout' | 'tooBig' | 'gone' | 'partsRefused'
 
-export type CommandOutcome =
-  { ok: true; data?: unknown } | { ok: false; code: CommandFailure; detail?: string | undefined }
+/** Итог команды N: данные ответа - по карте протокола (CommandResult), отказ - кодом. */
+export type CommandOutcome<N extends CommandName = CommandName> =
+  | { ok: true; data: CommandResult<N> }
+  | { ok: false; code: CommandFailure; detail?: string | undefined }
 
 export type CommandDeskHost = {
   send: (agentId: string, message: object) => Promise<boolean>
@@ -87,7 +90,7 @@ export class CommandDesk {
     agentId: string,
     name: N,
     args: CommandArgs<N>,
-  ): Promise<CommandOutcome> {
+  ): Promise<CommandOutcome<N>> {
     if (!COMMAND_ARGS[name].safeParse(args).success) return { ok: false, code: 'badArgs' }
     if (!(await this.host.whenOpen(agentId, OPEN_PATIENCE_MS)))
       return { ok: false, code: 'offline' }
@@ -98,13 +101,15 @@ export class CommandDesk {
     if (!frames) return { ok: false, code: 'tooBig' }
 
     const patienceMs = patienceOf(name)
-    const answer = new Promise<CommandOutcome>((resolve) => {
+    const answer = new Promise<CommandOutcome<N>>((resolve) => {
       this.waiting.set(id, {
         agentId,
         frames,
         startedAt: this.now(),
         patienceMs,
-        resolve,
+        // Граница провода: ответ IDE на команду N - её форма по карте протокола (command-results.ts),
+        // как IDE его строит. Единственное место, где данные ответа получают тип.
+        resolve: resolve as (outcome: CommandOutcome) => void,
         timer: this.patience(id, patienceMs),
       })
     })

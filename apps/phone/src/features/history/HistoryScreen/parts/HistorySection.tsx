@@ -3,7 +3,6 @@ import { Trash2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
 import type { ProviderCaps } from '@agentic-workstation/remote-protocol/wire-types'
-import type { OpenedConversationWire } from '@agentic-workstation/remote-protocol/wire-types'
 import { Badge } from '@agentic-workstation/ui/Badge'
 import { Button } from '@agentic-workstation/ui/Button'
 import { IconButton } from '@agentic-workstation/ui/IconButton'
@@ -58,7 +57,7 @@ export const HistorySection = ({
   const entries = history.data?.entries ?? []
 
   const handleDelete = async (sessionId: string) => {
-    const data: unknown = await remove
+    const data = await remove
       .mutateAsync({ projectKey, provider: provider.id, sessionId })
       .catch(() => null)
 
@@ -70,9 +69,9 @@ export const HistorySection = ({
     if (open.isPending) return
 
     const navigate = navigateFromHere()
-    const data = (await open
+    const data = await open
       .mutateAsync({ projectKey, provider: provider.id, sessionId })
-      .catch(() => null)) as OpenedConversationWire | null
+      .catch(() => null)
 
     if (data?.conversationId) {
       navigate({ name: 'conversation', agentId, projectKey, conversationId: data.conversationId })

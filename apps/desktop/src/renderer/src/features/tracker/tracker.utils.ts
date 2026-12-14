@@ -28,24 +28,6 @@ import type { TrackerNode, RepeatPreset } from './tracker.types'
 /** Местная полночь дня срока; null - не дата (главный процесс такой срок не пропускает). */
 export const dueDayOf = (due: TrackerDue): number | null => parseDay(due.date)?.getTime() ?? null
 
-/** Минуты от полуночи времени срока `HH:MM`. */
-export const minutesOf = (time: string): number => {
-  const [hours, minutes] = time.split(':').map(Number)
-
-  return (hours ?? 0) * 60 + (minutes ?? 0)
-}
-
-/** Момент срока по часам машины: срок без времени - начало дня; null - не дата. */
-export const dueMomentOf = (due: TrackerDue): number | null => {
-  const day = dueDayOf(due)
-
-  if (day === null) return null
-
-  const minutes = minutesOf(due.time ?? '00:00')
-
-  return new Date(day).setHours(Math.floor(minutes / 60), minutes % 60, 0, 0)
-}
-
 /**
  * Тон срока: прошёл - красный, сегодня - оранжевый, дальше - спокойный. Сделанное и срок, который
  * не читается датой, - спокойно: торопить нечем.

@@ -3,10 +3,10 @@ import { useTranslation } from 'react-i18next'
 
 import type { Scenario } from '@shared/scenarios'
 
+import { ConfirmDialog } from '@agentic-workstation/ui/ConfirmDialog'
 import { EmptyState } from '@agentic-workstation/ui/EmptyState'
 
 import type { ShelfMove } from '../scenarios-shelves.utils'
-import { ScenarioConfirm } from '../ScenarioConfirm/ScenarioConfirm'
 import type { ScenariosTabProps } from '../ScenariosView/ScenariosView.types'
 import { useScenarioQueues, useScenarioShelves } from '../../../state/scenarios.queries'
 import { useLibraryActions } from './LibraryTab.hooks'
@@ -40,13 +40,14 @@ export const LibraryTab = ({ project }: ScenariosTabProps) => {
         actions={library.shelf}
         onPlace={handlePlace}
       />
-      <ScenarioConfirm
+      <ConfirmDialog
+        cancelLabel={t('common.cancel')}
         open={library.doomed !== null}
         title={t('scenarios.library.confirmDelete.title')}
-        subject={library.doomed?.name ?? ''}
+        subject={library.doomed?.name || undefined}
         note={t('scenarios.library.confirmDelete.note')}
-        submit={t('scenarios.library.confirmDelete.submit')}
-        onSubmit={library.confirmRemove}
+        confirmLabel={t('scenarios.library.confirmDelete.submit')}
+        onConfirm={library.confirmRemove}
         onClose={library.cancelRemove}
       />
     </>

@@ -1,34 +1,15 @@
 @use '@agentic-workstation/ui/mixins' as *;
 
-.queueList {
+// Очередь - общая карточка (Card sm): подсказка в строке подписи режется многоточием, строки -
+// в теле одна под другой.
+.hint {
+  @include truncate;
+}
+
+.rows {
   display: flex;
   flex-direction: column;
   gap: var(--space-0-5);
-  padding: var(--space-1-5) var(--space-1-5) var(--space-1-5) var(--space-2);
-  border: var(--border-width) solid var(--color-border);
-  border-radius: var(--radius-lg);
-  background-color: var(--color-surface-raised);
-}
-
-.header {
-  display: flex;
-  align-items: baseline;
-  gap: var(--space-2);
-  min-height: var(--size-control-sm);
-  padding-left: var(--space-1);
-}
-
-.caption {
-  @include caps-label;
-
-  color: var(--color-fg-muted);
-}
-
-.hint {
-  @include truncate;
-
-  color: var(--color-fg-muted);
-  font-size: var(--font-size-xs);
 }
 
 .row {

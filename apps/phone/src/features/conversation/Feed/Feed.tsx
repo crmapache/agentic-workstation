@@ -12,7 +12,6 @@ import styles from './Feed.module.scss'
 import type { FeedProps, OpenPhoto } from './Feed.types'
 import { topLevel, stepCounts } from './Feed.utils'
 import { FeedItemView } from './parts/FeedItemView'
-import { TaskList } from './parts/TaskList'
 
 /**
  * Лента разговора на телефоне: снимок последних элементов и живые заплатки, свой лёгкий рендер.
@@ -66,7 +65,6 @@ export const Feed = ({
           onOpenPhoto={photos ? handleOpenPhoto : undefined}
         />
       ))}
-      {view.tasks.some((task) => task.state !== 'completed') && <TaskList tasks={view.tasks} />}
       {working && (
         <p className={styles.working}>
           <Spinner size="sm" tone="accent" />

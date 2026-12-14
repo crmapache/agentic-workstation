@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import type { HistoryEntry } from '@shared/conversation'
 
 import { stringField, parseCliLine } from '../cli/cli-messages'
-import { hiddenConversations } from './hidden-conversations'
+import { hiddenConversations } from '../../agents/history/hidden-conversations'
 import {
   NEWLINE,
   HEAD_BYTES,

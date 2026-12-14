@@ -45,7 +45,7 @@ export const openCodeDriver = (host: () => OpenCodeHost): AgentDriver => ({
     let session: OpenCodeSession | null = null
 
     connectors?.own({ conversationId: runtime.meta.id, workDir: runtime.meta.projectPath })
-    if (connectors) runtime.connectors = connectors
+    if (connectors) runtime.attachConnectors(connectors)
     kit.servers = launch.servers
     kit.allowedActions = launch.allowedActions
     kit.compact = launch.compact

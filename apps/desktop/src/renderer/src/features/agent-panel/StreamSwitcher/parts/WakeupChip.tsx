@@ -8,7 +8,8 @@ import { usePopover } from '@agentic-workstation/ui/Popover.hooks'
 import styles from '../StreamSwitcher.module.scss'
 import type { WakeupChipProps } from '../StreamSwitcher.types'
 import { ROW_ICON_SIZE, ROW_ICON_STROKE } from '../../panel.constants'
-import { formatClock } from '../../panel.utils'
+import { clockLabel } from '../../../../lib/dates.utils'
+import { useClockFormat } from '../../../../state/ide-prefs.queries'
 import { WakeCountdown } from './WakeCountdown'
 
 /**
@@ -18,10 +19,11 @@ import { WakeCountdown } from './WakeCountdown'
  */
 export const WakeupChip = ({ tool }: WakeupChipProps) => {
   const { t } = useTranslation()
+  const clockFormat = useClockFormat()
   const popover = usePopover()
   const dueAt = tool.task?.dueAt ?? 0
   const prompt = tool.task?.activity ?? ''
-  const clock = dueAt ? formatClock(dueAt) : ''
+  const clock = dueAt ? clockLabel(dueAt, clockFormat) : ''
 
   return (
     <div className={clsx(styles.chip, styles.static)}>

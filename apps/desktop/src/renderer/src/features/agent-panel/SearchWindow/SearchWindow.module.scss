@@ -53,48 +53,10 @@
 
 // --- Поле набранного запроса ------------------------------------------------------
 
+// Поле - общее поле поиска (TextField); здесь только его место в окне.
 .field {
-  @include field-frame;
-
-  display: flex;
   flex-shrink: 0;
-  align-items: center;
-  gap: var(--space-1-5);
-  height: var(--size-control-md);
   margin: var(--space-2) var(--space-3);
-  padding: 0 var(--space-1) 0 var(--space-2);
-  border-radius: var(--radius-md);
-}
-
-.fieldIcon {
-  flex-shrink: 0;
-  color: var(--color-fg-subtle);
-}
-
-.fieldLive .fieldIcon {
-  color: var(--color-fg-muted);
-}
-
-.input {
-  flex: 1;
-  min-width: 0;
-  border: none;
-  outline: none;
-  background-color: transparent;
-  color: var(--color-fg);
-  font-family: var(--font-ui);
-  font-size: var(--font-size-md);
-
-  &::placeholder {
-    color: var(--color-fg-disabled);
-  }
-}
-
-.fieldTools {
-  display: flex;
-  flex-shrink: 0;
-  align-items: center;
-  gap: var(--space-0-5);
 }
 
 // --- Описание для модели ----------------------------------------------------------
@@ -107,32 +69,41 @@
   margin: var(--space-2) var(--space-3);
 }
 
+// Кнопки - по первой строке описания, а не по центру растущего поля: поле сверху и снизу
+// такое, что кнопка sm стоит в нём с зазором space-1 (как свой ответ в QuestionPrompt), а 1lh у
+// текста и кнопок общий - кегль и межстрочный задаёт рамка.
 .askField {
   @include field-frame;
+
+  --ask-pad: calc((var(--size-control-sm) - 1lh) / 2 + var(--space-1));
 
   display: flex;
   align-items: flex-start;
   gap: var(--space-2);
-  padding: var(--space-2);
-  border-radius: var(--radius-md);
+  padding: var(--ask-pad) var(--space-1-5) var(--ask-pad) var(--space-2);
+  border-radius: var(--radius-sm);
+  font-size: var(--font-size-md);
+  line-height: var(--line-height-snug);
 }
 
-// Растёт с набранным от двух строк до шести, дальше прокрутка: ручка размера внутри окна
-// со своей высотой спорила бы с ним за один край.
+// Мини-поле сообщения с кнопкой внутри (как свой ответ в QuestionPrompt), поэтому не TextArea:
+// рамка общая (field-frame), радиус, поля и межстрочный - как у TextArea. Свои две-шесть строк, а
+// не три-десять TextArea: описание поиска короче письма. Растёт с набранным, дальше прокрутка:
+// ручка размера внутри окна со своей высотой спорила бы с ним за один край.
 .area {
   flex: 1;
   min-width: 0;
   min-height: 2lh;
   max-height: 6lh;
+  padding: 0;
   border: none;
   outline: none;
   background-color: transparent;
   color: var(--color-fg);
-  font-family: var(--font-ui);
-  font-size: var(--font-size-md);
-  line-height: var(--line-height-normal);
+  font: inherit;
   resize: none;
   field-sizing: content;
+  user-select: text;
 
   &::placeholder {
     color: var(--color-fg-disabled);
@@ -140,6 +111,8 @@
 }
 
 .askTools {
+  @include control-on-line;
+
   display: flex;
   flex-shrink: 0;
   align-items: center;
@@ -167,29 +140,10 @@
 
 // --- Полоса ошибки ------------------------------------------------------------------
 
+// Место плашки ошибки (Notice) над списком: поля окна поиска, сама плашка - из дизайн-системы.
 .error {
-  @include tinted-plaque(var(--color-danger));
-
-  display: flex;
   flex-shrink: 0;
-  align-items: center;
-  gap: var(--space-2);
   margin: 0 var(--space-3) var(--space-2);
-  padding: var(--space-0-5) var(--space-0-5) var(--space-0-5) var(--space-2);
-  border-radius: var(--radius-md);
-  font-size: var(--font-size-xs);
-}
-
-.errorLabel {
-  @include caps-label;
-}
-
-.errorText {
-  @include truncate;
-
-  flex: 1;
-  min-width: 0;
-  color: var(--color-fg);
 }
 
 // --- Подвал ---------------------------------------------------------------------------

@@ -8,6 +8,7 @@ import type {
   AsideAnswerWire,
   RewindOutcomeWire,
   RewindPreviewWire,
+  FleetTranscriptWire,
 } from '@agentic-workstation/remote-protocol/conversation-wire-types'
 
 import { settle, bridgeSetup, stopBridges } from '../__fixtures__/fake-bridge'
@@ -237,6 +238,40 @@ describe('вопрос сбоку и откат', () => {
       filesFailed: null,
     })
     expect(callsOf(ide, 'rewind')).toEqual([[conversationId, MESSAGE_UUID, 'both']])
+  })
+})
+
+describe('агент флота с телефона', () => {
+  it('его разговор с диска - пути метками; нет файла - found false', async () => {
+    const { ide, command } = bridgeSetup()
+    const read = async (fleetAgentId: string) =>
+      (
+        (await command('conversation.readFleetAgent', { conversationId, fleetAgentId })) as {
+          data: FleetTranscriptWire
+        }
+      ).data
+
+    expect(await read('a1b2')).toEqual({
+      found: true,
+      prompt: 'Review {project}/src/login.ts',
+      steps: ['Read {project}/src/login.ts'],
+      output: 'Two findings.',
+      truncated: false,
+    })
+    expect(await read('gone')).toMatchObject({ found: false })
+    expect(callsOf(ide, 'readFleetAgent')).toEqual([
+      [conversationId, 'a1b2'],
+      [conversationId, 'gone'],
+    ])
+  })
+
+  it('имя транскрипта - только имя: путь отказывается до IDE', async () => {
+    const { ide, command } = bridgeSetup()
+
+    expect(
+      await command('conversation.readFleetAgent', { conversationId, fleetAgentId: '../x' }),
+    ).toMatchObject({ ok: false, code: 'badArgs' })
+    expect(callsOf(ide, 'readFleetAgent')).toEqual([])
   })
 })
 

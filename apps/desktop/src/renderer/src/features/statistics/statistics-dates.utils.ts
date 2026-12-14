@@ -1,6 +1,6 @@
 import type { StatsRange } from '@shared/statistics'
 
-import { fullDayLabel, weekdayNames, weekdayDayLabel } from '../../lib/dates.utils'
+import { fullDayLabel, weekdayNames, monthDayLabel, weekdayDayLabel } from '../../lib/dates.utils'
 
 /**
  * Даты статистики. Интерфейс английский - и даты по-английски, а не по языку системы: «Nov
@@ -9,12 +9,11 @@ import { fullDayLabel, weekdayNames, weekdayDayLabel } from '../../lib/dates.uti
 
 const LOCALE = 'en-US'
 
-const DAY = new Intl.DateTimeFormat(LOCALE, { month: 'short', day: 'numeric' })
 const DATE = new Intl.DateTimeFormat(LOCALE, { month: 'short', day: 'numeric', year: 'numeric' })
 const MONTH = new Intl.DateTimeFormat(LOCALE, { month: 'short' })
 
-/** «Nov 10». */
-export const dayLabel = (ms: number): string => DAY.format(ms)
+/** «Nov 10» - общий день года окна. */
+export const dayLabel = (ms: number): string => monthDayLabel(ms)
 
 /** «Nov 10, 2026» - начало данных: год нужен, история бывает долгой. */
 export const dateLabel = (ms: number): string => DATE.format(ms)
@@ -31,7 +30,7 @@ export const pickedDayLabel = (ms: number, today: number, withWeekday: boolean):
 
   if (withWeekday) return sameYear ? weekdayDayLabel(ms) : fullDayLabel(ms)
 
-  return sameYear ? DAY.format(ms) : DATE.format(ms)
+  return sameYear ? monthDayLabel(ms) : DATE.format(ms)
 }
 
 /** Дни недели отрезком по кругу (0 - понедельник, to - исключительно): «Tue-Thu». */

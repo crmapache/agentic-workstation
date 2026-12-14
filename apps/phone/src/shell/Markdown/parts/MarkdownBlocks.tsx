@@ -1,9 +1,16 @@
 import type { Token, Tokens } from 'marked'
 
+import type { MathToken } from '@agentic-workstation/feed-rules/markdown-lexer'
+import {
+  codeLanguage,
+  isProseBlock,
+  clipboardText,
+  listItemNumber,
+} from '@agentic-workstation/feed-rules/markdown-text'
 import { letterCase } from '@agentic-workstation/ui/Badge.utils'
 
 import styles from '../Markdown.module.scss'
-import { listMarker, codeLanguage, isProseBlock, clipboardText } from '../Markdown.utils'
+import { Formula } from '../../Formula/Formula'
 import { CodeBlock } from './CodeBlock'
 import { CopyButton } from './CopyButton'
 import { MarkdownInline } from './MarkdownInline'
@@ -30,7 +37,7 @@ const List = ({ token }: { token: Tokens.List }) => (
               '☐'
             )
           ) : token.ordered ? (
-            listMarker(token, item, index)
+            listItemNumber(token, item, index)
           ) : (
             <span className={styles.bullet} />
           )}
@@ -93,6 +100,8 @@ const Block = ({ token }: { token: Token }) => {
         <CodeBlock code={code.text} language={language} prose={isProseBlock(language, code.text)} />
       )
     }
+    case 'math':
+      return <Formula latex={(token as MathToken).text} display />
     case 'blockquote': {
       const quote = token as Tokens.Blockquote
 
@@ -129,7 +138,7 @@ const Block = ({ token }: { token: Token }) => {
   }
 }
 
-/** Блоки текста по порядку: абзацы, заголовки, списки, код, цитаты, таблицы. */
+/** Блоки текста по порядку: абзацы, заголовки, списки, код, формулы, цитаты, таблицы. */
 export const MarkdownBlocks = ({ tokens }: { tokens: Token[] }) => (
   <>
     {tokens.map((token, index) => (

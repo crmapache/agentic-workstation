@@ -2,6 +2,7 @@ import { isAbsolute } from 'node:path'
 
 import { CONNECTOR_ALIAS_MAX, CONNECTOR_ALIASES_MAX } from '@shared/connector-aliases'
 import type { ConnectorAvailability } from '@shared/connector-availability'
+import { isBuiltInKind, isOnePerIdeKind } from '@shared/connector-kinds'
 import type { HttpConnectorSpec, GenerateConnectorRequest } from '@shared/connector-spec'
 import type {
   AgentApp,
@@ -175,12 +176,10 @@ export const assertAddRequest = (value: unknown): AddConnectorRequest => {
   const kind = assertOneOf(request['kind'], CONNECTOR_KINDS, 'kind')
 
   // Встроенные (уведомления IDE, сама IDE, хранилище) заводит сама IDE: второй не добавить.
-  if (kind === 'notifications' || kind === 'workstation' || kind === 'vault') {
-    throw new Error('Встроенный коннектор не добавляется')
-  }
+  if (isBuiltInKind(kind)) throw new Error('Встроенный коннектор не добавляется')
 
   // Браузеру для ИИ, Computer Use и Walkthrough подпись не нужна: они одни, имя сервера постоянное.
-  if (kind === 'browser' || kind === 'computer' || kind === 'walkthrough') return { kind }
+  if (isOnePerIdeKind(kind)) return { kind }
 
   const label = field(request['label'], 'label')
 

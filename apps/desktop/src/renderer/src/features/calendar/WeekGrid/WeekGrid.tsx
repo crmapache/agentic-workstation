@@ -4,7 +4,8 @@ import { clsx } from 'clsx'
 import { isWorkDay } from '@shared/calendar-settings'
 
 import { blocksOn, startOfDay, weekdayLabel } from '../calendar.utils'
-import { clockOfMinutes } from '../../../lib/dates.utils'
+import { gridHourLabel } from '../../../lib/dates.utils'
+import { useClockFormat } from '../../../state/ide-prefs.queries'
 import { HOURS } from './WeekGrid.constants'
 import { useScrollToMorning } from './WeekGrid.hooks'
 import styles from './WeekGrid.module.scss'
@@ -26,6 +27,7 @@ export const WeekGrid = ({
   now,
   onOpen,
 }: WeekGridProps) => {
+  const clockFormat = useClockFormat()
   const scroller = useRef<HTMLDivElement>(null)
   const today = startOfDay(now)
   const colorOf = (sourceId: string) => sources.find((source) => source.id === sourceId)?.color ?? 0
@@ -64,7 +66,9 @@ export const WeekGrid = ({
           <div className={styles.hours} aria-hidden>
             {HOURS.map((hour) => (
               <span key={hour} className={styles.hour}>
-                {hour > 0 && <span className={styles.hourLabel}>{clockOfMinutes(hour * 60)}</span>}
+                {hour > 0 && (
+                  <span className={styles.hourLabel}>{gridHourLabel(hour, clockFormat)}</span>
+                )}
               </span>
             ))}
           </div>

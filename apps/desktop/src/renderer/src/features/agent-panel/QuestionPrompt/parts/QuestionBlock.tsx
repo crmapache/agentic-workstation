@@ -19,7 +19,8 @@ const digitOf = (position: number) => (position < MAX_DIGIT_KEYS ? String(positi
 /**
  * Один вопрос: метка, текст и варианты с отметкой - кружок для одного ответа, квадрат
  * для нескольких - и цифрой справа. «Other» - на следующей цифре, открывает поле своего
- * ответа - поле с чипами, как у сообщения (вставленный файл - чипом в место каретки). Вопрос
+ * ответа - поле с чипами, как у сообщения (вставленный файл - чипом в место каретки); у
+ * нескольких вариантов снимается, как соседние галочки, и закрывает его. Вопрос
  * без вариантов - сразу поле; где свой ответ не принимают, «Other» нет; секретный ответ -
  * обычное поле с точками вместо букв.
  */
@@ -73,6 +74,8 @@ export const QuestionBlock = ({
               checked={picks.includes(option.label)}
               label={option.label}
               description={option.description || undefined}
+              // Описание варианта - то, ради чего его выбирают: читается целиком, а не обрезком.
+              wrapDescription
               hint={isKeyed ? digitOf(position) : undefined}
               onSelect={() => onPick(option.label)}
             />
@@ -81,6 +84,8 @@ export const QuestionBlock = ({
             <MenuItem
               icon={PenLine}
               selection={selection}
+              // Раскладка строки - как у соседей с описанием: отметка и цифра на той же линии.
+              wrapDescription
               checked={own !== undefined}
               label={t('agentPanel.question.other')}
               hint={isKeyed ? digitOf(question.options.length) : undefined}

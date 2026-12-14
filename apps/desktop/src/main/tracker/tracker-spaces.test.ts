@@ -1,22 +1,13 @@
 import { it, expect, describe } from 'vitest'
 
-import { encodeRecord } from './tracker-records'
-import { resolveSpace, mergeTwinSpaces, normalizeRemote } from './tracker-spaces'
+import { encodeRecord } from '../cloud/sync-records'
+import { resolveSpace, mergeTwinSpaces } from './tracker-spaces'
 import { bookIn } from './tracker-test-kit'
 
 const place = (rootPath: string, home = false) => ({
   rootPath,
   name: rootPath.split('/').at(-1) ?? '',
   home,
-})
-
-describe('адрес репозитория', () => {
-  it('ssh, https и .git - один проект', () => {
-    expect(normalizeRemote('git@github.com:Me/App.git')).toBe('github.com/me/app')
-    expect(normalizeRemote('https://github.com/me/app')).toBe('github.com/me/app')
-    expect(normalizeRemote('ssh://git@github.com/me/app.git/')).toBe('github.com/me/app')
-    expect(normalizeRemote('  ')).toBeNull()
-  })
 })
 
 describe('пространство проекта на этом компьютере', () => {

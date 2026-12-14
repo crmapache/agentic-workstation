@@ -212,8 +212,11 @@ export class PanelDesk implements PanelHooks {
   async logout(): Promise<void> {
     const { accounts } = this.service
     const next = accounts.view.accounts.find((row) => row.id !== '' && row.signedIn === true)
+    // Каталог соседа - заранее, вместе с выходом: выход и переход идут подряд, без экрана входа.
+    const learning = next ? this.accountModels.learnBeforeSwitch(next.id) : null
 
     await accounts.logout()
+    await learning
 
     if (next && accounts.current === '' && accounts.view.accounts[0]?.signedIn === false) {
       accounts.select(next.id)

@@ -1,8 +1,9 @@
 import type { Marketplace, AvailablePlugin, InstalledPlugin } from '@shared/claude-tools'
 import { PLUGIN_SCOPES } from '@shared/claude-tools'
+import { isRecord } from '@shared/records'
 
-import { isRecord, numberField, stringField, recordsField } from '../cli/cli-messages'
-import { maskUrl, maskText } from './secret-mask'
+import { numberField, stringField, recordsField } from '../cli/cli-messages'
+import { maskUrl, maskText } from '../../secrets/secret-mask'
 import { DESCRIPTION_MAX_CHARS } from './tools.constants'
 
 /** Разбор JSON из вывода CLI: перед ним бывают предупреждения строками. */

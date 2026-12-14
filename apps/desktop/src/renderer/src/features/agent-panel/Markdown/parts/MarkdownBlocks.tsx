@@ -1,11 +1,13 @@
 import { use, memo } from 'react'
 import type { Tokens } from 'marked'
 
+import type { MathToken } from '@agentic-workstation/feed-rules/markdown-lexer'
+import { codeLanguage, isProseBlock } from '@agentic-workstation/feed-rules/markdown-text'
+
 import { HEADING_CLASS } from '../Markdown.constants'
 import { MarkdownLinksContext } from '../Markdown.context'
 import styles from '../Markdown.module.scss'
-import type { MathToken, MarkdownTokenProps, MarkdownTokensProps } from '../Markdown.types'
-import { codeLanguage, isProseBlock } from '../Markdown.utils'
+import type { MarkdownTokenProps, MarkdownTokensProps } from '../Markdown.types'
 import { CodeBlock } from '../../CodeBlock/CodeBlock'
 import { Formula } from '../../Formula/Formula'
 import { MarkdownInline } from './MarkdownInline'

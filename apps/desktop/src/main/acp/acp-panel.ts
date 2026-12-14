@@ -12,15 +12,15 @@ import type { FeedPatch } from '@shared/conversation-feed'
 import type { PanelCapabilities } from '@shared/panel-capabilities'
 import type { PanelPrefs, ConversationCall } from '@shared/panel-prefs'
 
-import { parseStoredClaude } from '../claude/claude-state'
 import { JsonFile } from '../storage/json-file'
 import { withLocalTime } from '../agents/conversation/local-time-briefing'
 import { makeThumbnail } from '../agents/images/thumbnail'
 import type { PanelDriver } from '../agents/panel/agent-panel'
 import { AgentPanel } from '../agents/panel/agent-panel'
 import type { ConversationOps } from '../agents/panel/panel-actions'
+import { applyPrefsPatch } from '../agents/panel/panel-prefs'
 import type { StoredPanel } from '../agents/panel/panel-state'
-import { applyPrefsPatch } from '../claude/settings/panel-prefs'
+import { panelRules, parseStoredPanel } from '../agents/panel/panel-state'
 import type { AcpRunHost } from '../providers/acp/acp-run-host'
 import { withoutRuns } from '../providers/run-stream/run-history'
 import { AcpAccount } from './acp-account'
@@ -63,7 +63,7 @@ export type AcpPanelOptions = {
  * каталога при старте и каждая живая сессия.
  */
 export class AcpPanel extends AgentPanel {
-  /** Коннекторы IDE для процессов разговоров; шлюз ставит index.ts. */
+  /** Коннекторы IDE для процессов разговоров; шлюз ставит attachGateway (provider-panels.ts). */
   readonly connectors = new AcpConnectorsBridge(() => this.runtimes.values())
   readonly catalog: AcpCatalog
   protected readonly host: AcpHost
@@ -98,7 +98,9 @@ export class AcpPanel extends AgentPanel {
       this.catalog,
       account,
       () => {
-        void options.accountFile.write(this.account.saved)
+        options.accountFile
+          .write(this.account.saved)
+          .catch((error: unknown) => console.warn('[acp] вход агента не записался:', error))
         this.scheduleBroadcast()
       },
       () => {
@@ -149,8 +151,7 @@ export class AcpPanel extends AgentPanel {
     events: AcpPanelEvents,
     options: AcpPanelOptions,
   ): Promise<AcpPanel> {
-    const rules = AcpPanel.rulesOf(options.capabilities)
-    const parsed = parseStoredClaude(await file.read(), { ...rules, sessionless: true })
+    const parsed = parseStoredPanel(await file.read(), panelRules(options.capabilities, true))
     const stored = options.agent.title ? withoutPromptTitles(parsed) : parsed
 
     // Без указаний агент всё равно работает: сбой записи - в журнал, а не отказ панели.
@@ -169,11 +170,6 @@ export class AcpPanel extends AgentPanel {
     void panel.refresh()
 
     return panel
-  }
-
-  /** Уровни и режимы, которые панель принимает с диска и из окна. */
-  private static rulesOf(capabilities: PanelCapabilities) {
-    return { efforts: capabilities.efforts, modes: capabilities.modes }
   }
 
   get agent(): AcpAgent {
@@ -195,7 +191,7 @@ export class AcpPanel extends AgentPanel {
   }
 
   setPrefs(patch: unknown): AgentPanelState {
-    this.prefs = applyPrefsPatch(this.prefs, patch, AcpPanel.rulesOf(this.options.capabilities))
+    this.prefs = applyPrefsPatch(this.prefs, patch, this.options.capabilities)
     this.persist.changed()
 
     return this.getState()

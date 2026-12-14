@@ -9,12 +9,14 @@ import styles from '../EntryDetails.module.scss'
 import type { RecentUsesProps } from '../EntryDetails.types'
 import { momentLabel } from '../../../../lib/dates.utils'
 import { useNow } from '../../../../lib/now.hooks'
+import { useClockFormat } from '../../../../state/ide-prefs.queries'
 
 /**
  * «Recent use» под строками записи: кто, что и куда подставлял её на этом компьютере, новые
  * первыми; отказ человека или закрытая для ИИ запись - меткой Refused.
  */
 export const RecentUses = ({ entryId }: RecentUsesProps) => {
+  const clockFormat = useClockFormat()
   const { t } = useTranslation()
   const { isOpen, uses, isFailed, toggle } = useEntryUses(entryId)
   const now = useNow(false, 0)
@@ -54,7 +56,9 @@ export const RecentUses = ({ entryId }: RecentUsesProps) => {
                       {t('vault.uses.refused')}
                     </Badge>
                   )}
-                  <span className={styles.useWhen}>{momentLabel(use.at, now, near)}</span>
+                  <span className={styles.useWhen}>
+                    {momentLabel(use.at, now, near, clockFormat)}
+                  </span>
                 </li>
               ))}
             </ul>

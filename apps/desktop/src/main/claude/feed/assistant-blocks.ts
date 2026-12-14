@@ -1,4 +1,6 @@
-import { isRecord, numberField, recordField, stringField } from '../cli/cli-messages'
+import { isRecord } from '@shared/records'
+
+import { numberField, recordField, stringField } from '../cli/cli-messages'
 import type { FeedStore } from '../../agents/feed/feed-store'
 import { EMPTY_TEXT_PLACEHOLDER } from './feed.constants'
 import { claudeToolAction } from './tool-action'

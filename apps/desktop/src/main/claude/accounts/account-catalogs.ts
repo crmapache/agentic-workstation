@@ -6,7 +6,7 @@ import { canRunModel, catalogNames } from './model-catalog'
  * Каталоги моделей по аккаунтам - в памяти, не на диске (как ClaudeAccounts.catalogues в
  * ACC): это то, что CLI сказал минуту назад, а не факт о человеке. Нужен для одного -
  * решить до подъёма процесса, может ли аккаунт модель (model-catalog.ts). Спрашивается на
- * рождении разговора и на открытии экрана аккаунтов - мимо которого аккаунт не сменить.
+ * рождении разговора, при обновлении аккаунтов и перед переездом на аккаунт (account-models.ts).
  */
 export class AccountCatalogs {
   private readonly names = new Map<string, readonly string[]>()

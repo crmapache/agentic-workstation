@@ -2,7 +2,7 @@ import type { TFunction } from 'i18next'
 import type { LucideIcon } from 'lucide-react'
 import { Cloud, CloudOff, CloudAlert, CloudCheck, CloudUpload } from 'lucide-react'
 
-import type { CloudState, CloudStatus, CloudKeyCode } from '@shared/tracker'
+import type { CloudState, CloudStatus, CloudKeyCode } from '@shared/cloud'
 
 /** Значок облака по состоянию: синхронно - галочка, в пути - стрелка, нет связи - зачёркнуто. */
 export const cloudIcon = (status: CloudStatus): LucideIcon =>

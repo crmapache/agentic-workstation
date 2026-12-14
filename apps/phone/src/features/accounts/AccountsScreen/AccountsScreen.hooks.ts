@@ -23,8 +23,8 @@ export const useAccountsScreen = (route: RouteOf<'accounts'>) => {
   const forget = useCommand(agentId, 'accounts.forget')
   const logout = useCommand(agentId, 'accounts.logout')
 
-  const store = (data: unknown) =>
-    queryClient.setQueryData<AccountsWire>(queryKeys.accounts(agentId), data as AccountsWire)
+  const store = (data: AccountsWire) =>
+    queryClient.setQueryData<AccountsWire>(queryKeys.accounts(agentId), data)
 
   return {
     accounts,

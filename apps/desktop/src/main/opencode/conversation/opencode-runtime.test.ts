@@ -18,7 +18,8 @@ import { isCompactWindow } from './opencode-instructions'
  * в calls.json. Сообщение отвечает текстом и вызовом `read`; со словом «edit» - сначала
  * спрашивает разрешение на правку и ждёт ответа; «ask» - форма инструмента question (id сессии -
  * внутри формы); «sub» - субагент ses_child: его ход идёт своей сессией, он спрашивает разрешение
- * на команду; «interrupt» висит, пока ход не прервут.
+ * на команду; «bgform» - фоновый субагент спрашивает формой, ход кончается, а через 300 мс
+ * OpenCode сам снимает его вопрос; «interrupt» висит, пока ход не прервут.
  */
 const FAKE_SERVER = `#!/usr/bin/env node
 const http = require('node:http')
@@ -62,6 +63,13 @@ const server = http.createServer((req, res) => {
           { key: 'q0', title: 'Color', description: 'Which color?', type: 'string', custom: true, options: [{ value: 'r', label: 'Red' }, { value: 'b', label: 'Blue' }] },
           { key: 'q1', title: 'Sizes', description: 'Which sizes?', type: 'multiselect', options: [{ value: 's', label: 'Small' }, { value: 'l', label: 'Large' }] },
         ] } })
+      }
+      if (body.text.includes('bgform')) {
+        emit('session.created', { sessionID: 'ses_child', parentID: 'ses_1', projectID: 'p', location: { directory: '/p' }, slug: 'x', version: '2.3.2' })
+        emit('session.execution.started', { sessionID: 'ses_child' })
+        emit('form.created', { form: { id: 'frm_bg', sessionID: 'ses_child', title: 'Questions', fields: [{ key: 'q0', title: 'Go', description: 'Go on?', type: 'string', options: [{ value: 'y', label: 'Yes' }] }] } })
+        finish()
+        return setTimeout(() => emit('form.cancelled', { id: 'frm_bg', sessionID: 'ses_child' }), 300)
       }
       if (body.text.includes('sub')) {
         emit('session.created', { sessionID: 'ses_child', parentID: 'ses_1', projectID: 'p', location: { directory: '/p' }, slug: 'x', version: '2.3.2' })
@@ -399,6 +407,23 @@ describe('разговор OpenCode на ядре', () => {
     expect(sent.some((call) => call.url === '/api/session/ses_child/permission/per_2/reply')).toBe(
       true,
     )
+    await runtime.dispose()
+  })
+
+  it('OpenCode сам снял вопрос фонового субагента после хода - очередь уходит', async () => {
+    const runtime = makeRuntime()
+
+    await runtime.send({ text: 'bgform', images: [] })
+    await expect.poll(() => runtime.meta.outcome).toBe('done')
+    expect(runtime.meta.status).toBe('waiting')
+
+    await runtime.enqueue({ text: 'later', images: [] })
+    expect(runtime.meta.queue.map((item) => item.text)).toEqual(['later'])
+
+    await expect
+      .poll(async () => (await calls()).filter((call) => call.url.endsWith('/prompt')).length)
+      .toBe(2)
+    expect(runtime.held).toEqual([])
     await runtime.dispose()
   })
 

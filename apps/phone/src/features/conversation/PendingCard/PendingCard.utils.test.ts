@@ -15,10 +15,14 @@ const questions = [
 ]
 
 describe('ответы на вопрос хода', () => {
-  it('по тексту вопроса - выбранное через запятую, свой текст важнее выбора', () => {
-    const answers = questionAnswers(questions, { 0: ['A'], 1: ['X', 'Y'] }, { 0: '  my own  ' })
+  it('по тексту вопроса: у одного свой текст вместо выбора, у нескольких - рядом с отмеченными', () => {
+    const answers = questionAnswers(
+      questions,
+      { 0: ['A'], 1: ['X', 'Y'] },
+      { 0: '  my own  ', 1: 'and Z' },
+    )
 
-    expect(answers).toEqual({ 'Which?': 'my own', 'What else?': 'X, Y' })
+    expect(answers).toEqual({ 'Which?': 'my own', 'What else?': 'X, Y, and Z' })
     expect(allAnswered(answers)).toBe(true)
   })
 

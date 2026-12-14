@@ -1,16 +1,11 @@
 @use '@agentic-workstation/ui/mixins' as *;
 
 // Шапка вызова - одна строка одной высоты, что бы в ней ни стояло: пачка вызовов
-// сворачивается и разворачивается весь ход, и лента над ней не должна прыгать.
+// сворачивается и разворачивается весь ход, и лента над ней не должна прыгать. Раскладка - как у
+// Disclosure sm (миксины раскрывашки), но строка - div: в ней свои кнопки и ссылка.
 .toolHead {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1-5);
-  min-width: 0;
-  min-height: var(--size-tree-row);
-  padding: 0 var(--space-1-5);
-  border-radius: var(--radius-sm);
-  color: var(--color-fg-muted);
+  @include disclosure-row;
+  @include disclosure-size;
 }
 
 .openable {
@@ -18,9 +13,7 @@
 }
 
 .caret {
-  flex-shrink: 0;
-  color: var(--color-fg-disabled);
-  transition: transform var(--duration-fast) var(--easing-standard);
+  @include disclosure-chevron;
 }
 
 .caretOpen {

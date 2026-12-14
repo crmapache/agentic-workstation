@@ -1,5 +1,7 @@
 import { useTranslation } from 'react-i18next'
 
+import { Section } from '@agentic-workstation/ui/Section'
+
 import styles from '../FleetAgentView.module.scss'
 import type { FleetAgentBodyProps } from '../FleetAgentView.types'
 import { useFleetTranscript } from '../../agents.queries'
@@ -23,8 +25,7 @@ export const FleetAgentBody = ({ conversationId, agent }: FleetAgentBodyProps) =
       {agent.error && <div className={styles.error}>{agent.error}</div>}
       {prompt && <FleetSection caption={t('agentPanel.agents.errand')} text={prompt} />}
       {steps.length > 0 && (
-        <section className={styles.section}>
-          <div className={styles.caption}>{t('agentPanel.agents.fleet.steps')}</div>
+        <Section size="sm" title={t('agentPanel.agents.fleet.steps')}>
           <div className={styles.steps}>
             {steps.map((step, index) => (
               <div key={index} className={styles.step}>
@@ -32,7 +33,7 @@ export const FleetAgentBody = ({ conversationId, agent }: FleetAgentBodyProps) =
               </div>
             ))}
           </div>
-        </section>
+        </Section>
       )}
       {output && <FleetSection caption={t('agentPanel.agents.fleet.returned')} text={output} />}
       {transcript?.truncated && (

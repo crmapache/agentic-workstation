@@ -1,3 +1,4 @@
+import type { ClockFormat } from '@shared/clock'
 import type { StatsSeries, StatsCalendarDay, StatsSeriesPoint } from '@shared/statistics'
 import { HOUR_MS, MINUTE_MS } from '@shared/time-units'
 
@@ -62,18 +63,19 @@ export const chartBucketsOf = (series: StatsSeries): ChartBuckets => {
   return { bucket: 'week', points: [...weeks.values()] }
 }
 
-/** Подписи шагов графика; неделя - словами из i18n («Week of Nov 10»). */
+/** Подписи шагов графика; неделя - словами из i18n («Week of Nov 10»), час - по формату IDE. */
 export const bucketLabelsOf = (
   bucket: ChartBucket,
   weekOf: (day: string) => string,
+  format: ClockFormat,
 ): BucketLabels => ({
   full: (start) =>
     bucket === 'hour'
-      ? `${weekdayDayLabel(start)}, ${clockLabel(start)}`
+      ? `${weekdayDayLabel(start)}, ${clockLabel(start, format)}`
       : bucket === 'day'
         ? weekdayDayLabel(start)
         : weekOf(dayLabel(start)),
-  axis: (start) => (bucket === 'hour' ? clockLabel(start) : dayLabel(start)),
+  axis: (start) => (bucket === 'hour' ? clockLabel(start, format) : dayLabel(start)),
 })
 
 /** Суббота или воскресенье: шаг на графике - на полосе выходных. */

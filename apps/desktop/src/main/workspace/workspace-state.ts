@@ -1,5 +1,6 @@
 import { basename } from 'node:path'
 
+import { isRecord } from '@shared/records'
 import type { Project, ProjectRef, WorkspaceState } from '@shared/workspace'
 
 import { HOME_PROJECT_ID, HOME_PROJECT_NAME, RECENT_PROJECTS_LIMIT } from './workspace.constants'
@@ -122,9 +123,6 @@ export const withHomeProject = (state: WorkspaceState, homePath: string): Worksp
     recentProjects: withoutRecent(state.recentProjects, homePath),
   }
 }
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null
 
 const isProjectRef = (value: unknown): value is ProjectRef =>
   isRecord(value) && typeof value['name'] === 'string' && typeof value['rootPath'] === 'string'

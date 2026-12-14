@@ -1,6 +1,7 @@
 import { Plus, LogIn } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
+import { isOnePerIdeKind } from '@shared/connector-kinds'
 import { walkthroughMissing } from '@shared/walkthrough'
 
 import { Button } from '@agentic-workstation/ui/Button'
@@ -51,7 +52,7 @@ export const AddConnectorForm = ({
           onKeyDown={form.handleKeyDown}
         />
       )}
-      {!isCustom && kind !== 'browser' && kind !== 'computer' && kind !== 'walkthrough' && (
+      {!isCustom && !isOnePerIdeKind(kind) && (
         <TextField
           label={`${t(`connectors.kinds.${kind}.name`)} · ${t('connectors.add.label')}`}
           placeholder={t('connectors.add.labelPlaceholder')}

@@ -6,7 +6,7 @@ import { COMPACT_TICK_MS } from '../NoticeRow.constants'
 import styles from '../NoticeRow.module.scss'
 import type { CompactRowProps } from '../NoticeRow.types'
 import { compactText, compactProgress } from '../NoticeRow.utils'
-import { useNow } from '../../clock.hooks'
+import { useNow } from '../../../../lib/now.hooks'
 
 /**
  * Context: компакт вживую с процентом по часам, потом «до и после». Процент - сразу за

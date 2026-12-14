@@ -1,22 +1,12 @@
 @use '@agentic-workstation/ui/mixins' as *;
 
-// Слова модов - тихая плитка, как список задач: подпись MODS, строка на мод (имя мода
-// приглушено, его слова - как написал мод). Окно, которое держит ход, - жёлтым:
-// это предупреждение «ход стоит из-за него».
-.modDock {
+// Слова модов - общая карточка (Card sm), как список задач: подпись MODS, строка на мод (имя
+// мода приглушено, его слова - как написал мод). Окно, которое держит ход, - жёлтым: это
+// предупреждение «ход стоит из-за него».
+.rows {
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
-  padding: var(--space-2) var(--space-3);
-  border: var(--border-width) solid var(--color-border);
-  border-radius: var(--radius-lg);
-  background-color: var(--color-surface-raised);
-}
-
-.label {
-  @include caps-label;
-
-  color: var(--color-fg-muted);
 }
 
 .row {

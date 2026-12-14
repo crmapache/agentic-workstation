@@ -3,6 +3,9 @@ import type { TFunction } from 'i18next'
 import type { Conversation } from '@shared/conversation'
 import type { CliTask, FeedItem, FleetAgent, ToolFeedItem } from '@shared/conversation-feed'
 
+import type { FleetFact } from '@agentic-workstation/feed-rules/agent-run'
+import { fleetDot, fleetFacts, isDroppedAgent } from '@agentic-workstation/feed-rules/agent-run'
+
 import { MAX_JOURNAL_STEPS, COMMAND_OUTCOME_KEYS } from './agents.constants'
 import { toolKind } from './feed-rows.utils'
 import { formatTokens, formatDuration } from './panel.utils'
@@ -122,41 +125,49 @@ export const fleetAgentOf = (
 }
 
 /**
- * Оборван: прогон кончился, а последний отчёт всё ещё зовёт агента идущим или ждущим -
- * процесс ушёл, не попрощавшись. Такой не тикает и не светится работой.
+ * Оборван: прогон кончился, а последний отчёт всё ещё зовёт агента идущим или ждущим
+ * (feed-rules/agent-run, одно правило с телефоном).
  */
 export const isDropped = (agent: FleetAgent, live: boolean): boolean =>
-  !live && (agent.state === 'running' || agent.state === 'queued')
+  isDroppedAgent(agent.state, live)
+
+/** Факт агента флота словами окна. */
+const factText = (t: TFunction, fact: FleetFact): string => {
+  switch (fact.kind) {
+    case 'attempt':
+      return t('agentPanel.agents.fleet.attempt', { count: fact.count })
+    case 'cached':
+      return t('agentPanel.agents.fleet.cached')
+    case 'duration':
+      return formatDuration(fact.ms)
+    case 'tokens':
+      return formatTokens(fact.count)
+    case 'tools':
+      return t('agentPanel.agents.fleet.tools', { count: fact.count })
+    case 'dropped':
+      return t('agentPanel.agents.fleet.dropped')
+    case 'queued':
+      return t('agentPanel.agents.fleet.queued')
+    case 'skipped':
+      return t('agentPanel.agents.fleet.skipped')
+    case 'error':
+      return fact.text
+  }
+}
 
 /**
  * Факты агента флота справа в строке и в шапке его окна: попытка, кэш, время, токены,
- * вызовы, необычное. withError - причина падения (в окне она в теле, второй раз не нужна).
+ * вызовы, необычное (feed-rules/agent-run). withError - причина падения (в окне она в теле).
  */
 export const fleetAgentFacts = (
   t: TFunction,
   agent: FleetAgent,
   now: number,
   options: { dropped: boolean; withError: boolean },
-): string => {
-  const parts: string[] = []
-
-  if (agent.attempt > 0) parts.push(t('agentPanel.agents.fleet.attempt', { count: agent.attempt }))
-  if (agent.cached) parts.push(t('agentPanel.agents.fleet.cached'))
-  if (agent.durationMs !== null) parts.push(formatDuration(agent.durationMs))
-  else if (agent.startedAt !== null && !options.dropped) {
-    parts.push(formatDuration(Math.max(0, now - agent.startedAt)))
-  }
-
-  if (agent.tokens > 0) parts.push(formatTokens(agent.tokens))
-  if (agent.toolCalls > 0)
-    parts.push(t('agentPanel.agents.fleet.tools', { count: agent.toolCalls }))
-  if (options.dropped) parts.push(t('agentPanel.agents.fleet.dropped'))
-  else if (agent.state === 'queued') parts.push(t('agentPanel.agents.fleet.queued'))
-  if (agent.state === 'skipped') parts.push(t('agentPanel.agents.fleet.skipped'))
-  if (agent.error && options.withError) parts.push(agent.error)
-
-  return parts.join(' · ')
-}
+): string =>
+  fleetFacts(agent, now, options)
+    .map((fact) => factText(t, fact))
+    .join(' · ')
 
 /**
  * Чем кончилась фоновая команда - строкой для её карточки: «Background command failed
@@ -194,13 +205,8 @@ export const selectedStreamOf = (
 }
 
 /** Точка агента флота: работает, готов, упал; ждущий, снятый и оборванный - серые. */
-export const fleetDotState = (agent: FleetAgent, dropped: boolean): DotState => {
-  if (dropped) return 'idle'
-  if (agent.state === 'running') return 'running'
-  if (agent.state === 'done') return 'done'
-
-  return agent.state === 'failed' ? 'crashed' : 'idle'
-}
+export const fleetDotState = (agent: FleetAgent, dropped: boolean): DotState =>
+  fleetDot(agent.state, dropped)
 
 /** Точка агента на чипе: идёт, готов, упал; прерванный и отказанный - серые. */
 export const agentDotState = (tool: ToolFeedItem): DotState => {

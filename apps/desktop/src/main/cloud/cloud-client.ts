@@ -1,4 +1,4 @@
-import type { CloudFailure } from '@shared/tracker'
+import type { CloudFailure } from '@shared/cloud'
 
 import type {
   PushRecord,

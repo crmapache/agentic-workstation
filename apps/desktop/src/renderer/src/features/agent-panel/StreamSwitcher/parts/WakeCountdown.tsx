@@ -3,8 +3,8 @@ import { useTranslation } from 'react-i18next'
 import styles from '../StreamSwitcher.module.scss'
 import type { WakeCountdownProps } from '../StreamSwitcher.types'
 import { formatCountdown } from '../StreamSwitcher.utils'
-import { useNow } from '../../clock.hooks'
 import { TICK_MS } from '../../panel.constants'
+import { useNow } from '../../../../lib/now.hooks'
 
 /** Сколько осталось до будильника - тикает своим компонентом, чтобы не перерисовывать ряд. */
 export const WakeCountdown = ({ dueAt }: WakeCountdownProps) => {

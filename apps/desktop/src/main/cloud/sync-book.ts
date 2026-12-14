@@ -1,0 +1,253 @@
+import { randomUUID } from 'node:crypto'
+
+import type { CloudBook } from './cloud-books'
+import type { PulledRecord, OutgoingRecord } from './cloud-sync'
+import { EditClock } from './edit-clock'
+import type { SyncRecord } from './sync-records'
+import { stampsOf, sameRecords, decodeRecord, encodeRecord, mergeRecords } from './sync-records'
+
+/** Запись книги в памяти: запись, версия облака и метка «не отправлено». */
+export type SyncEntry<K extends string> = { record: SyncRecord<K>; rev: number; dirty: boolean }
+
+/** Аккаунт облака, к которому относятся версии и курсор: другой ключ - всё заново. */
+export type SyncState = { account: string | null; cursor: number }
+
+/** Чья перемена: своя правка (её надо отправить) или пришедшая из облака. */
+export type SyncChange = 'local' | 'remote'
+
+const SAVE_DELAY_MS = 300
+
+/**
+ * Книга облака (ADR 0102, 0168, 0208): записи с отметками часов, версии облака, курсор забора и
+ * правила синхронизации - одни на все книги. Своя правка ставит полю отметку и метку «не
+ * отправлено»; запись из облака сливается по полю. Запись с тем же id другого вида пропускается:
+ * вид записи не меняется, такое бывает только у битой записи. Книга-наследник держит только своё -
+ * виды записей, формат файла и данные этого компьютера; снимок для диска даёт её snapshot, пишет
+ * общая книга - отложенно и по очереди.
+ */
+export abstract class SyncBook<
+  K extends string,
+  S extends SyncState,
+  C extends string = SyncChange,
+> implements CloudBook {
+  readonly clock: EditClock
+  private saving: ReturnType<typeof setTimeout> | null = null
+  private writing: Promise<void> = Promise.resolve()
+  private readonly listeners = new Set<(change: C | SyncChange) => void>()
+
+  protected constructor(
+    protected readonly entries: Map<string, SyncEntry<K>>,
+    protected readonly state: S,
+    /** Виды записей книги: чужие виды аккаунта книга пропускает, а облако сверяет, что виды книг не пересекаются. */
+    readonly kinds: readonly K[],
+    node: string,
+    now: () => number,
+  ) {
+    this.clock = new EditClock(node, now)
+
+    for (const entry of entries.values()) {
+      for (const stamp of stampsOf(entry.record)) this.clock.observe(stamp)
+    }
+  }
+
+  /** Подписка на перемены; local - своя правка, её надо отправить. Возвращает отписку. */
+  onChange(listener: (change: C | SyncChange) => void): () => void {
+    this.listeners.add(listener)
+
+    return () => this.listeners.delete(listener)
+  }
+
+  /** Новая запись вида kind; возвращает её id. */
+  protected add(kind: K, values: Record<string, unknown>, silent = false): string {
+    const id = randomUUID()
+
+    this.entries.set(id, { record: { id, kind, fields: {} }, rev: 0, dirty: true })
+    this.write(id, values, silent)
+
+    return id
+  }
+
+  /**
+   * Правка полей записи. Поле с тем же значением новой отметки не получает: иначе пустая правка
+   * перебила бы настоящую правку другого компьютера. silent - без слушателей (пачка правок
+   * заканчивается одним changed). Возвращает, поменялось ли что-то.
+   */
+  write(id: string, values: Record<string, unknown>, silent = false): boolean {
+    const entry = this.entries.get(id)
+
+    if (!entry) return false
+
+    let changed = false
+
+    for (const [name, value] of Object.entries(values)) {
+      if (value === undefined) continue
+
+      const current = entry.record.fields[name]
+
+      if (current && JSON.stringify(current[0]) === JSON.stringify(value)) continue
+
+      entry.record.fields[name] = [value, this.clock.tick()]
+      changed = true
+    }
+
+    if (changed) {
+      entry.dirty = true
+      if (!silent) this.changed('local')
+    }
+
+    return changed
+  }
+
+  // --- облако -------------------------------------------------------------------------------
+
+  get account(): string | null {
+    return this.state.account
+  }
+
+  get cursor(): number {
+    return this.state.cursor
+  }
+
+  set cursor(value: number) {
+    this.state.cursor = value
+    this.save()
+  }
+
+  /** Сколько своих правок ещё не в облаке. */
+  get pending(): number {
+    return [...this.entries.values()].filter((entry) => entry.dirty).length
+  }
+
+  outgoing(): OutgoingRecord[] {
+    return [...this.entries.values()]
+      .filter((entry) => entry.dirty)
+      .map((entry) => ({
+        id: entry.record.id,
+        baseRev: entry.rev,
+        text: encodeRecord(entry.record),
+      }))
+  }
+
+  /** Облако приняло запись: новая версия; если пока шёл запрос записи не правили - отправлена. */
+  acknowledge(id: string, rev: number, text: string) {
+    const entry = this.entries.get(id)
+
+    if (!entry) return
+
+    entry.rev = rev
+    if (encodeRecord(entry.record) === text) entry.dirty = false
+    this.save()
+  }
+
+  /** Записи из облака: свои виды слить со своими, чужие (другой книги) пропустить. */
+  absorb(pulled: readonly PulledRecord[]) {
+    let changed = false
+
+    for (const item of pulled) {
+      const remote = decodeRecord(item.id, item.text, (kind): kind is K =>
+        this.kinds.some((own) => own === kind),
+      )
+
+      if (!remote) continue
+
+      const entry = this.entries.get(item.id)
+
+      // Тот же id другим видом бывает только у битой записи: вид записи не меняется.
+      if (entry && entry.record.kind !== remote.kind) continue
+
+      for (const stamp of stampsOf(remote)) this.clock.observe(stamp)
+
+      const merged = entry ? mergeRecords(entry.record, remote) : remote
+
+      if (entry && sameRecords(entry.record, merged) && entry.rev === item.rev && !entry.dirty)
+        continue
+
+      // Своё новее облачного - запись снова к отправке.
+      this.entries.set(item.id, {
+        record: merged,
+        rev: item.rev,
+        dirty: !sameRecords(merged, remote),
+      })
+      changed = true
+    }
+
+    if (changed) this.changed('remote')
+    else this.save()
+  }
+
+  /** Облако спорит о версии, которую эта машина уже видела: записать поверх неё. */
+  rebase(id: string, rev: number) {
+    const entry = this.entries.get(id)
+
+    if (!entry) return
+
+    entry.rev = rev
+    this.save()
+  }
+
+  /**
+   * Всё своё - к отправке заново, забор - с начала: другой аккаунт или облако, откатившееся
+   * назад (поднятое из бэкапа), - иначе записи, которых там больше нет, туда не вернутся.
+   */
+  restart() {
+    for (const entry of this.entries.values()) {
+      entry.rev = 0
+      entry.dirty = true
+    }
+
+    this.state.cursor = 0
+    this.changed('local')
+  }
+
+  /** Другой аккаунт: всё своё уйдёт в него заново, забор - с начала. */
+  switchAccount(account: string) {
+    this.state.account = account
+    this.restart()
+  }
+
+  // --- диск ---------------------------------------------------------------------------------
+
+  /** Записать на диск сейчас (выход из IDE). */
+  async flush() {
+    if (this.saving) {
+      clearTimeout(this.saving)
+      this.saving = null
+      this.writeOut()
+    }
+
+    await this.writing
+  }
+
+  /** Перемена: на диск отложенно и слушателям сразу. */
+  protected changed(change: C | SyncChange) {
+    this.save()
+
+    for (const listener of this.listeners) listener(change)
+  }
+
+  /** Записать на диск через SAVE_DELAY_MS: пачка правок ложится одной записью. */
+  protected save() {
+    if (this.saving) return
+
+    this.saving = setTimeout(() => {
+      this.saving = null
+      this.writeOut()
+    }, SAVE_DELAY_MS)
+  }
+
+  /**
+   * Снимок книги для диска, собранный сейчас, и как его записать; null - писать нельзя (нет
+   * шифрования). Запись идёт по очереди после прежней.
+   */
+  protected abstract snapshot(): { write: () => Promise<void> | void; label: string } | null
+
+  private writeOut() {
+    const out = this.snapshot()
+
+    if (!out) return
+
+    this.writing = this.writing
+      .then(out.write)
+      .catch((error: unknown) => console.warn(`[${out.label}] книга не записалась`, error))
+  }
+}

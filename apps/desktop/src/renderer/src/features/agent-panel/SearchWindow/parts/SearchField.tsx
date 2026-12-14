@@ -1,20 +1,20 @@
-import clsx from 'clsx'
 import { X, Search, WholeWord, CaseSensitive } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
 import { IconButton } from '@agentic-workstation/ui/IconButton'
 import { Spinner } from '@agentic-workstation/ui/Spinner'
+import { TextField } from '@agentic-workstation/ui/TextField'
 
 import styles from '../SearchWindow.module.scss'
 import type { SearchFieldProps } from '../SearchWindow.types'
 import { keepFocus } from '../SearchWindow.utils'
-import { SEARCH_KEYS, SEARCH_ICON_SIZE, SEARCH_ICON_STROKE } from '../../search.constants'
+import { SEARCH_KEYS } from '../../search.constants'
 import { shortcutLabel } from '../../../../lib/keys'
 
 /**
- * Поле набранного запроса: лупа, текст, кольцо запроса в пути, крестик (пока есть что
- * стирать) и два переключателя Find in Files - регистр и целое слово. Переключатели стоят
- * в конце, крестик и кольцо их не двигают.
+ * Поле набранного запроса - общее поле поиска (TextField с лупой): текст, кольцо запроса в
+ * пути, крестик (пока есть что стирать) и два переключателя Find in Files - регистр и целое
+ * слово. Переключатели стоят в конце, крестик и кольцо их не двигают.
  */
 export const SearchField = ({
   inputRef,
@@ -34,56 +34,52 @@ export const SearchField = ({
   }
 
   return (
-    <div className={clsx(styles.field, query.trim() && styles.fieldLive)}>
-      <Search
-        className={styles.fieldIcon}
-        size={SEARCH_ICON_SIZE}
-        strokeWidth={SEARCH_ICON_STROKE}
-        aria-hidden
-      />
-      <input
+    <div className={styles.field}>
+      <TextField
         ref={inputRef}
-        className={styles.input}
+        label={t('agentPanel.search.title')}
+        hideLabel
+        icon={Search}
         value={query}
         placeholder={t('agentPanel.search.placeholder')}
-        aria-label={t('agentPanel.search.title')}
-        spellCheck={false}
-        onChange={(event) => onQuery(event.target.value)}
+        trailing={
+          <>
+            {isLoading && <Spinner tone="neutral" />}
+            {query && (
+              <IconButton
+                icon={X}
+                size="sm"
+                label={t('agentPanel.search.clear')}
+                onMouseDown={keepFocus}
+                onClick={handleClear}
+              />
+            )}
+            <IconButton
+              icon={CaseSensitive}
+              size="sm"
+              label={t('agentPanel.search.withKey', {
+                label: t('agentPanel.search.matchCase'),
+                keys: shortcutLabel(SEARCH_KEYS.matchCase.join('')),
+              })}
+              active={matchCase}
+              onMouseDown={keepFocus}
+              onClick={onMatchCase}
+            />
+            <IconButton
+              icon={WholeWord}
+              size="sm"
+              label={t('agentPanel.search.withKey', {
+                label: t('agentPanel.search.wholeWords'),
+                keys: shortcutLabel(SEARCH_KEYS.wholeWords.join('')),
+              })}
+              active={wholeWords}
+              onMouseDown={keepFocus}
+              onClick={onWholeWords}
+            />
+          </>
+        }
+        onChange={onQuery}
       />
-      <span className={styles.fieldTools}>
-        {isLoading && <Spinner tone="neutral" />}
-        {query && (
-          <IconButton
-            icon={X}
-            size="sm"
-            label={t('agentPanel.search.clear')}
-            onMouseDown={keepFocus}
-            onClick={handleClear}
-          />
-        )}
-        <IconButton
-          icon={CaseSensitive}
-          size="sm"
-          label={t('agentPanel.search.withKey', {
-            label: t('agentPanel.search.matchCase'),
-            keys: shortcutLabel(SEARCH_KEYS.matchCase.join('')),
-          })}
-          active={matchCase}
-          onMouseDown={keepFocus}
-          onClick={onMatchCase}
-        />
-        <IconButton
-          icon={WholeWord}
-          size="sm"
-          label={t('agentPanel.search.withKey', {
-            label: t('agentPanel.search.wholeWords'),
-            keys: shortcutLabel(SEARCH_KEYS.wholeWords.join('')),
-          })}
-          active={wholeWords}
-          onMouseDown={keepFocus}
-          onClick={onWholeWords}
-        />
-      </span>
     </div>
   )
 }

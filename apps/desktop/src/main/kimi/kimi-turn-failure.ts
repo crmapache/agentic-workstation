@@ -2,6 +2,8 @@ import { open, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 
+import { isRecord } from '@shared/records'
+
 /** Хвост журнала, где ищется конец хода: файл длинного разговора - десятки мегабайт. */
 const TAIL_BYTES = 512 * 1024
 
@@ -14,9 +16,6 @@ const STEP_MS = 100
 
 /** Как кончился ход по журналу Kimi: причина и слова сервера, если отказал он. */
 export type KimiTurnEnd = { reason: string; message: string }
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null
 
 const text = (value: unknown): string => (typeof value === 'string' ? value : '')
 

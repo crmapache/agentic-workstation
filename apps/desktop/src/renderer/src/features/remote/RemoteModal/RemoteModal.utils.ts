@@ -1,5 +1,7 @@
 import qrcode from 'qrcode-generator'
 
+import type { ClockFormat } from '@shared/clock'
+
 import { QR_CELL, QR_MARGIN } from './RemoteModal.constants'
 
 /**
@@ -25,6 +27,10 @@ export const countdown = (expiresAt: number, now: number): string => {
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`
 }
 
-/** Когда телефон был на связи - коротко, по часам этой машины. */
-export const seenAt = (at: number, locale?: string): string =>
-  new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(at)
+/** Когда телефон был на связи - коротко, по часам этой машины и формату IDE. */
+export const seenAt = (at: number, format: ClockFormat, locale?: string): string =>
+  new Intl.DateTimeFormat(locale, {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+    hourCycle: format === '24h' ? 'h23' : 'h12',
+  }).format(at)

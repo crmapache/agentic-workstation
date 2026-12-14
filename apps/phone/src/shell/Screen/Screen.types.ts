@@ -23,6 +23,11 @@ export type ScreenProps = {
    * Встаёт сама, абсолютно внутри видимой части тела.
    */
   overlay?: ReactNode | undefined
+  /**
+   * Полоса во всю ширину вплотную над низом: то, что идёт рядом с полем ввода и не листается с
+   * телом (список дел модели в разговоре).
+   */
+  dock?: ReactNode | undefined
   /** Прибито к низу над полосой «домой»: решение, поле ввода, главные кнопки экрана. */
   footer?: ReactNode | undefined
   bodyRef?: Ref<HTMLDivElement> | undefined

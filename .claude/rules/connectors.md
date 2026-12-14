@@ -8,6 +8,7 @@ paths:
   - 'apps/desktop/src/main/claude/connectors-bridge.ts'
   - 'apps/desktop/src/main/claude/connector-chat/**'
   - 'apps/desktop/src/shared/connectors.ts'
+  - 'apps/desktop/src/shared/connector-kinds.ts'
   - 'apps/desktop/src/renderer/src/features/connectors/**'
 ---
 
@@ -15,6 +16,12 @@ paths:
 
 Почему так - ADR 0028, карта - раздел «Коннекторы» в `docs/architecture.md`.
 
+- **Новый вид коннектора - сначала строка в таблице признаков** `shared/connector-kinds.ts`
+  (встроенный, один на IDE, свои инструменты IDE): из неё выводятся списки, проверки и типы окна
+  и главного процесса. Остальное, что зависит от вида, - тоже исчерпывающие таблицы и `switch` без
+  `default` рядом со своим местом (источник `kinds/sources.ts`, разрешения шлюза, пояснение
+  модели, сторожа, «один на IDE» при добавлении, встроенные при переносе): новый вид не соберётся,
+  пока не вписан везде.
 - **Вход коннектора не попадает в хранилище провайдера.** Токены - только в `Vault`
   (`safeStorage`), провайдер видит шлюз с ключом своего процесса. Ни `claude mcp add`, ни
   запись в `~/.claude.json` для коннекторов - иначе вход снова уедет вместе с аккаунтом
@@ -208,10 +215,9 @@ paths:
   мак и Windows. На чистой установке включён сразу (ADR 0176, `seedFreshInstall`): признак -
   файла реестра не было (`JsonFile.exists`, битый файл - не она), и это не встроенный - удалённый
   не возвращается. Browser и Walkthrough так не заводятся: расширение Chrome человек ставит сам.
-  Новый коннектор по умолчанию - туда же, а не в `BUILT_IN_KINDS`. Добавленный коннектор «один на
-  IDE» (`ONE_PER_IDE_KINDS`: Computer Use, Browser, Walkthrough) в каталоге не стоит
-  (`catalogAppKinds`). Ввод через koffi - CoreGraphics на маке (`main/computer/cg-events.ts`), SendInput
-  и SetCursorPos на Windows (`win-input.ts`: точки - DIP, курсор - пиксели экрана; окно от
+  Новый коннектор по умолчанию - туда же, а не во встроенные. Добавленный коннектор «один на
+  IDE» (Computer Use, Browser, Walkthrough) в каталоге не стоит (`catalogAppKinds`). Ввод через
+  koffi - CoreGraphics на маке (`main/computer/cg-events.ts`), SendInput и SetCursorPos на Windows (`win-input.ts`: точки - DIP, курсор - пиксели экрана; окно от
   администратора ввод молча выбросит - рука отказывает заранее), снимки - `desktopCapturer`;
   координаты модели - пиксели её последнего снимка. Перевод строки в `type` - Shift+Return и между
   вставками (ADR 0095), многострочный текст с `submit` - отказ. Текст на Windows - вставкой из буфера
@@ -233,8 +239,10 @@ paths:
   Проверка вживую - `computer-own-pointer.e2e.test.ts` (`AGENTIC_WORKSTATION_COMPUTER_E2E=1`).
   Компьютер всё равно держит один разговор (`ComputerDesk`), пауза и стоп - в капсуле. Строка капсулы (ADR 0060) - `intent` вызова (поле у каждого инструмента через `schema`),
   без него - действие словами окна (набираемый текст не показывать), между шагами - последняя
-  законченная фраза модели из ленты (её приносит `ide-features`). Stop в капсуле прерывает и ход
-  разговора панели (`ComputerRuntime.stopped`, ставит `ide-features`), а не только шаг. Разговор,
+  законченная фраза модели из ленты (её приносит `ide-features`). Stop в капсуле и конец звонка прерывают и ход
+  разговора панели, а не только шаг: рассылка слушателям `ComputerRuntime.onStopped` (подписаны
+  разговор - `computer-chats.ts` и чтение календаря по экрану - `calendar-setup.ts`; поле с одним
+  хозяином не заводить - писатели перезаписывали друг друга). Разговор,
   держащий компьютер, встал на вопросе к человеку (`status: waiting`, `pending`) - капсула говорит,
   что ждут его, и даёт «к чату» (ADR 0159, `computer-ask.ts`, `ComputerDesk.asked`): строка вопроса
   главнее паузы и шага, минута простоя компьютер не отпускает, пока вопрос висит. Вопрос хранилища

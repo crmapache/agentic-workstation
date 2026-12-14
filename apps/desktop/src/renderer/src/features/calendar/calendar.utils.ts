@@ -1,6 +1,7 @@
 import type { CalendarMeeting, CalendarOverlap } from '@shared/calendar-overlaps'
 import { MINUTE_MS } from '@shared/time-units'
 
+import { isoDay } from '../../lib/dates.utils'
 import { WEEK_DAYS, DAY_MINUTES, MONTH_GRID_DAYS, MIN_BLOCK_MINUTES } from './calendar.constants'
 import type { DayBlock, ClashZone, CalendarMode, CalendarPeriod } from './calendar.types'
 
@@ -62,17 +63,12 @@ export const steppedAnchor = (mode: CalendarMode, anchor: number, step: -1 | 1):
   return addDays(startOfDay(anchor), step * (mode === 'week' ? WEEK_DAYS : 1))
 }
 
-/** Дата дня на часах этого компьютера: «2026-11-24» - так хранятся события на весь день. */
-export const localDateOf = (midnight: number): string => {
-  const date = new Date(midnight)
-  const pad = (value: number) => String(value).padStart(2, '0')
-
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
-}
-
-/** События на весь день, задевающие этот день (даты сравниваются строкой: пояс не важен). */
+/**
+ * События на весь день, задевающие этот день: день на часах компьютера («2026-11-24», isoDay) -
+ * так они и хранятся, даты сравниваются строкой, пояс не важен.
+ */
 export const allDayOn = (meetings: readonly CalendarMeeting[], midnight: number) => {
-  const date = localDateOf(midnight)
+  const date = isoDay(midnight)
 
   return meetings.filter(
     ({ event }) => event.allDay && event.allDay.from <= date && date < event.allDay.to,
@@ -84,7 +80,7 @@ export const allDayOn = (meetings: readonly CalendarMeeting[], midnight: number)
  * раньше сегодняшнего. Прошедшие на сетке тише: сразу видно, что их время позади.
  */
 export const isPastMeeting = ({ event }: CalendarMeeting, now: number): boolean =>
-  event.allDay ? event.allDay.to <= localDateOf(startOfDay(now)) : event.end <= now
+  event.allDay ? event.allDay.to <= isoDay(startOfDay(now)) : event.end <= now
 
 type Fragment = { meeting: CalendarMeeting; startMinute: number; endMinute: number }
 

@@ -7,6 +7,7 @@ import type { FeedPatch } from '@shared/conversation-feed'
 import { KIMI_CAPABILITIES, ANTIGRAVITY_CAPABILITIES } from '@shared/panel-capabilities'
 import type { ConversationCall } from '@shared/panel-prefs'
 import type { ProviderId } from '@shared/providers'
+import { PROVIDER_IDS } from '@shared/providers'
 
 import type { StoredAcpAccount } from './acp/acp-account'
 import { AcpPanel } from './acp/acp-panel'
@@ -22,11 +23,13 @@ import { ELECTRON_CIPHER } from './storage/electron-cipher'
 import { JsonFile } from './storage/json-file'
 import { Vault } from './storage/vault'
 import { openExternalWeb } from './window/open-external'
+import type { AgentPanel } from './agents/panel/agent-panel'
 import { PanelRegistry } from './agents/panel/panel-registry'
 import type { StoredPanel } from './agents/panel/panel-state'
 import type { StoredAccounts } from './claude/accounts/account-store'
 import { CodexAccounts } from './codex/account/codex-accounts'
 import type { StoredCodexAccounts } from './codex/account/codex-accounts'
+import type { GatewayLaunch } from './connectors/gateway/launches'
 import { ConnectionStore } from './opencode/connections/connection-store'
 import type { StoredConnections } from './opencode/connections/connection-store'
 import { ModelConnections } from './opencode/connections/model-connections'
@@ -51,15 +54,54 @@ export type PanelObservers = {
   call: (call: ConversationCall) => void
 }
 
+/**
+ * Панель провайдера для общих проходов: реестр, перемены коннекторов, шлюз, выход. Свои связи у
+ * каждого (у Claude - файл `--mcp-config` и имя сервера, у остальных - ключ шлюза в памяти).
+ */
+export type ProviderPanel = {
+  panel: AgentPanel
+  connectors: {
+    serversChanged: (affects: (projectPath: string) => boolean) => void
+    serverChanged: (serverName: string) => void
+  }
+  attach: (connectors: ConnectorsService) => void
+}
+
 export type ProviderPanels = {
   claude: ClaudeService
   codex: CodexService
   antigravity: AcpPanel
   kimi: AcpPanel
   openModels: OpenModelsService
+  /**
+   * Те же панели таблицей по всем провайдерам (ADR 0093): реестр, коннекторы, шлюз и выход идут
+   * по ней - провайдер без строки не соберётся, а пропуск в одном из списков больше негде сделать.
+   */
+  byProvider: Record<ProviderId, ProviderPanel>
   /** Каналы agent:* находят панель по провайдеру. */
   registry: PanelRegistry
 }
+
+/** Связи коннекторов панели, которая берёт ключ шлюза в памяти (всё, кроме Claude Code). */
+const gatewayPanel = (
+  panel: AgentPanel & {
+    connectors: {
+      serversChanged: (affects: (projectPath: string) => boolean) => void
+      serverChanged: () => void
+      configFor: (projectPath: string, ideServers?: readonly string[]) => GatewayLaunch | null
+    }
+  },
+): ProviderPanel => ({
+  panel,
+  connectors: {
+    serversChanged: (affects) => panel.connectors.serversChanged(affects),
+    serverChanged: () => panel.connectors.serverChanged(),
+  },
+  attach: (connectors) => {
+    panel.connectors.configFor = (projectPath, ideServers) =>
+      connectors.gatewayFor(projectPath, ideServers)
+  },
+})
 
 /**
  * Панели провайдеров ИИ (ADR 0083): Claude Code, Codex и открытые модели (OpenCode, ADR 0084),
@@ -74,24 +116,26 @@ export const startProviderPanels = async (options: {
 }): Promise<ProviderPanels> => {
   const { userData, sounds, observers } = options
   const registry = new PanelRegistry()
+
+  /** События панели любого провайдера: окну с провайдером, наблюдателям, звук - если не выключен. */
+  const panelEvents = (provider: ProviderId) => ({
+    onState: (state: AgentPanelState) => {
+      broadcast('agent:state', { provider, state })
+      observers.state(provider, state)
+    },
+    onFeed: (patch: FeedPatch) => {
+      broadcast('agent:feed', { provider, patch })
+      observers.feed(patch)
+    },
+    // Телефону - каждый повод, окну - только не выключенный в Settings → Sounds.
+    onCall: (call: ConversationCall) => {
+      observers.call(call)
+      if (!sounds.isMuted(call.reason)) broadcast('agent:call', { provider, call })
+    },
+  })
   const claude = await ClaudeService.load(
     new JsonFile<StoredPanel>(join(userData, 'claude.json')),
-    {
-      onState: (state) => {
-        broadcast('agent:state', { provider: 'claude', state })
-        observers.state('claude', state)
-      },
-      onFeed: (patch) => {
-        broadcast('agent:feed', { provider: 'claude', patch })
-        observers.feed(patch)
-      },
-      // Телефону - каждый повод, окну - только не выключенный в Settings → Sounds.
-      onCall: (call) => {
-        observers.call(call)
-        if (!sounds.isMuted(call.reason)) broadcast('agent:call', { provider: 'claude', call })
-      },
-      openPath: (path) => shell.openPath(path),
-    },
+    { ...panelEvents('claude'), openPath: (path) => shell.openPath(path) },
     {
       file: new JsonFile<StoredAccounts>(join(userData, 'claude-accounts.json')),
       dir: join(userData, 'claude-accounts'),
@@ -103,21 +147,7 @@ export const startProviderPanels = async (options: {
   )
   const codex = await CodexService.load(
     new JsonFile<StoredPanel>(join(userData, 'codex.json')),
-    {
-      onState: (state) => {
-        broadcast('agent:state', { provider: 'codex', state })
-        observers.state('codex', state)
-      },
-      onFeed: (patch) => {
-        broadcast('agent:feed', { provider: 'codex', patch })
-        observers.feed(patch)
-      },
-      onCall: (call) => {
-        observers.call(call)
-        if (!sounds.isMuted(call.reason)) broadcast('agent:call', { provider: 'codex', call })
-      },
-      openUrl: (url) => openExternalWeb(url),
-    },
+    { ...panelEvents('codex'), openUrl: (url) => openExternalWeb(url) },
     options.version,
     codexAccounts,
   )
@@ -134,43 +164,17 @@ export const startProviderPanels = async (options: {
   openModels = await OpenModelsService.load(
     new JsonFile<StoredPanel>(join(userData, 'opencode.json')),
     {
-      onState: (state) => {
-        broadcast('agent:state', { provider: 'opencode', state })
-        observers.state('opencode', state)
-      },
-      onFeed: (patch) => {
-        broadcast('agent:feed', { provider: 'opencode', patch })
-        observers.feed(patch)
-      },
-      onCall: (call) => {
-        observers.call(call)
-        if (!sounds.isMuted(call.reason)) broadcast('agent:call', { provider: 'opencode', call })
-      },
+      ...panelEvents('opencode'),
       onConnections: (state) => broadcast('openModels:connections', state),
     },
     connections,
     join(userData, 'opencode'),
   )
 
-  /** События панели агента ACP: окну с провайдером, наблюдателям, звук - если не выключен. */
-  const acpEvents = (provider: 'antigravity' | 'kimi') => ({
-    onState: (state: AgentPanelState) => {
-      broadcast('agent:state', { provider, state })
-      observers.state(provider, state)
-    },
-    onFeed: (patch: FeedPatch) => {
-      broadcast('agent:feed', { provider, patch })
-      observers.feed(patch)
-    },
-    onCall: (call: ConversationCall) => {
-      observers.call(call)
-      if (!sounds.isMuted(call.reason)) broadcast('agent:call', { provider, call })
-    },
-  })
   const antigravityRoot = join(userData, 'antigravity')
   const antigravity = await AcpPanel.load(
     new JsonFile<StoredPanel>(join(userData, 'antigravity.json')),
-    acpEvents('antigravity'),
+    panelEvents('antigravity'),
     {
       agent: antigravityAgent(antigravityRoot),
       capabilities: ANTIGRAVITY_CAPABILITIES,
@@ -182,7 +186,7 @@ export const startProviderPanels = async (options: {
   const kimiRoot = join(userData, 'kimi')
   const kimi = await AcpPanel.load(
     new JsonFile<StoredPanel>(join(userData, 'kimi.json')),
-    acpEvents('kimi'),
+    panelEvents('kimi'),
     {
       agent: kimiAgent(kimiRoot),
       capabilities: KIMI_CAPABILITIES,
@@ -192,11 +196,26 @@ export const startProviderPanels = async (options: {
     },
   )
 
-  registry.add('claude', claude)
-  registry.add('codex', codex)
-  registry.add('antigravity', antigravity)
-  registry.add('kimi', kimi)
-  registry.add('opencode', openModels)
+  const byProvider: Record<ProviderId, ProviderPanel> = {
+    claude: {
+      panel: claude,
+      connectors: {
+        serversChanged: (affects) => claude.connectors.serversChanged(affects),
+        serverChanged: (serverName) => claude.connectors.serverChanged(serverName),
+      },
+      // Claude Code - файлом `--mcp-config`, остальные - ключом шлюза в памяти.
+      attach: (connectors) => {
+        claude.connectors.configFor = (projectPath, ideServers) =>
+          connectors.mcpConfigFor(projectPath, ideServers)
+      },
+    },
+    codex: gatewayPanel(codex),
+    antigravity: gatewayPanel(antigravity),
+    kimi: gatewayPanel(kimi),
+    opencode: gatewayPanel(openModels),
+  }
+
+  for (const id of PROVIDER_IDS) registry.add(id, byProvider[id].panel)
   // Вопрос сбоку (/btw): цепочка вкладки - окну событием, ответы приходят сами.
   claude.panel.aside.onChange = (view) => broadcast('claudePanel:aside', view)
   // Разговор удалён насовсем (ADR 0155): окно забывает его черновик, закреплённое и ленту.
@@ -204,7 +223,7 @@ export const startProviderPanels = async (options: {
     broadcast('agent:deleted', { provider, conversationIds }),
   )
 
-  return { claude, codex, antigravity, kimi, openModels, registry }
+  return { claude, codex, antigravity, kimi, openModels, byProvider, registry }
 }
 
 /**
@@ -214,18 +233,10 @@ export const startProviderPanels = async (options: {
  */
 export const connectorLinks = (panels: ProviderPanels) => ({
   serversChanged: (affects: (projectPath: string) => boolean) => {
-    panels.claude.connectors.serversChanged(affects)
-    panels.codex.connectors.serversChanged(affects)
-    panels.antigravity.connectors.serversChanged(affects)
-    panels.kimi.connectors.serversChanged(affects)
-    panels.openModels.connectors.serversChanged(affects)
+    for (const id of PROVIDER_IDS) panels.byProvider[id].connectors.serversChanged(affects)
   },
   serverChanged: (serverName: string) => {
-    panels.claude.connectors.serverChanged(serverName)
-    panels.codex.connectors.serverChanged()
-    panels.antigravity.connectors.serverChanged()
-    panels.kimi.connectors.serverChanged()
-    panels.openModels.connectors.serverChanged()
+    for (const id of PROVIDER_IDS) panels.byProvider[id].connectors.serverChanged(serverName)
   },
 })
 
@@ -234,14 +245,5 @@ export const connectorLinks = (panels: ProviderPanels) => ({
  * OpenCode - ключ только в памяти, серверы - флагами и конфигом.
  */
 export const attachGateway = (panels: ProviderPanels, connectors: ConnectorsService): void => {
-  panels.claude.connectors.configFor = (projectPath, ideServers) =>
-    connectors.mcpConfigFor(projectPath, ideServers)
-  panels.codex.connectors.configFor = (projectPath, ideServers) =>
-    connectors.gatewayFor(projectPath, ideServers)
-  panels.antigravity.connectors.configFor = (projectPath, ideServers) =>
-    connectors.gatewayFor(projectPath, ideServers)
-  panels.kimi.connectors.configFor = (projectPath, ideServers) =>
-    connectors.gatewayFor(projectPath, ideServers)
-  panels.openModels.connectors.configFor = (projectPath, ideServers) =>
-    connectors.gatewayFor(projectPath, ideServers)
+  for (const id of PROVIDER_IDS) panels.byProvider[id].attach(connectors)
 }

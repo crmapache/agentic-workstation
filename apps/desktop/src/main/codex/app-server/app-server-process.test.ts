@@ -4,7 +4,8 @@ import { join } from 'node:path'
 
 import { it, expect, describe, afterEach, beforeEach } from 'vitest'
 
-import { AppServerProcess, AppServerReplyError } from './app-server-process'
+import { RpcReplyError } from '../../process/rpc-process'
+import { AppServerProcess } from './app-server-process'
 
 /**
  * Поддельный `codex app-server`: отвечает на рукопожатие, эхо и отказ, по «ask» задаёт свой
@@ -25,6 +26,7 @@ readline.createInterface({ input: process.stdin }).on('line', (line) => {
     return out({ id: 's1', method: 'item/tool/requestUserInput', params: { questions: [] } })
   }
   if (message.id === 's1') return out({ method: 'answered', params: message.result })
+  // silent - запрос, на который сервер не отвечает вовсе.
 }).on('close', () => process.exit(0))
 process.stdout.write('not json line\\n')
 `
@@ -68,7 +70,7 @@ describe('процесс app-server', () => {
       echo: { text: 'hi' },
       initialized: true,
     })
-    await expect(server.request('fail')).rejects.toBeInstanceOf(AppServerReplyError)
+    await expect(server.request('fail')).rejects.toBeInstanceOf(RpcReplyError)
     await server.stop()
   })
 
@@ -99,5 +101,26 @@ describe('процесс app-server', () => {
     expect(exitCode).toBe(0)
     expect(server.isAlive).toBe(false)
     await expect(server.request('echo')).rejects.toThrow()
+  })
+
+  it('запрос без ответа отказывает по своему сроку словами для ленты, остальные идут дальше', async () => {
+    const server = start()
+
+    await expect(server.request('silent', undefined, 100)).rejects.toThrow(
+      'The agent did not answer silent in 0 s',
+    )
+    await expect(server.request('echo')).resolves.toMatchObject({ initialized: true })
+    await server.stop()
+  })
+
+  it('выход процесса отклоняет ждущий запрос', async () => {
+    const server = start()
+
+    await server.request('echo')
+
+    const pending = server.request('silent', undefined, 60_000)
+
+    await server.stop()
+    await expect(pending).rejects.toThrow('exited')
   })
 })

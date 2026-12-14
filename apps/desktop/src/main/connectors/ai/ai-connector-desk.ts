@@ -50,7 +50,6 @@ type LiveJob = {
  */
 export class AiConnectorDesk {
   private readonly jobs = new Map<string, LiveJob>()
-  private saving: Promise<void> = Promise.resolve()
 
   constructor(private readonly host: AiDeskHost) {}
 
@@ -329,8 +328,8 @@ export class AiConnectorDesk {
       storedJob(live.job, live.sessionId, live.saved),
     )
 
-    this.saving = this.saving
-      .then(() => this.host.file.write({ jobs }))
+    this.host.file
+      .write({ jobs })
       .catch((error: unknown) => console.warn('[connectors] работы ИИ не записались', error))
   }
 }

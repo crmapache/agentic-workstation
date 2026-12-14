@@ -1,9 +1,10 @@
 import { join, dirname, basename } from 'node:path'
 
 import type { HarnessLevel } from '@shared/harness'
+import { isRecord } from '@shared/records'
 
 import type { FoundItem, WatchSpec, ScanContext, HarnessSource } from '../../scan/found-item'
-import { tildeOf, isRecord, readJson } from '../../scan/harness-files'
+import { tildeOf, readJson } from '../../scan/harness-files'
 import { metaFlag } from '../../scan/harness-markdown'
 import { ideItems } from '../../scan/ide-items'
 import { instructionItems } from '../../scan/instruction-items'

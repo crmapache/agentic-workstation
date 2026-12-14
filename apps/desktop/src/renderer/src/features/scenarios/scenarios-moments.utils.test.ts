@@ -13,15 +13,18 @@ describe('moments', () => {
   it('says today and yesterday by the clock, older - with the date', () => {
     const now = at(20, 12)
 
-    expect(momentLabel(at(20, 9, 5), words, now)).toBe('today 09:05')
-    expect(momentLabel(at(19, 22, 30), words, now)).toBe('yesterday 22:30')
-    expect(momentLabel(at(15, 8), words, now)).toMatch(/^Oct 15/)
+    expect(momentLabel(at(20, 9, 5), words, now, '24h')).toBe('today 09:05')
+    expect(momentLabel(at(19, 22, 30), words, now, '24h')).toBe('yesterday 22:30')
+    expect(momentLabel(at(15, 8), words, now, '24h')).toMatch(/^Oct 15/)
+    expect(momentLabel(at(19, 22, 30), words, now, '12h').replace(/\s/gu, ' ')).toBe(
+      'yesterday 10:30 PM',
+    )
   })
 
   it('ends the same day with the clock alone', () => {
     const now = at(20, 12)
 
-    expect(endedLabel(at(19, 22), at(19, 23, 15), words, now)).toBe('23:15')
-    expect(endedLabel(at(19, 22), at(20, 1, 15), words, now)).toBe('today 01:15')
+    expect(endedLabel(at(19, 22), at(19, 23, 15), words, now, '24h')).toBe('23:15')
+    expect(endedLabel(at(19, 22), at(20, 1, 15), words, now, '24h')).toBe('today 01:15')
   })
 })

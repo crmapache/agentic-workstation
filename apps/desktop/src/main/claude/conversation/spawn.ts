@@ -46,7 +46,7 @@ export const connectorsLaunch = async (
 
   launch?.own({ conversationId: runtime.meta.id, workDir: runtime.meta.projectPath })
 
-  if (launch) runtime.connectors = launch
+  if (launch) runtime.attachConnectors(launch)
 
   return launch
 }

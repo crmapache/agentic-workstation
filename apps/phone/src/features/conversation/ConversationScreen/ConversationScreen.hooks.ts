@@ -1,6 +1,7 @@
 import { useRef, useMemo, useState, useEffect, useLayoutEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { stickAfterScroll } from '@agentic-workstation/feed-rules/stick-to-bottom'
 import type {
   ProviderCaps,
   ConversationWire,
@@ -51,8 +52,20 @@ export const useConversationScreen = (route: RouteOf<'conversation'>) => {
 
     if (!body) return
 
+    let lastTop = body.scrollTop
+
+    // Отпускает любой шаг вверх, и в запасе у низа тоже (feed-rules/stick-to-bottom): иначе
+    // следующая заплатка ленты возвращала вниз того, кто отлистал чуть-чуть.
     const handleScroll = () => {
-      isStuck.current = body.scrollHeight - body.scrollTop - body.clientHeight < STICK_THRESHOLD_PX
+      const movedUp = body.scrollTop < lastTop - 1
+
+      lastTop = body.scrollTop
+      isStuck.current = stickAfterScroll({
+        stuck: isStuck.current,
+        distance: body.scrollHeight - body.scrollTop - body.clientHeight,
+        movedUp,
+        threshold: STICK_THRESHOLD_PX,
+      })
     }
 
     body.addEventListener('scroll', handleScroll, { passive: true })
@@ -179,12 +192,13 @@ export const useConversationCommands = (agentId: string, conversationId: string)
  * Что открыто поверх разговора: настройки, вопросы сбоку, откат к сообщению, лист задачи из
  * капсулы над лентой (id её строки вызова). Действия ленты - стабильной ссылкой: строки ленты -
  * memo. Чего провайдер разговора не умеет (stopTask, rewind false), того нет ни в ленте, ни в
- * листе задачи; IDE постарше флагов не шлёт - есть всё. reading - разговор, ответы которого IDE
- * может прочитать вслух (ADR 0106); null - не может.
+ * листе задачи; IDE постарше флагов не шлёт - есть всё. owner - чей разговор: в нём открывают
+ * агента флота workflow; readsAloud - IDE может прочитать его ответы вслух (ADR 0106).
  */
 export const useConversationSheets = (
   provider: ProviderCaps | undefined,
-  reading: { agentId: string; conversationId: string } | null = null,
+  owner: { agentId: string; conversationId: string },
+  readsAloud: boolean,
 ) => {
   const [isSettingsOpen, setIsSettingsOpen] = useState(false)
   const [isAsideOpen, setIsAsideOpen] = useState(false)
@@ -192,17 +206,14 @@ export const useConversationSheets = (
   const [openCapsule, setOpenCapsule] = useState<string | null>(null)
   const canStopTask = provider?.stopTask !== false
   const canRewind = provider?.rewind !== false
-  const readAgent = reading?.agentId ?? null
-  const readConversation = reading?.conversationId ?? null
+  const { agentId, conversationId } = owner
   const feedActions = useMemo<FeedActions>(
     () => ({
       onRewind: canRewind ? setRewindTo : undefined,
-      readAloud:
-        readAgent && readConversation
-          ? { agentId: readAgent, conversationId: readConversation }
-          : undefined,
+      readAloud: readsAloud ? { agentId, conversationId } : undefined,
+      fleet: { agentId, conversationId },
     }),
-    [canRewind, readAgent, readConversation],
+    [canRewind, readsAloud, agentId, conversationId],
   )
 
   return {

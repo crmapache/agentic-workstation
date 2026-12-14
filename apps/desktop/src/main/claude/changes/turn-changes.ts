@@ -1,6 +1,6 @@
 import type { FeedItem, ToolInput, FileChange, ToolFeedItem } from '@shared/conversation-feed'
+import { isRecord } from '@shared/records'
 
-import { isRecord } from '../cli/cli-messages'
 import { patchLines, writtenLines } from '../../agents/changes/line-counts'
 import { lineDiff } from '../../agents/changes/line-diff'
 import { EDIT_TOOL_PATH_FIELD } from './changes.constants'

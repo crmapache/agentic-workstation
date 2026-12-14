@@ -2,12 +2,12 @@ import clsx from 'clsx'
 import { Copy, Check } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
+import { clipboardText } from '@agentic-workstation/feed-rules/markdown-text'
 import { letterCase } from '@agentic-workstation/ui/Badge.utils'
 import { IconButton } from '@agentic-workstation/ui/IconButton'
 
 import styles from '../Markdown.module.scss'
 import type { MarkdownQuoteProps } from '../Markdown.types'
-import { clipboardText } from '../Markdown.utils'
 import { useCopy } from '../../../../lib/clipboard.hooks'
 import { MarkdownBlocks } from './MarkdownBlocks'
 

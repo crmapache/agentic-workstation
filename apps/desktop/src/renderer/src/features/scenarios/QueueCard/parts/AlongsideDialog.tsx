@@ -1,9 +1,7 @@
 import { useTranslation } from 'react-i18next'
 
-import { Button } from '@agentic-workstation/ui/Button'
-import { Dialog } from '@agentic-workstation/ui/Dialog'
+import { ConfirmDialog } from '@agentic-workstation/ui/ConfirmDialog'
 
-import styles from '../QueueCard.module.scss'
 import type { AlongsideDialogProps } from '../QueueCard.types'
 import { useScenarioActions } from '../../scenarios.actions'
 import { queueNames } from '../../../../state/queue-folder.utils'
@@ -24,24 +22,15 @@ export const AlongsideDialog = ({ queue, wait, onClose }: AlongsideDialogProps) 
   }
 
   return (
-    <Dialog
+    <ConfirmDialog
       open
       title={t('scenarios.queues.turn.dialog.title', { name: queue.name })}
-      onSubmit={handleSubmit}
+      note={t('scenarios.queues.turn.dialog.text', { names: queueNames(beside) })}
+      cancelLabel={t('common.cancel')}
+      confirmLabel={t('scenarios.queues.turn.dialog.confirm')}
+      tone="primary"
+      onConfirm={handleSubmit}
       onClose={onClose}
-      actions={
-        <>
-          <Button type="button" variant="ghost" onClick={onClose}>
-            {t('common.cancel')}
-          </Button>
-          <Button type="submit" variant="primary">
-            {t('scenarios.queues.turn.dialog.confirm')}
-          </Button>
-        </>
-      }>
-      <div className={styles.dialogText}>
-        <span>{t('scenarios.queues.turn.dialog.text', { names: queueNames(beside) })}</span>
-      </div>
-    </Dialog>
+    />
   )
 }

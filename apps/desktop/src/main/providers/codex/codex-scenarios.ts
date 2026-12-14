@@ -1,7 +1,7 @@
 import { join } from 'node:path'
 
 import type { ScenarioProvider } from '../scenario-provider'
-import { titleOf, TITLE_MS, titlePrompt, TITLE_SCHEMA } from '../scenario-titles'
+import { titleAsker } from '../scenario-titles'
 import { ProviderAuthor } from '../run-stream/provider-author'
 import { setRunJournals } from '../run-stream/run-history'
 import { RunJournal } from '../run-stream/run-journal'
@@ -67,19 +67,7 @@ export const codexScenarioProvider = (
     },
     defaults,
     accounts: codexRunAccounts(facts),
-    suggestTitle: async (description) => {
-      const answer = await ask({
-        prompt: titlePrompt(description),
-        schema: TITLE_SCHEMA,
-        model: serviceModel(),
-        effort: 'low',
-        // Своя пустая папка: без правил и файлов чужого проекта.
-        cwd: join(dataDir, 'scenario-titles'),
-        timeoutMs: TITLE_MS,
-      })
-
-      return 'output' in answer ? titleOf(answer.output) : null
-    },
+    suggestTitle: titleAsker(ask, dataDir, () => ({ model: serviceModel(), effort: 'low' })),
     draft: (projectPath, draftId, description, scope) =>
       author.draft(projectPath, draftId, description, scope),
     cancelDraft: (draftId) => author.cancel(draftId),

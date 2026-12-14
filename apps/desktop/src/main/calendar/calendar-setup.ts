@@ -3,11 +3,11 @@ import { join } from 'node:path'
 import { powerMonitor, powerSaveBlocker } from 'electron'
 
 import type { CalendarSource, CalendarSignIns, GoogleCalendarsOutcome } from '@shared/calendar'
+import type { ClockFormat } from '@shared/clock'
 import type { InboxItem } from '@shared/inbox'
 import type { ProviderId } from '@shared/providers'
 import { MINUTE_MS, SECOND_MS } from '@shared/time-units'
 
-import type { ClaudeService } from '../claude/claude-service'
 import type { ConnectorsService } from '../connectors/connectors-service'
 import type { InboxService } from '../inbox/inbox-service'
 import { broadcast } from '../ipc/broadcast'
@@ -98,11 +98,12 @@ const directReader =
  */
 export const startCalendar = async (setup: {
   dataDir: string
-  claude: ClaudeService
   runners: ReadonlyMap<ProviderId, ScenarioProvider>
   connectors: ConnectorsService
   inbox: InboxService
   secrets: SecretBook
+  /** Формат часов IDE для времени в карточках (ADR 0206). */
+  clockFormat: () => ClockFormat
 }): Promise<CalendarRuntime> => {
   const vault = await Vault.load(join(setup.dataDir, 'calendar.vault'), ELECTRON_CIPHER)
   const service = await CalendarService.load({
@@ -111,6 +112,7 @@ export const startCalendar = async (setup: {
     onState: (state) => broadcast('calendar:changed', state),
     post: (item) => setup.inbox.post(item),
     zone: machineZone,
+    clockFormat: setup.clockFormat,
   })
   const { computer } = setup.connectors
   const notices = {
@@ -127,7 +129,6 @@ export const startCalendar = async (setup: {
       holding: () => computer.holding,
       ready: () => computer.state().supported && !computer.state().needsPermissions,
     },
-    claude: setup.claude,
     runners: setup.runners,
     dataDir: setup.dataDir,
     now: () => Date.now(),
@@ -142,16 +143,13 @@ export const startCalendar = async (setup: {
     ai: (source, plan, signal) => reader.read(source, plan, signal),
   })
   const clock = new CalendarClock(service, sync, notices, isAway)
-  const stopped = computer.stopped
+  // Stop капсулы гасит и чтение календаря по экрану (ADR 0114) - своей подпиской, рядом с остальными.
+  const unsubscribe = computer.onStopped((key) => reader.stop(key))
   const resumed = () => {
     sync.resumed()
     void clock.tick()
   }
 
-  computer.stopped = (key) => {
-    stopped(key)
-    reader.stop(key)
-  }
   sync.onUnattendedFailure = (source, failure) =>
     setup.inbox.post(unattendedFailureCard(source, failure))
   // Кнопка Sync в карточке «не синхронизирован сегодня»: человек нажал сам - читаются все, и
@@ -173,6 +171,7 @@ export const startCalendar = async (setup: {
     },
     signIns: () => signInOptions(setup.secrets),
     shutdown: () => {
+      unsubscribe()
       powerMonitor.off('resume', resumed)
       setup.inbox.calendarSync = null
       clock.stop()

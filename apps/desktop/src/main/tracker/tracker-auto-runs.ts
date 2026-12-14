@@ -1,9 +1,7 @@
 import { basename } from 'node:path'
 
-import { parseDay } from '@shared/task-clock'
-import type { TrackerDue } from '@shared/tracker'
 import { isInQueue } from '@shared/tracker'
-import { dueKey } from '@shared/tracker-repeat'
+import { dueKey, dueMoment } from '@shared/tracker-repeat'
 
 import type { AutoRunLink } from './tracker-book'
 import type { TrackerRecord } from './tracker-records'
@@ -21,19 +19,6 @@ const TICK_MS = 30_000
  * полминуты.
  */
 const SOON_MS = 2_000
-
-/** Момент срока по часам этой машины: срок без времени - начало дня. null - не дата. */
-const momentOf = (due: TrackerDue): number | null => {
-  const day = parseDay(due.date)
-
-  if (!day) return null
-
-  const [hours, minutes] = (due.time ?? '00:00').split(':').map(Number)
-
-  day.setHours(hours ?? 0, minutes ?? 0, 0, 0)
-
-  return day.getTime()
-}
 
 /**
  * Запуск сценария карточки в срок (ADR 0103) - только на компьютере, где его включили: отметка
@@ -151,7 +136,7 @@ export class TrackerAutoRuns {
     if (this.tracker.book.binding(link.projectPath) !== tree.spaceOf(record.id)) return null
 
     const key = dueKey(card.due)
-    const moment = momentOf(card.due)
+    const moment = dueMoment(card.due)
 
     return link.firedFor !== key && moment !== null && moment <= this.now() ? key : null
   }

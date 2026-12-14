@@ -3,8 +3,8 @@ import { join } from 'node:path'
 import type { EffortLevel } from '@shared/conversation'
 import { EFFORT_LEVELS } from '@shared/conversation'
 
-import { usableModel } from '../settings/panel-prefs'
 import { JsonFile } from '../../storage/json-file'
+import { usableModel } from '../../agents/panel/panel-prefs'
 
 /**
  * Чем аккаунт оставили (как в ACC): модель и усилие последнего выбора на нём. Новая

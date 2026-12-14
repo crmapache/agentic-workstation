@@ -6,7 +6,7 @@ import type {
   DraftToken,
   MessageDraft,
 } from '@shared/message-draft'
-import { CHIP_KINDS } from '@shared/message-draft'
+import { CHIP_KINDS, isPastedImage } from '@shared/message-draft'
 
 /**
  * Куски сообщения (чипы и цитаты) из окна или с диска. Не верим ни тому, ни другому:
@@ -22,9 +22,6 @@ const MAX_FIELD_CHARS = 200_000
 const MAX_PATH_CHARS = 4_096
 /** id элемента ленты, откуда цитата, - не длиннее id, который принимает agent:loadThrough. */
 const MAX_SOURCE_CHARS = 200
-
-/** Подпись вставленной картинки - та же «Image #N», что видит модель в тексте. */
-const PASTED_CAPTION = /^Image #\d+$/
 
 const text = (value: unknown, max = MAX_FIELD_CHARS): string | undefined =>
   typeof value === 'string' && value.length <= max ? value : undefined
@@ -117,10 +114,6 @@ export const parseEditorRef = (raw: unknown): EditorRef | null => {
     ...(selected !== undefined && lines.from ? { text: selected } : {}),
   }
 }
-
-/** Вставленная картинка: её байты едут вложением, а чип несёт только подпись. */
-export const isPastedImage = (chip: DraftChip): boolean =>
-  chip.kind === 'img' && PASTED_CAPTION.test(chip.value)
 
 /**
  * Куски вынутого из очереди сообщения с байтами картинок обратно в чипах: k-я

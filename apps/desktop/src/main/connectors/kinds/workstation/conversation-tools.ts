@@ -5,8 +5,7 @@ import { worksUnattended } from '@shared/providers'
 
 import { numberArg, stringArg, ArgumentError } from '../native-tools'
 import type { NativeTool } from '../native-tools'
-import type { WorkstationPorts } from '../../../workstation/workstation-link'
-import type { ConversationsPort } from '../../../remote/bridge/bridge-ports'
+import type { PanelPort, WorkstationPorts } from '../../../workstation/workstation-link'
 import { ownerOf, feedText, conversationView } from './conversation-views'
 import {
   timeOf,
@@ -25,7 +24,7 @@ const PROVIDER_ARG = {
     'claude (Claude Code), codex, antigravity (Google Antigravity), kimi (Kimi Code) or opencode (open models). Default claude.',
 }
 
-const panelOf = (ports: WorkstationPorts, provider: ProviderId): ConversationsPort => {
+const panelOf = (ports: WorkstationPorts, provider: ProviderId): PanelPort => {
   const port = ports.panels().find((one) => one.provider === provider)
 
   if (!port) throw new ArgumentError(`The ${provider} panel is not in the IDE.`)
@@ -48,7 +47,7 @@ const optionsOf = (args: Record<string, unknown>): ConversationOptions => {
  * Сообщение разговору: свободному - сразу, занятому ходом или вопросом - в его очередь, она уйдёт
  * после хода. Посреди чужого хода или вопроса оно ответило бы за человека.
  */
-const deliver = async (port: ConversationsPort, conversationId: string, text: string) => {
+const deliver = async (port: PanelPort, conversationId: string, text: string) => {
   // Сообщение от агента - не от человека: Antigravity его не берёт (ADR 0094).
   if (!worksUnattended(port.provider)) throw new ArgumentError(CHAT_ONLY)
 

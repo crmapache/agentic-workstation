@@ -7,8 +7,9 @@ import styles from './TextField.module.scss'
 import type { TextFieldProps } from './TextField.types'
 
 /**
- * Однострочное поле ввода с подписью: имя ветки, адрес репозитория, поиск в меню.
- * Ошибка показывается под полем и связана с ним для скринридера.
+ * Однострочное поле ввода с подписью: имя ветки, адрес репозитория, поиск в меню и окне поиска
+ * по чатам (trailing - кнопки справа внутри поля). Ошибка показывается под полем и связана с ним
+ * для скринридера.
  */
 export const TextField = ({
   label,
@@ -16,6 +17,7 @@ export const TextField = ({
   value,
   onChange,
   icon: Icon,
+  trailing,
   size = 'md',
   error,
   type = 'text',
@@ -32,7 +34,13 @@ export const TextField = ({
       <label htmlFor={id} className={clsx(styles.label, hideLabel && styles.hidden)}>
         {label}
       </label>
-      <div className={clsx(styles.box, styles[size], error && styles.invalid)}>
+      <div
+        className={clsx(
+          styles.box,
+          styles[size],
+          trailing !== undefined && styles.withTrailing,
+          error && styles.invalid,
+        )}>
         {Icon && (
           <Icon
             className={styles.icon}
@@ -54,6 +62,7 @@ export const TextField = ({
           onChange={handleChange}
           {...rest}
         />
+        {trailing !== undefined && <span className={styles.trailing}>{trailing}</span>}
       </div>
       {error && (
         <div id={errorId} className={styles.error}>

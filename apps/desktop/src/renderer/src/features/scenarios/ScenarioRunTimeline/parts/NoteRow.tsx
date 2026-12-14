@@ -5,6 +5,7 @@ import { RUN_ROW } from '../ScenarioRunTimeline.constants'
 import styles from '../ScenarioRunTimeline.module.scss'
 import type { NoteRowProps } from '../ScenarioRunTimeline.types'
 import { moveWords } from '../../scenarios-run.utils'
+import { useClockFormat } from '../../../../state/ide-prefs.queries'
 import { AnsweringLine } from './AnsweringLine'
 import { Glance } from './Glance'
 
@@ -15,6 +16,7 @@ import { Glance } from './Glance'
  */
 export const NoteRow = ({ rowKey, note, isOver, isAnswering }: NoteRowProps) => {
   const { t } = useTranslation()
+  const clockFormat = useClockFormat()
   const isPerson = note.who === 'person'
   const move = note.who === 'panel' ? note.move : null
   // Только у идущего прогона: кончившийся унёс недошедшие слова с собой.
@@ -36,7 +38,7 @@ export const NoteRow = ({ rowKey, note, isOver, isAnswering }: NoteRowProps) => 
         )}>
         <span className={styles.noteWho}>{who}</span>
         {move ? (
-          <div className={styles.noteText}>{moveWords(t, move)}</div>
+          <div className={styles.noteText}>{moveWords(t, move, clockFormat)}</div>
         ) : isPerson || note.who === 'panel' ? (
           note.text && <div className={clsx(styles.noteText, styles.noteVerbatim)}>{note.text}</div>
         ) : (

@@ -28,7 +28,7 @@ export const useScenario = (agentId: string, ref: ShelfRef | null) => {
     ),
     queryFn: ref
       ? async (): Promise<ScenarioWire> =>
-          (await commandData(client, agentId, 'scenarios.fetch', ref)) as ScenarioWire
+          await commandData(client, agentId, 'scenarios.fetch', ref)
       : skipToken,
     staleTime: 30_000,
   })
@@ -45,12 +45,12 @@ export const useStepLog = (agentId: string, projectKey: string, runId: string, k
   return useInfiniteQuery({
     queryKey: queryKeys.stepLog(agentId, projectKey, runId, key),
     queryFn: async ({ pageParam }): Promise<StepLogWire> =>
-      (await commandData(client, agentId, 'scenarios.log', {
+      await commandData(client, agentId, 'scenarios.log', {
         projectKey,
         runId,
         key,
         ...(pageParam !== undefined && { before: pageParam }),
-      })) as StepLogWire,
+      }),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: () => undefined,
     getPreviousPageParam: (first) => (first.hasEarlier ? first.items[0]?.id : undefined),

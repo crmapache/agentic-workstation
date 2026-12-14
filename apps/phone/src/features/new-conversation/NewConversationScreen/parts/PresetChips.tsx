@@ -1,12 +1,12 @@
 import { useTranslation } from 'react-i18next'
 
+import { activePreset } from '@agentic-workstation/feed-rules/presets'
 import type { ProviderPreset } from '@agentic-workstation/remote-protocol/wire-types'
 import { Section } from '@agentic-workstation/ui/Section'
 import { ToggleChip } from '@agentic-workstation/ui/ToggleChip'
 
 import styles from '../NewConversationScreen.module.scss'
 import type { NewChoice } from '../NewConversationScreen.types'
-import { activePreset } from '../NewConversationScreen.utils'
 
 /**
  * Пресеты провайдера над моделью - те же кнопки, что под полем окна IDE (ADR 0096): нажатие ставит

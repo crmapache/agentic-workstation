@@ -4,8 +4,8 @@ import { join } from 'node:path'
 
 import type { SearchHit } from '@shared/claude-search'
 
-import { hiddenConversations } from '../history/hidden-conversations'
 import { projectSlug, transcriptDirs } from '../history/transcript-paths'
+import { hiddenConversations } from '../../agents/history/hidden-conversations'
 import type { SearchIndex, TranscriptFile } from './search-index'
 import { HIT_TEXT_CHARS } from './search.constants'
 import type { IndexedMessage } from './search.types'

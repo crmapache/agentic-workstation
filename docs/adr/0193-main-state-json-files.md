@@ -1,6 +1,6 @@
 # 0193. Состояние главного процесса - JSON-файлы в userData с атомарной записью
 
-- **Статус:** Принято
+- **Статус:** Принято, дополнено [0203](0203-json-file-write-queue.md)
 - **Дата:** 2026-10-16
 - **Источник:** восстановлено 2026-12-13 по коммиту 2036bfcc и файлам на коммите 39027ba3: .claude/rules/main-process.md, apps/desktop/src/main/storage/json-file.ts, apps/desktop/src/main/statistics/, apps/desktop/src/main/history/, apps/desktop/src/main/antigravity/antigravity-erase.ts, apps/desktop/src/main/storage/vault.ts, docs/adr/0003-ipc-contract-and-state.md, docs/adr/0042-statistics-ide-level.md, docs/adr/0045-local-history.md
 

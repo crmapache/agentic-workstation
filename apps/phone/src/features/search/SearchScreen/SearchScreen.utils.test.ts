@@ -1,42 +1,12 @@
 import type { TFunction } from 'i18next'
 import { it, expect, describe } from 'vitest'
 
-import { summaryOf, snippetPieces } from './SearchScreen.utils'
+import { summaryOf } from './SearchScreen.utils'
 
 const t = ((key: string, values: Record<string, unknown> = {}) =>
   `${key}${JSON.stringify(values)}`) as unknown as TFunction
 
-describe('кусок найденного сообщения', () => {
-  it('найденные слова - отдельно, текст между ними - как был', () => {
-    expect(snippetPieces('fix the login bug', [[8, 13]])).toEqual([
-      { text: 'fix the ', hit: false },
-      { text: 'login', hit: true },
-      { text: ' bug', hit: false },
-    ])
-    expect(
-      snippetPieces('ab', [
-        [0, 1],
-        [1, 2],
-      ]),
-    ).toEqual([
-      { text: 'a', hit: true },
-      { text: 'b', hit: true },
-    ])
-  })
-
-  it('кривые пары пропускаются, текст не теряется', () => {
-    const pieces = snippetPieces('hello world', [
-      [6, 11],
-      [2, 4],
-      [3, 3],
-      [9, 40],
-    ])
-
-    expect(pieces.map((piece) => piece.text).join('')).toBe('hello world')
-    expect(pieces.filter((piece) => piece.hit).map((piece) => piece.text)).toEqual(['world'])
-    expect(snippetPieces('', [])).toEqual([])
-  })
-
+describe('итог поиска', () => {
   it('итог строкой: сколько из скольких, или почему модель ничего не дала', () => {
     const hit = {
       sessionId: 's',

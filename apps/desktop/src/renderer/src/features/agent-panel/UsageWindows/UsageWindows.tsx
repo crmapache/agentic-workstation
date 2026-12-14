@@ -4,9 +4,9 @@ import { useTranslation } from 'react-i18next'
 import { ProgressBar } from '@agentic-workstation/ui/ProgressBar'
 import { levelTone } from '@agentic-workstation/ui/RingMeter.utils'
 
-import { useNow } from '../clock.hooks'
 import { USAGE_TICK_MS, USAGE_STALE_MS } from '../usage.constants'
 import { windowLabel, windowPercent, formatRemaining, availableAgainAt } from '../usage.utils'
+import { useNow } from '../../../lib/now.hooks'
 import styles from './UsageWindows.module.scss'
 import type { UsageWindowsProps } from './UsageWindows.types'
 

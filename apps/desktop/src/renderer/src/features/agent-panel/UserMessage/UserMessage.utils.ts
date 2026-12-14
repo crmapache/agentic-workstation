@@ -1,11 +1,11 @@
+import type { ClockFormat } from '@shared/clock'
 import type { DraftToken, PicturePlace } from '@shared/message-draft'
 
 import type { PictureSource } from '../picture.types'
 import { chipPicture } from '../picture.utils'
+import { clockLabel } from '../../../lib/dates.utils'
 import { BREAK_ATTRIBUTE, PARAGRAPH_BREAK, TOKEN_ATTRIBUTE } from './UserMessage.constants'
 import type { PickedTokens } from './UserMessage.types'
-
-const pad = (value: number): string => String(value).padStart(2, '0')
 
 // Пустая строка - одна или несколько подряд, в том числе из одних пробелов.
 const BLANK_LINES = /\n[^\S\n]*\n(?:[^\S\n]*\n)*/
@@ -17,14 +17,9 @@ const BLANK_LINES = /\n[^\S\n]*\n(?:[^\S\n]*\n)*/
  */
 export const splitParagraphs = (text: string): string[] => text.split(BLANK_LINES)
 
-/** Время сообщения в шапке - ЧЧ:ММ по часам машины; 0 - время неизвестно, пусто. */
-export const formatClock = (time: number): string => {
-  if (time <= 0) return ''
-
-  const date = new Date(time)
-
-  return `${pad(date.getHours())}:${pad(date.getMinutes())}`
-}
+/** Время сообщения в шапке - по часам машины и формату IDE; 0 - время неизвестно, пусто. */
+export const formatClock = (time: number, format: ClockFormat): string =>
+  time <= 0 ? '' : clockLabel(time, format)
 
 /**
  * Картинка за каждым чипом сообщения (null - не картинка). Вставленная, у которой нет

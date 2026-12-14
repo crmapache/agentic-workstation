@@ -3,12 +3,10 @@ import { useTranslation } from 'react-i18next'
 
 import type { SecretsCode } from '@shared/secrets'
 
-import { Button } from '@agentic-workstation/ui/Button'
-import { Dialog } from '@agentic-workstation/ui/Dialog'
+import { ConfirmDialog } from '@agentic-workstation/ui/ConfirmDialog'
 
 import { useVaultActions } from '../vault.queries'
 import { useVaultStore } from '../vault.store'
-import styles from './DeleteFolderDialog.module.scss'
 import type { DeleteFolderDialogProps } from './DeleteFolderDialog.types'
 
 /**
@@ -31,28 +29,17 @@ export const DeleteFolderDialog = ({ folder }: DeleteFolderDialogProps) => {
   }
 
   return (
-    <Dialog
+    <ConfirmDialog
       open
       title={t('vault.folders.deleteTitle')}
-      onSubmit={() => void handleConfirm()}
+      subject={folder.name}
+      note={t('vault.folders.deleteNote', { section: t(`vault.sections.${folder.scope}`) })}
+      cancelLabel={t('common.cancel')}
+      confirmLabel={t('vault.folders.deleteSubmit')}
+      confirmDisabled={actions.isBusy}
+      error={error ? t(`vault.codes.${error}`) : undefined}
+      onConfirm={() => void handleConfirm()}
       onClose={close}
-      actions={
-        <>
-          <Button type="button" onClick={close}>
-            {t('common.cancel')}
-          </Button>
-          <Button type="submit" variant="danger" disabled={actions.isBusy}>
-            {t('vault.folders.deleteSubmit')}
-          </Button>
-        </>
-      }>
-      <div className={styles.question}>
-        <div className={styles.subject}>{folder.name}</div>
-        <p className={styles.note}>
-          {t('vault.folders.deleteNote', { section: t(`vault.sections.${folder.scope}`) })}
-        </p>
-        {error && <p className={styles.failure}>{t(`vault.codes.${error}`)}</p>}
-      </div>
-    </Dialog>
+    />
   )
 }

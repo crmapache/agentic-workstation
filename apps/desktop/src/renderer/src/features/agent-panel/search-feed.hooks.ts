@@ -5,8 +5,9 @@ import type { PaintedTerm } from '@shared/claude-search'
 import { matchSpans } from '@shared/claude-search-words'
 import type { FeedItem } from '@shared/conversation-feed'
 
+import { formulasVersion, subscribeFormulas } from '@agentic-workstation/feed-rules/formulas'
+
 import { textNodes, highlights } from './feed-text'
-import { formulasVersion, subscribeFormulas } from './formulas'
 import { HIGHLIGHT_NAME, JUMP_PAGE_LIMIT, PAINT_INTERVAL_MS } from './search.constants'
 import { useSearchStore } from './search.store'
 import { rowForHit } from './search.utils'

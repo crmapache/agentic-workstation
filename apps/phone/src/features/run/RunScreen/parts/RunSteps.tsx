@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { ScrollText } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
+import { stepWorked } from '@agentic-workstation/feed-rules/run-clock'
 import type { RunWire, RunStepWire } from '@agentic-workstation/remote-protocol/wire-types'
 import { Badge } from '@agentic-workstation/ui/Badge'
 import { letterCase } from '@agentic-workstation/ui/Badge.utils'
@@ -11,7 +12,6 @@ import { Section } from '@agentic-workstation/ui/Section'
 
 import styles from '../RunScreen.module.scss'
 import { begun, stagesOf, stepWords } from '../RunScreen.utils'
-import { stepWorked } from '../../../../lib/scenarios.utils'
 import { STEP_TONES } from '../../../../lib/status.constants'
 import { costText, durationText } from '../../../../lib/time.utils'
 

@@ -89,6 +89,7 @@ describe('лимиты на экране', () => {
       ]),
       NOW,
       t,
+      '24h',
     )
 
     expect(rings.map((ring) => ring.label)).toEqual([
@@ -103,7 +104,7 @@ describe('лимиты на экране', () => {
 
   it('месяц Kimi Code - окно тарифа: своя подпись, тон по темпу месяца, держит доступность', () => {
     const month = window({ group: 'monthly', percent: 100, resetsAt: NOW + 3 * DAY_MS })
-    const rings = usageRings(usage([window({ percent: 20 }), month]), NOW, t)
+    const rings = usageRings(usage([window({ percent: 20 }), month]), NOW, t, '24h')
 
     expect(rings.map((ring) => ring.label)).toEqual([
       'agentPanel.usage.session',
@@ -115,7 +116,7 @@ describe('лимиты на экране', () => {
     // Четверть месяца за первые сутки из тридцати - быстрее ровного темпа.
     const early = window({ group: 'monthly', percent: 25, resetsAt: NOW + 29 * DAY_MS })
 
-    expect(usageRings(usage([early]), NOW, t)[0]?.tone).not.toBe('success')
+    expect(usageRings(usage([early]), NOW, t, '24h')[0]?.tone).not.toBe('success')
   })
 
   it('упёршееся окно при доплате горит, остальные - нет', () => {
@@ -125,13 +126,14 @@ describe('лимиты на экране', () => {
       }),
       NOW,
       t,
+      '24h',
     )
 
     expect(rings.map((ring) => ring.burning)).toEqual([false, true])
   })
 
   it('подсказка кольца говорит, когда сброс', () => {
-    const rings = usageRings(usage([window({ group: 'weekly', percent: 10 })]), NOW, t)
+    const rings = usageRings(usage([window({ group: 'weekly', percent: 10 })]), NOW, t, '24h')
 
     expect(rings[0]?.hint).toContain('agentPanel.usage.resetsIn')
   })
@@ -145,6 +147,7 @@ describe('лимиты на экране', () => {
       ]),
       NOW,
       t,
+      '24h',
     )
 
     expect(week?.details.rows.map((row) => row.key)).toEqual(['reset', 'pace', 'over'])
@@ -158,6 +161,7 @@ describe('лимиты на экране', () => {
       usage([window({ group: 'weekly', percent: 10, resetsAt: NOW + 6 * DAY_MS })]),
       NOW,
       t,
+      '24h',
     )
 
     expect(week?.details.rows.at(-1)).toMatchObject({ key: 'reserve', tone: 'success' })
@@ -168,11 +172,13 @@ describe('лимиты на экране', () => {
       usage([window({ group: 'weekly', percent: 100 })], { percent: 3 }),
       NOW,
       t,
+      '24h',
     )
     const [stale] = usageRings(
       { ...usage([window({ percent: 40 })]), fetchedAt: NOW - 20 * MINUTE_MS },
       NOW,
       t,
+      '24h',
     )
 
     expect(burning?.details.note).toBe('agentPanel.usage.extraPercent')
@@ -180,7 +186,7 @@ describe('лимиты на экране', () => {
   })
 
   it('сброс прошёл - строки сброса нет', () => {
-    const [ring] = usageRings(usage([window({ percent: 40, resetsAt: NOW - 1 })]), NOW, t)
+    const [ring] = usageRings(usage([window({ percent: 40, resetsAt: NOW - 1 })]), NOW, t, '24h')
 
     expect(ring?.details.rows).toEqual([])
   })

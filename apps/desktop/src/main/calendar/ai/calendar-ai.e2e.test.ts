@@ -35,6 +35,7 @@ import { locateClaudeCli } from '../../claude/cli/cli-locator'
 import { locateCodexCli } from '../../codex/cli/codex-locator'
 import type { GatewayServer } from '../../connectors/gateway/gateway'
 import type { Launch } from '../../connectors/gateway/launches'
+import { claudeAskOnce } from '../../providers/claude/claude-ask'
 import { askCodexOnce } from '../../providers/codex/codex-ask'
 import { createBrowserSource } from '../../connectors/kinds/browser/browser-tools'
 import { CalendarAiReader } from './calendar-ai-run'
@@ -381,11 +382,15 @@ describe.skipIf(!ready)(`чтение календаря ИИ (${PROVIDER}:${MOD
     reader = new CalendarAiReader({
       connectors: new CalendarConnectors(registry, live, gateway, () => null),
       computer: { holding: () => null, ready: () => false },
-      claude: {
-        cli: { locate: () => locateClaudeCli() },
-        accounts: { envFor: (env: Record<string, string>) => env },
-      } as unknown as ClaudeService,
       runners: new Map([
+        [
+          'claude',
+          {
+            askOnce: claudeAskOnce({
+              cli: { onAccount: () => locateClaudeCli() },
+            } as unknown as ClaudeService),
+          } as ScenarioProvider,
+        ],
         [
           'codex',
           {

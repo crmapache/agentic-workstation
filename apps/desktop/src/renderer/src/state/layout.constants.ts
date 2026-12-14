@@ -1,48 +1,39 @@
 import type { ProviderId } from '@shared/providers'
 import { PROVIDER_IDS } from '@shared/providers'
 
-import type {
-  PanelSide,
-  MainViewId,
-  SideViewId,
-  ProjectViews,
-  ProviderViewId,
-} from './layout.types'
+import type { PanelSide, ProjectViews, ProviderViewId } from './layout.types'
 
-/** Виды, которые есть сейчас. Сохранённый вид не из списка - удалённый, его не открыть. */
-export const SIDE_VIEW_IDS: readonly SideViewId[] = ['files', 'changes']
-export const MAIN_VIEW_IDS: readonly MainViewId[] = [
+/**
+ * Виды, которые есть сейчас, - в порядке иконок своей полосы. Сохранённый вид не из списка -
+ * удалённый, его не открыть. Тип вида выводится из списка (layout.types.ts), а описание вида -
+ * исчерпывающая таблица по видам в workbench/views: вид без описания не соберётся.
+ */
+export const SIDE_VIEW_IDS = ['files', 'changes'] as const
+export const MAIN_VIEW_IDS = [
   'file',
   'tracker',
   'scenarios',
-  'tasks',
   'calendar',
   'statistics',
+  'tasks',
   'connectors',
+  'harness',
   'inbox',
   'vault',
-  'harness',
-]
-export const PROVIDER_VIEW_IDS: readonly ProviderViewId[] = [
-  'claude-code',
-  'codex',
-  'antigravity',
-  'kimi',
-  'open-models',
-]
+] as const
 
 /** Панель провайдера в полосе зоны 3: зов, звук и переход к разговору - в панель своего провайдера. */
-export const PROVIDER_VIEW_OF: Readonly<Record<ProviderId, ProviderViewId>> = {
+export const PROVIDER_VIEW_OF = {
   claude: 'claude-code',
   codex: 'codex',
   antigravity: 'antigravity',
   kimi: 'kimi',
   opencode: 'open-models',
-}
+} as const satisfies Record<ProviderId, string>
 
-/** Провайдеры, чья панель уже есть в окне (её вид - в PROVIDER_VIEW_IDS), по порядку полосы. */
-export const PANEL_PROVIDERS: readonly ProviderId[] = PROVIDER_IDS.filter((id) =>
-  PROVIDER_VIEW_IDS.includes(PROVIDER_VIEW_OF[id]),
+/** Панели провайдеров - у каждого провайдера своя, в порядке провайдеров (полоса зоны 3). */
+export const PROVIDER_VIEW_IDS: readonly ProviderViewId[] = PROVIDER_IDS.map(
+  (id) => PROVIDER_VIEW_OF[id],
 )
 
 /**

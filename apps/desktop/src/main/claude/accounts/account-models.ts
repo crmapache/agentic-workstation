@@ -11,6 +11,9 @@ import { environmentFor } from './account-env'
 import type { AccountService } from './account-service'
 import { clampModel } from './model-catalog'
 
+/** Сколько переезд на аккаунт ждёт его каталог моделей. */
+const SWITCH_CATALOG_MS = 3000
+
 /** Что модели аккаунтов берут у панели. */
 export type AccountModelsHost = {
   accounts: () => AccountService
@@ -23,8 +26,9 @@ export type AccountModelsHost = {
 /**
  * Модель разговора и аккаунт, на котором он поднимается (как StartingChoice.clamp в ACC):
  * каталоги аккаунтов в памяти и прижатие модели до подъёма процесса. Каталог спрашивается
- * у живого процесса аккаунта (его init) и на экране аккаунтов - в общем конфиге, как спросил
- * бы разговор: свои модели шлюза из настроек человека там видны.
+ * у живого процесса аккаунта (его init), при обновлении аккаунтов (окно и телефон) и перед
+ * переездом на аккаунт - в общем конфиге, как спросил бы разговор: свои модели шлюза из
+ * настроек человека там видны.
  */
 export class AccountModels {
   private readonly catalogs = new AccountCatalogs()
@@ -60,27 +64,40 @@ export class AccountModels {
   }
 
   /**
-   * Экран аккаунтов открыт - мимо него аккаунт не сменить: каталог каждого вошедшего, чтобы
-   * переезд на него поднял процесс уже на модели, которую тот может. Раз на аккаунт.
+   * Каталог одного вошедшего аккаунта, если его ещё нет: в общем конфиге его хранилища, как
+   * спросил бы разговор. Раз на аккаунт, пока он помнится.
    */
-  async learnAll(): Promise<void> {
+  async learn(accountId: string): Promise<void> {
     const cli = await this.host.cli()
-
-    if (!cli) return
-
     const accounts = this.host.accounts()
+    const row = accounts.view.accounts.find((one) => one.id === accountId)
+    const drawer = accounts.drawerFor(accountId)
 
-    for (const row of accounts.view.accounts) {
-      const drawer = accounts.drawerFor(row.id)
+    if (!cli || row?.signedIn !== true || drawer === undefined) return
 
-      if (row.signedIn !== true || drawer === undefined) continue
+    const env = environmentFor(cli.env, drawer)
 
-      const env = environmentFor(cli.env, drawer)
+    await this.catalogs.learn(accountId, async () =>
+      modelsFromReply(await askCli({ ...cli, env }, { subtype: 'list_models' })),
+    )
+  }
 
-      await this.catalogs.learn(row.id, async () =>
-        modelsFromReply(await askCli({ ...cli, env }, { subtype: 'list_models' })),
-      )
-    }
+  /** Каталоги всех вошедших (обновление аккаунтов окна и телефона): по одному, раз на аккаунт. */
+  async learnAll(): Promise<void> {
+    for (const row of this.host.accounts().view.accounts) await this.learn(row.id)
+  }
+
+  /**
+   * Аккаунт вот-вот станет текущим (выбор, выход на соседний): его каталог - до переезда
+   * вкладок, иначе процесс поднимется на модели, которой у аккаунта нет, и упадёт на первом
+   * сообщении. Ждать - не дольше потолка: переезд без каталога лучше переезда, который висит.
+   */
+  async learnBeforeSwitch(accountId: string): Promise<void> {
+    await Promise.race([
+      // Не узнали каталог (CLI не нашёлся, проба упала) - переезд всё равно идёт.
+      this.learn(accountId).catch(() => undefined),
+      new Promise((resolve) => setTimeout(resolve, SWITCH_CATALOG_MS).unref()),
+    ])
   }
 
   /** Вход аккаунта заменён или аккаунт забыт: его прежний каталог больше не ответ. */

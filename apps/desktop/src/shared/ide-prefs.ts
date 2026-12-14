@@ -1,8 +1,11 @@
+import type { ClockFormat } from './clock'
+import { isClockFormat, DEFAULT_CLOCK_FORMAT } from './clock'
 import type { EffortLevel } from './conversation'
 import { ALL_EFFORT_LEVELS } from './conversation'
 import { MODEL_NAME_PATTERN } from './panel-prefs'
 import type { ProviderId } from './providers'
 import { isUnattendedProviderId } from './providers'
+import { isRecord } from './records'
 
 /**
  * Настройки всей IDE без своей службы (Settings): то, что действует одинаково для всех
@@ -50,6 +53,8 @@ export type IdePrefs = {
    * окно остаётся, где было.
    */
   returnAfterComputer: boolean
+  /** Часы во всём окне и в уведомлениях: «2:05 PM» или «14:05» (ADR 0206). */
+  clockFormat: ClockFormat
 }
 
 export type IdePrefsPatch = Partial<IdePrefs>
@@ -58,10 +63,8 @@ export const DEFAULT_IDE_PREFS: IdePrefs = {
   pasteCollapse: DEFAULT_PASTE_COLLAPSE,
   commitAi: [{ provider: 'claude', model: '', effort: '' }],
   returnAfterComputer: true,
+  clockFormat: DEFAULT_CLOCK_FORMAT,
 }
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
 
 const lines = (value: unknown): number | undefined =>
   typeof value === 'number' && Number.isInteger(value) && value >= 0
@@ -108,6 +111,7 @@ export const parseIdePrefs = (value: unknown, base: IdePrefs = DEFAULT_IDE_PREFS
       typeof input['returnAfterComputer'] === 'boolean'
         ? input['returnAfterComputer']
         : base.returnAfterComputer,
+    clockFormat: isClockFormat(input['clockFormat']) ? input['clockFormat'] : base.clockFormat,
   }
 }
 

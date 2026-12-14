@@ -2,15 +2,11 @@
 
 // Вид середины окна: шапка вида прибита сверху, прокручивается только страница под ней.
 .view {
-  display: flex;
-  flex-direction: column;
-  height: 100%;
+  @include view-frame;
 }
 
 .scroller {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
+  @include view-scroller;
 }
 
 // Облако и «New entry» в шапке - в ряд, по середине строки.
@@ -22,10 +18,7 @@
 
 // Страница на всю ширину середины, поля по бокам - общее поле зоны окна.
 .page {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-8);
-  padding: var(--space-4) var(--size-panel-gutter);
+  @include view-page(var(--space-8));
 }
 
 // Поиск - во всю ширину страницы, как разделы под ним.

@@ -2,9 +2,11 @@ import { mkdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 
+import { isRecord } from '@shared/records'
+
 import { isolatedCli } from '../accounts/isolated-cli'
 import type { ClaudeCli } from '../cli/cli-locator'
-import { isRecord, numberField, recordField } from '../cli/cli-messages'
+import { numberField, recordField } from '../cli/cli-messages'
 import type { ParsedUsage } from './usage-parse'
 import { parseUsage } from './usage-parse'
 import { PROBE_TIMEOUT_MS } from './usage.constants'

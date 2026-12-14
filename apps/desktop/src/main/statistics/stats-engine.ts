@@ -1,8 +1,9 @@
 import type { DatabaseSync } from 'node:sqlite'
 
+import { PROVIDER_IDS } from '@shared/providers'
 import type { StatsFilter, StatsPeriod, StatsReport, StatsScanProgress } from '@shared/statistics'
 
-import { answerCostOf, PRICES_VERSION, PRICED_PROVIDERS } from './pricing'
+import { answerCostOf, PRICES_VERSION } from './pricing'
 import { readMeta, writeMeta, openStatsDb, inTransaction } from './stats-db'
 import { forgetSession } from './stats-forget'
 import { StatsStore } from './stats-store'
@@ -162,36 +163,42 @@ export class StatsEngine {
   }
 
   /**
-   * Цены поменялись (PRICES_VERSION) - пересчитать стоимость ответов, которую считает таблица
-   * IDE (PRICED_PROVIDERS). Стоимость открытых моделей записал сам OpenCode - её не трогаем: из
-   * токенов её не восстановить.
+   * Цены поменялись (PRICES_VERSION) - пересчитать стоимость ответов всех провайдеров тем же
+   * правилом, что при записи (answerCostOf). Стоимость, которую записал сам провайдер, едет в
+   * правило аргументом: у открытых моделей она и остаётся стоимостью - из токенов её не
+   * восстановить, а таблицы IDE её не знают.
    */
   private repriceIfNeeded(): void {
     if (readMeta(this.db, PRICES_KEY) === PRICES_VERSION) return
 
-    // Девять аргументов явно: SQLite узнаёт число аргументов функции по её length.
+    // Десять аргументов явно: SQLite узнаёт число аргументов функции по её length.
     this.db.function(
       'stats_cost',
       { deterministic: true },
-      (provider, model, input, output, cacheRead, cacheWrite, cacheWrite1h, fast, ts) =>
-        answerCostOf(String(provider), String(model), {
-          input: Number(input),
-          output: Number(output),
-          cacheRead: Number(cacheRead),
-          cacheWrite: Number(cacheWrite),
-          cacheWrite1h: Number(cacheWrite1h),
-          fast: Number(fast) === 1,
-          ts: Number(ts),
-        }),
+      (provider, model, input, output, cacheRead, cacheWrite, cacheWrite1h, fast, ts, stored) =>
+        answerCostOf(
+          String(provider),
+          String(model),
+          {
+            input: Number(input),
+            output: Number(output),
+            cacheRead: Number(cacheRead),
+            cacheWrite: Number(cacheWrite),
+            cacheWrite1h: Number(cacheWrite1h),
+            fast: Number(fast) === 1,
+            ts: Number(ts),
+          },
+          Number(stored),
+        ),
     )
     inTransaction(this.db, () => {
       const update = this.db.prepare(
         `UPDATE answers SET cost = stats_cost(:provider, model, input, output, cache_read,
-           cache_write, cache_write_1h, fast, ts)
+           cache_write, cache_write_1h, fast, ts, cost)
          WHERE session IN (SELECT id FROM sessions WHERE provider = :provider)`,
       )
 
-      for (const provider of PRICED_PROVIDERS) update.run({ provider })
+      for (const provider of PROVIDER_IDS) update.run({ provider })
       writeMeta(this.db, PRICES_KEY, PRICES_VERSION)
     })
   }

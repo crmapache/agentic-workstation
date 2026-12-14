@@ -11,7 +11,7 @@ import { LockedFile } from './locked-file'
 import { RunStore } from './run-store'
 import { abandoned } from './run-summary'
 import { ScenarioStore } from './scenario-store'
-import { armed, isDue, nextDue, settled, isMissed } from './schedule-clock'
+import { armed, isDue, nextDue, settled, isMissed, ranByHand } from './schedule-clock'
 import { ScheduleStore } from './schedule-store'
 
 let dir = ''
@@ -60,6 +60,19 @@ describe('schedule clock', () => {
     expect(armed(once, 1000).nextAt).toBe(0)
     expect(settled(once, 1000, 1000, true)).toBeNull()
     expect(settled(once, 1000, 1000, false)?.missedAt).toBe(1000)
+  })
+
+  it('Run now is a run of the hour: a missed one-off goes, a missed repeat is caught up', () => {
+    expect(ranByHand(hour({ repeat: 'once', nextAt: 0, missedAt: 1000 }), 5000)).toBeNull()
+    expect(ranByHand(hour({ repeat: 'once', nextAt: 9000 }), 5000)).toMatchObject({
+      nextAt: 9000,
+      lastAt: 5000,
+    })
+    expect(ranByHand(hour({ nextAt: 9000, missedAt: 1000 }), 5000)).toMatchObject({
+      nextAt: 9000,
+      lastAt: 5000,
+      missedAt: 0,
+    })
   })
 
   it('claims an hour in the file once: a second look at the same hour gets nothing', async () => {

@@ -1,9 +1,7 @@
 import { useTranslation } from 'react-i18next'
 
-import { Button } from '@agentic-workstation/ui/Button'
-import { Dialog } from '@agentic-workstation/ui/Dialog'
+import { ConfirmDialog } from '@agentic-workstation/ui/ConfirmDialog'
 
-import styles from '../QueueCard.module.scss'
 import type { StopRunDialogProps } from '../QueueCard.types'
 import { useScenarioActions } from '../../scenarios.actions'
 
@@ -22,24 +20,14 @@ export const StopRunDialog = ({ queue, item, runId, onClose }: StopRunDialogProp
   }
 
   return (
-    <Dialog
+    <ConfirmDialog
       open
       title={t('scenarios.queues.stopDialog.title', { name: item.scenarioName })}
-      onSubmit={handleSubmit}
+      note={t('scenarios.queues.stopDialog.text')}
+      cancelLabel={t('common.cancel')}
+      confirmLabel={t('scenarios.queues.stopDialog.confirm')}
+      onConfirm={handleSubmit}
       onClose={onClose}
-      actions={
-        <>
-          <Button type="button" variant="ghost" onClick={onClose}>
-            {t('common.cancel')}
-          </Button>
-          <Button type="submit" variant="danger">
-            {t('scenarios.queues.stopDialog.confirm')}
-          </Button>
-        </>
-      }>
-      <div className={styles.dialogText}>
-        <span>{t('scenarios.queues.stopDialog.text')}</span>
-      </div>
-    </Dialog>
+    />
   )
 }

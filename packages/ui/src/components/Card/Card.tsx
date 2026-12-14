@@ -13,25 +13,45 @@ import { isAreaPress } from './Card.utils'
  * справки у самого края, содержимое. Для группы настроек, сводки, блока в GUI провайдера. Тон accent - то, что
  * ждёт ответа человека: оранжевая рамка и заголовок. fit - не выше места, где стоит: тело
  * сжимается, шапка на виду. onPress - карточка нажимается вся (ведёт к своему предмету), её
- * кнопки - сами по себе. collapse - сворачивается до шапки стрелкой и щелчком по шапке. Всплывающее
+ * кнопки - сами по себе. collapse - сворачивается до шапки стрелкой и щелчком по шапке. hint - слово
+ * в строке заголовка, footer - подвал за линией (плитки ленты и дока панели провайдера). Всплывающее
  * поверх окна - Popover или Dialog, не карточка.
  */
 export const Card = ({
   title,
   count,
   description,
+  hint,
   icon: Icon,
   help,
   tone = 'neutral',
   size = 'md',
   actions,
+  footer,
+  role,
   fit = false,
   onPress,
   collapse,
   children,
 }: CardProps) => {
   const hasHeader = Boolean(title || actions || help || collapse || count !== undefined)
+  // Содержимое, которое вызывающий спрятал сам (вопрос, свёрнутый своей стрелкой), - без тела.
+  const hasBody = children !== undefined && children !== null && children !== false
   const isCollapsed = collapse?.expanded === false
+
+  const titleLine = title && (
+    <div className={styles.title}>
+      {Icon && (
+        <Icon
+          className={styles.icon}
+          size={CARD_ICON_SIZE}
+          strokeWidth={CARD_ICON_STROKE_WIDTH}
+          aria-hidden
+        />
+      )}
+      {title}
+    </div>
+  )
 
   const handleClick = (event: MouseEvent<HTMLElement>) => {
     if (onPress && isAreaPress(event)) onPress()
@@ -47,6 +67,7 @@ export const Card = ({
 
   return (
     <section
+      role={role}
       aria-label={title}
       className={clsx(
         styles.card,
@@ -56,24 +77,20 @@ export const Card = ({
         onPress && styles.pressable,
         collapse && styles.collapsible,
         isCollapsed && styles.collapsed,
+        !isCollapsed && !hasBody && footer === undefined && styles.headerOnly,
       )}
       onClick={onPress && handleClick}>
       {hasHeader && (
         <>
           <div className={styles.header} onClick={collapse && handleHeaderClick}>
-            <div className={styles.heading}>
-              {title && (
-                <div className={styles.title}>
-                  {Icon && (
-                    <Icon
-                      className={styles.icon}
-                      size={CARD_ICON_SIZE}
-                      strokeWidth={CARD_ICON_STROKE_WIDTH}
-                      aria-hidden
-                    />
-                  )}
-                  {title}
+            <div className={clsx(styles.heading, hint !== undefined && styles.grow)}>
+              {hint !== undefined && titleLine ? (
+                <div className={styles.titleLine}>
+                  {titleLine}
+                  <div className={styles.hint}>{hint}</div>
                 </div>
+              ) : (
+                titleLine
               )}
               {description && <div className={styles.description}>{description}</div>}
             </div>
@@ -86,6 +103,7 @@ export const Card = ({
                     icon={collapse.expanded ? ChevronUp : ChevronDown}
                     size="sm"
                     label={collapse.label}
+                    aria-expanded={collapse.expanded}
                     onClick={collapse.onToggle}
                   />
                 )}
@@ -93,10 +111,11 @@ export const Card = ({
               </div>
             )}
           </div>
-          {size === 'md' && !isCollapsed && <div className={styles.divider} />}
+          {size === 'md' && !isCollapsed && hasBody && <div className={styles.divider} />}
         </>
       )}
-      {!isCollapsed && <div className={styles.body}>{children}</div>}
+      {!isCollapsed && hasBody && <div className={styles.body}>{children}</div>}
+      {!isCollapsed && footer !== undefined && <div className={styles.footer}>{footer}</div>}
     </section>
   )
 }

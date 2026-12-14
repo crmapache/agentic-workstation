@@ -56,7 +56,7 @@ export const ConnectionDialog = ({
               {t('openModels.connections.dialog.removeKey')}
             </Button>
           )}
-          <Button type="button" onClick={onClose}>
+          <Button type="button" variant="ghost" onClick={onClose}>
             {t('openModels.connections.dialog.cancel')}
           </Button>
           <Button type="submit" variant="primary" disabled={asksUrl && !baseUrl.trim()}>

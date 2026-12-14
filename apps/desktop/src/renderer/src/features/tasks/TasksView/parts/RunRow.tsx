@@ -8,6 +8,7 @@ import type { RunRowProps } from '../TasksView.types'
 import { durationOf } from '../TasksView.utils'
 import { STATE_TONES } from '../../tasks.constants'
 import { clockLabel } from '../../../../lib/dates.utils'
+import { useClockFormat } from '../../../../state/ide-prefs.queries'
 import { useTaskRunStore } from '../../../../state/task-run.store'
 
 /**
@@ -17,6 +18,7 @@ import { useTaskRunStore } from '../../../../state/task-run.store'
  * бы имена в соседних строках. Нажатие открывает прогон.
  */
 export const RunRow = ({ run, now }: RunRowProps) => {
+  const clockFormat = useClockFormat()
   const { t } = useTranslation()
   const open = useTaskRunStore((state) => state.open)
   const line = run.skip
@@ -27,7 +29,9 @@ export const RunRow = ({ run, now }: RunRowProps) => {
 
   return (
     <button type="button" className={styles.runRow} onClick={() => open(run.id)}>
-      <span className={clsx(styles.runReading, styles.runTop)}>{clockLabel(run.startedAt)}</span>
+      <span className={clsx(styles.runReading, styles.runTop)}>
+        {clockLabel(run.startedAt, clockFormat)}
+      </span>
       <span className={clsx(styles.name, styles.runMiddle, styles.runTop)}>{run.taskName}</span>
       <span className={clsx(styles.runState, styles.runTop)}>
         <Badge tone={STATE_TONES[run.state]}>{t(`tasks.states.${run.state}`)}</Badge>

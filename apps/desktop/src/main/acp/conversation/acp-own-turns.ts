@@ -91,11 +91,7 @@ export class AcpOwnTurns {
     this.clearGrace()
     this.turn = { owns, answers: person && this.waitingPerson }
 
-    if (!runtime.turnActive) {
-      runtime.turnActive = true
-      runtime.update({ turnStartedAt: Date.now(), stopRequestedAt: null })
-    }
-
+    runtime.beginOwnTurn()
     feed.builder.ownTurn(report)
     feed.schedule()
     runtime.syncStatus()

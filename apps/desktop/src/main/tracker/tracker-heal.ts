@@ -1,5 +1,6 @@
+import { stampsOf } from '../cloud/sync-records'
 import type { TrackerBook } from './tracker-book'
-import { flagOf, isAlive, stampsOf } from './tracker-records'
+import { flagOf, isAlive } from './tracker-records'
 import { TrackerTree } from './tracker-tree'
 
 /**

@@ -3,10 +3,10 @@ import { stat, lstat, mkdir, copyFile } from 'node:fs/promises'
 import { join, dirname } from 'node:path'
 import { promisify } from 'node:util'
 
-import { RecordReader } from '../search/record-reader'
 import { exitCodeOf } from './git-output'
 import { streamGit } from './git-stream'
 import { GIT_ENV_OVERRIDES, GIT_LOCAL_TIMEOUT_MS } from './git.constants'
+import { RecordReader } from './record-reader'
 
 const run = promisify(execFile)
 

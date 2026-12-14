@@ -356,12 +356,18 @@
 }
 
 // Слова между шагами: тон - кто сказал. Голова и IDE - справка (мятный), человек -
-// нейтрально, ожидание лимита - предупреждение.
+// нейтрально, ожидание лимита - предупреждение. Это сообщение (кто сказал, Markdown головы,
+// переданное дальше, «отвечает»), а не плашка-уведомление Notice: текст модели читается обычным
+// цветом, тон - в подложке, рамке и подписи (ADR 0212).
 .note {
   --tone: var(--color-info);
 
-  @include scenario-plaque(var(--tone));
+  @include tinted-plaque(var(--tone));
 
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-snug);
   display: flex;
   flex-direction: column;
   gap: var(--space-1);

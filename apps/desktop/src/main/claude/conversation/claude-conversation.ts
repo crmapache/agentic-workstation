@@ -11,6 +11,7 @@ import { ShellRuns } from '../../agents/shell/shell-runs'
 import type { ClaudeSession } from './claude-session'
 import type { ConnectorsLaunch } from './connectors-launch'
 import { ConversationFeedSync } from './conversation-feed'
+import { ProcessState } from './process-state'
 
 /**
  * Что драйверу Claude нужно от сервиса панели сверх общего (ADR 0083): CLI выбранного
@@ -36,9 +37,9 @@ export type ClaudeHost = AgentHost &
 
 /**
  * Своё Claude у разговора ядра: лента со сборщиком потока CLI, откат файлов по транскрипту,
- * команды `!` и то, что знает только протокол `claude -p` (рукопожатие свежего процесса,
- * uuid сообщения хода, имя от модели, откат). Ядро о нём не знает: модули Claude берут его
- * через claudeOf.
+ * команды `!` и то, что знает только протокол `claude -p` (имя от модели, откат), и признаки
+ * процесса - через его сессию (state). Ядро о нём не знает: модули Claude берут его через
+ * claudeOf.
  */
 export class ClaudeConversation {
   readonly feed: ConversationFeedSync
@@ -47,29 +48,12 @@ export class ClaudeConversation {
   readonly shells: ShellRuns
   /** CLI последнего процесса: возможности его версии (режимы, флаги). */
   cli: ClaudeCli | null = null
-  /**
-   * Процесс только поднят: его первый пустой `result` (после --resume), не привязанный к
-   * нашему сообщению, - не ход (turn-command.ts). Снимается, как только CLI взял сообщение.
-   */
-  freshProcess = false
-  /**
-   * uuid нашего сообщения, которым начался идущий ход: по отметкам CLI о нём видно, кончился
-   * ли ход (turn-command.ts). null - ход начал сам CLI.
-   */
-  turnCommand: string | null = null
   /** Ждём от CLI имя вкладки (conversation/session-title.ts): второй раз не спрашиваем. */
   titleAsking = false
   /** Счёт /clear: имя, пришедшее после него, было о прежнем разговоре. */
   titleEpoch = 0
-  /** Имя от человека, которое уже получил этот процесс (tabs/tab-rename.ts). */
-  namedAs: string | null = null
   /** Имя последнего сообщения, ушедшего в CLI: откат говорит его как последнее увиденное. */
   lastSentUuid: string | null = null
-  /**
-   * Ход отрезан откатом: CLI про него молчит, а то, что всё же пришло (поздний `result`,
-   * хвост ответа), - лишнее. Снимается следующим сообщением человека.
-   */
-  discardStray = false
   /** Последняя поднятая сессия; живая, пока ядро держит её своей (runtime.session). */
   session: ClaudeSession | null = null
 
@@ -80,6 +64,17 @@ export class ClaudeConversation {
     this.feed = new ConversationFeedSync(runtime.meta.id, host.onFeedPatch, host.thumbnail)
     this.shells = new ShellRuns(this.feed)
     this.turnRevert = new TurnRevert(runtime, this.feed)
+  }
+
+  /** До первого процесса: признаков ещё нет, строк потока тоже. */
+  private readonly beforeProcess = new ProcessState(false)
+
+  /**
+   * Признаки последнего поднятого процесса (process-state.ts): строки потока несёт только
+   * текущая сессия, поэтому их правят здесь, а не у сессии по ссылке.
+   */
+  get state(): ProcessState {
+    return this.session?.state ?? this.beforeProcess
   }
 
   /** Процесс живой сессии разговора; null - сессии нет или она уже заменена. */

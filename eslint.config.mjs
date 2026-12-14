@@ -60,6 +60,10 @@ const ELEMENTS = [
   // Звук голосового звонка в браузере (ADR 0104): микрофон и проигрыватель ответа - общие у окна
   // IDE и телефона. Только Web Audio, ни IDE, ни протокола он не знает.
   { type: 'voice-audio', pattern: 'packages/voice-audio/src/**', partialMatch: false },
+  // Чистые правила ленты (ADR 0207): разбор Markdown с заборами и формулами, копирование,
+  // формулы KaTeX, пресеты, команды на «/», часы прогона - одни у окна IDE и телефона. Без
+  // React: компоненты у каждой стороны свои.
+  { type: 'feed-rules', pattern: 'packages/feed-rules/src/**', partialMatch: false },
   { type: 'phone-e2e', pattern: 'apps/phone/e2e/**', partialMatch: false },
   // Сайт продукта (ADR 0068): статическая страница. Из общего - только стили дизайн-системы.
   { type: 'site', pattern: 'apps/site/src/**', partialMatch: false },
@@ -190,6 +194,7 @@ export default defineConfig(
       'apps/phone/src/**/*.{ts,tsx}',
       'apps/phone/e2e/**/*.ts',
       'packages/voice-audio/src/**/*.ts',
+      'packages/feed-rules/src/**/*.ts',
       'apps/site/src/**/*.ts',
       'packages/cloud-protocol/src/**/*.ts',
       'apps/cloud/src/**/*.ts',
@@ -208,6 +213,7 @@ export default defineConfig(
         'apps/phone/src/**/*',
         'apps/phone/e2e/**/*',
         'packages/voice-audio/src/**/*',
+        'packages/feed-rules/src/**/*',
         'apps/site/src/**/*',
         'packages/cloud-protocol/src/**/*',
         'apps/cloud/src/**/*',
@@ -226,6 +232,7 @@ export default defineConfig(
             'apps/phone/tsconfig.app.json',
             'apps/phone/tsconfig.node.json',
             'packages/voice-audio/tsconfig.json',
+            'packages/feed-rules/tsconfig.json',
             'apps/site/tsconfig.json',
             'packages/cloud-protocol/tsconfig.json',
             'apps/cloud/tsconfig.json',
@@ -277,9 +284,10 @@ export default defineConfig(
             // Телефон не видит ни IDE, ни релея: только протокол, дизайн-систему и звук звонка.
             {
               from: { element: { type: 'phone' } },
-              allow: allowTo('phone', 'ui', 'remote-protocol', 'voice-audio'),
+              allow: allowTo('phone', 'ui', 'remote-protocol', 'voice-audio', 'feed-rules'),
             },
             { from: { element: { type: 'voice-audio' } }, allow: allowTo('voice-audio') },
+            { from: { element: { type: 'feed-rules' } }, allow: allowTo('feed-rules') },
             // Сквозная проверка телефона: настоящий релей, RemoteService главного процесса с
             // подделками сервисов IDE (их общий контракт - shared) и ядро телефона.
             // Сайт: себя и стили дизайн-системы (токены), к IDE и её частям - ничего.
@@ -300,7 +308,9 @@ export default defineConfig(
               allow: allowTo('native-host', 'browser-protocol'),
             },
             { from: { element: { type: 'preload' } }, allow: allowTo('preload', 'shared') },
-            { from: { element: { type: 'lib' } }, allow: allowTo('lib', 'shared') },
+            // Общие правила ленты (чистые, без React) - и библиотеке окна: прокрутка журналов
+            // держится у низа по тому же правилу, что лента панели и телефона.
+            { from: { element: { type: 'lib' } }, allow: allowTo('lib', 'shared', 'feed-rules') },
             {
               from: { element: { type: 'state' } },
               allow: allowTo('state', 'lib', 'shared'),
@@ -309,7 +319,15 @@ export default defineConfig(
             // фичи workbench, общие данные лежат в state.
             {
               from: { element: { type: 'feature' } },
-              allow: allowTo('state', 'lib', 'shared', 'ui', 'locales', 'voice-audio'),
+              allow: allowTo(
+                'state',
+                'lib',
+                'shared',
+                'ui',
+                'locales',
+                'voice-audio',
+                'feed-rules',
+              ),
             },
             {
               from: { element: { type: 'feature' } },
@@ -417,6 +435,34 @@ export default defineConfig(
             {
               group: ['electron', 'electron/*', 'node:*'],
               message: 'Протокол и расширение работают в браузере: без Node и Electron.',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  // Правила ленты (ADR 0207) едут в окно и в телефон: без React, Node и Electron - отрисовка у
+  // каждой стороны своя, а правила одни.
+  {
+    files: ['packages/feed-rules/src/**/*.ts'],
+    ignores: ['**/*.test.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: [
+                'electron',
+                'electron/*',
+                'node:*',
+                'react',
+                'react/*',
+                'react-dom',
+                'react-dom/*',
+              ],
+              message:
+                'Правила ленты - без React, Node и Electron: рисует каждая сторона сама (ADR 0207).',
             },
           ],
         },

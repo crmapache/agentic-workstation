@@ -14,12 +14,7 @@
 
 // Видна только скринридеру.
 .hidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
+  @include visually-hidden;
 }
 
 // Растёт с набранным от трёх строк до десяти, дальше прокрутка: ручки размера нет -

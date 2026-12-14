@@ -15,6 +15,7 @@ import { isAhead, meetingsOf, overlapsOf, normalTitle } from '@shared/calendar-o
 import { parseCalendarSettings } from '@shared/calendar-parse'
 import type { OverlapView, OverlapBriefOutcome } from '@shared/calendar-review'
 import type { CalendarSettings } from '@shared/calendar-settings'
+import type { ClockFormat } from '@shared/clock'
 import type { InboxItem } from '@shared/inbox'
 import { MINUTE_MS } from '@shared/time-units'
 
@@ -38,6 +39,8 @@ export type CalendarServiceDeps = {
   /** Карточки календаря (накладки, напоминания) - в уведомления IDE. */
   post: (item: InboxItem) => void
   zone: () => string
+  /** Формат часов IDE (Settings → Appearance, ADR 0206): время в карточках календаря. */
+  clockFormat: () => ClockFormat
 }
 
 /** Только то, что можно держать в памяти часов календаря: напоминания и утренний синк. */
@@ -92,6 +95,11 @@ export class CalendarService {
 
   get sources(): readonly CalendarSource[] {
     return this.calendar.sources
+  }
+
+  /** Формат часов IDE на момент карточки: правка в Settings действует со следующей. */
+  get clockFormat(): ClockFormat {
+    return this.deps.clockFormat()
   }
 
   get marks(): CalendarMarks {
@@ -361,7 +369,7 @@ export class CalendarService {
     this.upcoming = this.upcomingStarts()
 
     if (fresh.length && this.calendar.settings.notifyOverlaps) {
-      this.deps.post(overlapCard(fresh, this.calendar.sources))
+      this.deps.post(overlapCard(fresh, this.calendar.sources, this.deps.clockFormat()))
     }
   }
 

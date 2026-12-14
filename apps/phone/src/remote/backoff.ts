@@ -1,4 +1,8 @@
-import { CLOSE_UNPROVEN, CLOSE_WRONG_KIND } from '@agentic-workstation/remote-protocol/relay-claim'
+import {
+  CLOSE_POLICY,
+  CLOSE_DISPLACED,
+  FATAL_CLOSE_CODES,
+} from '@agentic-workstation/remote-protocol/relay-close'
 
 /**
  * Сбой связи с релеем - три поведения, а не один цикл повторов: сеть мигнула - короткая пауза,
@@ -23,27 +27,20 @@ const JITTER = 0.25
 /** «Приходи позже» по стандарту WebSocket. */
 export const TRY_AGAIN_LATER = 1013
 
-/** Слишком много кадров в минуту - правило релея; повтор сразу упрётся в него же. */
-export const POLICY_VIOLATION = 1008
-
-/** Адрес занял другой сокет (apps/relay/src/hub.ts). */
-export const CLOSE_DISPLACED = 4009
-
-/**
- * Повтор ничего не изменит: адрес не адрес, версию релей не знает, подпись адреса не сошлась,
- * адрес держит соединение другого вида (relay-claim.ts). «Не успели доказать» (4004) - сеть.
- */
-export const FATAL_CODES: readonly number[] = [4001, 4002, CLOSE_UNPROVEN, CLOSE_WRONG_KIND]
-
 export const DISPLACED_LIMIT = 3
 
 export const DISPLACED_PAUSE_MS = 5_000
 
-/** Что значит код закрытия. У браузера ответа HTTP на апгрейд не видно - без кода это сеть. */
+/**
+ * Что значит код закрытия (коды - общие с IDE, relay-close.ts). У браузера ответа HTTP на апгрейд
+ * не видно - без кода это сеть. Потолок кадров в минуту (1008) телефон ждёт, как нездоровый
+ * релей: счёт кадров у релея свой на каждое соединение, так что повтор проходит, а не упирается
+ * в тот же потолок.
+ */
 export const classifyClose = (code: number): Failure => {
   if (code === CLOSE_DISPLACED) return 'displaced'
-  if (FATAL_CODES.includes(code)) return 'fatal'
-  if (code === TRY_AGAIN_LATER || code === POLICY_VIOLATION) return 'relay'
+  if (FATAL_CLOSE_CODES.includes(code)) return 'fatal'
+  if (code === TRY_AGAIN_LATER || code === CLOSE_POLICY) return 'relay'
 
   return 'network'
 }

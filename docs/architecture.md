@@ -77,7 +77,7 @@ macOS contextmenu приходит при нажатии, и отпускани�
 меню программы, шестерёнка внизу левой полосы иконок, действие поиска) - широкое окно
 `features/settings` во всю высоту поверх IDE, которая под ним не темнеет: слева меню разделов
 (вертикальные `Tabs` в колонке `Modal aside`), справа раздел строками настроек в карточке.
-Разделы: вид (размер текста), Chat (сворачивание вставки в поле любого провайдера и возврат к чату после Computer Use, ADR 0130), звуки, AI (служебная работа) и Git (кто пишет сообщение Commit and push: провайдер, модель, усилие и запасные); Chat и Git - общие настройки IDE (`shared/ide-prefs.ts`, `main/ide-prefs/`, ADR 0099). Новый раздел - пункт в `SETTINGS_SECTIONS` и свой вид. Размер текста всей IDE - 60-200% с шагом 5: один
+Разделы: вид (размер текста и формат часов), Chat (сворачивание вставки в поле любого провайдера и возврат к чату после Computer Use, ADR 0130), звуки, AI (служебная работа) и Git (кто пишет сообщение Commit and push: провайдер, модель, усилие и запасные); формат часов, Chat и Git - общие настройки IDE (`shared/ide-prefs.ts`, `main/ide-prefs/`, ADR 0099). Формат часов (ADR 0206, по умолчанию «2:05 PM») показывает одна функция `shared/clock.ts` на окно и уведомления календаря главного процесса; в окне его даёт `useClockFormat()`, функции часа из `lib/dates.utils.ts` берут его обязательным аргументом, `TimeField` в 12-часовом формате - с полем AM/PM (`useTimeFieldMeridiem`). Новый раздел - id в `SETTINGS_SECTION_IDS` (`features/settings/settings.constants.ts`, порядок меню) и строка в `SECTIONS` (`SettingsDialog.constants.ts`, значок и вид). Размер текста всей IDE - 60-200% с шагом 5: один
 множитель `--font-scale` на корне документа, от него токены считают все кегли и высоты, в
 которых стоит строка текста (шапка, вкладки, строки дерева и меню, контролы). Иконки,
 отступы и ширины панелей не меняются. Хранит размер окно (`state/text-size.store.ts`, в
@@ -290,8 +290,14 @@ Code, открытые модели. Общее только
 `!`, базовый сервис панели `AgentPanel`) и драйверы - `main/claude/` и `main/codex/` (Codex
 через `codex app-server`, построчный JSON-RPC; модели, вход и лимиты - процессом-каталогом,
 который гаснет после простоя). Обе панели поднимает `main/provider-panels.ts`, каналы
-`agent:*` несут провайдера и находят панель в реестре. Что провайдер умеет (режимы, усилие,
-форк, откат, вход, поиск) - `shared/panel-capabilities.ts`; окно (`features/agent-panel`,
+`agent:*` несут провайдера и находят панель в реестре. Файл вкладок и настройки панели всех
+провайдеров разбирает ядро (`agents/panel/panel-state.ts`, `agents/panel/panel-prefs.ts`) по
+правилам, которые называет драйвер (`panelRules` из умений панели): драйвер не берёт код
+соседнего драйвера (кроме Kimi и Antigravity поверх ядра ACP, ADR 0092). Ход и вопросы разговора
+меняют только операции ядра (`ConversationRuntime`: начать ход, снять вопрос, закрыть откат,
+дождаться конца хода), общая лента Codex, открытых моделей и ACP - `agents/feed/plain-feed-builder.ts`:
+у драйвера своё только протокольное. Что провайдер умеет
+(режимы, усилие, форк, откат, вход, поиск) - `shared/panel-capabilities.ts`; окно (`features/agent-panel`,
 обёртки `ClaudeCodePanel` и `CodexPanel`) показывает только объявленное. Интерфейсное
 состояние у каждой панели своё (стор панели на провайдера), слова - тоже: имя провайдера
 подставляется в общие строки, свои строки Codex - `locales/en.codex.json` поверх общих.
@@ -382,8 +388,9 @@ Antigravity работает только в своём чате: работа �
 За индикатором модели,
 усилия и режима - до трёх кнопок пресетов (Settings → Quick presets, `presets` и `presetCount`
 в настройках панели, возможность `presets` у Claude Code, Codex, Kimi и Antigravity): кнопка
-ставит свои модель, усилие и режим, горит по модели и усилию разговора (`presets.utils.ts`,
-[ADR 0096](adr/0096-setup-presets-under-composer.md)); те же кнопки телефон показывает в новом
+ставит свои модель, усилие и режим, горит по модели и усилию разговора (какая горит -
+`packages/feed-rules/presets.ts`, [ADR 0207](adr/0207-feed-rules-shared-package.md); что меняет -
+`presets.utils.ts`, [ADR 0096](adr/0096-setup-presets-under-composer.md)); те же кнопки телефон показывает в новом
 разговоре. Статистики в панели нет - она своя у IDE, видом середины окна (ниже и
 [ADR 0042](adr/0042-statistics-ide-level.md)).
 Поиск по разговорам - `main/claude/search/` (своё подключение в `main/index.ts`, каналы
@@ -400,10 +407,14 @@ Antigravity работает только в своём чате: работа �
 приходят пачками событием `agent:feed`, по id элементов. Разметка ответа - лексер
 `marked` и свой рендер без `innerHTML`, подсветка кода - shiki с ролями
 `--color-syntax-*`, плавное появление текста - `smooth-stream-text`. Поверх marked -
-свои расширения (`markdown-lexer.ts`): заборы кода по правилу ACC (закрывает только
-голый забор той же длины, так блок держит блок) и формулы `$…$`, `$$…$$`, `\(…\)`,
-`\[…\]` со строгими границами; KaTeX и его стили грузятся при первой формуле
-(`formulas.ts`).
+свои расширения (`packages/feed-rules`, `markdown-lexer.ts`): заборы кода по правилу ACC
+(закрывает только голый забор той же длины, так блок держит блок) и формулы `$…$`, `$$…$$`,
+`\(…\)`, `\[…\]` со строгими границами; KaTeX и его стили грузятся при первой формуле
+(`feed-rules/formulas.ts`). Разбор, копирование, формулы, пресеты, команды на «/», часы прогона,
+подсветка находки, прилипание ленты к низу (`stick-to-bottom.ts`: отпускает любой шаг вверх),
+ответ на вопрос с вариантами (`question-answer.ts`) и правила субагента и флота workflow
+(`agent-run.ts`: оборван ли агент, его точка и факты, чем кончился вызов) - общие у окна и
+телефона: пакет `packages/feed-rules` без React, компоненты у каждой стороны свои (ADR 0207).
 Пути в тексте ленты - ссылки (`paths.utils.ts`, `PathLink`, `LinkedText`): узкое правило
 формы плюс список файлов проекта, с `строка:колонка` и диапазонами. Куда ведёт путь,
 решает главный процесс (`fs:locatePath`, `main/fs/path-locator.ts`): файл проекта
@@ -422,7 +433,10 @@ Antigravity работает только в своём чате: работа �
 Confluence и Todoist ([ADR 0036](adr/0036-atlassian-and-todoist.md)), Playwright
 ([ADR 0035](adr/0035-playwright-built-in.md)), любой
 MCP-сервер по адресу или командой, перенос серверов из Claude Code и коннектор от ИИ; их
-держит IDE, а не провайдер, и смена аккаунта Claude их не касается. Коннектор от ИИ
+держит IDE, а не провайдер, и смена аккаунта Claude их не касается. Признаки вида (встроенный,
+один на IDE, свои инструменты IDE) - одна исчерпывающая таблица `shared/connector-kinds.ts` на окно
+и главный процесс; всё, что ещё зависит от вида, - исчерпывающие таблицы и `switch` рядом со своим
+местом, так что новый вид не соберётся, пока не вписан везде. Коннектор от ИИ
 ([ADR 0050](adr/0050-ai-connector-jobs.md)) - разговор с ИИ в очереди на виде: очередь -
 `main/connectors/ai/` (работы на диске, `connectors-ai-jobs.json`), разговор ведёт провайдер
 (`main/claude/connector-chat/`, поток JSON в обе стороны и ответ по схеме), ИИ предлагает
@@ -610,12 +624,13 @@ xterm.js (`features/terminal`), место в колонке - `workbench/Termin
 группы, получает этот день сроком, продолжения, которые едут с ней, сдвигаются на столько же дней
 (`tracker-day.ts`, [ADR 0181](adr/0181-tracker-day-columns.md)). Данные - записи
 (пространство, проект, поток, группа, карточка) с родителем полем, местом дробной строкой
-(`tracker-rank.ts`) и отметкой часов у каждого поля (`tracker-clock.ts`, слияние -
-`tracker-records.ts`); книга - `userData/tracker.json` (`tracker-book.ts`); правки -
+(`tracker-rank.ts`) и отметкой часов у каждого поля - записи книги облака (часы
+`cloud/edit-clock.ts`, слияние `cloud/sync-records.ts`, виды доски - `tracker-records.ts`); книга -
+`userData/tracker.json` (`tracker-book.ts` поверх `cloud/sync-book.ts`); правки -
 `TrackerOp` (`tracker-ops.ts`, карточки - `tracker-card-ops.ts`), доска - `tracker-view.ts`.
 Пространство - доска проекта на всех машинах: на этой машине привязка «путь → пространство»,
-новое узнаётся по origin в git, дому или имени папки, двойники после первой встречи сливаются
-(`tracker-spaces.ts`). Группа или карточка уходит в очередь сценариев (`tracker-runs.ts`):
+новое узнаётся по origin в git (`git/git-origin.ts`), дому или имени папки, двойники после первой
+встречи сливаются (`tracker-spaces.ts`). Группа или карточка уходит в очередь сценариев (`tracker-runs.ts`):
 всё проверяется до первого запуска, ставится по порядку доски, новая очередь - с именем группы;
 карточка без сценария встаёт пометкой (`placeholder`), мимо которой очередь проходит
 ([ADR 0105](adr/0105-queue-placeholders-for-plain-cards.md)); элемент сделан - карточка
@@ -638,13 +653,18 @@ xterm.js (`features/terminal`), место в колонке - `workbench/Termin
 (`lib/draft-clipboard.ts`), перетаскивание с доски на поле чата - тем же чипом в конец
 набранного ([ADR 0127](adr/0127-card-drag-into-chat.md): жест доски находит поле под рукой,
 `state/chat-drop.store.ts`); по ссылке ИИ читает карточку инструментом `tracker_card` с любой доски
-этой машины, которую разговору видно (`TrackerService.pathsOf`). Каналы - `tracker:*`, `cloud:*`
+этой машины, которую разговору видно (`TrackerService.pathsOf`). Каналы - `tracker:*`
 (`shared/ipc/tracker.contract.ts`).
 
 **Облако IDE** ([ADR 0102](adr/0102-cloud-e2e-sync.md)) - сервер `apps/cloud`
 (agentic-workstation-cloud.mzpizote.com), протокол `packages/cloud-protocol`, в IDE -
-`main/cloud/`. Доска синхронизируется записями, зашифрованными ключом аккаунта: сервер хранит
-id, версию и шифр и ничего не читает. Ключ аккаунта создаётся сам при первом запуске и лежит в
+`main/cloud/`: свой запуск (`cloud-setup.ts`, книги приходят готовыми, о сверке узнаёт трекер)
+и свои каналы `cloud:*` (`shared/ipc/cloud.contract.ts`, [ADR 0208](adr/0208-cloud-own-home.md)).
+Книги (трекер, хранилище секретов) - наследники общей книги облака `cloud/sync-book.ts`: записи с
+отметками часов, отправка, приём со слиянием по полю, перебазирование и смена аккаунта - одни на
+все книги; книга держит только свои виды, формат файла и данные этого компьютера. Запись с тем же
+id другого вида книга пропускает. Синхронизируются записи, зашифрованные ключом аккаунта: сервер
+хранит id, версию и шифр и ничего не читает. Ключ аккаунта создаётся сам при первом запуске и лежит в
 `cloud.vault` (safeStorage); из него выводятся ключ подписи Ed25519 (личность на сервере) и ключ
 AES-256-GCM (шифр записей, id - в доп. данных). Окно ключа не видит: «Show account key» показывает его
 системным окном главного процесса (`cloud-dialogs.ts`, «Copy» - в буфер на минуту), «Use another
@@ -702,7 +722,7 @@ Computer Use (`computer-secret.ts` → `ComputerAgent.typeSecret`, `secret-typin
 дней), ссылки ICS - в `calendar.vault`. Движок синка (`calendar-sync.ts`) читает прямые
 источники параллельно и сам (15 минут, открытие вида, пробуждение), ИИ-источники - по кнопке,
 строго по одному. Чтение ИИ - разовый прогон провайдера со схемой ответа и допуском шлюза
-(`GatewayHost.openGranted`, `LaunchGrant`): один коннектор, инструменты поимённо, профиль Chrome и
+(`GatewayHost.openGrantedInMemory`, `LaunchGrant`; Claude Code пишет из ключа свой файл на время вопроса): один коннектор, инструменты поимённо, профиль Chrome и
 сайт закреплены (`profile-pick`, `pinnedSiteAllows`); с галочкой кликов ИИ открывает каждую
 встречу ради звонка, людей и ссылок (`EventPerson`, `EventLink`, `sources/event-links.ts`). Звонок
 или лично (`EventFormat`, `sources/event-format.ts`): ссылка на звонок - звонок, у ИИ-источника -
@@ -766,7 +786,7 @@ Continue стоит на строке, с которой очередь пойд
 сценария берёт модели оттуда, а не из панели Claude. Прогон идёт только на аккаунте в работе у
 панели своего провайдера: смена аккаунта переводит идущие прогоны сразу, лимит прогон пережидает
 до сброса и продолжает сам ([ADR 0174](adr/0174-scenario-runs-on-chosen-account.md),
-`engine/engine-accounts.ts`). Расписание поднимает новую очередь. Окно: вкладки Queues (очереди только этого проекта полосами, ADR 0072; открывается первой),
+`engine/engine-accounts.ts`). Расписание поднимает новую очередь; «Run now» у часа - прогон этого часа, собирает его главный процесс (`scenarios:runHour`, [ADR 0209](adr/0209-run-now-is-the-hour-run.md)). Окно: вкладки Queues (очереди только этого проекта полосами, ADR 0072; открывается первой),
 Schedule, History, Library (полки, редактор, написание с ИИ); прогон - окно по центру с таймлайном, вопросом человеку и журналом шага
 лентой провайдера (`state/conversation-log.context.ts`); число ждущих человека - на иконке вида.
 Сессии сценариев скрыты из истории и поиска панели; разговор головы можно продолжить чатом.
@@ -797,9 +817,9 @@ Schedule, History, Library (полки, редактор, написание с 
 идут только сценарии и задания, а чат молчит, знак - кольцо из шагов (`Spinner variant="steps"`).
 Новое задание начинается с вкладки «With AI»: человек говорит своими словами, ИИ пишет вид, имя,
 текст прогона, ритм и пределы поручения и открывает форму - сохраняет человек
-(`tasks:author`, `main/tasks/task-author*.ts`, на Claude - `providers/claude/claude-task-author.ts`).
-Один разовый `claude -p` по схеме, без инструментов и чтения проекта, модель новой вкладки не ниже
-Sonnet; ему названы проект, включённые в нём коннекторы и сейчас. Модель, усилие и разрешения ИИ
+(`tasks:author`, `main/tasks/task-author*.ts`, у провайдера служебной работы -
+`providers/service-task-author.ts`). Один разовый вопрос по схеме (`askOnce` исполнителя), без
+инструментов и чтения проекта, у Claude Code - модель новой вкладки не ниже Sonnet; ему названы проект, включённые в нём коннекторы и сейчас. Модель, усилие и разрешения ИИ
 не выбирает, отправку людям без кнопки (free) поручению - тоже.
 
 **Поручения «до результата»** ([ADR 0080](adr/0080-goals-until-done.md)) - второй вид задания
@@ -811,7 +831,8 @@ Sonnet; ему названы проект, включённые в нём ко�
 часов заданий проверяет пределы (бюджет, дни, пробуждения за сутки - `goal-clock.ts`), срок и
 сторожей (`goal-watch.ts`): вызов коннектора на чтение без модели (`connectors.goals.probe`,
 отпечаток ответа), перемену судит Haiku с усилием low, взгляд look - Haiku с вебом и
-инструментами чтения проекта (`providers/claude/claude-goal-checks.ts`). Событие будит рабочую
+инструментами чтения проекта (`providers/service-work.ts`, разовый вопрос исполнителя провайдера
+служебной работы; модели работ - таблицей по провайдеру). Событие будит рабочую
 модель (`goal-desk.ts`): `--resume`, а при контексте больше 60 тысяч токенов - новая глава с
 поручением и журналом модели. Жизни - `userData/goals.json` (`goal-book.ts`). Перезапуск IDE
 переводит идущее поручение в сон и продолжает само. Отправка людям у процесса поручения - по его
@@ -868,11 +889,12 @@ Claude Code.
 **Remote Control** ([ADR 0041](adr/0041-remote-control-ide-level.md)) - телефон смотрит и ведёт
 IDE через свой релей. Три части: протокол `packages/remote-protocol` (общий для IDE и телефона:
 конверт релея, метки шифрования `aw/v1`, адрес пары, сообщения v1, белый список команд, правила
-ленты, право на адрес), релей `apps/relay` (Node и ws, адрес занимает только тот, кто подписал
+ленты, право на адрес, окно повторов `replay-window.ts` и коды закрытия релея `relay-close.ts`; как
+повторять после закрытия - политика каждого клиента), релей `apps/relay` (Node и ws, адрес занимает только тот, кто подписал
 вызов релея ключом, из которого адрес выведен; маршрут по адресу из 42-байтного заголовка, тела
 не читает, короткий ящик для отсутствующего, `/healthz`, `/v1/info`, `/privacy`, статика
 телефонного клиента) и главный процесс `main/remote/`. В нём провод и шифрование (`wire/`: P-256, HKDF,
-AES-GCM, окно повторов), линия до релея с отступом и сердцебиением кадром себе (`link/`), ключи
+AES-GCM, окно повторов - из протокола), линия до релея с отступом и сердцебиением кадром себе (`link/`), ключи
 через `safeStorage` (`store/`, `remote.json`), пара по одноразовому QR, рукопожатия и пределы
 частоты при получении (`agent/`) и мост к IDE (`bridge/`): инвентарь (проекты ключом - хешем пути,
 разговоры провайдеров, очереди коротко), подписки (лента - снимок и заплатки с номером в журнале
@@ -899,7 +921,7 @@ IDE, элементом не едет - только числом шагов н�
 Телефонный клиент `apps/phone` - PWA на Vite и React, её раздаёт тот же релей (образ собирает
 её в папку статики). Ядро без React (`src/remote/`): адрес на релее, одна линия до него на все
 спаренные IDE, рукопожатия и печать на WebCrypto (ключи пары и ключ подписи адреса -
-неизвлекаемые `CryptoKey` в IndexedDB), окно повторов, подписки с догонкой по номеру (одна
+неизвлекаемые `CryptoKey` в IndexedDB), окно повторов из протокола, подписки с догонкой по номеру (одна
 каждого вида), команды из белого списка (фото и файлы - частями; файл IDE пишет в каталог вставок
 и ставит в текст ссылкой «@путь», `bridge/attached-files.ts`, ADR 0077) с повтором тем же id после
 resync, страница
@@ -1019,7 +1041,7 @@ Computer Use (везде, Chrome тоже; Browser - только прочита
   обязательная фраза `say`), `show` (кусок показа одним вызовом), `clear`, `ask` (вопрос,
   `critical`), `wait_for_user`, `user_marks`, `finish`; вне звонка с экраном отказывают словами.
   `start` (ADR 0142) поднимает звонок с экраном в этом чате - тот же, что микрофон в поле ввода
-  (`walkthrough/walkthrough-dial.ts`, ручку ставит `ide-features`); спрашивается, без вопроса - из
+  (`walkthrough/walkthrough-dial.ts`, ручку ставит связка показа `walkthrough/walkthrough-wiring.ts`); спрашивается, без вопроса - из
   скилла.
 - **Скилл `/walkthrough`** (ADR 0142, `walkthrough/walkthrough-skill.ts`): собранная IDE при
   каждом запуске пишет `SKILL.md` в `<claudeHome>/skills/walkthrough` и
@@ -1092,28 +1114,29 @@ Computer Use (везде, Chrome тоже; Browser - только прочита
 Правило держит линтер (`boundaries/dependencies` в `eslint.config.mjs`), нарушение -
 ошибка, а не предупреждение.
 
-| Часть               | Где                             | Может импортировать                                                                     |
-| ------------------- | ------------------------------- | --------------------------------------------------------------------------------------- |
-| `ui`                | `packages/ui/src`               | только себя                                                                             |
-| `shared`            | `apps/desktop/src/shared`       | только себя. Ни Electron, ни Node, ни React                                             |
-| `main`              | `apps/desktop/src/main`         | `main`, `shared`, протоколы (тесты - и `relay`, `cloud`)                                |
-| `preload`           | `apps/desktop/src/preload`      | `preload`, `shared`                                                                     |
-| `lib`               | `renderer/src/lib`              | `lib`, `shared`                                                                         |
-| `state`             | `renderer/src/state`            | `state`, `lib`, `shared`                                                                |
-| `feature`           | `renderer/src/features/<имя>`   | свою фичу, `state`, `lib`, `shared`, `ui`, `locales`, `voice-audio`. Соседнюю - никогда |
-| `workbench`         | `renderer/src/workbench`        | всё, кроме `app`                                                                        |
-| `app`               | `renderer/src/app`              | всё в окне                                                                              |
-| `browser-protocol`  | `packages/browser-protocol/src` | только себя. Ни Node, ни Electron: едет и в расширение                                  |
-| `browser-extension` | `apps/browser-extension/src`    | себя и `browser-protocol`                                                               |
-| `native-host`       | `apps/desktop/src/native-host`  | себя и `browser-protocol`. Чистый Node, без Electron                                    |
-| `remote-protocol`   | `packages/remote-protocol/src`  | только себя. Ни Node, ни DOM: едет и в телефон                                          |
-| `relay`             | `apps/relay/src`                | только себя (тесты - и `remote-protocol`). Свой сервер на Node                          |
-| `phone`             | `apps/phone/src`                | себя, `ui`, `remote-protocol`, `voice-audio`. К IDE - только протокол                   |
-| `voice-audio`       | `packages/voice-audio/src`      | только себя. Web Audio: микрофон и ответ звонка окна и телефона                         |
-| `phone-e2e`         | `apps/phone/e2e`                | `phone`, `main`, `shared`, `relay`, `remote-protocol`: настоящая IDE в тесте            |
-| `site`              | `apps/site/src`                 | себя и `ui` (только стили). Статическая страница, к IDE - ничего                        |
-| `cloud-protocol`    | `packages/cloud-protocol/src`   | только себя. Node без Electron: едет в главный процесс и в сервер облака                |
-| `cloud`             | `apps/cloud/src`                | себя и `cloud-protocol`. Свой сервер облака IDE на Node, хранит только шифр             |
+| Часть               | Где                             | Может импортировать                                                                                   |
+| ------------------- | ------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `ui`                | `packages/ui/src`               | только себя                                                                                           |
+| `shared`            | `apps/desktop/src/shared`       | только себя. Ни Electron, ни Node, ни React                                                           |
+| `main`              | `apps/desktop/src/main`         | `main`, `shared`, протоколы (тесты - и `relay`, `cloud`)                                              |
+| `preload`           | `apps/desktop/src/preload`      | `preload`, `shared`                                                                                   |
+| `lib`               | `renderer/src/lib`              | `lib`, `shared`, `feed-rules`                                                                         |
+| `state`             | `renderer/src/state`            | `state`, `lib`, `shared`                                                                              |
+| `feature`           | `renderer/src/features/<имя>`   | свою фичу, `state`, `lib`, `shared`, `ui`, `locales`, `voice-audio`, `feed-rules`. Соседнюю - никогда |
+| `workbench`         | `renderer/src/workbench`        | всё, кроме `app`                                                                                      |
+| `app`               | `renderer/src/app`              | всё в окне                                                                                            |
+| `browser-protocol`  | `packages/browser-protocol/src` | только себя. Ни Node, ни Electron: едет и в расширение                                                |
+| `browser-extension` | `apps/browser-extension/src`    | себя и `browser-protocol`                                                                             |
+| `native-host`       | `apps/desktop/src/native-host`  | себя и `browser-protocol`. Чистый Node, без Electron                                                  |
+| `remote-protocol`   | `packages/remote-protocol/src`  | только себя. Ни Node, ни DOM: едет и в телефон                                                        |
+| `relay`             | `apps/relay/src`                | только себя (тесты - и `remote-protocol`). Свой сервер на Node                                        |
+| `phone`             | `apps/phone/src`                | себя, `ui`, `remote-protocol`, `voice-audio`, `feed-rules`. К IDE - только протокол                   |
+| `voice-audio`       | `packages/voice-audio/src`      | только себя. Web Audio: микрофон и ответ звонка окна и телефона                                       |
+| `feed-rules`        | `packages/feed-rules/src`       | только себя. Без React: правила ленты окна и телефона (ADR 0207)                                      |
+| `phone-e2e`         | `apps/phone/e2e`                | `phone`, `main`, `shared`, `relay`, `remote-protocol`: настоящая IDE в тесте                          |
+| `site`              | `apps/site/src`                 | себя и `ui` (только стили). Статическая страница, к IDE - ничего                                      |
+| `cloud-protocol`    | `packages/cloud-protocol/src`   | только себя. Node без Electron: едет в главный процесс и в сервер облака                              |
+| `cloud`             | `apps/cloud/src`                | себя и `cloud-protocol`. Свой сервер облака IDE на Node, хранит только шифр                           |
 
 Отсюда два следствия, которые чаще всего забывают:
 

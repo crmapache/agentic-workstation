@@ -1,47 +1,16 @@
 @use '@agentic-workstation/ui/mixins' as *;
 
-// План - карточка с рамкой, как ответ: это текст, который читают целиком, и решение
-// под ним.
-.planCard {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  border: var(--border-width) solid var(--color-accent-border);
-  border-radius: var(--radius-lg);
-  background-color: var(--color-surface-raised);
+// План - общая карточка (Card sm accent): число шагов - моноширинным в строке подписи, решение
+// и время - в подвале за линией.
+.steps {
+  @include code-font;
 }
 
-.head {
-  display: flex;
-  align-items: baseline;
-  gap: var(--space-1-5);
-  padding: var(--space-2) var(--space-3) 0;
-}
-
-.label {
-  @include caps-label;
-
-  color: var(--color-fg-accent);
-}
-
-.hint {
+.note {
   @include code-font;
 
   color: var(--color-fg-subtle);
   font-size: var(--font-size-xs);
-}
-
-.body {
-  min-width: 0;
-  padding: var(--space-2) var(--space-3);
-}
-
-.foot {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-2) var(--space-3);
-  border-top: var(--border-width) solid var(--color-border);
 }
 
 .spacer {

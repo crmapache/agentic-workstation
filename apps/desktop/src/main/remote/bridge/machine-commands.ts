@@ -45,7 +45,7 @@ export class MachineCommands {
 
         // Любой аккаунт, как в окне: вышедший тоже - телефон спросил «точно?» и предупредил, что
         // войти в него можно только за Mac (ADR 0041).
-        accounts.use(account.id)
+        await accounts.use(account.id)
 
         return this.accounts(false)
       }

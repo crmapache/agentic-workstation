@@ -3,8 +3,9 @@ import { homedir } from 'node:os'
 import { join, isAbsolute } from 'node:path'
 
 import type { ImportableAccount } from '@shared/accounts'
+import { isRecord } from '@shared/records'
 
-import { isRecord, stringField, recordsField } from '../cli/cli-messages'
+import { stringField, recordsField } from '../cli/cli-messages'
 import type { StoredAccount } from './account-store'
 import { accountKey } from './identity-probe'
 

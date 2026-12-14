@@ -45,11 +45,7 @@ const executionStarted = (session: OpenCodeSession) => {
 
   openCodeOf(runtime).feed.builder.turnStarted()
 
-  if (!runtime.turnActive) {
-    runtime.turnActive = true
-    runtime.update({ turnStartedAt: Date.now() })
-    runtime.syncStatus()
-  }
+  runtime.beginOwnTurn()
 }
 
 /** Ход кончился: лента, свободная вкладка, исход, зов; потом очередь и сон. */
@@ -119,22 +115,14 @@ const asked = (session: OpenCodeSession, data: Record<string, unknown>) => {
 }
 
 const formCreated = (session: OpenCodeSession, data: Record<string, unknown>) => {
-  const { runtime } = session
   const form = isRecord(data['form']) ? data['form'] : data
 
-  runtime.held = [...runtime.held, holdForm(`opencode-${session.epoch}-${text(form, 'id')}`, form)]
-  runtime.syncStatus()
-  runtime.host.onCall(runtime.meta.id, 'question')
+  session.runtime.hold(holdForm(`opencode-${session.epoch}-${text(form, 'id')}`, form))
 }
 
 /** OpenCode сам снял вопрос (ответили в другом месте, ход кончился): карточка уходит. */
-const withdraw = (session: OpenCodeSession, openCodeId: string) => {
-  const { runtime } = session
-  const requestId = `opencode-${session.epoch}-${openCodeId}`
-
-  runtime.held = runtime.held.filter((held) => held.pending.requestId !== requestId)
-  runtime.syncStatus()
-}
+const withdraw = (session: OpenCodeSession, openCodeId: string) =>
+  session.runtime.withdraw(`opencode-${session.epoch}-${openCodeId}`)
 
 /**
  * Событие сервера OpenCode своей сессии - в ленту и в разговор (docs/plan-providers/

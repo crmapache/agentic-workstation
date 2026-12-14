@@ -1,3 +1,4 @@
+import type { ClockFormat } from '@shared/clock'
 import { DEFAULT_GOAL } from '@shared/goals'
 import { parseDay } from '@shared/task-clock'
 import type { Task, TaskDraft, TaskSchedule } from '@shared/tasks'
@@ -18,8 +19,9 @@ export const scheduleWords = (
   schedule: TaskSchedule,
   weekdayName: (day: number) => string,
   dayLabel: (day: number) => string,
+  format: ClockFormat,
 ): ScheduleWords => {
-  const time = clockOfMinutes(schedule.at)
+  const time = clockOfMinutes(schedule.at, format)
   const values = (patch: Partial<ScheduleValues>): ScheduleValues => ({
     time,
     date: '',

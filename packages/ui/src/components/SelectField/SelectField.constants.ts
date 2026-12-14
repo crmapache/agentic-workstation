@@ -1,4 +1,6 @@
-// Стрелка - как у DropdownButton md: подсказка, а не содержание.
-export const CHEVRON_SIZE = 12
+import { ICON_SCALE, ICON_STROKE_BOLD } from '../Icon/Icon.constants'
 
-export const CHEVRON_STROKE_WIDTH = 2
+// Стрелка - как у DropdownButton md: подсказка, а не содержание.
+export const CHEVRON_SIZE = ICON_SCALE.xs
+
+export const CHEVRON_STROKE_WIDTH = ICON_STROKE_BOLD

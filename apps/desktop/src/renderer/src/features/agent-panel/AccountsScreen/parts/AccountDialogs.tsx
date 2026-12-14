@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Button } from '@agentic-workstation/ui/Button'
+import { ConfirmDialog } from '@agentic-workstation/ui/ConfirmDialog'
 import { Dialog } from '@agentic-workstation/ui/Dialog'
 import { TextField } from '@agentic-workstation/ui/TextField'
 
@@ -32,7 +33,7 @@ export const AccountDialogs = ({
 
   return (
     <>
-      <Dialog
+      <ConfirmDialog
         open={confirm !== null}
         title={
           confirm?.kind === 'logout'
@@ -41,22 +42,16 @@ export const AccountDialogs = ({
                 name: confirm ? accountTitle(confirm.account, t) : '',
               })
         }
-        onSubmit={onConfirm}
+        note={confirmText}
+        cancelLabel={t('agentPanel.accounts.cancel')}
+        confirmLabel={
+          confirm?.kind === 'logout'
+            ? t('agentPanel.accounts.logout')
+            : t('agentPanel.accounts.forget')
+        }
+        onConfirm={onConfirm}
         onClose={onCloseConfirm}
-        actions={
-          <>
-            <Button type="button" onClick={onCloseConfirm}>
-              {t('agentPanel.accounts.cancel')}
-            </Button>
-            <Button type="submit" variant="primary">
-              {confirm?.kind === 'logout'
-                ? t('agentPanel.accounts.logout')
-                : t('agentPanel.accounts.forget')}
-            </Button>
-          </>
-        }>
-        {confirmText}
-      </Dialog>
+      />
       <Dialog
         open={renaming !== null}
         title={t('agentPanel.accounts.renameTitle')}
@@ -64,7 +59,7 @@ export const AccountDialogs = ({
         onClose={onCloseRename}
         actions={
           <>
-            <Button type="button" onClick={onCloseRename}>
+            <Button type="button" variant="ghost" onClick={onCloseRename}>
               {t('agentPanel.accounts.cancel')}
             </Button>
             <Button type="submit" variant="primary">

@@ -64,7 +64,7 @@ export const wireComputerChats = (
     }).catch((error: unknown) => console.warn('[computer] cannot return to the chat:', error))
   }
 
-  computer.stopped = (key) => chatOf(key)?.panel.actions.interrupt(key)
+  computer.onStopped((key) => chatOf(key)?.panel.actions.interrupt(key))
   computer.finished = (key) => {
     if (!ide.inCall(key)) backToChat(key)
   }

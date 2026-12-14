@@ -4,11 +4,11 @@ import { useTranslation } from 'react-i18next'
 import { Button } from '@agentic-workstation/ui/Button'
 
 import { COUNTDOWN_MS } from '../RemoteModal.constants'
-import { useNow } from '../RemoteModal.hooks'
 import styles from '../RemoteModal.module.scss'
 import type { PairingOfferProps } from '../RemoteModal.types'
 import { countdown, qrDataUrl } from '../RemoteModal.utils'
 import { useRemoteActions } from '../../remote.queries'
+import { useNow } from '../../../../lib/now.hooks'
 
 /**
  * Код пары: одноразовый, три минуты; секрет - в части адреса после #, релею её не шлют. QR -
@@ -17,7 +17,7 @@ import { useRemoteActions } from '../../remote.queries'
 export const PairingOffer = ({ pairing }: PairingOfferProps) => {
   const { t } = useTranslation()
   const { refuse } = useRemoteActions()
-  const now = useNow(COUNTDOWN_MS)
+  const now = useNow(true, COUNTDOWN_MS)
   const image = useMemo(() => qrDataUrl(pairing.url), [pairing.url])
 
   return (

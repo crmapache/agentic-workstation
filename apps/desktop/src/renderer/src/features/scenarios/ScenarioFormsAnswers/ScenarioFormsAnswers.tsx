@@ -2,7 +2,7 @@ import clsx from 'clsx'
 
 import { Tooltip } from '@agentic-workstation/ui/Tooltip'
 
-import { answerChips } from '../scenarios-forms.utils'
+import { answerChips } from '../scenarios-answers.utils'
 import styles from './ScenarioFormsAnswers.module.scss'
 import type { ScenarioFormsAnswersProps } from './ScenarioFormsAnswers.types'
 

@@ -17,6 +17,7 @@ import { TextField } from '@agentic-workstation/ui/TextField'
 import lightboxSample from '../../assets/lightbox-sample.png'
 import { ShowcaseSection } from '../../ShowcaseSection/ShowcaseSection'
 import { Specimen } from '../../Specimen/Specimen'
+import { ConfirmSpecimen } from './ConfirmSpecimen'
 import { ModalSpecimen } from './ModalSpecimen'
 import { ToastSpecimen } from './ToastSpecimen'
 
@@ -116,6 +117,7 @@ export const OverlaysSection = () => {
         </Dialog>
       </Specimen>
 
+      <ConfirmSpecimen />
       <ModalSpecimen />
 
       <Specimen label={t('specimens.lightbox')}>

@@ -3,12 +3,7 @@ import { it, expect, describe } from 'vitest'
 import type { ProviderCaps, ProviderPreset } from '@agentic-workstation/remote-protocol/wire-types'
 
 import { AS_IN_IDE } from './NewConversationScreen.constants'
-import {
-  withModel,
-  activePreset,
-  presetChoice,
-  newConversationArgs,
-} from './NewConversationScreen.utils'
+import { withModel, presetChoice, newConversationArgs } from './NewConversationScreen.utils'
 
 const claude: ProviderCaps = {
   id: 'claude',
@@ -28,26 +23,9 @@ const strong: ProviderPreset = {
   effort: 'xhigh',
   mode: 'bypassPermissions',
 }
-const plan: ProviderPreset = { name: 'Plan', model: 'opus', effort: 'xhigh', mode: 'plan' }
 const plain: ProviderPreset = { name: 'Plain', model: null, effort: null, mode: 'acceptEdits' }
 
 describe('пресеты нового разговора на телефоне (ADR 0096)', () => {
-  it('горит пресет с выбранными моделью и усилием; режим только выбирает из двух равных', () => {
-    const presets = [strong, plan, plain]
-    const opusXhigh = { model: 'opus', effort: 'xhigh' }
-
-    expect(activePreset(presets, { ...opusXhigh, mode: 'bypassPermissions' })).toBe(0)
-    expect(activePreset(presets, { ...opusXhigh, mode: 'plan' })).toBe(1)
-    // Режим ушёл от обоих - горит первый из равных.
-    expect(activePreset(presets, { ...opusXhigh, mode: 'default' })).toBe(0)
-    expect(activePreset(presets, { model: null, effort: null, mode: '' })).toBe(2)
-  })
-
-  it('«как в IDE» не совпадает ни с одним: что за ним стоит, знает только IDE', () => {
-    expect(activePreset([strong, plain], AS_IN_IDE)).toBe(-1)
-    expect(activePreset([], AS_IN_IDE)).toBe(-1)
-  })
-
   it('нажатие ставит модель, усилие и режим пресета, «по умолчанию» - null, а не «как в IDE»', () => {
     expect(presetChoice(strong, AS_IN_IDE, claude)).toEqual({
       model: 'opus',

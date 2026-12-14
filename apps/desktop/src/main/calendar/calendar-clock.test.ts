@@ -62,7 +62,7 @@ describe('call reminders', () => {
 
   it('puts Join first when the call has a link', () => {
     const [due] = dueReminders(meetings, [10], {}, at(9, 50)).due
-    const card = due && reminderCard(due, [])
+    const card = due && reminderCard(due, [], '24h')
 
     expect(card?.title).toBe('Sync')
     expect(card?.body).toBe('In 10 min · **10:00 - 10:30**')
@@ -80,11 +80,15 @@ describe('call reminders', () => {
   it('keeps the meeting name as the title and puts the place on its own line', () => {
     const [meeting] = meetingsOf([event('Demo', at(10), { location: 'Microsoft Teams Meeting' })])
     const support = { id: 'work', name: 'Support', kind: 'ics' } as CalendarSource
-    const card = meeting && reminderCard({ meeting, minutesLeft: 0 }, [support])
+    const card = meeting && reminderCard({ meeting, minutesLeft: 0 }, [support], '24h')
 
     expect(card?.title).toBe('Demo')
     expect(card?.source).toBe('Calendar')
     expect(card?.body).toBe('Starting now · **10:00 - 10:30** · Support  \nMicrosoft Teams Meeting')
+    // 12-часовой формат IDE: Intl ставит узкий пробел перед AM - сравниваем с обычным.
+    expect(
+      meeting && reminderCard({ meeting, minutesLeft: 0 }, [], '12h').body.replace(/\u202f/gu, ' '),
+    ).toContain('**10:00 AM - 10:30 AM**')
   })
 })
 

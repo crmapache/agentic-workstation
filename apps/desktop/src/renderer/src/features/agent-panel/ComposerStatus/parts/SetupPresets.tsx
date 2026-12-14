@@ -4,6 +4,7 @@ import { isModeOff } from '@shared/conversation'
 import type { SetupPreset } from '@shared/panel-prefs'
 import { shownPresets } from '@shared/panel-prefs'
 
+import { activePreset } from '@agentic-workstation/feed-rules/presets'
 import { ToggleChip } from '@agentic-workstation/ui/ToggleChip'
 
 import styles from '../ComposerStatus.module.scss'
@@ -12,7 +13,7 @@ import { useConversationActions } from '../../conversation-actions.hooks'
 import { usePickableModels } from '../../models.hooks'
 import { useModeAvailability } from '../../modes.hooks'
 import { usePanelPrefs } from '../../panel.queries'
-import { activePreset, presetOptions, presetSummary } from '../../presets.utils'
+import { presetOptions, presetSummary } from '../../presets.utils'
 import { useActiveProject } from '../../../../state/workspace.queries'
 
 /**
@@ -28,7 +29,11 @@ export const SetupPresets = ({ conversation }: PickerProps) => {
   const { setOptions } = useConversationActions()
   const available = useModeAvailability(useActiveProject()?.id, conversation)
   const presets = shownPresets(prefs)
-  const active = activePreset(presets, conversation)
+  const active = activePreset(presets, {
+    model: conversation.model,
+    effort: conversation.effort,
+    mode: conversation.permissionMode,
+  })
 
   const handlePick = (preset: SetupPreset) => {
     const options = presetOptions(preset, conversation, isModeOff(preset.mode, available))

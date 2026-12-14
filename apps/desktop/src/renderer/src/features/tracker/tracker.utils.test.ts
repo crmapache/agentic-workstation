@@ -3,7 +3,7 @@ import { it, expect, describe } from 'vitest'
 import type { TrackerCard, TrackerProject } from '@shared/tracker'
 import type { TrackerRepeat } from '@shared/tracker'
 
-import { dueTone, dueDayOf, dueLabel, findNode, dueMomentOf, repeatWords } from './tracker.utils'
+import { dueTone, dueDayOf, dueLabel, findNode, repeatWords } from './tracker.utils'
 
 const card = (id: string): TrackerCard => ({
   id,
@@ -125,13 +125,5 @@ describe('повтор словами', () => {
     expect(words({ unit: 'month' })[0]).toBe('monthly')
     expect(words({ unit: 'year', every: 3 })[0]).toBe('yearly')
     expect(words({ unit: 'month', fromDone: true })[0]).toBe('after.month')
-  })
-
-  it('момент срока: без времени - начало дня', () => {
-    expect(dueMomentOf({ date: '2026-11-21', time: null })).toBe(new Date(2026, 10, 21).getTime())
-    expect(dueMomentOf({ date: '2026-11-21', time: '09:30' })).toBe(
-      new Date(2026, 10, 21, 9, 30).getTime(),
-    )
-    expect(dueMomentOf({ date: 'soon', time: null })).toBeNull()
   })
 })

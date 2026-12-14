@@ -1,9 +1,10 @@
 import { dirname } from 'node:path'
 
 import type { HarnessLevel, HarnessInactive } from '@shared/harness'
+import { isRecord } from '@shared/records'
 
 import type { FoundItem } from '../../scan/found-item'
-import { isRecord, readJson } from '../../scan/harness-files'
+import { readJson } from '../../scan/harness-files'
 import { hookItems } from '../../scan/hook-items'
 
 /** Файл hooks.json одного места: уровень, подпись и работает ли он в IDE. */

@@ -56,6 +56,19 @@ export type DraftChip = {
 
 export type DraftToken = { kind: 'text'; value: string } | { kind: 'chip'; chip: DraftChip }
 
+/** Подпись вставленной картинки - «Image #N», та же, что модель видит в тексте. */
+const PASTED_CAPTION = /^Image #\d+$/
+
+/** Подпись N-й вставленной картинки разговора (счёт с единицы через весь разговор). */
+export const pastedCaption = (ordinal: number): string => `Image #${ordinal}`
+
+/**
+ * Вставленная картинка: едет байтами рядом с текстом, а не путём. В окне байты лежат в чипе
+ * (data), в главный процесс чип приходит без них - там решает подпись. Одно правило на обе стороны.
+ */
+export const isPastedImage = (chip: DraftChip): boolean =>
+  chip.kind === 'img' && (Boolean(chip.data) || PASTED_CAPTION.test(chip.value))
+
 /** Цитата из ответа над полем: уходит строкой «> текст» в начале сообщения. */
 export type DraftQuote = { id: string; text: string }
 

@@ -1,0 +1,105 @@
+import type { CommandName } from './commands'
+import type {
+  SearchWire,
+  AiSearchWire,
+  AsideAnswerWire,
+  RewindOutcomeWire,
+  RewindPreviewWire,
+  SlashCommandsWire,
+  FleetTranscriptWire,
+} from './conversation-wire-types'
+import type { AccountsWire, ConnectorsWire } from './machine-wire-types'
+import type {
+  DraftWire,
+  ShelvesWire,
+  StepLogWire,
+  ScenarioWire,
+  SavedDraftWire,
+} from './scenario-wire-types'
+import type {
+  HistoryWire,
+  FeedPageWire,
+  MessageImageWire,
+  OpenedConversationWire,
+} from './wire-types'
+
+/** Новый разговор: id его вкладки - телефон сразу переходит в него. */
+export type NewConversationWire = { conversationId: string }
+
+/** Сценарий поставлен в очередь: куда - телефон переходит на очередь. */
+export type StartedScenarioWire = { queueId: string; itemId: string }
+
+/** Разговор удалён: complete false - что-то осталось на диске (ADR 0155). */
+export type DeletedWire = { complete: boolean }
+
+/**
+ * Что IDE отвечает на каждую команду телефона - одна карта на весь протокол, по ней типизирован
+ * клиент телефона вместо приведений на месте. Карта по всем командам: новая команда без строки
+ * не соберётся. unknown - телефон данных ответа не читает (итог - «сделано» или отказ).
+ */
+type Results = {
+  // Машина.
+  'projects.open': unknown
+  'accounts.list': AccountsWire
+  'accounts.use': AccountsWire
+  'accounts.rename': AccountsWire
+  'accounts.forget': AccountsWire
+  'accounts.logout': AccountsWire
+  'connectors.list': ConnectorsWire
+  'connectors.reconnect': ConnectorsWire
+  // Сценарии.
+  'scenarios.shelves': ShelvesWire
+  'scenarios.fetch': ScenarioWire
+  'scenarios.duplicate': unknown
+  'scenarios.delete': unknown
+  'scenarios.draft': DraftWire
+  'scenarios.saveDraft': SavedDraftWire
+  'scenarios.cancelDraft': unknown
+  'scenarios.start': StartedScenarioWire
+  'scenarios.schedule': unknown
+  'scenarios.unschedule': unknown
+  'scenarios.queue': unknown
+  'scenarios.control': unknown
+  'scenarios.answer': unknown
+  'scenarios.tell': unknown
+  'scenarios.carryOn': unknown
+  'scenarios.log': StepLogWire
+  'scenarios.starRun': unknown
+  'scenarios.deleteRun': unknown
+  // Разговоры.
+  'conversation.send': unknown
+  'conversation.enqueue': unknown
+  'conversation.unqueue': unknown
+  'conversation.moveQueued': unknown
+  'conversation.sendQueued': unknown
+  'conversation.respond': unknown
+  'conversation.dismiss': unknown
+  'conversation.interrupt': unknown
+  'conversation.forceStop': unknown
+  'conversation.delete': DeletedWire
+  'conversation.deleteHistory': DeletedWire
+  'conversation.stopTask': unknown
+  'conversation.cancelCarryOn': unknown
+  'conversation.new': NewConversationWire
+  'conversation.rename': unknown
+  'conversation.setModel': unknown
+  'conversation.setEffort': unknown
+  'conversation.setFast': unknown
+  'conversation.setMode': unknown
+  'conversation.aside': AsideAnswerWire
+  'conversation.asideCancel': unknown
+  'conversation.history': HistoryWire
+  'conversation.openHistory': OpenedConversationWire
+  'conversation.earlier': FeedPageWire
+  'conversation.image': MessageImageWire
+  'conversation.commands': SlashCommandsWire
+  'conversation.search': SearchWire
+  'conversation.searchAi': AiSearchWire
+  'conversation.searchCancel': unknown
+  'conversation.rewindPreview': RewindPreviewWire
+  'conversation.readFleetAgent': FleetTranscriptWire
+  'conversation.rewind': RewindOutcomeWire
+}
+
+/** Ответ команды N; индекс по имени без строки в Results не соберётся. */
+export type CommandResult<N extends CommandName> = { [K in CommandName]: Results[K] }[N]

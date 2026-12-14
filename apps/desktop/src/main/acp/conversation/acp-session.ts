@@ -18,13 +18,12 @@ import type {
 } from '../protocol/acp-types'
 import type { HeldRequest, AgentSession } from '../../agents/conversation/agent-parts'
 import type { ConversationRuntime } from '../../agents/conversation/conversation-runtime'
-import { draftTitle } from '../../agents/conversation/conversation.utils'
 import { editorNote } from '../../agents/conversation/editor-note'
 import type { Outgoing } from '../../agents/conversation/outbox'
+import { addPersonMessage } from '../../agents/conversation/person-message'
 import { voiceNote } from '../../agents/conversation/voice-note'
 import { awaitsBackground } from '../../agents/feed/background-work'
 import { takeReleasedFrame } from '../../agents/history/released-runs'
-import { rankOf } from '../../agents/tabs/tab-names'
 import { acpOf } from './acp-conversation'
 import { applySettings } from './acp-options'
 import { AcpOwnTurns } from './acp-own-turns'
@@ -160,27 +159,9 @@ export class AcpSession implements AgentSession {
     const id = randomUUID()
     const { text } = message
 
-    // Догадка по первому сообщению - только поверх заглушки: имя от агента и человека не перебивает.
-    if (rankOf(runtime.meta.titleSource) < rankOf('heuristic') && text && !message.auto) {
-      runtime.update({ title: draftTitle(text), titleSource: 'heuristic' })
-    }
+    addPersonMessage(runtime, feed, message, steering, { id, shown: text, auto: message.auto })
     // Агент, который не называет разговор сам, называет его по просьбе (Kimi).
     if (text && !message.auto) askAcpTitle(runtime, text)
-
-    if (message.images.length > 0) {
-      feed.images.set(
-        id,
-        message.images.map((image) => `data:${image.mediaType};base64,${image.data}`),
-      )
-    }
-
-    feed.builder.addUserMessage(id, text, message.images, steering, {
-      draft: message.draft ?? undefined,
-      editor: (isSlashCommand(text) ? null : message.editor) ?? undefined,
-      auto: message.auto,
-      voice: !isSlashCommand(text) && message.voice ? { lang: message.voice.lang } : undefined,
-    })
-    feed.schedule()
 
     void this.prompt(message)
   }

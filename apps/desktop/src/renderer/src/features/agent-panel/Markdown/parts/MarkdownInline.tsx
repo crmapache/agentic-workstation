@@ -1,8 +1,10 @@
 import type { Tokens } from 'marked'
 
+import type { MathToken } from '@agentic-workstation/feed-rules/markdown-lexer'
+
 import { OPENABLE_LINK } from '../Markdown.constants'
 import styles from '../Markdown.module.scss'
-import type { MathToken, MarkdownInlineProps, MarkdownInlineTokenProps } from '../Markdown.types'
+import type { MarkdownInlineProps, MarkdownInlineTokenProps } from '../Markdown.types'
 import { Formula } from '../../Formula/Formula'
 import { LinkedText } from '../../LinkedText/LinkedText'
 import { RevealText } from '../../RevealText/RevealText'

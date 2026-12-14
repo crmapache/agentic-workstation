@@ -6,14 +6,20 @@ import type { Command } from '@agentic-workstation/remote-protocol/commands'
 import { withFiles } from './attached-files'
 import type { BridgePorts } from './bridge-ports'
 import type { Outcome } from './command-ledger'
-import { asideAnswerWire, rewindOutcomeWire, rewindPreviewWire } from './conversation-extras-wire'
+import {
+  asideAnswerWire,
+  rewindOutcomeWire,
+  rewindPreviewWire,
+  fleetTranscriptWire,
+} from './conversation-extras-wire'
 import type { Redact } from './fit'
 import type { ModeGate } from './mode-gate'
 import { done, fail } from './outcomes'
 import type { Owner } from './panels'
 import { supports } from './panels'
 
-type ToolCommand = Extract<
+/** Служебные команды поверх разговора; остаток команд разговора после ConversationCommands. */
+export type ToolCommand = Extract<
   Command,
   {
     name:
@@ -31,6 +37,7 @@ type ToolCommand = Extract<
       | 'conversation.asideCancel'
       | 'conversation.rewindPreview'
       | 'conversation.rewind'
+      | 'conversation.readFleetAgent'
   }
 >
 
@@ -40,7 +47,7 @@ const UNSUPPORTED = 'notSupported'
 /**
  * Служебное поверх одного разговора с телефона (как в ACC): очередь сообщений, закрыть вопрос
  * без ответа, погасить процесс, остановить задачу, «Don't continue», быстрый режим, режим
- * разрешений, вопрос сбоку и откат. Те же публичные методы панели провайдера, что у окна; чего
+ * разрешений, вопрос сбоку, откат и разговор агента флота. Те же публичные методы панели провайдера, что у окна; чего
  * провайдер не умеет (capabilities), у окна нет - и с телефона отказ notSupported. Разговор уже
  * найден у своей панели и его проект открыт - это проверил тот, кто зовёт.
  */
@@ -51,9 +58,7 @@ export class ConversationTools {
     private readonly modes: ModeGate,
   ) {}
 
-  async run(command: Command, owner: Owner): Promise<Outcome> {
-    if (!isTool(command)) return fail('unknownCommand')
-
+  async run(command: ToolCommand, owner: Owner): Promise<Outcome> {
     const { panel, conversation } = owner
     const { id } = conversation
 
@@ -140,6 +145,13 @@ export class ConversationTools {
 
         return done(rewindOutcomeWire(outcome, this.redact()))
       }
+      case 'conversation.readFleetAgent': {
+        if (!panel.readFleetAgent) return fail('refused', UNSUPPORTED)
+
+        const transcript = await panel.readFleetAgent(id, command.args.fleetAgentId)
+
+        return done(fleetTranscriptWire(transcript, this.redact()))
+      }
     }
   }
 
@@ -202,25 +214,6 @@ export class ConversationTools {
     return done(asideAnswerWire(askId, exchange, this.redact()))
   }
 }
-
-const TOOL_COMMANDS: ReadonlySet<string> = new Set<ToolCommand['name']>([
-  'conversation.enqueue',
-  'conversation.unqueue',
-  'conversation.moveQueued',
-  'conversation.sendQueued',
-  'conversation.dismiss',
-  'conversation.forceStop',
-  'conversation.stopTask',
-  'conversation.cancelCarryOn',
-  'conversation.setFast',
-  'conversation.setMode',
-  'conversation.aside',
-  'conversation.asideCancel',
-  'conversation.rewindPreview',
-  'conversation.rewind',
-])
-
-const isTool = (command: Command): command is ToolCommand => TOOL_COMMANDS.has(command.name)
 
 const isQueued = (conversation: Conversation, queuedId: string): boolean =>
   conversation.queue.some((queued) => queued.id === queuedId)

@@ -1,17 +1,17 @@
 import { lazy } from 'react'
 import { Files, FileDiff } from 'lucide-react'
 
+import { SIDE_VIEW_IDS } from '../../state/layout.constants'
 import type { SideViewId } from '../../state/layout.types'
 import type { ViewDescriptor } from './views.types'
 
 /**
- * Виды левой панели (зона 5) в порядке иконок зоны 2. Новый вид: id в
- * SideViewId, компонент в своей фиче, запись здесь. Компонент грузится лениво -
- * пока вид не открыли, его код не тянется в окно.
+ * Виды левой панели (зона 5). Новый вид: id в SIDE_VIEW_IDS (порядок иконок зоны 2, из него
+ * тип), компонент в своей фиче, строка в этой таблице - без неё не соберётся. Компонент грузится
+ * лениво - пока вид не открыли, его код не тянется в окно.
  */
-export const SIDE_VIEWS: readonly ViewDescriptor<SideViewId>[] = [
-  {
-    id: 'files',
+const SIDE_VIEW_PARTS: Record<SideViewId, Omit<ViewDescriptor<SideViewId>, 'id'>> = {
+  files: {
     icon: Files,
     labelKey: 'sideViews.files',
     Component: lazy(() =>
@@ -20,8 +20,7 @@ export const SIDE_VIEWS: readonly ViewDescriptor<SideViewId>[] = [
       })),
     ),
   },
-  {
-    id: 'changes',
+  changes: {
     icon: FileDiff,
     labelKey: 'sideViews.changes',
     Component: lazy(() =>
@@ -30,4 +29,10 @@ export const SIDE_VIEWS: readonly ViewDescriptor<SideViewId>[] = [
       })),
     ),
   },
-]
+}
+
+/** Виды левой панели в порядке иконок зоны 2 (SIDE_VIEW_IDS). */
+export const SIDE_VIEWS: readonly ViewDescriptor<SideViewId>[] = SIDE_VIEW_IDS.map((id) => ({
+  id,
+  ...SIDE_VIEW_PARTS[id],
+}))

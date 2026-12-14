@@ -3,10 +3,7 @@ import { useTranslation } from 'react-i18next'
 
 import { useQuery } from '@tanstack/react-query'
 
-import type {
-  RewindOutcomeWire,
-  RewindPreviewWire,
-} from '@agentic-workstation/remote-protocol/conversation-wire-types'
+import type { RewindPreviewWire } from '@agentic-workstation/remote-protocol/conversation-wire-types'
 
 import { useClient } from '../../../lib/client'
 import { commandData } from '../../../state/command-data'
@@ -39,10 +36,10 @@ export const useRewindSheet = ({
   const preview = useQuery({
     queryKey: queryKeys.rewindPreview(agentId, conversationId, messageId),
     queryFn: async (): Promise<RewindPreviewWire> =>
-      (await commandData(client, agentId, 'conversation.rewindPreview', {
+      await commandData(client, agentId, 'conversation.rewindPreview', {
         conversationId,
         messageId,
-      })) as RewindPreviewWire,
+      }),
     // Файлы меняются, пока разговор идёт: открыли окно снова - спросить снова.
     staleTime: 0,
     gcTime: 0,
@@ -51,9 +48,7 @@ export const useRewindSheet = ({
   const scope = effectiveScope(chosen, scopes)
 
   const handleRewind = async () => {
-    const outcome = (await rewind
-      .mutateAsync({ conversationId, messageId, scope })
-      .catch(() => null)) as RewindOutcomeWire | null
+    const outcome = await rewind.mutateAsync({ conversationId, messageId, scope }).catch(() => null)
 
     if (!outcome) return
     if (!outcome.rewound) {

@@ -1,6 +1,6 @@
 import type { FeedItem, ToolFeedItem } from '@shared/conversation-feed'
 
-import { PROMPT_SHOWN_CHARS } from '../agents.constants'
+import { errandText } from '@agentic-workstation/feed-rules/agent-run'
 
 /** Задание агента из вида действия вызова; не агент - пусто. */
 const promptOf = (tool: ToolFeedItem): string =>
@@ -8,13 +8,9 @@ const promptOf = (tool: ToolFeedItem): string =>
 
 /**
  * Задание агента для карточки: как написано, но не длиннее предела - суть поручения
- * всегда в начале, а хвост инструкций читать в ленте некому.
+ * всегда в начале, а хвост инструкций читать в ленте некому (feed-rules/agent-run).
  */
-export const errandOf = (tool: ToolFeedItem): string => {
-  const prompt = promptOf(tool).trim()
-
-  return prompt.length > PROMPT_SHOWN_CHARS ? `${prompt.slice(0, PROMPT_SHOWN_CHARS)}…` : prompt
-}
+export const errandOf = (tool: ToolFeedItem): string => errandText(promptOf(tool))
 
 /** Есть ли что раскрыть: задание, шаги, флот, итог или причина закрытия. */
 export const hasBody = (tool: ToolFeedItem, steps: readonly FeedItem[]): boolean =>

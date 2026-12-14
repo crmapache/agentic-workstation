@@ -3,14 +3,12 @@ import { delimiter } from 'node:path'
 import { promisify } from 'node:util'
 
 import type { GitPullRequest, GitPullRequestState } from '@shared/git'
+import { isRecord } from '@shared/records'
 
 import { loginShellEnv } from '../process/shell-env'
 import { GH_TIMEOUT_MS, GH_FALLBACK_DIRS } from './git.constants'
 
 const run = promisify(execFile)
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null
 
 /** Состояние PR из ответа gh: черновик у GitHub - флаг поверх открытого. */
 const stateOf = (state: unknown, isDraft: unknown): GitPullRequestState | null => {

@@ -12,7 +12,7 @@ import { codexOf } from './conversation/codex-conversation'
 export class CodexConnectorsBridge {
   /**
    * Ключ шлюза (без файла: Codex берёт его из окружения) и серверы для нового процесса в
-   * проекте; null - коннекторов нет. Ставит index.ts.
+   * проекте; null - коннекторов нет. Ставит attachGateway (provider-panels.ts).
    */
   configFor: (projectPath: string, ideServers?: readonly string[]) => GatewayLaunch | null = () =>
     null

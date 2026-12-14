@@ -1,8 +1,9 @@
+import { listItemNumber } from '@agentic-workstation/feed-rules/markdown-text'
 import { ChoiceMark } from '@agentic-workstation/ui/ChoiceMark'
 
+import { BULLET } from '../Markdown.constants'
 import styles from '../Markdown.module.scss'
 import type { MarkdownListProps } from '../Markdown.types'
-import { listItemMarker } from '../Markdown.utils'
 import { MarkdownBlocks } from './MarkdownBlocks'
 
 /**
@@ -20,7 +21,7 @@ export const MarkdownList = ({ list }: MarkdownListProps) => {
         </span>
       ) : (
         <span className={styles.marker} aria-hidden={list.ordered ? undefined : true}>
-          {listItemMarker(list, item, index)}
+          {list.ordered ? listItemNumber(list, item, index) : BULLET}
         </span>
       )}
       <div className={styles.listContent}>

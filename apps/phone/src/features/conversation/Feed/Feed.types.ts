@@ -1,5 +1,7 @@
 import type { FeedView } from '@agentic-workstation/remote-protocol/feed'
 
+import type { FleetReader } from '../AgentRun/AgentRun.types'
+
 /** Фото сообщения, которое открыли: чьё, какое по счёту и его миниатюра - её видно сразу. */
 export type OpenPhoto = { messageId: string; index: number; thumbnail: string }
 
@@ -26,6 +28,11 @@ export type FeedActions = {
    * голос у неё выключен, кнопки у ответов нет.
    */
   readAloud?: { agentId: string; conversationId: string } | undefined
+  /**
+   * Чей разговор: агента флота workflow в нём открывают окном и читают его запись с диска IDE.
+   * Нет - журнал шага: строки флота не открываются, как в окне.
+   */
+  fleet?: FleetReader | undefined
 }
 
 export type FeedProps = {

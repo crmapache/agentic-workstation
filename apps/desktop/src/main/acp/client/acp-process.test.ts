@@ -4,8 +4,9 @@ import { join } from 'node:path'
 
 import { it, expect, describe, afterEach, beforeEach } from 'vitest'
 
+import { RpcReplyError } from '../../process/rpc-process'
 import type { AcpProcessEvents } from './acp-process'
-import { AcpProcess, errorTextOf, AcpReplyError } from './acp-process'
+import { AcpProcess, errorTextOf } from './acp-process'
 
 /**
  * Поддельный агент ACP: отвечает на рукопожатие (строки - JSON-RPC 2.0), эхо и отказ; по «ask»
@@ -61,7 +62,7 @@ const start = (events: Partial<AcpProcessEvents> = {}) =>
     },
     {
       onNotification: () => undefined,
-      onRequest: () => Promise.reject(new AcpReplyError(-32601, 'nope')),
+      onRequest: () => Promise.reject(new RpcReplyError(-32601, 'nope')),
       onExit: () => undefined,
       ...events,
     },
@@ -81,7 +82,7 @@ describe('процесс агента ACP', () => {
     await agent.stop()
   })
 
-  it('ошибка агента - AcpReplyError с кодом', async () => {
+  it('ошибка агента - RpcReplyError с кодом', async () => {
     const agent = start()
 
     await expect(agent.request('fail')).rejects.toMatchObject({
@@ -145,15 +146,44 @@ describe('процесс агента ACP', () => {
     expect(exitCode).toBe(0)
     await expect(agent.request('echo')).rejects.toThrow()
   })
+
+  it('запрос без ответа отказывает по своему сроку словами для ленты', async () => {
+    const agent = start()
+
+    await expect(agent.request('silent', undefined, 100)).rejects.toThrow(
+      'The agent did not answer silent in 0 s',
+    )
+    await expect(agent.request('echo', 1)).resolves.toEqual({ echo: 1 })
+    await agent.stop()
+  })
+
+  it('срок 0 - без срока: запрос ждёт, пока процесс жив, и отказывает только с его выходом', async () => {
+    const agent = start()
+
+    await agent.initialized
+
+    const pending = agent.request('silent', undefined, 0)
+    const early = await Promise.race([
+      pending.then(
+        () => 'settled',
+        () => 'settled',
+      ),
+      new Promise((resolve) => setTimeout(() => resolve('waiting'), 300)),
+    ])
+
+    expect(early).toBe('waiting')
+    await agent.stop()
+    await expect(pending).rejects.toThrow('exited')
+  })
 })
 
 describe('текст сбоя агента', () => {
   it('подробности из `data` - к сообщению, если их там нет', () => {
     expect(
-      errorTextOf(new AcpReplyError(-32603, 'Internal error', { details: '403 TOS_VIOLATION' })),
+      errorTextOf(new RpcReplyError(-32603, 'Internal error', { details: '403 TOS_VIOLATION' })),
     ).toBe('Internal error: 403 TOS_VIOLATION')
-    expect(errorTextOf(new AcpReplyError(-32603, 'Quota: 429', '429'))).toBe('Quota: 429')
-    expect(errorTextOf(new AcpReplyError(-32603, 'Internal error'))).toBe('Internal error')
+    expect(errorTextOf(new RpcReplyError(-32603, 'Quota: 429', '429'))).toBe('Quota: 429')
+    expect(errorTextOf(new RpcReplyError(-32603, 'Internal error'))).toBe('Internal error')
     expect(errorTextOf('plain')).toBe('plain')
   })
 })

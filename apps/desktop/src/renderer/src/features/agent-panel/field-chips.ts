@@ -1,4 +1,5 @@
 import type { DraftChip } from '@shared/message-draft'
+import { pastedCaption } from '@shared/message-draft'
 
 import { withoutAnchors } from './field-anchors'
 
@@ -157,7 +158,7 @@ export const relabelImages = (root: HTMLElement, base: number, registry: ChipReg
 
     ordinal += 1
 
-    const value = `Image #${ordinal}`
+    const value = pastedCaption(ordinal)
 
     if (chip.value === value) continue
 

@@ -2,7 +2,7 @@ import { basename } from 'node:path'
 
 import type { TaskAuthorError, TaskAuthorOutcome } from '@shared/task-author'
 
-import { AiRuns } from '../claude/search/ai-runs'
+import { AiRuns } from '../agents/ai-runs'
 import { authorPrompt, AUTHOR_SCHEMA } from './task-author-brief'
 import type { AuthorConnector } from './task-author-brief'
 import { authoredTask } from './task-author-parse'

@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import type { QueueHours } from '@shared/scenario-queues'
 
 import { momentLabel, weekdayNames } from '../../lib/dates.utils'
+import { useClockFormat } from '../../state/ide-prefs.queries'
 import type { HoursNow, QueueRest } from './scenarios-queue-hours.utils'
 import { daysWords, spanLabel } from './scenarios-queue-hours.utils'
 
@@ -12,14 +13,20 @@ import { daysWords, spanLabel } from './scenarios-queue-hours.utils'
  */
 export const useHoursWords = () => {
   const { t } = useTranslation()
+  const clockFormat = useClockFormat()
   const names = weekdayNames()
 
   const moment = (ms: number, now: number) =>
-    momentLabel(ms, now, {
-      today: t('inbox.nearDays.today'),
-      tomorrow: t('inbox.nearDays.tomorrow'),
-      yesterday: t('inbox.nearDays.yesterday'),
-    })
+    momentLabel(
+      ms,
+      now,
+      {
+        today: t('inbox.nearDays.today'),
+        tomorrow: t('inbox.nearDays.tomorrow'),
+        yesterday: t('inbox.nearDays.yesterday'),
+      },
+      clockFormat,
+    )
 
   /** «Weekdays 10:00-19:00», «Weekends all day». */
   const label = (hours: QueueHours): string => {
@@ -27,7 +34,7 @@ export const useHoursWords = () => {
 
     return t('scenarios.queues.hours.label', {
       days: t(`scenarios.queues.hours.days.${days.key}`, { days: days.days }),
-      span: spanLabel(hours) ?? t('scenarios.queues.hours.allDay'),
+      span: spanLabel(hours, clockFormat) ?? t('scenarios.queues.hours.allDay'),
     })
   }
 

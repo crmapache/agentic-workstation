@@ -1,11 +1,12 @@
 import { join, isAbsolute } from 'node:path'
 
 import type { HarnessLevel, HarnessInactive } from '@shared/harness'
+import { isRecord } from '@shared/records'
 
 import type { FoundItem } from '../../scan/found-item'
 import { foundItem } from '../../scan/found-item'
 import { matchesGlob } from '../../scan/globs'
-import { isRecord, readText } from '../../scan/harness-files'
+import { readText } from '../../scan/harness-files'
 import { mcpItems } from '../../scan/mcp-items'
 import { parseJsonc } from '../../../fs/jsonc'
 

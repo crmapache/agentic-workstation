@@ -58,8 +58,14 @@ export const toolsByServer = (tools: readonly string[]): Map<string, string[]> =
   return byServer
 }
 
-/** Ответ: текст модели и JSON из него (null - не JSON) или причина, почему ответа нет. */
-export type AskOnceResult = { text: string; output: unknown } | { error: string }
+/**
+ * Ответ: текст модели и JSON из него (null - не JSON) или причина, почему ответа нет. costUsd -
+ * цена вопроса, если провайдер её называет (Claude Code; она идёт в бюджет поручения); missing -
+ * самого провайдера нет на машине (CLI не найден).
+ */
+export type AskOnceResult =
+  | { text: string; output: unknown; costUsd?: number | undefined }
+  | { error: string; costUsd?: number | undefined; missing?: boolean | undefined }
 
 /** JSON из ответа модели: целиком или первый объект в тексте (модель могла обрамить его словами). */
 export const jsonOf = (said: string): unknown => {

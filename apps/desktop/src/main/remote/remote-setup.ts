@@ -33,12 +33,8 @@ export const accountsPort = (claude: ClaudeService): AccountsPort => ({
   state: () => claude.getState().accounts,
   modelLimits: () => claude.getState().prefs.modelLimits,
   refreshUsage: (accountIds) => claude.usage.refresh(accountIds),
-  refreshStatus: () => claude.accounts.refresh(),
-  use: (accountId) => {
-    claude.accounts.select(accountId)
-    // Выбор того же аккаунта тоже переводит всё: вкладка могла отстать на старом входе.
-    claude.panel.accountChanged()
-  },
+  refreshStatus: () => claude.refreshAccounts(),
+  use: (accountId) => claude.selectAccount(accountId),
   rename: (accountId, alias) => claude.accounts.rename(accountId, alias),
   forget: (accountId) => claude.accounts.forget(accountId),
   logout: () => claude.panel.logout(),

@@ -3,7 +3,14 @@ import { it, expect, describe } from 'vitest'
 import type { ScenarioSchedule } from '@shared/scenarios'
 
 import { clockOfMinutes } from '../../lib/dates.utils'
-import { nextDue, countdown, isoWeekday, defaultHour, timetableOf } from './scenarios-hours.utils'
+import {
+  nextDue,
+  countdown,
+  isoWeekday,
+  defaultHour,
+  timetableOf,
+  minutesOfDay,
+} from './scenarios-hours.utils'
 
 const hour = (id: string, nextAt: number, missedAt = 0): ScenarioSchedule => ({
   id,
@@ -23,7 +30,7 @@ const hour = (id: string, nextAt: number, missedAt = 0): ScenarioSchedule => ({
 describe('hours', () => {
   it('offers an hour from now, rounded up to five minutes', () => {
     expect(defaultHour(new Date(2026, 0, 1, 10, 2).getTime())).toBe(11 * 60 + 5)
-    expect(clockOfMinutes(9 * 60 + 5)).toBe('09:05')
+    expect(clockOfMinutes(9 * 60 + 5, '24h')).toBe('09:05')
   })
 
   it('finds the next weekly day', () => {
@@ -54,5 +61,11 @@ describe('hours', () => {
     expect(table.missed.map((row) => row.schedule.id)).toEqual(['c'])
     expect(table.days.map((day) => day.awayInDays)).toEqual([0, 1])
     expect(table.count).toBe(3)
+  })
+})
+
+describe('час пропущенной строки', () => {
+  it('час пропущенной строки - местный час момента', () => {
+    expect(minutesOfDay(new Date(2026, 9, 19, 9, 35).getTime())).toBe(9 * 60 + 35)
   })
 })

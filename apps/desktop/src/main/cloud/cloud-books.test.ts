@@ -94,6 +94,22 @@ describe('CloudBooks', () => {
     expect(second.tracker.cursor).toBe(cloud.rev)
   })
 
+  it('two books of one account never share a kind of record, and the tracker and vault do not', async () => {
+    const tracker = await bookIn()
+    const secrets = await secretsKit()
+
+    expect(new CloudBooks([tracker, secrets.book]).kinds).toEqual([
+      'space',
+      'project',
+      'flow',
+      'group',
+      'card',
+      'secret',
+      'secret-folder',
+    ])
+    expect(() => new CloudBooks([tracker, tracker])).toThrow(/space/)
+  })
+
   it('switches to another account only the books that lived in another one', async () => {
     const tracker = await bookIn()
     const secrets = await secretsKit()

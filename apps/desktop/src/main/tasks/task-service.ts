@@ -16,7 +16,7 @@ import type {
 } from '@shared/tasks'
 
 import { StepLogs } from '../scenarios/step-logs'
-import { setHiddenConversations } from '../claude/history/hidden-conversations'
+import { setHiddenConversations } from '../agents/history/hidden-conversations'
 import type { CardAsk } from '../scenarios/engine/run-mail'
 import { HiddenBook } from '../scenarios/store/hidden-book'
 import { LockedFile, projectKey } from '../scenarios/store/locked-file'

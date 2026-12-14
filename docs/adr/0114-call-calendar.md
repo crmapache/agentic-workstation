@@ -1,6 +1,6 @@
 # 0114. Календарь звонков: источники задаёт человек, прямые читает IDE, остальные - ИИ с допуском шлюза
 
-- **Статус:** Частично заменено [0116](0116-calendar-settings-overlap-review.md), [0177](0177-calendar-instructions-sign-in-screen-fallback.md)
+- **Статус:** Частично заменено [0116](0116-calendar-settings-overlap-review.md), [0177](0177-calendar-instructions-sign-in-screen-fallback.md), [0204](0204-service-ask-per-provider.md) (Claude читает разовым вопросом своего исполнителя с ключом допуска в памяти)
 - **Дата:** 2026-11-23
 
 ## Контекст

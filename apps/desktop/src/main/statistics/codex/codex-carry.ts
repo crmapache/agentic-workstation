@@ -1,6 +1,7 @@
+import { isRecord } from '@shared/records'
+
 import type { EditFact } from '../transcripts/line-facts'
 import type { SpanRow } from '../transcripts/parsed-rows'
-import { isRecord } from './codex-facts'
 
 /**
  * Что разбор журнала Codex помнит между проходами (files.carry): файл дочитывается кусками,

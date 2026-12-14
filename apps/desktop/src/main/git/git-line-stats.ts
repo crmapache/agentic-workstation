@@ -1,12 +1,12 @@
 import type { GitLineStats, GitChangeList } from '@shared/git'
 
-import { RecordReader } from '../search/record-reader'
 import type { FileLineCounter } from './file-line-counter'
 import { hasCommits } from './git-head'
 import { NumstatParser } from './git-numstat-output'
 import type { NumstatSum } from './git-numstat-output'
 import { streamGit } from './git-stream'
 import { GIT_STATUS_ENV, GIT_STATUS_TIMEOUT_MS } from './git.constants'
+import { RecordReader } from './record-reader'
 
 /**
  * Разница с HEAD по строкам: индекс и рабочая папка вместе, как в списке изменений.

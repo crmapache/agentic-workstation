@@ -121,6 +121,9 @@ importers:
       '@agentic-workstation/cloud-protocol':
         specifier: workspace:*
         version: link:../../packages/cloud-protocol
+      '@agentic-workstation/feed-rules':
+        specifier: workspace:*
+        version: link:../../packages/feed-rules
       '@agentic-workstation/relay':
         specifier: workspace:*
         version: link:../relay
@@ -187,9 +190,6 @@ importers:
       ical.js:
         specifier: 2.2.1
         version: 2.2.1
-      katex:
-        specifier: 0.19.0
-        version: 0.19.0
       lucide-react:
         specifier: 1.57.0
         version: 1.57.0(@types/react@19.3.0)(react@19.3.1)
@@ -247,6 +247,9 @@ importers:
 
   apps/phone:
     dependencies:
+      '@agentic-workstation/feed-rules':
+        specifier: workspace:*
+        version: link:../../packages/feed-rules
       '@agentic-workstation/remote-protocol':
         specifier: workspace:*
         version: link:../../packages/remote-protocol
@@ -394,6 +397,22 @@ importers:
       '@types/node':
         specifier: 24.13.3
         version: 24.13.3
+      typescript:
+        specifier: 6.0.3
+        version: 6.0.3
+      vitest:
+        specifier: 5.0.5
+        version: 5.0.5(@types/node@24.13.3)(happy-dom@21.0.3)(vite@8.3.4(@types/node@24.13.3)(jiti@2.7.0)(sass@1.105.2)(yaml@2.9.1))
+
+  packages/feed-rules:
+    dependencies:
+      katex:
+        specifier: 0.19.0
+        version: 0.19.0
+      marked:
+        specifier: 18.1.1
+        version: 18.1.1
+    devDependencies:
       typescript:
         specifier: 6.0.3
         version: 6.0.3

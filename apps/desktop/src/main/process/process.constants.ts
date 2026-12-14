@@ -21,3 +21,16 @@ export const SYSTEM_BIN_DIRS = ['/opt/homebrew/bin', '/usr/local/bin', '/usr/bin
 
 /** Пауза между SIGTERM и SIGKILL: CLI успевает закрыть MCP-серверы и записать транскрипт. */
 export const KILL_GRACE_MS = 3_000
+
+/**
+ * Процесс JSON-RPC (Codex, агенты ACP): сколько ждать выхода после закрытия stdin, прежде чем
+ * слать сигнал. Агент дописывает разговор на диск, а SIGKILL сразу оставил бы процесс Codex,
+ * который держит замок писателя разговора (опыт amazing-codex).
+ */
+export const RPC_STDIN_CLOSE_GRACE_MS = 3_000
+
+/** Хвост stderr процесса JSON-RPC для причины падения: последние строки - самые полезные. */
+export const RPC_STDERR_TAIL_CHARS = 4_000
+
+/** Ответ JSON-RPC на запрос, которого сторона не знает. */
+export const RPC_METHOD_NOT_FOUND = -32_601

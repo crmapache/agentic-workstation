@@ -4,7 +4,7 @@ import { join } from 'node:path'
 
 import { it, expect, describe, afterEach } from 'vitest'
 
-import type { CloudState } from '@shared/tracker'
+import type { CloudState } from '@shared/cloud'
 
 import { configFromEnv } from '@agentic-workstation/cloud/config'
 import type { Cloud } from '@agentic-workstation/cloud/server'

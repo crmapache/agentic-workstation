@@ -1,8 +1,8 @@
-import { sep, win32, resolve, relative, normalize, isAbsolute } from 'node:path'
+import { win32, resolve, normalize, isAbsolute } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { IS_WINDOWS } from '../platform'
-import { toWindowPath } from './project-paths'
+import { toWindowPath, windowPathInside } from './project-paths'
 
 /** Как написан путь: куда он ведёт на диске и можно ли искать его по имени, если там пусто. */
 export type WrittenPath = { absolutePath: string; written: string; byName: boolean }
@@ -104,14 +104,9 @@ export const readWrittenPath = (
   }
 }
 
-/** Путь от корня через «/» в NFC (как в дереве), или null, если путь вне корня. */
-export const insideRoot = (rootPath: string, absolutePath: string): string | null => {
-  const fromRoot = relative(rootPath, absolutePath)
-
-  if (fromRoot === '..' || fromRoot.startsWith(`..${sep}`) || isAbsolute(fromRoot)) return null
-
-  return toWindowPath(fromRoot.split(sep).join('/'))
-}
+/** Путь от корня через «/» в NFC (как в дереве), или null, если путь вне корня; корень - ''. */
+export const insideRoot = (rootPath: string, absolutePath: string): string | null =>
+  windowPathInside(rootPath, absolutePath, { allowRoot: true })
 
 /** Куски пути между разделителями, любыми; без пустых и без «.» - «здесь». */
 const segmentsOf = (path: string): string[] =>

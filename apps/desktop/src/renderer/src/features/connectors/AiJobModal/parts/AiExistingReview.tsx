@@ -4,9 +4,10 @@ import { useTranslation } from 'react-i18next'
 import { Button } from '@agentic-workstation/ui/Button'
 
 import { useExistingAdd } from '../AiJobModal.hooks'
+import jobStyles from '../AiJobModal.module.scss'
 import type { AiExistingReviewProps } from '../AiJobModal.types'
+import { importScope } from '../../connectors.utils'
 import styles from '../../ConnectorsView/ConnectorsView.module.scss'
-import { importScope } from '../../ConnectorsView/ConnectorsView.utils'
 
 /**
  * Сервер, который у человека уже настроен в Claude Code (часто - его собственный продукт):
@@ -26,9 +27,9 @@ export const AiExistingReview = ({ proposal, onAdded }: AiExistingReviewProps) =
 
   return (
     <div className={styles.form}>
-      <p className={styles.host}>
+      <p className={jobStyles.host}>
         {t('connectors.ai.existing.server')}{' '}
-        <span className={styles.hostName}>{candidate.name}</span>
+        <span className={jobStyles.hostName}>{candidate.name}</span>
       </p>
       <p className={styles.hint}>{notes.join(' · ')}</p>
       <p className={styles.hint}>{t('connectors.ai.existing.hint')}</p>

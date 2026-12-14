@@ -1,5 +1,7 @@
+import { isRecord } from '@shared/records'
+
 import type { CliMessage } from '../cli/cli-messages'
-import { isRecord, recordField, stringField, parseCliLine } from '../cli/cli-messages'
+import { recordField, stringField, parseCliLine } from '../cli/cli-messages'
 import { EMPTY_TEXT_PLACEHOLDER } from '../feed/feed.constants'
 import { BLOCK_MEMORY, MAX_TEXT_CHARS } from './search.constants'
 import type { IndexedMessage } from './search.types'

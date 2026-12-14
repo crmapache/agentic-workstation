@@ -271,7 +271,8 @@
       "scenarioOnBothShelves": "A scenario with this id is already on the other shelf.",
       "scenarioNotMoved": "The scenario could not be moved.",
       "orderNotWritten": "The order of the shelf could not be saved.",
-      "schedulesNotWritten": "The schedule could not be saved."
+      "schedulesNotWritten": "The schedule could not be saved.",
+      "scheduleGone": "This schedule is no longer there."
     },
     "questionGone": "This question was already answered.",
     "runMoved": "The run changed since this screen was drawn. Check it and try again.",
@@ -912,6 +913,36 @@
       "workflow": "Stop this workflow",
       "command": "Stop this command",
       "monitor": "Stop this monitor"
+    }
+  },
+  "agentRun": {
+    "errand": "What it was asked",
+    "agents_one": "{{count}} agent",
+    "agents_other": "{{count}} agents",
+    "running": "{{count}} running",
+    "done": "{{count}} done",
+    "failed": "{{count}} failed",
+    "queued": "queued",
+    "skipped": "skipped",
+    "dropped": "dropped",
+    "attempt": "try {{count}}",
+    "cached": "cached",
+    "tools_one": "{{count}} tool",
+    "tools_other": "{{count}} tools",
+    "steps": "What it did",
+    "returned": "What it returned",
+    "cut": "Cut here - the answer runs on past what fits.",
+    "noTranscript": "Its own record is gone from disk - this is the run report's own preview.",
+    "reading": "Reading its record…",
+    "failedBeforeFinishing": "Failed before it finished.",
+    "stoppedBeforeFinishing": "Stopped before it finished.",
+    "closed": {
+      "replay": "How this one ended is not part of the saved conversation.",
+      "exited": "Session ended before this returned.",
+      "stopped": "Stopped before it returned.",
+      "turnEnded": "The turn ended before this returned.",
+      "untracked": "Still running - the IDE no longer follows it.",
+      "restarted": "The session was restarted here, and this agent did not survive it."
     }
   },
   "aside": {

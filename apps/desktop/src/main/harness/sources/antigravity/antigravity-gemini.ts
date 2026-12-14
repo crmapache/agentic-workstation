@@ -1,9 +1,10 @@
 import { join } from 'node:path'
 
 import type { HarnessInactive } from '@shared/harness'
+import { isRecord } from '@shared/records'
 
 import type { FoundItem } from '../../scan/found-item'
-import { isRecord, readJson } from '../../scan/harness-files'
+import { readJson } from '../../scan/harness-files'
 import { placeItems, agyInstructions } from './antigravity-folder'
 import { agySkills } from './antigravity-markdown'
 import type { AgyPlace } from './antigravity-places'

@@ -1,5 +1,7 @@
+import { isRecord } from '@shared/records'
+
 import type { CliMessage } from '../cli/cli-messages'
-import { isRecord, recordField, stringField, recordsField } from '../cli/cli-messages'
+import { recordField, stringField, recordsField } from '../cli/cli-messages'
 import type { EditHunk, FileEdit } from '../../agents/changes/change-revert'
 import type { TurnFile } from '../../agents/changes/changes.types'
 

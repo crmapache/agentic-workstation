@@ -13,6 +13,7 @@ import { useTranslation } from 'react-i18next'
 import { isRunFinished } from '@shared/scenario-runs'
 
 import { Button } from '@agentic-workstation/ui/Button'
+import { ConfirmDialog } from '@agentic-workstation/ui/ConfirmDialog'
 import { HelpButton } from '@agentic-workstation/ui/HelpButton'
 import { Tooltip } from '@agentic-workstation/ui/Tooltip'
 
@@ -20,7 +21,6 @@ import type { RunActionsProps } from '../RunModal.types'
 import { isResumable } from '../../scenarios-runs.utils'
 import { useScenarioActions } from '../../scenarios.actions'
 import { AccRunBadge } from '../../AccRunBadge/AccRunBadge'
-import { ScenarioConfirm } from '../../ScenarioConfirm/ScenarioConfirm'
 
 /**
  * Кнопки в шапке окна прогона: разговор главного потока (или назад из журнала), пауза или
@@ -113,13 +113,14 @@ export const RunActions = ({
         closeLabel={t('common.close')}
       />
       {/* Оборванная карточка при подхвате начнётся заново, этапы после неё не случатся. */}
-      <ScenarioConfirm
+      <ConfirmDialog
+        cancelLabel={t('common.cancel')}
         open={isStopping}
         title={t('scenarios.run.stopTitle')}
-        subject={run.scenarioName}
+        subject={run.scenarioName || undefined}
         note={t('scenarios.run.stopNote')}
-        submit={t('scenarios.run.stop')}
-        onSubmit={handleStop}
+        confirmLabel={t('scenarios.run.stop')}
+        onConfirm={handleStop}
         onClose={handleCloseStop}
       />
     </>

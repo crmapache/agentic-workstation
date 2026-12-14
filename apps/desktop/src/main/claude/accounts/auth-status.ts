@@ -1,5 +1,7 @@
+import { isRecord } from '@shared/records'
+
 import type { ClaudeCli } from '../cli/cli-locator'
-import { isRecord, stringField } from '../cli/cli-messages'
+import { stringField } from '../cli/cli-messages'
 import { runCli } from '../tools/cli-run'
 import { parseCliJson } from '../tools/plugin-catalog'
 

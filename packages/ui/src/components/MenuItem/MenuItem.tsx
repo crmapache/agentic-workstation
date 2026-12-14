@@ -2,6 +2,7 @@ import type { MouseEvent } from 'react'
 import clsx from 'clsx'
 import { ChevronRight } from 'lucide-react'
 
+import { letterCase } from '../Badge/Badge.utils'
 import { ChoiceMark } from '../ChoiceMark/ChoiceMark'
 import { MENU_ICON_SIZE, MENU_ITEM_ROLE, MENU_ICON_STROKE_WIDTH } from './MenuItem.constants'
 import styles from './MenuItem.module.scss'
@@ -9,7 +10,8 @@ import type { MenuItemProps } from './MenuItem.types'
 
 /**
  * Пункт меню: иконка или значок, подпись, по желанию вторая строка и подсказка
- * справа (объяснение во второй строке - с переносом, wrapDescription). Выбор закрывает
+ * справа (объяснение во второй строке - с переносом, wrapDescription: тогда значок, отметка и
+ * подсказка стоят у первой строки, а не у середины абзаца). Выбор закрывает
  * всплывающую панель, в которой пункт стоит (с keepOpen - нет: дальше следующий шаг). С selection -
  * вариант выбора с отметкой (вопрос с вариантами ответа). С iconTone и chevron -
  * строка бокового меню: иконка в плитке, значение справа, стрелка на следующий экран. С expanded -
@@ -66,18 +68,17 @@ export const MenuItem = ({
         styles.menuItem,
         (current || (selection && checked)) && styles.current,
         expanded && styles.expanded,
+        wrapDescription && styles.wrapped,
       )}
       onClick={handleClick}>
       <span className={clsx(styles.visual, iconTone && [styles.tile, styles[iconTone]])}>
         {visual}
       </span>
       <span className={styles.text}>
-        <span className={styles.label}>{label}</span>
-        {description && (
-          <span className={clsx(styles.description, wrapDescription && styles.wrap)}>
-            {description}
-          </span>
-        )}
+        <span className={styles.label} data-case={letterCase(label)}>
+          {label}
+        </span>
+        {description && <span className={styles.description}>{description}</span>}
       </span>
       {hint && (
         <span className={clsx(styles.hint, hintTone && [styles.toned, styles[hintTone]])}>

@@ -9,10 +9,12 @@ import type { SourceRowProps } from '../SourcesPanel.types'
 import { sourceStatus } from '../SourcesPanel.utils'
 import { useCalendarActions } from '../../calendar.actions'
 import { momentLabel } from '../../../../lib/dates.utils'
+import { useClockFormat } from '../../../../state/ide-prefs.queries'
 import { SourceMenu } from './SourceMenu'
 
 /** Источник в списке: точка цвета, имя, что с синком, «показывать» и меню действий. */
 export const SourceRow = ({ source, now }: SourceRowProps) => {
+  const clockFormat = useClockFormat()
   const { t } = useTranslation()
   const { patch } = useCalendarActions()
   const status = sourceStatus(source)
@@ -21,7 +23,8 @@ export const SourceRow = ({ source, now }: SourceRowProps) => {
     tomorrow: t('calendar.days.tomorrow'),
     yesterday: t('calendar.days.yesterday'),
   }
-  const when = source.sync.lastOkAt === null ? '' : momentLabel(source.sync.lastOkAt, now, words)
+  const when =
+    source.sync.lastOkAt === null ? '' : momentLabel(source.sync.lastOkAt, now, words, clockFormat)
   const text = t(status.key as never, { ...status.values, when })
 
   return (

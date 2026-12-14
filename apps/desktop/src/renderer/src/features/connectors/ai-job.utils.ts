@@ -7,7 +7,7 @@ import type { FeedItem, ConversationFeed } from '@shared/conversation-feed'
 import type { BadgeTone } from '@agentic-workstation/ui/Badge.types'
 
 import { ANSWER_TOOL, AI_JOB_TONES } from './ai-job.constants'
-import { hostOf } from './ConnectorsView/ConnectorsView.utils'
+import { hostOf } from './connectors.utils'
 
 /** Страница коротко: хост и путь без протокола - полный адрес в строку не влезет. */
 const pageOf = (url: string): string => {

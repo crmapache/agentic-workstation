@@ -1,4 +1,9 @@
-import type { QueueWorkdir, ScenarioQueue, WorktreeFacts } from '@shared/scenario-queues'
+import type {
+  QueueWorkdir,
+  ScenarioQueue,
+  WorktreeFacts,
+  WorktreeAction,
+} from '@shared/scenario-queues'
 import type { ScenarioCode } from '@shared/scenarios'
 
 import {
@@ -9,6 +14,7 @@ import {
   removeWorktree,
 } from '../git/git-worktree'
 import type { QueueBook } from './queues/queue-book'
+import { runningItem } from './queues/queue-rules'
 
 /** Коды git - словами окна: человек должен понять, почему worktree не создался. */
 const CODES: Record<WorktreeError['code'], ScenarioCode> = {
@@ -115,6 +121,30 @@ export const queueWorktree = {
    * Удалить по просьбе человека. Есть несохранённое - только с force (окно спросило);
    * git-ветка остаётся, если в ней есть свои коммиты, которые никуда не слиты.
    */
+  /**
+   * Кнопка worktree очереди: открыть его проектом или удалить. Очереди нет - queueGone, worktree
+   * нет или уже удалён - worktreeFailed; пока очередь в работе, её папку не трогают: прогон писал
+   * бы в удалённую.
+   */
+  act(
+    queue: ScenarioQueue | null,
+    action: WorktreeAction,
+    host: Host & { openProject: (path: string) => void },
+  ): Promise<ScenarioCode | null> {
+    if (!queue) return Promise.resolve('queueGone')
+    if (queue.workdir.kind !== 'worktree' || queue.workdir.removed) {
+      return Promise.resolve('worktreeFailed')
+    }
+    if (action.kind === 'open') {
+      host.openProject(queue.workdir.path)
+
+      return Promise.resolve(null)
+    }
+    if (runningItem(queue)) return Promise.resolve('queueBusy')
+
+    return queueWorktree.remove(queue, action.force, host)
+  },
+
   async remove(queue: ScenarioQueue, force: boolean, host: Host): Promise<ScenarioCode | null> {
     const { workdir } = queue
 

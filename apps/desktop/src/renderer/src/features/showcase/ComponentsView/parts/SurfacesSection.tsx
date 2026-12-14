@@ -15,6 +15,7 @@ import { useTranslation } from 'react-i18next'
 
 import { Avatar } from '@agentic-workstation/ui/Avatar'
 import { Badge } from '@agentic-workstation/ui/Badge'
+import { Button } from '@agentic-workstation/ui/Button'
 import { Card } from '@agentic-workstation/ui/Card'
 import { EmptyState } from '@agentic-workstation/ui/EmptyState'
 import { IconButton } from '@agentic-workstation/ui/IconButton'
@@ -65,6 +66,23 @@ export const SurfacesSection = () => {
         {/* Нажимается вся (onPress): под курсором светлеет, кнопки внутри - сами по себе. */}
         <Card size="sm" title={t('samples.cardPressTitle')} onPress={() => undefined}>
           {t('samples.cardPressBody')}
+        </Card>
+        {/* Плитка ленты и дока панели: слово в строке подписи (hint), подвал за линией (footer). */}
+        <Card
+          size="sm"
+          tone="accent"
+          title={t('samples.cardDockTitle')}
+          hint={t('samples.cardDockHint')}
+          footer={
+            <>
+              <Button variant="primary" size="sm">
+                {t('samples.cardDockApprove')}
+              </Button>
+              <span className={styles.cardFooterSpacer} />
+              <span className={styles.cardFooterMeta}>{t('samples.cardDockTime')}</span>
+            </>
+          }>
+          {t('samples.cardDockBody')}
         </Card>
         {/* Сворачивается до шапки (collapse): стрелка и щелчок по шапке. */}
         <Card

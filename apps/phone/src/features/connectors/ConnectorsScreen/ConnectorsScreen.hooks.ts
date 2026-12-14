@@ -24,10 +24,7 @@ export const useConnectorsScreen = (route: RouteOf<'connectors'>) => {
       { connectorId },
       {
         onSuccess: (data) =>
-          queryClient.setQueryData<ConnectorsWire>(
-            queryKeys.connectors(agentId),
-            data as ConnectorsWire,
-          ),
+          queryClient.setQueryData<ConnectorsWire>(queryKeys.connectors(agentId), data),
       },
     )
 

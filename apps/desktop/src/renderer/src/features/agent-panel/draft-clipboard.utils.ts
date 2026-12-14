@@ -1,12 +1,12 @@
 import type { DraftChip, DraftToken } from '@shared/message-draft'
-import { CHIP_KINDS } from '@shared/message-draft'
+import { CHIP_KINDS, isPastedImage } from '@shared/message-draft'
 import { isProviderId } from '@shared/providers'
 import { cardLink } from '@shared/tracker-link'
 
 import type { ClipboardPicture } from '../../lib/draft-clipboard'
 import { tokensHtml, PICTURES_ATTRIBUTE, CLIPBOARD_ATTRIBUTE } from '../../lib/draft-clipboard'
 import { spelledTokens } from './continue-chip.utils'
-import { tokensText, isPastedImage } from './draft.utils'
+import { tokensText } from './draft.utils'
 
 /**
  * Поле ввода в буфере обмена. Модели вложение - «@путь» или «[Image #3]», а человек

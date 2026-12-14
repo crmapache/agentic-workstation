@@ -25,7 +25,7 @@ type Stored = { released: string[]; framed: string[] }
 let file: JsonFile<Stored> | null = null
 const released = new Set<string>()
 const framed = new Set<string>()
-/** Записи - строго по очереди: две разом делят временный файл и ложатся в любом порядке. */
+/** Последняя запись: порядок держит очередь JsonFile, так что к её концу дописаны и ранние. */
 let saving: Promise<void> = Promise.resolve()
 
 const save = () => {
@@ -33,8 +33,8 @@ const save = () => {
 
   if (!target) return
 
-  saving = saving
-    .then(() => target.write({ released: [...released], framed: [...framed] }))
+  saving = target
+    .write({ released: [...released], framed: [...framed] })
     .catch((error: unknown) => console.warn('[claude] снятые роли голов не записались:', error))
 }
 

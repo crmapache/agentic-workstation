@@ -18,7 +18,8 @@ import { rewindCodex } from './codex-rewind'
  * Поддельный `codex app-server`: поток t1, настройки с моделью gpt-cfg; параметры хода -
  * в turn.json рядом. На «approve» в тексте ход спрашивает разрешение на команду и ждёт
  * ответа; на «call mcp» начинает вызов MCP и спрашивает его одобрение формой, как Codex 0.163
- * (ответ - в mcp-answer.json рядом); на «make a plan» предлагает план и кончает ход; иначе
+ * (ответ - в mcp-answer.json рядом); на «make a plan» предлагает план и кончает ход; на «bgask»
+ * спрашивает разрешение, кончает ход с висящим вопросом и через 300 мс снимает его сам; иначе
  * сразу отвечает и выполняет команду.
  */
 const FAKE_SERVER = `#!/usr/bin/env node
@@ -46,6 +47,11 @@ readline.createInterface({ input: process.stdin }).on('line', (line) => {
     if (message.params.input[0].text.includes('make a plan')) {
       out({ method: 'item/completed', params: { threadId: 't1', turnId: 'turn-1', item: { type: 'plan', id: 'p1', text: '1. Add subtract' } } })
       return out({ method: 'turn/completed', params: { threadId: 't1', turn: turn('completed') } })
+    }
+    if (message.params.input[0].text.includes('bgask')) {
+      out({ id: 'ask-bg', method: 'item/commandExecution/requestApproval', params: { threadId: 't1', turnId: 'turn-1', itemId: 'c1', command: 'ls' } })
+      finish()
+      return setTimeout(() => out({ method: 'serverRequest/resolved', params: { threadId: 't1', requestId: 'ask-bg' } }), 300)
     }
     if (message.params.input[0].text.includes('approve')) {
       return out({ id: 'ask-1', method: 'item/commandExecution/requestApproval', params: { threadId: 't1', turnId: 'turn-1', itemId: 'c1', command: 'ls' } })
@@ -168,6 +174,19 @@ describe('разговор Codex на ядре', () => {
     })
     await expect.poll(() => runtime.meta.outcome).toBe('done')
     expect(runtime.meta.status).toBe('idle')
+    await runtime.dispose()
+  })
+
+  it('Codex сам снял вопрос после хода - очередь уходит', async () => {
+    const runtime = makeRuntime()
+
+    await runtime.send({ text: 'bgask', images: [] })
+    await expect.poll(() => runtime.meta.outcome).toBe('done')
+    expect(runtime.meta.status).toBe('waiting')
+
+    await runtime.enqueue({ text: 'later', images: [] })
+    await expect.poll(() => lastTurnText()).toBe('later')
+    expect(runtime.held).toEqual([])
     await runtime.dispose()
   })
 

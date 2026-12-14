@@ -1,7 +1,8 @@
-import { sep, dirname, resolve, relative, isAbsolute } from 'node:path'
+import { dirname, resolve, relative } from 'node:path'
 
 import { IS_WINDOWS } from '../platform'
 import { git } from '../git/git-runner'
+import { escapesRoot } from './project-paths'
 
 /**
  * Что вокруг проекта-подпапки репозитория надо слушать отдельно. gitDir - папка .git,
@@ -12,11 +13,7 @@ export type RepoSurroundings = { gitDir: string | null; ignoreDirs: string[] }
 
 const NONE: RepoSurroundings = { gitDir: null, ignoreDirs: [] }
 
-const isOutside = (rootPath: string, path: string): boolean => {
-  const fromRoot = relative(rootPath, path)
-
-  return fromRoot === '..' || fromRoot.startsWith(`..${sep}`) || isAbsolute(fromRoot)
-}
+const isOutside = (rootPath: string, path: string): boolean => escapesRoot(relative(rootPath, path))
 
 /**
  * Одна ли это папка. git на Windows печатает `C:/x`, а путь проекта - `C:\x`, и диск бывает

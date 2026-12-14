@@ -1,15 +1,11 @@
+import { slashQuery, matchCommands } from '@agentic-workstation/feed-rules/slash'
+
 import type { PreparedFile } from '../../lib/file-match.types'
 import { rankFiles, prepareFiles } from '../../lib/file-match.utils'
 import { plainText } from './draft.utils'
 import { commandChip, argumentQuery } from './slash-capture.utils'
 import { MAX_SUGGESTIONS } from './slash.constants'
-import {
-  slashQuery,
-  matchCommands,
-  matchArguments,
-  requiresArgument,
-  commandNameBeforeArgument,
-} from './slash.utils'
+import { matchArguments, requiresArgument, commandNameBeforeArgument } from './slash.utils'
 import type { SlashInput, SlashState, SuggestRow } from './suggestions.types'
 
 /**
@@ -25,7 +21,10 @@ export const slashState = ({
   dismissed,
 }: SlashInput): SlashState => {
   const query = head === null ? null : slashQuery(head)
-  const commandMatches = query === null || dismissed ? [] : matchCommands(commands, query)
+  const commandMatches =
+    query === null || dismissed
+      ? []
+      : matchCommands(commands, query, (command) => command.id, MAX_SUGGESTIONS)
   const chip = commandChip(tokens)
   const afterCommand = chip === null ? [] : tokens.slice(1)
   const argumentText = plainText(afterCommand).trim()

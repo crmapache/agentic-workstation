@@ -134,3 +134,55 @@
   flex: 1;
   min-width: 0;
 }
+
+// Инструменты описания от ИИ: метка доступа, имя, метод и путь вызова.
+.specTools {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1-5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.specTool {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.specName {
+  @include code-font;
+  @include cap-centered;
+
+  color: var(--color-fg);
+  font-size: var(--font-size-sm);
+}
+
+// Путь вызова стоит в ряду с меткой доступа - по середине заглавных, как её подпись (ADR 0184).
+.specPath {
+  @include truncate;
+  @include code-font;
+  @include cap-centered;
+
+  min-width: 0;
+  color: var(--color-fg-subtle);
+  font-size: var(--font-size-xs);
+}
+
+// Куда ходит коннектор от ИИ: туда уйдёт ключ, поэтому хост крупнее остальной сводки.
+.host {
+  margin: 0;
+  color: var(--color-fg-muted);
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-snug);
+}
+
+.hostName {
+  @include code-font;
+
+  color: var(--color-fg);
+  font-weight: var(--font-weight-semibold);
+  overflow-wrap: anywhere;
+}

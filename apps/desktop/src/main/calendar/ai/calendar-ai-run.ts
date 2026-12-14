@@ -10,11 +10,10 @@ import type { SourceResult } from '../calendar-snapshot'
 import type { AiSource } from '../calendar-sync'
 import type { SyncWindow } from '../calendar-window'
 import { aiWindow } from '../calendar-window'
-import type { ClaudeService } from '../../claude/claude-service'
 import type { CalendarConnectors } from '../../connectors/calendar-access'
 import type { ScenarioProvider } from '../../providers/scenario-provider'
 import type { LaunchGrant } from '../../connectors/gateway/launches'
-import { askClaudeCalendar, askRunnerCalendar } from './calendar-ai-ask'
+import { askRunnerCalendar } from './calendar-ai-ask'
 import { calendarBrief } from './calendar-ai-brief'
 import type { BriefWay } from './calendar-ai-brief'
 import {
@@ -34,7 +33,6 @@ export type CalendarAiDeps = {
   connectors: CalendarConnectors
   /** Компьютер: держит ли его другой разговор и есть ли разрешения. */
   computer: { holding: () => string | null; ready: () => boolean }
-  claude: ClaudeService
   runners: ReadonlyMap<ProviderId, ScenarioProvider>
   dataDir: string
   now: () => number
@@ -225,10 +223,9 @@ export class CalendarAiReader {
     const controller = new AbortController()
     const stop = AbortSignal.any([signal, controller.signal, AbortSignal.timeout(run.timeoutMs)])
     const prompt = calendarBrief(source, run.way, window, this.deps.now(), this.deps.machineZone())
-    const gateway = this.deps.connectors.gateway
-    // Claude Code берёт шлюз файлом конфига, остальные - серверами и ключом в памяти.
-    const file = choice.provider === 'claude' ? await gateway.openGranted(workDir, run.grant) : null
-    const launch = file ?? gateway.openGrantedInMemory(workDir, run.grant)
+    // Допуск - ключом в памяти: исполнитель берёт серверы, как умеет его CLI (у Claude Code -
+    // своим файлом конфига на время вопроса, claude-ask.ts).
+    const launch = this.deps.connectors.gateway.openGrantedInMemory(workDir, run.grant)
 
     if (!launch) return failed('connector-off')
 
@@ -237,9 +234,7 @@ export class CalendarAiReader {
 
     try {
       const ask = { choice, prompt, cwd: workDir, timeoutMs: run.timeoutMs, signal: stop }
-      const answer = file
-        ? await askClaudeCalendar(this.deps.claude, ask, file.path, file.allowed)
-        : await askRunnerCalendar(this.deps.runners, ask, launch)
+      const answer = await askRunnerCalendar(this.deps.runners, ask, launch)
 
       if (signal.aborted || controller.signal.aborted) return failed('cancelled')
       if ('error' in answer) {

@@ -1,3 +1,4 @@
+import type { ComponentType } from 'react'
 import {
   Bot,
   Mic,
@@ -10,20 +11,24 @@ import {
 import type { LucideIcon } from 'lucide-react'
 
 import type { SettingsSection } from '../settings.types'
+import { AppearancePane } from './parts/AppearancePane'
+import { CalendarPane } from './parts/CalendarPane'
+import { ChatPane } from './parts/ChatPane'
+import { GitPane } from './parts/GitPane'
+import { ServiceAiPane } from './parts/ServiceAiPane'
+import { SoundsPane } from './parts/SoundsPane'
+import { VoicePane } from './parts/VoicePane'
 
-/** Пункты меню разделов, сверху вниз: новый раздел - строка здесь и его вид в SECTION_VIEWS. */
-export const SETTINGS_SECTIONS: readonly { id: SettingsSection; icon: LucideIcon }[] = [
-  { id: 'appearance', icon: Palette },
-  { id: 'chat', icon: MessageSquare },
-  { id: 'sounds', icon: Volume2 },
-  { id: 'ai', icon: Bot },
-  { id: 'voice', icon: Mic },
-  { id: 'git', icon: GitCommitHorizontal },
-  { id: 'calendar', icon: CalendarDays },
-]
-
-/** Минут в единице напоминания: в календаре оно хранится минутами. */
-export const REMINDER_UNIT_MINUTES = { minutes: 1, hours: 60, days: 24 * 60 } as const
-
-/** Каким встаёт новое напоминание: первое из этих, которого ещё нет, - час, сутки, полчаса. */
-export const REMINDER_PRESETS = [60, 24 * 60, 30, 15, 5] as const
+/**
+ * Значок и вид каждого раздела: таблица по всем разделам - раздел из списка (settings.constants.ts)
+ * без строки здесь не соберётся. Порядок меню - у списка.
+ */
+export const SECTIONS: Record<SettingsSection, { icon: LucideIcon; Pane: ComponentType }> = {
+  appearance: { icon: Palette, Pane: AppearancePane },
+  chat: { icon: MessageSquare, Pane: ChatPane },
+  sounds: { icon: Volume2, Pane: SoundsPane },
+  ai: { icon: Bot, Pane: ServiceAiPane },
+  voice: { icon: Mic, Pane: VoicePane },
+  git: { icon: GitCommitHorizontal, Pane: GitPane },
+  calendar: { icon: CalendarDays, Pane: CalendarPane },
+}

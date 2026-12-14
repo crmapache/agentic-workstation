@@ -1,12 +1,14 @@
-import { randomUUID } from 'node:crypto'
-
+import { isRecord } from '@shared/records'
 import type { TrackerSendCode } from '@shared/tracker'
 
+import { nodeOf } from '../cloud/edit-clock'
+import { SyncBook } from '../cloud/sync-book'
+import type { SyncEntry } from '../cloud/sync-book'
+import type { RecordField } from '../cloud/sync-records'
 import type { JsonFile } from '../storage/json-file'
-import { runsOf, isObject, entriesOf, stringsOf, autoRunsOf } from './tracker-book-parse'
-import { NODE_ID, newNodeId, TrackerClock } from './tracker-clock'
-import type { RecordKind, RecordField, TrackerRecord } from './tracker-records'
-import { stampsOf, sameFields, decodeRecord, encodeRecord, mergeRecords } from './tracker-records'
+import { runsOf, entriesOf, stringsOf, autoRunsOf } from './tracker-book-parse'
+import type { RecordKind, TrackerRecord } from './tracker-records'
+import { RECORD_KINDS } from './tracker-records'
 
 /**
  * Карточка, отправленная в очередь сценариев на этом компьютере. settled - итог уже учтён; due -
@@ -57,46 +59,29 @@ export type StoredTracker = {
   autoRuns: Record<string, AutoRunLink>
 }
 
-type Entry = { record: TrackerRecord; rev: number; dirty: boolean }
-
-/** Запись для облака: что отправить и на какую версию сервера она опирается. */
-export type OutgoingRecord = { id: string; baseRev: number; text: string }
-
-/** Чья перемена: своя правка (её надо отправить) или пришедшая из облака. */
-export type BookChange = 'local' | 'remote'
-
-const SAVE_DELAY_MS = 300
+type TrackerState = Omit<StoredTracker, 'version' | 'node' | 'records'>
 
 /**
- * Записи трекера в памяти и на диске. Своя правка ставит полю отметку часов и метку «не
- * отправлено»; запись из облака сливается по полю (tracker-records.ts). Каждая перемена зовёт
- * слушателей: сервис перерисовывает доски, синхронизация отправляет своё.
+ * Записи трекера в памяти и на диске - книга облака (cloud/sync-book.ts): своя правка ставит
+ * полю отметку часов и метку «не отправлено», запись из облака сливается по полю. Здесь - виды
+ * доски, формат файла и то, что только этого компьютера: привязки проектов, прогоны карточек и
+ * запуск в срок. Каждая перемена зовёт слушателей: сервис перерисовывает доски, облако отправляет.
  */
-export class TrackerBook {
-  readonly clock: TrackerClock
-  private saving: ReturnType<typeof setTimeout> | null = null
-  private writing: Promise<void> = Promise.resolve()
-  private readonly listeners = new Set<(change: BookChange) => void>()
-
+export class TrackerBook extends SyncBook<RecordKind, TrackerState> {
   private constructor(
     private readonly file: JsonFile<StoredTracker>,
     private readonly node: string,
-    private readonly entries: Map<string, Entry>,
-    private state: Omit<StoredTracker, 'version' | 'node' | 'records'>,
+    entries: Map<string, SyncEntry<RecordKind>>,
+    state: TrackerState,
     now: () => number,
   ) {
-    this.clock = new TrackerClock(node, now)
-
-    for (const entry of entries.values()) {
-      for (const stamp of stampsOf(entry.record)) this.clock.observe(stamp)
-    }
+    super(entries, state, RECORD_KINDS, node, now)
   }
 
   static async load(file: JsonFile<StoredTracker>, now: () => number = Date.now) {
     const raw = await file.read()
-    const stored = isObject(raw) ? raw : {}
-    const node =
-      typeof stored.node === 'string' && NODE_ID.test(stored.node) ? stored.node : newNodeId()
+    const stored = isRecord(raw) ? raw : {}
+    const node = nodeOf(stored.node)
     const book = new TrackerBook(
       file,
       node,
@@ -116,13 +101,6 @@ export class TrackerBook {
     return book
   }
 
-  /** Подписка на перемены; возвращает отписку. */
-  onChange(listener: (change: BookChange) => void): () => void {
-    this.listeners.add(listener)
-
-    return () => this.listeners.delete(listener)
-  }
-
   records(): TrackerRecord[] {
     return [...this.entries.values()].map((entry) => entry.record)
   }
@@ -133,144 +111,12 @@ export class TrackerBook {
 
   /** Новая запись; возвращает её id. */
   create(kind: RecordKind, values: Record<string, unknown>): string {
-    const id = randomUUID()
-
-    this.entries.set(id, { record: { id, kind, fields: {} }, rev: 0, dirty: true })
-    this.write(id, values)
-
-    return id
-  }
-
-  /**
-   * Правка полей записи. Поле с тем же значением не получает новой отметки: иначе пустая правка
-   * перебила бы настоящую правку другого компьютера. Возвращает, поменялось ли что-то.
-   */
-  write(id: string, values: Record<string, unknown>, silent = false): boolean {
-    const entry = this.entries.get(id)
-
-    if (!entry) return false
-
-    let changed = false
-
-    for (const [name, value] of Object.entries(values)) {
-      if (value === undefined) continue
-
-      const current = entry.record.fields[name]
-
-      if (current && JSON.stringify(current[0]) === JSON.stringify(value)) continue
-
-      entry.record.fields[name] = [value, this.clock.tick()]
-      changed = true
-    }
-
-    if (changed) {
-      entry.dirty = true
-      if (!silent) this.changed('local')
-    }
-
-    return changed
+    return this.add(kind, values)
   }
 
   /** Сообщить о пачке тихих правок разом: одна перерисовка вместо десятка. */
   commit() {
     this.changed('local')
-  }
-
-  // --- облако -------------------------------------------------------------------------------
-
-  get account(): string | null {
-    return this.state.account
-  }
-
-  get cursor(): number {
-    return this.state.cursor
-  }
-
-  set cursor(value: number) {
-    this.state.cursor = value
-    this.save()
-  }
-
-  /** Сколько своих правок ещё не в облаке. */
-  get pending(): number {
-    return [...this.entries.values()].filter((entry) => entry.dirty).length
-  }
-
-  outgoing(): OutgoingRecord[] {
-    return [...this.entries.values()]
-      .filter((entry) => entry.dirty)
-      .map((entry) => ({
-        id: entry.record.id,
-        baseRev: entry.rev,
-        text: encodeRecord(entry.record),
-      }))
-  }
-
-  /** Облако приняло запись: новая версия; если пока шёл запрос записи не правили - отправлена. */
-  acknowledge(id: string, rev: number, text: string) {
-    const entry = this.entries.get(id)
-
-    if (!entry) return
-
-    entry.rev = rev
-    if (encodeRecord(entry.record) === text) entry.dirty = false
-    this.save()
-  }
-
-  /** Записи из облака: слить со своими; если своё новее - запись снова к отправке. */
-  absorb(pulled: { id: string; rev: number; text: string }[]) {
-    let changed = false
-
-    for (const item of pulled) {
-      const remote = decodeRecord(item.id, item.text)
-
-      if (!remote) continue
-
-      for (const stamp of stampsOf(remote)) this.clock.observe(stamp)
-
-      const entry = this.entries.get(item.id)
-      const merged = entry ? mergeRecords(entry.record, remote) : remote
-      const same = sameFields(merged, remote)
-
-      if (entry && sameFields(entry.record, merged) && entry.rev === item.rev && !entry.dirty)
-        continue
-
-      this.entries.set(item.id, { record: merged, rev: item.rev, dirty: !same })
-      changed = true
-    }
-
-    if (changed) this.changed('remote')
-    else this.save()
-  }
-
-  /** Облако спорит о версии, которую эта машина уже видела: записать поверх неё. */
-  rebase(id: string, rev: number) {
-    const entry = this.entries.get(id)
-
-    if (!entry) return
-
-    entry.rev = rev
-    this.save()
-  }
-
-  /**
-   * Всё своё - к отправке заново, забор - с начала: другой аккаунт или облако, откатившееся
-   * назад (поднятое из бэкапа), - иначе записи, которых там больше нет, туда не вернутся.
-   */
-  restart() {
-    for (const entry of this.entries.values()) {
-      entry.rev = 0
-      entry.dirty = true
-    }
-
-    this.state.cursor = 0
-    this.changed('local')
-  }
-
-  /** Другой аккаунт: всё своё уйдёт в него заново, забор - с начала. */
-  switchAccount(account: string) {
-    this.state.account = account
-    this.restart()
   }
 
   // --- только этот компьютер ----------------------------------------------------------------
@@ -314,33 +160,7 @@ export class TrackerBook {
     this.save()
   }
 
-  /** Записать на диск сейчас (выход из IDE). */
-  async flush() {
-    if (this.saving) {
-      clearTimeout(this.saving)
-      this.saving = null
-      this.persist()
-    }
-
-    await this.writing
-  }
-
-  private changed(change: BookChange) {
-    this.save()
-
-    for (const listener of this.listeners) listener(change)
-  }
-
-  private save() {
-    if (this.saving) return
-
-    this.saving = setTimeout(() => {
-      this.saving = null
-      this.persist()
-    }, SAVE_DELAY_MS)
-  }
-
-  private persist() {
+  protected snapshot() {
     const records: Record<string, StoredEntry> = {}
 
     for (const [id, entry] of this.entries) {
@@ -352,10 +172,8 @@ export class TrackerBook {
       }
     }
 
-    const snapshot: StoredTracker = { version: 1, node: this.node, ...this.state, records }
+    const stored: StoredTracker = { version: 1, node: this.node, ...this.state, records }
 
-    this.writing = this.writing
-      .then(() => this.file.write(snapshot))
-      .catch((error: unknown) => console.warn('[tracker] запись не удалась', error))
+    return { write: () => this.file.write(stored), label: 'tracker' }
   }
 }

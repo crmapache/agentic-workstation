@@ -73,7 +73,7 @@ export class ComputerRuntime {
    * действий с голосом звонка.
    */
   readonly walkthrough: WalkthroughDesk
-  /** Звонок с экраном по скиллу walkthrough (ADR 0142): ручку ставит ide-features вслед за голосом. */
+  /** Звонок с экраном по скиллу walkthrough (ADR 0142): ручку ставит связка показа вслед за голосом. */
   readonly dial: WalkthroughDial = { start: null }
   /** Окно меток показа: накладное, как капсула и стрелка, и так же не попадает в снимок модели. */
   private readonly marks: WalkthroughWindow
@@ -245,6 +245,11 @@ export class ComputerRuntime {
     this.stopped(key)
   }
 
+  /** Сказать всем слушателям Stop (onStopped). */
+  private stopped(key: string): void {
+    for (const listener of this.stopListeners) listener(key)
+  }
+
   /** Что рисует окно меток показа Walkthrough (ADR 0134) - его странице, когда она открылась. */
   walkthroughView(): WalkthroughMarksView {
     return this.marks.current()
@@ -326,13 +331,24 @@ export class ComputerRuntime {
   openChat: (key: string) => void = () => undefined
 
   /**
-   * Человек нажал Stop в капсуле: разговор, который держал компьютер, останавливается целиком,
-   * а не только его шаг, - иначе модель, получив отказ, тут же брала бы компьютер снова. Ставит
-   * тот, кто знает провайдера (ide-features); ключ - разговор или процесс без разговора.
+   * Кто слушает Stop капсулы и конец звонка: разговор останавливается целиком (computer-chats),
+   * чтение календаря по экрану гаснет (calendar-setup). Слушателей несколько, и порядок сборки
+   * им не важен: каждый подписывается сам, а не перезаписывает чужого.
    */
-  stopped: (key: string) => void = () => undefined
+  private readonly stopListeners = new Set<(key: string) => void>()
 
-  /** Пауза и микрофон звонка - кнопки капсулы (ADR 0150). Ставит тот, кто знает звонки (ide-features). */
+  /**
+   * Человек нажал Stop в капсуле или кончился звонок: разговор, который держал компьютер,
+   * останавливается целиком, а не только его шаг, - иначе модель, получив отказ, тут же брала бы
+   * компьютер снова. Ключ - разговор или процесс без разговора. Ответ - отписка.
+   */
+  onStopped(listener: (key: string) => void): () => void {
+    this.stopListeners.add(listener)
+
+    return () => this.stopListeners.delete(listener)
+  }
+
+  /** Пауза и микрофон звонка - кнопки капсулы (ADR 0150). Ставит связка показа (walkthrough-wiring.ts). */
   callButtons: {
     pause: (callId: string, on: boolean) => void
     mute: (callId: string, on: boolean) => void

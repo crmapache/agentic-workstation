@@ -1,6 +1,6 @@
 import type { ConversationRuntime } from '../agents/conversation/conversation-runtime'
 import type { GatewayLaunch } from '../connectors/gateway/launches'
-import { onlyServers } from '../opencode/connections/only-servers'
+import { onlyServers } from '../connectors/gateway/launches'
 import type { AcpConnectors } from './conversation/acp-conversation'
 import { acpOf } from './conversation/acp-conversation'
 
@@ -21,7 +21,7 @@ export const acpServersOf = (launch: GatewayLaunch | null): AcpConnectors['serve
  * процессы этих проектов, как освободятся: переподключать MCP посреди сессии ACP не умеет.
  */
 export class AcpConnectorsBridge {
-  /** Ключ шлюза и серверы для нового процесса в проекте; null - коннекторов нет. Ставит index.ts. */
+  /** Ключ шлюза и серверы для нового процесса в проекте; null - коннекторов нет. Ставит attachGateway (provider-panels.ts). */
   configFor: (projectPath: string, ideServers?: readonly string[]) => GatewayLaunch | null = () =>
     null
 

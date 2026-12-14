@@ -104,6 +104,7 @@ export class TaskHarness {
           suggestTitle: () => Promise.resolve(null),
           draft: () => Promise.resolve({ ok: false, error: '', cancelled: false }),
           cancelDraft: () => undefined,
+          askOnce: () => Promise.resolve({ error: 'no one-off questions in tests' }),
           openChat: () => Promise.resolve(false),
         }),
       },

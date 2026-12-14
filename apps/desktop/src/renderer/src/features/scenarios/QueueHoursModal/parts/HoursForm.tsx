@@ -15,6 +15,7 @@ import { useHoursWords } from '../../scenarios-queue-hours.hooks'
 import { hoursNow } from '../../scenarios-queue-hours.utils'
 import { weekdayNames } from '../../../../lib/dates.utils'
 import { useNow } from '../../../../lib/now.hooks'
+import { useTimeFieldMeridiem } from '../../../../state/clock.hooks'
 
 /**
  * Форма часов: дни недели, с и до, под ними - что будет сразу после Save (вне окна идущий
@@ -23,6 +24,7 @@ import { useNow } from '../../../../lib/now.hooks'
  */
 export const HoursForm = ({ queue }: HoursFormProps) => {
   const { t } = useTranslation()
+  const meridiem = useTimeFieldMeridiem()
   const form = useHoursForm(queue)
   const words = useHoursWords()
   const now = useNow(true, NOTE_TICK_MS)
@@ -82,12 +84,14 @@ export const HoursForm = ({ queue }: HoursFormProps) => {
         </div>
         <div className={styles.row}>
           <TimeField
+            meridiem={meridiem}
             {...time}
             label={t('scenarios.queues.hours.form.from')}
             value={form.hours.from}
             onChange={form.setFrom}
           />
           <TimeField
+            meridiem={meridiem}
             {...time}
             label={t('scenarios.queues.hours.form.to')}
             value={form.hours.to}

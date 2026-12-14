@@ -25,6 +25,8 @@ export const queryKeys = {
     ['stepLog', agentId, projectKey, runId, stepKey] as const,
   rewindPreview: (agentId: string, conversationId: string, messageId: string) =>
     ['rewindPreview', agentId, conversationId, messageId] as const,
+  fleetAgent: (agentId: string, conversationId: string, fleetAgentId: string, state: string) =>
+    ['fleetAgent', agentId, conversationId, fleetAgentId, state] as const,
   accounts: (agentId: string) => ['accounts', agentId] as const,
   connectors: (agentId: string) => ['connectors', agentId] as const,
 }

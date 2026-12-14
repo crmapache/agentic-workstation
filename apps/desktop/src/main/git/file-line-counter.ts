@@ -1,7 +1,7 @@
 import { lstat, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 
-import { FS_CONCURRENCY, BINARY_SNIFF_BYTES } from '../search/search.constants'
+import { FS_CONCURRENCY, BINARY_SNIFF_BYTES } from '../fs/text-file.constants'
 import { GIT_LINES_FILE_MAX_BYTES } from './git.constants'
 
 /** Что известно о файле: по размеру и времени правки видно, что его не меняли. */

@@ -12,20 +12,20 @@ import {
   CalendarClock,
 } from 'lucide-react'
 
+import { MAIN_VIEW_IDS } from '../../state/layout.constants'
 import type { MainViewId } from '../../state/layout.types'
 import type { ViewDescriptor } from './views.types'
 
 /**
  * Виды середины окна (зона 6) в порядке иконок полосы слева от неё. Файл - то, что
  * открыли из левой панели; трекер задач (ADR 0101), сценарии, задания по расписанию, статистика, коннекторы (ADR 0029) и
- * уведомления (ADR 0069), хранилище секретов (ADR 0168), харнесс провайдеров (ADR 0185) - возможности всей IDE, а не одного провайдера LLM. Новый вид: id в MainViewId и MAIN_VIEW_IDS, компонент в своей
- * фиче, запись здесь. Задания, коннекторы, харнесс, уведомления и хранилище открывают реже - их
+ * уведомления (ADR 0069), хранилище секретов (ADR 0168), харнесс провайдеров (ADR 0185) - возможности всей IDE, а не одного провайдера LLM. Новый вид: id в MAIN_VIEW_IDS (порядок полосы, из
+ * него тип), компонент в своей фиче, строка в этой таблице - без неё не соберётся. Задания, коннекторы, харнесс, уведомления и хранилище открывают реже - их
  * кнопки прижаты к низу полосы: задания - первыми в нижней группе, хранилище - сразу под
  * колокольчиком уведомлений.
  */
-export const MAIN_VIEWS: readonly ViewDescriptor<MainViewId>[] = [
-  {
-    id: 'file',
+const MAIN_VIEW_PARTS: Record<MainViewId, Omit<ViewDescriptor<MainViewId>, 'id'>> = {
+  file: {
     icon: FileCode,
     labelKey: 'mainViews.file',
     Component: lazy(() =>
@@ -34,8 +34,7 @@ export const MAIN_VIEWS: readonly ViewDescriptor<MainViewId>[] = [
       })),
     ),
   },
-  {
-    id: 'tracker',
+  tracker: {
     icon: SquareKanban,
     labelKey: 'mainViews.tracker',
     keywords: ['todo', 'task', 'tasks', 'board', 'kanban', 'cards', 'backlog'],
@@ -45,8 +44,7 @@ export const MAIN_VIEWS: readonly ViewDescriptor<MainViewId>[] = [
       })),
     ),
   },
-  {
-    id: 'scenarios',
+  scenarios: {
     icon: Workflow,
     labelKey: 'mainViews.scenarios',
     Component: lazy(() =>
@@ -55,8 +53,7 @@ export const MAIN_VIEWS: readonly ViewDescriptor<MainViewId>[] = [
       })),
     ),
   },
-  {
-    id: 'calendar',
+  calendar: {
     icon: CalendarDays,
     labelKey: 'mainViews.calendar',
     keywords: ['calls', 'meetings', 'events', 'schedule', 'overlaps', 'outlook', 'google calendar'],
@@ -66,8 +63,7 @@ export const MAIN_VIEWS: readonly ViewDescriptor<MainViewId>[] = [
       })),
     ),
   },
-  {
-    id: 'statistics',
+  statistics: {
     icon: ChartColumn,
     labelKey: 'mainViews.statistics',
     Component: lazy(() =>
@@ -76,8 +72,7 @@ export const MAIN_VIEWS: readonly ViewDescriptor<MainViewId>[] = [
       })),
     ),
   },
-  {
-    id: 'tasks',
+  tasks: {
     group: 'bottom',
     icon: CalendarClock,
     labelKey: 'mainViews.tasks',
@@ -88,8 +83,7 @@ export const MAIN_VIEWS: readonly ViewDescriptor<MainViewId>[] = [
       })),
     ),
   },
-  {
-    id: 'connectors',
+  connectors: {
     group: 'bottom',
     icon: Plug,
     labelKey: 'mainViews.connectors',
@@ -100,8 +94,7 @@ export const MAIN_VIEWS: readonly ViewDescriptor<MainViewId>[] = [
       })),
     ),
   },
-  {
-    id: 'harness',
+  harness: {
     group: 'bottom',
     icon: Layers,
     labelKey: 'mainViews.harness',
@@ -125,8 +118,7 @@ export const MAIN_VIEWS: readonly ViewDescriptor<MainViewId>[] = [
       })),
     ),
   },
-  {
-    id: 'inbox',
+  inbox: {
     group: 'bottom',
     icon: Bell,
     labelKey: 'mainViews.inbox',
@@ -137,8 +129,7 @@ export const MAIN_VIEWS: readonly ViewDescriptor<MainViewId>[] = [
       })),
     ),
   },
-  {
-    id: 'vault',
+  vault: {
     group: 'bottom',
     icon: KeyRound,
     labelKey: 'mainViews.vault',
@@ -159,7 +150,13 @@ export const MAIN_VIEWS: readonly ViewDescriptor<MainViewId>[] = [
       })),
     ),
   },
-]
+}
+
+/** Виды середины в порядке полосы (MAIN_VIEW_IDS). */
+export const MAIN_VIEWS: readonly ViewDescriptor<MainViewId>[] = MAIN_VIEW_IDS.map((id) => ({
+  id,
+  ...MAIN_VIEW_PARTS[id],
+}))
 
 /**
  * Вид середины, чья кнопка стоит внизу левой полосы над настройками, а не в полосе видов

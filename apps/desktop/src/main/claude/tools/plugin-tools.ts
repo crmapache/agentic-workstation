@@ -8,13 +8,13 @@ import type {
   PluginCatalog,
   PluginsOutcome,
 } from '@shared/claude-tools'
+import { isRecord } from '@shared/records'
 
-import { isRecord } from '../cli/cli-messages'
 import { claudeOf } from '../conversation/claude-conversation'
 import { commandsFromChange } from '../conversation/cli-replies'
+import { maskText } from '../../secrets/secret-mask'
 import { runCli } from './cli-run'
 import { installedFor, parseCliJson, marketplacesOf, availablePlugins } from './plugin-catalog'
-import { maskText } from './secret-mask'
 import type { ToolsHost } from './tools-host'
 import { failed, resultOf } from './tools-result'
 import { PLUGIN_INSTALL_TIMEOUT_MS } from './tools.constants'

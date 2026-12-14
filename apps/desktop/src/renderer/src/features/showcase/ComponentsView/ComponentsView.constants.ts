@@ -4,6 +4,7 @@ import type { BadgeTone } from '@agentic-workstation/ui/Badge.types'
 import type { BarChartPoint } from '@agentic-workstation/ui/BarChart.types'
 import type { CalendarHeatmapDay } from '@agentic-workstation/ui/CalendarHeatmap.types'
 import type { MarkSteps } from '@agentic-workstation/ui/ChartTip.types'
+import type { NoticeTone } from '@agentic-workstation/ui/Notice.types'
 
 import type {
   ChipSample,
@@ -278,3 +279,6 @@ export const DATE_SAMPLE_WEEKDAYS: readonly string[] = [
 
 /** Карточка с отсчётом в витрине уходит быстрее настоящих: кольцо видно целиком за пару секунд. */
 export const TOAST_SAMPLE_CLOSE_MS = 6_000
+
+/** Тоны плашек образца кнопок tinted: накладка красная, жёлтая (под вопросом) и просмотренная. */
+export const TINTED_SAMPLE_TONES: readonly NoticeTone[] = ['danger', 'warning', 'neutral']

@@ -4,7 +4,8 @@ import { join } from 'node:path'
 
 import type { ProjectFileList } from '@shared/search'
 
-import { FS_CONCURRENCY, SKIPPED_FILE_NAMES, SKIPPED_DIRECTORY_NAMES } from './search.constants'
+import { FS_CONCURRENCY } from '../fs/text-file.constants'
+import { SKIPPED_FILE_NAMES, SKIPPED_DIRECTORY_NAMES } from './search.constants'
 
 type WalkOptions = { limit: number; signal?: AbortSignal }
 

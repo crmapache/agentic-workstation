@@ -15,6 +15,7 @@ import type { StoredConnectors } from './connector-store'
 import { GatewayHost } from './gateway-host'
 import type { GatewayServer } from './gateway/gateway'
 import type { Launch } from './gateway/launches'
+import { claudeMcpConfig } from './gateway/mcp-config'
 
 const connector = (id: string, availability = EVERYWHERE) => ({
   ...blankConnector({ id, kind: 'mcp', label: id, serverName: id }),
@@ -120,6 +121,7 @@ describe('GatewayHost', () => {
 
     expect(allowed).toContain('mcp__notifications')
     expect(allowed).toContain('mcp__workstation__list_queues')
+    expect(allowed.filter((rule) => rule.startsWith('mcp__everywhere'))).toEqual([])
     expect(allowed).not.toContain('mcp__workstation__start_scenario')
     expect(allowed).not.toContain('mcp__workstation')
 
@@ -273,8 +275,8 @@ describe('GatewayHost', () => {
       tools: new Map([['only-a', ['open', 'snapshot']]]),
       pin: { browserProfile: 'Work', hosts: ['outlook.office.com'] },
     }
-    const launch = (await host.openGranted('/data/calendar/Calendar', grant))!
-    const servers = await serversIn(launch.path)
+    const launch = host.openGrantedInMemory('/data/calendar/Calendar', grant)!
+    const servers = claudeMcpConfig(launch.servers, launch.token).mcpServers
 
     expect(Object.keys(servers)).toEqual(['only-a'])
     expect(launch.allowed).toEqual(['mcp__only-a__open', 'mcp__only-a__snapshot'])
@@ -297,6 +299,6 @@ describe('GatewayHost', () => {
       pin: { browserProfile: null, hosts: [] },
     }
 
-    expect(await host.openGranted('/data/calendar/Calendar', grant)).toBeNull()
+    expect(host.openGrantedInMemory('/data/calendar/Calendar', grant)).toBeNull()
   })
 })

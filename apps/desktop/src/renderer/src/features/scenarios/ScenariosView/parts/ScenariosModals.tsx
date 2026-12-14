@@ -16,7 +16,7 @@ export const ScenariosModals = ({ project }: ScenariosTabProps) => {
     case 'launch':
       return <LaunchModal project={project} request={modal} />
     case 'run':
-      return <RunModal project={project} request={modal} />
+      return <RunModal request={modal} />
     case 'editor':
       return <EditorModal project={project} request={modal} />
     case 'author':

@@ -1,3 +1,4 @@
+import type { ClockFormat } from '@shared/clock'
 import type { IdePrefs, IdePrefsPatch } from '@shared/ide-prefs'
 import { DEFAULT_IDE_PREFS } from '@shared/ide-prefs'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
@@ -16,6 +17,9 @@ export const useIdePrefs = (): IdePrefs =>
     queryFn: () => invoke('idePrefs:get'),
     staleTime: Infinity,
   }).data ?? DEFAULT_IDE_PREFS
+
+/** Формат часов IDE (Settings → Appearance): всё, что показывает час, берёт его отсюда (ADR 0206). */
+export const useClockFormat = (): ClockFormat => useIdePrefs().clockFormat
 
 /** Держит кэш в синхроне с главным процессом. Подключается один раз, в корне окна. */
 export const useIdePrefsSync = () => {

@@ -21,6 +21,7 @@ import {
 } from './calendar-settings'
 import type { AiChoice } from './ide-prefs'
 import { parseAiChain } from './ide-prefs'
+import { isRecord } from './records'
 
 /** Имя источника и прочие короткие строки: дальше на сетке всё равно не видно. */
 const NAME_MAX = 80
@@ -30,9 +31,6 @@ const URL_MAX = 2000
 
 /** Календарей одного аккаунта Google в источнике. */
 const CALENDARS_MAX = 50
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
 
 const text = (value: unknown, max: number): string =>
   typeof value === 'string' ? value.trim().slice(0, max) : ''

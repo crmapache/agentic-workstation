@@ -1,7 +1,6 @@
 import type { ScenarioCode } from '@shared/scenarios'
 
 import type { ClaudeService } from '../../claude/claude-service'
-import { scenarioArgs } from '../../scenarios/scenario-launch'
 import type { ClaudeCli } from '../../claude/cli/cli-locator'
 import { CliProcess } from '../../claude/cli/cli-process'
 import { CLI_ENV_OVERRIDES } from '../../claude/cli/cli.constants'
@@ -11,6 +10,7 @@ import type {
   SessionProcess,
 } from '../../scenarios/engine/scenario-session'
 import { scenarioEnv } from './claude-scenario-accounts'
+import { scenarioArgs } from './claude-scenario-args'
 import { DeferredProcess } from './deferred-process'
 
 /** Где идёт процесс: папка (у очереди - её worktree) и проект, по которому даны коннекторы. */

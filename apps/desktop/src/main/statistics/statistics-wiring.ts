@@ -106,7 +106,7 @@ export const startStatistics = async (setup: StatisticsSetup): Promise<Statistic
     }
   }
 
-  scenarios.onRunFinished = (run: ScenarioRun) => {
+  scenarios.onRunFinished((run: ScenarioRun) => {
     for (const session of [
       run.headConversationId,
       ...run.steps.map((step) => step.conversationId),
@@ -130,7 +130,7 @@ export const startStatistics = async (setup: StatisticsSetup): Promise<Statistic
       tokens: run.tokens,
       activeMs: Math.max(0, (run.finishedAt || Date.now()) - run.startedAt - run.idle - run.rested),
     })
-  }
+  })
 
   // База не открылась или поток упал - смена проектов не должна ронять главный процесс.
   const projectsChanged = () =>

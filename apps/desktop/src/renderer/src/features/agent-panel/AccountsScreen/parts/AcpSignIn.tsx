@@ -3,12 +3,12 @@ import { useTranslation } from 'react-i18next'
 import type { AccountsState } from '@shared/accounts'
 
 import { Badge } from '@agentic-workstation/ui/Badge'
-import { letterCase } from '@agentic-workstation/ui/Badge.utils'
 import { Button } from '@agentic-workstation/ui/Button'
 
 import { OUTCOME_VIEWS } from '../AccountsScreen.constants'
 import { usePanelAccounts } from '../../panel-accounts.hooks'
 import { PanelScreen } from '../../PanelScreen/PanelScreen'
+import { SettingsItem } from '../../SettingsItem/SettingsItem'
 import styles from './AcpSignIn.module.scss'
 import { AcpSignInStep } from './AcpSignInStep'
 
@@ -37,25 +37,26 @@ export const AcpSignIn = ({ accounts }: { accounts: AccountsState }) => {
           ? { tone: 'info', text: t('agentPanel.accounts.acp.waiting') }
           : outcome && { tone: outcome.tone, text: t(outcome.key) }
       }>
-      <div className={styles.card}>
-        <div className={styles.row}>
-          <span
-            className={styles.name}
-            data-case={letterCase(account?.email || t('agentPanel.accounts.acp.account'))}>
-            {account?.email || t('agentPanel.accounts.acp.account')}
-          </span>
-          {account?.signedIn === true && (
-            <Badge tone="success">{t('agentPanel.accounts.signedIn')}</Badge>
+      {/* Аккаунт - той же карточкой, что у остальных провайдеров (SettingsItem). */}
+      <ul className={styles.list}>
+        <SettingsItem
+          title={account?.email || t('agentPanel.accounts.acp.account')}
+          badges={
+            <>
+              {account?.signedIn === true && (
+                <Badge tone="success">{t('agentPanel.accounts.signedIn')}</Badge>
+              )}
+              {account?.signedIn === false && <Badge>{t('agentPanel.accounts.signedOut')}</Badge>}
+            </>
+          }
+          details={[account?.plan]}>
+          {accounts.upgradeUrl && (
+            <a className={styles.link} href={accounts.upgradeUrl} target="_blank" rel="noreferrer">
+              {t('agentPanel.accounts.acp.upgrade')}
+            </a>
           )}
-          {account?.signedIn === false && <Badge>{t('agentPanel.accounts.signedOut')}</Badge>}
-        </div>
-        {account?.plan && <span className={styles.plan}>{account.plan}</span>}
-        {accounts.upgradeUrl && (
-          <a className={styles.link} href={accounts.upgradeUrl} target="_blank" rel="noreferrer">
-            {t('agentPanel.accounts.acp.upgrade')}
-          </a>
-        )}
-      </div>
+        </SettingsItem>
+      </ul>
 
       {step && <AcpSignInStep step={step} />}
 

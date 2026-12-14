@@ -5,6 +5,8 @@ import type { AgentPanelState } from '@shared/conversation'
 import type { FeedPatch, ToolInput } from '@shared/conversation-feed'
 import { MINUTE_MS, SECOND_MS } from '@shared/time-units'
 
+import { compactTokens } from '@agentic-workstation/feed-rules/agent-run'
+
 import { splitPath, relativeTo } from '../../lib/path.utils'
 import { TOOLS_FAILURE_KEYS } from './panel.constants'
 
@@ -31,17 +33,8 @@ export const formatDuration = (ms: number): string => {
   return `${Math.floor(minutes / 60)}h ${pad(minutes % 60)}m ${pad(total % 60)}s`
 }
 
-/** Время по часам, как его называют люди: «1:18 PM». */
-export const formatClock = (at: number): string =>
-  new Date(at).toLocaleTimeString('en', { hour: 'numeric', minute: '2-digit' })
-
-/** Число токенов коротко: «950», «12.4k», «1.2M». */
-export const formatTokens = (tokens: number): string => {
-  if (tokens < 1000) return String(tokens)
-  if (tokens < 1_000_000) return `${(tokens / 1000).toFixed(tokens < 10_000 ? 1 : 0)}k`
-
-  return `${(tokens / 1_000_000).toFixed(1)}M`
-}
+/** Число токенов коротко: «950», «12.4k», «1.2M» - как на телефоне (feed-rules/agent-run). */
+export const formatTokens = compactTokens
 
 /** Путь от корня проекта, если файл внутри него; иначе как есть (и для путей Windows). */
 export const relativePath = (path: string, rootPath: string | undefined): string =>

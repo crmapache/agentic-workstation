@@ -1,13 +1,16 @@
 @use '@agentic-workstation/ui/mixins' as *;
 
-// Ревью - тонированная карточка тона «внимание»: находки - то, на что стоит посмотреть.
+// Ревью - тонированная плашка тона «внимание» (общий рецепт tinted-plaque): находки - то, на что
+// стоит посмотреть. Текст внутри - обычным цветом ответа: рецепт красит его тоном, а цвет тона -
+// только подписи REVIEW.
 .findingsCard {
   --tone: var(--color-warning);
 
+  @include tinted-plaque(var(--tone));
+
   min-width: 0;
-  border: var(--border-width) solid color-mix(in srgb, var(--tone) var(--tint-border), transparent);
   border-radius: var(--radius-lg);
-  background-color: color-mix(in srgb, var(--tone) var(--tint-soft), transparent);
+  color: var(--color-fg);
   overflow: hidden;
 }
 
@@ -57,30 +60,11 @@
   font-size: var(--font-size-xs);
 }
 
-.tag {
-  @include caps-label;
-  @include code-font;
-
-  flex-shrink: 0;
-  padding: 0 var(--space-1);
-  border-radius: var(--radius-xs);
-  background-color: var(--color-bg-active);
-  color: var(--color-fg-subtle);
-}
-
-.fixed {
-  --tone: var(--color-success);
-
-  @include tinted-plaque(var(--tone));
-}
-
-.skipped {
-  color: var(--color-fg-disabled);
-}
-
-// Не метка, а предупреждение: проверка не подтвердила находку.
+// Не метка, а предупреждение: проверка не подтвердила находку. По середине букв, как подпись
+// метки рядом (cap-centered, строчные - по data-case): иначе слово висело ниже плашек.
 .maybe {
   @include code-font;
+  @include cap-centered;
 
   flex-shrink: 0;
   color: var(--color-warning);

@@ -9,10 +9,12 @@ import {
   splitAliases,
   builtInAliasesOf,
 } from '@shared/connector-aliases'
-import type { HttpConnectorSpec, GenerateConnectorRequest } from '@shared/connector-spec'
-import type { Connector, ImportOutcome, AddConnectorError } from '@shared/connectors'
+import type { GenerateConnectorRequest } from '@shared/connector-spec'
+import type { Connector, ImportOutcome } from '@shared/connectors'
 
+import { useConnectorAddForm } from '../connector-add.hooks'
 import { useImportCandidates } from '../connectors.queries'
+import type { OnAdded } from '../connectors.types'
 import { useConnectorActions } from '../../../state/connectors.queries'
 import { useProviders, effectiveProvider } from '../../../state/providers.queries'
 import {
@@ -21,7 +23,7 @@ import {
   EMPTY_AI_REQUEST,
   DESCRIPTION_SAVE_MS,
 } from './ConnectorsView.constants'
-import type { FormKind, AddFormState, AddFormFields, TypeNameValues } from './ConnectorsView.types'
+import type { FormKind, AddFormState, AddFormFields } from './ConnectorsView.types'
 import { addRequest, defaultImportChoice } from './ConnectorsView.utils'
 
 /**
@@ -31,47 +33,16 @@ import { addRequest, defaultImportChoice } from './ConnectorsView.utils'
  */
 export const useAddConnectorForm = (
   kind: FormKind,
-  onAdded: (id: string | null) => void,
+  onAdded: OnAdded,
   initial: Partial<AddFormFields> = {},
 ): AddFormState => {
   const actions = useConnectorActions()
-  const [fields, setFields] = useState<AddFormFields>(() => ({ ...EMPTY_ADD_FIELDS, ...initial }))
-  const [error, setError] = useState<AddConnectorError | null>(null)
-  const [isBusy, setIsBusy] = useState(false)
 
-  const patch = (change: Partial<AddFormFields>) => {
-    setFields((previous) => ({ ...previous, ...change }))
-    setError(null)
-  }
-
-  const set: AddFormState['set'] = (key) => (value) => patch({ [key]: value })
-
-  const submit = async () => {
-    if (isBusy) return
-
-    setIsBusy(true)
-
-    try {
-      const outcome = await actions.add(addRequest(kind, fields))
-
-      if (outcome.error) setError(outcome.error)
-      else onAdded(outcome.id)
-    } catch {
-      // Главный процесс отказал исключением - поле не прошло проверку на границе.
-      setError('failed')
-    } finally {
-      setIsBusy(false)
-    }
-  }
-
-  const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
-    if (event.key !== 'Enter') return
-
-    event.preventDefault()
-    void submit()
-  }
-
-  return { fields, set, patch, error, isBusy, submit, handleKeyDown }
+  return useConnectorAddForm(
+    () => ({ ...EMPTY_ADD_FIELDS, ...initial }),
+    (fields) => actions.add(addRequest(kind, fields)),
+    onAdded,
+  )
 }
 
 /**
@@ -119,103 +90,18 @@ export const useAiConnector = (onStarted: () => void) => {
 }
 
 /**
- * Готовое описание от ИИ: подпись, ключ и добавить. Ключ вводится только здесь - ИИ,
- * который писал описание, его не видит. Enter в поле добавляет коннектор.
- */
-export const useAiSpecAdd = (spec: HttpConnectorSpec, onAdded: (id: string | null) => void) => {
-  const actions = useConnectorActions()
-  const [type, setType] = useState<TypeNameValues>({
-    name: spec.service,
-    multiple: false,
-    label: '',
-  })
-  const [secret, setSecret] = useState('')
-  const [username, setUsername] = useState('')
-  const [error, setError] = useState<AddConnectorError | null>(null)
-  const [isBusy, setIsBusy] = useState(false)
-
-  const add = async () => {
-    if (isBusy) return
-
-    setIsBusy(true)
-
-    try {
-      const outcome = await actions.add({ kind: 'http', ...type, spec, secret, username })
-
-      if (outcome.error) setError(outcome.error)
-      else onAdded(outcome.id)
-    } catch {
-      setError('failed')
-    } finally {
-      setIsBusy(false)
-    }
-  }
-
-  const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
-    if (event.key !== 'Enter') return
-
-    event.preventDefault()
-    void add()
-  }
-
-  return {
-    type,
-    setType: (patch: Partial<TypeNameValues>) => {
-      setType((previous) => ({ ...previous, ...patch }))
-      setError(null)
-    },
-    secret,
-    setSecret,
-    username,
-    setUsername,
-    error,
-    isBusy,
-    add: () => void add(),
-    handleKeyDown,
-  }
-}
-
-/**
  * Ещё одно подключение своего типа (ADR 0034): подпись и вход этого подключения - ключ
  * своего MCP или коннектора от ИИ, логин Basic. Удалось - onAdded с id нового. Enter в поле
  * добавляет.
  */
-export const useAddToTypeForm = (typeId: string, onAdded: (id: string | null) => void) => {
+export const useAddToTypeForm = (typeId: string, onAdded: OnAdded) => {
   const actions = useConnectorActions()
-  const [fields, setFields] = useState({ label: '', token: '', secret: '', username: '' })
-  const [error, setError] = useState<AddConnectorError | null>(null)
-  const [isBusy, setIsBusy] = useState(false)
 
-  const set = (key: keyof typeof fields) => (value: string) => {
-    setFields((previous) => ({ ...previous, [key]: value }))
-    setError(null)
-  }
-
-  const submit = async () => {
-    if (isBusy) return
-
-    setIsBusy(true)
-
-    try {
-      const outcome = await actions.addToType({ typeId, ...fields })
-
-      if (outcome.error) setError(outcome.error)
-      else onAdded(outcome.id)
-    } catch {
-      setError('failed')
-    } finally {
-      setIsBusy(false)
-    }
-  }
-
-  const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
-    if (event.key !== 'Enter') return
-
-    event.preventDefault()
-    void submit()
-  }
-
-  return { fields, set, error, isBusy, submit: () => void submit(), handleKeyDown }
+  return useConnectorAddForm(
+    { label: '', token: '', secret: '', username: '' },
+    (fields) => actions.addToType({ typeId, ...fields }),
+    onAdded,
+  )
 }
 
 /**

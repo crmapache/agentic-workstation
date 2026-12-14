@@ -86,6 +86,7 @@ export const ConversationSheets = ({
           key={capsule.id}
           capsule={capsule}
           offset={offset}
+          reader={route}
           onStop={sheets.canStopTask ? handleStopTask : null}
           onClose={() => sheets.setOpenCapsule(null)}
         />

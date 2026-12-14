@@ -1,10 +1,8 @@
 import { useTranslation } from 'react-i18next'
 
-import { Button } from '@agentic-workstation/ui/Button'
-import { Dialog } from '@agentic-workstation/ui/Dialog'
+import { ConfirmDialog } from '@agentic-workstation/ui/ConfirmDialog'
 
 import { SHELL_KEYS } from '../StreamSwitcher.constants'
-import styles from '../StreamSwitcher.module.scss'
 import type { StopTaskDialogProps } from '../StreamSwitcher.types'
 import { useStopTask } from '../../agents.queries'
 
@@ -26,22 +24,14 @@ export const StopTaskDialog = ({ conversationId, target, onClose }: StopTaskDial
   }
 
   return (
-    <Dialog
+    <ConfirmDialog
       open
       title={t(title)}
-      onSubmit={handleSubmit}
+      subject={target.subject || undefined}
+      cancelLabel={t('agentPanel.agents.streams.cancel')}
+      confirmLabel={t('agentPanel.agents.streams.stop')}
+      onConfirm={handleSubmit}
       onClose={onClose}
-      actions={
-        <>
-          <Button type="button" onClick={onClose}>
-            {t('agentPanel.agents.streams.cancel')}
-          </Button>
-          <Button type="submit" variant="primary">
-            {t('agentPanel.agents.streams.stop')}
-          </Button>
-        </>
-      }>
-      {target.subject && <div className={styles.subject}>{target.subject}</div>}
-    </Dialog>
+    />
   )
 }

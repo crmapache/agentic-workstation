@@ -7,33 +7,57 @@ const AGENT = 'AAAAAAAAAAAAAAAAAAAAAA'
 
 const PROJECT = 'p-BBBBBBBBBBBBBBBBBBBBBB'
 
-const ROUTES: Route[] = [
-  { name: 'machines' },
-  { name: 'pair' },
-  { name: 'project', agentId: AGENT, projectKey: PROJECT },
-  { name: 'newConversation', agentId: AGENT, projectKey: PROJECT },
-  { name: 'startScenario', agentId: AGENT, projectKey: PROJECT },
-  {
-    name: 'conversation',
-    agentId: AGENT,
-    projectKey: PROJECT,
-    conversationId: '6f1c2b8e-1d2a-4c3b-9e8f-0a1b2c3d4e5f',
-  },
-  { name: 'queue', agentId: AGENT, projectKey: PROJECT, queueId: 'q_1' },
-  { name: 'run', agentId: AGENT, projectKey: PROJECT, runId: 'r-1' },
-  { name: 'board', agentId: AGENT },
-  { name: 'history', agentId: AGENT, projectKey: PROJECT },
-  { name: 'accounts', agentId: AGENT },
-  { name: 'connectors', agentId: AGENT },
-  { name: 'search', agentId: AGENT, projectKey: PROJECT },
-  { name: 'scenarios', agentId: AGENT, projectKey: PROJECT },
-  { name: 'draft', agentId: AGENT, projectKey: PROJECT },
-  { name: 'scenario', agentId: AGENT, projectKey: PROJECT, scope: 'user', scenarioId: 'tidy_up' },
-  { name: 'schedule', agentId: AGENT, projectKey: PROJECT, scope: 'project', scenarioId: 'tidy' },
-  { name: 'startScenario', agentId: AGENT, projectKey: PROJECT, scenario: 'user:tidy-up' },
-  { name: 'stepLog', agentId: AGENT, projectKey: PROJECT, runId: 'r-1', stepKey: 'build:card-2:3' },
-  { name: 'stepLog', agentId: AGENT, projectKey: PROJECT, runId: 'r-1', stepKey: 'head' },
-]
+/**
+ * Примеры адресов - по каждому экрану (Route): экран без примера не соберётся, а «туда и обратно»
+ * поймает забытую регулярку разбора. notFound примера не имеет: его адрес - «/», а разбор «/» -
+ * экран машин.
+ */
+const EXAMPLES: { [N in Route['name']]: Extract<Route, { name: N }>[] } = {
+  machines: [{ name: 'machines' }],
+  pair: [{ name: 'pair' }],
+  project: [{ name: 'project', agentId: AGENT, projectKey: PROJECT }],
+  newConversation: [{ name: 'newConversation', agentId: AGENT, projectKey: PROJECT }],
+  startScenario: [
+    { name: 'startScenario', agentId: AGENT, projectKey: PROJECT },
+    { name: 'startScenario', agentId: AGENT, projectKey: PROJECT, scenario: 'user:tidy-up' },
+  ],
+  conversation: [
+    {
+      name: 'conversation',
+      agentId: AGENT,
+      projectKey: PROJECT,
+      conversationId: '6f1c2b8e-1d2a-4c3b-9e8f-0a1b2c3d4e5f',
+    },
+  ],
+  queue: [{ name: 'queue', agentId: AGENT, projectKey: PROJECT, queueId: 'q_1' }],
+  run: [{ name: 'run', agentId: AGENT, projectKey: PROJECT, runId: 'r-1' }],
+  board: [{ name: 'board', agentId: AGENT }],
+  history: [{ name: 'history', agentId: AGENT, projectKey: PROJECT }],
+  accounts: [{ name: 'accounts', agentId: AGENT }],
+  connectors: [{ name: 'connectors', agentId: AGENT }],
+  search: [{ name: 'search', agentId: AGENT, projectKey: PROJECT }],
+  scenarios: [{ name: 'scenarios', agentId: AGENT, projectKey: PROJECT }],
+  draft: [{ name: 'draft', agentId: AGENT, projectKey: PROJECT }],
+  scenario: [
+    { name: 'scenario', agentId: AGENT, projectKey: PROJECT, scope: 'user', scenarioId: 'tidy_up' },
+  ],
+  schedule: [
+    { name: 'schedule', agentId: AGENT, projectKey: PROJECT, scope: 'project', scenarioId: 'tidy' },
+  ],
+  stepLog: [
+    {
+      name: 'stepLog',
+      agentId: AGENT,
+      projectKey: PROJECT,
+      runId: 'r-1',
+      stepKey: 'build:card-2:3',
+    },
+    { name: 'stepLog', agentId: AGENT, projectKey: PROJECT, runId: 'r-1', stepKey: 'head' },
+  ],
+  notFound: [],
+}
+
+const ROUTES: Route[] = Object.values(EXAMPLES).flat()
 
 describe('адреса экранов', () => {
   it('адрес и разбор сходятся для каждого экрана', () => {
@@ -65,12 +89,12 @@ describe('адреса экранов', () => {
   })
 
   it('назад с открытого по ссылке экрана - к проекту, с проекта - к машинам', () => {
-    expect(parentOf(ROUTES[6] as Route)).toEqual({
+    expect(parentOf(EXAMPLES.queue[0] as Route)).toEqual({
       name: 'project',
       agentId: AGENT,
       projectKey: PROJECT,
     })
-    expect(parentOf(ROUTES[2] as Route)).toEqual({ name: 'machines' })
+    expect(parentOf(EXAMPLES.project[0] as Route)).toEqual({ name: 'machines' })
     // Доска всех очередей - экран машины; история - экран проекта.
     expect(parentOf({ name: 'board', agentId: AGENT })).toEqual({ name: 'machines' })
     expect(parentOf({ name: 'history', agentId: AGENT, projectKey: PROJECT })).toEqual({

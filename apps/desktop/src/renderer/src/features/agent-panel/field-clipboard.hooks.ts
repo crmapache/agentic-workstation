@@ -1,6 +1,8 @@
 import type { DragEvent, ClipboardEvent } from 'react'
 
+import { MAX_IMAGES } from '@shared/conversation'
 import type { DraftToken } from '@shared/message-draft'
+import { pastedCaption } from '@shared/message-draft'
 import type { CommandEntry } from '@shared/slash-catalog'
 
 import type { ClipboardPicture } from '../../lib/draft-clipboard'
@@ -25,7 +27,6 @@ import {
 } from './field-clipboard.utils'
 import { placeCaretAtEnd, placeCaretBefore } from './field-dom'
 import type { Field, ChipSpot, FieldInsert } from './field.types'
-import { MAX_IMAGES } from './images.constants'
 import { prepareImage } from './images.utils'
 import { useSaidPicture } from './message.hooks'
 import { pastedOrdinals, reusableMessage } from './message.utils'
@@ -84,7 +85,7 @@ export const useFieldClipboard = (options: ClipboardOptions) => {
 
     if (!image || !root) return
 
-    const value = `Image #${options.imageBase + inField + 1}`
+    const value = pastedCaption(options.imageBase + inField + 1)
 
     insert.insertChip({ kind: 'img', value, data: image.preview }, spot)
 

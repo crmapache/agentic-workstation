@@ -1,5 +1,7 @@
 import { useRef, useEffect, useLayoutEffect } from 'react'
 
+import { stickAfterScroll } from '@agentic-workstation/feed-rules/stick-to-bottom'
+
 import { LOG_BOTTOM_PX } from './log-scroll.constants'
 
 /** Ближайший предок, который прокручивается: журнал стоит в теле окна прогона и листается им. */
@@ -12,9 +14,6 @@ const scrollerOf = (node: HTMLElement | null): HTMLElement | null => {
 
   return null
 }
-
-const isAtBottom = (box: HTMLElement) =>
-  box.scrollHeight - box.scrollTop - box.clientHeight <= LOG_BOTTOM_PX
 
 /**
  * Прокрутка журнала - как разговор из истории: открывается концом и держится у конца, пока
@@ -33,8 +32,20 @@ export const useLogScroll = (items: readonly unknown[] | undefined) => {
 
     if (!root || !box) return
 
+    let lastTop = box.scrollTop
+
+    // Отпускает любой шаг вверх, и в запасе у низа тоже (feed-rules/stick-to-bottom): иначе
+    // строка, дорисованная при отлистывании, возвращала журнал к концу.
     const handleScroll = () => {
-      stick.current = isAtBottom(box)
+      const movedUp = box.scrollTop < lastTop - 1
+
+      lastTop = box.scrollTop
+      stick.current = stickAfterScroll({
+        stuck: stick.current,
+        distance: box.scrollHeight - box.scrollTop - box.clientHeight,
+        movedUp,
+        threshold: LOG_BOTTOM_PX,
+      })
     }
     const observer = new ResizeObserver(() => {
       if (stick.current && !held.current) box.scrollTop = box.scrollHeight

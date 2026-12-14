@@ -4,9 +4,10 @@ import { sep, join, dirname, resolve, isAbsolute } from 'node:path'
 import { parse } from 'smol-toml'
 
 import type { HarnessInactive } from '@shared/harness'
+import { isRecord } from '@shared/records'
 
 import type { ScanContext } from '../../scan/found-item'
-import { isRecord, readText } from '../../scan/harness-files'
+import { readText } from '../../scan/harness-files'
 
 /** Папка политики организации у Codex: её хуки и скиллы главнее личных и не спрашивают доверия. */
 export const CODEX_SYSTEM_DIR = '/etc/codex'

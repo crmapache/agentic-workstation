@@ -4,14 +4,10 @@ import { join } from 'node:path'
 
 import type { ProjectFileList } from '@shared/search'
 
+import { FS_CONCURRENCY, BINARY_SNIFF_BYTES } from '../fs/text-file.constants'
 import type { MatchCollector } from './match-collector'
 import { walkProjectFiles } from './project-walk'
-import {
-  FS_CONCURRENCY,
-  BINARY_SNIFF_BYTES,
-  PROJECT_FILES_LIMIT,
-  FALLBACK_FILE_MAX_BYTES,
-} from './search.constants'
+import { PROJECT_FILES_LIMIT, FALLBACK_FILE_MAX_BYTES } from './search.constants'
 import { findMatchingLines } from './text-match'
 import type { LineHit } from './text-match'
 

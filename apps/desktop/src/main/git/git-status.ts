@@ -1,10 +1,9 @@
 import type { GitStatus, GitChanges } from '@shared/git'
 
-import { isGitScope } from '../search/git-scope'
-import { RecordReader } from '../search/record-reader'
 import { GitChangesParser } from './git-changes-output'
 import { withDiskCase } from './git-disk-case'
 import { git } from './git-runner'
+import { isGitScope } from './git-scope'
 import { GitStatusParser } from './git-status-output'
 import type { GitScope } from './git-status-output'
 import { streamGit } from './git-stream'
@@ -14,6 +13,7 @@ import {
   GIT_STATUS_TIMEOUT_MS,
   GIT_STATUS_ENTRIES_LIMIT,
 } from './git.constants'
+import { RecordReader } from './record-reader'
 
 /**
  * Игнорируемые - только те, что совпали с правилом (`--ignored=matching`): папка

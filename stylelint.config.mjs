@@ -60,6 +60,21 @@ const TOKEN_ONLY_PROPERTIES = [
   'padding-left',
   'transition-duration',
   'transition-timing-function',
+  // Рамка и разрядка числом линтер раньше пропускал: так появилась рамка 1px мимо --border-width.
+  '/^border(-(top|right|bottom|left|block|inline)(-(start|end))?)?-width$/',
+  'letter-spacing',
+]
+
+/** Ключевые слова, которые можно писать вместо токена. */
+const SAFE_KEYWORDS = [
+  '0',
+  'auto',
+  'none',
+  'inherit',
+  'initial',
+  'unset',
+  'currentcolor',
+  'transparent',
 ]
 
 export default {
@@ -120,16 +135,8 @@ export default {
     'scale-unlimited/declaration-strict-value': [
       TOKEN_ONLY_PROPERTIES,
       {
-        ignoreValues: [
-          '0',
-          'auto',
-          'none',
-          'inherit',
-          'initial',
-          'unset',
-          'currentcolor',
-          'transparent',
-        ],
+        // Разрядку можно снять до обычной (normal): внутри подписи капсом - текст без капса.
+        ignoreValues: { '': SAFE_KEYWORDS, 'letter-spacing': [...SAFE_KEYWORDS, 'normal'] },
         expandShorthand: true,
         disableFix: true,
         message: 'Только токен дизайн-системы var(--...) (packages/ui/src/styles/tokens.css)',

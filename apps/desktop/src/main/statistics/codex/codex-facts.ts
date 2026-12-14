@@ -1,5 +1,7 @@
 import { join, isAbsolute } from 'node:path'
 
+import { isRecord } from '@shared/records'
+
 import { extensionOf, isNotAuthoredCommand } from '../transcripts/edit-lines'
 import type { EditFact } from '../transcripts/line-facts'
 import { hunkCounts, hunksFromDiff } from '../../codex/feed/codex-diff'
@@ -17,9 +19,6 @@ import type { FileChangeKind } from '../../codex/feed/codex-diff'
  */
 
 export type Json = Record<string, unknown>
-
-export const isRecord = (value: unknown): value is Json =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
 
 export const text = (record: Json | undefined, key: string): string =>
   typeof record?.[key] === 'string' ? record[key] : ''

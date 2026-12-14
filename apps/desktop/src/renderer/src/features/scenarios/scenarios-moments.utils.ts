@@ -1,18 +1,33 @@
+import type { ClockFormat } from '@shared/clock'
+import { clockParts } from '@shared/clock'
+
 import { clockLabel, daysBetween } from '../../lib/dates.utils'
 
 /**
  * Когда прогон начат и кончился - словами таблицы (moments.ts в ACC): сегодня и вчера - часом,
  * раньше - датой с часом. У законченного прогона почти всегда «5/5», а спрашивают, когда ночь
- * кончилась.
+ * кончилась. Час - по формату IDE (ADR 0206).
  */
 
-const dayAndHour = new Intl.DateTimeFormat('en', {
-  day: 'numeric',
-  month: 'short',
-  hour: '2-digit',
-  minute: '2-digit',
-  hourCycle: 'h23',
-})
+const DAY_AND_HOUR: Record<ClockFormat, Intl.DateTimeFormat> = {
+  '12h': new Intl.DateTimeFormat('en-US', { day: 'numeric', month: 'short', ...clockParts('12h') }),
+  '24h': new Intl.DateTimeFormat('en-US', { day: 'numeric', month: 'short', ...clockParts('24h') }),
+}
+
+/** Дата цифрами с секундами, как toLocaleString('en'): «10/19/2026, 10:11:31 PM». */
+const fullMoment = (format: ClockFormat) =>
+  new Intl.DateTimeFormat('en-US', {
+    year: 'numeric',
+    month: 'numeric',
+    day: 'numeric',
+    ...clockParts(format),
+    second: '2-digit',
+  })
+
+const FULL_MOMENT: Record<ClockFormat, Intl.DateTimeFormat> = {
+  '12h': fullMoment('12h'),
+  '24h': fullMoment('24h'),
+}
 
 /** Слова для сегодня и вчера - из i18n. */
 export type MomentWords = {
@@ -20,13 +35,18 @@ export type MomentWords = {
   yesterdayAt: (clock: string) => string
 }
 
-export const momentLabel = (at: number, words: MomentWords, now: number): string => {
+export const momentLabel = (
+  at: number,
+  words: MomentWords,
+  now: number,
+  format: ClockFormat,
+): string => {
   const away = daysBetween(now, at)
 
-  if (away === 0) return words.todayAt(clockLabel(at))
-  if (away === -1) return words.yesterdayAt(clockLabel(at))
+  if (away === 0) return words.todayAt(clockLabel(at, format))
+  if (away === -1) return words.yesterdayAt(clockLabel(at, format))
 
-  return dayAndHour.format(new Date(at))
+  return DAY_AND_HOUR[format].format(new Date(at))
 }
 
 /** Конец - часом без дня, если день тот же, что у начала. */
@@ -35,10 +55,12 @@ export const endedLabel = (
   finishedAt: number,
   words: MomentWords,
   now: number,
+  format: ClockFormat,
 ): string =>
   daysBetween(startedAt, finishedAt) === 0
-    ? clockLabel(finishedAt)
-    : momentLabel(finishedAt, words, now)
+    ? clockLabel(finishedAt, format)
+    : momentLabel(finishedAt, words, now, format)
 
 /** Полная дата и время - «started 10/19/2026, 10:11:31 PM» в шапке прогона. */
-export const startedLabel = (at: number): string => new Date(at).toLocaleString('en')
+export const startedLabel = (at: number, format: ClockFormat): string =>
+  FULL_MOMENT[format].format(new Date(at))

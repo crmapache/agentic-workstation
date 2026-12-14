@@ -1,4 +1,4 @@
-import type { CloudFailure } from '@shared/tracker'
+import type { CloudFailure } from '@shared/cloud'
 
 import type { PushRecord } from '@agentic-workstation/cloud-protocol/api'
 import {
@@ -7,15 +7,29 @@ import {
   MAX_WAIT_SECONDS,
 } from '@agentic-workstation/cloud-protocol/api'
 
-import type { TrackerBook } from '../tracker/tracker-book'
 import type { CloudTransport } from './cloud-client'
 import { CloudFault } from './cloud-client'
 
-/** Что синхронизируется: книга записей (сейчас - трекер). */
-export type SyncCollection = Pick<
-  TrackerBook,
-  'outgoing' | 'acknowledge' | 'absorb' | 'cursor' | 'pending' | 'rebase' | 'restart'
->
+/** Запись к отправке: что отправить и на какую версию сервера она опирается. */
+export type OutgoingRecord = { id: string; baseRev: number; text: string }
+
+/** Запись из забора: версия облака и открытый текст шифра. */
+export type PulledRecord = { id: string; rev: number; text: string }
+
+/**
+ * Что синхронизируется: книга записей (SyncBook) или несколько книг одним аккаунтом
+ * (CloudBooks). Синхронизация знает только записи, курсор и версии - не трекер и не хранилище.
+ */
+export type SyncCollection = {
+  /** Сколько своих правок ещё не в облаке. */
+  readonly pending: number
+  cursor: number
+  outgoing: () => OutgoingRecord[]
+  acknowledge: (id: string, rev: number, text: string) => void
+  absorb: (pulled: readonly PulledRecord[]) => void
+  rebase: (id: string, rev: number) => void
+  restart: () => void
+}
 
 /** Шифр записей ключом аккаунта: сервер видит только blob. */
 export type RecordSeal = {

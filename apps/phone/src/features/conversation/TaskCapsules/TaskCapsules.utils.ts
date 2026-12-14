@@ -3,6 +3,7 @@ import type { TFunction } from 'i18next'
 import type { FeedView } from '@agentic-workstation/remote-protocol/feed'
 import type { FeedItemWire } from '@agentic-workstation/remote-protocol/wire-types'
 
+import { fleetOf, isAgentCall, isWorkflowCall } from '../AgentRun/AgentRun.utils'
 import type { Fields } from '../Feed/Feed.utils'
 import {
   text,
@@ -23,28 +24,11 @@ const liveTask = (item: Fields): Fields | null => {
   return task && 'outcome' in task && task['outcome'] === null ? task : null
 }
 
-/**
- * Вызов субагента или флота: по виду действия или по задаче CLI (агент, поднятый скиллом,
- * вызова Task не имеет), у IDE постарше - по имени инструмента Claude Code.
- */
-const isAgentCall = (item: FeedItemWire): boolean => {
-  const action = actionOf(item)
-  const kind = text(fields(item, 'task') ?? {}, 'kind')
+/** Флот капсулы: отчёт без агентов ещё ничего не говорит - капсула зовётся просто workflow. */
+const capsuleFleet = (item: FeedItemWire): Capsule['fleet'] => {
+  const fleet = fleetOf(item)
 
-  if (kind === 'agent' || kind === 'workflow' || action?.['kind'] === 'agent') return true
-
-  return !action && ['Task', 'Agent'].includes(text(item, 'name'))
-}
-
-/** Флот workflow: по виду вызова (отчёта флота могло ещё не быть) или по задаче CLI. */
-const isWorkflow = (item: FeedItemWire): boolean =>
-  actionOf(item)?.['workflow'] === true || text(fields(item, 'task') ?? {}, 'kind') === 'workflow'
-
-const fleetOf = (task: Fields | null): Capsule['fleet'] => {
-  const fleet = task ? fields(task, 'fleet') : null
-  const total = fleet ? count(fleet, 'total') : 0
-
-  return fleet && total > 0 ? { done: count(fleet, 'done'), total } : null
+  return fleet && fleet.total > 0 ? fleet : null
 }
 
 /** Капсула по строке вызова; null - строка не задача, которая сейчас идёт. */
@@ -58,7 +42,7 @@ const capsuleOf = (item: FeedItemWire, steps: Map<string, number>): Capsule | nu
   const taskKind = text(task ?? {}, 'kind')
   const agent = isAgentCall(item) && text(item, 'status') === 'running'
   const kind: CapsuleKind | null = agent
-    ? isWorkflow(item)
+    ? isWorkflowCall(item)
       ? 'workflow'
       : 'agent'
     : live && (taskKind === 'command' || taskKind === 'monitor' || taskKind === 'wakeup')
@@ -81,7 +65,7 @@ const capsuleOf = (item: FeedItemWire, steps: Map<string, number>): Capsule | nu
     // Агент - со своего вызова, как у чипа окна; фоновая команда - с начала задачи.
     startedAt: isAgent ? count(item, 'startedAt') : count(task ?? {}, 'startedAt'),
     dueAt: kind === 'wakeup' ? count(task ?? {}, 'dueAt') : 0,
-    fleet: kind === 'workflow' ? fleetOf(task) : null,
+    fleet: kind === 'workflow' ? capsuleFleet(item) : null,
     steps: steps.get(item.id) ?? 0,
     stop: kind === 'wakeup' ? null : runningTask(item),
   }
@@ -204,7 +188,10 @@ export const capsuleTitle = (t: TFunction, capsule: Capsule, offset: number): st
         : t('capsules.titles.agent')
     case 'workflow':
       return capsule.fleet
-        ? t('capsules.titles.workflowFleet', capsule.fleet)
+        ? t('capsules.titles.workflowFleet', {
+            done: capsule.fleet.done,
+            total: capsule.fleet.total,
+          })
         : t('capsules.titles.workflow')
     case 'command':
       return t('capsules.titles.command')

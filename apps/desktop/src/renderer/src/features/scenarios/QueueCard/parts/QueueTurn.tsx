@@ -2,9 +2,9 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Button } from '@agentic-workstation/ui/Button'
+import { Notice } from '@agentic-workstation/ui/Notice'
 
 import { useOpenRun } from '../QueueCard.hooks'
-import styles from '../QueueCard.module.scss'
 import type { QueueTurnProps } from '../QueueCard.types'
 import { queueNames } from '../../../../state/queue-folder.utils'
 import { AlongsideDialog } from './AlongsideDialog'
@@ -43,19 +43,23 @@ export const QueueTurn = ({ queue, wait }: QueueTurnProps) => {
   const handleClose = () => setIsAsking(false)
 
   return (
-    <div role="status" className={styles.hold}>
-      <span className={styles.holdText}>{ahead ? `${why} ${ahead}` : why}</span>
-      <span className={styles.holdActions}>
-        {stuck?.unfinished?.runId && (
-          <Button size="sm" variant="ghost" onClick={handleOpen}>
-            {t('scenarios.queues.turn.openRun')}
-          </Button>
-        )}
-        <Button size="sm" variant="secondary" onClick={handleAsk}>
-          {t('scenarios.queues.turn.alongside')}
-        </Button>
-      </span>
+    <>
+      <Notice
+        actions={
+          <>
+            {stuck?.unfinished?.runId && (
+              <Button size="sm" variant="tinted" onClick={handleOpen}>
+                {t('scenarios.queues.turn.openRun')}
+              </Button>
+            )}
+            <Button size="sm" variant="tinted" onClick={handleAsk}>
+              {t('scenarios.queues.turn.alongside')}
+            </Button>
+          </>
+        }>
+        {ahead ? `${why} ${ahead}` : why}
+      </Notice>
       {isAsking && <AlongsideDialog queue={queue} wait={wait} onClose={handleClose} />}
-    </div>
+    </>
   )
 }

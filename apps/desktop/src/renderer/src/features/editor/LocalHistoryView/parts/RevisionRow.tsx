@@ -10,12 +10,14 @@ import type { RevisionRowProps } from '../LocalHistoryView.types'
 import { causeOf, causeTone } from '../LocalHistoryView.utils'
 import { clockLabel } from '../../../../lib/dates.utils'
 import { splitPath } from '../../../../lib/path.utils'
+import { useClockFormat } from '../../../../state/ide-prefs.queries'
 
 /**
  * Строка версии: знак события (цветом - появился, удалён, правка ИИ), что случилось и время.
  * В истории папки первой строкой - файл, событие - под ним. Нажатие - разница справа.
  */
 export const RevisionRow = ({ row, isFolder, isSelected, onSelect }: RevisionRowProps) => {
+  const clockFormat = useClockFormat()
   const { t } = useTranslation()
   const { when } = useWhenLabels()
   const { name, path, from } = causeOf(row)
@@ -50,7 +52,7 @@ export const RevisionRow = ({ row, isFolder, isSelected, onSelect }: RevisionRow
           <span className={clsx(styles.text, styles.cause)}>{cause}</span>
         )}
         <time className={styles.time} dateTime={new Date(row.at).toISOString()}>
-          {clockLabel(row.at)}
+          {clockLabel(row.at, clockFormat)}
         </time>
       </button>
     </li>

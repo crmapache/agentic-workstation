@@ -3,12 +3,11 @@ import { shell } from 'electron'
 import type { ApplicationMenu } from '../menu'
 import type { CalendarRuntime } from '../calendar/calendar-setup'
 import type { ClaudeService } from '../claude/claude-service'
+import type { CloudRuntime } from '../cloud/cloud-setup'
 import type { ConnectorsService } from '../connectors/connectors-service'
 import type { DefinitionService } from '../definitions/definition-service'
-import { SystemFileClipboard } from '../fs/file-clipboard'
-import { FileOpsService } from '../fs/file-ops-service'
+import type { FileOpsService } from '../fs/file-ops-service'
 import type { OutsideWatchers } from '../fs/outside-watchers'
-import { createTrashPlaces } from '../fs/trash-places'
 import type { GitStatusService } from '../git/git-status-service'
 import type { HarnessService } from '../harness/harness-service'
 import type { LocalHistory } from '../history/local-history'
@@ -41,6 +40,7 @@ import { createClaudePanelHandlers } from './claude-panel-handlers'
 import { createClaudeSearchHandlers } from './claude-search-handlers'
 import { createClaudeSettingsHandlers } from './claude-settings-handlers'
 import { createClaudeToolsHandlers } from './claude-tools-handlers'
+import { createCloudHandlers } from './cloud-handlers'
 import { createCommitPushHandlers } from './commit-push-handlers'
 import { createComposerHandlers } from './composer-handlers'
 import { createComputerHandlers } from './computer-handlers'
@@ -74,6 +74,8 @@ import { createWorkspaceHandlers } from './workspace-handlers'
 import type { HandlerContext } from './workspace-handlers'
 
 type Services = HandlerContext & {
+  /** Действия с файлами дерева: один сервис на IDE (fs/file-ops-setup.ts). */
+  files: FileOpsService
   updates: UpdateService
   search: SearchService
   claude: ClaudeService
@@ -118,8 +120,10 @@ type Services = HandlerContext & {
   inbox: InboxService
   /** Панель открытых моделей (ADR 0084): её подключения - своими каналами. */
   openModels: OpenModelsService
-  /** Трекер задач (ADR 0101) и облако IDE (ADR 0102). */
+  /** Трекер задач (ADR 0101). */
   tracker: TrackerRuntime
+  /** Облако IDE (ADR 0102, 0208): один аккаунт на трекер и хранилище. */
+  cloud: CloudRuntime
   /** Календарь звонков (ADR 0114): источники, синк, накладки. */
   calendar: CalendarRuntime
   /** Хранилище секретов (ADR 0168): записи, «глаз» и копирование по нажатию человека. */
@@ -142,16 +146,7 @@ export const createInvokeHandlers = (services: Services): InvokeHandlers => {
     ...createGitHandlers(workspace),
     ...createSearchHandlers(workspace, search),
     ...createFsHandlers(workspace, search),
-    ...createFileOpsHandlers(
-      workspace,
-      new FileOpsService({
-        listFiles: (root) => search.listFiles(root),
-        trash: createTrashPlaces((absolute) => shell.trashItem(absolute)),
-        reveal: (absolute) => shell.showItemInFolder(absolute),
-        clipboard: new SystemFileClipboard(),
-        history,
-      }),
-    ),
+    ...createFileOpsHandlers(workspace, services.files),
     ...createLocalHistoryHandlers(workspace, history),
     ...createSoundsHandlers(services.sounds),
     ...createMemorySaverHandlers(services.memorySaver),
@@ -163,12 +158,8 @@ export const createInvokeHandlers = (services: Services): InvokeHandlers => {
     ...createCommitPushHandlers(workspace, services.commitPush),
     ...createTasksHandlers(workspace, services.tasks, services.taskAuthor),
     ...createInboxHandlers(services.inbox),
-    ...createTrackerHandlers(
-      workspace,
-      services.tracker.tracker,
-      services.tracker.runs,
-      services.tracker.cloud,
-    ),
+    ...createTrackerHandlers(workspace, services.tracker.tracker, services.tracker.runs),
+    ...createCloudHandlers(services.cloud.cloud),
     ...createCalendarHandlers(services.calendar),
     ...createSecretsHandlers(workspace, services.secrets.service),
     ...createHarnessHandlers(workspace, services.harness),

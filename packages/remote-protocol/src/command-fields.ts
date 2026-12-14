@@ -1,6 +1,7 @@
 import { z } from 'zod'
 
 import { BASE64_PATTERN } from './base64'
+import { ID_PATTERN, CONVERSATION_ID_PATTERN } from './id-patterns'
 import {
   MAX_FILES,
   MAX_IMAGES,
@@ -17,10 +18,10 @@ import { PROJECT_KEY_PATTERN } from './project-key'
  */
 
 /** id очередей, элементов, прогонов, часов и того, что телефон называет сам (вопрос сбоку). */
-export const ID = z.string().regex(/^[A-Za-z0-9_-]{1,80}$/)
+export const ID = z.string().regex(ID_PATTERN)
 
 /** id разговора - UUID вкладки IDE. */
-export const CONVERSATION_ID = z.string().regex(/^[A-Za-z0-9-]{1,80}$/)
+export const CONVERSATION_ID = z.string().regex(CONVERSATION_ID_PATTERN)
 
 export const PROJECT_KEY = z.string().regex(PROJECT_KEY_PATTERN)
 

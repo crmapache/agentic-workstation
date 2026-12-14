@@ -194,13 +194,10 @@ export const icsSecretKey = (sourceId: string): string => `ics:${sourceId}`
 
 /**
  * Файлы календаря в данных IDE: `calendar.json` и `calendar-events.json` (права 600: в событиях
- * чужие имена и ссылки на звонки), ссылки ICS - в своём `calendar.vault`. Записи каждого файла -
- * по очереди: две подряд писали бы один временный файл разом.
+ * чужие имена и ссылки на звонки), ссылки ICS - в своём `calendar.vault`. Записи каждого файла
+ * идут по очереди самого JsonFile.
  */
 export class CalendarStore {
-  private writingCalendar: Promise<void> = Promise.resolve()
-  private writingEvents: Promise<void> = Promise.resolve()
-
   constructor(
     private readonly calendarFile: JsonFile<StoredCalendar>,
     private readonly eventsFile: JsonFile<StoredEvents>,
@@ -226,18 +223,10 @@ export class CalendarStore {
   }
 
   writeCalendar(value: StoredCalendar): Promise<void> {
-    this.writingCalendar = this.writingCalendar
-      .catch(() => undefined)
-      .then(() => this.calendarFile.write(value))
-
-    return this.writingCalendar
+    return this.calendarFile.write(value)
   }
 
   writeEvents(value: StoredEvents): Promise<void> {
-    this.writingEvents = this.writingEvents
-      .catch(() => undefined)
-      .then(() => this.eventsFile.write(value))
-
-    return this.writingEvents
+    return this.eventsFile.write(value)
   }
 }

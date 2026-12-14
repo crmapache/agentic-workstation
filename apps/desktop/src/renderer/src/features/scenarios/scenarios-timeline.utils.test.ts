@@ -2,13 +2,7 @@ import { it, expect, describe } from 'vitest'
 
 import type { RunNote, RunStep, ScenarioRun } from '@shared/scenario-runs'
 
-import {
-  cutCardOf,
-  runWorked,
-  stepWorked,
-  timelineOf,
-  presentStepKey,
-} from './scenarios-timeline.utils'
+import { cutCardOf, timelineOf, presentStepKey } from './scenarios-timeline.utils'
 
 const step = (key: string, state: RunStep['state'], extra: Partial<RunStep> = {}): RunStep =>
   ({
@@ -90,18 +84,6 @@ describe('timeline', () => {
     const rows = timelineOf(run([step('a:x:1', 'done'), step('a:x:2', 'running')]))
 
     expect(rows.map((row) => row.kind)).toEqual(['step', 'step'])
-  })
-
-  it('counts work only: no idle gap, no rest, no rest still going', () => {
-    const clock = { startedAt: 0, finishedAt: 0, idle: 100, rested: 50, restingSince: 900 }
-
-    expect(runWorked(clock, 1000)).toBe(750)
-    expect(
-      stepWorked({ startedAt: 500, finishedAt: 0, rested: 0 }, 1000, {
-        restingSince: 900,
-        finishedAt: 0,
-      }),
-    ).toBe(400)
   })
 
   it('finds the card the run stands at', () => {

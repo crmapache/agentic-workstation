@@ -6,8 +6,9 @@ import { IconButton } from '@agentic-workstation/ui/IconButton'
 
 import styles from '../LibraryTab.module.scss'
 import type { ShelfRowActionsProps } from '../LibraryTab.types'
-import { whenLabel } from '../../scenarios-hours.utils'
 import { comingHours } from '../../scenarios-shelves-facts.utils'
+import { weekdayClockLabel } from '../../../../lib/dates.utils'
+import { useClockFormat } from '../../../../state/ide-prefs.queries'
 
 /**
  * Что делают со сценарием: Run (у сломанного - «Fix it», в редактор), а отдельно от него -
@@ -16,6 +17,7 @@ import { comingHours } from '../../scenarios-shelves-facts.utils'
  */
 export const ShelfRowActions = ({ scenario, facts, hours, actions }: ShelfRowActionsProps) => {
   const { t } = useTranslation()
+  const clockFormat = useClockFormat()
   const next = comingHours(hours)[0]
 
   return (
@@ -33,7 +35,7 @@ export const ShelfRowActions = ({ scenario, facts, hours, actions }: ShelfRowAct
           label={
             next === undefined
               ? t('scenarios.library.schedule')
-              : t('scenarios.library.scheduleNext', { when: whenLabel(next) })
+              : t('scenarios.library.scheduleNext', { when: weekdayClockLabel(next, clockFormat) })
           }
           {...(hours.length > 0 && { active: true })}
           aria-disabled={facts.broken}

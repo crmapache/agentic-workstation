@@ -1,6 +1,5 @@
 import type { ProviderId } from '@shared/providers'
 
-import type { ClaudeService } from './claude/claude-service'
 import type { ConnectorsService } from './connectors/connectors-service'
 import type { HarnessService } from './harness/harness-service'
 import { startHarness } from './harness/harness-setup'
@@ -19,14 +18,13 @@ export type ServiceDesks = { commitPush: CommitPushDesk; harness: HarnessService
  * (ADR 0185). Отдельно от запуска возможностей IDE: там держится лимит строк.
  */
 export const startServiceDesks = async (setup: {
-  claude: ClaudeService
   runners: ReadonlyMap<ProviderId, ScenarioProvider>
   idePrefs: IdePrefsService
   serviceAi: ServiceAiService
   connectors: Pick<ConnectorsService, 'getState'>
   dataDir: string
 }): Promise<ServiceDesks> => {
-  const ask = askProviderOf(setup.claude, setup.runners)
+  const ask = askProviderOf(setup.runners)
 
   return {
     commitPush: new CommitPushDesk({

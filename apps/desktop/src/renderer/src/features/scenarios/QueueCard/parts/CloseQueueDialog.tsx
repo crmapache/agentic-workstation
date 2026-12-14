@@ -1,7 +1,6 @@
 import { useTranslation } from 'react-i18next'
 
-import { Button } from '@agentic-workstation/ui/Button'
-import { Dialog } from '@agentic-workstation/ui/Dialog'
+import { ConfirmDialog } from '@agentic-workstation/ui/ConfirmDialog'
 import { Spinner } from '@agentic-workstation/ui/Spinner'
 
 import styles from '../QueueCard.module.scss'
@@ -30,40 +29,35 @@ export const CloseQueueDialog = ({ queue, onClose }: CloseQueueDialogProps) => {
   }
 
   return (
-    <Dialog
+    <ConfirmDialog
       open
       title={t('scenarios.queues.closeDialog.title', { name: queue.name })}
-      onSubmit={handleSubmit}
-      onClose={onClose}
-      actions={
-        <>
-          <Button type="button" variant="ghost" onClick={onClose}>
-            {t('common.cancel')}
-          </Button>
-          <Button type="submit" variant="primary">
-            {t('scenarios.queues.closeDialog.confirm')}
-          </Button>
-        </>
-      }>
-      <div className={styles.dialogText}>
-        <span>{t('scenarios.queues.closeDialog.text')}</span>
-        {waiting > 0 && (
-          <span>{t('scenarios.queues.closeDialog.waiting', { count: waiting })}</span>
-        )}
-        {worktree && facts.isPending && (
-          <span className={styles.checking}>
-            <Spinner size="sm" tone="neutral" />
-            {t('scenarios.queues.closeDialog.checking')}
-          </span>
-        )}
-        {worktree && facts.data && (
-          <span>
-            {hasWork(facts.data)
-              ? t('scenarios.queues.closeDialog.worktreeKept', { branch: worktree.gitBranch })
-              : t('scenarios.queues.closeDialog.worktreeDropped')}
-          </span>
-        )}
-      </div>
-    </Dialog>
+      note={t('scenarios.queues.closeDialog.text')}
+      cancelLabel={t('common.cancel')}
+      confirmLabel={t('scenarios.queues.closeDialog.confirm')}
+      tone="primary"
+      onConfirm={handleSubmit}
+      onClose={onClose}>
+      {(waiting > 0 || Boolean(worktree)) && (
+        <div className={styles.dialogText}>
+          {waiting > 0 && (
+            <span>{t('scenarios.queues.closeDialog.waiting', { count: waiting })}</span>
+          )}
+          {worktree && facts.isPending && (
+            <span className={styles.checking}>
+              <Spinner size="sm" tone="neutral" />
+              {t('scenarios.queues.closeDialog.checking')}
+            </span>
+          )}
+          {worktree && facts.data && (
+            <span>
+              {hasWork(facts.data)
+                ? t('scenarios.queues.closeDialog.worktreeKept', { branch: worktree.gitBranch })
+                : t('scenarios.queues.closeDialog.worktreeDropped')}
+            </span>
+          )}
+        </div>
+      )}
+    </ConfirmDialog>
   )
 }

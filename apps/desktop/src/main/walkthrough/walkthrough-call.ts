@@ -1,5 +1,6 @@
 import type { Spoken, ShowCue } from '../voice/call/call-show'
 import type { Timer } from '../voice/call/utterances'
+import type { VoiceCall } from '../voice/call/voice-call'
 
 /**
  * Звонок с экраном в разговоре, каким его видит показ (ADR 0134, 0135, 0140): id (по нему метка
@@ -32,6 +33,32 @@ export type WalkthroughCall = {
   /** Положить трубку - кнопка пульта. Сама модель трубку не кладёт (ADR 0140). */
   hangUp: () => void
 }
+
+/** Что показу нужно от настоящего звонка: вид, голос показа, продолжение и трубка. */
+type ShowableCall = Pick<VoiceCall, 'view' | 'show' | 'live' | 'end'>
+
+/**
+ * Настоящий звонок - звонком, каким его видит показ. Вид читается на каждом вопросе: пауза и
+ * микрофон меняются посреди показа. Не слышит человека - пауза или выключенный микрофон
+ * (ADR 0150), а пауза - только пауза: выключенный микрофон сроки ожидания не останавливает.
+ */
+export const walkthroughCallOf = (call: ShowableCall): WalkthroughCall => ({
+  id: call.view.id,
+  speechSoFar: () => call.show.speechSoFar(),
+  say: (text) => call.show.say(text),
+  cue: (cue) => call.show.cue(cue),
+  listen: (on) => call.show.listen(on),
+  hearing: () => call.show.hearing(),
+  deaf: () => {
+    const { state, muted } = call.view
+
+    return state === 'paused' || muted
+  },
+  paused: () => call.view.state === 'paused',
+  live: () => call.live(),
+  showing: (on) => call.show.showing(on),
+  hangUp: () => call.end('hangup'),
+})
 
 /**
  * Дольше этого голос не ждём: синтез завис или конечная точка молчит о проигранном - метка и

@@ -1,7 +1,13 @@
 import { memo, useRef, useLayoutEffect, useSyncExternalStore } from 'react'
 import clsx from 'clsx'
 
-import { formulaNode, loadFormulas, formulasVersion, subscribeFormulas } from '../formulas'
+import {
+  formulaNode,
+  loadFormulas,
+  formulasVersion,
+  subscribeFormulas,
+} from '@agentic-workstation/feed-rules/formulas'
+
 import styles from './Formula.module.scss'
 import type { FormulaProps } from './Formula.types'
 

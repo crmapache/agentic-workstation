@@ -2,8 +2,10 @@ import { useMemo } from 'react'
 
 import { isRunFinished } from '@shared/scenario-runs'
 
+import { stepWorked } from '@agentic-workstation/feed-rules/run-clock'
+
 import { lastToldAt } from '../scenarios-run.utils'
-import { stepWorked, timelineOf } from '../scenarios-timeline.utils'
+import { timelineOf } from '../scenarios-timeline.utils'
 import styles from './ScenarioRunTimeline.module.scss'
 import type { ScenarioRunTimelineProps } from './ScenarioRunTimeline.types'
 import { NoteRow } from './parts/NoteRow'

@@ -6,10 +6,10 @@ import { IconButton } from '@agentic-workstation/ui/IconButton'
 import { Section } from '@agentic-workstation/ui/Section'
 import { Switch } from '@agentic-workstation/ui/Switch'
 
-import { ACCESS_TONES } from '../ConnectorsView.constants'
 import styles from '../ConnectorsView.module.scss'
 import type { ConnectorPartProps } from '../ConnectorsView.types'
 import { toolGroups, shortDescription } from '../ConnectorsView.utils'
+import { ACCESS_TONES } from '../../connectors.constants'
 import { useConnectorActions } from '../../../../state/connectors.queries'
 import { ConnectorsHelp } from './ConnectorsHelp'
 

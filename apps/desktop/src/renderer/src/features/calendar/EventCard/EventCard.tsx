@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { Popover } from '@agentic-workstation/ui/Popover'
 import { useAnchoredPopover } from '@agentic-workstation/ui/Popover.hooks'
 
+import { useClockFormat } from '../../../state/ide-prefs.queries'
 import styles from './EventCard.module.scss'
 import type { EventCardProps } from './EventCard.types'
 import { clashesOf, whenLabel, durationLabel } from './EventCard.utils'
@@ -29,6 +30,7 @@ export const EventCard = ({
   onClose,
 }: EventCardProps) => {
   const { t } = useTranslation()
+  const clockFormat = useClockFormat()
   const popover = useAnchoredPopover(opened.anchor, onClose)
   const { event, sourceIds } = opened.meeting
   const clashes = clashesOf(opened.meeting, meetings, overlaps)
@@ -40,7 +42,7 @@ export const EventCard = ({
         <div className={styles.head}>
           <div className={styles.title}>{event.title || t('calendar.event.noTitle')}</div>
           <div className={styles.when}>
-            {whenLabel(event)}
+            {whenLabel(event, clockFormat)}
             {!event.allDay && ` · ${durationLabel(event.end - event.start)}`}
             {event.format !== 'unknown' && ` · ${t(`calendar.event.formats.${event.format}`)}`}
           </div>

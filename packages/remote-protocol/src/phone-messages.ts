@@ -1,5 +1,6 @@
 import { z } from 'zod'
 
+import { ID, ITEM_ID, CONVERSATION_ID } from './command-fields'
 import { isAddress } from './frame'
 import { ALL_PROJECTS, PROJECT_KEY_PATTERN } from './project-key'
 import { p256dhBytes, pushAuthBytes, isPushEndpointShape } from './push'
@@ -18,10 +19,6 @@ const ADDRESS = z.string().refine(isAddress, 'not an address')
 
 /** SPKI P-256 в base64 - около 124 знаков. */
 const PUBLIC_KEY = z.string().min(40).max(400)
-
-const ID = z.string().regex(/^[A-Za-z0-9_-]{1,80}$/)
-
-const CONVERSATION_ID = z.string().regex(/^[A-Za-z0-9-]{1,80}$/)
 
 /** Пара: телефон доказывает, что видел QR, и приносит свои ключи. */
 export const pairInitSchema = z.object({
@@ -175,8 +172,8 @@ const voiceSchema = z.discriminatedUnion('act', [
     act: z.literal('read'),
     ref: ID,
     n: z.int().min(0).max(0xffff),
-    conversationId: ID,
-    itemId: z.string().min(1).max(200),
+    conversationId: CONVERSATION_ID,
+    itemId: ITEM_ID,
   }),
   z.object({ p: P, k: z.literal('voice'), act: z.literal('stopReading'), ref: ID }),
 ])

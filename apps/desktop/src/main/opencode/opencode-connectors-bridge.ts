@@ -10,7 +10,7 @@ import { openCodeOf } from './conversation/opencode-conversation'
  * экспериментальными путями.
  */
 export class OpenCodeConnectorsBridge {
-  /** Ключ шлюза и серверы для нового процесса в проекте; null - коннекторов нет. Ставит index.ts. */
+  /** Ключ шлюза и серверы для нового процесса в проекте; null - коннекторов нет. Ставит attachGateway (provider-panels.ts). */
   configFor: (projectPath: string, ideServers?: readonly string[]) => GatewayLaunch | null = () =>
     null
 

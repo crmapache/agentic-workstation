@@ -39,11 +39,7 @@ const turnStarted = (session: CodexSession, turn: Record<string, unknown>) => {
   codexOf(runtime).feed.turns.add({ turnId: session.turnId, messageId: session.startingMessage })
   session.startingMessage = ''
 
-  if (!runtime.turnActive) {
-    runtime.turnActive = true
-    runtime.update({ turnStartedAt: Date.now() })
-    runtime.syncStatus()
-  }
+  runtime.beginOwnTurn()
 }
 
 /**
@@ -62,9 +58,7 @@ const turnCompleted = (session: CodexSession, turn: Record<string, unknown>) => 
   session.turnId = ''
   session.proposedPlan = null
   feed.builder.turnCompleted({ status, error })
-  if (plan) {
-    runtime.held = [...runtime.held, holdPlan(`codex-plan-${session.epoch}-${plan.itemId}`, plan)]
-  }
+  if (plan) runtime.holdWithTurnEnd(holdPlan(`codex-plan-${session.epoch}-${plan.itemId}`, plan))
   runtime.settleTurn({ interrupted, isError, usage: runtime.meta.usage })
 
   if (!interrupted) {
@@ -196,13 +190,8 @@ export const routeNotification = (session: CodexSession, method: string, params:
 }
 
 /** Codex сам снял вопрос (ответили в другом месте или ход кончился): карточка уходит. */
-const withdraw = (session: CodexSession, rpcId: unknown) => {
-  const { runtime } = session
-  const requestId = `codex-${session.epoch}-${String(rpcId)}`
-
-  runtime.held = runtime.held.filter((held) => held.pending.requestId !== requestId)
-  runtime.syncStatus()
-}
+const withdraw = (session: CodexSession, rpcId: unknown) =>
+  session.runtime.withdraw(`codex-${session.epoch}-${String(rpcId)}`)
 
 /**
  * Вызов, о котором спрашивают, - из ленты: по id элемента (у правки - первый файл) или идущий

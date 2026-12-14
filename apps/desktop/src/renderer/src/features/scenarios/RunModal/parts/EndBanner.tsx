@@ -1,12 +1,12 @@
-import clsx from 'clsx'
 import { RotateCcw } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
 import { Button } from '@agentic-workstation/ui/Button'
+import { Notice } from '@agentic-workstation/ui/Notice'
 import { Tooltip } from '@agentic-workstation/ui/Tooltip'
 
-import styles from '../RunModal.module.scss'
 import type { EndBannerProps } from '../RunModal.types'
+import { endToneOf } from '../RunModal.utils'
 import { endWords, endDetails } from '../../scenarios-run.utils'
 import { isResumable } from '../../scenarios-runs.utils'
 import { useScenarioActions } from '../../scenarios.actions'
@@ -20,25 +20,24 @@ export const EndBanner = ({ run }: EndBannerProps) => {
   const { t } = useTranslation()
   const actions = useScenarioActions()
 
+  const details = endDetails(t, run)
+
   const handleCarryOn = () => void actions.carryOn(run.id)
 
   return (
-    <div className={clsx(styles.end, styles[run.state])}>
-      <div className={styles.endText}>{endWords(t, run)}</div>
-      {endDetails(t, run).map((line) => (
-        <div key={line} className={styles.endDetail}>
-          {line}
-        </div>
-      ))}
-      {isResumable(run) && (
-        <div className={styles.endActions}>
+    <Notice
+      tone={endToneOf(run.state)}
+      detail={details.length > 0 && details.map((line) => <div key={line}>{line}</div>)}
+      actions={
+        isResumable(run) && (
           <Tooltip label={t('scenarios.run.carryOnHint')}>
-            <Button size="sm" variant="primary" icon={RotateCcw} onClick={handleCarryOn}>
+            <Button size="sm" variant="tinted" icon={RotateCcw} onClick={handleCarryOn}>
               {t('scenarios.run.carryOn')}
             </Button>
           </Tooltip>
-        </div>
-      )}
-    </div>
+        )
+      }>
+      {endWords(t, run)}
+    </Notice>
   )
 }

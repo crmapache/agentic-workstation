@@ -6,6 +6,7 @@ import { isNextSkipped } from '@shared/tasks'
 import type { Task, TaskRunState, TaskSchedule } from '@shared/tasks'
 
 import { momentLabel, weekdayNames, dayHeadingLabel, weekdayDayLabel } from '../../lib/dates.utils'
+import { useClockFormat } from '../../state/ide-prefs.queries'
 import { scheduleWords } from './tasks.utils'
 
 /**
@@ -14,10 +15,11 @@ import { scheduleWords } from './tasks.utils'
  */
 export const useTaskWords = () => {
   const { t } = useTranslation()
+  const clockFormat = useClockFormat()
   const names = weekdayNames()
 
   const schedule = (value: TaskSchedule) => {
-    const words = scheduleWords(value, (day) => names[day - 1] ?? '', weekdayDayLabel)
+    const words = scheduleWords(value, (day) => names[day - 1] ?? '', weekdayDayLabel, clockFormat)
 
     return t(`tasks.schedule.${words.key}`, words.values)
   }
@@ -28,7 +30,7 @@ export const useTaskWords = () => {
     yesterday: t('inbox.nearDays.yesterday'),
   }
 
-  const moment = (ms: number, now: number) => momentLabel(ms, now, near)
+  const moment = (ms: number, now: number) => momentLabel(ms, now, near, clockFormat)
 
   /** День заголовком группы прогонов: «Today», «Wed, Nov 18». */
   const day = (ms: number, now: number) => dayHeadingLabel(ms, now, near)

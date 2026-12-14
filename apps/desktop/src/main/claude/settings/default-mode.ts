@@ -1,8 +1,9 @@
 import type { PermissionMode } from '@shared/conversation'
 import { PERMISSION_MODES } from '@shared/conversation'
+import { isRecord } from '@shared/records'
 
 import type { LayerSettings, SettingsLayer } from './setting-layers'
-import { isRecord, layerFiles, readLayers } from './setting-layers'
+import { layerFiles, readLayers } from './setting-layers'
 
 /** Откуда настройка: от организации, от человека или из папки проекта (репозитория). */
 export type SettingsSource = 'managed' | 'user' | 'project'

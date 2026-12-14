@@ -2,13 +2,12 @@ import { Plus, CircleAlert, CalendarClock } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
 import { Button } from '@agentic-workstation/ui/Button'
+import { ConfirmDialog } from '@agentic-workstation/ui/ConfirmDialog'
 import { EmptyState } from '@agentic-workstation/ui/EmptyState'
 import { HelpButton } from '@agentic-workstation/ui/HelpButton'
 import { Section } from '@agentic-workstation/ui/Section'
 
-import { dayLabel } from '../scenarios-forms.utils'
-import { timetableOf } from '../scenarios-hours.utils'
-import { ScenarioConfirm } from '../ScenarioConfirm/ScenarioConfirm'
+import { dayLabel, timetableOf } from '../scenarios-hours.utils'
 import type { ScenariosTabProps } from '../ScenariosView/ScenariosView.types'
 import { useNow } from '../../../lib/now.hooks'
 import { useScenarioShelves } from '../../../state/scenarios.queries'
@@ -95,13 +94,14 @@ export const ScheduleTab = ({ project }: ScenariosTabProps) => {
           </div>
         )}
       </Section>
-      <ScenarioConfirm
+      <ConfirmDialog
+        cancelLabel={t('common.cancel')}
         open={hours.doomed !== null}
         title={t('scenarios.schedule.confirmDelete.title')}
         subject={hours.doomed?.scenario?.name ?? t('scenarios.schedule.orphan')}
         note={t('scenarios.schedule.confirmDelete.note')}
-        submit={t('scenarios.schedule.confirmDelete.submit')}
-        onSubmit={hours.confirmRemove}
+        confirmLabel={t('scenarios.schedule.confirmDelete.submit')}
+        onConfirm={hours.confirmRemove}
         onClose={hours.cancelRemove}
       />
     </>

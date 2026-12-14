@@ -16,6 +16,7 @@ import { useInboxStore } from '../inbox.store'
 import { expandedByDefault } from '../inbox.utils'
 import { momentLabel } from '../../../lib/dates.utils'
 import { useNow } from '../../../lib/now.hooks'
+import { useClockFormat } from '../../../state/ide-prefs.queries'
 import styles from './InboxCard.module.scss'
 import type { InboxCardProps } from './InboxCard.types'
 import { buttonsOf, outcomeOf, subjectOf } from './InboxCard.utils'
@@ -43,16 +44,22 @@ export const InboxCard = ({
   const [feedback, setFeedback] = useState('')
   // «Today 09:00» стареет: полночь делает его «Yesterday».
   const now = useNow(true, CLOCK_TICK_MS)
+  const clockFormat = useClockFormat()
   const isOpen = item.doneAt === 0
   const isExpanded = chosen ?? expandedByDefault(item)
   // Непрочитанное в ленте - меткой «New» у крестика: в окне прогона карточка и так то, что читают.
   const isUnread = collapsible && isOpen && item.readAt === 0
   const shownAt = item.arrivedAt || item.deliverAt
-  const when = momentLabel(shownAt, now, {
-    today: t('inbox.nearDays.today'),
-    tomorrow: t('inbox.nearDays.tomorrow'),
-    yesterday: t('inbox.nearDays.yesterday'),
-  })
+  const when = momentLabel(
+    shownAt,
+    now,
+    {
+      today: t('inbox.nearDays.today'),
+      tomorrow: t('inbox.nearDays.tomorrow'),
+      yesterday: t('inbox.nearDays.yesterday'),
+    },
+    clockFormat,
+  )
   // Свёрнутая говорит и о чём она: тема сообщения ИИ иначе стоит только в теле.
   const isFolded = collapsible && !isExpanded
   const meta = [

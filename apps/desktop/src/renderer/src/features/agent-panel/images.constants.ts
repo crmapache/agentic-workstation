@@ -8,8 +8,5 @@ export const MAX_IMAGE_EDGE = 1568
 /** Потолок картинки до base64: API принимает до 5 МБ уже закодированной. */
 export const MAX_IMAGE_BYTES = 3_750_000
 
-/** Картинок в одном сообщении, как у API. */
-export const MAX_IMAGES = 20
-
 /** JPEG, если PNG после уменьшения всё ещё тяжёлый (фотография). */
 export const JPEG_QUALITY = 0.88

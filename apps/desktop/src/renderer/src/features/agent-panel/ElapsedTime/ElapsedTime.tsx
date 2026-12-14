@@ -1,6 +1,6 @@
-import { useNow } from '../clock.hooks'
 import { TICK_MS } from '../panel.constants'
 import { formatDuration } from '../panel.utils'
+import { useNow } from '../../../lib/now.hooks'
 import styles from './ElapsedTime.module.scss'
 import type { ElapsedTimeProps } from './ElapsedTime.types'
 

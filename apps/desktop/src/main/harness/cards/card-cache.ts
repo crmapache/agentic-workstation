@@ -1,7 +1,8 @@
 import type { HarnessCard, HarnessKind, HarnessLanguage } from '@shared/harness'
+import { isRecord } from '@shared/records'
 
 import { CARD_FORMAT, CARD_KEEP_MS } from '../harness.constants'
-import { hashOf, isRecord } from '../scan/harness-files'
+import { hashOf } from '../scan/harness-files'
 import { JsonFile } from '../../storage/json-file'
 import { parseCard } from './card-prompt'
 

@@ -3,16 +3,18 @@ import clsx from 'clsx'
 import { Copy, Check, ChevronUp, ArrowRight, ChevronDown } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
+import { snippetPieces } from '@agentic-workstation/feed-rules/snippet'
 import { Button } from '@agentic-workstation/ui/Button'
 import { IconButton } from '@agentic-workstation/ui/IconButton'
 
 import styles from '../SearchWindow.module.scss'
 import type { HitRowProps } from '../SearchWindow.types'
-import { useNow } from '../../clock.hooks'
 import { AI_CLOCK_MS, SEARCH_ICON_SIZE, SEARCH_ICON_STROKE } from '../../search.constants'
-import { describeWhen, snippetPieces } from '../../search.utils'
+import { describeWhen } from '../../search.utils'
 import { AI_ICON } from '../../../../lib/ai-icon.constants'
 import { useCopy } from '../../../../lib/clipboard.hooks'
+import { useNow } from '../../../../lib/now.hooks'
+import { useClockFormat } from '../../../../state/ide-prefs.queries'
 
 /**
  * Одна находка: кто сказал, найденные слова закрашены там, где стоят, и путь в разговор.
@@ -30,11 +32,12 @@ export const HitRow = ({
   onUnfold,
 }: HitRowProps) => {
   const { t } = useTranslation()
+  const clockFormat = useClockFormat()
   const { isCopied, copy } = useCopy()
   const pieces = useMemo(() => snippetPieces(hit.snippet, hit.spans), [hit])
   // Время открытия окна: «сегодня» не пересчитывается на каждом рендере.
   const now = useNow(false, AI_CLOCK_MS)
-  const when = hit.at > 0 ? describeWhen(t, hit.at, now) : ''
+  const when = hit.at > 0 ? describeWhen(t, hit.at, now, clockFormat) : ''
 
   const body = (
     <>

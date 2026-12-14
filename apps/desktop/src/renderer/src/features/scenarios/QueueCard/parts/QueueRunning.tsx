@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { isRunAsking } from '@shared/scenario-runs'
 
 import { Button } from '@agentic-workstation/ui/Button'
+import { Notice } from '@agentic-workstation/ui/Notice'
 import { ProgressBar } from '@agentic-workstation/ui/ProgressBar'
 
 import { BLANK_LINE } from '../QueueCard.constants'
@@ -54,15 +55,16 @@ export const QueueRunning = ({ queue, item, live }: QueueRunningProps) => {
           </div>
         )}
         {live && isRunAsking(live) && (
-          <div className={styles.ask}>
-            <span className={styles.askLabel}>{t('scenarios.queues.running.asking')}</span>
-            <span className={styles.askText}>
-              {live.asking || t('scenarios.queues.running.askingBlank')}
-            </span>
-            <Button size="sm" variant="primary" onClick={handleAnswer}>
-              {t('scenarios.queues.running.answer')}
-            </Button>
-          </div>
+          <Notice
+            tone="accent"
+            label={t('scenarios.queues.running.asking')}
+            actions={
+              <Button size="sm" variant="tinted" onClick={handleAnswer}>
+                {t('scenarios.queues.running.answer')}
+              </Button>
+            }>
+            {live.asking || t('scenarios.queues.running.askingBlank')}
+          </Notice>
         )}
         <RunControls queue={queue} item={item} live={live} />
       </div>

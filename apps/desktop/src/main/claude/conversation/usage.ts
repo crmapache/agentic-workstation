@@ -1,7 +1,8 @@
 import type { ConversationUsage } from '@shared/conversation'
+import { isRecord } from '@shared/records'
 
 import type { CliMessage } from '../cli/cli-messages'
-import { isRecord, numberField, recordField, recordsField } from '../cli/cli-messages'
+import { numberField, recordField, recordsField } from '../cli/cli-messages'
 
 /** Сколько контекста занимает запрос: вход плюс прочитанное и записанное в кэш. */
 const promptTokens = (usage: Record<string, unknown>) =>

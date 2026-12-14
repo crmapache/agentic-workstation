@@ -6,8 +6,8 @@ import { Button } from '@agentic-workstation/ui/Button'
 import styles from '../SideQuestion.module.scss'
 import type { AsideAskingProps } from '../SideQuestion.types'
 import { askingLine } from '../SideQuestion.utils'
-import { useNow } from '../../clock.hooks'
 import { TICK_MS } from '../../panel.constants'
+import { useNow } from '../../../../lib/now.hooks'
 
 /** Ответ ещё идёт: сколько уже думает (или повтор API, когда API отказывает) и Cancel. */
 export const AsideAsking = ({ exchange, onCancel }: AsideAskingProps) => {

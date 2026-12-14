@@ -1,6 +1,8 @@
 import type { CalendarSource } from '@shared/calendar'
 import type { CalendarMeeting } from '@shared/calendar-overlaps'
 import { takesTime } from '@shared/calendar-overlaps'
+import type { ClockFormat } from '@shared/clock'
+import { clockText } from '@shared/clock'
 import type { InboxItem } from '@shared/inbox'
 import { DAY_MS, MINUTE_MS } from '@shared/time-units'
 
@@ -59,26 +61,22 @@ export const leftLabel = (minutes: number): string => {
   return rest ? `${Math.floor(minutes / 60)} h ${rest} min` : `${minutes / 60} h`
 }
 
-const clock = new Intl.DateTimeFormat('en-US', {
-  hour: '2-digit',
-  minute: '2-digit',
-  hourCycle: 'h23',
-})
-
 /**
  * Напоминание о звонке карточкой в уведомлениях IDE. Заголовок - название встречи, как оно стоит
- * в календаре; строкой ниже - сколько осталось, время и из какого календаря, ещё строкой - где.
+ * в календаре; строкой ниже - сколько осталось, время (формат часов IDE) и из какого календаря,
+ * ещё строкой - где.
  * Join - первой кнопкой, если у звонка есть ссылка. Названия - из календарей человека, это его
  * лента.
  */
 export const reminderCard = (
   { meeting, minutesLeft }: DueReminder,
   sources: readonly CalendarSource[],
+  format: ClockFormat,
 ): InboxItem => {
   const { event } = meeting
   const calendar = sources.find((source) => source.id === meeting.sourceIds[0])?.name ?? ''
   const left = minutesLeft === 0 ? 'Starting now' : `In ${leftLabel(minutesLeft)}`
-  const when = `**${clock.format(event.start)} - ${clock.format(event.end)}**`
+  const when = `**${clockText(event.start, format)} - ${clockText(event.end, format)}**`
 
   return blankItem({
     kind: 'reminder',

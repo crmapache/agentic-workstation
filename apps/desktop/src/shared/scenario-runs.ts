@@ -149,7 +149,10 @@ export type ScenarioRun = {
   startedAt: number
   finishedAt: number
   state: RunState
-  /** Расписание, поднявшее прогон; пусто - нажали руками. */
+  /**
+   * Час расписания, чей это прогон: сработавший или «Run now» у часа (ADR 0209); пусто - запуск
+   * не от часа.
+   */
   runFrom: string
   inputs: Record<string, string>
   total: number

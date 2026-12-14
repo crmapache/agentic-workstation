@@ -1,12 +1,12 @@
 import type { ProjectFileList } from '@shared/search'
 
 import { toWindowPath } from '../fs/project-paths'
+import { isGitScope } from '../git/git-scope'
 import { streamGit } from '../git/git-stream'
-import { isGitScope } from './git-scope'
+import { RecordReader } from '../git/record-reader'
 import { parseTrackedEntry, parseUntrackedEntry } from './git-search-output'
 import type { GitPathEntry } from './git-search-output'
 import { keepRegularFiles, walkProjectFiles } from './project-walk'
-import { RecordReader } from './record-reader'
 import {
   LS_FILES_DELIMITERS,
   PROJECT_FILES_LIMIT,

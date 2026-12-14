@@ -6,6 +6,7 @@ import { ToggleChip } from '@agentic-workstation/ui/ToggleChip'
 import styles from '../SettingsDialog.module.scss'
 import type { WorkTimeRowsProps } from '../SettingsDialog.types'
 import { weekdayNames } from '../../../../lib/dates.utils'
+import { useTimeFieldMeridiem } from '../../../../state/clock.hooks'
 import { SettingRow } from './SettingRow'
 
 /** Шаг минут рабочего времени: четверть часа - так ставят начало и конец дня. */
@@ -17,6 +18,7 @@ const WORK_MINUTE_STEP = 15
  */
 export const WorkTimeRows = ({ settings, onChange }: WorkTimeRowsProps) => {
   const { t } = useTranslation()
+  const meridiem = useTimeFieldMeridiem()
   const { from, to } = settings.workHours
   // Подписи с понедельника, а дни календаря - по Date.getDay (0 - воскресенье).
   const days = weekdayNames().map((label, index) => ({ label, day: (index + 1) % 7 }))
@@ -33,6 +35,7 @@ export const WorkTimeRows = ({ settings, onChange }: WorkTimeRowsProps) => {
         description={t('settings.calendar.workHoursNote')}>
         <div className={styles.workHours}>
           <TimeField
+            meridiem={meridiem}
             label={t('settings.calendar.from')}
             hourLabel={t('settings.calendar.hour')}
             minuteLabel={t('settings.calendar.minute')}
@@ -41,6 +44,7 @@ export const WorkTimeRows = ({ settings, onChange }: WorkTimeRowsProps) => {
             onChange={(next) => onChange({ workHours: { from: next, to } })}
           />
           <TimeField
+            meridiem={meridiem}
             label={t('settings.calendar.to')}
             hourLabel={t('settings.calendar.hour')}
             minuteLabel={t('settings.calendar.minute')}

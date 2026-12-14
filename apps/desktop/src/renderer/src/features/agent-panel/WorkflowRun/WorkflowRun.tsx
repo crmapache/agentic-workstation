@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next'
 
-import { useNow } from '../clock.hooks'
 import { TICK_MS } from '../panel.constants'
+import { useNow } from '../../../lib/now.hooks'
 import styles from './WorkflowRun.module.scss'
 import type { WorkflowRunProps } from './WorkflowRun.types'
 import { FleetAgentLine } from './parts/FleetAgentLine'

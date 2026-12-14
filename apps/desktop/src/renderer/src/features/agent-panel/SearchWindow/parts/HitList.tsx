@@ -3,9 +3,10 @@ import { useTranslation } from 'react-i18next'
 
 import styles from '../SearchWindow.module.scss'
 import type { HitListProps } from '../SearchWindow.types'
-import { useNow } from '../../clock.hooks'
 import { AI_CLOCK_MS } from '../../search.constants'
 import { groupByChat, describeWhen } from '../../search.utils'
+import { useNow } from '../../../../lib/now.hooks'
+import { useClockFormat } from '../../../../state/ide-prefs.queries'
 import { HitRow } from './HitRow'
 
 /**
@@ -23,6 +24,7 @@ export const HitList = ({
   onUnfold,
 }: HitListProps) => {
   const { t } = useTranslation()
+  const clockFormat = useClockFormat()
   const listRef = useRef<HTMLDivElement>(null)
   const now = useNow(false, AI_CLOCK_MS)
   const groups = useMemo(
@@ -60,7 +62,7 @@ export const HitList = ({
               </span>
               <span className={styles.groupMeta}>
                 {[
-                  group.at > 0 ? describeWhen(t, group.at, now) : '',
+                  group.at > 0 ? describeWhen(t, group.at, now, clockFormat) : '',
                   t('agentPanel.search.messages', { count: group.messages }),
                 ]
                   .filter(Boolean)

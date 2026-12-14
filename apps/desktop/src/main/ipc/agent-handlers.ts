@@ -17,7 +17,7 @@ import {
   assertShellCommand,
   assertAgentSessionId,
   parseRequestResponse,
-} from './claude-validate'
+} from './agent-validate'
 import type { InvokeHandlers } from './handle'
 import { assertString } from './validate'
 import { projectRootOf } from './workspace-handlers'

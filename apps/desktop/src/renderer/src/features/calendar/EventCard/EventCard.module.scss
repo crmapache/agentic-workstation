@@ -102,62 +102,6 @@
   }
 }
 
-// Накладка: подложка опасности, значок по первой строке, кнопки - строкой под текстом справа.
-.clash {
-  display: grid;
-  grid-template-columns: var(--size-icon-md) minmax(0, 1fr);
-  gap: var(--space-1) var(--space-2);
-  padding: var(--space-2);
-  border: var(--border-width) solid
-    color-mix(in srgb, var(--color-danger) var(--tint-border), transparent);
-  border-radius: var(--radius-md);
-  background: var(--color-danger-soft);
-  color: var(--color-danger);
-  font-size: var(--font-size-sm);
-  line-height: var(--line-height-normal);
-}
-
-.clashSoft {
-  border-color: color-mix(in srgb, var(--color-warning) var(--tint-border), transparent);
-  background: color-mix(in srgb, var(--color-warning) var(--tint-soft), transparent);
-  color: var(--color-warning);
-}
-
-.clashSeen {
-  border-color: var(--color-border);
-  background: transparent;
-  color: var(--color-fg-muted);
-}
-
-.clashIcon {
-  display: flex;
-  align-items: center;
-  height: 1lh;
-
-  svg {
-    width: var(--size-icon-md);
-    height: var(--size-icon-md);
-  }
-}
-
-.clashText {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-0-5);
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
-.clashMeta {
-  color: var(--color-fg-muted);
-  font-size: var(--font-size-xs);
-  font-variant-numeric: tabular-nums;
-}
-
-.clashActions {
-  grid-column: 1 / -1;
-}
-
 // Действия встречи - справа внизу: «открыть в календаре» тише, Join - главным тоном.
 .actions {
   display: flex;

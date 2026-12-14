@@ -1,3 +1,5 @@
+import { isRecord } from '@shared/records'
+
 /**
  * Консоль вкладки агента (инструмент console): события CDP Runtime и Log → строки для модели.
  * Пишется, пока отладчик подключён - что было до этого, Chrome не повторяет.
@@ -17,9 +19,6 @@ type RemoteObject = {
   unserializableValue?: string
   description?: string
 }
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null
 
 /** Значение аргумента console.log словами: строка как есть, объект - его описание. */
 const previewOf = (arg: RemoteObject): string => {

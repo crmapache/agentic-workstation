@@ -1,0 +1,22 @@
+{
+  "name": "@agentic-workstation/feed-rules",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Чистые правила ленты, общие у окна IDE и телефона (ADR 0207): разбор Markdown с заборами ACC и формулами, копирование, формулы KaTeX, пресеты, команды на «/», часы прогона, подсветка находки, прилипание к низу, ответ на вопрос, субагент и флот workflow.",
+  "type": "module",
+  "exports": {
+    "./*": "./src/*.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "katex": "0.19.0",
+    "marked": "18.1.1"
+  },
+  "devDependencies": {
+    "typescript": "6.0.3",
+    "vitest": "5.0.5"
+  }
+}

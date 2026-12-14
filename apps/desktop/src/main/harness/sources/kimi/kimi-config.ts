@@ -3,10 +3,11 @@ import { basename } from 'node:path'
 import { parse } from 'smol-toml'
 
 import type { HarnessLevel, HarnessInactive } from '@shared/harness'
+import { isRecord } from '@shared/records'
 
 import type { FoundItem } from '../../scan/found-item'
 import { foundItem } from '../../scan/found-item'
-import { isRecord, readJson, readText } from '../../scan/harness-files'
+import { readJson, readText } from '../../scan/harness-files'
 import { metaText, tokensOf } from '../../scan/harness-markdown'
 import { hookItems } from '../../scan/hook-items'
 import { markdownFiles } from '../../scan/markdown-files'

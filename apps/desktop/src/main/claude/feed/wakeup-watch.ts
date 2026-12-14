@@ -1,6 +1,7 @@
 import type { CliTask, ToolFeedItem, CliTaskOutcome } from '@shared/conversation-feed'
+import { isRecord } from '@shared/records'
 
-import { isRecord, numberField, stringField } from '../cli/cli-messages'
+import { numberField, stringField } from '../cli/cli-messages'
 import type { FeedStore } from '../../agents/feed/feed-store'
 
 /** Инструмент, которым агент ставит себе будильник. */

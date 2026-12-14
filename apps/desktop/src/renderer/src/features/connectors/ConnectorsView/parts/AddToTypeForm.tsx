@@ -65,7 +65,7 @@ export const AddToTypeForm = ({ type, onAdded, onCancel }: AddToTypeFormProps) =
           variant="primary"
           icon={viaBrowser ? LogIn : Plus}
           disabled={form.isBusy}
-          onClick={form.submit}>
+          onClick={() => void form.submit()}>
           {t(viaBrowser ? 'connectors.add.submit' : 'connectors.add.submitPlain')}
         </Button>
       </div>

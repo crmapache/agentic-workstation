@@ -1,4 +1,3 @@
-import { useState, useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import type { QueueWorkdir, ScenarioQueue } from '@shared/scenario-queues'
@@ -7,30 +6,6 @@ import type { QueueStatus } from '../scenarios-queues.utils'
 import { useScenariosStore } from '../scenarios.store'
 import { useProviders } from '../../../state/providers.queries'
 import { WORD_LIST } from './QueueCard.constants'
-
-/**
- * Текущее время, пока часы идут: показание прогона - в секундах, поэтому шаг CLOCK_TICK_MS.
- * Стоящий прогон часы не двигает, и окно не перерисовывается зря.
- */
-export const useClock = (isTicking: boolean, interval: number): number => {
-  const [now, setNow] = useState(() => Date.now())
-
-  useEffect(() => {
-    if (!isTicking) return
-
-    const tick = () => setNow(Date.now())
-    // Первое показание сразу: иначе секунду висело бы время, когда часы стояли.
-    const first = window.setTimeout(tick, 0)
-    const timer = window.setInterval(tick, interval)
-
-    return () => {
-      window.clearTimeout(first)
-      window.clearInterval(timer)
-    }
-  }, [isTicking, interval])
-
-  return now
-}
 
 /**
  * Провайдеры сценариев очереди словами: «Claude Code». Имя - от главного процесса, как в окне

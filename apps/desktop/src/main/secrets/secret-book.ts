@@ -1,22 +1,19 @@
-import { randomUUID } from 'node:crypto'
-
+import { isRecord } from '@shared/records'
 import type { SecretUse } from '@shared/secrets'
 
+import { nodeOf } from '../cloud/edit-clock'
+import { SyncBook } from '../cloud/sync-book'
+import type { SyncEntry } from '../cloud/sync-book'
+import type { RecordField } from '../cloud/sync-records'
+import { fieldsOf } from '../cloud/sync-records'
 import type { Vault } from '../storage/vault'
-import { NODE_ID, newNodeId, TrackerClock } from '../tracker/tracker-clock'
-import type { RecordField } from '../tracker/tracker-records'
-import { fieldsOf } from '../tracker/tracker-records'
 import type { SecretEntry, SecretFolder, SecretRecord, SecretRecordKind } from './secret-records'
 import {
   entryOf,
   folderOf,
-  sameSecrets,
-  decodeSecret,
-  encodeSecret,
-  mergeSecrets,
-  stampsOfSecret,
   FOLDER_RECORD_KIND,
   SECRET_RECORD_KIND,
+  SECRET_RECORD_KINDS,
 } from './secret-records'
 
 /** Ключ книги в файле хранилища: всё содержимое - одной строкой под шифром связки ключей. */
@@ -27,8 +24,6 @@ const BOOK_KEY = 'book'
  * курсор уже ушёл за них, поэтому после обновления забор идёт с начала один раз.
  */
 const BOOK_VERSION = 2
-
-const SAVE_DELAY_MS = 300
 
 /** Сколько использований помнить на запись: журнал для человека, а не архив. */
 const USES_PER_ENTRY = 50
@@ -52,21 +47,18 @@ type StoredBook = {
   uses: Record<string, SecretUse[]>
 }
 
-type Entry = { record: SecretRecord; rev: number; dirty: boolean }
+type SecretState = Pick<StoredBook, 'account' | 'cursor' | 'uses'>
 
-/** local - своя правка (её надо отправить), remote - из облака, uses - журнал этого компьютера. */
-export type SecretBookChange = 'local' | 'remote' | 'uses'
+/** Своя перемена книги сверх облачных: uses - журнал этого компьютера, в облако не уходит. */
+type UsesChange = 'uses'
 
-const isObject = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
+const entriesOf = (raw: unknown): Map<string, SyncEntry<SecretRecordKind>> => {
+  const entries = new Map<string, SyncEntry<SecretRecordKind>>()
 
-const entriesOf = (raw: unknown): Map<string, Entry> => {
-  const entries = new Map<string, Entry>()
-
-  if (!isObject(raw)) return entries
+  if (!isRecord(raw)) return entries
 
   for (const [id, stored] of Object.entries(raw)) {
-    if (!isObject(stored)) continue
+    if (!isRecord(stored)) continue
 
     const kind = stored['k'] === FOLDER_RECORD_KIND ? FOLDER_RECORD_KIND : SECRET_RECORD_KIND
 
@@ -81,40 +73,32 @@ const entriesOf = (raw: unknown): Map<string, Entry> => {
 }
 
 const usesOf = (raw: unknown): Record<string, SecretUse[]> => {
-  if (!isObject(raw)) return {}
+  if (!isRecord(raw)) return {}
 
   return Object.fromEntries(
     Object.entries(raw).map(([id, list]) => [
       id,
-      Array.isArray(list) ? (list.filter(isObject) as SecretUse[]) : [],
+      Array.isArray(list) ? (list.filter(isRecord) as SecretUse[]) : [],
     ]),
   )
 }
 
 /**
  * Записи хранилища в памяти и в зашифрованном файле (Vault, safeStorage): открытым текстом на
- * диск не ложится ни строки, а без связки ключей книга ничего не пишет. Своя правка ставит полю
- * отметку часов и метку «не отправлено»; запись из облака сливается по полю. Устроена как книга
- * трекера (tracker-book.ts) - синхронизация берёт обе одним заходом (cloud-books.ts).
+ * диск не ложится ни строки, а без связки ключей книга ничего не пишет. Книга облака
+ * (cloud/sync-book.ts), как трекер: своя правка ставит полю отметку часов и метку «не
+ * отправлено», запись из облака сливается по полю; синхронизация берёт обе книги одним заходом
+ * (cloud-books.ts). Здесь - виды записей хранилища, формат файла и журнал использований.
  */
-export class SecretBook {
-  readonly clock: TrackerClock
-  private saving: ReturnType<typeof setTimeout> | null = null
-  private writing: Promise<void> = Promise.resolve()
-  private readonly listeners = new Set<(change: SecretBookChange) => void>()
-
+export class SecretBook extends SyncBook<SecretRecordKind, SecretState, UsesChange> {
   private constructor(
     private readonly vault: Vault,
     private readonly node: string,
-    private readonly entries: Map<string, Entry>,
-    private state: Pick<StoredBook, 'account' | 'cursor' | 'uses'>,
+    entries: Map<string, SyncEntry<SecretRecordKind>>,
+    state: SecretState,
     now: () => number,
   ) {
-    this.clock = new TrackerClock(node, now)
-
-    for (const entry of entries.values()) {
-      for (const stamp of stampsOfSecret(entry.record)) this.clock.observe(stamp)
-    }
+    super(entries, state, SECRET_RECORD_KINDS, node, now)
   }
 
   static load(vault: Vault, now: () => number = Date.now): SecretBook {
@@ -123,15 +107,12 @@ export class SecretBook {
     try {
       const parsed = JSON.parse(vault.get(BOOK_KEY) ?? '{}') as unknown
 
-      if (isObject(parsed)) stored = parsed
+      if (isRecord(parsed)) stored = parsed
     } catch (error) {
       console.warn('[secrets] книга хранилища не разобралась', error)
     }
 
-    const node =
-      typeof stored['node'] === 'string' && NODE_ID.test(stored['node'])
-        ? stored['node']
-        : newNodeId()
+    const node = nodeOf(stored['node'])
 
     return new SecretBook(
       vault,
@@ -156,12 +137,6 @@ export class SecretBook {
     return this.vault.available
   }
 
-  onChange(listener: (change: SecretBookChange) => void): () => void {
-    this.listeners.add(listener)
-
-    return () => this.listeners.delete(listener)
-  }
-
   /** Все записи, удалённые тоже (отметки удаления): кто читает, тот и отбирает живые. */
   all(): SecretEntry[] {
     return this.records(SECRET_RECORD_KIND).map(entryOf)
@@ -180,42 +155,7 @@ export class SecretBook {
 
   /** Новая запись хранилища или папка; values - её поля. */
   create(values: Record<string, unknown>, kind: SecretRecordKind = SECRET_RECORD_KIND): string {
-    const id = randomUUID()
-
-    this.entries.set(id, { record: { id, kind, fields: {} }, rev: 0, dirty: true })
-    this.write(id, values)
-
-    return id
-  }
-
-  /**
-   * Правка полей. Поле с тем же значением новой отметки не получает: пустая правка перебила бы
-   * настоящую правку другого компьютера. Возвращает, поменялось ли что-то.
-   */
-  write(id: string, values: Record<string, unknown>): boolean {
-    const entry = this.entries.get(id)
-
-    if (!entry) return false
-
-    let changed = false
-
-    for (const [name, raw] of Object.entries(values)) {
-      if (raw === undefined) continue
-
-      const current = entry.record.fields[name]
-
-      if (current && JSON.stringify(current[0]) === JSON.stringify(raw)) continue
-
-      entry.record.fields[name] = [raw, this.clock.tick()]
-      changed = true
-    }
-
-    if (changed) {
-      entry.dirty = true
-      this.changed('local')
-    }
-
-    return changed
+    return this.add(kind, values)
   }
 
   uses(id: string): SecretUse[] {
@@ -233,139 +173,15 @@ export class SecretBook {
     this.save()
   }
 
-  // --- облако -------------------------------------------------------------------------------
-
-  get account(): string | null {
-    return this.state.account
-  }
-
-  get cursor(): number {
-    return this.state.cursor
-  }
-
-  set cursor(value: number) {
-    this.state.cursor = value
-    this.save()
-  }
-
-  get pending(): number {
-    return [...this.entries.values()].filter((entry) => entry.dirty).length
-  }
-
-  outgoing(): { id: string; baseRev: number; text: string }[] {
-    return [...this.entries.values()]
-      .filter((entry) => entry.dirty)
-      .map((entry) => ({
-        id: entry.record.id,
-        baseRev: entry.rev,
-        text: encodeSecret(entry.record),
-      }))
-  }
-
-  /** Облако приняло запись своей: новая версия; не правили, пока шёл запрос, - отправлена. */
-  acknowledge(id: string, rev: number, text: string) {
-    const entry = this.entries.get(id)
-
-    if (!entry) return
-
-    entry.rev = rev
-    if (encodeSecret(entry.record) === text) entry.dirty = false
-    this.save()
-  }
-
-  /** Записи из облака: свои (записи и папки хранилища) слить, чужие (трекер) пропустить. */
-  absorb(pulled: { id: string; rev: number; text: string }[]) {
-    let changed = false
-
-    for (const item of pulled) {
-      const remote = decodeSecret(item.id, item.text)
-
-      if (!remote) continue
-
-      const entry = this.entries.get(item.id)
-
-      // Тот же id другим видом бывает только у битой записи: вид записи не меняется.
-      if (entry && entry.record.kind !== remote.kind) continue
-
-      for (const stamp of stampsOfSecret(remote)) this.clock.observe(stamp)
-
-      const merged = entry ? mergeSecrets(entry.record, remote) : remote
-
-      if (entry && sameSecrets(entry.record, merged) && entry.rev === item.rev && !entry.dirty)
-        continue
-
-      this.entries.set(item.id, {
-        record: merged,
-        rev: item.rev,
-        dirty: !sameSecrets(merged, remote),
-      })
-      changed = true
-    }
-
-    if (changed) this.changed('remote')
-    else this.save()
-  }
-
-  rebase(id: string, rev: number) {
-    const entry = this.entries.get(id)
-
-    if (!entry) return
-
-    entry.rev = rev
-    this.save()
-  }
-
-  /** Всё своё - к отправке заново, забор - с начала (другой аккаунт, облако из бэкапа). */
-  restart() {
-    for (const entry of this.entries.values()) {
-      entry.rev = 0
-      entry.dirty = true
-    }
-
-    this.state.cursor = 0
-    this.changed('local')
-  }
-
-  switchAccount(account: string) {
-    this.state.account = account
-    this.restart()
-  }
-
-  /** Записать на диск сейчас (выход из IDE). */
-  async flush() {
-    if (this.saving) {
-      clearTimeout(this.saving)
-      this.saving = null
-      this.persist()
-    }
-
-    await this.writing
-  }
-
   private records(kind: SecretRecordKind): SecretRecord[] {
     return [...this.entries.values()]
       .map((entry) => entry.record)
       .filter((record) => record.kind === kind)
   }
 
-  private changed(change: SecretBookChange) {
-    this.save()
-
-    for (const listener of this.listeners) listener(change)
-  }
-
-  private save() {
-    if (this.saving) return
-
-    this.saving = setTimeout(() => {
-      this.saving = null
-      this.persist()
-    }, SAVE_DELAY_MS)
-  }
-
-  private persist() {
+  protected snapshot() {
     // Без шифрования - ни строки на диск: записи живут в памяти до выхода, окно говорит об этом.
-    if (!this.vault.available) return
+    if (!this.vault.available) return null
 
     const records: Record<string, StoredEntry> = {}
 
@@ -380,8 +196,6 @@ export class SecretBook {
 
     const book: StoredBook = { version: BOOK_VERSION, node: this.node, ...this.state, records }
 
-    this.writing = this.writing
-      .then(() => this.vault.set(BOOK_KEY, JSON.stringify(book)))
-      .catch((error: unknown) => console.warn('[secrets] книга хранилища не записалась', error))
+    return { write: () => this.vault.set(BOOK_KEY, JSON.stringify(book)), label: 'secrets' }
   }
 }

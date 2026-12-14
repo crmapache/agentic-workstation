@@ -14,8 +14,6 @@ const HINT_CHARS = 4
  * не уходит ни окну, ни телефону: окну - только есть ли он и последние четыре знака.
  */
 export class VoiceStore {
-  private writing: Promise<void> = Promise.resolve()
-
   private constructor(
     private current: VoiceSettings,
     private readonly file: JsonFile<VoiceSettings>,
@@ -58,8 +56,7 @@ export class VoiceStore {
   async set(value: unknown): Promise<VoiceSettings> {
     const next = parseVoiceSettings(value)
 
-    this.writing = this.writing.catch(() => undefined).then(() => this.file.write(next))
-    await this.writing
+    await this.file.write(next)
     this.current = next
 
     return next

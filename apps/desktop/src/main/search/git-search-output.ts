@@ -1,4 +1,4 @@
-import type { ByteRecord } from './record-reader'
+import type { ByteRecord } from '../git/record-reader'
 import { GIT_GITLINK_MODE, GIT_SYMLINK_MODE } from './search.constants'
 
 /**

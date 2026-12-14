@@ -16,6 +16,7 @@ import {
   monthYearLabel,
   weekdayDayLabel,
 } from '../../../lib/dates.utils'
+import { useTimeFieldMeridiem } from '../../../state/clock.hooks'
 import styles from './ReminderModal.module.scss'
 import type { ReminderModalProps } from './ReminderModal.types'
 import { soonOf, todayOf, momentOf } from './ReminderModal.utils'
@@ -26,6 +27,7 @@ import { soonOf, todayOf, momentOf } from './ReminderModal.utils'
  */
 export const ReminderModal = ({ onClose }: ReminderModalProps) => {
   const { t } = useTranslation()
+  const meridiem = useTimeFieldMeridiem()
   const actions = useInboxActions()
   const [openedAt] = useState(() => Date.now())
   const [soon] = useState(() => soonOf(openedAt))
@@ -85,6 +87,7 @@ export const ReminderModal = ({ onClose }: ReminderModalProps) => {
             onChange={setDay}
           />
           <TimeField
+            meridiem={meridiem}
             label={t('inbox.remind.at')}
             hourLabel={t('inbox.remind.hour')}
             minuteLabel={t('inbox.remind.minute')}

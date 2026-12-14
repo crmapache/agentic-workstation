@@ -3,10 +3,10 @@ import { useEffect } from 'react'
 import type { ScenarioDraftOutcome } from '@shared/scenario-view'
 import type { ScenarioScope } from '@shared/scenarios'
 
-import { scopeFor, freshDraftId } from '../scenarios-forms.utils'
 import { useScenariosStore } from '../scenarios.store'
 import { invoke } from '../../../lib/ipc'
 import { useAuthorStore } from './AuthorModal.store'
+import { scopeFor, freshDraftId } from './AuthorModal.utils'
 
 /**
  * Отказ IPC - тоже ответ, а не вечная полоса «пишет». Но словами окна, кодом: текст исключения

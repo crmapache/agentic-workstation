@@ -9,11 +9,11 @@ import {
   askAnswers,
   togglePick,
   askAnswered,
-  openOwnAnswer,
   nextUnanswered,
   writeOwnAnswer,
   EMPTY_ASK_DRAFT,
   firstUnanswered,
+  toggleOwnAnswer,
 } from '../ask-draft.utils'
 import { useComposerStore } from '../composer.store'
 import { useConversationActions } from '../conversation-actions.hooks'
@@ -36,7 +36,8 @@ const NO_COMMANDS: readonly CommandEntry[] = []
 /**
  * Вопрос с вариантами (как в ACC): черновик ответов - вне карточки (смена вкладки её
  * пересобирает), цифры 1-9 выбирают вариант текущего вопроса, «Other» - на следующей
- * цифре; одиночный выбор сам ведёт к следующему вопросу, множественный - по Enter.
+ * цифре (у нескольких вариантов она снимается, как галочка); одиночный выбор сам ведёт к
+ * следующему вопросу, множественный - по Enter.
  * Enter: всё отвечено - отправить, иначе - к следующему неотвеченному; так же и из поля
  * своего ответа (rootRef - карточка: в ней ищется поле следующего вопроса). Чужие поля и
  * черновик в поле сообщения не трогаем.
@@ -103,13 +104,15 @@ export const useQuestion = (
     else paneKeys?.focus()
   }
 
-  const openOther = (index: number) => {
+  const toggleOther = (index: number) => {
     const question = questions[index]
 
     if (!question) return
 
-    setOpenedHere((current) => [...current, index])
-    write((current) => openOwnAnswer(current, question, index))
+    // Открытое нажатием поле забирает фокус; закрытое - нечему.
+    if (draftNow().custom[index] === undefined) setOpenedHere((current) => [...current, index])
+
+    write((current) => toggleOwnAnswer(current, question, index))
   }
 
   const pick = (index: number, label: string) => {
@@ -151,7 +154,7 @@ export const useQuestion = (
     event.preventDefault()
 
     if (option) pick(active, option.label)
-    else openOther(active)
+    else toggleOther(active)
 
     return true
   }, !isCollapsed)
@@ -165,7 +168,7 @@ export const useQuestion = (
     setActive,
     toggleCollapsed: () => setIsCollapsed((value) => !value),
     pick,
-    openOther,
+    toggleOther,
     writeOwn: (index: number, tokens: DraftToken[]) =>
       write((current) => writeOwnAnswer(current, index, tokens)),
     enterFrom,

@@ -1,11 +1,12 @@
 import { useTranslation } from 'react-i18next'
 
+import { dueMoment } from '@shared/tracker-repeat'
+
 import { Switch } from '@agentic-workstation/ui/Switch'
 
 import type { AutoRunFieldProps } from '../CardModal.types'
 import { autoRunHint } from '../CardModal.utils'
 import { useDueLabel, useFailureText } from '../../tracker.hooks'
-import { dueMomentOf } from '../../tracker.utils'
 
 /**
  * Запуск сценария карточки в срок на этом компьютере. Под переключателем - что будет: без срока
@@ -16,7 +17,7 @@ export const AutoRunField = ({ form, card, now }: AutoRunFieldProps) => {
   const { t } = useTranslation()
   const failureText = useFailureText()
   const when = useDueLabel(form.due, new Date(now).setHours(0, 0, 0, 0))
-  const moment = form.due ? dueMomentOf(form.due) : null
+  const moment = form.due ? dueMoment(form.due) : null
   // Прошлое о карточке верно, пока в форме тот же срок, что у неё на доске.
   const sameDue = card !== null && JSON.stringify(card.due) === JSON.stringify(form.due)
   const failure = sameDue && form.autoRun ? card.autoRunFailure : null

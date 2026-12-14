@@ -1,4 +1,5 @@
 import type { SearchHit, SearchAnswer, AiSearchOutcome } from '@shared/claude-search'
+import type { FleetTranscript } from '@shared/conversation-feed'
 import type { AsideExchange } from '@shared/panel-extras'
 import type { ProviderId } from '@shared/providers'
 import type { RewindOutcome, RewindPreview } from '@shared/rewind'
@@ -10,6 +11,7 @@ import type {
   AsideAnswerWire,
   RewindOutcomeWire,
   RewindPreviewWire,
+  FleetTranscriptWire,
 } from '@agentic-workstation/remote-protocol/conversation-wire-types'
 
 import type { Redact } from './fit'
@@ -128,6 +130,24 @@ export const asideAnswerWire = (
   const cut = fitValue(clean, READ_BUDGET)
 
   return { ...(cut ?? { ...clean, text: '', notice: '', message: '' }), truncated: true }
+}
+
+/**
+ * Разговор агента флота: пути - метками папок, длиннее кадра - урезан с пометкой и флагом
+ * truncated, как ответ вопроса сбоку. Не влез и урезанным - без текста, флаг скажет, что смотреть
+ * в IDE.
+ */
+export const fleetTranscriptWire = (
+  transcript: FleetTranscript,
+  redact: Redact,
+): FleetTranscriptWire => {
+  const clean = redactStrings({ ...transcript }, redact) as FleetTranscriptWire
+
+  if (sizeOf(clean) <= READ_BUDGET) return clean
+
+  const cut = fitValue(clean, READ_BUDGET)
+
+  return { ...(cut ?? { ...clean, prompt: '', steps: [], output: '' }), truncated: true }
 }
 
 /** Предпросмотр отката: пути файлов - метками папок. */

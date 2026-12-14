@@ -1,21 +1,17 @@
 import { realpathSync } from 'node:fs'
-import { sep, relative, normalize, isAbsolute } from 'node:path'
+import { normalize } from 'node:path'
 
 import type { DefinitionAnswer } from '@shared/definitions'
 
+import { windowPathInside } from '../fs/project-paths'
 import type { DefinitionAsk } from './definition-link'
 import type { JobAnswer, DefinitionJob } from './definition.types'
 
 const NONE: JobAnswer = { kind: 'none' }
 
-/** Путь от корня через «/», если файл в проекте; null - он за проектом. */
-const insideRoot = (rootPath: string, file: string): string | null => {
-  const fromRoot = relative(rootPath, file)
-  const isOutside =
-    fromRoot === '' || fromRoot === '..' || fromRoot.startsWith(`..${sep}`) || isAbsolute(fromRoot)
-
-  return isOutside ? null : fromRoot.split(sep).join('/')
-}
+/** Путь от корня для окна (NFC, через «/»), если файл в проекте; null - он за проектом. */
+const insideRoot = (rootPath: string, file: string): string | null =>
+  windowPathInside(rootPath, file, { allowRoot: false })
 
 /**
  * «Где определено» для редактора (ADR 0061): вопрос - процессу определений, ответ - путём, каким

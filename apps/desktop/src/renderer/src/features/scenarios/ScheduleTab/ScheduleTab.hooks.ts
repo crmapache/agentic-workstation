@@ -8,9 +8,8 @@ import { invoke } from '../../../lib/ipc'
 
 /**
  * Что делают со строкой расписания. Правка открывает окно часа своими ответами (они принадлежат
- * записи), удаление - после вопроса. Run now делает сейчас то, что сделал бы час: новая очередь
- * с ответами, worktree и провайдером записи - в назначенный час никто не отвечал бы заново, и
- * сейчас незачем. Пропущенный разовый час, запущенный так, своё отслужил и уходит.
+ * записи), удаление - после вопроса. Run now - прогон этого часа сейчас: собирает его и подводит
+ * итог часа главный процесс (`scenarios:runHour`, ADR 0209), окно только зовёт и открывает очереди.
  */
 export const useScheduleActions = (project: ScenariosProject) => {
   const actions = useScenarioActions()
@@ -19,14 +18,10 @@ export const useScheduleActions = (project: ScenariosProject) => {
   const setTab = useScenariosStore((store) => store.setTab)
   const [doomed, setDoomed] = useState<TimetableRow | null>(null)
 
-  const runNow = async ({ schedule, missed }: TimetableRow) => {
-    const outcome = await invoke('scenarios:start', {
+  const runNow = async ({ schedule }: TimetableRow) => {
+    const outcome = await invoke('scenarios:runHour', {
       projectId: project.id,
-      scenarioId: schedule.scenarioId,
-      scope: schedule.scope,
-      inputs: schedule.inputs,
-      provider: schedule.provider,
-      target: { kind: 'new', worktree: schedule.worktree },
+      scheduleId: schedule.id,
     })
 
     if (!outcome.ok) {
@@ -34,8 +29,6 @@ export const useScheduleActions = (project: ScenariosProject) => {
 
       return
     }
-
-    if (missed && schedule.repeat === 'once') void actions.unschedule(project.id, schedule.id)
 
     setTab('queues')
   }

@@ -1,3 +1,5 @@
+import { isRecord } from '@shared/records'
+
 import { keyOf } from '../stats-keys'
 import { IDLE_GAP_MS } from '../stats.constants'
 import { isMachineText } from '../transcripts/line-facts'
@@ -8,7 +10,6 @@ import type { CodexCarry } from './codex-carry'
 import type { Json, CodexToolFact } from './codex-facts'
 import {
   text,
-  isRecord,
   itemToolOf,
   userTextOf,
   itemEditsOf,

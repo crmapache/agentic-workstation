@@ -4,20 +4,14 @@ import { useTranslation } from 'react-i18next'
 import { Modal } from '@agentic-workstation/ui/Modal'
 import { Tabs } from '@agentic-workstation/ui/Tabs'
 
+import { SETTINGS_SECTION_IDS } from '../settings.constants'
 import { useSettingsStore } from '../settings.store'
-import { SETTINGS_SECTIONS } from './SettingsDialog.constants'
-import { AppearancePane } from './parts/AppearancePane'
-import { CalendarPane } from './parts/CalendarPane'
-import { ChatPane } from './parts/ChatPane'
-import { GitPane } from './parts/GitPane'
-import { ServiceAiPane } from './parts/ServiceAiPane'
-import { SoundsPane } from './parts/SoundsPane'
-import { VoicePane } from './parts/VoicePane'
+import { SECTIONS } from './SettingsDialog.constants'
 
 /**
  * Настройки IDE (⌘,, Settings… в меню программы, шестерёнка внизу левой полосы, действие
  * поиска): широкое окно во всю высоту, слева меню разделов, справа раздел - строками
- * настроек. Разделов будет больше: новый - пункт в SETTINGS_SECTIONS и свой вид. Всё
+ * настроек. Новый раздел - id в SETTINGS_SECTION_IDS и строка в SECTIONS (значок и вид). Всё
  * меняется сразу, подтверждать нечего; окно под настройками не темнеет - размер текста
  * видно на самой IDE.
  */
@@ -27,11 +21,13 @@ export const SettingsDialog = () => {
   const section = useSettingsStore((state) => state.section)
   const close = useSettingsStore((state) => state.close)
   const showSection = useSettingsStore((state) => state.showSection)
-  const items = SETTINGS_SECTIONS.map(({ id, icon }) => ({
+  const items = SETTINGS_SECTION_IDS.map((id) => ({
     id,
-    icon,
+    icon: SECTIONS[id].icon,
     label: t(`settings.sections.${id}`),
   }))
+  // Смена раздела перемонтирует панель: у каждого раздела свой тип компонента.
+  const { Pane } = SECTIONS[section]
 
   return (
     <Modal
@@ -52,13 +48,7 @@ export const SettingsDialog = () => {
         />
       }
       onClose={close}>
-      {section === 'appearance' && <AppearancePane />}
-      {section === 'chat' && <ChatPane />}
-      {section === 'sounds' && <SoundsPane />}
-      {section === 'ai' && <ServiceAiPane />}
-      {section === 'voice' && <VoicePane />}
-      {section === 'git' && <GitPane />}
-      {section === 'calendar' && <CalendarPane />}
+      <Pane />
     </Modal>
   )
 }

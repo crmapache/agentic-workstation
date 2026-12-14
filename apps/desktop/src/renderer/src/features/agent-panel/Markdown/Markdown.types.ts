@@ -47,13 +47,5 @@ export type InlineCodeProps = {
   text: string
 }
 
-/** Формула из разбора (`markdown-lexer.ts`): LaTeX без разделителей, блок или строка. */
-export type MathToken = {
-  type: 'math'
-  raw: string
-  text: string
-  display: boolean
-}
-
 /** Выравнивание колонки таблицы. */
 export type ColumnAlign = 'left' | 'center' | 'right'

@@ -1,10 +1,11 @@
 import type { DraftChip } from '@shared/message-draft'
 import type { ProviderId } from '@shared/providers'
+import { PROVIDER_IDS } from '@shared/providers'
 
 import { useBarArrangement } from './bar-buttons.store'
 import { shownIds } from './bar-buttons.utils'
 import { useChatHandoffStore } from './chat-handoff.store'
-import { PANEL_PROVIDERS, PROVIDER_VIEW_OF, PROVIDER_VIEW_IDS } from './layout.constants'
+import { PROVIDER_VIEW_OF, PROVIDER_VIEW_IDS } from './layout.constants'
 import { useLayoutStore } from './layout.store'
 import { useProviders } from './providers.queries'
 import { useActiveProject } from './workspace.queries'
@@ -26,7 +27,7 @@ export const useChatTargets = () => {
   const showProviderView = useLayoutStore((state) => state.showProviderView)
   const shown = shownIds(PROVIDER_VIEW_IDS, arrangement, 'top')
   const order = (id: ProviderId) => shown.indexOf(PROVIDER_VIEW_OF[id])
-  const targets: ChatTarget[] = PANEL_PROVIDERS.filter((id) => order(id) >= 0)
+  const targets: ChatTarget[] = PROVIDER_IDS.filter((id) => order(id) >= 0)
     .sort((a, b) => order(a) - order(b))
     // Список ещё не пришёл - пункт доступен: отказ, если он будет, скажет сама панель.
     .map((id) => ({

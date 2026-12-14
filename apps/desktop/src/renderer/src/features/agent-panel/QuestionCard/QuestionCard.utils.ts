@@ -22,7 +22,3 @@ export const answerPairs = (tool: ToolFeedItem): { question: string; answer: str
     .map((question) => ({ question, answer: answers.get(question) ?? '' }))
     .filter((pair) => pair.answer.trim())
 }
-
-/** Время ЧЧ:ММ - когда ответили. */
-export const clockTime = (at: number): string =>
-  new Date(at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })

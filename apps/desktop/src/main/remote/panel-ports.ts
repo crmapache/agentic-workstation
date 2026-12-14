@@ -98,6 +98,7 @@ export const claudePort = (claude: ClaudeService): ConversationsPort => ({
   cancelCarryOn: (id) => claude.panel.carryOn.cancel(id),
   askAside: (id, question, askId) => claude.panel.aside.askFor(id, question, askId),
   cancelAside: (id, askId) => claude.panel.aside.cancel(id, askId),
+  readFleetAgent: (id, fleetAgentId) => claude.readFleetAgent(id, fleetAgentId),
 })
 
 /**

@@ -1,5 +1,7 @@
 import { MINUTE_MS, SECOND_MS } from '@shared/time-units'
 
+import { compactTokens } from '@agentic-workstation/feed-rules/agent-run'
+
 /**
  * Цифры сценариев для людей - одни на весь вид: карточка очереди, окно прогона и история
  * показывают одну и ту же цену и длительность одинаково.
@@ -26,13 +28,8 @@ export const formatDuration = (ms: number): string => {
   return `${Math.floor(minutes / 60)}h ${pad(minutes % 60)}m ${pad(total % 60)}s`
 }
 
-/** Число токенов коротко: «950», «12.4k», «1.2M». */
-export const formatTokens = (tokens: number): string => {
-  if (tokens < 1000) return String(tokens)
-  if (tokens < 1_000_000) return `${(tokens / 1000).toFixed(tokens < 10_000 ? 1 : 0)}k`
-
-  return `${(tokens / 1_000_000).toFixed(1)}M`
-}
+/** Число токенов коротко: «950», «12.4k», «1.2M» - как на телефоне (feed-rules/agent-run). */
+export const formatTokens = compactTokens
 
 /** Деньги: доллары с центами, копеечное - с третьим знаком, иначе $0.00 читалось бы «даром». */
 export const formatCost = (usd: number): string =>

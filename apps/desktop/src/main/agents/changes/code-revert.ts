@@ -1,13 +1,13 @@
 import { randomBytes } from 'node:crypto'
 import { rm, rename, readFile, realpath, writeFile } from 'node:fs/promises'
-import { sep, dirname, relative } from 'node:path'
+import { dirname, relative } from 'node:path'
 
 import type { PatchHunk } from '@shared/conversation-feed'
 import type { RewindPreview } from '@shared/rewind'
 import { REWIND_FILES_LISTED } from '@shared/rewind'
 
 import { hunkCounts } from '../feed/unified-diff'
-import { resolveInsideRoot } from '../../fs/project-paths'
+import { escapesRoot, resolveInsideRoot } from '../../fs/project-paths'
 import { sideOf, reverseHunks } from './reverse-patch'
 
 /**
@@ -53,9 +53,7 @@ const insideProject = async (root: string, path: string): Promise<string | null>
     realpath(root).catch(() => root),
     realpath(dirname(absolute)).catch(() => dirname(absolute)),
   ])
-  const fromRoot = relative(realRoot, realDir)
-
-  return fromRoot === '..' || fromRoot.startsWith(`..${sep}`) ? null : absolute
+  return escapesRoot(relative(realRoot, realDir)) ? null : absolute
 }
 
 /** Файл после обратной правки; undefined - файл с тех пор меняли, вернуть нельзя. */

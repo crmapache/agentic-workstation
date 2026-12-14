@@ -6,12 +6,12 @@ import { HelpButton } from '@agentic-workstation/ui/HelpButton'
 import { Modal } from '@agentic-workstation/ui/Modal'
 import { TextArea } from '@agentic-workstation/ui/TextArea'
 
-import { draftErrorCode } from '../scenarios-forms.utils'
 import { ScenarioAlert } from '../ScenarioAlert/ScenarioAlert'
 import type { ScenariosTabProps } from '../ScenariosView/ScenariosView.types'
 import { useScenarioShelves } from '../../../state/scenarios.queries'
 import { useScenarioDraft } from './AuthorModal.hooks'
 import styles from './AuthorModal.module.scss'
+import { draftErrorCode } from './AuthorModal.utils'
 import { ChoiceRows } from './parts/ChoiceRows'
 import { DraftWait } from './parts/DraftWait'
 

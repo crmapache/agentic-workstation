@@ -1,11 +1,10 @@
 import { createHash } from 'node:crypto'
 import type { BigIntStats } from 'node:fs'
-import { sep, relative, isAbsolute } from 'node:path'
 
 import type { TextHash, FileFailure, FileVersion } from '@shared/fs'
 
 import { outsidePath } from './path-location'
-import { resolveInsideRoot } from './project-paths'
+import { windowPathInside, resolveInsideRoot } from './project-paths'
 import { UTF8_BOM, DENIED_CODES, BINARY_SNIFF_BYTES } from './text-file.constants'
 
 /** Версия файла (shared/fs FileVersion) из его сведений. */
@@ -29,7 +28,7 @@ export const failureOf = (error: unknown, path: string): FileFailure => {
 }
 
 /** Абсолютный путь файла проекта; путь окна за корень - ошибка, а не чтение. */
-export const insideRoot = (rootPath: string, relativePath: string): string => {
+export const resolveInsideRootOrThrow = (rootPath: string, relativePath: string): string => {
   const absolute = resolveInsideRoot(rootPath, relativePath)
 
   if (absolute === null) throw new Error(`Путь выходит за пределы проекта: ${relativePath}`)
@@ -49,14 +48,9 @@ export const outsideFile = (path: string): string => {
   return absolute
 }
 
-/** Путь от корня до настоящего файла через «/» или null, если файл за корнем. */
-export const relativeInside = (realRoot: string, realPath: string): string | null => {
-  const fromRoot = relative(realRoot, realPath)
-
-  if (fromRoot === '..' || fromRoot.startsWith(`..${sep}`) || isAbsolute(fromRoot)) return null
-
-  return fromRoot.split(sep).join('/')
-}
+/** Путь от корня до настоящего файла для окна (NFC, через «/») или null, если файл за корнем. */
+export const relativeInside = (realRoot: string, realPath: string): string | null =>
+  windowPathInside(realRoot, realPath, { allowRoot: true })
 
 /**
  * Начало файла похоже на текст: без нулей и валидный UTF-8. Буква, разрезанная краем

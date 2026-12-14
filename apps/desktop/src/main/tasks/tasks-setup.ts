@@ -21,15 +21,14 @@ import { InboxService } from '../inbox/inbox-service'
 import type { StoredInbox } from '../inbox/inbox-service'
 import { broadcast } from '../ipc/broadcast'
 import type { ScenarioProvider } from '../providers/scenario-provider'
-import { serviceAuthorAsk, serviceGoalChecks } from '../providers/service-work'
+import { serviceTaskAuthor } from '../providers/service-task-author'
+import { workModels, serviceGoalChecks } from '../providers/service-work'
 import type { ServiceAiService } from '../service-ai/service-ai-service'
 import type { StatsService } from '../statistics/stats-service'
 import { JsonFile } from '../storage/json-file'
 import { openExternalWeb } from '../window/open-external'
 import type { WorkspaceService } from '../workspace/workspace-service'
 import type { PanelRegistry } from '../agents/panel/panel-registry'
-import { claudeGoalChecks } from '../providers/claude/claude-goal-checks'
-import { claudeTaskAuthor } from '../providers/claude/claude-task-author'
 import type { TaskAuthor } from './task-author'
 import { TaskBook } from './task-book'
 import type { StoredTasks } from './task-book'
@@ -119,6 +118,7 @@ export const startTasks = async (setup: TasksSetup): Promise<Tasks> => {
   const work = {
     setting: () => setup.serviceAi.value,
     runner: (id: ProviderId) => setup.providers.get(id) ?? null,
+    models: workModels(claude),
     dataDir: setup.dataDir,
   }
   const chats = taskChats({
@@ -150,11 +150,7 @@ export const startTasks = async (setup: TasksSetup): Promise<Tasks> => {
       book: goalBook,
       probe: (projectPath, server, tool, args, signal) =>
         connectors.goals.probe({ projectPath, server, tool, args, signal }),
-      checker: serviceGoalChecks(
-        work,
-        claudeGoalChecks(claude, connectors, setup.dataDir, () => setup.serviceAi.value.model),
-        (projectPath) => connectors.goals.readTools(projectPath),
-      ),
+      checker: serviceGoalChecks(work, (projectPath) => connectors.goals.readTools(projectPath)),
     },
   })
   const goals = tasks.goals.desk
@@ -208,13 +204,7 @@ export const startTasks = async (setup: TasksSetup): Promise<Tasks> => {
   return {
     tasks,
     inbox,
-    author: claudeTaskAuthor(
-      claude,
-      connectors,
-      setup.dataDir,
-      () => setup.serviceAi.value.model,
-      () => serviceAuthorAsk(work),
-    ),
+    author: serviceTaskAuthor(work, connectors),
     shutdown: () => {
       clearInterval(clock)
       clearTimeout(first)

@@ -1,17 +1,15 @@
 /**
  * Часы и дни окна. Интерфейс английский - и даты по-английски, а не по языку системы: «Nov
- * 10» рядом с «Today», а не «10 нояб.». Часы - 24-часовые, как в панели.
+ * 10» рядом с «Today», а не «10 нояб.». Час - по настройке IDE (shared/clock.ts, ADR 0206):
+ * каждая функция, которая показывает час, берёт формат явно - его даёт useClockFormat.
  */
 
+import type { ClockFormat } from '@shared/clock'
+import { hourText, clockText, minutesClockText } from '@shared/clock'
 import { DAY_MS } from '@shared/time-units'
 
 const LOCALE = 'en-US'
 
-const CLOCK = new Intl.DateTimeFormat(LOCALE, {
-  hour: '2-digit',
-  minute: '2-digit',
-  hourCycle: 'h23',
-})
 const WEEKDAY = new Intl.DateTimeFormat(LOCALE, { weekday: 'short' })
 const WEEKDAY_DAY = new Intl.DateTimeFormat(LOCALE, {
   weekday: 'short',
@@ -39,11 +37,12 @@ const WEEKDAY_DATE = new Intl.DateTimeFormat(LOCALE, {
 /** Понедельник, от которого считаются имена дней недели (9 ноября 2026 - понедельник). */
 const A_MONDAY = new Date(2026, 10, 9).getTime()
 
-/** «14:00». */
-export const clockLabel = (ms: number): string => CLOCK.format(ms)
+/** «2:00 PM» или «14:00» - по формату часов IDE. */
+export const clockLabel = (ms: number, format: ClockFormat): string => clockText(ms, format)
 
-/** «Sun 20:00»: день недели и час - для срока в пределах недели. */
-export const weekdayClockLabel = (ms: number): string => `${WEEKDAY.format(ms)} ${CLOCK.format(ms)}`
+/** «Sun 8:00 PM» / «Sun 20:00»: день недели и час - для срока в пределах недели. */
+export const weekdayClockLabel = (ms: number, format: ClockFormat): string =>
+  `${WEEKDAY.format(ms)} ${clockText(ms, format)}`
 
 /** «Tue, Nov 10». */
 export const weekdayDayLabel = (ms: number): string => WEEKDAY_DAY.format(ms)
@@ -95,13 +94,18 @@ export const dayHeadingLabel = (ms: number, now: number, words: NearDayWords): s
 }
 
 /**
- * Момент словами для строки списка: «Today 09:00», «Tomorrow 09:00», в пределах недели -
- * «Mon 18:12», дальше - «Tue, Dec 1, 09:00» (дата с запятой внутри - и час через запятую).
+ * Момент словами для строки списка: «Today 9:00 AM», «Tomorrow 9:00 AM», в пределах недели -
+ * «Mon 6:12 PM», дальше - «Tue, Dec 1, 9:00 AM» (дата с запятой внутри - и час через запятую).
  */
-export const momentLabel = (ms: number, now: number, words: NearDayWords): string => {
+export const momentLabel = (
+  ms: number,
+  now: number,
+  words: NearDayWords,
+  format: ClockFormat,
+): string => {
   const separator = Math.abs(daysBetween(now, ms)) < 7 ? ' ' : ', '
 
-  return `${nearDayLabel(ms, now, words)}${separator}${clockLabel(ms)}`
+  return `${nearDayLabel(ms, now, words)}${separator}${clockText(ms, format)}`
 }
 
 /** Сколько календарных дней от from до to по местным полуночам (сегодня - 0, завтра - 1). */
@@ -125,8 +129,22 @@ export const isoDay = (ms: number): string => {
   return `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}`
 }
 
-/** «08:30» из минут от полуночи; вне суток - к ближнему краю, а не «24:00». */
-export const clockOfMinutes = (minutes: number): string => {
+/** Час из минут от полуночи для человека: «8:30 AM» или «08:30»; вне суток - к ближнему краю. */
+export const clockOfMinutes = (minutes: number, format: ClockFormat): string =>
+  minutesClockText(minutes, format)
+
+/**
+ * Целый час сетки (колонка часов календаря): в 12-часовом - «2 PM», минуты «:00» в узкой колонке
+ * ничего не говорят и не влезают («11:00 AM»); в 24-часовом - «14:00», как в остальном окне.
+ */
+export const gridHourLabel = (hour: number, format: ClockFormat): string =>
+  format === '12h' ? hourText(hour, format) : minutesClockText(hour * 60, format)
+
+/**
+ * «08:30» из минут от полуночи - для хранения (срок карточки, час расписания), не для показа: данные
+ * всегда 24-часовые. Вне суток - к ближнему краю, а не «24:00».
+ */
+export const hhmmOfMinutes = (minutes: number): string => {
   const safe = Math.min(Math.max(Math.round(minutes), 0), 24 * 60 - 1)
 
   return `${pad2(Math.floor(safe / 60))}:${pad2(safe % 60)}`

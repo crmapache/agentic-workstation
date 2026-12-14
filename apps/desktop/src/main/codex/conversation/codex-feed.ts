@@ -6,7 +6,7 @@ import { CodexFeedBuilder } from '../feed/codex-feed-builder'
 import { replayTurns } from '../feed/codex-replay'
 import { CodexTurnLog } from '../feed/codex-turn-log'
 import type { AgentFeed } from '../../agents/conversation/agent-parts'
-import { FEED_FLUSH_MS } from '../../agents/conversation/conversation.constants'
+import { FeedBatch } from '../../agents/feed/feed-batch'
 
 /** Сколько страниц источника листать в поисках точки неродившегося форка. */
 const FORK_SEEK_PAGES = 20
@@ -31,7 +31,8 @@ export class CodexFeedSync implements AgentFeed {
   readonly turns = new CodexTurnLog()
   /** Картинки сообщений целиком (data URL) по id сообщения - окно открывает их по запросу. */
   readonly images = new Map<string, readonly string[]>()
-  private flushTimer: NodeJS.Timeout | null = null
+  /** Пачки окну раз в пару кадров. */
+  private readonly batch = new FeedBatch(() => this.send())
   private loading: Promise<void> | null = null
   private paging: Promise<void> | null = null
   /** Курсор страницы раньше загруженного; null - раньше ничего. */
@@ -100,14 +101,15 @@ export class CodexFeedSync implements AgentFeed {
 
   /** Изменения - окну пачкой раз в пару кадров. */
   schedule(): void {
-    this.flushTimer ??= setTimeout(() => this.flush(), FEED_FLUSH_MS)
+    this.batch.schedule()
   }
 
   flush(): void {
-    if (this.flushTimer) clearTimeout(this.flushTimer)
+    this.batch.flush()
+  }
 
-    this.flushTimer = null
-
+  /** Накопленное - окну одной заплаткой; пусто - ничего. */
+  private send(): void {
     const { upserts, removes, tasks } = this.builder.drain()
     const hasEarlier = this.earlierChanged ? this.hasEarlier : undefined
 
@@ -119,9 +121,7 @@ export class CodexFeedSync implements AgentFeed {
   }
 
   dispose(): void {
-    if (this.flushTimer) clearTimeout(this.flushTimer)
-
-    this.flushTimer = null
+    this.batch.cancel()
   }
 
   /** Одна страница за раз: просьба, пока страница едет, получает её же, а не вторую. */

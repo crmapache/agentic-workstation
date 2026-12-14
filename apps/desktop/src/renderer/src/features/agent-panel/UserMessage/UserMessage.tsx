@@ -12,6 +12,7 @@ import { useMessageDraft } from '../message.hooks'
 import type { PictureSource } from '../picture.types'
 import { autoWhy } from '../CarryOnRow/CarryOnRow.utils'
 import { PictureLightbox } from '../PictureLightbox/PictureLightbox'
+import { useClockFormat } from '../../../state/ide-prefs.queries'
 import styles from './UserMessage.module.scss'
 import type { OpenedPicture, UserMessageProps } from './UserMessage.types'
 import { formatClock } from './UserMessage.utils'
@@ -27,6 +28,7 @@ import { MessageBody } from './parts/MessageBody'
  */
 export const UserMessage = memo(({ item }: UserMessageProps) => {
   const { t } = useTranslation()
+  const clockFormat = useClockFormat()
   const { conversationId, author } = useFeedScope()
   const draft = useMessageDraft(conversationId, item)
   const [openedPicture, setOpenedPicture] = useState<OpenedPicture | null>(null)
@@ -60,7 +62,7 @@ export const UserMessage = memo(({ item }: UserMessageProps) => {
             </Tooltip>
           )}
         </span>
-        <span className={styles.time}>{formatClock(item.time)}</span>
+        <span className={styles.time}>{formatClock(item.time, clockFormat)}</span>
       </div>
       <MessageActions item={item} draft={draft} />
       {draft.quotes.map((quote, index) => (

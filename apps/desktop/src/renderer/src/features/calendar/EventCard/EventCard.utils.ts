@@ -1,5 +1,6 @@
 import type { CalendarEvent } from '@shared/calendar'
 import type { CalendarMeeting, CalendarOverlap } from '@shared/calendar-overlaps'
+import type { ClockFormat } from '@shared/clock'
 import { DAY_MS, MINUTE_MS } from '@shared/time-units'
 
 import { clockLabel, weekdayDayLabel } from '../../../lib/dates.utils'
@@ -12,8 +13,11 @@ const dayOf = (date: string): number => {
   return new Date(year, month - 1, day).getTime()
 }
 
-/** Когда встреча: «Tue, Nov 24, 10:00 - 11:00», весь день - днём или днями (конец включён). */
-export const whenLabel = (event: CalendarEvent): string => {
+/**
+ * Когда встреча: «Tue, Nov 24, 10:00 AM - 11:00 AM» (час - по формату IDE), весь день - днём или
+ * днями (конец включён).
+ */
+export const whenLabel = (event: CalendarEvent, format: ClockFormat): string => {
   if (event.allDay) {
     const first = dayOf(event.allDay.from)
     const last = dayOf(event.allDay.to) - 1
@@ -26,8 +30,8 @@ export const whenLabel = (event: CalendarEvent): string => {
   const sameDay = new Date(event.start).toDateString() === new Date(event.end - 1).toDateString()
 
   return sameDay
-    ? `${weekdayDayLabel(event.start)}, ${clockLabel(event.start)} - ${clockLabel(event.end)}`
-    : `${weekdayDayLabel(event.start)}, ${clockLabel(event.start)} - ${weekdayDayLabel(event.end)}, ${clockLabel(event.end)}`
+    ? `${weekdayDayLabel(event.start)}, ${clockLabel(event.start, format)} - ${clockLabel(event.end, format)}`
+    : `${weekdayDayLabel(event.start)}, ${clockLabel(event.start, format)} - ${weekdayDayLabel(event.end)}, ${clockLabel(event.end, format)}`
 }
 
 /** Длительность: «30 min», «1 h», «1 h 30 min». */

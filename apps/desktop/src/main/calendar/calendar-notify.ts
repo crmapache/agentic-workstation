@@ -1,6 +1,8 @@
 import type { CalendarSource } from '@shared/calendar'
 import type { CalendarMeeting } from '@shared/calendar-overlaps'
 import type { OverlapView } from '@shared/calendar-review'
+import type { ClockFormat } from '@shared/clock'
+import { clockText } from '@shared/clock'
 import type { InboxItem } from '@shared/inbox'
 
 import { action, blankItem } from '../inbox/inbox-items'
@@ -25,21 +27,8 @@ export const overlapNews = <T extends Pick<OverlapView, 'key' | 'end'>>(
   return { fresh, notified: kept }
 }
 
-/** Часы - 24-часовые, как везде в IDE. */
-const when = new Intl.DateTimeFormat('en-US', {
-  weekday: 'short',
-  month: 'short',
-  day: 'numeric',
-  hour: '2-digit',
-  minute: '2-digit',
-  hourCycle: 'h23',
-})
-
-const until = new Intl.DateTimeFormat('en-US', {
-  hour: '2-digit',
-  minute: '2-digit',
-  hourCycle: 'h23',
-})
+/** День накладки: «Tue, Nov 24»; час к нему - по формату часов IDE (ADR 0206), как в окне. */
+const day = new Intl.DateTimeFormat('en-US', { weekday: 'short', month: 'short', day: 'numeric' })
 
 const titleOf = (meeting: CalendarMeeting) => meeting.event.title || '(No title)'
 
@@ -50,13 +39,14 @@ const titleOf = (meeting: CalendarMeeting) => meeting.event.title || '(No title)
 export const overlapCard = (
   fresh: readonly OverlapView[],
   sources: readonly CalendarSource[],
+  format: ClockFormat,
 ): InboxItem => {
   const nameOf = (meeting: CalendarMeeting) =>
     sources.find((source) => source.id === meeting.sourceIds[0])?.name ?? ''
   const line = (overlap: OverlapView) => {
     const { a, b } = overlap
 
-    return `- **${when.format(overlap.start)} - ${until.format(overlap.end)}**: ${titleOf(a)} (${nameOf(a)}) and ${titleOf(b)} (${nameOf(b)})${overlap.soft ? ', one is tentative' : ''}`
+    return `- **${day.format(overlap.start)}, ${clockText(overlap.start, format)} - ${clockText(overlap.end, format)}**: ${titleOf(a)} (${nameOf(a)}) and ${titleOf(b)} (${nameOf(b)})${overlap.soft ? ', one is tentative' : ''}`
   }
   const more = fresh.length - LISTED_MAX
 

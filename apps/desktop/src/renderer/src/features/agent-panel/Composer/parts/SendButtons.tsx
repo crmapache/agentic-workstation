@@ -6,10 +6,10 @@ import { Tooltip } from '@agentic-workstation/ui/Tooltip'
 
 import styles from '../Composer.module.scss'
 import type { SendButtonsProps } from '../Composer.types'
-import { useNow } from '../../clock.hooks'
 import { SEND_KEY_HINT } from '../../composer.constants'
 import { useConversationActions } from '../../conversation-actions.hooks'
 import { TICK_MS, FORCE_STOP_AFTER_MS } from '../../panel.constants'
+import { useNow } from '../../../../lib/now.hooks'
 import { FitLabel } from './FitLabel'
 
 /**

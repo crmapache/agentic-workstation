@@ -1,5 +1,7 @@
 import { isRunFinished } from '@shared/scenario-runs'
 
+import { Notice } from '@agentic-workstation/ui/Notice'
+
 import styles from '../RunModal.module.scss'
 import type { RunPageProps } from '../RunModal.types'
 import { askingStep } from '../RunModal.utils'
@@ -25,7 +27,11 @@ export const RunPage = ({ ref, place, run, onOpenLog }: RunPageProps) => {
     <div ref={ref} className={styles.page}>
       <RunFacts run={run} now={now} />
       {isOver && <EndBanner run={run} />}
-      {!isOver && run.error && <div className={styles.error}>{run.error}</div>}
+      {!isOver && run.error && (
+        <Notice tone="danger" role="alert">
+          {run.error}
+        </Notice>
+      )}
       {!isOver && run.limit && <LimitStrip limit={run.limit} />}
       {!isOver && run.question && (
         <RunQuestionCard

@@ -1,7 +1,9 @@
 import { rm, mkdir, rename, readFile, writeFile, appendFile } from 'node:fs/promises'
 import { join } from 'node:path'
 
-import { isRecord, stringField } from '../cli/cli-messages'
+import { isRecord } from '@shared/records'
+
+import { stringField } from '../cli/cli-messages'
 import { COPY_FORMAT, MANIFEST_FILE } from './search.constants'
 import type { IndexedMessage } from './search.types'
 import type { BlockCounts } from './transcript-text'

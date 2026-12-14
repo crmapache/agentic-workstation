@@ -1,20 +1,19 @@
 import { homedir } from 'node:os'
 
 import type { CliStatus, ModelInfo, AgentPanelState } from '@shared/conversation'
-import { CODEX_EFFORT_LEVELS } from '@shared/conversation'
 import type { FeedPatch } from '@shared/conversation-feed'
 import { CODEX_CAPABILITIES } from '@shared/panel-capabilities'
 import type { PanelPrefs, ConversationCall } from '@shared/panel-prefs'
 
-import { parseStoredClaude } from '../claude/claude-state'
 import type { JsonFile } from '../storage/json-file'
 import { makeThumbnail } from '../agents/images/thumbnail'
 import { AccountFollowers } from '../agents/panel/account-followers'
 import type { PanelDriver } from '../agents/panel/agent-panel'
 import { AgentPanel } from '../agents/panel/agent-panel'
 import type { ConversationOps } from '../agents/panel/panel-actions'
+import { applyPrefsPatch } from '../agents/panel/panel-prefs'
 import type { StoredPanel } from '../agents/panel/panel-state'
-import { applyPrefsPatch } from '../claude/settings/panel-prefs'
+import { panelRules, parseStoredPanel } from '../agents/panel/panel-state'
 import type { CodexRunFacts } from '../providers/codex/codex-run-process'
 import { withoutRuns } from '../providers/run-stream/run-history'
 import { CodexConnectorsBridge } from './codex-connectors-bridge'
@@ -42,9 +41,6 @@ export type CodexEvents = {
   openUrl: (url: string) => boolean
 }
 
-/** Уровни и режимы, которые Codex принимает с диска и из окна. */
-const CODEX_RULES = { efforts: CODEX_EFFORT_LEVELS, modes: CODEX_CAPABILITIES.modes }
-
 /** Чего у Codex нет и что окну всё равно надо отдать пустым. */
 const NO_REFUSALS = { bypass: false, autoModels: [] }
 
@@ -55,7 +51,7 @@ const NO_REFUSALS = { bypass: false, autoModels: [] }
  */
 export class CodexService extends AgentPanel {
   readonly catalog: CodexCatalog
-  /** Коннекторы IDE для процессов разговоров; шлюз ставит index.ts. */
+  /** Коннекторы IDE для процессов разговоров; шлюз ставит attachGateway (provider-panels.ts). */
   readonly connectors = new CodexConnectorsBridge(() => this.runtimes.values())
   private cliStatus: CliStatus = 'unknown'
   private models: ModelInfo[] = []
@@ -98,7 +94,7 @@ export class CodexService extends AgentPanel {
     version: string,
     accounts: CodexAccounts,
   ): Promise<CodexService> {
-    const stored = parseStoredClaude(await file.read(), { ...CODEX_RULES, sessionless: true })
+    const stored = parseStoredPanel(await file.read(), panelRules(CODEX_CAPABILITIES, true))
     const service = new CodexService(stored, file, events, version, accounts)
 
     void service.refresh()
@@ -120,7 +116,7 @@ export class CodexService extends AgentPanel {
   }
 
   setPrefs(patch: unknown): AgentPanelState {
-    this.prefs = applyPrefsPatch(this.prefs, patch, CODEX_RULES)
+    this.prefs = applyPrefsPatch(this.prefs, patch, CODEX_CAPABILITIES)
     this.persist.changed()
 
     return this.getState()

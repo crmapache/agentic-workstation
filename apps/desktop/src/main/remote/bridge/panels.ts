@@ -26,8 +26,14 @@ export const ownedConversations = (panels: PanelsPort): OwnedConversation[] =>
     })),
   )
 
-/** Панель, у которой разговор с этим id; ни у одной - null. */
-export const ownerOf = (panels: PanelsPort, conversationId: string): Owner | null => {
+/**
+ * Панель, у которой разговор с этим id; ни у одной - null. Один поиск на мост телефона,
+ * инструменты IDE и звонок по скиллу: как ответить на неудачу, решает каждый сам.
+ */
+export const ownerOf = <P extends Pick<ConversationsPort, 'getState'> = ConversationsPort>(
+  panels: { list: () => readonly P[] },
+  conversationId: string,
+): { panel: P; conversation: Conversation } | null => {
   for (const panel of panels.list()) {
     const conversation = panel.getState().conversations.find((one) => one.id === conversationId)
 

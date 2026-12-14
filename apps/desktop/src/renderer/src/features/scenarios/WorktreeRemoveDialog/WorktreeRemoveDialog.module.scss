@@ -1,11 +1,13 @@
 @use '@agentic-workstation/ui/mixins' as *;
 
-// Тело вопроса: где worktree, ниже - что с ним уйдёт.
+// Тело вопроса: где worktree, ниже - что с ним уйдёт. Кегль sm - ступень пояснения ConfirmDialog
+// у всех строк, и у «папки нет».
 .body {
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
   min-width: 0;
+  font-size: var(--font-size-sm);
 }
 
 .where {

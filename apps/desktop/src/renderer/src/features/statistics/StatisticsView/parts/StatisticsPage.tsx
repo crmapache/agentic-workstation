@@ -7,6 +7,7 @@ import { EmptyState } from '@agentic-workstation/ui/EmptyState'
 import styles from '../StatisticsView.module.scss'
 import type { StatisticsPageProps } from '../StatisticsView.types'
 import { bucketLabelsOf, chartBucketsOf } from '../../statistics-series.utils'
+import { useClockFormat } from '../../../../state/ide-prefs.queries'
 import { useStatsScan } from '../../../../state/statistics.queries'
 import { CodeSection } from './CodeSection'
 import { HabitsSection } from './HabitsSection'
@@ -26,9 +27,10 @@ import { ToolsSection } from './ToolsSection'
 export const StatisticsPage = ({ data }: StatisticsPageProps) => {
   const { t } = useTranslation()
   const { data: scan } = useStatsScan()
+  const clockFormat = useClockFormat()
   const { report } = data
   const chart = chartBucketsOf(report.series)
-  const labels = bucketLabelsOf(chart.bucket, (date) => t('statistics.week', { date }))
+  const labels = bucketLabelsOf(chart.bucket, (date) => t('statistics.week', { date }), clockFormat)
 
   // Пока главный процесс не сказал, как идёт чтение, пустое место не показываем: на первом
   // запуске оно мигнуло бы до начала чтения.

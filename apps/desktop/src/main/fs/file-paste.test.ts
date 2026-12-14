@@ -1,10 +1,11 @@
-import { rm, mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises'
+import { rm, mkdir, mkdtemp, readFile, realpath, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 import { it, expect, describe, afterEach, beforeEach } from 'vitest'
 
 import { projectAt, serviceAt } from './file-ops-test-kit'
+import { insideRoot } from './file-paste'
 
 /**
  * Вставка в дерево из системного буфера (ADR 0189): файлы Finder и Проводника, свои файлы,
@@ -151,5 +152,14 @@ describe('вставка из системного буфера', () => {
     })
     expect(await project().read('in/kit/k.txt')).toBe('k')
     expect(await readFile(join(outside, 'note.md'), 'utf8')).toBe('n')
+  })
+})
+
+describe('путь от корня для вставки', () => {
+  it('внутри - путь окна, сам корень и снаружи - null, корень-ссылка сверяется и с целью', async () => {
+    expect(await insideRoot(root, root)).toBeNull()
+    expect(await insideRoot(root, join(root, 'a', 'b.txt'))).toBe('a/b.txt')
+    expect(await insideRoot(root, join(await realpath(root), 'c.txt'))).toBe('c.txt')
+    expect(await insideRoot(root, join(outside, 'd.txt'))).toBeNull()
   })
 })

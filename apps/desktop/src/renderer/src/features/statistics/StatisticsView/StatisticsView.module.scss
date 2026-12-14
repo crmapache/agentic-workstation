@@ -2,9 +2,7 @@
 
 // Вид середины окна: шапка с фильтрами прибита сверху, прокручивается только страница.
 .view {
-  display: flex;
-  flex-direction: column;
-  height: 100%;
+  @include view-frame;
 }
 
 // Части нижнего ряда шапки: период с листанием по датам слева, чьи агенты и какие проекты -
@@ -24,18 +22,14 @@
 }
 
 .scroller {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
+  @include view-scroller;
 }
 
 // Страница на всю ширину середины, разделы - с воздухом между ними. Ширину страницы читают
 // раскладки разделов (container query): узкая середина - колонки одна под другой.
 .page {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-8);
-  padding: var(--space-4) var(--size-panel-gutter);
+  @include view-page(var(--space-8));
+
   transition: opacity var(--duration-normal) var(--easing-standard);
   container-type: inline-size;
 }

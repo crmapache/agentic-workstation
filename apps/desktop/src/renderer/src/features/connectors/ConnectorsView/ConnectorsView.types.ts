@@ -2,7 +2,8 @@ import type { KeyboardEvent } from 'react'
 
 import type { ComputerState } from '@shared/computer'
 import type { SelectedProjects } from '@shared/connector-availability'
-import type { AiJob, AiProposal, GenerateConnectorRequest } from '@shared/connector-spec'
+import type { BuiltInKind } from '@shared/connector-kinds'
+import type { AiJob, GenerateConnectorRequest } from '@shared/connector-spec'
 import type {
   McpAuth,
   AgentApp,
@@ -13,14 +14,15 @@ import type {
   DebugBarState,
   GoogleAppState,
   ConnectorsState,
-  AddConnectorError,
   PlaywrightProfile,
   BrowserProfileView,
   OutsideAccessState,
 } from '@shared/connectors'
 import type { ProjectRef } from '@shared/workspace'
 
+import type { ConnectorAddForm } from '../connector-add.hooks'
 import type { AddTarget } from '../connectors.types'
+import type { OnAdded } from '../connectors.types'
 
 /** Поля формы нового коннектора: каждому типу нужна своя часть. */
 export type AddFormFields = {
@@ -43,18 +45,8 @@ export type AddFormFields = {
   version: string
 }
 
-/** Форма нового коннектора: поля, причина отказа, отправка. */
-export type AddFormState = {
-  fields: AddFormFields
-  set: <K extends keyof AddFormFields>(key: K) => (value: AddFormFields[K]) => void
-  /** Несколько полей разом - имя своего типа, «несколько раз», подпись. */
-  patch: (change: Partial<AddFormFields>) => void
-  error: AddConnectorError | null
-  isBusy: boolean
-  submit: () => Promise<void>
-  /** Enter в поле добавляет коннектор. */
-  handleKeyDown: (event: KeyboardEvent<HTMLInputElement>) => void
-}
+/** Форма добавления коннектора - общий контракт трёх форм (connector-add.hooks.ts) на полях этой. */
+export type AddFormState = ConnectorAddForm<AddFormFields>
 
 /** Имя нового своего типа, «несколько раз» и подпись первого подключения. */
 export type TypeNameValues = { name: string; multiple: boolean; label: string }
@@ -78,23 +70,10 @@ export type TypePartProps = { type: CustomType; connections: number }
 export type AddToTypeFormProps = { type: CustomType; onAdded: OnAdded; onCancel: () => void }
 
 /** Тип коннектора с обычной формой; коннектор от ИИ добавляет свой поток (AiConnectorFlow). */
-export type FormKind = Exclude<ConnectorKind, 'http' | 'notifications' | 'workstation' | 'vault'>
-
-/** Добавлен - id нового (окно покажет его); null - добавлено несколько или ничего. */
-export type OnAdded = (id: string | null) => void
+export type FormKind = Exclude<ConnectorKind, 'http' | BuiltInKind>
 
 /** Просьба к ИИ: ушла в очередь - форма закрывается (onStarted). */
 export type AiConnectorFlowProps = { onStarted: () => void; onCancel: () => void }
-
-/**
- * Готовое описание от ИИ на проверке: просьба - ради адреса документации (чужой хост),
- * onAdded - коннектор добавлен.
- */
-export type AiSpecReviewProps = {
-  proposal: Extract<AiProposal, { kind: 'http' }>
-  request: GenerateConnectorRequest
-  onAdded: OnAdded
-}
 
 /** Очередь работ ИИ на виде: новые - первыми. */
 export type AiJobsProps = { jobs: AiJob[] }

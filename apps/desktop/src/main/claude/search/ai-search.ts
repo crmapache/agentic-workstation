@@ -1,6 +1,7 @@
 import type { AiSearchStepKind } from '@shared/claude-search'
+import { isRecord } from '@shared/records'
 
-import { isRecord, recordField, stringField, parseCliLine, recordsField } from '../cli/cli-messages'
+import { recordField, stringField, parseCliLine, recordsField } from '../cli/cli-messages'
 import {
   AI_MODEL,
   AI_TOOLS,

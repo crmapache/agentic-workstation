@@ -3,9 +3,9 @@ import clsx from 'clsx'
 import styles from '../AgentCard.module.scss'
 import type { AgentDurationProps } from '../AgentCard.types'
 import { elapsedMs } from '../../agents.utils'
-import { useNow } from '../../clock.hooks'
 import { TICK_MS } from '../../panel.constants'
 import { formatDuration } from '../../panel.utils'
+import { useNow } from '../../../../lib/now.hooks'
 
 /**
  * Время агента справа в шапке: тикает, пока идёт, потом - сколько шёл. Своим

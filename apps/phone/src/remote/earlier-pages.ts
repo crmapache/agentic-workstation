@@ -1,5 +1,3 @@
-import type { FeedPageWire } from '@agentic-workstation/remote-protocol/wire-types'
-
 import type { CommandOutcome } from './command-desk'
 import type { RemoteClient } from './remote-client'
 
@@ -22,7 +20,7 @@ export const loadEarlierPage = async (
 
   if (!outcome.ok) return outcome
 
-  const page = outcome.data as FeedPageWire
+  const page = outcome.data
 
   return { ok: true, data: client.watches.prepend(agentId, conversationId, before, page) }
 }

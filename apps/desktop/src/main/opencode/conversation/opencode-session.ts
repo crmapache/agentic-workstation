@@ -7,12 +7,11 @@ import type { OpenCodeEvent, OpenCodeServer } from '../server/opencode-server'
 import { dataOf, OpenCodeReplyError } from '../server/opencode-server'
 import type { HeldRequest, AgentSession } from '../../agents/conversation/agent-parts'
 import type { ConversationRuntime } from '../../agents/conversation/conversation-runtime'
-import { draftTitle } from '../../agents/conversation/conversation.utils'
 import { editorNote } from '../../agents/conversation/editor-note'
 import type { Outgoing } from '../../agents/conversation/outbox'
+import { addPersonMessage } from '../../agents/conversation/person-message'
 import { voiceNote } from '../../agents/conversation/voice-note'
 import { takeReleasedFrame } from '../../agents/history/released-runs'
-import { rankOf } from '../../agents/tabs/tab-names'
 import { openCodeOf } from './opencode-conversation'
 import type { OpenCodeHeld } from './opencode-requests'
 import { formAnswer, isOpenCodeHeld, permissionReply } from './opencode-requests'
@@ -112,29 +111,11 @@ export class OpenCodeSession implements AgentSession {
     const id = randomUUID()
     const { text } = message
 
-    // Догадка по первому сообщению - только поверх заглушки: имя от модели и человека она не перебивает.
-    if (rankOf(runtime.meta.titleSource) < rankOf('heuristic') && text && !message.auto) {
-      runtime.update({ title: draftTitle(text), titleSource: 'heuristic' })
-    }
-
-    // Команда - приказ разговору, а не вопрос про код: заметку о редакторе она не несёт.
-    const editor = isSlashCommand(text) ? null : (message.editor ?? null)
-    const voice = isSlashCommand(text) ? null : (message.voice ?? null)
-
-    if (message.images.length > 0) {
-      feed.images.set(
-        id,
-        message.images.map((image) => `data:${image.mediaType};base64,${image.data}`),
-      )
-    }
-
-    feed.builder.addUserMessage(id, text, message.images, steering, {
-      draft: message.draft ?? undefined,
-      editor: editor ?? undefined,
+    const { editor, voice } = addPersonMessage(runtime, feed, message, steering, {
+      id,
+      shown: text,
       auto: message.auto,
-      voice: voice ? { lang: voice.lang } : undefined,
     })
-    feed.schedule()
 
     if (!steering && COMPACT.test(text.trim())) {
       feed.builder.compactRequested()

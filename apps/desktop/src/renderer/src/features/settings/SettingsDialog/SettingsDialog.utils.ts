@@ -7,9 +7,9 @@ import { providerEfforts } from '@shared/providers'
 
 import type { ChoiceOption } from '@agentic-workstation/ui/ChoiceField.types'
 
+import { REMINDER_UNIT_MINUTES } from '../settings.constants'
 import type { ReminderUnit } from '../settings.types'
 import { takesIdeWork } from '../../../lib/provider-choices'
-import { REMINDER_UNIT_MINUTES } from './SettingsDialog.constants'
 
 /**
  * Набранное в поле - в порог сворачивания вставки: целое в пределах. Недописанное и

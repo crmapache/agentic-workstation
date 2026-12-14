@@ -212,6 +212,58 @@
   margin-top: calc((1cap - #{$size}) / 2);
 }
 
+// Каркас вида середины окна под PageHeader: колонка на всю высоту, шапка вида прибита сверху,
+// прокручивается только страница (view-scroller), страница - колонка разделов с полями зоны окна
+// (view-page). Воздух между разделами у каждого вида свой ($gap). Новый вид - на этих миксинах.
+@mixin view-frame {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+@mixin view-scroller {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+@mixin view-page($gap) {
+  display: flex;
+  flex-direction: column;
+  gap: $gap;
+  padding: var(--space-4) var(--size-panel-gutter);
+}
+
+// Строка-раскрывашка - Disclosure и шапка вызова в ленте (ToolHead): ряд по середине, зазор под
+// стрелкой, тихая подпись. Размер строки - disclosure-size: шапка вызова повторяет Disclosure sm,
+// но остаётся div (в ней свои кнопки и ссылки), поэтому раскладка общая миксином, а не элементом.
+@mixin disclosure-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  min-width: 0;
+  color: var(--color-fg-muted);
+}
+
+// Высота, поля и радиус строки-раскрывашки; по умолчанию - строка дерева (Disclosure sm).
+@mixin disclosure-size(
+  $height: var(--size-tree-row),
+  $padding: var(--space-1-5),
+  $radius: var(--radius-sm)
+) {
+  min-height: $height;
+  padding: 0 $padding;
+  border-radius: $radius;
+}
+
+// Стрелка раскрывашки: тише подписи, поворот за то же время, что в дереве и в группах меню.
+// Повернуть на 90° - тому, кто знает, раскрыта ли строка.
+@mixin disclosure-chevron {
+  flex-shrink: 0;
+  color: var(--color-fg-disabled);
+  transition: transform var(--duration-fast) var(--easing-standard);
+}
+
 // Тело под строкой-раскрывашкой (Disclosure sm и шапки вызовов той же раскладки): линия
 // слева - ровно под стрелкой шапки, содержимое - на шаг правее линии. Вложенное читается
 // продолжением строки, а отступ не растёт лесенкой: каждая ступень - ширина стрелки.

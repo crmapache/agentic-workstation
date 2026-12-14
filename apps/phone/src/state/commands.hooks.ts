@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import type { QueryKey } from '@tanstack/react-query'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 
+import type { CommandResult } from '@agentic-workstation/remote-protocol/command-results'
 import type { CommandArgs, CommandName } from '@agentic-workstation/remote-protocol/commands'
 
 import { useClient } from '../lib/client'
@@ -34,7 +35,7 @@ export const useCommand = <N extends CommandName>(
   const { quiet = false, invalidates } = options
 
   return useMutation({
-    mutationFn: async (args: CommandArgs<N>): Promise<unknown> => {
+    mutationFn: async (args: CommandArgs<N>): Promise<CommandResult<N>> => {
       const outcome = await client.command(agentId, name, args)
 
       if (!outcome.ok) throw new CommandError(outcome)

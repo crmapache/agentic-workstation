@@ -1,7 +1,9 @@
-import type { SyncCollection } from './cloud-sync'
+import type { PulledRecord, SyncCollection } from './cloud-sync'
 
 /** Книга, которую синхронизирует облако: записи, курсор, аккаунт и перемены. */
 export type CloudBook = SyncCollection & {
+  /** Виды записей книги в аккаунте: у двух книг одного аккаунта они не пересекаются. */
+  readonly kinds: readonly string[]
   readonly account: string | null
   switchAccount: (account: string) => void
   /** Подписка на перемены: local - своя правка, её надо отправить. Возвращает отписку. */
@@ -16,7 +18,19 @@ export type CloudBook = SyncCollection & {
  * синхронизирован) заберёт аккаунт с начала, а остальные пропустят уже слитое.
  */
 export class CloudBooks implements CloudBook {
-  constructor(private readonly books: readonly CloudBook[]) {}
+  readonly kinds: readonly string[]
+
+  /**
+   * Книги одного аккаунта различаются только видами записей: вид, который берут две книги, отдал
+   * бы записи одной другой. Такая сборка - ошибка кода, а не данных, и падает сразу.
+   */
+  constructor(private readonly books: readonly CloudBook[]) {
+    this.kinds = books.flatMap((book) => book.kinds)
+
+    const shared = this.kinds.find((kind, index) => this.kinds.indexOf(kind) !== index)
+
+    if (shared) throw new Error(`Вид записи облака «${shared}» у двух книг`)
+  }
 
   /**
    * Аккаунт - первый известный: по нему облако решает, потерян ли ключ. Книга без аккаунта
@@ -59,7 +73,7 @@ export class CloudBooks implements CloudBook {
     for (const book of this.books) book.acknowledge(id, rev, text)
   }
 
-  absorb(pulled: { id: string; rev: number; text: string }[]) {
+  absorb(pulled: readonly PulledRecord[]) {
     for (const book of this.books) book.absorb(pulled)
   }
 

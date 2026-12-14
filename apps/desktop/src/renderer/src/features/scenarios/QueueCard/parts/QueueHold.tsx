@@ -1,9 +1,8 @@
-import clsx from 'clsx'
 import { useTranslation } from 'react-i18next'
 
 import { Button } from '@agentic-workstation/ui/Button'
+import { Notice } from '@agentic-workstation/ui/Notice'
 
-import styles from '../QueueCard.module.scss'
 import type { QueueHoldProps } from '../QueueCard.types'
 import { holdWords, holdItemOf, waitingItems } from '../../scenarios-queues.utils'
 import { useScenarioActions } from '../../scenarios.actions'
@@ -29,17 +28,16 @@ export const QueueHold = ({ queue, hold }: QueueHoldProps) => {
   const handleDismiss = () => void actions.queue(queue.id, { kind: 'resume' })
 
   return (
-    <div role="status" className={clsx(styles.hold, isDanger && styles.holdDanger)}>
-      <span className={styles.holdText}>
-        {t(`scenarios.queues.hold.${holdWords(hold, item)}`, { name, why })}
-      </span>
-      {canDismiss && (
-        <span className={styles.holdActions}>
-          <Button size="sm" variant="secondary" onClick={handleDismiss}>
+    <Notice
+      tone={isDanger ? 'danger' : 'neutral'}
+      actions={
+        canDismiss && (
+          <Button size="sm" variant="tinted" onClick={handleDismiss}>
             {t('scenarios.queues.hold.dismiss')}
           </Button>
-        </span>
-      )}
-    </div>
+        )
+      }>
+      {t(`scenarios.queues.hold.${holdWords(hold, item)}`, { name, why })}
+    </Notice>
   )
 }

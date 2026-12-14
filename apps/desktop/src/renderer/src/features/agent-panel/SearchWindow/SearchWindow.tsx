@@ -5,12 +5,12 @@ import { useTranslation } from 'react-i18next'
 import { IconButton } from '@agentic-workstation/ui/IconButton'
 import { Tabs } from '@agentic-workstation/ui/Tabs'
 
-import { useNow } from '../clock.hooks'
 import { AI_CLOCK_MS, SEARCH_KEYS, SEARCH_TABS } from '../search.constants'
 import type { SearchTab } from '../search.types'
 import { emptyLine, footStatus } from '../search.utils'
 import { AI_ICON } from '../../../lib/ai-icon.constants'
 import { shortcutLabel } from '../../../lib/keys'
+import { useNow } from '../../../lib/now.hooks'
 import {
   useEndWithTab,
   useWindowKeys,

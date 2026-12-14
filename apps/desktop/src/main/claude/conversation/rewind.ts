@@ -1,9 +1,10 @@
 import { homedir } from 'node:os'
 import { setTimeout as delay } from 'node:timers/promises'
 
+import { isRecord } from '@shared/records'
 import type { RewindScope, RewindOutcome, RewindPreview, RewindRefusal } from '@shared/rewind'
 
-import { isRecord, stringField } from '../cli/cli-messages'
+import { stringField } from '../cli/cli-messages'
 import type { CliProcess } from '../cli/cli-process'
 import { fileCheckpointing } from '../config/config-files'
 import type { ConversationRuntime } from '../../agents/conversation/conversation-runtime'
@@ -93,16 +94,10 @@ const applyRewound = (
     process.respond(held.pending.requestId, { behavior: 'deny', message: REWOUND_DENY })
   }
 
-  claudeOf(runtime).discardStray = runtime.turnActive
-  runtime.held = []
-  runtime.turnActive = false
+  claudeOf(runtime).state.discardStray = runtime.turnActive
   claudeOf(runtime).lastSentUuid = null
   claudeOf(runtime).feed.builder.truncateFrom(messageId, claudeOf(runtime).shells.pendingIds())
-  claudeOf(runtime).feed.builder.addNotice('rewound')
-  claudeOf(runtime).feed.flush()
-  runtime.dropQueued(queuedAtPress)
-  runtime.update({ turnStartedAt: null, stopRequestedAt: null })
-  runtime.syncStatus()
+  runtime.closeRewound(queuedAtPress)
 }
 
 const refused = (reason: RewindRefusal, detail: string): RewindOutcome => ({

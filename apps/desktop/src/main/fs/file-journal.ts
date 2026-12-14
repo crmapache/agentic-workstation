@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 
-import type { FileMove, FileOpCode, FileOpsEffect, FileOpsOutcome } from '@shared/file-ops'
+import type { FileOpCode, FileOpsEffect, FileOpsOutcome } from '@shared/file-ops'
 
 /**
  * Шаг действия с файлами - то, что надо знать, чтобы его отменить (ADR 0189). Пути от корня
@@ -106,7 +106,3 @@ export class FileBatch {
     }
   }
 }
-
-/** Переносы в обратную сторону и в обратном порядке: отмена кладёт всё туда, где взяла. */
-export const reversedMoves = (moves: readonly FileMove[]): FileMove[] =>
-  [...moves].reverse().map(({ from, to }) => ({ from: to, to: from }))

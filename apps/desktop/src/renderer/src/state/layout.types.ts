@@ -1,24 +1,16 @@
-/** Виды зоны 5 (левая панель), переключаются иконками зоны 2. */
-export type SideViewId = 'files' | 'changes'
+import type { MAIN_VIEW_IDS, SIDE_VIEW_IDS, PROVIDER_VIEW_OF } from './layout.constants'
 
-/** Виды зоны 6 (середина окна), переключаются иконками полосы слева от неё. */
-export type MainViewId =
-  | 'file'
-  | 'tracker'
-  | 'scenarios'
-  | 'tasks'
-  | 'calendar'
-  | 'statistics'
-  | 'connectors'
-  | 'inbox'
-  | 'vault'
-  | 'harness'
+/** Виды зоны 5 (левая панель), переключаются иконками зоны 2: из списка SIDE_VIEW_IDS. */
+export type SideViewId = (typeof SIDE_VIEW_IDS)[number]
+
+/** Виды зоны 6 (середина окна), переключаются иконками полосы слева от неё: MAIN_VIEW_IDS. */
+export type MainViewId = (typeof MAIN_VIEW_IDS)[number]
 
 /**
- * GUI провайдеров LLM в зоне 7 (правая панель), переключаются иконками зоны 3 (ADR 0083):
- * Claude Code, Codex, открытые модели. Какие из них уже есть - PROVIDER_VIEW_IDS.
+ * GUI провайдеров LLM в зоне 7 (правая панель), переключаются иконками зоны 3 (ADR 0083): у
+ * каждого провайдера своя панель (PROVIDER_VIEW_OF).
  */
-export type ProviderViewId = 'claude-code' | 'codex' | 'antigravity' | 'kimi' | 'open-models'
+export type ProviderViewId = (typeof PROVIDER_VIEW_OF)[keyof typeof PROVIDER_VIEW_OF]
 
 /** Область окна с видами: какой вид выбран и развёрнута ли она. Такова середина окна. */
 export type ViewAreaState<ViewId extends string> = {

@@ -1,7 +1,8 @@
-import { TriangleAlert } from 'lucide-react'
+import { CircleAlert, TriangleAlert } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
 import { Button } from '@agentic-workstation/ui/Button'
+import { Notice } from '@agentic-workstation/ui/Notice'
 
 import styles from '../CodeEditor.module.scss'
 import type { DocumentNoticeProps } from '../CodeEditor.types'
@@ -11,7 +12,7 @@ import { diffTabKey } from '../../../../state/editor-tabs.utils'
 import { useSelectionStore } from '../../../../state/selection.store'
 
 /**
- * Полоса над кодом, когда файл нельзя молча сохранить, - как уведомление редактора в
+ * Плашка над кодом (Notice), когда файл нельзя молча сохранить, - как уведомление редактора в
  * WebStorm. Конфликт: взять с диска или оставить своё. Удалён: записать снова или
  * закрыть. Не записался: ещё раз. Файл за проектом (ссылка туда или файл вне проекта):
  * сохранить по просьбе. До ответа
@@ -27,6 +28,8 @@ export const DocumentNotice = ({ projectId, path, notice }: DocumentNoticeProps)
       : notice.kind === 'outside' && isOutsidePath(path)
         ? t('editor.notice.outsideFile')
         : t(`editor.notice.${notice.kind}`)
+  // Не записался - поломка (красным), остальное - вопрос к человеку (жёлтым).
+  const isFailed = notice.kind === 'saveFailed'
 
   const handleTakeDisk = () => void documents.find(projectId, path)?.takeDisk()
 
@@ -41,39 +44,47 @@ export const DocumentNotice = ({ projectId, path, notice }: DocumentNoticeProps)
   }
 
   return (
-    <div className={styles.notice} role="alert">
-      <TriangleAlert className={styles.noticeIcon} aria-hidden />
-      <span className={styles.noticeText}>{message}</span>
-      {notice.kind === 'conflict' && (
-        <>
-          <Button size="sm" variant="secondary" onClick={handleTakeDisk}>
-            {t('editor.notice.takeDisk')}
-          </Button>
-          <Button size="sm" variant="ghost" onClick={handleKeepMine}>
-            {t('editor.notice.keepMine')}
-          </Button>
-        </>
-      )}
-      {notice.kind === 'deleted' && (
-        <>
-          <Button size="sm" variant="secondary" onClick={handleKeepMine}>
-            {t('editor.notice.saveAgain')}
-          </Button>
-          <Button size="sm" variant="ghost" onClick={handleClose}>
-            {t('editor.notice.close')}
-          </Button>
-        </>
-      )}
-      {notice.kind === 'saveFailed' && (
-        <Button size="sm" variant="secondary" onClick={handleSave}>
-          {t('editor.notice.retry')}
-        </Button>
-      )}
-      {notice.kind === 'outside' && (
-        <Button size="sm" variant="secondary" onClick={handleSave}>
-          {t('editor.notice.save')}
-        </Button>
-      )}
+    <div className={styles.notice}>
+      <Notice
+        tone={isFailed ? 'danger' : 'warning'}
+        icon={isFailed ? CircleAlert : TriangleAlert}
+        role="alert"
+        actions={
+          <>
+            {notice.kind === 'conflict' && (
+              <>
+                <Button size="sm" variant="tinted" onClick={handleTakeDisk}>
+                  {t('editor.notice.takeDisk')}
+                </Button>
+                <Button size="sm" variant="tinted" onClick={handleKeepMine}>
+                  {t('editor.notice.keepMine')}
+                </Button>
+              </>
+            )}
+            {notice.kind === 'deleted' && (
+              <>
+                <Button size="sm" variant="tinted" onClick={handleKeepMine}>
+                  {t('editor.notice.saveAgain')}
+                </Button>
+                <Button size="sm" variant="tinted" onClick={handleClose}>
+                  {t('editor.notice.close')}
+                </Button>
+              </>
+            )}
+            {notice.kind === 'saveFailed' && (
+              <Button size="sm" variant="tinted" onClick={handleSave}>
+                {t('editor.notice.retry')}
+              </Button>
+            )}
+            {notice.kind === 'outside' && (
+              <Button size="sm" variant="tinted" onClick={handleSave}>
+                {t('editor.notice.save')}
+              </Button>
+            )}
+          </>
+        }>
+        {message}
+      </Notice>
     </div>
   )
 }

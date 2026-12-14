@@ -7,24 +7,14 @@
   gap: var(--space-3);
 }
 
-// Пара не переживёт перезапуск: предупреждение тоном, а не абзацем пояснения.
-.warning {
-  @include tinted-plaque(var(--color-warning));
-
-  margin: 0;
-  padding: var(--space-2) var(--space-3);
-  border-radius: var(--radius-md);
-  color: var(--color-fg);
-  font-size: var(--font-size-sm);
-  line-height: var(--line-height-snug);
-}
-
-// Отпечаток сверяют глазами с экраном телефона: моноширинный, крупнее подписи.
+// Отпечаток сверяют глазами с экраном телефона: моноширинный, крупнее подписи, с разрядкой кода -
+// так же, как его рисует телефон.
 .fingerprint {
   @include code-font;
 
   color: var(--color-fg);
   font-size: var(--font-size-md);
+  letter-spacing: var(--letter-spacing-code);
 }
 
 // Отпечаток крупно, под ним - через какой релей идёт связь.

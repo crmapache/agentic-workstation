@@ -142,6 +142,8 @@ export type ScenarioCode =
   | 'scenarioNotMoved'
   | 'orderNotWritten'
   | 'schedulesNotWritten'
+  /** Часа расписания уже нет (удалили здесь или в другой IDE). */
+  | 'scheduleGone'
   | 'queueGone'
   | 'queueBusy'
   | 'queueClosed'

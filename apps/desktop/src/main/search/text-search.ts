@@ -1,13 +1,13 @@
 import { TEXT_QUERY_MAX_LENGTH } from '@shared/search'
 import type { TextSearchResult } from '@shared/search'
 
+import { isGitScope } from '../git/git-scope'
 import { streamGit } from '../git/git-stream'
+import { RecordReader } from '../git/record-reader'
 import { searchFileList, searchFilesDirectly } from './fs-text-search'
-import { isGitScope } from './git-scope'
 import { parseGrepRecord } from './git-search-output'
 import { MatchCollector } from './match-collector'
 import { listGitFiles } from './project-files'
-import { RecordReader } from './record-reader'
 import {
   GIT_GREP_ENV,
   GREP_DELIMITERS,

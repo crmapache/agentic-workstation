@@ -41,7 +41,7 @@ export const RewindDialog = ({ target, conversation }: RewindDialogProps) => {
     </Button>
   ) : (
     <>
-      <Button type="button" onClick={dialog.close}>
+      <Button type="button" variant="ghost" onClick={dialog.close}>
         {t('agentPanel.rewind.cancel')}
       </Button>
       {!keepsConversation && capabilities.fork && capabilities.forkAtMessage && (

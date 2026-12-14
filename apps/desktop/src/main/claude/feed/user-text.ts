@@ -1,8 +1,9 @@
 import type { ImageAttachment } from '@shared/conversation'
 import { IMAGE_MEDIA_TYPES } from '@shared/conversation'
+import { isRecord } from '@shared/records'
 import type { VoiceMark } from '@shared/voice'
 
-import { isRecord, recordField, stringField } from '../cli/cli-messages'
+import { recordField, stringField } from '../cli/cli-messages'
 import { isVoiceNote, voiceFromNote } from '../../agents/conversation/voice-note'
 import type { ShellRun } from '../../agents/shell/shell-text'
 import { splitShellText } from '../../agents/shell/shell-text'

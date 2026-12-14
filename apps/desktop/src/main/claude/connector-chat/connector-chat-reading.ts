@@ -1,7 +1,8 @@
 import type { AiJobActivity } from '@shared/connector-spec'
+import { isRecord } from '@shared/records'
 
 import type { CliMessage } from '../cli/cli-messages'
-import { isRecord, recordField, stringField, recordsField } from '../cli/cli-messages'
+import { recordField, stringField, recordsField } from '../cli/cli-messages'
 import { STRUCTURED_OUTPUT } from '../feed/agent-tasks.constants'
 import type { AiChatTurnEnd } from '../../connectors/ai/ai-chat'
 import { DETAIL_MAX_CHARS } from './connector-chat.constants'

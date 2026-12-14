@@ -2,22 +2,15 @@
 
 // Вид середины окна: шапка с вкладками прибита сверху, прокручивается только страница под ней.
 .view {
-  display: flex;
-  flex-direction: column;
-  height: 100%;
+  @include view-frame;
 }
 
 .scroller {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
+  @include view-scroller;
 }
 
 .page {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-6);
-  padding: var(--space-4) var(--size-panel-gutter);
+  @include view-page(var(--space-6));
 }
 
 .list {

@@ -10,13 +10,7 @@ import {
   captureCommand,
   captureWrittenCommand,
 } from './slash-capture.utils'
-import {
-  chosenRow,
-  enterSends,
-  slashQuery,
-  matchCommands,
-  commandNameBeforeArgument,
-} from './slash.utils'
+import { chosenRow, enterSends, commandNameBeforeArgument } from './slash.utils'
 
 const entry = (id: string, group: CommandEntry['group'] = 'project'): CommandEntry => ({
   id,
@@ -25,13 +19,9 @@ const entry = (id: string, group: CommandEntry['group'] = 'project'): CommandEnt
 })
 
 describe('каталог команд', () => {
-  it('сначала начинающиеся с запроса, потом содержащие; выбор держится за имя', () => {
+  it('выбор держится за имя', () => {
     const list = [entry('task-review'), entry('review'), entry('task')]
 
-    expect(matchCommands(list, 'task').map((command) => command.id)).toEqual([
-      'task-review',
-      'task',
-    ])
     expect(chosenRow(list, { id: 'task', list: '/t', by: 'key' }, '/t')).toBe(2)
     expect(chosenRow(list, { id: 'gone', list: '/t', by: 'key' }, '/t')).toBe(0)
     expect(chosenRow(list, { id: 'task', list: '/other', by: 'key' }, '/t')).toBe(0)
@@ -46,10 +36,7 @@ describe('каталог команд', () => {
     expect(enterSends(false, null, '/ta')).toBe(false)
   })
 
-  it('запрос - до пробела, имя перед пустым аргументом - для серого синтаксиса', () => {
-    expect(slashQuery('/comp')).toBe('comp')
-    expect(slashQuery('/compact now')).toBeNull()
-    expect(slashQuery('say /x')).toBeNull()
+  it('имя перед пустым аргументом - для серого синтаксиса', () => {
     expect(commandNameBeforeArgument('/code-review ')).toBe('code-review')
     expect(commandNameBeforeArgument('/code-review high')).toBeNull()
   })

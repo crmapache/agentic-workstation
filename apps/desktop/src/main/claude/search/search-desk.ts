@@ -6,7 +6,7 @@ import type {
 } from '@shared/claude-search'
 
 import type { ClaudeCli } from '../cli/cli-locator'
-import { AiRuns } from './ai-runs'
+import { AiRuns } from '../../agents/ai-runs'
 import { runAiSearch } from './ai-search-run'
 import { hitOf, indexDirFor, transcriptsOf } from './search-files'
 import { SearchIndex } from './search-index'

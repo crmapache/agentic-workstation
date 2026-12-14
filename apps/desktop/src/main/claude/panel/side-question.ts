@@ -1,7 +1,8 @@
 import type { AsideRetry, AsideThread, AsideFailure, AsideExchange } from '@shared/panel-extras'
+import { isRecord } from '@shared/records'
 
 import type { CliMessage } from '../cli/cli-messages'
-import { isRecord, numberField, stringField } from '../cli/cli-messages'
+import { numberField, stringField } from '../cli/cli-messages'
 import {
   ASIDE_SUBTYPE,
   ASIDE_PROGRESS,

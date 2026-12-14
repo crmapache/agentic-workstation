@@ -1,7 +1,8 @@
 import { memo, useMemo } from 'react'
 import clsx from 'clsx'
 
-import { lexMarkdown } from '../markdown-lexer'
+import { lexMarkdown } from '@agentic-workstation/feed-rules/markdown-lexer'
+
 import { MarkdownLinksContext } from './Markdown.context'
 import styles from './Markdown.module.scss'
 import type { MarkdownProps } from './Markdown.types'

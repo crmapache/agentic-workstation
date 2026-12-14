@@ -1,10 +1,12 @@
 import type { TFunction } from 'i18next'
 
 import type { SearchHit } from '@shared/claude-search'
+import type { ClockFormat } from '@shared/clock'
 import type { FeedItem } from '@shared/conversation-feed'
 
+import { clockLabel, monthDayLabel } from '../../lib/dates.utils'
 import { SEARCH_TABS } from './search.constants'
-import type { SearchTab, SearchGroup, SnippetPiece } from './search.types'
+import type { SearchTab, SearchGroup } from './search.types'
 
 /**
  * Правила поиска, которые ломаются молча, - отдельно от экранов, чтобы их держал тест
@@ -23,27 +25,6 @@ export const searchTabOfKey = (code: string): SearchTab | undefined => {
   const digit = /^(?:Digit|Numpad)([1-9])$/.exec(code)?.[1]
 
   return digit ? SEARCH_TABS[Number(digit) - 1] : undefined
-}
-
-/** Кусок находки - на закрашенное и нет, по местам, которые измерил главный процесс. */
-export const snippetPieces = (
-  snippet: string,
-  spans: readonly [number, number][],
-): SnippetPiece[] => {
-  const pieces: SnippetPiece[] = []
-  let at = 0
-
-  for (const [start, end] of spans) {
-    if (start < at || end <= start || end > snippet.length) continue
-    if (start > at) pieces.push({ text: snippet.slice(at, start), hit: false })
-
-    pieces.push({ text: snippet.slice(start, end), hit: true })
-    at = end
-  }
-
-  if (at < snippet.length) pieces.push({ text: snippet.slice(at), hit: false })
-
-  return pieces
 }
 
 /**
@@ -94,17 +75,19 @@ export const rowForHit = (items: readonly FeedItem[], hit: SearchHit): string | 
   items.find((item) => JUMPABLE.has(item.kind) && (item.id === hit.anchor || item.id === hit.uuid))
     ?.id
 
-const pad = (value: number) => String(value).padStart(2, '0')
+/** Когда сказано: сегодня - «today 9:40 PM», раньше - «Oct 14, 9:40 PM» (час - по формату IDE). */
+export const describeWhen = (
+  t: TFunction,
+  at: number,
+  now: number,
+  format: ClockFormat,
+): string => {
+  const time = clockLabel(at, format)
 
-/** Когда сказано: сегодня - «today 21:40», раньше - «Oct 14, 21:40». */
-export const describeWhen = (t: TFunction, at: number, now: number): string => {
-  const date = new Date(at)
-  const time = `${pad(date.getHours())}:${pad(date.getMinutes())}`
-
-  if (date.toDateString() === new Date(now).toDateString())
+  if (new Date(at).toDateString() === new Date(now).toDateString())
     return t('agentPanel.search.today', { time })
 
-  return `${date.toLocaleDateString('en', { month: 'short', day: 'numeric' })}, ${time}`
+  return `${monthDayLabel(at)}, ${time}`
 }
 
 /**

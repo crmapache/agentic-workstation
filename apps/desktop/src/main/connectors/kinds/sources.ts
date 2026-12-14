@@ -1,4 +1,5 @@
-import type { ConnectorKind, ConnectorInProject } from '@shared/connectors'
+import { isIdeOwnKind } from '@shared/connector-kinds'
+import type { ConnectorInProject } from '@shared/connectors'
 import { runsCommand } from '@shared/connectors'
 
 import { launchCommand } from '../connector-command'
@@ -69,9 +70,28 @@ export const remoteUrlOf = (
   return connector.kind === 'mcp' ? (secrets.url ?? connector.url) : null
 }
 
+/** Удалённый MCP по адресу: готовые сервисы, свой MCP и запасной путь вида без своей настройки. */
+const remoteSource = (
+  connector: StoredConnector,
+  secrets: SecretsOf,
+  deps: SourceDeps,
+): ConnectorSource =>
+  new RemoteMcpSource({
+    url: () => remoteUrlOf(connector, secrets.read()) ?? '',
+    auth: connector.auth ?? 'oauth',
+    transport: connector.transport ?? 'http',
+    secrets,
+    version: deps.version,
+  })
+
+/** Свои инструменты IDE без своей части (тесты, ранний старт): пустой источник. */
+const ownOr = <T>(part: T | null | undefined, create: (part: T) => ConnectorSource) =>
+  part ? create(part) : new NativeSource([], null, [])
+
 /**
  * Источник инструментов коннектора по его типу. cwd - папка проекта процесса разговора:
- * команда без своей папки запускается в ней, как у Claude Code; null - в домашней.
+ * команда без своей папки запускается в ней, как у Claude Code; null - в домашней. Каждый вид
+ * назван явно: новый не соберётся, пока у него нет своей ветки.
  */
 export const createSource = (
   connector: StoredConnector,
@@ -79,110 +99,86 @@ export const createSource = (
   deps: SourceDeps,
   cwd: string | null = null,
 ): ConnectorSource => {
-  if (connector.kind === 'gmail' || connector.kind === 'calendar') {
-    const session = new GoogleSession(secrets, deps.googleClient)
-    const tools = connector.kind === 'gmail' ? GMAIL_TOOLS : CALENDAR_TOOLS
-
-    return new NativeSource(tools, session, GOOGLE_EXPLAINABLE)
-  }
-
-  // Браузер для ИИ: свои инструменты поверх расширения, сессии - по процессам разговоров.
-  if (connector.kind === 'browser') {
-    return deps.browser
-      ? createBrowserSource(
-          deps.browser,
+  switch (connector.kind) {
+    case 'gmail':
+    case 'calendar':
+      return new NativeSource(
+        connector.kind === 'gmail' ? GMAIL_TOOLS : CALENDAR_TOOLS,
+        new GoogleSession(secrets, deps.googleClient),
+        GOOGLE_EXPLAINABLE,
+      )
+    // Браузер для ИИ: свои инструменты поверх расширения, сессии - по процессам разговоров.
+    case 'browser':
+      return ownOr(deps.browser, (browser) =>
+        createBrowserSource(
+          browser,
           (path) => deps.inProject?.(path)?.browserProfile ?? null,
           deps.openBrowserProfile,
           deps.secrets ?? null,
-        )
-      : new NativeSource([], null, [])
-  }
-
-  // Computer Use: один агент на машину, источник - инструменты поверх него.
-  if (connector.kind === 'computer') {
-    const { computer } = deps
-
-    return computer
-      ? createComputerSource(computer.agent, () => computer.idle(), deps.secrets ?? null)
-      : new NativeSource([], null, [])
-  }
-
-  // Показ Walkthrough (ADR 0134): метки и такт - поверх того же Computer Use.
-  if (connector.kind === 'walkthrough') {
-    const { computer } = deps
-
-    return computer
-      ? createWalkthroughSource({
+        ),
+      )
+    // Computer Use: один агент на машину, источник - инструменты поверх него.
+    case 'computer':
+      return ownOr(deps.computer, (computer) =>
+        createComputerSource(computer.agent, () => computer.idle(), deps.secrets ?? null),
+      )
+    // Показ Walkthrough (ADR 0134): метки и такт - поверх того же Computer Use.
+    case 'walkthrough':
+      return ownOr(deps.computer, (computer) =>
+        createWalkthroughSource({
           desk: computer.walkthrough,
           computer: computer.agent,
           dial: computer.dial,
-        })
-      : new NativeSource([], null, [])
+        }),
+      )
+    // Уведомления IDE (ADR 0069): свои инструменты поверх ленты уведомлений.
+    case 'notifications':
+      return ownOr(deps.inbox, createNotificationsSource)
+    // Сама IDE (ADR 0090): проекты, сценарии, задания и разговоры - её же сервисами.
+    case 'workstation':
+      return ownOr(deps.workstation, (workstation) =>
+        createWorkstationSource(workstation, (path) => deps.availableIn?.(path) ?? true),
+      )
+    // Хранилище секретов (ADR 0168): значения подставляет главный процесс, модели - только имена.
+    case 'vault':
+      return ownOr(deps.secrets, (link) => createVaultSource({ link, shellEnv: deps.shellEnv }))
+    // Команда на этой машине; без строки запуска - запасной путь удалённого MCP (не ответит).
+    case 'command':
+    case 'playwright':
+      return connector.command
+        ? new StdioMcpSource({
+            command: () => launchCommand(connector, secrets.read()),
+            cwd,
+            secrets,
+            shellEnv: deps.shellEnv,
+            version: deps.version,
+          })
+        : remoteSource(connector, secrets, deps)
+    // Коннектор от ИИ - по описанию; без описания - запасной путь удалённого MCP.
+    case 'http':
+      return connector.spec
+        ? new HttpSpecSource(connector.spec, () => {
+            const { apiKey, basicUser = '' } = secrets.read()
+
+            return connector.spec?.auth.type === 'none' || apiKey
+              ? { secret: apiKey ?? '', username: basicUser }
+              : null
+          })
+        : remoteSource(connector, secrets, deps)
+    case 'notion':
+    case 'slack':
+    case 'atlassian':
+    case 'todoist':
+    case 'mcp':
+      return remoteSource(connector, secrets, deps)
   }
-
-  // Уведомления IDE (ADR 0069): свои инструменты поверх ленты уведомлений.
-  if (connector.kind === 'notifications') {
-    return deps.inbox ? createNotificationsSource(deps.inbox) : new NativeSource([], null, [])
-  }
-
-  // Сама IDE (ADR 0090): проекты, сценарии, задания и разговоры - её же сервисами.
-  if (connector.kind === 'workstation') {
-    return deps.workstation
-      ? createWorkstationSource(deps.workstation, (path) => deps.availableIn?.(path) ?? true)
-      : new NativeSource([], null, [])
-  }
-
-  // Хранилище секретов (ADR 0168): значения подставляет главный процесс, модели - только имена.
-  if (connector.kind === 'vault') {
-    return deps.secrets
-      ? createVaultSource({ link: deps.secrets, shellEnv: deps.shellEnv })
-      : new NativeSource([], null, [])
-  }
-
-  if (runsCommand(connector.kind) && connector.command) {
-    return new StdioMcpSource({
-      command: () => launchCommand(connector, secrets.read()),
-      cwd,
-      secrets,
-      shellEnv: deps.shellEnv,
-      version: deps.version,
-    })
-  }
-
-  if (connector.kind === 'http' && connector.spec) {
-    return new HttpSpecSource(connector.spec, () => {
-      const { apiKey, basicUser = '' } = secrets.read()
-
-      return connector.spec?.auth.type === 'none' || apiKey
-        ? { secret: apiKey ?? '', username: basicUser }
-        : null
-    })
-  }
-
-  return new RemoteMcpSource({
-    url: () => remoteUrlOf(connector, secrets.read()) ?? '',
-    auth: connector.auth ?? 'oauth',
-    transport: connector.transport ?? 'http',
-    secrets,
-    version: deps.version,
-  })
 }
-
-/** Свои инструменты IDE поверх её же частей: входа у них нет и не бывает. */
-const IDE_OWN_KINDS: readonly ConnectorKind[] = [
-  'browser',
-  'computer',
-  'walkthrough',
-  'notifications',
-  'workstation',
-  'vault',
-]
 
 /** Есть ли вход: токен Google, токен OAuth сервера, ключ - или вход не нужен вовсе. */
 export const hasSignIn = (connector: StoredConnector, secrets: ConnectorSecrets): boolean => {
   if (connector.kind === 'gmail' || connector.kind === 'calendar') return Boolean(secrets.google)
 
-  if (runsCommand(connector.kind) || IDE_OWN_KINDS.includes(connector.kind)) return true
+  if (runsCommand(connector.kind) || isIdeOwnKind(connector.kind)) return true
 
   if (connector.kind === 'http')
     return connector.spec?.auth.type === 'none' || Boolean(secrets.apiKey)
@@ -199,11 +195,7 @@ export const hasSignIn = (connector: StoredConnector, secrets: ConnectorSecrets)
  * браузеру для ИИ, Computer Use, уведомлениям IDE и самой IDE - нет.
  */
 export const signsInWithBrowser = (connector: StoredConnector): boolean => {
-  if (
-    runsCommand(connector.kind) ||
-    connector.kind === 'http' ||
-    IDE_OWN_KINDS.includes(connector.kind)
-  ) {
+  if (runsCommand(connector.kind) || connector.kind === 'http' || isIdeOwnKind(connector.kind)) {
     return false
   }
 

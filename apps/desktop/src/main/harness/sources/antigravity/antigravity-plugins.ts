@@ -1,8 +1,10 @@
 import { join } from 'node:path'
 
+import { isRecord } from '@shared/records'
+
 import type { FoundItem } from '../../scan/found-item'
 import { foundItem } from '../../scan/found-item'
-import { isFile, isRecord, readJson, readText, folderNames } from '../../scan/harness-files'
+import { isFile, readJson, readText, folderNames } from '../../scan/harness-files'
 import { instructionItems } from '../../scan/instruction-items'
 import { mcpItems } from '../../scan/mcp-items'
 import { agyHookItems } from './antigravity-hooks'

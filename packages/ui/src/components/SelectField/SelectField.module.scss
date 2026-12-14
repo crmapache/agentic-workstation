@@ -23,12 +23,7 @@
 
 // Видна только скринридеру.
 .hidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
+  @include visually-hidden;
 }
 
 // Рамка поля ввода. Оранжевая - пока открыт список и при фокусе с клавиатуры: после выбора

@@ -75,7 +75,7 @@ export const QuestionPrompt = (props: QuestionPromptProps) => {
                   }}
                   onOther={() => {
                     question.setActive(index)
-                    question.openOther(index)
+                    question.toggleOther(index)
                   }}
                   onOwnAnswer={(tokens) => question.writeOwn(index, tokens)}
                   onOwnEnter={() => question.enterFrom(index)}

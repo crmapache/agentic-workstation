@@ -113,6 +113,11 @@ export type ScenariosInvokeContract = {
     request: ProjectRequest & { scheduleId: string }
     response: ScenarioOutcome
   }
+  /** «Run now» у часа расписания: прогон этого часа сейчас (ADR 0209). */
+  'scenarios:runHour': {
+    request: ProjectRequest & { scheduleId: string }
+    response: ScenarioStartOutcome
+  }
 }
 
 export type ScenariosEventContract = {
@@ -149,6 +154,7 @@ export const SCENARIOS_CHANNELS = {
   'scenarios:starRun': true,
   'scenarios:schedule': true,
   'scenarios:unschedule': true,
+  'scenarios:runHour': true,
 } satisfies Record<keyof ScenariosInvokeContract, true>
 
 export const SCENARIOS_EVENTS = {

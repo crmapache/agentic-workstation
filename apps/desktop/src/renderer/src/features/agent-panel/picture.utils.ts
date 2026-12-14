@@ -1,6 +1,6 @@
 import type { DraftChip, PicturePlace } from '@shared/message-draft'
+import { isPastedImage } from '@shared/message-draft'
 
-import { isPastedImage } from './draft.utils'
 import type { PictureSource } from './picture.types'
 
 /** Сетевой путь: его главный процесс не читает, и превью над ним не обещается. */

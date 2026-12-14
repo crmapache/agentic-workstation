@@ -1,4 +1,6 @@
-// Стрелка размером с иконки строки: совпадает с --size-icon-sm.
-export const DISCLOSURE_CHEVRON_SIZE = 14
+import { ICON_SCALE, ICON_STROKE } from '../Icon/Icon.constants'
 
-export const DISCLOSURE_CHEVRON_STROKE_WIDTH = 1.75
+// Стрелка размером с иконки строки - ступень sm шкалы иконок.
+export const DISCLOSURE_CHEVRON_SIZE = ICON_SCALE.sm
+
+export const DISCLOSURE_CHEVRON_STROKE_WIDTH = ICON_STROKE

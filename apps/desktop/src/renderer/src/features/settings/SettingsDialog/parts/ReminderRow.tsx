@@ -5,10 +5,10 @@ import { useTranslation } from 'react-i18next'
 import { IconButton } from '@agentic-workstation/ui/IconButton'
 import { TextField } from '@agentic-workstation/ui/TextField'
 
-import { REMINDER_UNIT_MINUTES } from '../SettingsDialog.constants'
 import styles from '../SettingsDialog.module.scss'
 import type { ReminderRowProps } from '../SettingsDialog.types'
 import { reminderParts, reminderAmount } from '../SettingsDialog.utils'
+import { REMINDER_UNIT_MINUTES } from '../../settings.constants'
 import type { ReminderUnit } from '../../settings.types'
 import { PickButton } from './PickButton'
 

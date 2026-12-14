@@ -80,7 +80,8 @@ export class CalendarClock {
       JSON.stringify(Object.keys(reminded)) !==
       JSON.stringify(Object.keys(this.service.marks.reminded))
 
-    for (const one of due) this.notices.post(reminderCard(one, this.service.sources))
+    for (const one of due)
+      this.notices.post(reminderCard(one, this.service.sources, this.service.clockFormat))
 
     if (changed) await this.service.setMarks({ reminded })
   }

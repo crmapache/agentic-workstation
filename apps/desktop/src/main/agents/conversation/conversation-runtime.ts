@@ -26,7 +26,9 @@ import type {
 import type { Outgoing } from './outbox'
 import { ConversationOutbox } from './outbox'
 import { matchesRequest } from './request-match'
+import { SessionOpening } from './session-opening'
 import { SessionRecycle } from './session-recycle'
+import { TurnWaits } from './turn-waits'
 
 /** Чем кончился ход: остановкой, ошибкой и с какими цифрами контекста. */
 export type TurnEnd = { interrupted: boolean; isError: boolean; usage: ConversationUsage }
@@ -42,26 +44,30 @@ export type SessionExit = { code: NoticeCode; detail: string } | null
  */
 export class ConversationRuntime {
   readonly feed: AgentFeed
-  session: AgentSession | null = null
   /** Аккаунт, на котором поднята сессия: её расход эта сессия и знает. */
   accountId = ''
-  held: HeldRequest[] = []
-  /** Идёт ход основного разговора (не только фоновые вопросы субагентов). */
-  turnActive = false
   /** Откат в пути: сессию не перезапускать, пока CLI не ответил. */
   rewinding = false
   /** Отправки и очередь: правки очереди из поля (вынуть, переставить) идут прямо сюда. */
   readonly outbox: ConversationOutbox
   /** Команды «!»; их вывод уезжает модели с ближайшим сообщением. */
   readonly shells: AgentShells
-  /**
-   * Коннекторы последней сессии. Сессия кончается раньше разговора (сон, перезапуск), а
-   * закрытие вкладки должно сказать коннекторам, что разговора больше нет (end).
-   */
-  connectors: ConnectorsHandle | null = null
-  private opening: Promise<AgentSession | null> | null = null
+  // Сессия, вопросы, ход и коннекторы меняются только операциями ниже: драйверы их читают, а
+  // правило (что освобождает разговор, когда отпускать очередь) живёт здесь одно (ADR 0083).
+  private current: AgentSession | null = null
+  private questions: HeldRequest[] = []
+  private active = false
+  private links: ConnectorsHandle | null = null
   /** Перезапуск и сон сессии: когда гасить её, не закрывая разговор. */
-  private readonly recycle = new SessionRecycle(this)
+  private readonly recycle = new SessionRecycle(this, () => this.letGo())
+  /** Подъём сессии: одна на разговор, сколько бы её ни просили разом. */
+  private readonly opener = new SessionOpening(this, this.recycle, (session, accountId) => {
+    this.accountId = accountId
+    this.current = session
+    this.update({ error: null })
+  })
+  /** Кто ждёт конца хода (откат после остановки). */
+  private readonly waits = new TurnWaits()
   private disposed = false
 
   constructor(
@@ -75,9 +81,32 @@ export class ConversationRuntime {
     this.outbox = new ConversationOutbox(this)
   }
 
+  /** Живая сессия CLI разговора или null (не поднята, спит, кончилась). */
+  get session(): AgentSession | null {
+    return this.current
+  }
+
+  /** Вопросы CLI, которые ждут человека, - по порядку прихода. */
+  get held(): readonly HeldRequest[] {
+    return this.questions
+  }
+
+  /** Идёт ход основного разговора (не только фоновые вопросы субагентов). */
+  get turnActive(): boolean {
+    return this.active
+  }
+
+  /**
+   * Коннекторы последней сессии. Сессия кончается раньше разговора (сон, перезапуск), а
+   * закрытие вкладки должно сказать коннекторам, что разговора больше нет (end).
+   */
+  get connectors(): ConnectorsHandle | null {
+    return this.links
+  }
+
   /** Нет хода и вопросов к человеку: можно начинать новый ход. */
   get isFree(): boolean {
-    return !this.turnActive && this.held.length === 0
+    return !this.active && this.questions.length === 0
   }
 
   get isDisposed(): boolean {
@@ -134,14 +163,14 @@ export class ConversationRuntime {
    * вопрос фонового субагента CLI остаётся ждать ответа.
    */
   interrupt(reason: StopReason = 'you'): void {
-    const session = this.session
+    const session = this.current
 
     if (!session?.isAlive) return
-    if (!this.turnActive) return this.dropOwnQuestions(session)
+    if (!this.active) return this.dropOwnQuestions(session)
 
-    for (const held of this.held) session.dismiss(held)
+    for (const held of this.questions) session.dismiss(held)
 
-    this.held = []
+    this.questions = []
 
     this.feed.builder.noteStopped(reason)
     this.update({ stopRequestedAt: Date.now() })
@@ -152,32 +181,32 @@ export class ConversationRuntime {
   }
 
   private dropOwnQuestions(session: AgentSession): void {
-    const own = this.held.filter((held) => held.ownAfterTurn)
+    const own = this.questions.filter((held) => held.ownAfterTurn)
 
     if (own.length === 0) return
 
     for (const held of own) session.dismiss(held)
 
-    this.held = this.held.filter((held) => !held.ownAfterTurn)
+    this.questions = this.questions.filter((held) => !held.ownAfterTurn)
     this.syncStatus()
     void this.outbox.afterTurn(false)
   }
 
   /** CLI не ответил на остановку - погасить сессию. */
   forceStop(): void {
-    this.session?.kill()
+    this.current?.kill()
   }
 
   /** Ответ человека на вопрос. Ответ не того вида, что вопрос, - ошибка, а не догадка. */
   respond(requestId: string, response: RequestResponse): void {
-    const index = this.held.findIndex((held) => held.pending.requestId === requestId)
-    const held = this.held[index]
+    const index = this.questions.findIndex((held) => held.pending.requestId === requestId)
+    const held = this.questions[index]
 
-    if (!held || !this.session) return
+    if (!held || !this.current) return
     if (!matchesRequest(held, response)) throw new Error('Ответ не подходит к вопросу')
 
-    this.held.splice(index, 1)
-    this.session.answer(held, response)
+    this.questions.splice(index, 1)
+    this.current.answer(held, response)
     this.syncStatus()
     // Последний вопрос фонового субагента снят после хода - очередь может идти.
     this.applyPendingRestart()
@@ -186,11 +215,11 @@ export class ConversationRuntime {
 
   /** Человек ответил в чат, пока ход стоял на вопросе: вопрос снимается сообщением. */
   answerInChat(held: HeldRequest, message: Outgoing): void {
-    const session = this.session
+    const session = this.current
 
     if (!session) return
 
-    this.held = this.held.filter((entry) => entry !== held)
+    this.questions = this.questions.filter((entry) => entry !== held)
     session.answerInChat(held, message)
     this.syncStatus()
   }
@@ -211,7 +240,7 @@ export class ConversationRuntime {
 
   /** Сессия гасится (человек нажал «погасить») - дождаться, пока она закроется. */
   async settleStopping(): Promise<void> {
-    if (this.session?.isStopping) await this.session.stop()
+    if (this.current?.isStopping) await this.current.stop()
   }
 
   /**
@@ -237,11 +266,11 @@ export class ConversationRuntime {
     this.shells.stopAll()
     this.recycle.clearIdleTimer()
     this.feed.dispose()
-    this.connectors?.end()
+    this.links?.end()
 
-    const session = this.session
+    const session = this.current
 
-    this.session = null
+    this.current = null
 
     return session ? session.stop() : Promise.resolve()
   }
@@ -257,7 +286,7 @@ export class ConversationRuntime {
     this.meta = { ...this.meta, ...change, updatedAt: Date.now() }
     this.host.onChange()
 
-    if (wasWorking && !isWorking(this.meta)) this.connectors?.idle()
+    if (wasWorking && !isWorking(this.meta)) this.links?.idle()
   }
 
   /**
@@ -268,19 +297,19 @@ export class ConversationRuntime {
    * разговора ход не новый: это последние строки сессии, которую IDE гасит, уходя.
    */
   syncStatus(): void {
-    const [first] = this.held
-    const status = first ? 'waiting' : this.turnActive ? 'running' : 'idle'
+    const [first] = this.questions
+    const status = first ? 'waiting' : this.active ? 'running' : 'idle'
     const { outcome } = this.meta
     const settled = outcome === 'error' || outcome === 'crashed' || outcome === 'interrupted'
     const { builder } = this.feed
     const backgroundWork = awaitsBackground(builder)
-    const resumed = this.turnActive && !this.disposed && this.meta.cutShort !== undefined
+    const resumed = this.active && !this.disposed && this.meta.cutShort !== undefined
 
     this.update({
       pending: first?.pending ?? null,
-      pendingCount: this.held.length,
+      pendingCount: this.questions.length,
       status,
-      outcome: this.turnActive && settled ? 'done' : outcome,
+      outcome: this.active && settled ? 'done' : outcome,
       ...(resumed && { cutShort: undefined }),
       backgroundWork,
       // Счётчик работы для строки статуса: паузы на вопросах, конец, когда всё встало.
@@ -293,17 +322,18 @@ export class ConversationRuntime {
    * трогает. exit - почему, если ход оборвался; null - кончилась тихо.
    */
   sessionEnded(session: AgentSession, exit: SessionExit): void {
-    if (session !== this.session) return
+    if (session !== this.current) return
 
-    this.session = null
+    this.current = null
     this.recycle.clearIdleTimer()
 
     if (exit) this.feed.builder.abortTurn(exit.code, exit.detail)
     else this.feed.builder.abortBackground()
 
     this.feed.flush()
-    this.held = []
-    this.turnActive = false
+    this.questions = []
+    this.active = false
+    this.waits.release()
     // Сессия умерла посреди хода или не поднялась - вкладка говорит об этом красной точкой.
     const crashed = exit !== null && exit.code !== 'interrupted'
 
@@ -331,17 +361,107 @@ export class ConversationRuntime {
     const outcome = end.isError ? 'error' : end.interrupted ? 'interrupted' : 'done'
 
     this.feed.flush()
-    this.turnActive = false
+    this.active = false
+    this.waits.release()
     this.update({ turnStartedAt: null, stopRequestedAt: null, usage: end.usage, outcome })
+    this.syncStatus()
+  }
+
+  /** Наше сообщение начинает ход: вкладка в работе, пока сессия поднимается. */
+  beginTurn(): void {
+    this.active = true
+    this.syncStatus()
+  }
+
+  /** Сессия для начатого хода не поднялась: хода не было. Статус обновит тот, кто начинал. */
+  abandonTurn(): void {
+    this.active = false
+    this.waits.release()
+  }
+
+  /**
+   * Ход начал сам CLI, без нашего сообщения (фоновый агент разбудил, ход после отката): вкладка
+   * в работе с этой минуты. Ход уже шёл - ничего. true - ход начат здесь.
+   */
+  beginOwnTurn(): boolean {
+    if (this.active) return false
+
+    this.active = true
+    this.update({ turnStartedAt: Date.now(), stopRequestedAt: null })
+    this.syncStatus()
+
+    return true
+  }
+
+  /**
+   * Дождаться, пока хода нет (откат после остановки): true - разговор свободен от хода, false -
+   * не освободился за ms. Хода нет - сразу true.
+   */
+  waitTurnEnd(ms: number): Promise<boolean> {
+    return this.waits.idle(() => this.active, ms)
+  }
+
+  /**
+   * Откат прошёл: ход закрыт, вопросы сняты, лента говорит об откате, очередь на момент нажатия
+   * уходит вместе с отрезанным. Ответы на вопросы (по протоколу провайдера) и обрезку ленты
+   * драйвер делает до этого.
+   */
+  closeRewound(queuedAtPress: readonly string[]): void {
+    this.questions = []
+    this.active = false
+    this.waits.release()
+    this.feed.builder.addNotice('rewound')
+    this.feed.flush()
+    this.dropQueued(queuedAtPress)
+    this.update({ turnStartedAt: null, stopRequestedAt: null })
     this.syncStatus()
   }
 
   /** Вопрос CLI к человеку встаёт во вкладку и зовёт его. */
   hold(held: HeldRequest): void {
-    this.held = [...this.held, held]
+    this.questions = [...this.questions, held]
     this.syncStatus()
     // Вид вопроса и есть повод позвать: разрешение, выбор, план.
     this.host.onCall(this.meta.id, held.pending.kind)
+  }
+
+  /**
+   * Вопрос, который встаёт вместе с концом хода (план Codex): своего зова нет - зовёт итог хода,
+   * статус обновит settleTurn следом.
+   */
+  holdWithTurnEnd(held: HeldRequest): void {
+    this.questions = [...this.questions, held]
+  }
+
+  /**
+   * CLI сам снял вопрос (ответили в другом месте, ход кончился, отменён вопрос фонового
+   * субагента): карточка уходит, а освободившийся разговор берёт перезапуск, который ждал
+   * свободы, и очередь. Вопрос, которого уже нет (снят ответом в чат или откатом), ничего не
+   * трогает.
+   */
+  withdraw(requestId: string): void {
+    const kept = this.questions.filter((held) => held.pending.requestId !== requestId)
+
+    if (kept.length === this.questions.length) return
+
+    this.questions = kept
+    this.syncStatus()
+    this.applyPendingRestart()
+    void this.outbox.drain()
+  }
+
+  /** Коннекторы сессии, которую поднимает драйвер: их end скажет, что разговора больше нет. */
+  attachConnectors(handle: ConnectorsHandle): void {
+    this.links = handle
+  }
+
+  /** Сессию снимают сон и перезапуск (session-recycle.ts): она гаснет, разговор остаётся. */
+  private letGo(): AgentSession | null {
+    const session = this.current
+
+    this.current = null
+
+    return session
   }
 
   /**
@@ -355,47 +475,9 @@ export class ConversationRuntime {
     this.scheduleSleep()
   }
 
-  /**
-   * Лента прочитана, сессия поднята - или null и причина во вкладке.
-   * Гасимая сессия сначала доживает: её выход ещё должен снять ход и вопросы. Живая,
-   * но ждущая перезапуска, - сменяется, если разговор свободен.
-   */
-  async prepareSession(): Promise<AgentSession | null> {
-    await this.loadFeed()
-    await this.settleStopping()
-    this.recycle.clearIdleTimer()
-    this.applyPendingRestart()
-
-    if (this.session?.isAlive) return this.session
-
-    this.opening ??= this.openSession().finally(() => {
-      this.opening = null
-    })
-
-    return this.opening
-  }
-
-  private async openSession(): Promise<AgentSession | null> {
-    const accountId = this.host.accountId()
-    // Сбой подготовки (файловая система, CLI) - причина во вкладке, а не повисший ход.
-    const session = await this.host.driver.open(this).catch((error: unknown) => {
-      console.warn('[agents] сессия разговора не поднялась', error)
-      this.update({ error: 'start-failed' })
-
-      return null
-    })
-
-    if (!session || this.disposed) {
-      if (session) void session.stop()
-
-      return null
-    }
-
-    this.accountId = accountId
-    this.session = session
-    this.update({ error: null })
-
-    return session
+  /** Лента прочитана, сессия поднята - или null и причина во вкладке (session-opening.ts). */
+  prepareSession(): Promise<AgentSession | null> {
+    return this.opener.prepare()
   }
 
   /**

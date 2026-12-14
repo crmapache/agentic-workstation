@@ -1,4 +1,5 @@
 import { isProviderId } from '@shared/providers'
+import type { ScenarioStartOutcome } from '@shared/scenario-queues'
 import { answersOf, isRunnable, missingInputs } from '@shared/scenario-rules'
 import type { ScenarioHourRequest } from '@shared/scenario-view'
 import type { ScenarioCode, ScenarioSchedule } from '@shared/scenarios'
@@ -53,6 +54,38 @@ export const unscheduleHour = async (
   scheduleId: string,
 ): Promise<ScenarioCode | null> =>
   (await desk.schedules.remove(scheduleId)) ? null : 'schedulesNotWritten'
+
+/**
+ * «Run now» у часа (ADR 0209): прогон этого часа сейчас - те же ответы, worktree и провайдер, со
+ * ссылкой на час, как у сработавшего, так что плановый удар того же часа, пока прогон идёт, второй
+ * не поднимет. Итог - ranByHand. Час не занимается и папка не проверяется: ручной запуск ждёт папку
+ * в очереди (ADR 0128), а срок часа остаётся своим.
+ */
+export const runHourNow = async (
+  desk: RunDesk,
+  runner: QueueRunner,
+  scheduleId: string,
+): Promise<ScenarioStartOutcome> => {
+  const hour = (await desk.schedules.stored())?.find((one) => one.id === scheduleId)
+
+  if (!hour) return { ok: false, code: 'scheduleGone' }
+
+  const started = await runner.start(
+    {
+      projectPath: desk.host.projectPath,
+      scenarioId: hour.scenarioId,
+      scope: hour.scope,
+      inputs: hour.inputs,
+      provider: hour.provider,
+      target: { kind: 'new', worktree: hour.worktree },
+    },
+    hour.id,
+  )
+
+  if (started.ok) await desk.schedules.ranByHand(hour.id, Date.now())
+
+  return started
+}
 
 /**
  * Удар часов: созревшие часы занимаются в файле (CAS по сроку) и поднимаются. Пропущенный -

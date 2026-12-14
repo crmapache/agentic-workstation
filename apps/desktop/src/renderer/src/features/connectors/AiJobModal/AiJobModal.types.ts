@@ -1,6 +1,6 @@
-import type { AiJob, AiProposal } from '@shared/connector-spec'
+import type { AiJob, AiProposal, GenerateConnectorRequest } from '@shared/connector-spec'
 
-import type { OnAdded } from '../ConnectorsView/ConnectorsView.types'
+import type { OnAdded } from '../connectors.types'
 
 /** Окно работы ИИ: сама работа - из состояния коннекторов, свежая на каждое событие. */
 export type AiJobModalProps = { job: AiJob }
@@ -21,5 +21,12 @@ export type AiMcpReviewProps = {
 /** Предложение перенести сервер из Claude Code. */
 export type AiExistingReviewProps = {
   proposal: Extract<AiProposal, { kind: 'existing' }>
+  onAdded: OnAdded
+}
+
+/** Проверка описания от ИИ: предложение, просьба (её документация - для чужого хоста) и «добавлено». */
+export type AiSpecReviewProps = {
+  proposal: Extract<AiProposal, { kind: 'http' }>
+  request: GenerateConnectorRequest
   onAdded: OnAdded
 }

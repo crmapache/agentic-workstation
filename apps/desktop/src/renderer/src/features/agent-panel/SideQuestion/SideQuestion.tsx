@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next'
 import type { AsideExchange } from '@shared/panel-extras'
 
 import { Button } from '@agentic-workstation/ui/Button'
+import { Card } from '@agentic-workstation/ui/Card'
 import { IconButton } from '@agentic-workstation/ui/IconButton'
 import { Tooltip } from '@agentic-workstation/ui/Tooltip'
 
@@ -21,6 +22,7 @@ import { AsideExchangeView } from './parts/AsideExchangeView'
  * этой цепочки не видит, в транскрипт она не пишется, и в ленте, растущей под идущим
  * ходом, ответ уехал бы из вида. Рамка говорит то же словами: «Claude doesn't see this»
  * и «Not saved to the chat»; «Ask in the chat» переносит вопрос в поле обычным сообщением.
+ * Плитка - общая карточка: крестик в действиях шапки, цепочка с прокруткой - в теле.
  */
 export const SideQuestion = ({ conversation }: SideQuestionProps) => {
   const { t } = useTranslation()
@@ -55,19 +57,32 @@ export const SideQuestion = ({ conversation }: SideQuestionProps) => {
 
   return (
     <FeedScopeContext value={scope}>
-      <section className={styles.sideQuestion} aria-label={t('agentPanel.aside.title')}>
-        <div className={styles.head}>
-          <span className={styles.label}>{t('agentPanel.aside.title')}</span>
-          <span className={styles.unseen}>{t('agentPanel.aside.unseen')}</span>
-          <span className={styles.spacer} />
+      <Card
+        size="sm"
+        title={t('agentPanel.aside.title')}
+        hint={t('agentPanel.aside.unseen')}
+        actions={
           <IconButton
             icon={X}
             size="sm"
             label={t('agentPanel.aside.close')}
             onClick={handleClose}
           />
-        </div>
-        <div ref={bodyRef} className={styles.body}>
+        }
+        footer={
+          last ? (
+            <>
+              <span className={styles.notSaved}>{t('agentPanel.aside.notSaved')}</span>
+              <span className={styles.spacer} />
+              <Tooltip label={t('agentPanel.aside.askInChatHint')} placement="top">
+                <Button size="sm" variant="ghost" onClick={handleAskInChat}>
+                  {t('agentPanel.aside.askInChat')}
+                </Button>
+              </Tooltip>
+            </>
+          ) : undefined
+        }>
+        <div ref={bodyRef} className={styles.thread}>
           {thread.exchanges.length === 0 ? (
             <p className={styles.hint}>{t('agentPanel.aside.hint')}</p>
           ) : (
@@ -81,18 +96,7 @@ export const SideQuestion = ({ conversation }: SideQuestionProps) => {
             ))
           )}
         </div>
-        {last && (
-          <div className={styles.foot}>
-            <span className={styles.notSaved}>{t('agentPanel.aside.notSaved')}</span>
-            <span className={styles.spacer} />
-            <Tooltip label={t('agentPanel.aside.askInChatHint')} placement="top">
-              <Button size="sm" variant="ghost" onClick={handleAskInChat}>
-                {t('agentPanel.aside.askInChat')}
-              </Button>
-            </Tooltip>
-          </div>
-        )}
-      </section>
+      </Card>
     </FeedScopeContext>
   )
 }

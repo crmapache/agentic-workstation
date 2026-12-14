@@ -1,7 +1,9 @@
-// Иконка в шапке - размером с подпись капсом рядом: совпадает с --size-icon-sm.
-export const CARD_ICON_SIZE = 14
+import { ICON_SCALE, ICON_STROKE } from '../Icon/Icon.constants'
 
-export const CARD_ICON_STROKE_WIDTH = 1.75
+// Иконка в шапке - размером с подпись капсом рядом: ступень sm шкалы иконок.
+export const CARD_ICON_SIZE = ICON_SCALE.sm
+
+export const CARD_ICON_STROKE_WIDTH = ICON_STROKE
 
 /**
  * Свои контролы внутри нажимаемой площади (карточка, строка списка): их нажатие - их действие, а

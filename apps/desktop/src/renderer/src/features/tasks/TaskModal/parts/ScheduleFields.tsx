@@ -22,6 +22,7 @@ import {
   weekdayDayLabel,
 } from '../../../../lib/dates.utils'
 import { useNow } from '../../../../lib/now.hooks'
+import { useTimeFieldMeridiem } from '../../../../state/clock.hooks'
 
 /**
  * Ритм задания: вкладками - вручную, один раз, каждый час, день, по дням недели, раз в месяц;
@@ -30,6 +31,7 @@ import { useNow } from '../../../../lib/now.hooks'
  */
 export const ScheduleFields = ({ schedule, skipAt, onChange }: ScheduleFieldsProps) => {
   const { t } = useTranslation()
+  const meridiem = useTimeFieldMeridiem()
   const words = useTaskWords()
   const now = useNow(true, CLOCK_TICK_MS)
   const names = weekdayNames()
@@ -111,6 +113,7 @@ export const ScheduleFields = ({ schedule, skipAt, onChange }: ScheduleFieldsPro
             />
           )}
           <TimeField
+            meridiem={meridiem}
             {...time}
             value={schedule.at}
             minutesOnly={repeat === 'hourly'}

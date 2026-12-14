@@ -1,9 +1,7 @@
 import { useTranslation } from 'react-i18next'
 
-import { Button } from '@agentic-workstation/ui/Button'
-import { Dialog } from '@agentic-workstation/ui/Dialog'
+import { ConfirmDialog } from '@agentic-workstation/ui/ConfirmDialog'
 
-import styles from '../FileTreeView.module.scss'
 import type { TrashDialogProps } from '../FileTreeView.types'
 import { trashNoteKey } from '../FileTreeView.utils'
 import { useFileActions } from '../../file-actions.hooks'
@@ -25,29 +23,20 @@ export const TrashDialog = ({ project, paths, isDirectory, onClose }: TrashDialo
   }
 
   return (
-    <Dialog
+    <ConfirmDialog
       open
       title={t(IS_MAC ? 'fileTree.trash.title' : 'fileTree.trash.titleWindows')}
-      onSubmit={handleSubmit}
+      subject={
+        paths.length === 1 && single !== undefined
+          ? splitPath(single).name
+          : t('fileTree.trash.items', { count: paths.length })
+      }
+      subjectCode
+      note={t(trashNoteKey(paths.length, isDirectory))}
+      cancelLabel={t('common.cancel')}
+      confirmLabel={t(IS_MAC ? 'fileTree.trash.submit' : 'fileTree.trash.submitWindows')}
+      onConfirm={handleSubmit}
       onClose={onClose}
-      actions={
-        <>
-          <Button type="button" onClick={onClose}>
-            {t('common.cancel')}
-          </Button>
-          <Button type="submit" variant="danger">
-            {t(IS_MAC ? 'fileTree.trash.submit' : 'fileTree.trash.submitWindows')}
-          </Button>
-        </>
-      }>
-      <div className={styles.dialogBody}>
-        <div className={styles.dialogSubject}>
-          {paths.length === 1 && single !== undefined
-            ? splitPath(single).name
-            : t('fileTree.trash.items', { count: paths.length })}
-        </div>
-        <p className={styles.dialogNote}>{t(trashNoteKey(paths.length, isDirectory))}</p>
-      </div>
-    </Dialog>
+    />
   )
 }

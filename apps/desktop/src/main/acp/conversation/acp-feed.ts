@@ -5,7 +5,7 @@ import type { AcpAgent } from '../acp-agent'
 import { AcpFeedBuilder } from '../feed/acp-feed-builder'
 import { withForkSeam } from '../feed/acp-fork-seam'
 import type { AgentFeed } from '../../agents/conversation/agent-parts'
-import { FEED_FLUSH_MS } from '../../agents/conversation/conversation.constants'
+import { FeedBatch } from '../../agents/feed/feed-batch'
 
 /**
  * Лента разговора ACP для ядра (AgentFeed): сборщик и рассылка изменений окну пачками.
@@ -16,7 +16,8 @@ export class AcpFeedSync implements AgentFeed {
   readonly builder: AcpFeedBuilder
   /** Картинки сообщений целиком (data URL) по id сообщения - окно открывает их по запросу. */
   readonly images = new Map<string, readonly string[]>()
-  private flushTimer: NodeJS.Timeout | null = null
+  /** Пачки окну раз в пару кадров. */
+  private readonly batch = new FeedBatch(() => this.send())
   private loading: Promise<void> | null = null
 
   constructor(
@@ -74,14 +75,15 @@ export class AcpFeedSync implements AgentFeed {
 
   /** Изменения - окну пачкой раз в пару кадров. */
   schedule(): void {
-    this.flushTimer ??= setTimeout(() => this.flush(), FEED_FLUSH_MS)
+    this.batch.schedule()
   }
 
   flush(): void {
-    if (this.flushTimer) clearTimeout(this.flushTimer)
+    this.batch.flush()
+  }
 
-    this.flushTimer = null
-
+  /** Накопленное - окну одной заплаткой; пусто - ничего. */
+  private send(): void {
     const { upserts, removes, tasks } = this.builder.drain()
 
     if (upserts.length === 0 && removes.length === 0 && tasks === undefined) return
@@ -90,9 +92,7 @@ export class AcpFeedSync implements AgentFeed {
   }
 
   dispose(): void {
-    if (this.flushTimer) clearTimeout(this.flushTimer)
-
-    this.flushTimer = null
+    this.batch.cancel()
   }
 
   /** Повтор истории - перед лентой; не прочитался - лента начинается с того, что есть. */

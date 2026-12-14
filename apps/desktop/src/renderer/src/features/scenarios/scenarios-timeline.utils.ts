@@ -115,37 +115,6 @@ export const timelineOf = (run: ScenarioRun): TimelineRow[] => {
   return rows
 }
 
-/** Часы прогона: время работы, без промежутка до подхвата, пауз и вопросов человеку. */
-export const runWorked = (
-  run: Pick<ScenarioRun, 'startedAt' | 'finishedAt' | 'idle' | 'rested' | 'restingSince'>,
-  now: number,
-): number => {
-  const end = run.finishedAt > 0 ? run.finishedAt : now
-  const standing =
-    run.finishedAt === 0 && run.restingSince > 0 ? Math.max(0, now - run.restingSince) : 0
-
-  return Math.max(0, end - run.startedAt - run.idle - run.rested - standing)
-}
-
-/** Часы шага - так же, без своей стоянки и без идущей стоянки прогона. */
-export const stepWorked = (
-  step: Pick<RunStep, 'startedAt' | 'finishedAt' | 'rested'>,
-  now: number,
-  run?: Pick<ScenarioRun, 'restingSince' | 'finishedAt'>,
-): number => {
-  if (step.startedAt === 0) return 0
-
-  const open = step.finishedAt === 0
-  const end = open ? now : step.finishedAt
-  const resting = run?.restingSince ?? 0
-  const standing =
-    open && run?.finishedAt === 0 && resting > 0
-      ? Math.max(0, now - Math.max(resting, step.startedAt))
-      : 0
-
-  return Math.max(0, end - step.startedAt - step.rested - standing)
-}
-
 /** Карточка, на которой прогон встал: последняя начатая. */
 export const cutCardOf = (run: Pick<ScenarioRun, 'steps'>): string =>
   [...run.steps].reverse().find((step) => step.startedAt > 0)?.title ?? ''

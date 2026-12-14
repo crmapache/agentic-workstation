@@ -17,6 +17,9 @@ import {
   editCounts,
   toolSummary,
 } from '../Feed.utils'
+import { AgentRun } from '../../AgentRun/AgentRun'
+import type { FleetReader } from '../../AgentRun/AgentRun.types'
+import { hasAgentRun, isAgentCall } from '../../AgentRun/AgentRun.utils'
 import { PathText } from '../../../../shell/PathText/PathText'
 
 const StatusIcon = ({ status }: { status: string }) => {
@@ -41,10 +44,20 @@ const StatusIcon = ({ status }: { status: string }) => {
  * Вызов инструмента одной строкой: что и о чём, правка - итогом +N -M (большая правка без
  * диффа CLI - «±», как в IDE), у субагента - сколько шагов внутри. Строка - по виду действия
  * (у любого провайдера), у IDE постарше - по имени инструмента Claude Code. Нажатие раскрывает
- * вход и вывод. Идущую задачу за вызовом (субагент, фоновая команда) ведёт капсула над лентой,
- * как чип потока в панели IDE: здесь только запись о вызове.
+ * вход и вывод, а у субагента и флота workflow - то же, что карточка агента в окне: задание,
+ * агентов флота и отчёт (AgentRun). Идущую задачу за вызовом (субагент, фоновая команда) ведёт
+ * капсула над лентой, как чип потока в панели IDE.
  */
-export const ToolItem = ({ item, steps }: { item: FeedItemWire; steps: number }) => {
+export const ToolItem = ({
+  item,
+  steps,
+  fleet,
+}: {
+  item: FeedItemWire
+  steps: number
+  /** Чей разговор - агента флота можно открыть; нет - журнал шага. */
+  fleet: FleetReader | undefined
+}) => {
   const { t } = useTranslation()
   const [isOpen, setIsOpen] = useState(false)
   const name = text(item, 'name')
@@ -55,12 +68,17 @@ export const ToolItem = ({ item, steps }: { item: FeedItemWire; steps: number })
   const counts = editCounts(name, input, result, action)
   const output = result ? text(result, 'stdout') || text(result, 'text') : ''
   const errors = result ? text(result, 'stderr') : ''
+  const agentCall = isAgentCall(item)
 
   return (
     <div className={styles.toolItem}>
       <div className={styles.toolRow}>
         <div className={styles.toolRowMain}>
-          <Disclosure size="touch" expanded={isOpen} onClick={() => setIsOpen((open) => !open)}>
+          <Disclosure
+            size="touch"
+            expanded={isOpen}
+            disabled={agentCall && !hasAgentRun(item)}
+            onClick={() => setIsOpen((open) => !open)}>
             <StatusIcon status={status} />
             <span className={styles.toolName}>{toolLabel(name, action) || t('feed.tool')}</span>
             <span className={styles.toolSummary}>
@@ -84,7 +102,12 @@ export const ToolItem = ({ item, steps }: { item: FeedItemWire; steps: number })
           </Disclosure>
         </div>
       </div>
-      {isOpen && (
+      {isOpen && agentCall && (
+        <div className={styles.toolBody}>
+          <AgentRun item={item} reader={fleet} />
+        </div>
+      )}
+      {isOpen && !agentCall && (
         <div className={styles.toolBody}>
           <pre className={styles.output}>
             <PathText text={inputText(name, input, action)} />

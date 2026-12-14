@@ -1,11 +1,11 @@
 import { cp, rm, lstat, mkdir, rename, readdir, realpath, writeFile } from 'node:fs/promises'
-import { sep, dirname, basename, relative, isAbsolute } from 'node:path'
+import { dirname, basename, relative } from 'node:path'
 
 import type { FileOpCode } from '@shared/file-ops'
 
 import type { FileStep } from './file-journal'
 import { placeOf, copyName, childPath, moveEntry } from './file-ops'
-import { toWindowPath, toWindowRelative } from './project-paths'
+import { escapesRoot, toWindowPath, windowPathInside } from './project-paths'
 
 /**
  * Вставка в дерево из системного буфера (ADR 0189): файлы и папки по абсолютным путям - из
@@ -29,11 +29,8 @@ const childOf = (directory: string, name: string) =>
   directory ? `${directory}/${toWindowPath(name)}` : toWindowPath(name)
 
 /** inner - то же место, что outer, или внутри него: папку в саму себя не вставить. */
-const isWithin = (inner: string, outer: string) => {
-  const path = relative(outer.normalize('NFC'), inner.normalize('NFC'))
-
-  return path === '' || (path !== '..' && !path.startsWith(`..${sep}`) && !isAbsolute(path))
-}
+const isWithin = (inner: string, outer: string) =>
+  !escapesRoot(relative(outer.normalize('NFC'), inner.normalize('NFC')))
 
 /**
  * Путь от корня проекта, если абсолютный путь в проекте (сам корень - нет: его не переносят и
@@ -42,11 +39,9 @@ const isWithin = (inner: string, outer: string) => {
  */
 export const insideRoot = async (root: string, absolute: string): Promise<string | null> => {
   for (const base of new Set([root, await realpath(root).catch(() => root)])) {
-    const path = relative(base, absolute)
+    const path = windowPathInside(base, absolute, { allowRoot: false })
 
-    if (path && path !== '..' && !path.startsWith(`..${sep}`) && !isAbsolute(path)) {
-      return toWindowRelative(path)
-    }
+    if (path !== null) return path
   }
 
   return null

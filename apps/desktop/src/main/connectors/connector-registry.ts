@@ -8,8 +8,6 @@ import { IDE_SERVER_NAMES } from './connectors.constants'
  * почту из-за сбоя посреди записи нельзя.
  */
 export class ConnectorRegistry {
-  private writing: Promise<void> = Promise.resolve()
-
   constructor(
     private stored: StoredConnectors,
     private readonly file: JsonFile<StoredConnectors>,
@@ -129,13 +127,12 @@ export class ConnectorRegistry {
   }
 
   /**
-   * Записи - по очереди и всегда последним снимком: у JsonFile одна временная копия на файл,
-   * две записи разом портят её (на старте инструменты всех коннекторов приходят сразу).
+   * Пишет последний снимок. Записи разом (на старте инструменты всех коннекторов приходят сразу)
+   * JsonFile ставит в очередь.
    */
   private save(next: StoredConnectors): Promise<void> {
     this.stored = next
-    this.writing = this.writing.catch(() => undefined).then(() => this.file.write(this.stored))
 
-    return this.writing
+    return this.file.write(next)
   }
 }

@@ -1,13 +1,14 @@
 import type { ProjectClaudeSettings } from '@shared/claude-config'
 import type { PermissionMode } from '@shared/conversation'
+import { CLAUDE_CAPABILITIES } from '@shared/panel-capabilities'
 import type { PanelPrefs } from '@shared/panel-prefs'
 import { DEFAULT_PANEL_PREFS } from '@shared/panel-prefs'
 
 import { ClaudeConfigDesk } from '../config/config-desk'
 import { claudeHome } from '../history/transcript-paths'
 import type { ToolsHost } from '../tools/tools-host'
+import { applyPrefsPatch } from '../../agents/panel/panel-prefs'
 import { isBypassDisabled, allowedPinnedMode, defaultPermissionMode } from './default-mode'
-import { applyPrefsPatch } from './panel-prefs'
 
 /**
  * Настройки панели (экран Settings) и то, что за ними стоит в главном процессе: режим
@@ -29,7 +30,7 @@ export class PanelSettings {
 
   /** Патч из окна; негодное поле - отказ целиком. */
   apply(patch: unknown): void {
-    this.prefs = applyPrefsPatch(this.prefs, patch)
+    this.prefs = applyPrefsPatch(this.prefs, patch, CLAUDE_CAPABILITIES)
     this.onChange()
   }
 

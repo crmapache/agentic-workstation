@@ -1,6 +1,7 @@
 import type { SortedAliases } from '@shared/connector-aliases'
 import type { ConnectorAvailability } from '@shared/connector-availability'
 import { projectsIn, isAvailableIn } from '@shared/connector-availability'
+import { isIdeOwnKind, isOnePerIdeKind } from '@shared/connector-kinds'
 import type {
   Connector,
   ToolAccess,
@@ -12,16 +13,13 @@ import type {
   BrowserProfileView,
   AddConnectorRequest,
 } from '@shared/connectors'
+import { runsCommand } from '@shared/connectors'
 import type { ProjectRef, WorkspaceState } from '@shared/workspace'
 
 import type { AddKind } from '../connectors.types'
+import { hostOf } from '../connectors.utils'
 import { baseName } from '../../../lib/path.utils'
-import {
-  APP_KINDS,
-  ACCESS_ORDER,
-  ONE_PER_IDE_KINDS,
-  TOOL_DESCRIPTION_MAX,
-} from './ConnectorsView.constants'
+import { APP_KINDS, ACCESS_ORDER, TOOL_DESCRIPTION_MAX } from './ConnectorsView.constants'
 import type { FormKind, AliasProblem, AddFormFields, ProfileChoice } from './ConnectorsView.types'
 
 /**
@@ -30,8 +28,7 @@ import type { FormKind, AliasProblem, AddFormFields, ProfileChoice } from './Con
  */
 export const catalogAppKinds = (connectors: readonly Pick<Connector, 'kind'>[]): AddKind[] =>
   APP_KINDS.filter(
-    (kind) =>
-      !ONE_PER_IDE_KINDS.includes(kind) || !connectors.some((connector) => connector.kind === kind),
+    (kind) => !isOnePerIdeKind(kind) || !connectors.some((connector) => connector.kind === kind),
   )
 
 /** Инструменты по ступеням доступа, пустые группы не показываются. */
@@ -68,8 +65,8 @@ export const addRequest = (kind: FormKind, fields: AddFormFields): AddConnectorR
 
   if (kind === 'todoist') return { kind, label: fields.label, token: fields.token }
 
-  // Браузер для ИИ один на IDE: подпись и имя сервера ставит главный процесс.
-  if (kind === 'browser' || kind === 'computer' || kind === 'walkthrough') return { kind }
+  // Один на IDE (браузер, компьютер, показ): подпись и имя сервера ставит главный процесс.
+  if (isOnePerIdeKind(kind)) return { kind }
 
   if (kind === 'playwright') {
     const { label, profile, profileDir, headless, version } = fields
@@ -113,23 +110,10 @@ export const availabilitySummary = (
 
 /** Вход этого коннектора будет в браузере: кнопка «добавить и войти», а не просто «добавить». */
 export const signsInWithBrowser = (kind: ConnectorKind, fields: AddFormFields): boolean => {
-  if (
-    ['command', 'playwright', 'todoist', 'http', 'browser', 'computer', 'walkthrough'].includes(
-      kind,
-    )
-  )
-    return false
+  if (runsCommand(kind) || kind === 'todoist' || kind === 'http' || isIdeOwnKind(kind)) return false
 
   return kind !== 'mcp' || fields.auth === 'oauth'
 }
-
-/** Где сервер был настроен - ключ подписи и имя проекта (последняя часть пути). */
-export const importScope = (
-  candidate: ImportCandidate,
-): { key: ImportCandidate['scope']; project: string } => ({
-  key: candidate.scope,
-  project: candidate.projectPath ? baseName(candidate.projectPath) : '',
-})
 
 /** Имя сервера в IDE другое: правила и хуки на mcp__<имя>__* с ним не совпадут. */
 export const isRenamed = (candidate: ImportCandidate): boolean =>
@@ -142,15 +126,6 @@ export const knownProjects = (workspace: WorkspaceState | undefined): ProjectRef
   return all.filter(
     (project, index) => all.findIndex((other) => other.rootPath === project.rootPath) === index,
   )
-}
-
-/** Хост адреса, куда ходит коннектор: его человек должен узнать с одного взгляда. */
-export const hostOf = (url: string): string => {
-  try {
-    return new URL(url).host
-  } catch {
-    return url
-  }
 }
 
 /**

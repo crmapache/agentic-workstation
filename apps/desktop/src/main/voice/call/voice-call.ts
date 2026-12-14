@@ -82,7 +82,7 @@ export class VoiceCall {
   private readonly pausing = new CallPause()
   /**
    * Голос показа Walkthrough (ADR 0135): фразы инструментов своим ходом голоса, отклик на реплику,
-   * ожидание ответа человека. Им пользуется показ (ide-features).
+   * ожидание ответа человека. Им пользуется показ (walkthrough-call.ts).
    */
   readonly show: CallShow
 

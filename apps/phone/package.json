@@ -13,6 +13,7 @@
     "e2e": "vite build && vitest run -c vitest.e2e.config.ts"
   },
   "dependencies": {
+    "@agentic-workstation/feed-rules": "workspace:*",
     "@agentic-workstation/remote-protocol": "workspace:*",
     "@agentic-workstation/ui": "workspace:*",
     "@agentic-workstation/voice-audio": "workspace:*",

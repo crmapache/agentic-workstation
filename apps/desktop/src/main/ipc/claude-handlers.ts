@@ -1,7 +1,7 @@
 import type { ClaudeService } from '../claude/claude-service'
 import type { WorkspaceService } from '../workspace/workspace-service'
+import { assertCliName } from './agent-validate'
 import { createClaudeTabsHandlers } from './claude-tabs-handlers'
-import { assertCliName } from './claude-validate'
 import type { ComposerChannels } from './composer-handlers'
 import type { InvokeHandlers } from './handle'
 import { assertString } from './validate'

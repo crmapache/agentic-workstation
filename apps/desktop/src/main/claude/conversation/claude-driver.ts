@@ -32,8 +32,6 @@ export const claudeDriver = (host: () => ClaudeHost): AgentDriver => ({
 
     claude.cli = cli
     claude.session = session
-    claude.freshProcess = true
-    claude.namedAs = null
     // Цена хода у CLI - накопленная за процесс: новый процесс считает с нуля.
     claude.feed.builder.startProcess()
 

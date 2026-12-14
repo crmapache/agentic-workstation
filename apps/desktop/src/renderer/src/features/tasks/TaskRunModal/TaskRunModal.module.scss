@@ -1,3 +1,5 @@
+@use '@agentic-workstation/ui/mixins' as *;
+
 // Тело окна прогона: вопросы сверху, под ними разделы.
 .body {
   display: flex;
@@ -68,10 +70,9 @@
 }
 
 .caption {
+  @include caps-label;
+
   color: var(--color-fg-subtle);
-  font-size: var(--font-size-xs);
-  letter-spacing: var(--letter-spacing-caps);
-  text-transform: uppercase;
 }
 
 .reason {

@@ -1,14 +1,12 @@
 import { useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { Button } from '@agentic-workstation/ui/Button'
-import { Dialog } from '@agentic-workstation/ui/Dialog'
+import { ConfirmDialog } from '@agentic-workstation/ui/ConfirmDialog'
 
 import { keyLine } from '../panel-keys.utils'
 import { usePanelStore } from '../panel.store'
 import { useCloseTab } from '../tab-close.hooks'
 import { tabName } from '../ConversationTabs/ConversationTabs.utils'
-import styles from './CloseTabDialog.module.scss'
 import type { CloseTabDialogProps } from './CloseTabDialog.types'
 
 /**
@@ -42,30 +40,19 @@ export const CloseTabDialog = ({ conversations }: CloseTabDialogProps) => {
   }
 
   return (
-    <Dialog
+    <ConfirmDialog
       open={conversation !== null}
       title={question ? t(`agentPanel.tabs.closing.${question}.title`) : ''}
-      onSubmit={handleSubmit}
+      subject={conversation ? tabName(conversation, t) : undefined}
+      note={
+        question && t(`agentPanel.tabs.closing.${question}.note`, { key: keyLine('reopenTab') })
+      }
+      cancelLabel={t('common.cancel')}
+      confirmLabel={t('agentPanel.tabs.closing.close')}
+      tone="primary"
+      focusConfirm={question === 'working'}
+      onConfirm={handleSubmit}
       onClose={handleCancel}
-      actions={
-        <>
-          <Button type="button" onClick={handleCancel}>
-            {t('common.cancel')}
-          </Button>
-          <Button
-            type="submit"
-            variant="primary"
-            data-autofocus={question === 'working' || undefined}>
-            {t('agentPanel.tabs.closing.close')}
-          </Button>
-        </>
-      }>
-      <div className={styles.body}>
-        <div className={styles.subject}>{conversation && tabName(conversation, t)}</div>
-        <p className={styles.note}>
-          {question && t(`agentPanel.tabs.closing.${question}.note`, { key: keyLine('reopenTab') })}
-        </p>
-      </div>
-    </Dialog>
+    />
   )
 }

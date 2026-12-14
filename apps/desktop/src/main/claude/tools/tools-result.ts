@@ -1,8 +1,8 @@
 import type { ToolsResult, ToolsFailure } from '@shared/claude-tools'
 
 import { CliReplyError, CliExitedError } from '../cli/cli-process'
+import { maskText } from '../../secrets/secret-mask'
 import type { CliRun } from './cli-run'
-import { maskText } from './secret-mask'
 
 export const failed = (failure: ToolsFailure, detail = ''): ToolsResult => ({
   ok: false,

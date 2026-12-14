@@ -2,7 +2,7 @@ import { it, expect, describe } from 'vitest'
 
 import type { SlashCommandWire } from '@agentic-workstation/remote-protocol/conversation-wire-types'
 
-import { slashQuery, slashState, isCliCommand, localCommand, matchCommands } from './slash.utils'
+import { slashState, isCliCommand, localCommand } from './slash.utils'
 
 const command = (name: string, hint = ''): SlashCommandWire => ({
   name,
@@ -22,21 +22,6 @@ const SETS = {
 }
 
 describe('подсказка «/» телефона', () => {
-  it('команда читается только с начала и до пробела', () => {
-    expect(slashQuery('/rev')).toBe('rev')
-    expect(slashQuery('/')).toBe('')
-    expect(slashQuery('/review now')).toBeNull()
-    expect(slashQuery('hi /review')).toBeNull()
-  })
-
-  it('сначала начинающиеся с набранного, потом содержащие', () => {
-    expect(matchCommands(COMMANDS, 'task').map((one) => one.name)).toEqual(['task-review', 'task'])
-    expect(matchCommands(COMMANDS, 'view').map((one) => one.name)).toEqual([
-      'task-review',
-      'review',
-    ])
-  })
-
   it('команды: подпись со «/», пояснение, подсветка набранного, сколько из скольких', () => {
     const state = slashState('/rev', COMMANDS, SETS)
 

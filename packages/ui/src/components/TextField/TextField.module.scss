@@ -13,12 +13,7 @@
 
 // Видна только скринридеру.
 .hidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
+  @include visually-hidden;
 }
 
 // Поле - тёмная плоская подложка с тонкой рамкой. В фокусе - оранжевая рамка.
@@ -42,6 +37,22 @@
   height: var(--size-touch-target);
   padding: 0 var(--space-3);
   border-radius: var(--radius-lg);
+}
+
+// Справа в поле кнопки sm: поле у правого края уже, кнопка с подложкой стоит у рамки.
+.md.withTrailing {
+  padding-right: var(--space-1);
+}
+
+.touch.withTrailing {
+  padding-right: var(--space-1-5);
+}
+
+.trailing {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: var(--space-0-5);
 }
 
 .invalid,

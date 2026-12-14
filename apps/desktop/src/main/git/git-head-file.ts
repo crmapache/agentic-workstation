@@ -1,7 +1,12 @@
 import type { GitHeadFile } from '@shared/git'
 
 import { TEXT_FILE_MAX_BYTES } from '../fs/text-file.constants'
-import { errorCode, decodeText, insideRoot, relativeInside } from '../fs/text-file.utils'
+import {
+  errorCode,
+  decodeText,
+  relativeInside,
+  resolveInsideRootOrThrow,
+} from '../fs/text-file.utils'
 import { hasCommits } from './git-head'
 import { git, gitBytes } from './git-runner'
 import { parseTreeEntries } from './git-tree-output'
@@ -61,7 +66,7 @@ const findEntry = async (rootPath: string, path: string): Promise<TreeEntry | nu
  * проверка на текст - как у редактора. Подмодуль - не текст.
  */
 export const readHeadFile = async (rootPath: string, windowPath: string): Promise<GitHeadFile> => {
-  const path = relativeInside(rootPath, insideRoot(rootPath, windowPath))
+  const path = relativeInside(rootPath, resolveInsideRootOrThrow(rootPath, windowPath))
 
   if (path === null || path === '') return MISSING
 

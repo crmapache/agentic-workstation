@@ -1,5 +1,6 @@
 import { fromBase64Url } from './base64'
 import { ADDRESS_BYTES } from './frame'
+import { ID_PATTERN, CONVERSATION_ID_PATTERN } from './id-patterns'
 import { PROJECT_KEY_PATTERN } from './project-key'
 
 /**
@@ -229,8 +230,6 @@ export const PUSH_TEXT_MAX = 80
 
 export const PUSH_TAG_PATTERN = /^[cqr]-[A-Za-z0-9_-]{1,80}$/
 
-const ID_PATTERN = /^[A-Za-z0-9_-]{1,80}$/
-
 const isText = (value: unknown, max = PUSH_TEXT_MAX): value is string =>
   typeof value === 'string' && value.length <= max
 
@@ -243,11 +242,12 @@ const isRoute = (value: unknown): value is PushRoute => {
     return false
   }
 
-  const id = (name: string) => typeof route[name] === 'string' && ID_PATTERN.test(route[name])
+  const id = (name: string, pattern = ID_PATTERN) =>
+    typeof route[name] === 'string' && pattern.test(route[name])
 
   switch (route['screen']) {
     case 'conversation':
-      return id('conversationId')
+      return id('conversationId', CONVERSATION_ID_PATTERN)
     case 'queue':
       return id('queueId')
     case 'run':

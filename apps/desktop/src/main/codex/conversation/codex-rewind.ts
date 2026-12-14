@@ -2,20 +2,9 @@ import type { RewindScope, RewindOutcome, RewindPreview } from '@shared/rewind'
 
 import { previewOf, planCodeRevert, writeCodeRevert } from '../../agents/changes/code-revert'
 import type { ConversationRuntime } from '../../agents/conversation/conversation-runtime'
+import { REWIND_STOP_WAIT_MS } from '../../agents/conversation/conversation.constants'
 import { changesFrom } from './codex-code-rewind'
 import { codexOf } from './codex-conversation'
-
-/** Сколько ждать, пока остановленный ход отпустит разговор, прежде чем резать. */
-const STOP_WAIT_MS = 10_000
-const STOP_POLL_MS = 100
-
-const waitTurnEnd = async (runtime: ConversationRuntime): Promise<boolean> => {
-  for (let waited = 0; runtime.turnActive && waited < STOP_WAIT_MS; waited += STOP_POLL_MS) {
-    await new Promise((resolve) => setTimeout(resolve, STOP_POLL_MS))
-  }
-
-  return !runtime.turnActive
-}
 
 /** Текст сообщения, к которому откатились, - обратно в поле. */
 const ownText = (runtime: ConversationRuntime, messageId: string): string => {
@@ -49,14 +38,9 @@ const cutConversation = async (
 
   for (const held of runtime.held) runtime.session?.dismiss(held)
 
-  runtime.held = []
   feed.builder.truncateFrom(messageId)
   feed.turns.truncateFrom(messageId)
-  feed.builder.addNotice('rewound')
-  feed.flush()
-  runtime.dropQueued(queuedAtPress)
-  runtime.update({ turnStartedAt: null, stopRequestedAt: null })
-  runtime.syncStatus()
+  runtime.closeRewound(queuedAtPress)
 
   return true
 }
@@ -86,7 +70,8 @@ export const rewindCodex = async (
   if (runtime.turnActive) {
     runtime.interrupt()
 
-    if (!(await waitTurnEnd(runtime))) return { rewound: false, reason: 'busy', detail: '' }
+    if (!(await runtime.waitTurnEnd(REWIND_STOP_WAIT_MS)))
+      return { rewound: false, reason: 'busy', detail: '' }
   }
 
   const plan = withCode

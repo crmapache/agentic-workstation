@@ -1,12 +1,12 @@
 import { SearchX, ScrollText } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
+import { runWorked } from '@agentic-workstation/feed-rules/run-clock'
 import { Badge } from '@agentic-workstation/ui/Badge'
 import { EmptyState } from '@agentic-workstation/ui/EmptyState'
 
 import type { RouteOf } from '../../../lib/route.types'
 import { useRouter } from '../../../lib/router.store'
-import { runWorked } from '../../../lib/scenarios.utils'
 import { isRunOver, RUN_TONES } from '../../../lib/status.constants'
 import { costText, durationText } from '../../../lib/time.utils'
 import { LinkWait } from '../../../shell/LinkWait/LinkWait'

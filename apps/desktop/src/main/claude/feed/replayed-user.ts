@@ -1,8 +1,9 @@
 import type { ImageAttachment } from '@shared/conversation'
 import type { FeedItem, FeedImage, ToolFeedItem } from '@shared/conversation-feed'
+import { isRecord } from '@shared/records'
 
 import type { CliMessage } from '../cli/cli-messages'
-import { isRecord, recordField, stringField } from '../cli/cli-messages'
+import { recordField, stringField } from '../cli/cli-messages'
 import { parseCarryOn } from '../panel/carry-on-words'
 import { queuedPrompt } from './queued-prompt'
 import type { UserText } from './user-text'

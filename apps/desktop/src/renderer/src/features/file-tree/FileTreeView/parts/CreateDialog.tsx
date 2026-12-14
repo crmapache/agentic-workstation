@@ -43,7 +43,7 @@ export const CreateDialog = ({ project, parent, entry, onClose }: CreateDialogPr
       onClose={onClose}
       actions={
         <>
-          <Button type="button" onClick={onClose}>
+          <Button type="button" variant="ghost" onClick={onClose}>
             {t('common.cancel')}
           </Button>
           <Button type="submit" variant="primary" disabled={!name.trim() || create.isPending}>

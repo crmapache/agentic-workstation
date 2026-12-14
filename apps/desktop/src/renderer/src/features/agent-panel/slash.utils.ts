@@ -1,4 +1,4 @@
-import type { CommandEntry } from '@shared/slash-catalog'
+import { matchArguments as matchArgumentsOf } from '@agentic-workstation/feed-rules/slash'
 
 import { MAX_SUGGESTIONS } from './slash.constants'
 import type { HeldChoice, CommandOption } from './slash.types'
@@ -8,37 +8,9 @@ import type { HeldChoice, CommandOption } from './slash.types'
  * исчезает, как только строка перестала быть командой (поведение - как в ACC).
  */
 
-/** Сначала начинающиеся с набранного - это и ищут, набирая первые буквы. */
-export const matchCommands = (
-  commands: readonly CommandEntry[],
-  query: string,
-  limit = MAX_SUGGESTIONS,
-): CommandEntry[] => {
-  const needle = query.toLowerCase()
-
-  if (!needle) return commands.slice(0, limit)
-
-  const starts = commands.filter((command) => command.id.toLowerCase().startsWith(needle))
-  const contains = commands.filter((command) => {
-    const name = command.id.toLowerCase()
-
-    return !name.startsWith(needle) && name.includes(needle)
-  })
-
-  return [...starts, ...contains].slice(0, limit)
-}
-
-/** Значения аргумента, начинающиеся с набранного. */
-export const matchArguments = (
-  options: readonly CommandOption[],
-  query: string,
-): CommandOption[] => {
-  const needle = query.toLowerCase()
-
-  return options
-    .filter((option) => option.id.toLowerCase().startsWith(needle))
-    .slice(0, MAX_SUGGESTIONS)
-}
+/** Значения аргумента, начинающиеся с набранного (правило - в пакете, ADR 0207). */
+export const matchArguments = (options: readonly CommandOption[], query: string): CommandOption[] =>
+  matchArgumentsOf(options, query, (option) => option.id, MAX_SUGGESTIONS)
 
 /**
  * Какая строка выбрана, когда список под ней меняется: по имени. Исчезло имя - первая
@@ -67,15 +39,6 @@ export const handPicked = (held: HeldChoice | null, list: string): boolean =>
  */
 export const enterSends = (typedInFull: boolean, held: HeldChoice | null, list: string): boolean =>
   typedInFull && !handPicked(held, list)
-
-/** Что набрано после «/»; пробел - имя кончилось, null - строка уже не про команду. */
-export const slashQuery = (head: string): string | null => {
-  if (!head.startsWith('/')) return null
-
-  const rest = head.slice(1)
-
-  return /\s/.test(rest) ? null : rest
-}
 
 /** Имя команды, если за ним пробел и больше ничего: место аргумента ещё пустое. */
 export const commandNameBeforeArgument = (head: string): string | null =>

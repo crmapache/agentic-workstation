@@ -100,6 +100,7 @@ describe('CalendarService', () => {
       onState: () => undefined,
       post: (item) => posted.push(item),
       zone: () => 'UTC',
+      clockFormat: () => '24h',
     })
 
   beforeEach(async () => {
@@ -218,6 +219,7 @@ describe('CalendarSync', () => {
       onState: () => undefined,
       post: () => undefined,
       zone: () => 'UTC',
+      clockFormat: () => '24h',
     })
     let running = 0
     let most = 0

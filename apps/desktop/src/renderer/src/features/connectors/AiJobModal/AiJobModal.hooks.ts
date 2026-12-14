@@ -1,11 +1,13 @@
 import { useState } from 'react'
 import type { KeyboardEvent } from 'react'
 
-import type { AiJob, AiProposal } from '@shared/connector-spec'
+import type { AiJob, AiProposal, HttpConnectorSpec } from '@shared/connector-spec'
 import type { ImportSkipReason } from '@shared/connectors'
 
+import { useConnectorAddForm } from '../connector-add.hooks'
 import { useImportCandidates } from '../connectors.queries'
 import { useConnectorsStore } from '../connectors.store'
+import type { OnAdded } from '../connectors.types'
 import { useIpcEvent } from '../../../lib/ipc.hooks'
 import { useConnectorActions } from '../../../state/connectors.queries'
 
@@ -104,4 +106,18 @@ export const useExistingAdd = (
   }
 
   return { candidate, isGone, skipped, isBusy: isBusy || isLoading, add: () => void add() }
+}
+
+/**
+ * Готовое описание от ИИ: имя своего типа, «несколько раз», подпись, ключ и логин - и добавить.
+ * Ключ вводится только здесь: ИИ, который писал описание, его не видит. Enter в поле добавляет.
+ */
+export const useAiSpecAdd = (spec: HttpConnectorSpec, onAdded: OnAdded) => {
+  const actions = useConnectorActions()
+
+  return useConnectorAddForm(
+    { name: spec.service, multiple: false, label: '', secret: '', username: '' },
+    (fields) => actions.add({ kind: 'http', ...fields, spec }),
+    onAdded,
+  )
 }

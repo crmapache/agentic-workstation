@@ -1,9 +1,7 @@
 import { useTranslation } from 'react-i18next'
 
-import { Button } from '@agentic-workstation/ui/Button'
-import { Dialog } from '@agentic-workstation/ui/Dialog'
+import { ConfirmDialog } from '@agentic-workstation/ui/ConfirmDialog'
 
-import styles from '../EntryModal.module.scss'
 import type { DeleteDialogProps } from '../EntryModal.types'
 
 /**
@@ -14,25 +12,15 @@ export const DeleteDialog = ({ open, title, onCancel, onConfirm }: DeleteDialogP
   const { t } = useTranslation()
 
   return (
-    <Dialog
+    <ConfirmDialog
       open={open}
       title={t('vault.delete.title')}
-      onSubmit={onConfirm}
+      subject={title}
+      note={t('vault.delete.note')}
+      cancelLabel={t('common.cancel')}
+      confirmLabel={t('vault.delete.submit')}
+      onConfirm={onConfirm}
       onClose={onCancel}
-      actions={
-        <>
-          <Button type="button" onClick={onCancel}>
-            {t('common.cancel')}
-          </Button>
-          <Button type="submit" variant="danger">
-            {t('vault.delete.submit')}
-          </Button>
-        </>
-      }>
-      <div className={styles.question}>
-        <div className={styles.subject}>{title}</div>
-        <p className={styles.note}>{t('vault.delete.note')}</p>
-      </div>
-    </Dialog>
+    />
   )
 }

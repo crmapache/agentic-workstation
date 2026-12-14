@@ -7,6 +7,7 @@ import type { EventBlockProps } from '../WeekGrid.types'
 import { zoneStyle, blockStyle, statusTagOf } from '../WeekGrid.utils'
 import { COMPACT_BLOCK_MINUTES } from '../../calendar.constants'
 import { clockLabel } from '../../../../lib/dates.utils'
+import { useClockFormat } from '../../../../state/ide-prefs.queries'
 
 /**
  * Встреча на сетке: цвет главного источника, точки остальных (дубль из второго календаря),
@@ -15,10 +16,11 @@ import { clockLabel } from '../../../../lib/dates.utils'
  * тише и тоже со словом: одна рамка без подписи ничего не объясняет. Прошедшая - приглушена.
  */
 export const EventBlock = ({ block, past, colorOf, onOpen }: EventBlockProps) => {
+  const clockFormat = useClockFormat()
   const { t } = useTranslation()
   const { event, sourceIds } = block.meeting
   const title = event.title || t('calendar.event.noTitle')
-  const time = `${clockLabel(event.start)} - ${clockLabel(event.end)}`
+  const time = `${clockLabel(event.start, clockFormat)} - ${clockLabel(event.end, clockFormat)}`
   const tag = statusTagOf(event)
   const tagText = tag ? t(`calendar.event.tags.${tag}`) : ''
 

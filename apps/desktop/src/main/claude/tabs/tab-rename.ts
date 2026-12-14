@@ -15,6 +15,9 @@ const NEWLINE = 0x0a
  * следующее сообщение спросит снова.
  */
 const askRename = (runtime: ConversationRuntime, process: CliProcess, title: string) => {
+  // Имя получил тот процесс, которого спросили: ответ мог прийти, когда текущим стал другой.
+  const asked = claudeOf(runtime).state
+
   process
     .control({
       subtype: 'rename_session',
@@ -23,7 +26,7 @@ const askRename = (runtime: ConversationRuntime, process: CliProcess, title: str
       session_id: runtime.meta.sessionId,
     })
     .then(() => {
-      claudeOf(runtime).namedAs = title
+      asked.namedAs = title
     })
     .catch((error: unknown) => console.warn('[claude] имя не ушло в разговор:', error))
 }
@@ -82,7 +85,7 @@ export const writeOwnTitle = async (runtime: ConversationRuntime, title: string)
 export const nameAfterPerson = (runtime: ConversationRuntime, process: CliProcess): void => {
   const { title, titleSource } = runtime.meta
 
-  if (titleSource !== 'user' || !title || claudeOf(runtime).namedAs === title) return
+  if (titleSource !== 'user' || !title || claudeOf(runtime).state.namedAs === title) return
 
   askRename(runtime, process, title)
 }

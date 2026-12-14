@@ -1,7 +1,7 @@
 import type { HistoryEntry } from '@shared/conversation'
 import type { ProviderId } from '@shared/providers'
 
-import { hiddenConversations } from '../../claude/history/hidden-conversations'
+import { hiddenConversations } from '../../agents/history/hidden-conversations'
 import { RunJournal } from './run-journal'
 
 /** Папки журналов сессий прогонов по провайдеру: ставит исполнитель провайдера при создании. */
@@ -13,7 +13,7 @@ export const setRunJournals = (provider: ProviderId, dir: string): void => {
 
 /**
  * История панели провайдера без разговоров прогонов (головы и карточки сценариев, прогоны
- * заданий): их подняла сама IDE, как у Claude Code (hidden-conversations.ts). Книжки скрытых
+ * заданий): их подняла сама IDE, как у Claude Code (agents/history/hidden-conversations.ts). Книжки скрытых
  * знают id сессии движка - разговор у провайдера (поток Codex, сессия OpenCode) берётся из
  * журнала сессии.
  */

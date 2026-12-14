@@ -7,7 +7,7 @@ import type {
 } from '@shared/connectors'
 import type { GoalOutbound } from '@shared/goals'
 
-import { maskArgs } from '../claude/tools/secret-mask'
+import { maskArgs } from '../secrets/secret-mask'
 import type { ConnectorRegistry } from './connector-registry'
 import type { StoredTool, StoredType, StoredConnector } from './connector-store'
 import { toolOpenFor, CONFIRM_NOTE } from './outbound-gate'
@@ -162,14 +162,24 @@ const stateFor = (
   return outbound === 'confirm' && sends.length > 0 ? `${head} ${CONFIRM_NOTE}` : head
 }
 
-/** Как работать с коннектором, когда это не видно из самих инструментов. */
-const KIND_GUIDE: Partial<Record<StoredConnector['kind'], string>> = {
+/** Как работать с коннектором, когда это не видно из самих инструментов; null - видно и так. */
+const KIND_GUIDE: Record<StoredConnector['kind'], string | null> = {
+  gmail: null,
+  calendar: null,
+  notion: null,
+  slack: null,
+  atlassian: null,
+  todoist: null,
+  playwright: null,
   browser: BROWSER_GUIDE,
   computer: COMPUTER_GUIDE,
   walkthrough: WALKTHROUGH_GUIDE,
   notifications: NOTIFICATIONS_GUIDE,
   workstation: WORKSTATION_GUIDE,
   vault: VAULT_GUIDE,
+  mcp: null,
+  command: null,
+  http: null,
 }
 
 /**

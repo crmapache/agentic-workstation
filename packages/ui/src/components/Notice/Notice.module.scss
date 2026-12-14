@@ -1,0 +1,130 @@
+@use '../../styles/mixins' as *;
+
+// Плашка-сообщение (ADR 0212, вариант B холста R1-10): тон - в подложке, рамке и тексте
+// (tinted-plaque красит и текст), подпись - первое слово абзаца, как у служебной строки (NoteLine,
+// ADR 0190). Значок - у первой строки, действия и крестик - у первой строки справа.
+.notice {
+  --tone: var(--color-fg-subtle);
+
+  @include tinted-plaque(var(--tone));
+
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-snug);
+}
+
+.neutral {
+  --tone: var(--color-fg-subtle);
+}
+
+.accent {
+  --tone: var(--color-accent);
+}
+
+.info {
+  --tone: var(--color-info);
+}
+
+.success {
+  --tone: var(--color-success);
+}
+
+.warning {
+  --tone: var(--color-warning);
+}
+
+.danger {
+  --tone: var(--color-danger);
+}
+
+// Значок цвета тона - центром на середине заглавных первой строки.
+.icon {
+  @include mark-on-first-line(var(--size-icon-sm));
+
+  display: block;
+  flex: none;
+  width: var(--size-icon-sm);
+  height: var(--size-icon-sm);
+}
+
+// Текст и действия: тесно - действия уходят строкой ниже к правому краю, а не сжимают текст
+// в столбик по слову.
+.main {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+// Тексту - узкая мера, но не больше 60% плашки: короткое действие (Retry, Show) встаёт рядом и в
+// узкой плашке, длинное или два - строкой ниже, текст не сжимается в столбик по слову.
+.content {
+  display: flex;
+  flex: 1 1 min(var(--size-text-narrow), 60%);
+  flex-direction: column;
+  gap: var(--space-0-5);
+  min-width: 0;
+}
+
+.below .content {
+  flex-basis: 100%;
+}
+
+.text {
+  @include first-line-cap-centered;
+
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+// Подпись - первое слово абзаца шрифтом интерфейса, полужирным, тем же тоном.
+.word {
+  font-weight: var(--font-weight-medium);
+}
+
+// Подробность под текстом (слова CLI, источник и время) - тем же тоном, но тише.
+.detail {
+  color: color-mix(in srgb, var(--tone) var(--tint-mark), transparent);
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+// Действия и крестик заходят в правое поле: у контрола своё поле вокруг значка и подписи, и от
+// рамки он стоит на space-1. Поле плашки при этом ровное - текст, под которым действия ушли
+// строкой ниже, не доходит до рамки.
+.actions {
+  @include control-on-line;
+
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: var(--space-1);
+  margin-right: calc(var(--space-1) - var(--space-3));
+  margin-left: auto;
+}
+
+// Действия строкой под текстом стоят от текста на обычном зазоре, а не на высоте строки.
+.below .actions {
+  margin-block: 0;
+}
+
+.close {
+  @include control-on-line;
+
+  display: flex;
+  flex-shrink: 0;
+  margin-right: calc(var(--space-1) - var(--space-3));
+}
+
+// Действия и крестик вместе: отступ к краю берёт крестик.
+.main:has(+ .close) .actions {
+  margin-right: 0;
+}

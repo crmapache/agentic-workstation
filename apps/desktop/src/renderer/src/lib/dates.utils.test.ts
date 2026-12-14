@@ -6,6 +6,8 @@ import {
   momentLabel,
   nearDayLabel,
   ordinalLabel,
+  gridHourLabel,
+  hhmmOfMinutes,
   monthDayLabel,
   clockOfMinutes,
   dayHeadingLabel,
@@ -15,6 +17,9 @@ const WORDS = { today: 'Today', tomorrow: 'Tomorrow', yesterday: 'Yesterday' }
 
 /** Пятница, 20 ноября 2026, полдень: от неё считаются ближние дни. */
 const NOW = new Date(2026, 10, 20, 12).getTime()
+
+/** Узкий пробел перед AM/PM, который ставит Intl, - обычным: сравнение с текстом теста. */
+const plain = (text: string) => text.replace(/\s/gu, ' ')
 
 const at = (day: number, hours = 9, minutes = 0) =>
   new Date(2026, 10, day, hours, minutes).getTime()
@@ -38,11 +43,26 @@ describe('день и час строкой', () => {
     expect(isoDay(at(20))).toBe('2026-11-20')
   })
 
-  it('минуты от полуночи - HH:MM, вне суток - к краю', () => {
-    expect(clockOfMinutes(9 * 60 + 5)).toBe('09:05')
-    expect(clockOfMinutes(0)).toBe('00:00')
-    expect(clockOfMinutes(24 * 60)).toBe('23:59')
-    expect(clockOfMinutes(-10)).toBe('00:00')
+  it('минуты от полуночи - часом по формату, вне суток - к краю', () => {
+    expect(clockOfMinutes(9 * 60 + 5, '24h')).toBe('09:05')
+    expect(clockOfMinutes(0, '24h')).toBe('00:00')
+    expect(clockOfMinutes(24 * 60, '24h')).toBe('23:59')
+    expect(clockOfMinutes(-10, '24h')).toBe('00:00')
+    expect(plain(clockOfMinutes(14 * 60 + 5, '12h'))).toBe('2:05 PM')
+    expect(plain(clockOfMinutes(0, '12h'))).toBe('12:00 AM')
+  })
+
+  it('час сетки - «2 PM» или «14:00»', () => {
+    expect(plain(gridHourLabel(14, '12h'))).toBe('2 PM')
+    expect(plain(gridHourLabel(0, '12h'))).toBe('12 AM')
+    expect(gridHourLabel(14, '24h')).toBe('14:00')
+  })
+
+  it('минуты от полуночи для хранения - всегда HH:MM', () => {
+    expect(hhmmOfMinutes(9 * 60 + 5)).toBe('09:05')
+    expect(hhmmOfMinutes(14 * 60)).toBe('14:00')
+    expect(hhmmOfMinutes(24 * 60)).toBe('23:59')
+    expect(hhmmOfMinutes(-10)).toBe('00:00')
   })
 })
 
@@ -64,10 +84,12 @@ describe('ближние дни словами', () => {
   })
 
   it('момент - тот же день и час; полная дата отделяет час запятой', () => {
-    expect(momentLabel(at(20, 9, 5), NOW, WORDS)).toBe('Today 09:05')
-    expect(momentLabel(at(21, 18), NOW, WORDS)).toBe('Tomorrow 18:00')
-    expect(momentLabel(at(24, 7, 30), NOW, WORDS)).toBe('Tue 07:30')
-    expect(momentLabel(at(27, 9), NOW, WORDS)).toBe('Fri, Nov 27, 09:00')
+    expect(momentLabel(at(20, 9, 5), NOW, WORDS, '24h')).toBe('Today 09:05')
+    expect(momentLabel(at(21, 18), NOW, WORDS, '24h')).toBe('Tomorrow 18:00')
+    expect(momentLabel(at(24, 7, 30), NOW, WORDS, '24h')).toBe('Tue 07:30')
+    expect(momentLabel(at(27, 9), NOW, WORDS, '24h')).toBe('Fri, Nov 27, 09:00')
+    expect(plain(momentLabel(at(21, 18), NOW, WORDS, '12h'))).toBe('Tomorrow 6:00 PM')
+    expect(plain(momentLabel(at(27, 9), NOW, WORDS, '12h'))).toBe('Fri, Nov 27, 9:00 AM')
   })
 })
 

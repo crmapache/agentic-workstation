@@ -2,24 +2,17 @@
 
 // Вид середины окна: шапка вида прибита сверху, прокручивается только страница под ней.
 .view {
-  display: flex;
-  flex-direction: column;
-  height: 100%;
+  @include view-frame;
 }
 
 .scroller {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
+  @include view-scroller;
 }
 
 // Страница на всю ширину середины: плиток в ряд - сколько влезет, разделы - с воздухом.
 // Поля по бокам - общее поле зоны окна, как у ленты Claude Code рядом.
 .page {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-8);
-  padding: var(--space-4) var(--size-panel-gutter);
+  @include view-page(var(--space-8));
 }
 
 // Плитки сеткой: колонок сколько влезет, но не меньше двух - в узкой середине плитка
@@ -296,65 +289,14 @@
   font-size: var(--font-size-xs);
 }
 
-// Инструменты описания от ИИ: ступень, имя, запрос - в строку, запрос тише.
-.specTools {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1-5);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.specTool {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-width: 0;
-}
-
-.specName {
-  @include code-font;
-  @include cap-centered;
-
-  color: var(--color-fg);
-  font-size: var(--font-size-sm);
-}
-
-.specPath,
+// Путь забытой папки: обрезается, кнопки - справа в той же строке.
 .forgottenPath {
   @include truncate;
   @include code-font;
 
   min-width: 0;
-  color: var(--color-fg-subtle);
-  font-size: var(--font-size-xs);
-}
-
-// Путь вызова стоит в ряду с меткой доступа - по середине заглавных, как её подпись (ADR 0184).
-.specPath {
-  @include cap-centered;
-}
-
-.forgottenPath {
   color: var(--color-fg-muted);
   font-size: var(--font-size-sm);
-}
-
-// Куда ходит коннектор от ИИ: туда уйдёт ключ, поэтому хост крупнее остальной сводки.
-.host {
-  margin: 0;
-  color: var(--color-fg-muted);
-  font-size: var(--font-size-sm);
-  line-height: var(--line-height-snug);
-}
-
-.hostName {
-  @include code-font;
-
-  color: var(--color-fg);
-  font-weight: var(--font-weight-semibold);
-  overflow-wrap: anywhere;
 }
 
 // Забытая папка: путь обрезается, кнопки - справа в той же строке.

@@ -76,10 +76,48 @@
   font-size: var(--font-size-xs);
 }
 
-// Объяснение читают целиком: переносится по словам, а не режется.
-.wrap {
+// Пункт с объяснением абзацем: объяснение читают целиком - переносится по словам, а не режется;
+// значок, отметка, подсказка и стрелка - у первой строки, подписи, а не у середины абзаца, где они
+// теряли бы строку, к которой относятся (ADR 0184); подсказка - на базовой линии подписи. Середина первой строки - --first-line: строка
+// подписи, а у значка в плитке - сама плитка, и подпись встаёт на её середину, как заголовок Tile.
+// Кегль и межстрочный - свои, чтобы строка не зависела от места меню.
+.wrapped {
+  --first-line: calc(var(--font-size-md) * var(--line-height-normal));
+
+  align-items: flex-start;
+
+  // Без объяснения пункт той же высоты, что обычный: поле вместо min-height держит первую строку
+  // посередине, а не прижатой к верху.
+  padding-block: max(var(--space-1), calc((var(--size-menu-item) - var(--first-line)) / 2));
+  font-size: var(--font-size-md);
   line-height: var(--line-height-normal);
-  white-space: normal;
+
+  &:has(> .tile) {
+    --first-line: var(--size-menu-tile);
+  }
+
+  .visual {
+    height: var(--first-line);
+  }
+
+  .description {
+    white-space: normal;
+  }
+
+  .label {
+    @include first-line-cap-centered(var(--first-line));
+  }
+
+  // Подсказка мельче подписи: встаёт на её базовую линию, а не центром - подписи одной строки
+  // разного кегля по центру стоят на разных линиях.
+  .text,
+  .hint {
+    align-self: baseline;
+  }
+
+  .chevron {
+    margin-top: calc((var(--first-line) - var(--size-icon-md)) / 2);
+  }
 }
 
 .hint {

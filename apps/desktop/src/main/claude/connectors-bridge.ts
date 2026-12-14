@@ -12,7 +12,7 @@ import type { ConnectorsLaunch } from './conversation/connectors-launch'
 export class ConnectorsBridge {
   /**
    * Конфиг шлюза для нового процесса в проекте; null - коннекторов в нём нет или шлюз не
-   * поднялся. ideServers - свои серверы IDE только этому процессу (поручение). Ставит index.ts.
+   * поднялся. ideServers - свои серверы IDE только этому процессу (поручение). Ставит attachGateway (provider-panels.ts).
    */
   configFor: (
     projectPath: string,

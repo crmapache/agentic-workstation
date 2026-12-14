@@ -1,48 +1,12 @@
-@use '@agentic-workstation/ui/mixins' as *;
-
-// Артефакт - документ, который читают целиком, как план: карточка с рамкой.
-.artifactCard {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  border: var(--border-width) solid var(--color-border);
-  border-radius: var(--radius-lg);
-  background-color: var(--color-surface-raised);
-}
-
-.head {
-  display: flex;
-  align-items: baseline;
-  gap: var(--space-1-5);
-  padding: var(--space-2) var(--space-3) 0;
-}
-
-.label {
-  @include caps-label;
-
-  color: var(--color-fg-accent);
-}
-
+// Артефакт - общая карточка (Card sm): описание агента в строке подписи, ссылка на файл и время -
+// в подвале за линией.
 .summary {
   min-width: 0;
   color: var(--color-fg-muted);
   font-size: var(--font-size-sm);
 }
 
-.body {
-  min-width: 0;
-  padding: var(--space-2) var(--space-3);
-}
-
-.foot {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-2) var(--space-3);
-  border-top: var(--border-width) solid var(--color-border);
-}
-
-.hint {
+.note {
   color: var(--color-fg-subtle);
   font-size: var(--font-size-xs);
 }

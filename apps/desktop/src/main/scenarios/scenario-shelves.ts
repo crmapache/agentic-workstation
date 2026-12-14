@@ -26,6 +26,9 @@ export type ShelvesHost = {
  * это не «пусто», и по нему ничего не удаляется.
  */
 export class ScenarioShelves {
+  /** Черновики, которые пишутся сейчас, - у какого провайдера: отмена идёт к нему. */
+  private readonly drafting = new Map<string, ScenarioProvider>()
+
   constructor(private readonly host: ShelvesHost) {}
 
   async view(projectPath: string): Promise<ScenarioShelvesView> {
@@ -107,13 +110,16 @@ export class ScenarioShelves {
       })
     }
 
-    return provider.draft(projectPath, draftId, description, scopeOf(scope))
+    // Настройку могут сменить, пока черновик пишется: отменять - у того, кто его пишет.
+    this.drafting.set(draftId, provider)
+
+    return provider
+      .draft(projectPath, draftId, description, scopeOf(scope))
+      .finally(() => this.drafting.delete(draftId))
   }
 
   cancelDraft(draftId: string): void {
-    // Настройку могли сменить, пока черновик писался: отмена - у обоих.
-    this.host.provider(this.host.service?.() ?? 'claude')?.cancelDraft(draftId)
-    this.host.provider('claude')?.cancelDraft(draftId)
+    this.drafting.get(draftId)?.cancelDraft(draftId)
   }
 
   async deleteRun(projectPath: string, runId: string): Promise<ScenarioCode | null> {

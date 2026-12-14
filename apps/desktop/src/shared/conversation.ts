@@ -189,6 +189,9 @@ export type ImageMediaType = (typeof IMAGE_MEDIA_TYPES)[number]
 /** Картинка в сообщении человека: base64 без префикса `data:`. */
 export type ImageAttachment = { mediaType: ImageMediaType; data: string }
 
+/** Картинок в одном сообщении, как у API: окно не вставляет больше, главный процесс не примет. */
+export const MAX_IMAGES = 20
+
 /**
  * Сообщение, отложенное до конца хода. id - чтобы убрать именно его, а не соседа.
  * Картинки держит главный процесс в памяти: окну хватает их числа. draft - куски

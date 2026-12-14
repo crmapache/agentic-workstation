@@ -1,6 +1,7 @@
 import type { CliTask, AgentStep, ToolFeedItem, CliTaskOutcome } from '@shared/conversation-feed'
+import { isRecord } from '@shared/records'
 
-import { isRecord, stringField } from '../cli/cli-messages'
+import { stringField } from '../cli/cli-messages'
 import { MONITOR_CALL, MAX_AGENT_STEPS } from './agent-tasks.constants'
 
 /**

@@ -1,9 +1,9 @@
 import { useTranslation } from 'react-i18next'
 
 import { Button } from '@agentic-workstation/ui/Button'
+import { Notice } from '@agentic-workstation/ui/Notice'
 
 import { REST_TICK_MS } from '../QueueCard.constants'
-import styles from '../QueueCard.module.scss'
 import type { QueueRestProps } from '../QueueCard.types'
 import { useHoursWords } from '../../scenarios-queue-hours.hooks'
 import { useScenariosStore } from '../../scenarios.store'
@@ -24,13 +24,13 @@ export const QueueRest = ({ queueId, why }: QueueRestProps) => {
   const handleHours = () => open({ kind: 'hours', queueId })
 
   return (
-    <div role="status" className={styles.hold}>
-      <span className={styles.holdText}>{words.rest(why, now)}</span>
-      <span className={styles.holdActions}>
-        <Button size="sm" variant="ghost" onClick={handleHours}>
+    <Notice
+      actions={
+        <Button size="sm" variant="tinted" onClick={handleHours}>
           {t('scenarios.queues.hours.change')}
         </Button>
-      </span>
-    </div>
+      }>
+      {words.rest(why, now)}
+    </Notice>
   )
 }

@@ -6,7 +6,7 @@ import type { ProjectFileList } from '@shared/search'
 
 import { resolveInsideRoot } from '../fs/project-paths'
 import { decodeText, encodeText, isTextStart } from '../fs/text-file.utils'
-import { isGitScope } from '../search/git-scope'
+import { isGitScope } from '../git/git-scope'
 import { undoEdits } from '../agents/changes/change-revert'
 import type { EditHunk } from '../agents/changes/change-revert'
 import { contentKey } from './content-key'

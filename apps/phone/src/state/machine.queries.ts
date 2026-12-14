@@ -20,7 +20,7 @@ export const useAccounts = (agentId: string) => {
   return useQuery({
     queryKey: queryKeys.accounts(agentId),
     queryFn: async (): Promise<AccountsWire> =>
-      (await commandData(client, agentId, 'accounts.list', {})) as AccountsWire,
+      await commandData(client, agentId, 'accounts.list', {}),
   })
 }
 
@@ -31,6 +31,6 @@ export const useConnectors = (agentId: string) => {
   return useQuery({
     queryKey: queryKeys.connectors(agentId),
     queryFn: async (): Promise<ConnectorsWire> =>
-      (await commandData(client, agentId, 'connectors.list', {})) as ConnectorsWire,
+      await commandData(client, agentId, 'connectors.list', {}),
   })
 }

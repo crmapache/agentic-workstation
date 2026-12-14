@@ -5,11 +5,10 @@ import type { SetupPreset } from '@shared/panel-prefs'
 import { shownPresets, DEFAULT_PANEL_PREFS } from '@shared/panel-prefs'
 
 import type { PickableModel } from './models.types'
-import { presetsFor, withPreset, activePreset, presetOptions, presetSummary } from './presets.utils'
+import { presetsFor, withPreset, presetOptions, presetSummary } from './presets.utils'
 
 const fast: SetupPreset = { name: 'Fast', model: 'sonnet', effort: 'low', mode: 'acceptEdits' }
 const deep: SetupPreset = { name: 'Deep', model: 'opus', effort: 'max', mode: 'bypassPermissions' }
-const plan: SetupPreset = { name: 'Plan', model: 'opus', effort: 'max', mode: 'plan' }
 
 const setupOf = (preset: SetupPreset) => ({
   model: preset.model,
@@ -23,36 +22,6 @@ describe('пресеты под полем (ADR 0096)', () => {
 
     expect(shownPresets(prefs)).toEqual([fast])
     expect(shownPresets({ ...prefs, presetCount: 0 })).toEqual([])
-  })
-
-  it('горит пресет с моделью и усилием разговора; режим в счёт не идёт', () => {
-    const presets = [fast, deep]
-
-    expect(activePreset(presets, setupOf(deep))).toBe(1)
-    // Shift+Tab в план после нажатия - кнопка не гаснет.
-    expect(activePreset(presets, { ...setupOf(deep), permissionMode: 'plan' })).toBe(1)
-    // Модель или усилие сменили руками мимо пресетов - не горит ни одна.
-    expect(activePreset(presets, { ...setupOf(deep), effort: 'high' })).toBe(-1)
-    expect(activePreset(presets, { ...setupOf(fast), model: 'haiku' })).toBe(-1)
-    // Руками пришли ровно к другому пресету - горит он.
-    expect(activePreset(presets, { ...setupOf(fast), permissionMode: 'default' })).toBe(0)
-  })
-
-  it('двое с той же моделью и усилием - горит тот, у кого совпал и режим, иначе первый', () => {
-    const presets = [deep, plan]
-
-    expect(activePreset(presets, setupOf(plan))).toBe(1)
-    expect(activePreset(presets, setupOf(deep))).toBe(0)
-    expect(activePreset(presets, { ...setupOf(plan), permissionMode: 'default' })).toBe(0)
-  })
-
-  it('«по умолчанию» - тоже значение: null совпадает только с null', () => {
-    const plain: SetupPreset = { name: 'Plain', model: null, effort: null, mode: 'default' }
-
-    expect(activePreset([plain], { model: null, effort: null, permissionMode: 'plan' })).toBe(0)
-    expect(activePreset([plain], { model: 'opus', effort: null, permissionMode: 'default' })).toBe(
-      -1,
-    )
   })
 
   it('пресет меняет только отличающееся, недоступный режим не просит', () => {

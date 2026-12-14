@@ -101,7 +101,7 @@ export class WalkthroughDesk {
   }
 
   /**
-   * Звонок с экраном в разговоре; не идёт - null. Ставит тот, кто знает звонки (ide-features):
+   * Звонок с экраном в разговоре; не идёт - null. Ставит тот, кто знает звонки (walkthrough-wiring.ts):
    * голос поднимается позже Computer Use.
    */
   call: (conversationId: string) => WalkthroughCall | null = () => null

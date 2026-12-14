@@ -3,9 +3,10 @@ import { join, dirname, resolve } from 'node:path'
 import { parse } from 'yaml'
 
 import type { HarnessLevel, HarnessInactive } from '@shared/harness'
+import { isRecord } from '@shared/records'
 
 import type { FoundItem } from '../../scan/found-item'
-import { tildeOf, isRecord, readText } from '../../scan/harness-files'
+import { tildeOf, readText } from '../../scan/harness-files'
 import { skillItems } from '../../scan/skill-items'
 import type { CodexSetup } from './codex-config'
 import {

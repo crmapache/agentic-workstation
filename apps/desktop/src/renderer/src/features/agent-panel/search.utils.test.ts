@@ -4,14 +4,7 @@ import type { SearchHit } from '@shared/claude-search'
 import type { FeedItem } from '@shared/conversation-feed'
 
 import { useSearchStore } from './search.store'
-import {
-  chatHits,
-  rowForHit,
-  groupByChat,
-  snippetPieces,
-  searchTabOfKey,
-  searchTabBeside,
-} from './search.utils'
+import { chatHits, rowForHit, groupByChat, searchTabOfKey, searchTabBeside } from './search.utils'
 
 const hit = (overrides: Partial<SearchHit>): SearchHit => ({
   conversationId: 'c1',
@@ -28,29 +21,6 @@ const hit = (overrides: Partial<SearchHit>): SearchHit => ({
   truncated: false,
   length: 0,
   ...overrides,
-})
-
-describe('кусок находки режется на закрашенное и нет', () => {
-  it('красит по местам, которые измерил главный процесс', () => {
-    expect(snippetPieces('why the balance is hidden', [[8, 15]])).toEqual([
-      { text: 'why the ', hit: false },
-      { text: 'balance', hit: true },
-      { text: ' is hidden', hit: false },
-    ])
-  })
-
-  it('места, которые не помещаются, не красят чепуху', () => {
-    expect(snippetPieces('short', [[3, 40]])).toEqual([{ text: 'short', hit: false }])
-    expect(
-      snippetPieces('ab', [
-        [1, 2],
-        [0, 1],
-      ]),
-    ).toEqual([
-      { text: 'a', hit: false },
-      { text: 'b', hit: true },
-    ])
-  })
 })
 
 describe('находки группируются по разговорам', () => {

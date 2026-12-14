@@ -1,8 +1,7 @@
 import type { ImportBlock, ImportCandidate } from '@shared/connectors'
 
 import { serverNameFor } from '../connector-names'
-import { maskUrl, maskArgs } from '../../claude/tools/secret-mask'
-import { SECRET_MASK } from '../../claude/tools/tools.constants'
+import { maskUrl, maskArgs, SECRET_MASK } from '../../secrets/secret-mask'
 
 /** Сервер из конфига Claude Code, как он там записан. */
 export type RawServer = {

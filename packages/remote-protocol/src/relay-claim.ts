@@ -38,9 +38,6 @@ export const SIGNATURE_BYTES = 64
 
 export const PROOF_BYTES = SIGNING_SPKI_BYTES + SIGNATURE_BYTES
 
-/** Сколько релей ждёт ответа на вызов. */
-export const CLAIM_PATIENCE_MS = 10_000
-
 /** Подпись не сошлась или ключ не тот: повтор ничего не изменит. */
 export const CLOSE_UNPROVEN = 4003
 

@@ -3,10 +3,10 @@ import { useTranslation } from 'react-i18next'
 
 import { problemsOf } from '@shared/scenario-rules'
 
+import { ConfirmDialog } from '@agentic-workstation/ui/ConfirmDialog'
 import { HelpButton } from '@agentic-workstation/ui/HelpButton'
 import { Modal } from '@agentic-workstation/ui/Modal'
 
-import { ScenarioConfirm } from '../ScenarioConfirm/ScenarioConfirm'
 import { EditorProviderContext } from './editor-provider.context'
 import { useEditorDraft } from './EditorModal.hooks'
 import styles from './EditorModal.module.scss'
@@ -80,21 +80,22 @@ export const EditorModal = (props: EditorModalProps) => {
           </div>
         </div>
       </Modal>
-      <ScenarioConfirm
+      <ConfirmDialog
+        cancelLabel={t('common.cancel')}
         open={editor.asking}
         title={
           editor.fresh
             ? t('scenarios.editor.confirmDiscard.titleNew')
             : t('scenarios.editor.confirmDiscard.title')
         }
-        subject={title}
+        subject={title || undefined}
         note={
           editor.fresh
             ? t('scenarios.editor.confirmDiscard.noteNew')
             : t('scenarios.editor.confirmDiscard.note')
         }
-        submit={t('scenarios.editor.confirmDiscard.submit')}
-        onSubmit={editor.discard}
+        confirmLabel={t('scenarios.editor.confirmDiscard.submit')}
+        onConfirm={editor.discard}
         onClose={editor.stay}
       />
     </>

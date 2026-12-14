@@ -1,7 +1,7 @@
 import type { ConfigGroup, ConfigLockLayer, ClaudeConfigSetting } from '@shared/claude-config'
+import { isRecord } from '@shared/records'
 
 import type { LayerSettings, SettingsLayer } from '../settings/setting-layers'
-import { isRecord } from '../settings/setting-layers'
 
 /**
  * Собственные настройки Claude Code - то, что в терминале меняет `/config`. В режиме

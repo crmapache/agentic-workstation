@@ -1,7 +1,5 @@
 import { useState } from 'react'
 
-import type { AsideAnswerWire } from '@agentic-workstation/remote-protocol/conversation-wire-types'
-
 import { NO_ASKS, useAsideStore } from '../aside.store'
 import { useClient } from '../../../lib/client'
 import { newId } from '../../../lib/ids'
@@ -36,7 +34,7 @@ export const useAskAside = (agentId: string, conversationId: string) => {
           key,
           askId,
           outcome.ok
-            ? { answer: outcome.data as AsideAnswerWire, error: null }
+            ? { answer: outcome.data, error: null }
             : { answer: null, error: new CommandError(outcome) },
         ),
       )

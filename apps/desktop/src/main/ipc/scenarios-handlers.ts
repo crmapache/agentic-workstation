@@ -5,7 +5,7 @@ import type { ProviderSources } from '../providers/provider-registry'
 import { listProviders } from '../providers/provider-registry'
 import type { ScenarioService } from '../scenarios/scenario-service'
 import type { WorkspaceService } from '../workspace/workspace-service'
-import { parseOutgoing } from './claude-validate'
+import { parseOutgoing } from './agent-validate'
 import type { InvokeHandlers } from './handle'
 import {
   assertId,
@@ -146,5 +146,7 @@ export const createScenariosHandlers = (
       outcome(await scenarios.schedule(root(projectId), parseHour(hour))),
     'scenarios:unschedule': async ({ projectId, scheduleId }) =>
       outcome(await scenarios.unschedule(root(projectId), text(scheduleId, 'scheduleId'))),
+    'scenarios:runHour': ({ projectId, scheduleId }) =>
+      scenarios.runHour(root(projectId), text(scheduleId, 'scheduleId')),
   }
 }

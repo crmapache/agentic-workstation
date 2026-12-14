@@ -4,6 +4,8 @@ paths:
   - 'apps/desktop/src/main/cloud/**'
   - 'apps/desktop/src/shared/tracker*.ts'
   - 'apps/desktop/src/shared/ipc/tracker.contract.ts'
+  - 'apps/desktop/src/shared/ipc/cloud.contract.ts'
+  - 'apps/desktop/src/main/secrets/secret-book.ts'
   - 'apps/desktop/src/renderer/src/features/tracker/**'
   - 'apps/desktop/src/main/connectors/kinds/workstation/tracker-*.ts'
   - 'apps/cloud/**'
@@ -13,8 +15,16 @@ paths:
 # Трекер задач и облако IDE
 
 Почему так - ADR 0101 (трекер), 0102 (облако), 0103 (повтор и запуск в срок), 0110 (закрытая
-карточка) и 0158 («в работе»), карта - разделы «Трекер задач» и «Облако IDE» в `docs/architecture.md`.
+карточка), 0158 («в работе») и 0208 (свой дом облака), карта - разделы «Трекер задач» и «Облако IDE» в
+`docs/architecture.md`.
 
+- **Облако - не часть трекера** (ADR 0208): запуск - `cloud/cloud-setup.ts`, каналы - `cloud.contract.ts`.
+  Правила синхронизации книги (отправка, приём, слияние, сравнение, курсор, смена аккаунта) - одни в
+  `cloud/sync-book.ts`, книги трекера и хранилища от неё наследуют. Своих копий этих правил в книге не
+  писать: копии уже расходились. Новая книга - наследник со своими видами (`kinds`, у двух книг не
+  пересекаются - `CloudBooks` падает) и форматом файла. Типы облака для окна - `shared/cloud.ts`.
+- **Запись с тем же id другого вида книга пропускает**, вид при слиянии - свой, сравнение копий - с
+  видом: вид записи не меняется, такое бывает только у битой записи.
 - **Правка доски - только `TrackerOp` через `TrackerService.apply`** - и из окна, и из MCP.
   Своих путей записи в книгу мимо правок нет: проверки (`tracker-guards.ts`, `tracker-fields.ts`)
   идут до первой записи, отказ не оставляет полуправки.

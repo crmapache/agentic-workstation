@@ -1,6 +1,8 @@
 import { isAbsolute } from 'node:path'
 
 import { COMPUTER_SERVER_NAME } from '@shared/computer'
+import type { OnePerIdeKind } from '@shared/connector-kinds'
+import { isOnePerIdeKind } from '@shared/connector-kinds'
 import { BROWSER_SERVER_NAME } from '@shared/connectors'
 import type { AddToTypeRequest, AddConnectorError, AddConnectorRequest } from '@shared/connectors'
 import { WALKTHROUGH_SERVER_NAME } from '@shared/walkthrough'
@@ -32,6 +34,21 @@ export type NewConnector = {
 /** Что уже занято: имена серверов и начала имён своих типов. */
 export type TakenNames = { servers: ReadonlySet<string>; bases: ReadonlySet<string> }
 
+/** Просьба о коннекторе «один на IDE» - сужает и саму просьбу, а не только её вид. */
+const isOnePerIdeRequest = (
+  request: AddConnectorRequest,
+): request is Extract<AddConnectorRequest, { kind: OnePerIdeKind }> => isOnePerIdeKind(request.kind)
+
+/**
+ * Имя сервера и подпись коннектора «один на IDE»: Browser (ADR 0040) - мост в Chrome, Computer
+ * Use (ADR 0057) - мышь и экран машины, Walkthrough (ADR 0134) - показ на одном экране.
+ */
+const ONE_PER_IDE: Record<OnePerIdeKind, { serverName: string; label: string }> = {
+  browser: { serverName: BROWSER_SERVER_NAME, label: 'Chrome' },
+  computer: { serverName: COMPUTER_SERVER_NAME, label: IS_WINDOWS ? 'Windows' : 'Mac' },
+  walkthrough: { serverName: WALKTHROUGH_SERVER_NAME, label: 'Voice' },
+}
+
 /**
  * Проверить просьбу окна и собрать коннектор. Имя сервера - из типа и подписи, и оно
  * должно быть свободно: два сервера с одним именем провайдер не различит. Свой MCP, команда
@@ -52,47 +69,15 @@ export const newConnector = (
     return customType(request, ids, taken, env)
   }
 
-  // Браузер для ИИ (ADR 0040) один на IDE: мост в Chrome у неё один, имя сервера постоянное.
-  if (request.kind === 'browser') {
-    if (taken.servers.has(BROWSER_SERVER_NAME)) return 'name-taken'
+  // Один на IDE (браузер, компьютер, показ): мост в Chrome, мышь и экран у машины одни -
+  // коннектор тоже один, имя сервера постоянное.
+  if (isOnePerIdeRequest(request)) {
+    const { serverName, label } = ONE_PER_IDE[request.kind]
+
+    if (taken.servers.has(serverName)) return 'name-taken'
 
     return {
-      connector: blankConnector({
-        id: ids.connector,
-        kind: 'browser',
-        label: 'Chrome',
-        serverName: BROWSER_SERVER_NAME,
-      }),
-      secrets: {},
-    }
-  }
-
-  // Computer Use (ADR 0057): мышь и экран у машины одни - коннектор тоже один.
-  if (request.kind === 'computer') {
-    if (taken.servers.has(COMPUTER_SERVER_NAME)) return 'name-taken'
-
-    return {
-      connector: blankConnector({
-        id: ids.connector,
-        kind: 'computer',
-        label: IS_WINDOWS ? 'Windows' : 'Mac',
-        serverName: COMPUTER_SERVER_NAME,
-      }),
-      secrets: {},
-    }
-  }
-
-  // Walkthrough (ADR 0134): показ один на IDE - на экране один человек и одна мышь.
-  if (request.kind === 'walkthrough') {
-    if (taken.servers.has(WALKTHROUGH_SERVER_NAME)) return 'name-taken'
-
-    return {
-      connector: blankConnector({
-        id: ids.connector,
-        kind: 'walkthrough',
-        label: 'Voice',
-        serverName: WALKTHROUGH_SERVER_NAME,
-      }),
+      connector: blankConnector({ id: ids.connector, kind: request.kind, label, serverName }),
       secrets: {},
     }
   }

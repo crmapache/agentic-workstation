@@ -26,13 +26,14 @@
   min-width: 0;
 }
 
-// Заголовок капсом, как заголовки разделов референса: «PLATFORM HEALTH».
+// Заголовок капсом, как заголовки разделов референса: «PLATFORM HEALTH». Текст стоит по базовой
+// линии, значок - по середине строки: так у заголовка есть базовая линия, по которой встаёт hint.
 .title {
   @include truncate;
   @include caps-label;
 
   display: flex;
-  align-items: center;
+  align-items: baseline;
   gap: var(--space-1-5);
   color: var(--color-fg-muted);
   line-height: var(--size-control-sm);
@@ -40,7 +41,37 @@
 
 .icon {
   flex-shrink: 0;
+  align-self: center;
   color: var(--color-fg-subtle);
+}
+
+// С hint шапка занимает строку до действий: слово справа от заголовка режется, а не толкает их.
+.grow {
+  flex: 1 1 auto;
+}
+
+// Заголовок и слово рядом - на одной базовой линии: кегли разные, по центру слово висело бы выше.
+// Заголовок не сжимается: в узкой панели режется слово, а не «TASKS».
+.titleLine {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-1-5);
+  min-width: 0;
+
+  > .title {
+    flex: none;
+  }
+}
+
+// Слово в строке заголовка: тише и мельче его, остаток строки. Части рядом - своим зазором.
+.hint {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: baseline;
+  gap: var(--space-1-5);
+  min-width: 0;
+  color: var(--color-fg-subtle);
+  font-size: var(--font-size-xs);
 }
 
 // Ход ждёт человека: оранжевая рамка и заголовок - «обрати внимание» (ADR 0006).
@@ -94,6 +125,15 @@
   overflow-wrap: break-word;
 }
 
+// Подвал за линией: ряд по середине, поля - как у тела своего размера.
+.footer {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  border-top: var(--border-width) solid var(--color-border);
+}
+
 // Нажимается вся: курсор руки и подложка поярче под ним - как у плитки (Tile), без объёма.
 .pressable {
   @include interactive-surface(var(--color-surface-raised-hover));
@@ -105,7 +145,8 @@
   min-height: 0;
 
   .header,
-  .divider {
+  .divider,
+  .footer {
     flex: none;
   }
 
@@ -125,6 +166,10 @@
 
   .body {
     padding: var(--space-1-5) var(--space-3) var(--space-3);
+  }
+
+  .footer {
+    padding: var(--space-2) var(--space-3);
   }
 }
 
@@ -149,6 +194,18 @@
 
   &.sm .body {
     padding-top: 0;
+  }
+}
+
+// Без тела и подвала (вопрос, свёрнутый своей стрелкой) - одна шапка: без линии и с ровным полем
+// снизу, как у свёрнутой.
+.headerOnly {
+  .header {
+    padding-bottom: var(--space-3);
+  }
+
+  &.sm .header {
+    padding-bottom: var(--space-2);
   }
 }
 

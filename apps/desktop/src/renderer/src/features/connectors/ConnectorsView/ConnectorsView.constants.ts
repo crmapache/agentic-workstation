@@ -72,13 +72,6 @@ export const APP_KINDS: readonly AddKind[] = [
 ]
 
 /**
- * Коннекторы, которые бывают в IDE только в одном экземпляре: мост в Chrome, мышь и показ у машины
- * одни (ADR 0040, 0057, 0134). Добавленный уходит из каталога: второй главный процесс не примет
- * (`name-taken`), а Computer Use на чистой установке уже добавлен (ADR 0176).
- */
-export const ONE_PER_IDE_KINDS: readonly AddKind[] = ['browser', 'computer', 'walkthrough']
-
-/**
  * Тишина после набора, через которую описание уходит в главный процесс: каждое сохранение
  * переподключает сервер у живых разговоров, на каждую букву это лишнее.
  */
@@ -86,19 +79,6 @@ export const DESCRIPTION_SAVE_MS = 1000
 
 /** Коннектору в проекте ничего не сказано: ни инструкций, ни профиля Chrome. */
 export const NOTHING_SAID: ConnectorInProject = { instructions: '', browserProfile: null }
-
-/**
- * Коннекторы без раздела подключения (адрес, команда, вход): свои инструменты IDE поверх её же
- * частей - браузер, компьютер, уведомления, сама IDE и хранилище секретов.
- */
-export const NO_CONNECTION_KINDS: readonly ConnectorKind[] = [
-  'browser',
-  'computer',
-  'walkthrough',
-  'notifications',
-  'workstation',
-  'vault',
-]
 
 /** Тон плитки типа в каталоге: разные сервисы узнаются цветом, смысла состояния в нём нет. */
 export const KIND_TONES: Record<ConnectorKind, BadgeTone> = {
@@ -126,13 +106,6 @@ export const STATUS_TONES: Record<ConnectorStatus, BadgeTone> = {
   'signing-in': 'info',
   failed: 'danger',
   disabled: 'neutral',
-}
-
-/** Тон ступени доступа: чтение спокойное, запись заметная, отправка - внимание. */
-export const ACCESS_TONES: Record<ToolAccess, BadgeTone> = {
-  read: 'neutral',
-  write: 'info',
-  outbound: 'warning',
 }
 
 /** Порядок групп инструментов: сначала безопасное, отправка людям - последней. */

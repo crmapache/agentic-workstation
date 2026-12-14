@@ -2,6 +2,7 @@ import type { PermissionMode } from './conversation'
 import { PERMISSION_MODES } from './conversation'
 import type { ProviderId } from './providers'
 import { isProviderId } from './providers'
+import { isRecord } from './records'
 import { VOICE_CATALOG } from './voice-catalog'
 
 /**
@@ -133,9 +134,6 @@ export const DEFAULT_VOICE_SETTINGS: VoiceSettings = {
   stillHere: true,
   microphone: null,
 }
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
 
 /** Голос этого языка из каталога; чужой или выдуманный - голос по умолчанию. */
 const parseVoice = (language: VoiceLanguage, value: unknown): string =>

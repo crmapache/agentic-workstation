@@ -6,7 +6,7 @@ import { DAY_MS } from '@shared/time-units'
 import type { TrackerArchived } from '@shared/tracker'
 
 import { Button } from '@agentic-workstation/ui/Button'
-import { Dialog } from '@agentic-workstation/ui/Dialog'
+import { ConfirmDialog } from '@agentic-workstation/ui/ConfirmDialog'
 import { EmptyState } from '@agentic-workstation/ui/EmptyState'
 import { Modal } from '@agentic-workstation/ui/Modal'
 
@@ -69,23 +69,15 @@ export const ArchiveModal = ({ archived }: ArchiveModalProps) => {
           ))}
         </ul>
       )}
-      <Dialog
+      <ConfirmDialog
         open={purging !== null}
         title={t('tracker.archive.confirmTitle', { title: purging?.title ?? '' })}
-        onSubmit={() => void handlePurge()}
+        note={t('tracker.archive.confirmText')}
+        cancelLabel={t('tracker.archive.cancel')}
+        confirmLabel={t('tracker.archive.confirm')}
+        onConfirm={() => void handlePurge()}
         onClose={() => setPurging(null)}
-        actions={
-          <>
-            <Button variant="ghost" onClick={() => setPurging(null)}>
-              {t('tracker.archive.cancel')}
-            </Button>
-            <Button variant="danger" type="submit">
-              {t('tracker.archive.confirm')}
-            </Button>
-          </>
-        }>
-        {t('tracker.archive.confirmText')}
-      </Dialog>
+      />
     </Modal>
   )
 }

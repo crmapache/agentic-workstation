@@ -168,9 +168,9 @@ const askPermission = (
 const receive = (runtime: ConversationRuntime, fake: FakeProcess, message: object) =>
   sessionOf(fake).handleMessage(message as never)
 
-/** Ход кончился так, как его заканчивает process-router. */
+/** Ход кончился: вкладка свободна, очередь и сон - как после итога (без самого итога в ленте). */
 const finishTurn = (runtime: ConversationRuntime, isClean = true) => {
-  runtime.turnActive = false
+  runtime.abandonTurn()
   runtime.syncStatus()
   runtime.afterTurn(isClean)
 }
@@ -308,6 +308,25 @@ describe('очередь и вопросы', () => {
 
     await vi.waitFor(() => expect(fake.texts).toEqual(['hello', 'later']))
     expect(fake.answers).toHaveLength(1)
+  })
+
+  it('CLI сам снял вопрос фонового субагента после хода - очередь уходит', async () => {
+    const runtime = makeRuntime({ value: true })
+    const fake = fakeProcess()
+
+    nextProcess(fake)
+    await runtime.send(msg('hello'))
+    askPermission(runtime, fake, 'r1')
+    await runtime.enqueue(msg('later'))
+    finishTurn(runtime)
+
+    expect(queueTexts(runtime)).toEqual(['later'])
+
+    sessionOf(fake).handleControlRequest({ type: 'control_cancel_request', request_id: 'r1' })
+
+    await vi.waitFor(() => expect(fake.texts).toEqual(['hello', 'later']))
+    expect(runtime.held).toEqual([])
+    expect(fake.answers).toEqual([])
   })
 
   it('команда при висящем вопросе ждёт в очереди и не снимает вопрос', async () => {
@@ -756,7 +775,7 @@ describe('конец хода', () => {
     const idle = vi.fn()
     const result = { type: 'result', num_turns: 1, result: 'hi', total_cost_usd: 0 }
 
-    runtime.connectors = { idle, end: vi.fn() }
+    runtime.attachConnectors({ idle, end: vi.fn() })
     nextProcess(fake)
     await runtime.send(msg('hello'))
     expect(idle).not.toHaveBeenCalled()
@@ -1169,5 +1188,85 @@ describe('«готово» - когда работа встала целиком
     runtime.interrupt()
 
     expect(fake.control).toHaveBeenCalledWith({ subtype: 'interrupt' })
+  })
+})
+
+describe('признаки процесса', () => {
+  /** Пустой итог без отметок: так свежий процесс отвечает на старт с --resume. */
+  const startupResult = { type: 'result', subtype: 'success', is_error: false, num_turns: 0 }
+
+  /** Первый процесс отработал ход и погашен; следующее сообщение поднимает второй. */
+  const secondProcess = async (runtime: ConversationRuntime) => {
+    const first = fakeProcess()
+    const second = fakeProcess()
+
+    nextProcess(first)
+    nextProcess(second)
+    await runtime.send(msg('hello'))
+    receive(runtime, first, { type: 'result', subtype: 'success', num_turns: 1, result: 'ok' })
+    first.stop.mockImplementationOnce(() => {
+      sessionOf(first).handleExit(null, '')
+
+      return Promise.resolve()
+    })
+    runtime.forceStop()
+    await runtime.send(msg('again'))
+
+    return { first, second }
+  }
+
+  it('новый процесс начинает свежим: его рукопожатие не кончает ход, итог после - кончает', async () => {
+    const runtime = makeRuntime({ value: true })
+    const { second } = await secondProcess(runtime)
+
+    receive(runtime, second, startupResult)
+
+    expect(runtime.meta.status).not.toBe('idle')
+
+    receive(runtime, second, { type: 'result', subtype: 'success', num_turns: 1, result: 'ok' })
+
+    expect(runtime.meta.status).toBe('idle')
+  })
+
+  it('отметка без итога у упавшего процесса не закрывает ход следующего', async () => {
+    vi.useFakeTimers()
+
+    const runtime = makeRuntime({ value: true })
+    const first = fakeProcess()
+    const second = fakeProcess()
+
+    nextProcess(first)
+    nextProcess(second)
+    await runtime.send(msg('hello'))
+
+    const command = first.uuids[0] ?? ''
+
+    receive(runtime, first, lifecycle(command, 'started'))
+    receive(runtime, first, lifecycle(command, 'completed'))
+    sessionOf(first).handleExit(1, '')
+    await runtime.send(msg('again'))
+
+    expect(second.texts).toEqual(['again'])
+
+    await vi.advanceTimersByTimeAsync(COMMAND_RESULT_GRACE_MS + 1)
+
+    expect(runtime.meta.status).toBe('running')
+  })
+
+  it('имя от человека получает каждый процесс по разу, новый - заново', async () => {
+    const runtime = makeRuntime({ value: true })
+
+    runtime.update({ title: 'My tab', titleSource: 'user' })
+
+    const { first, second } = await secondProcess(runtime)
+    const renames = (fake: FakeProcess) =>
+      fake.control.mock.calls.filter(([request]) => request.subtype === 'rename_session').length
+
+    expect(renames(first)).toBe(1)
+    await vi.waitFor(() => expect(renames(second)).toBe(1))
+    receive(runtime, second, { type: 'result', subtype: 'success', num_turns: 1, result: 'ok' })
+    await runtime.send(msg('third'))
+
+    expect(renames(second)).toBe(1)
   })
 })

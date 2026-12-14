@@ -16,7 +16,7 @@ import type { OverlapActionsProps } from './OverlapActions.types'
 /**
  * Кнопки накладки: «видел» (или «снова подсвечивать») и «Ask AI» с выбором чата. compact -
  * значками в строке списка, иначе - кнопками с подписью в плашке накладки карточки встречи:
- * «Ask AI» там в тоне плашки (красной, жёлтой или спокойной), а не серым пятном.
+ * обе там в тоне плашки (красной, жёлтой или нейтральной), а не серым пятном.
  */
 export const OverlapActions = ({ overlapKey, seen, compact = false }: OverlapActionsProps) => {
   const { t } = useTranslation()
@@ -45,7 +45,7 @@ export const OverlapActions = ({ overlapKey, seen, compact = false }: OverlapAct
       ) : (
         <>
           <Button
-            variant="ghost"
+            variant="tinted"
             size="sm"
             icon={seen ? Undo2 : CheckCheck}
             onClick={() => mark(!seen)}>

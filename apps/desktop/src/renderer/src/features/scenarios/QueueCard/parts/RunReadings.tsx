@@ -1,13 +1,14 @@
 import { Coins, Timer, CircleDollarSign } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
-import { useClock } from '../QueueCard.hooks'
+import { runWorked } from '@agentic-workstation/feed-rules/run-clock'
+
 import type { RunReadingsProps } from '../QueueCard.types'
 import { formatCost, formatTokens } from '../../scenarios-format.utils'
-import { runWorked } from '../../scenarios-timeline.utils'
 import { CLOCK_TICK_MS } from '../../scenarios.constants'
 import { ScenarioReadings } from '../../ScenarioReadings/ScenarioReadings'
 import { waitClock } from '../../../../lib/dates.utils'
+import { useNow } from '../../../../lib/now.hooks'
 
 /**
  * Показания прогона строки столбиком у правого края: сколько он на самом деле работал (пауза и
@@ -16,7 +17,7 @@ import { waitClock } from '../../../../lib/dates.utils'
  */
 export const RunReadings = ({ run }: RunReadingsProps) => {
   const { t } = useTranslation()
-  const now = useClock(run.state === 'running' || run.state === 'starting', CLOCK_TICK_MS)
+  const now = useNow(run.state === 'running' || run.state === 'starting', CLOCK_TICK_MS)
 
   const worked = {
     key: 'worked',

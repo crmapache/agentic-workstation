@@ -25,7 +25,7 @@ export class CliAccess {
   /** Путь к CLI, названный руками (экран «Claude Code not found»); пусто - искать самой. */
   configured: () => string = () => ''
 
-  /** prepare - окружение для служебного процесса каталога (аккаунт разговоров). */
+  /** prepare - окружение выбранного аккаунта (у служебного процесса каталога и у onAccount). */
   constructor(
     private readonly onChange: () => void,
     private readonly prepare: (cli: ClaudeCli) => ClaudeCli = (cli) => cli,
@@ -45,6 +45,17 @@ export class CliAccess {
     })
 
     return this.lookup
+  }
+
+  /**
+   * CLI на выбранном аккаунте: путь, названный руками, и хранилище входа аккаунта в окружении.
+   * Так его берут разговоры и вся служебная работа на Claude Code (её оплачивает этот аккаунт).
+   * Голый locate - тем, кому нужно базовое окружение или аккаунт из своей записи.
+   */
+  async onAccount(): Promise<ClaudeCli | null> {
+    const cli = await this.locate()
+
+    return cli && this.prepare(cli)
   }
 
   /** Поискать заново: человек поставил CLI, пока IDE открыта. */

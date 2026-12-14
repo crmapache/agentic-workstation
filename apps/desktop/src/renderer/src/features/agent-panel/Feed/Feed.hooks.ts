@@ -1,6 +1,8 @@
 import type { MouseEvent, PointerEvent } from 'react'
 import { useRef, useState, useEffect, useCallback, useLayoutEffect } from 'react'
 
+import { stickAfterResize, stickAfterScroll } from '@agentic-workstation/feed-rules/stick-to-bottom'
+
 import { useFeedStore } from '../feed.store'
 import type { FeedRow } from '../panel.types'
 import {
@@ -18,8 +20,10 @@ type Kept = { row: Element; top: number }
 
 type Held = Kept & { until: number }
 
-const isAtBottom = (scroller: HTMLElement) =>
-  scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight <= PIN_THRESHOLD_PX
+const distanceToBottom = (scroller: HTMLElement) =>
+  scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight
+
+const isAtBottom = (scroller: HTMLElement) => distanceToBottom(scroller) <= PIN_THRESHOLD_PX
 
 const rowOf = (target: EventTarget | null) =>
   target instanceof Element ? target.closest(`[${ROW_ATTRIBUTE}]`) : null
@@ -80,7 +84,7 @@ export const useFeedScroll = (
     }
 
     if (stick.current) scroller.scrollTop = scroller.scrollHeight
-    else if (isAtBottom(scroller)) setStick(true)
+    else if (stickAfterResize(false, distanceToBottom(scroller))) setStick(true)
   }, [setStick])
 
   const remember = useCallback(() => {
@@ -253,10 +257,16 @@ export const useFeedScroll = (
 
     lastTop.current = scroller.scrollTop
 
-    // Отлипает только от прокрутки вверх: ход растёт внизу, и подстройка якоря браузером
-    // по одному расстоянию читалась бы как «отлистали».
-    if (isAtBottom(scroller)) setStick(true)
-    else if (movedUp && !held.current) setStick(false)
+    // Отлипает от любого шага вверх (feed-rules/stick-to-bottom); строку, которую держат на
+    // месте, двигает сама лента, а не человек.
+    const next = stickAfterScroll({
+      stuck: stick.current,
+      distance: distanceToBottom(scroller),
+      movedUp: movedUp && !held.current,
+      threshold: PIN_THRESHOLD_PX,
+    })
+
+    if (next !== stick.current) setStick(next)
 
     remember()
   }, [remember, setStick])

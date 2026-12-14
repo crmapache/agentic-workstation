@@ -65,7 +65,7 @@ export const FeedItemView = memo(
       case 'thinking':
         return <ThinkingItem item={item} />
       case 'tool':
-        return <ToolItem item={item} steps={steps} />
+        return <ToolItem item={item} steps={steps} fleet={actions?.fleet} />
       case 'shell':
         return <ShellItem item={item} />
       case 'turn':

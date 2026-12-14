@@ -1,7 +1,7 @@
 import type { DraftChip, DraftToken, AttachmentPath } from '@shared/message-draft'
+import { isPastedImage } from '@shared/message-draft'
 
 import { PROJECT_PATHS_MIME } from '../../lib/project-drag'
-import { isPastedImage } from './draft.utils'
 import { kindOfPath } from './message-replay.utils'
 
 /** Чип по описанию пути из главного процесса: файл, картинка (файлом) или папка. */

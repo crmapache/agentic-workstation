@@ -6,7 +6,7 @@ import { OpenCodeFeedBuilder } from '../feed/opencode-feed-builder'
 import { replayMessages } from '../feed/opencode-replay'
 import type { ToolContext } from '../feed/opencode-tools'
 import type { AgentFeed } from '../../agents/conversation/agent-parts'
-import { FEED_FLUSH_MS } from '../../agents/conversation/conversation.constants'
+import { FeedBatch } from '../../agents/feed/feed-batch'
 
 /** Сообщения журнала, с которых ход не начинается: ответ модели, конец хода, сжатие. */
 const MID_TURN: ReadonlySet<string> = new Set(['assistant', 'idle', 'compaction'])
@@ -32,7 +32,8 @@ export class OpenCodeFeedSync implements AgentFeed {
   readonly images = new Map<string, readonly string[]>()
   /** id сообщения у OpenCode по id в ленте: у сообщений из журнала они совпадают. */
   private readonly openCodeIds = new Map<string, string>()
-  private flushTimer: NodeJS.Timeout | null = null
+  /** Пачки окну раз в пару кадров. */
+  private readonly batch = new FeedBatch(() => this.send())
   private loading: Promise<void> | null = null
   private paging: Promise<void> | null = null
   private cursor: string | null = null
@@ -108,14 +109,15 @@ export class OpenCodeFeedSync implements AgentFeed {
 
   /** Изменения - окну пачкой раз в пару кадров. */
   schedule(): void {
-    this.flushTimer ??= setTimeout(() => this.flush(), FEED_FLUSH_MS)
+    this.batch.schedule()
   }
 
   flush(): void {
-    if (this.flushTimer) clearTimeout(this.flushTimer)
+    this.batch.flush()
+  }
 
-    this.flushTimer = null
-
+  /** Накопленное - окну одной заплаткой; пусто - ничего. */
+  private send(): void {
     const { upserts, removes } = this.builder.drain()
     const hasEarlier = this.earlierChanged ? this.hasEarlier : undefined
 
@@ -127,9 +129,7 @@ export class OpenCodeFeedSync implements AgentFeed {
   }
 
   dispose(): void {
-    if (this.flushTimer) clearTimeout(this.flushTimer)
-
-    this.flushTimer = null
+    this.batch.cancel()
   }
 
   /** Одна страница за раз: просьба, пока страница едет, получает её же, а не вторую. */

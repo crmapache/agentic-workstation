@@ -34,3 +34,6 @@ export type RingSample = {
 
 /** Проект в образце плашек-переключателей: имя - данные, как у настоящего проекта. */
 export type ChipSample = AvatarSample & { name: string }
+
+/** Образец вопроса «точно?» в витрине: необратимое, обратимое, пока идёт работа. */
+export type ConfirmSample = 'danger' | 'primary' | 'busy'

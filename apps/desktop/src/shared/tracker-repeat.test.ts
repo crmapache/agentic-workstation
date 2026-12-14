@@ -1,7 +1,15 @@
 import { it, expect, describe } from 'vitest'
 
 import type { TrackerRepeat } from './tracker'
-import { dayNumber, weekdayOf, fitsRepeat, nextRepeat, firstRepeat } from './tracker-repeat'
+import {
+  dayNumber,
+  dueMoment,
+  weekdayOf,
+  fitsRepeat,
+  nextRepeat,
+  firstRepeat,
+  timeMinutes,
+} from './tracker-repeat'
 
 /** Местное время этой машины: 16 ноября 2026 - понедельник. */
 const at = (date: string, clock = '12:00') => {
@@ -148,5 +156,20 @@ describe('день правила', () => {
     expect(weekdayOf(dayNumber('1969-12-29') ?? 0)).toBe(1)
     expect(dayNumber('2026-02-30')).toBeNull()
     expect(dayNumber('20261116')).toBeNull()
+  })
+})
+
+describe('момент срока', () => {
+  it('без времени - начало дня, со временем - его минута; не дата - null', () => {
+    expect(dueMoment({ date: '2026-11-21', time: null })).toBe(new Date(2026, 10, 21).getTime())
+    expect(dueMoment({ date: '2026-11-21', time: '09:30' })).toBe(
+      new Date(2026, 10, 21, 9, 30).getTime(),
+    )
+    expect(dueMoment({ date: 'soon', time: null })).toBeNull()
+  })
+
+  it('время срока - минуты от полуночи', () => {
+    expect(timeMinutes('09:30')).toBe(570)
+    expect(timeMinutes('00:00')).toBe(0)
   })
 })

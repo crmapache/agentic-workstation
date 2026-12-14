@@ -1,6 +1,7 @@
 import { Import } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
+import { isOnePerIdeKind } from '@shared/connector-kinds'
 import { isCustomKind } from '@shared/connectors'
 
 import { HelpButton } from '@agentic-workstation/ui/HelpButton'
@@ -39,9 +40,7 @@ export const AddModal = ({ target, google }: AddModalProps) => {
   // У браузера для ИИ подписи нет: он один на IDE.
   const helpText = [
     t(`connectors.help.add.${target}`),
-    isImport || target === 'browser' || target === 'computer' || target === 'walkthrough'
-      ? ''
-      : t(nameHelp),
+    isImport || isOnePerIdeKind(target) ? '' : t(nameHelp),
   ]
     .filter(Boolean)
     .join('\n\n')

@@ -1,3 +1,5 @@
+import { questionAnswer } from '@agentic-workstation/feed-rules/question-answer'
+
 import type { PendingOf } from './PendingCard.types'
 
 const field = (input: unknown, key: string): string | null => {
@@ -53,8 +55,9 @@ export const cannotReview = (pending: PendingOf<'permission'>): boolean =>
   pending.truncated || pending.input === null
 
 /**
- * Ответы на вопросы с вариантами - как их ждёт CLI: по тексту вопроса выбранные подписи через
- * запятую или свой текст. Свой текст важнее выбора.
+ * Ответы на вопросы с вариантами - как их ждёт CLI: по тексту вопроса, одно правило с окном IDE
+ * (feed-rules/question-answer). У одного из многих свой текст и есть выбор, у нескольких - встаёт
+ * к отмеченным через запятую.
  */
 export const questionAnswers = (
   questions: PendingOf<'question'>['questions'],
@@ -64,7 +67,7 @@ export const questionAnswers = (
   Object.fromEntries(
     questions.map((question, index) => [
       question.question,
-      own[index]?.trim() || (picked[index] ?? []).join(', '),
+      questionAnswer(question.multiSelect, picked[index] ?? [], own[index] ?? ''),
     ]),
   )
 

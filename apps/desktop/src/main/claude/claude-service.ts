@@ -12,7 +12,7 @@ import type { PanelDriver } from '../agents/panel/agent-panel'
 import { AgentPanel } from '../agents/panel/agent-panel'
 import type { ConversationOps } from '../agents/panel/panel-actions'
 import type { StoredPanel } from '../agents/panel/panel-state'
-import { parseStoredClaude } from './claude-state'
+import { panelRules, parseStoredPanel } from '../agents/panel/panel-state'
 import { ConnectorsBridge } from './connectors-bridge'
 import { forkOriginFor } from './fork-origin'
 import { AccountService } from './accounts/account-service'
@@ -70,6 +70,8 @@ export class ClaudeService extends AgentPanel {
   readonly composer = new ComposerTools()
   /** Коннекторы IDE в процессах разговоров: файл серверов шлюза, перезапуск, переподключение. */
   readonly connectors = new ConnectorsBridge(() => this.runtimes.values())
+  /** Номер последнего выбора аккаунта: выбор, который ждал каталог, не перебивает следующий. */
+  private selecting = 0
   readonly cli = new CliAccess(
     () => this.scheduleBroadcast(),
     (cli) => ({ ...cli, env: this.accounts.envFor(cli.env) }),
@@ -115,7 +117,7 @@ export class ClaudeService extends AgentPanel {
       onForgotten: (id) => void usage.forget(id),
     })
 
-    const stored = parseStoredClaude(await file.read())
+    const stored = parseStoredPanel(await file.read(), panelRules(CLAUDE_CAPABILITIES, false))
 
     service = new ClaudeService(stored, file, events, accounts, usage)
     void service.panel.start()
@@ -177,12 +179,38 @@ export class ClaudeService extends AgentPanel {
     return this.getState()
   }
 
-  /** Выбор по уже текущему тоже переводит всё: вкладка могла отстать на старом входе. */
-  selectAccount(accountId: string): Promise<AgentPanelState> {
-    this.accounts.select(accountId)
-    this.panel.accountChanged()
+  /**
+   * Обновить аккаунты - одно действие окна и телефона: проверка входа, а в фоне обслуживание
+   * (проба «умеет ли CLI два входа», переписывание и склейка - не чаще раза в 10 минут) и
+   * каталоги моделей вошедших: переезд на аккаунт поднимет процесс на модели, которую тот может.
+   */
+  async refreshAccounts(): Promise<AgentPanelState> {
+    await this.accounts.refresh()
+    void this.panel.upkeep.run()
+    void this.panel.accountModels.learnAll()
 
-    return Promise.resolve(this.getState())
+    return this.getState()
+  }
+
+  /**
+   * Выбор аккаунта - окна и телефона. Каталог нового - до переезда вкладок (account-models.ts).
+   * Сигнал о смене даёт сам выбор; по уже текущему его нет, а переводит он всё равно: вкладка
+   * могла отстать на старом входе.
+   */
+  async selectAccount(accountId: string): Promise<AgentPanelState> {
+    const turn = ++this.selecting
+
+    await this.panel.accountModels.learnBeforeSwitch(accountId)
+
+    // Пока ждали каталог, выбрали другой аккаунт (окно, телефон): побеждает последний выбор.
+    if (turn !== this.selecting) return this.getState()
+
+    const same = accountId === this.accounts.current
+
+    this.accounts.select(accountId)
+    if (same) this.panel.accountChanged()
+
+    return this.getState()
   }
 
   renameAccount(accountId: string, alias: string): Promise<AgentPanelState> {
@@ -285,12 +313,8 @@ export class ClaudeService extends AgentPanel {
 
   protected readonly host: ClaudeHost = {
     driver: claudeDriver(() => this.host),
-    cli: async () => {
-      const cli = await this.cli.locate()
-
-      // Разговоры идут на выбранном аккаунте: его хранилище входа - в окружении CLI.
-      return cli && { ...cli, env: this.accounts.envFor(cli.env) }
-    },
+    // Разговоры идут на выбранном аккаунте: его хранилище входа - в окружении CLI.
+    cli: () => this.cli.onAccount(),
     onChange: () => this.persist.changed(),
     onFeedPatch: (patch) => this.events.onFeed(patch),
     onCommands: (projectPath, commands) => this.commands.set(projectPath, commands),

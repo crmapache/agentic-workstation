@@ -101,15 +101,25 @@ describe('копия блоков и «отправить» с фото на т�
     await quoteCopy.waitFor()
     await quote.scrollIntoViewIfNeeded()
 
-    // Копия - справа вверху, центром на первой строке цитаты; текст под ней идёт во всю ширину.
+    // Копия - справа вверху, центром на середине заглавных первой строки цитаты (ADR 0184); текст
+    // под ней идёт во всю ширину. Первая строка обрезана до заглавных (text-box): верх абзаца -
+    // верх заглавных, их высоту даёт пробник в 1cap.
     const firstLine = await quote
       .locator('p')
       .first()
       .evaluate((paragraph) => {
         const box = paragraph.getBoundingClientRect()
-        const line = Number.parseFloat(getComputedStyle(paragraph).lineHeight)
+        const probe = document.createElement('span')
 
-        return { middle: box.top + line / 2, right: box.right }
+        probe.style.display = 'inline-block'
+        probe.style.height = '1cap'
+        paragraph.append(probe)
+
+        const cap = probe.getBoundingClientRect().height
+
+        probe.remove()
+
+        return { middle: box.top + cap / 2, right: box.right }
       })
     const button = await boxOf(page, 'blockquote button')
     const lastLineRight = await quote

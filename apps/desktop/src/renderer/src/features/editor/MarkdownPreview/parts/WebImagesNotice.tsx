@@ -2,13 +2,14 @@ import { ImageOff } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
 import { Button } from '@agentic-workstation/ui/Button'
+import { Notice } from '@agentic-workstation/ui/Notice'
 
 import styles from '../MarkdownPreview.module.scss'
 import type { WebImagesNoticeProps } from '../MarkdownPreview.types'
 import { useWebImagesStore, useAllowedWebImages } from '../../web-images.store'
 
 /**
- * Полоса над просмотром: в файле есть картинки с сайтов, которые ещё не показаны.
+ * Плашка над просмотром (Notice, справка): в файле есть картинки с сайтов, которые ещё не показаны.
  * «Показать» разрешает ровно те адреса, что в файле сейчас (web-images.store.ts).
  */
 export const WebImagesNotice = ({ projectId, path, urls }: WebImagesNoticeProps) => {
@@ -22,14 +23,17 @@ export const WebImagesNotice = ({ projectId, path, urls }: WebImagesNoticeProps)
   if (hidden === 0) return null
 
   return (
-    <div role="status" className={styles.notice}>
-      <ImageOff className={styles.noticeIcon} aria-hidden />
-      <span className={styles.noticeText}>
+    <div className={styles.notice}>
+      <Notice
+        tone="info"
+        icon={ImageOff}
+        actions={
+          <Button size="sm" variant="tinted" onClick={handleShow}>
+            {t('editor.markdown.webImages.show')}
+          </Button>
+        }>
         {t('editor.markdown.webImages.hidden', { count: hidden })}
-      </span>
-      <Button size="sm" onClick={handleShow}>
-        {t('editor.markdown.webImages.show')}
-      </Button>
+      </Notice>
     </div>
   )
 }

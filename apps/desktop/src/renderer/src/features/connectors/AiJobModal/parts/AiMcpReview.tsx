@@ -2,9 +2,10 @@ import { useTranslation } from 'react-i18next'
 
 import { isForeignHost } from '@shared/ai-proposal'
 
+import jobStyles from '../AiJobModal.module.scss'
 import type { AiMcpReviewProps } from '../AiJobModal.types'
+import { hostOf } from '../../connectors.utils'
 import styles from '../../ConnectorsView/ConnectorsView.module.scss'
-import { hostOf } from '../../ConnectorsView/ConnectorsView.utils'
 import { AddConnectorForm } from '../../ConnectorsView/parts/AddConnectorForm'
 
 /**
@@ -18,8 +19,9 @@ export const AiMcpReview = ({ proposal, job, onAdded }: AiMcpReviewProps) => {
 
   return (
     <div className={styles.form}>
-      <p className={styles.host}>
-        {t('connectors.ai.mcpHost')} <span className={styles.hostName}>{hostOf(proposal.url)}</span>
+      <p className={jobStyles.host}>
+        {t('connectors.ai.mcpHost')}{' '}
+        <span className={jobStyles.hostName}>{hostOf(proposal.url)}</span>
       </p>
       {isForeignHost(proposal.url, docsUrl) && (
         <p className={styles.warning}>

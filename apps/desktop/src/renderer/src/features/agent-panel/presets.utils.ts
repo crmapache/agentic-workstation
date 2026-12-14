@@ -11,21 +11,6 @@ import { SETUP_SEPARATOR } from './ComposerStatus/ComposerStatus.constants'
 type Setup = Pick<Conversation, 'model' | 'effort' | 'permissionMode'>
 
 /**
- * Какая кнопка горит: пресет, чьи модель и усилие стоят у разговора (ADR 0096). Режим в счёт
- * не идёт - его меняют Shift+Tab, принятый план и сам CLI, и кнопка гасла бы на каждом шаге.
- * Совпали двое - горит тот, у кого совпал и режим, иначе первый; -1 - ни один.
- */
-export const activePreset = (presets: readonly SetupPreset[], setup: Setup): number => {
-  const matching = presets.flatMap((preset, index) =>
-    preset.model === setup.model && preset.effort === setup.effort ? [index] : [],
-  )
-
-  return (
-    matching.find((index) => presets[index]?.mode === setup.permissionMode) ?? matching[0] ?? -1
-  )
-}
-
-/**
  * Что пресет меняет у разговора - только то, что отличается: лишний запрос модели CLI сбросил
  * бы слежку за ней. Режим, который сейчас недоступен (запрещён настройками, CLI уже отказал), -
  * не просится: модель и усилие встают, режим остаётся, как был. null - менять нечего.

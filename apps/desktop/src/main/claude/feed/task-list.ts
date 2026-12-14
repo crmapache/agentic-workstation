@@ -1,14 +1,12 @@
 import type { TaskEntry, TaskState } from '@shared/conversation-feed'
+import { isRecord } from '@shared/records'
 
-import { isRecord, recordField, stringField, recordsField } from '../cli/cli-messages'
+import { recordField, stringField, recordsField } from '../cli/cli-messages'
 
 const TASK_STATES = new Set<string>(['pending', 'in_progress', 'completed'])
 
 const toState = (value: string): TaskState =>
   TASK_STATES.has(value) ? (value as TaskState) : 'pending'
-
-/** Инструменты, из которых складывается список задач. В ленту они строкой не идут. */
-export const TASK_LIST_TOOLS = new Set(['TodoWrite', 'TaskCreate', 'TaskUpdate'])
 
 /**
  * Список задач разговора - так, как его ведёт модель. TodoWrite присылает список

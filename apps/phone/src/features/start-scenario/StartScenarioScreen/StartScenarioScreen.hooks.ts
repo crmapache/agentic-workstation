@@ -40,9 +40,9 @@ export const useStartScenario = (route: RouteOf<'startScenario'>) => {
     if (!scenario || !provider) return
 
     const navigate = navigateFromHere()
-    const data = (await start
+    const data = await start
       .mutateAsync(startArgs(projectKey, scenario, { ...form, provider }))
-      .catch(() => null)) as { queueId?: string } | null
+      .catch(() => null)
 
     if (data?.queueId) {
       navigate({ name: 'queue', agentId, projectKey, queueId: data.queueId }, { replace: true })

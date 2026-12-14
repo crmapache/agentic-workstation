@@ -1,6 +1,7 @@
 import type { UsageWindow, AccountUsage } from '@shared/account-usage'
+import { isRecord } from '@shared/records'
 
-import { isRecord, recordField, stringField, recordsField } from '../cli/cli-messages'
+import { recordField, stringField, recordsField } from '../cli/cli-messages'
 
 /** Ответ CLI о расходе: окна и доплата; fromServer - сервер, а не подставленные цифры. */
 export type ParsedUsage = Omit<AccountUsage, 'fetchedAt'> & { fromServer: boolean }

@@ -8,7 +8,6 @@ import {
   hereOf,
   widthOf,
   windowed,
-  roadWidth,
   roadLayout,
   bandedParts,
   isFoldPassed,
@@ -17,6 +16,10 @@ import {
 
 /** Ширины частей при размере текста 100%: в окне их меряют по нарисованному. */
 const METRICS = { stop: 18, link: 8, fold: 36 }
+
+/** Полная ширина дороги без складок - эталон теста: столько места хватает на все остановки. */
+const roadWidth = (count: number, metrics: typeof METRICS): number =>
+  count > 0 ? count * metrics.stop + (count - 1) * metrics.link : 0
 
 const stops = (states: RoadmapStop['state'][], stages: number[] = []): RoadmapStop[] =>
   states.map((state, at) => ({ state, stage: stages[at] ?? 1, pass: 1, title: `card ${at + 1}` }))

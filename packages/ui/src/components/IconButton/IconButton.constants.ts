@@ -1,16 +1,17 @@
+import { ICON_SCALE, ICON_STROKE } from '../Icon/Icon.constants'
 import type { SpinnerSize } from '../Spinner/Spinner.types'
 import type { IconButtonSize } from './IconButton.types'
 
-// Размер глифа в пикселях: lucide принимает число, а не CSS-переменную.
-// Совпадает с --size-icon-sm / --size-icon-md из tokens.css; xs - глиф внутри плашки.
+// Размер глифа - шкала иконок (Icon.constants.ts, она же --size-icon-* в tokens.css); touch -
+// глиф под палец, крупнее шкалы.
 export const ICON_SIZE: Record<IconButtonSize, number> = {
-  xs: 12,
-  sm: 14,
-  md: 16,
+  xs: ICON_SCALE.xs,
+  sm: ICON_SCALE.sm,
+  md: ICON_SCALE.md,
   touch: 18,
 }
 
-export const ICON_STROKE_WIDTH = 1.75
+export const ICON_STROKE_WIDTH = ICON_STROKE
 
 // Крутилка занятой кнопки - на месте глифа и не больше него.
 export const BUSY_SPINNER_SIZE: Record<IconButtonSize, SpinnerSize> = {

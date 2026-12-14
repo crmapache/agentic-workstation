@@ -2,6 +2,7 @@ import type { TFunction } from 'i18next'
 
 import type { UsageWindow, AccountUsage } from '@shared/account-usage'
 import { WEEK_MS, windowSpan } from '@shared/account-usage'
+import type { ClockFormat } from '@shared/clock'
 import { DAY_MS, HOUR_MS, MINUTE_MS } from '@shared/time-units'
 
 import type { RingMeterTone } from '@agentic-workstation/ui/RingMeter.types'
@@ -107,9 +108,11 @@ export const weekBudget = (resetsAt: number | null, now: number): number | null 
   return Math.min(day * WEEK_DAILY_BUDGET, USAGE_FULL_PERCENT)
 }
 
-/** Когда сброс по часам: сегодня - «20:00», в другой день - «Sun 20:00». */
-const resetClock = (resetsAt: number, now: number): string =>
-  daysBetween(now, resetsAt) === 0 ? clockLabel(resetsAt) : weekdayClockLabel(resetsAt)
+/** Когда сброс по часам: сегодня - «8:00 PM», в другой день - «Sun 8:00 PM» (формат IDE). */
+const resetClock = (resetsAt: number, now: number, format: ClockFormat): string =>
+  daysBetween(now, resetsAt) === 0
+    ? clockLabel(resetsAt, format)
+    : weekdayClockLabel(resetsAt, format)
 
 /** Ступень кольца - тон справки; доплата и «без оценки» - не ступени, их не красим. */
 const gaugeTone = (tone: RingMeterTone): TooltipTone | undefined =>
@@ -156,6 +159,7 @@ const ringDetails = (
   usage: AccountUsage,
   now: number,
   t: TFunction,
+  format: ClockFormat,
 ): TooltipDetails => {
   const percent = Math.round(ring.value)
   const age = now - usage.fetchedAt
@@ -174,7 +178,7 @@ const ringDetails = (
             key: 'reset',
             label: t('agentPanel.usage.tip.resetsIn'),
             value: formatRemaining(resetsAt - now),
-            aside: resetClock(resetsAt, now),
+            aside: resetClock(resetsAt, now, format),
           },
         ]
       : []
@@ -194,7 +198,12 @@ const ringDetails = (
  * горящее кольцо без цифры: его процент застрял на ста и ничего не говорит. Подсказка -
  * справкой (details), строкой (hint) - для скринридера.
  */
-export const usageRings = (usage: AccountUsage, now: number, t: TFunction): UsageRing[] =>
+export const usageRings = (
+  usage: AccountUsage,
+  now: number,
+  t: TFunction,
+  format: ClockFormat,
+): UsageRing[] =>
   usage.windows.map((window) => {
     const isWeek = window.group === 'weekly'
     const value = windowPercent(window, now)
@@ -216,5 +225,5 @@ export const usageRings = (usage: AccountUsage, now: number, t: TFunction): Usag
       hint: lines.filter(Boolean).join(' · '),
     }
 
-    return { ...ring, details: ringDetails(ring, window.resetsAt, usage, now, t) }
+    return { ...ring, details: ringDetails(ring, window.resetsAt, usage, now, t, format) }
   })

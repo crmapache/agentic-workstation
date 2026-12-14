@@ -1,8 +1,10 @@
 import { join, resolve } from 'node:path'
 
+import { isRecord } from '@shared/records'
+
 import type { FoundItem } from '../../scan/found-item'
 import { foundItem } from '../../scan/found-item'
-import { isRecord, readJson, readText, folderNames } from '../../scan/harness-files'
+import { readJson, readText, folderNames } from '../../scan/harness-files'
 import { hookItems } from '../../scan/hook-items'
 import { mcpItems } from '../../scan/mcp-items'
 import type { Toml, CodexSetup } from './codex-config'

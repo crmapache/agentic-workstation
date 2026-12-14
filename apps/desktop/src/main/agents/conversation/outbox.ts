@@ -326,10 +326,7 @@ export class ConversationOutbox {
     // Новый ход - в сессию с новым конфигом и аккаунтом, если их сменили.
     if (startsTurn) runtime.applyPendingRestart()
 
-    if (startsTurn) {
-      runtime.turnActive = true
-      runtime.syncStatus()
-    }
+    if (startsTurn) runtime.beginTurn()
 
     // Отказ подготовки не должен оставить ход «в работе», а сообщение - потерянным: оно
     // ждёт в очереди, причина - во вкладке.
@@ -341,7 +338,7 @@ export class ConversationOutbox {
     })
 
     if (!session) {
-      if (startsTurn) runtime.turnActive = false
+      if (startsTurn) runtime.abandonTurn()
 
       this.hold = 'blocked'
       this.push(message, place)

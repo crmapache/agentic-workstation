@@ -12,9 +12,6 @@ import { JsonFile } from '../storage/json-file'
  * смена провайдера действует со следующего вопроса, без перезапуска.
  */
 export class ServiceAiService {
-  /** Записи по очереди: две подряд писали бы один временный файл разом. */
-  private writing: Promise<void> = Promise.resolve()
-
   private constructor(
     private current: ServiceAi,
     private readonly file: JsonFile<ServiceAi>,
@@ -48,8 +45,7 @@ export class ServiceAiService {
   async set(value: unknown): Promise<ServiceAi> {
     const next = parseServiceAi(value)
 
-    this.writing = this.writing.catch(() => undefined).then(() => this.file.write(next))
-    await this.writing
+    await this.file.write(next)
     this.current = next
     this.onChange(next)
 

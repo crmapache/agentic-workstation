@@ -1,3 +1,4 @@
+import type { ReactElement } from 'react'
 import { memo } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -23,7 +24,7 @@ import { VoiceNoticeRow } from './parts/VoiceNoticeRow'
  * (NoteLine: Context, Retry, Model, Limit, Session, Fast, Settings) и ошибки красной плашкой с
  * крестиком (сюда же - форк, который пришлось нести целиком).
  */
-export const NoticeRow = memo(({ item }: NoticeRowProps) => {
+export const NoticeRow = memo(({ item }: NoticeRowProps): ReactElement => {
   const { t } = useTranslation()
 
   switch (item.kind) {
@@ -81,19 +82,26 @@ export const NoticeRow = memo(({ item }: NoticeRowProps) => {
     case 'monitor-lost':
     case 'wakeup-lost':
     case 'background-report':
-      return <NoticeLabelRow item={item} />
+      return <NoticeLabelRow item={{ ...item, code: item.code }} />
     case 'voice-started':
     case 'voice-ended':
     case 'voice-heard':
     case 'voice-aside':
-      return <VoiceNoticeRow item={item} />
+      return <VoiceNoticeRow item={{ ...item, code: item.code }} />
     // Лог мода CLI и судьба выбора модели (panel/): свои строки рядом.
     case 'mod':
       return <ModLogRow item={item} />
     case 'model-stuck':
     case 'model-swap':
-      return <ModelNoteRow item={item} />
-    default:
+      return <ModelNoteRow item={{ ...item, code: item.code }} />
+    // Сбои - красной плашкой; заголовок знакомым (ERROR_TITLE_KEYS), прочим - текст CLI.
+    case 'start-failed':
+    case 'cli-error':
+    case 'not-logged-in':
+    case 'rate-limited':
+    case 'quota-exhausted':
+    case 'terms-blocked':
+    case 'fork-whole':
       return <ErrorRow item={item} />
   }
 })

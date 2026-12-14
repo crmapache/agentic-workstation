@@ -1,4 +1,4 @@
-import { SECRET_MASK, SECRET_VALUE } from '../claude/tools/tools.constants'
+import { SECRET_MASK, SECRET_VALUE } from '../secrets/secret-mask'
 
 /** Адреса своей машины: только к ним MCP можно по http - дальше ключ ушёл бы по сети открыто. */
 const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]'])

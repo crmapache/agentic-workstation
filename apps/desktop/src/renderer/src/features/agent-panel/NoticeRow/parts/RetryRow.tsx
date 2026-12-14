@@ -5,8 +5,8 @@ import { NoteLine } from '@agentic-workstation/ui/NoteLine'
 import { RETRY_TICK_MS } from '../NoticeRow.constants'
 import type { RetryRowProps } from '../NoticeRow.types'
 import { retryText } from '../NoticeRow.utils'
-import { useNow } from '../../clock.hooks'
 import { formatDuration } from '../../panel.utils'
+import { useNow } from '../../../../lib/now.hooks'
 
 /** Retry: причина, попытка из скольких, отсчёт до следующей; потом - чем кончилось. */
 export const RetryRow = ({ item }: RetryRowProps) => {

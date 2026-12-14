@@ -7,11 +7,12 @@ import { RingMeter } from '@agentic-workstation/ui/RingMeter'
 import { Tooltip } from '@agentic-workstation/ui/Tooltip'
 
 import styles from '../ComposerStatus.module.scss'
-import { useNow } from '../../clock.hooks'
 import { usePanelPrefs, usePanelState } from '../../panel.queries'
 import { USAGE_TICK_MS, PANEL_USAGE_REFRESH_MS } from '../../usage.constants'
 import { useUsageRefresh } from '../../usage.hooks'
 import { usageRings } from '../../usage.utils'
+import { useNow } from '../../../../lib/now.hooks'
+import { useClockFormat } from '../../../../state/ide-prefs.queries'
 
 /**
  * Лимиты аккаунта разговоров справа под полем, как в ACC: все окна в ряд (пять часов,
@@ -26,6 +27,7 @@ export const UsageRings = () => {
   const { data: state } = usePanelState()
   const { hiddenMeters, modelLimits } = usePanelPrefs()
   const now = useNow(true, USAGE_TICK_MS)
+  const clockFormat = useClockFormat()
   const current = state?.accounts.current ?? ''
 
   useUsageRefresh(state ? [current] : [], PANEL_USAGE_REFRESH_MS)
@@ -34,7 +36,7 @@ export const UsageRings = () => {
 
   if (!usage) return null
 
-  const rings = usageRings(shownUsage(usage, modelLimits), now, t).filter(
+  const rings = usageRings(shownUsage(usage, modelLimits), now, t, clockFormat).filter(
     (ring) => !hiddenMeters.includes(ring.key),
   )
 

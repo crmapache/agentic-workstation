@@ -106,6 +106,7 @@ const provider = (fakes: FakeCli[], titles: string[]): ScenarioProvider => ({
   },
   draft: () => Promise.resolve({ ok: false, error: 'no', cancelled: false }),
   cancelDraft: () => undefined,
+  askOnce: () => Promise.resolve({ error: 'no one-off questions in tests' }),
   openChat: () => Promise.resolve(true),
   stepFeed: () => Promise.resolve(null),
   chatIdOf: (sessionId) => Promise.resolve(sessionId),
@@ -226,6 +227,58 @@ describe('scenario service', () => {
     )
 
     expect(run).toMatchObject({ state: 'done', queueId: started.queueId, cwd: project })
+  })
+
+  it('Run now at an hour runs that hour: the run carries the hour, the hour keeps its time', async () => {
+    const scenarios = service as ScenarioService
+    const hour = {
+      scenarioId: 'a',
+      scope: 'project' as const,
+      scheduleId: '',
+      at: 9 * 60,
+      repeat: 'daily' as const,
+      weekday: 1,
+      inputs: {},
+      worktree: false,
+      provider: 'claude' as const,
+    }
+
+    expect(await scenarios.schedule(project, hour)).toBeNull()
+
+    const [stored] = (await scenarios.shelves.view(project)).schedules
+    const started = await scenarios.runHour(project, stored?.id ?? '')
+
+    expect(started.ok).toBe(true)
+    if (!started.ok) return
+
+    await until(() => queue(started.queueId).items[0]?.state === 'done')
+
+    const run = await scenarios.run(project, queue(started.queueId).items[0]?.runId ?? '')
+    const [after] = (await scenarios.shelves.view(project)).schedules
+
+    expect(run?.runFrom).toBe(stored?.id)
+    expect(after).toMatchObject({ id: stored?.id, nextAt: stored?.nextAt, missedAt: 0 })
+    expect(after?.lastAt).toBeGreaterThan(0)
+    expect(await scenarios.runHour(project, 'gone')).toEqual({ ok: false, code: 'scheduleGone' })
+  })
+
+  it('the end of a run reaches every listener, and one that unsubscribed hears nothing', async () => {
+    const heard: string[] = []
+    const live = service as ScenarioService
+
+    live.onRunFinished((run) => heard.push(`stats:${run.state}`))
+    live.onRunFinished((run) => heard.push(`other:${run.state}`))
+    const stop = live.onRunFinished(() => heard.push('gone'))
+
+    stop()
+
+    const started = await start('a', { kind: 'new', worktree: false })
+
+    if (!started.ok) throw new Error('not started')
+
+    await until(() => heard.length === 2)
+
+    expect(heard.sort()).toEqual(['other:done', 'stats:done'])
   })
 
   it('passes placeholders where the queue reaches them and runs the scenarios between', async () => {

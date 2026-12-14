@@ -1,7 +1,10 @@
 import type { Token, Tokens } from 'marked'
 
+import type { MathToken } from '@agentic-workstation/feed-rules/markdown-lexer'
+
 import styles from '../Markdown.module.scss'
 import { safeHref, inlineTokens } from '../Markdown.utils'
+import { Formula } from '../../Formula/Formula'
 import { PathText } from '../../PathText/PathText'
 
 const Inline = ({ token }: { token: Token }) => {
@@ -32,6 +35,8 @@ const Inline = ({ token }: { token: Token }) => {
       )
     case 'br':
       return <br />
+    case 'math':
+      return <Formula latex={(token as MathToken).text} display={false} />
     case 'link': {
       const link = token as Tokens.Link
       const href = safeHref(link.href)
@@ -69,7 +74,7 @@ const Inline = ({ token }: { token: Token }) => {
   }
 }
 
-/** Строка текста: жирный, курсив, код, ссылки. HTML - текстом. */
+/** Строка текста: жирный, курсив, код, ссылки, формулы. HTML - текстом. */
 export const MarkdownInline = ({ tokens }: { tokens: Token[] }) => (
   <>
     {tokens.map((token, index) => (

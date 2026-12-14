@@ -5,11 +5,11 @@ import type { CliProcess } from '../cli/cli-process'
 import type { HeldRequest, AgentSession } from '../../agents/conversation/agent-parts'
 import type { ConversationRuntime } from '../../agents/conversation/conversation-runtime'
 import type { Outgoing } from '../../agents/conversation/outbox'
-import { claudeOf } from './claude-conversation'
 import { takeControlRequest } from './control-requests'
 import { exitNotice } from './exit-notice'
 import { answerFor, isClaudeHeld, modeFromAlways } from './pending-requests'
 import { flushWake, routeMessage } from './process-router'
+import { ProcessState } from './process-state'
 import { answerInChat, writeUserMessage } from './user-message'
 
 /** Отказ на вопрос, снятый остановкой хода: модель видит, что остановил человек. */
@@ -21,6 +21,9 @@ const STOPPED_DENY = 'The user stopped the turn.'
  * вопросы - `control_response`, остановка - управляющий запрос `interrupt`.
  */
 export class ClaudeSession implements AgentSession {
+  /** Признаки этого процесса: родились с ним свежими и уходят вместе с ним. */
+  readonly state = new ProcessState(true)
+
   constructor(
     private readonly runtime: ConversationRuntime,
     readonly process: CliProcess,
@@ -107,18 +110,16 @@ export class ClaudeSession implements AgentSession {
 
     flushWake(this.runtime)
 
-    const claude = claudeOf(this.runtime)
     const notice = exitNotice(
       {
         turnActive: this.runtime.turnActive,
-        freshProcess: claude.freshProcess,
+        freshProcess: this.state.freshProcess,
         meta: this.runtime.meta,
       },
       code,
       stderrTail,
     )
 
-    claude.freshProcess = false
     this.runtime.sessionEnded(this, notice)
   }
 }

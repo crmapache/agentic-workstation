@@ -4,6 +4,8 @@ import { useTranslation } from 'react-i18next'
 
 import type { DraftChip } from '@shared/message-draft'
 
+import { Card } from '@agentic-workstation/ui/Card'
+
 import { chipLabel } from '../chips.utils'
 import { SEND_KEY_HINT } from '../composer.constants'
 import { useComposerStore } from '../composer.store'
@@ -23,6 +25,7 @@ import { QueueRow } from './parts/QueueRow'
  * для перестановки и сообщением чипами; стрелка возвращает сообщение в поле поправить, и
  * на его месте - пунктир, пока его правят. Send now - отправить сразу (во время хода
  * модель прочтёт на следующем шаге; то, что ход не возьмёт, - после его остановки), × - убрать.
+ * Плитка - общая карточка: подсказка - в строке подписи.
  */
 export const QueueList = ({ conversation }: QueueListProps) => {
   const { t } = useTranslation()
@@ -58,35 +61,36 @@ export const QueueList = ({ conversation }: QueueListProps) => {
   )
 
   return (
-    <section aria-label={t('agentPanel.queue.title')} className={styles.queueList}>
-      <div className={styles.header}>
-        <span className={styles.caption}>{t('agentPanel.queue.title')}</span>
-        {queue.length > 0 && <span className={styles.hint}>{hint}</span>}
+    <Card
+      size="sm"
+      title={t('agentPanel.queue.title')}
+      hint={queue.length > 0 ? <span className={styles.hint}>{hint}</span> : undefined}>
+      <div className={styles.rows}>
+        {queue.map((item, index) => (
+          <Fragment key={item.id}>
+            {index === editingAt && editingRow}
+            <QueueRow
+              item={item}
+              index={index}
+              isEditing={editing !== undefined}
+              isDragging={drag?.from === index}
+              isOver={drag !== null && drag.over === index && drag.from !== index}
+              onGrab={grab(index)}
+              onTakeOut={() => void takeOut(item.id)}
+              onSendNow={() => void sendQueued(conversation.id, item.id)}
+              sendStopsTurn={sendStopsTurn(isRunning, steering, item.text)}
+              onRemove={() => void removeQueued(conversation.id, item.id)}
+              rowRef={rowRef(index)}
+              conversationId={conversation.id}
+              onOpenPicture={handleOpenPicture}
+            />
+          </Fragment>
+        ))}
+        {editingAt === queue.length && editingRow}
       </div>
-      {queue.map((item, index) => (
-        <Fragment key={item.id}>
-          {index === editingAt && editingRow}
-          <QueueRow
-            item={item}
-            index={index}
-            isEditing={editing !== undefined}
-            isDragging={drag?.from === index}
-            isOver={drag !== null && drag.over === index && drag.from !== index}
-            onGrab={grab(index)}
-            onTakeOut={() => void takeOut(item.id)}
-            onSendNow={() => void sendQueued(conversation.id, item.id)}
-            sendStopsTurn={sendStopsTurn(isRunning, steering, item.text)}
-            onRemove={() => void removeQueued(conversation.id, item.id)}
-            rowRef={rowRef(index)}
-            conversationId={conversation.id}
-            onOpenPicture={handleOpenPicture}
-          />
-        </Fragment>
-      ))}
-      {editingAt === queue.length && editingRow}
       {opened && (
         <PictureLightbox source={opened.source} label={opened.label} onClose={handleClosePicture} />
       )}
-    </section>
+    </Card>
   )
 }

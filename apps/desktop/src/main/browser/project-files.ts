@@ -1,5 +1,7 @@
 import { realpath } from 'node:fs/promises'
-import { sep, relative, isAbsolute } from 'node:path'
+import { relative } from 'node:path'
+
+import { escapesRoot } from '../fs/project-paths'
 
 /**
  * Настоящий путь файла, если он внутри папки, иначе null (файла нет - тоже null). Сравниваются
@@ -15,9 +17,5 @@ export const realPathInside = async (root: string, path: string): Promise<string
 
   if (!realRoot || !realTarget) return null
 
-  const fromRoot = relative(realRoot, realTarget)
-
-  if (fromRoot === '..' || fromRoot.startsWith(`..${sep}`) || isAbsolute(fromRoot)) return null
-
-  return realTarget
+  return escapesRoot(relative(realRoot, realTarget)) ? null : realTarget
 }

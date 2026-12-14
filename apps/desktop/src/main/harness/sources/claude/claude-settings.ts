@@ -1,10 +1,11 @@
 import { join } from 'node:path'
 
 import type { HarnessLevel } from '@shared/harness'
+import { isRecord } from '@shared/records'
 
 import type { FoundItem } from '../../scan/found-item'
 import { foundItem } from '../../scan/found-item'
-import { isRecord, readJson } from '../../scan/harness-files'
+import { readJson } from '../../scan/harness-files'
 import { hookItems } from '../../scan/hook-items'
 import { MANAGED_DIR, repositoryFiles } from '../../../claude/settings/setting-layers'
 

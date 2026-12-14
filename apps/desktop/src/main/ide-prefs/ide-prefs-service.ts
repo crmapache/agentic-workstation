@@ -12,9 +12,6 @@ import { JsonFile } from '../storage/json-file'
  * Работы спрашивают значение в момент работы: правка действует сразу, без перезапуска.
  */
 export class IdePrefsService {
-  /** Записи по очереди: две подряд писали бы один временный файл разом. */
-  private writing: Promise<void> = Promise.resolve()
-
   private constructor(
     private current: IdePrefs,
     private readonly file: JsonFile<IdePrefs>,
@@ -66,8 +63,7 @@ export class IdePrefsService {
   async set(patch: unknown): Promise<IdePrefs> {
     const next = parseIdePrefs(patch, this.current)
 
-    this.writing = this.writing.catch(() => undefined).then(() => this.file.write(next))
-    await this.writing
+    await this.file.write(next)
     this.current = next
     this.onChange(next)
 

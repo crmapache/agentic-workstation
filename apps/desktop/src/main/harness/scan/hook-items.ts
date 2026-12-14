@@ -2,10 +2,11 @@ import { join, basename } from 'node:path'
 
 import type { HarnessNote, HarnessLevel, HarnessInactive } from '@shared/harness'
 import type { ProviderId } from '@shared/providers'
+import { isRecord } from '@shared/records'
 
 import type { FoundItem } from './found-item'
 import { foundItem } from './found-item'
-import { hashOf, isFile, isRecord, readText } from './harness-files'
+import { hashOf, isFile, readText } from './harness-files'
 
 /** Блок хуков в формате Claude Code (его же берут Codex и плагины): событие → группы → хуки. */
 export type HookBlock = {

@@ -97,63 +97,9 @@
   font-size: var(--font-size-xs);
 }
 
-// Ошибка - красная плашка с крестиком: текст CLI как есть, адреса в нём - ссылки. Крестик стоит
-// по первой строке и не раздувает её (control-on-line), а первая строка текста - серединой
-// заглавных на середине своей строки (ADR 0184): крестик и середина заглавных приходятся ровно
-// на середину однострочной плашки, поля сверху и снизу равные. Справа поле узкое: у крестика
-// своё поле вокруг значка. Кегль и межстрочный - здесь, чтобы крестик мерил ту же строку, что и
-// текст.
-.error {
-  @include tinted-plaque(var(--color-danger));
-
-  display: flex;
-  align-items: flex-start;
-  gap: var(--space-2);
-  padding: var(--space-3) var(--space-1) var(--space-3) var(--space-3);
-  border-radius: var(--radius-md);
-  font-size: var(--font-size-sm);
-  line-height: var(--line-height-snug);
-}
-
-.errorClose {
-  @include control-on-line;
-
-  display: flex;
-  flex-shrink: 0;
-}
-
-.errorBody {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  gap: var(--space-1);
-  min-width: 0;
-
-  > :first-child {
-    @include first-line-cap-centered;
-  }
-}
-
-.errorTitle {
-  font-weight: var(--font-weight-medium);
-}
-
+// Слова CLI в плашке ошибки (Notice) - как есть, с его переносами строк.
 .errorText {
-  color: var(--color-fg);
   white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  user-select: text;
-}
-
-.errorNote {
-  color: var(--color-fg-muted);
-  font-size: var(--font-size-xs);
-}
-
-.actions {
-  display: flex;
-  gap: var(--space-1-5);
-  margin-top: var(--space-1);
 }
 
 // /status: подпись и две плашки, которые копируются нажатием.

@@ -1,7 +1,6 @@
 import { useTranslation } from 'react-i18next'
 
-import { Button } from '@agentic-workstation/ui/Button'
-import { Dialog } from '@agentic-workstation/ui/Dialog'
+import { ConfirmDialog } from '@agentic-workstation/ui/ConfirmDialog'
 
 import { useDiscardGuard } from '../../../state/discard-guard.store'
 
@@ -22,22 +21,14 @@ export const DiscardDialog = () => {
   const handleConfirm = () => settle(true)
 
   return (
-    <Dialog
+    <ConfirmDialog
       open={request !== null}
       title={t(`editor.discard.${kind}.title`)}
-      actions={
-        <>
-          <Button variant="ghost" onClick={handleCancel}>
-            {t('editor.discard.cancel')}
-          </Button>
-          <Button variant="primary" type="submit">
-            {t(`editor.discard.${kind}.confirm`)}
-          </Button>
-        </>
-      }
-      onSubmit={handleConfirm}
-      onClose={handleCancel}>
-      {t('editor.discard.text', { count: request?.count ?? 0, name: request?.name ?? '' })}
-    </Dialog>
+      note={t('editor.discard.text', { count: request?.count ?? 0, name: request?.name ?? '' })}
+      cancelLabel={t('editor.discard.cancel')}
+      confirmLabel={t(`editor.discard.${kind}.confirm`)}
+      onConfirm={handleConfirm}
+      onClose={handleCancel}
+    />
   )
 }

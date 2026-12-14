@@ -1,3 +1,7 @@
+import { join } from 'node:path'
+
+import type { AskOnce, AskOnceResult } from './run-stream/ask-once'
+
 /**
  * Имя очереди - короткий ответ модели на описание работы; общий вопрос у всех провайдеров.
  * Дольше минуты ждать нечего: без имени очередь называется по первому сценарию.
@@ -27,3 +31,25 @@ export const titleOf = (output: unknown): string | null => {
 
   return typeof title === 'string' && title.trim() ? title.trim() : null
 }
+
+/**
+ * Имя работы разовым вопросом провайдера: вопрос, схема и разбор - здесь, у провайдера только
+ * способ спросить и модель. Своя пустая папка: без правил и файлов чужого проекта.
+ */
+export const titleAsker =
+  (
+    ask: (question: AskOnce) => Promise<AskOnceResult>,
+    dataDir: string,
+    choice: () => { model: string; effort: string },
+  ) =>
+  async (description: string): Promise<string | null> => {
+    const answer = await ask({
+      prompt: titlePrompt(description),
+      schema: TITLE_SCHEMA,
+      ...choice(),
+      cwd: join(dataDir, 'scenario-titles'),
+      timeoutMs: TITLE_MS,
+    })
+
+    return 'output' in answer ? titleOf(answer.output) : null
+  }

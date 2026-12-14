@@ -6,9 +6,9 @@ import type {
   HarnessLanguage,
 } from '@shared/harness'
 import type { ProviderId } from '@shared/providers'
+import { isRecord } from '@shared/records'
 
 import { ITEM_CONTENT_MAX } from '../harness.constants'
-import { isRecord } from '../scan/harness-files'
 
 /** Что модели нужно об элементе: вид, где он, когда срабатывает, имя и текст. */
 export type CardSubject = {

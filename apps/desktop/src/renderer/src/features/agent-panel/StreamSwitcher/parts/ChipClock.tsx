@@ -1,8 +1,8 @@
 import styles from '../StreamSwitcher.module.scss'
 import type { ChipClockProps } from '../StreamSwitcher.types'
-import { useNow } from '../../clock.hooks'
 import { TICK_MS } from '../../panel.constants'
 import { formatDuration } from '../../panel.utils'
+import { useNow } from '../../../../lib/now.hooks'
 
 /** Сколько идёт работа за чипом - тикает своим компонентом, чтобы не перерисовывать ряд. */
 export const ChipClock = ({ startedAt }: ChipClockProps) => {

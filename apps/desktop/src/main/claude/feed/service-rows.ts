@@ -4,9 +4,10 @@ import type {
   RetryOutcome,
   CompactFeedItem,
 } from '@shared/conversation-feed'
+import { isRecord } from '@shared/records'
 
 import type { CliMessage } from '../cli/cli-messages'
-import { isRecord, numberField, recordField, stringField } from '../cli/cli-messages'
+import { numberField, recordField, stringField } from '../cli/cli-messages'
 import type { FeedStore } from '../../agents/feed/feed-store'
 import {
   RETRY_TRACE_MS,

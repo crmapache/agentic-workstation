@@ -1,3 +1,4 @@
+import type { FleetView, FleetReader } from '../AgentRun/AgentRun.types'
 import type { RunningTask } from '../Feed/Feed.types'
 
 /**
@@ -23,8 +24,8 @@ export type Capsule = {
   startedAt: number
   /** Когда CLI разбудит агента (часы IDE, мс); 0 - не будильник. */
   dueAt: number
-  /** Флот workflow: законченные агенты из всех; null - не флот или отчёта ещё не было. */
-  fleet: { done: number; total: number } | null
+  /** Флот workflow по последнему отчёту: фазы, агенты, счёт; null - не флот или отчёта ещё не было. */
+  fleet: FleetView | null
   /** Шагов внутри агента по счёту IDE. */
   steps: number
   /** Что остановить; null - нельзя (будильник, CLI не назвал задачу, провайдер не умеет). */
@@ -43,6 +44,8 @@ export type TaskCapsulesProps = {
 export type CapsuleSheetProps = {
   capsule: Capsule
   offset: number
+  /** Чей разговор: агента флота открывают окном с его записью с диска IDE. */
+  reader: FleetReader
   onStop: ((capsule: Capsule) => void) | null
   onClose: () => void
 }

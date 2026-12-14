@@ -1,8 +1,10 @@
 import { useTranslation } from 'react-i18next'
 
-import styles from '../RunModal.module.scss'
+import { Notice } from '@agentic-workstation/ui/Notice'
+
 import type { LimitStripProps } from '../RunModal.types'
 import { limitWords } from '../../scenarios-run.utils'
+import { useClockFormat } from '../../../../state/ide-prefs.queries'
 
 /**
  * Строка LIMIT, пока прогон пережидает лимит, которого ни у одного аккаунта нет в запасе: чей,
@@ -11,11 +13,11 @@ import { limitWords } from '../../scenarios-run.utils'
  */
 export const LimitStrip = ({ limit }: LimitStripProps) => {
   const { t } = useTranslation()
+  const clockFormat = useClockFormat()
 
   return (
-    <div className={styles.limit}>
-      <span className={styles.limitLabel}>{t('scenarios.run.limit.label')}</span>
-      <span className={styles.limitText}>{limitWords(t, limit)}</span>
-    </div>
+    <Notice tone="warning" label={t('scenarios.run.limit.label')}>
+      {limitWords(t, limit, clockFormat)}
+    </Notice>
   )
 }

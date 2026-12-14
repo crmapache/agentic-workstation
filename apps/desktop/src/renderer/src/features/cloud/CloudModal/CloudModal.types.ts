@@ -1,4 +1,4 @@
-import type { CloudState } from '@shared/tracker'
+import type { CloudState } from '@shared/cloud'
 
 export type CloudStatusLineProps = { cloud: CloudState }
 

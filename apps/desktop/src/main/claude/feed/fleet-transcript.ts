@@ -1,6 +1,7 @@
 import type { FleetTranscript } from '@shared/conversation-feed'
+import { isRecord } from '@shared/records'
 
-import { isRecord, recordField, stringField, parseCliLine } from '../cli/cli-messages'
+import { recordField, stringField, parseCliLine } from '../cli/cli-messages'
 import {
   AGENT_NAME,
   FLEET_MAX_STEPS,

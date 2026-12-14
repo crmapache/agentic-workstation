@@ -12,9 +12,10 @@ export type IconButtonSize = 'xs' | 'sm' | 'md' | 'touch'
 
 /**
  * ghost - тихая кнопка в полосе или строке; primary - главное действие (отправить); danger -
- * необратимое (остановить ИИ в капсуле Computer Use), красным, как Button danger.
+ * необратимое (остановить ИИ в капсуле Computer Use), красным, как Button danger; tinted - внутри
+ * цветной плашки (крестик Notice), в её тоне, как Button tinted.
  */
-export type IconButtonVariant = 'ghost' | 'primary' | 'danger'
+export type IconButtonVariant = 'ghost' | 'primary' | 'danger' | 'tinted'
 
 export type IconButtonProps = Omit<
   ButtonHTMLAttributes<HTMLButtonElement>,

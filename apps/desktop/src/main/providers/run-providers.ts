@@ -1,6 +1,7 @@
 import { join } from 'node:path'
 
 import type { ProviderId } from '@shared/providers'
+import { PROVIDER_IDS } from '@shared/providers'
 import type { ServiceAi } from '@shared/service-ai'
 
 import type { AcpPanel } from '../acp/acp-panel'
@@ -28,8 +29,8 @@ const withPersonTime = (provider: ScenarioProvider): ScenarioProvider => ({
 /**
  * Исполнители провайдеров для работы без вкладки (docs/plan-providers/50-ide.md): сценарии и
  * задания берут одних и тех же - у Claude Code свой поток, у Codex, Kimi и открытых моделей -
- * переводчик в него. Один набор на IDE: память отказов лимита и черновики общие. У Antigravity
- * исполнителя нет: без человека ему работать нельзя (ADR 0094).
+ * переводчик в него. Один набор на IDE: память отказов лимита и черновики общие. Таблица по всем
+ * провайдерам (ADR 0093): новый провайдер без строки здесь не соберётся - исполнитель или явный null.
  */
 export const runProviders = (panels: {
   claude: ClaudeService
@@ -43,13 +44,21 @@ export const runProviders = (panels: {
   const serviceModel = (id: ProviderId) => () =>
     panels.service().provider === id ? panels.service().model : ''
 
+  const runners: Record<ProviderId, ScenarioProvider | null> = {
+    claude: claudeScenarioProvider(panels.claude, panels.dataDir, serviceModel('claude')),
+    codex: codexScenarioProvider(panels.codex, panels.dataDir, serviceModel('codex')),
+    // Без человека Antigravity работать нельзя (ADR 0094): исполнителя нет.
+    antigravity: null,
+    kimi: acpScenarioProvider(panels.kimi, panels.dataDir, serviceModel('kimi')),
+    opencode: openCodeScenarioProvider(panels.openModels, panels.dataDir, serviceModel('opencode')),
+  }
+
   return new Map(
-    [
-      claudeScenarioProvider(panels.claude, panels.dataDir, serviceModel('claude')),
-      codexScenarioProvider(panels.codex, panels.dataDir, serviceModel('codex')),
-      acpScenarioProvider(panels.kimi, panels.dataDir, serviceModel('kimi')),
-      openCodeScenarioProvider(panels.openModels, panels.dataDir, serviceModel('opencode')),
-    ].map((provider) => [provider.id, withPersonTime(provider)]),
+    PROVIDER_IDS.flatMap((id) => {
+      const runner = runners[id]
+
+      return runner ? [[id, withPersonTime(runner)] as const] : []
+    }),
   )
 }
 

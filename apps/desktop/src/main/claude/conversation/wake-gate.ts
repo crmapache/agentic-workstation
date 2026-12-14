@@ -10,18 +10,17 @@ export const isMainInit = (message: CliMessage): boolean =>
   !message['task_id'] &&
   !message['parent_tool_use_id']
 
-/** Придержанный init и сессия, чей это процесс: строки чужого процесса сюда не доходят. */
-type HeldWake = { session: unknown; init: CliMessage }
-
-const held = new WeakMap<ConversationRuntime, HeldWake>()
-
-/** Придержанный init этого процесса - снят с учёта; нет или процесс уже другой - null. */
+/**
+ * Придержанный init этого процесса - снят с учёта; нет - null. Он лежит в признаках процесса
+ * (process-state.ts): у нового процесса их нет, и чужой init сюда не попадает.
+ */
 const takeHeld = (runtime: ConversationRuntime): CliMessage | null => {
-  const wake = held.get(runtime)
+  const own = claudeOf(runtime).state
+  const init = own.heldWake
 
-  held.delete(runtime)
+  own.heldWake = null
 
-  return wake && wake.session === claudeOf(runtime).session ? wake.init : null
+  return init
 }
 
 /**
@@ -42,13 +41,13 @@ export const gateWake = (runtime: ConversationRuntime, message: CliMessage): Cli
     // Остановленный ход кончается тем же пустым итогом - его закрывает разговор, как обычно.
     if (runtime.meta.stopRequestedAt !== null) return [wake, message]
 
-    claudeOf(runtime).freshProcess = false
+    claudeOf(runtime).state.settle()
 
     return []
   }
 
   if (isMainInit(message) && !runtime.turnActive) {
-    held.set(runtime, { session: claudeOf(runtime).session, init: message })
+    claudeOf(runtime).state.heldWake = message
 
     return pending
   }

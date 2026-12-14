@@ -1,6 +1,7 @@
 import type { PatchHunk, ToolResult } from '@shared/conversation-feed'
+import { isRecord } from '@shared/records'
 
-import { isRecord, numberField, stringField, recordsField } from '../cli/cli-messages'
+import { numberField, stringField, recordsField } from '../cli/cli-messages'
 import type { LineChange } from '../../agents/changes/line-counts'
 import { patchLines, writtenLines } from '../../agents/changes/line-counts'
 import { MAX_PATCH_LINES, MAX_RESULT_CHARS } from './feed.constants'

@@ -1,8 +1,9 @@
+import type { BuiltInKind } from '@shared/connector-kinds'
 import type { ConnectorKind } from '@shared/connectors'
 
 /** Что добавляют: коннектор этого типа или перенос из Claude Code. */
 /** Тип из каталога нового: встроенные (уведомления IDE, сама IDE - ADR 0069, 0090) IDE заводит сама. */
-export type AddKind = Exclude<ConnectorKind, 'notifications' | 'workstation' | 'vault'>
+export type AddKind = Exclude<ConnectorKind, BuiltInKind>
 
 /** Что добавляют: тип из каталога или перенос. */
 export type AddTarget = AddKind | 'import'
@@ -16,3 +17,6 @@ export type ConnectorsPanel =
   | { kind: 'add'; target: AddTarget }
   | { kind: 'type'; id: string }
   | { kind: 'aiJob'; id: string }
+
+/** Добавлен - id нового (окно покажет его); null - добавлено несколько или ничего. */
+export type OnAdded = (id: string | null) => void

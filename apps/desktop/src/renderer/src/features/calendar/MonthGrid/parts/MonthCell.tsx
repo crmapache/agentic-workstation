@@ -7,6 +7,7 @@ import { MONTH_CELL_EVENTS } from '../../calendar.constants'
 import { useCalendarStore } from '../../calendar.store'
 import { isPastMeeting } from '../../calendar.utils'
 import { clockLabel, fullDayLabel } from '../../../../lib/dates.utils'
+import { useClockFormat } from '../../../../state/ide-prefs.queries'
 
 /**
  * День месяца: число (открывает день целиком), встречи временем и названием (прошедшие тише),
@@ -23,6 +24,7 @@ export const MonthCell = ({
   colorOf,
   onOpen,
 }: MonthCellProps) => {
+  const clockFormat = useClockFormat()
   const { t } = useTranslation()
   const setMode = useCalendarStore((store) => store.setMode)
   const setAnchor = useCalendarStore((store) => store.setAnchor)
@@ -57,7 +59,7 @@ export const MonthCell = ({
           )}
           onClick={(click) => onOpen({ meeting, anchor: click.currentTarget })}>
           {!meeting.event.allDay && (
-            <span className={styles.chipTime}>{clockLabel(meeting.event.start)}</span>
+            <span className={styles.chipTime}>{clockLabel(meeting.event.start, clockFormat)}</span>
           )}
           <span className={styles.chipTitle}>
             {meeting.event.title || t('calendar.event.noTitle')}

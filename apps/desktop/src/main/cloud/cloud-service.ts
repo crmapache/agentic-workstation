@@ -1,4 +1,4 @@
-import type { CloudState, CloudKeyOutcome } from '@shared/tracker'
+import type { CloudState, CloudKeyOutcome } from '@shared/cloud'
 
 import type { CloudAccount } from '@agentic-workstation/cloud-protocol/node-account'
 import {

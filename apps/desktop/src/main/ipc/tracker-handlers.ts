@@ -1,6 +1,5 @@
 import type { TrackerInvokeContract } from '@shared/ipc/tracker.contract'
 
-import type { CloudService } from '../cloud/cloud-service'
 import type { TrackerRuns } from '../tracker/tracker-runs'
 import type { TrackerService } from '../tracker/tracker-service'
 import type { TrackerPlace } from '../tracker/tracker-spaces'
@@ -22,12 +21,11 @@ export const trackerPlaceOf = (workspace: WorkspaceService, projectId: unknown):
   return { rootPath: project.rootPath, name: project.name, home: project.home === true }
 }
 
-/** Каналы трекера (ADR 0101) и облака (ADR 0102): проверить запрос и позвать сервис. */
+/** Каналы трекера (ADR 0101): проверить запрос и позвать сервис. */
 export const createTrackerHandlers = (
   workspace: WorkspaceService,
   tracker: TrackerService,
   runs: TrackerRuns,
-  cloud: CloudService,
 ): Pick<InvokeHandlers, TrackerChannels> => {
   const place = (projectId: unknown) => trackerPlaceOf(workspace, projectId)
 
@@ -35,14 +33,5 @@ export const createTrackerHandlers = (
     'tracker:board': ({ projectId }) => tracker.board(place(projectId)),
     'tracker:apply': ({ projectId, op }) => tracker.apply(place(projectId), parseTrackerOp(op)),
     'tracker:send': (request) => runs.send(place(request.projectId), parseSendRequest(request)),
-    'cloud:state': () => cloud.state(),
-    'cloud:copyKey': () => cloud.copyKey(),
-    'cloud:useKey': ({ key }) => {
-      assertString(key, 'key')
-
-      return cloud.useKey(key)
-    },
-    'cloud:setEnabled': ({ enabled }) => cloud.setEnabled(enabled === true),
-    'cloud:startOver': () => cloud.startOver(),
   }
 }

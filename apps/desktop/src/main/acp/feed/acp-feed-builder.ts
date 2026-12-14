@@ -1,21 +1,7 @@
-import type { ImageAttachment } from '@shared/conversation'
-import type {
-  FeedItem,
-  TaskEntry,
-  NoticeCode,
-  StopReason,
-  NoticeExtra,
-  ClosedReason,
-  UserFeedItem,
-  ShellFeedItem,
-} from '@shared/conversation-feed'
+import type { FeedItem, TaskEntry } from '@shared/conversation-feed'
 
 import type { AcpToolCall, AcpPlanEntry, AcpSessionUpdate } from '../protocol/acp-types'
-import type { AgentFeedBuilder } from '../../agents/conversation/agent-parts'
-import { FeedStore } from '../../agents/feed/feed-store'
-import { toolTurnChanges } from '../../agents/feed/tool-turn-changes'
-import { TurnTracker } from '../../agents/feed/turn-tracker'
-import { WorkClock } from '../../agents/feed/work-clock'
+import { PlainFeedBuilder } from '../../agents/feed/plain-feed-builder'
 import { compactItem } from './acp-compaction'
 import { failureCodeOf } from './acp-failures'
 import type { AcpFeedOptions, AcpBackgroundReport } from './acp-feed-options'
@@ -37,14 +23,8 @@ const TURN_WORK: ReadonlySet<FeedItem['kind']> = new Set(['user', 'assistant', '
  * вызов или смена вида начинают новый. Вызов растёт от `tool_call` через обновления к итогу.
  * Повтор истории (`session/load`) идёт тем же путём: человек - `user_message_chunk`.
  */
-export class AcpFeedBuilder implements AgentFeedBuilder {
-  private readonly store = new FeedStore()
-  readonly work = new WorkClock()
-  private readonly turns = new TurnTracker(this.store, toolTurnChanges)
+export class AcpFeedBuilder extends PlainFeedBuilder {
   private readonly calls = new Map<string, AcpToolCall>()
-  private sequence = 0
-  private stopReason: StopReason | null = null
-  private turnStartedAt = 0
   /** Растущий текст: ответ или размышление, куда идут следующие куски того же вида. */
   private open: { kind: 'assistant' | 'thinking' | 'user'; id: string } | null = null
   private taskEntries: TaskEntry[] = []
@@ -54,75 +34,19 @@ export class AcpFeedBuilder implements AgentFeedBuilder {
   private readonly own: Required<AcpFeedOptions>
 
   constructor(options: AcpFeedOptions = {}) {
-    this.own = { ...FEED_DEFAULTS, ...options }
-  }
+    const own = { ...FEED_DEFAULTS, ...options }
 
-  get items(): readonly FeedItem[] {
-    return this.store.items
+    super(own.thumbnail, own.now, own.idPrefix)
+    this.own = own
   }
 
   get tasks(): readonly TaskEntry[] {
     return this.taskEntries
   }
 
-  get hasBackgroundWork(): boolean {
-    return false
-  }
-
   /** Фоновые задачи агента, о которых ACP молчит (Kimi - из журнала): их конец будит агента. */
-  get hasBackgroundCommands(): boolean {
+  override get hasBackgroundCommands(): boolean {
     return this.backgroundTasks > 0
-  }
-
-  get hasWakeup(): boolean {
-    return false
-  }
-
-  addUserMessage(
-    id: string,
-    text: string,
-    images: ImageAttachment[],
-    steering: boolean,
-    extra: Pick<UserFeedItem, 'draft' | 'editor' | 'auto' | 'voice'> = {},
-  ): void {
-    const time = this.own.now()
-
-    this.closeText()
-    if (!steering) this.work.begin(time)
-
-    this.turns.begin(id, steering)
-    this.store.put({
-      kind: 'user',
-      id,
-      parentToolUseId: null,
-      text,
-      time,
-      images: images.map((image) => ({ thumbnail: this.own.thumbnail(image) })),
-      steering,
-      ...extra,
-    })
-  }
-
-  putShell(item: ShellFeedItem): void {
-    this.store.put(item)
-  }
-
-  addNotice(code: NoticeCode, detail = '', extra: NoticeExtra = {}): void {
-    this.closeText()
-    this.store.put({
-      kind: 'notice',
-      id: this.nextId('notice'),
-      parentToolUseId: null,
-      code,
-      detail,
-      replayed: false,
-      ...extra,
-    })
-  }
-
-  turnStarted(): void {
-    this.turnStartedAt = this.own.now()
-    this.stopReason = null
   }
 
   /** Обновление сессии - в ленту; что не про ленту (модель, имя, окно), разбирает сессия. */
@@ -166,45 +90,15 @@ export class AcpFeedBuilder implements AgentFeedBuilder {
    * повтора истории времени нет (ACP его не повторяет): строка хода - без него, а не с нулём.
    */
   turnCompleted(end: AcpTurnEnd, replayed = false): void {
-    const at = this.own.now()
-    const interrupted = end.stopReason === 'cancelled' || this.stopReason !== null
-
-    this.closeOpenWork(interrupted ? 'stopped' : 'turnEnded', at)
-    if (end.error) this.addNotice(failureCodeOf(end.error), end.error)
-    if (end.stopReason === 'refusal') this.addNotice('cli-error', 'refusal')
-    this.turns.finish({
-      id: this.nextId('turn'),
-      durationMs: replayed
-        ? 0
-        : (this.work.elapsed(at) ?? (this.turnStartedAt ? at - this.turnStartedAt : 0)),
-      costUsd: 0,
+    this.finishTurn({
+      interrupted: end.stopReason === 'cancelled',
       isError: Boolean(end.error),
-      interrupted,
-      ...(this.stopReason === 'account' && { forAccount: true }),
+      notices: [
+        ...(end.error ? [[failureCodeOf(end.error), end.error] as const] : []),
+        ...(end.stopReason === 'refusal' ? [['cli-error', 'refusal'] as const] : []),
+      ],
+      replayed,
     })
-    this.stopReason = null
-  }
-
-  /** Страница прошлых ходов - перед лентой; что уже стоит, не трогается. */
-  prepend(items: readonly FeedItem[]): void {
-    this.store.prepend(items)
-  }
-
-  noteStopped(reason: StopReason = 'you'): void {
-    this.stopReason = reason
-  }
-
-  abortTurn(code: NoticeCode, detail: string): void {
-    this.closeOpenWork(code === 'interrupted' ? 'stopped' : 'exited', this.own.now())
-    this.addNotice(
-      code,
-      this.stopReason === 'account' && code === 'interrupted' ? 'account' : detail,
-    )
-    this.stopReason = null
-  }
-
-  abortBackground(reason: ClosedReason = 'exited'): void {
-    this.closeOpenWork(reason, this.own.now())
   }
 
   /** Сколько фоновых задач агента идёт сейчас (ADR 0137). */
@@ -372,7 +266,7 @@ export class AcpFeedBuilder implements AgentFeedBuilder {
     this.addNotice('cli-error', error)
   }
 
-  private closeText(): void {
+  protected override closeText(): void {
     const open = this.open
 
     this.open = null
@@ -384,22 +278,5 @@ export class AcpFeedBuilder implements AgentFeedBuilder {
     if (known && (known.kind === 'assistant' || known.kind === 'thinking') && known.streaming) {
       this.store.put({ ...known, streaming: false })
     }
-  }
-
-  /** Незаконченные вызовы - прерванными, текст, который ещё рос, - законченным. */
-  private closeOpenWork(reason: ClosedReason, at: number) {
-    this.closeText()
-
-    for (const item of this.store.items) {
-      if (item.kind === 'tool' && item.status === 'running') {
-        this.store.put({ ...item, status: 'interrupted', closedReason: reason, endedAt: at })
-      }
-    }
-  }
-
-  private nextId(prefix: string): string {
-    this.sequence += 1
-
-    return `${this.own.idPrefix}${prefix}-${this.sequence}`
   }
 }

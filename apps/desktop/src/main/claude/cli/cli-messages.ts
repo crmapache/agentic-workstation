@@ -1,3 +1,5 @@
+import { isRecord } from '@shared/records'
+
 import type { PanelHooks } from '../panel/panel-hooks'
 
 /**
@@ -20,9 +22,6 @@ export type ControlRequest = CliMessage & {
   request?: { subtype?: string; [field: string]: unknown }
 }
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
-
 /**
  * Одна строка stdout в сообщение. Не JSON (CLI иногда пишет диагностику прямо в
  * stdout) - null: такая строка в ленту не попадает.
@@ -44,8 +43,6 @@ export const parseCliLine = (line: string): CliMessage | null => {
 export const isControlRequest = (message: CliMessage): message is ControlRequest =>
   (message.type === 'control_request' || message.type === 'control_cancel_request') &&
   typeof message['request_id'] === 'string'
-
-export { isRecord }
 
 /** Строка поля или пустая строка. */
 export const stringField = (record: Record<string, unknown>, key: string): string => {

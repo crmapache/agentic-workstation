@@ -1,11 +1,11 @@
 import type { FrameType } from '@agentic-workstation/remote-protocol/frame'
 import { FRAME_SEALED } from '@agentic-workstation/remote-protocol/frame'
+import { ReplayWindow } from '@agentic-workstation/remote-protocol/replay-window'
 
 import type { SessionKeys } from './crypto'
 import { open, seal } from './crypto'
 import type { Envelope } from './frame'
 import { headerOf, buildFrame } from './frame'
-import { ReplayWindow } from './replay-window'
 
 type Live = {
   keys: SessionKeys

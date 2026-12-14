@@ -5,8 +5,9 @@ import { useTranslation } from 'react-i18next'
 import { ROW_ICON_SIZE } from '../LibraryTab.constants'
 import styles from '../LibraryTab.module.scss'
 import type { ShelfHoursProps } from '../LibraryTab.types'
-import { whenLabel } from '../../scenarios-hours.utils'
 import { hoursNote, comingHours } from '../../scenarios-shelves-facts.utils'
+import { weekdayClockLabel } from '../../../../lib/dates.utils'
+import { useClockFormat } from '../../../../state/ide-prefs.queries'
 
 /**
  * Часы сценария своей колонкой справа: сколько их (или какой пропущен) и два ближайших срока.
@@ -15,7 +16,9 @@ import { hoursNote, comingHours } from '../../scenarios-shelves-facts.utils'
  */
 export const ShelfHours = ({ hours }: ShelfHoursProps) => {
   const { t } = useTranslation()
+  const clockFormat = useClockFormat()
   const note = hoursNote(hours)
+  const whenLabel = (at: number) => weekdayClockLabel(at, clockFormat)
 
   if (!note) return null
 

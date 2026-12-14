@@ -1,8 +1,9 @@
 import { structuredPatch } from 'diff'
 
 import type { PatchHunk, ToolInput, ToolAction } from '@shared/conversation-feed'
+import { isRecord } from '@shared/records'
 
-import { isRecord, recordField, stringField } from '../cli/cli-messages'
+import { recordField, stringField } from '../cli/cli-messages'
 
 /** Сколько контекста вокруг правки, когда дифф по входу считаем сами. */
 const CONTEXT_LINES = 2

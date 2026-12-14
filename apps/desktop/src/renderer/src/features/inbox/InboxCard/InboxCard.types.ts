@@ -31,5 +31,3 @@ export type ItemButtonProps = {
   text: string
   size?: 'sm' | 'md' | undefined
 }
-
-export type PlanFeedbackProps = { value: string; onChange: (value: string) => void }

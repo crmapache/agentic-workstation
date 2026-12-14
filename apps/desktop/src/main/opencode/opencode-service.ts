@@ -9,15 +9,16 @@ import { OPENCODE_CAPABILITIES } from '@shared/panel-capabilities'
 import type { PanelPrefs, ConversationCall } from '@shared/panel-prefs'
 import type { OpenModelsConnections } from '@shared/ipc/open-models.contract'
 
-import { parseStoredClaude } from '../claude/claude-state'
 import type { JsonFile } from '../storage/json-file'
 import { makeThumbnail } from '../agents/images/thumbnail'
 import type { PanelDriver } from '../agents/panel/agent-panel'
 import { AgentPanel } from '../agents/panel/agent-panel'
 import type { ConversationOps } from '../agents/panel/panel-actions'
+import { applyPrefsPatch } from '../agents/panel/panel-prefs'
 import type { StoredPanel } from '../agents/panel/panel-state'
-import { applyPrefsPatch } from '../claude/settings/panel-prefs'
+import { panelRules, parseStoredPanel } from '../agents/panel/panel-state'
 import type { GatewayLaunch } from '../connectors/gateway/launches'
+import { onlyServers } from '../connectors/gateway/launches'
 import type { OpenCodeRunHost } from '../providers/opencode/opencode-run-process'
 import { BRIEFING_KEY } from '../providers/opencode/opencode-run-session'
 import { withoutRuns } from '../providers/run-stream/run-history'
@@ -27,7 +28,6 @@ import { locateOpenCodeCli } from './cli/opencode-locator'
 import type { ConnectionInput } from './connections/connection-store'
 import type { ModelConnections } from './connections/model-connections'
 import { ModelProxy } from './connections/model-proxy'
-import { onlyServers } from './connections/only-servers'
 import { modelRefOf, openAiBaseUrl, providersConfig } from './connections/opencode-config'
 import type { OpenCodeHost, OpenCodeLaunch } from './conversation/opencode-conversation'
 import { openCodeOf } from './conversation/opencode-conversation'
@@ -45,9 +45,6 @@ export type OpenModelsEvents = {
   /** Подключения поменялись - окну (экран подключений). */
   onConnections: (connections: OpenModelsConnections) => void
 }
-
-/** Уровни и режимы, которые панель принимает с диска и из окна. */
-const OPENCODE_RULES = { efforts: REASONING_LEVELS, modes: OPENCODE_CAPABILITIES.modes }
 
 /** Чего у OpenCode нет и что окну всё равно надо отдать пустым. */
 const NO_REFUSALS = { bypass: false, autoModels: [] }
@@ -69,7 +66,7 @@ const NO_ACCOUNTS: AccountsState = {
  * поменялись - живые процессы перезапускаются, как освободятся: модели едут им конфигом.
  */
 export class OpenModelsService extends AgentPanel {
-  /** Коннекторы IDE для процессов разговоров; шлюз ставит index.ts. */
+  /** Коннекторы IDE для процессов разговоров; шлюз ставит attachGateway (provider-panels.ts). */
   readonly connectors = new OpenCodeConnectorsBridge(() => this.runtimes.values())
   /** Прокси облачных подключений: настоящий ключ процессу OpenCode не отдаётся. */
   readonly proxy = new ModelProxy((id) => {
@@ -108,7 +105,7 @@ export class OpenModelsService extends AgentPanel {
     models: ModelConnections,
     root: string,
   ): Promise<OpenModelsService> {
-    const stored = parseStoredClaude(await file.read(), { ...OPENCODE_RULES, sessionless: true })
+    const stored = parseStoredPanel(await file.read(), panelRules(OPENCODE_CAPABILITIES, true))
     const service = new OpenModelsService(stored, file, events, models, root)
 
     void service.refresh()
@@ -130,7 +127,7 @@ export class OpenModelsService extends AgentPanel {
   }
 
   setPrefs(patch: unknown): AgentPanelState {
-    this.prefs = applyPrefsPatch(this.prefs, patch, OPENCODE_RULES)
+    this.prefs = applyPrefsPatch(this.prefs, patch, OPENCODE_CAPABILITIES)
     this.persist.changed()
 
     return this.getState()

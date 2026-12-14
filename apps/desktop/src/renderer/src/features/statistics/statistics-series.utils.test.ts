@@ -61,7 +61,7 @@ describe('barPointsOf', () => {
     }
     const bars = barPointsOf(
       chart,
-      bucketLabelsOf('hour', (date) => date),
+      bucketLabelsOf('hour', (date) => date, '24h'),
       (item) => [item.tokens],
     )
 
@@ -86,7 +86,7 @@ describe('barPointsOf', () => {
     }
     const bars = barPointsOf(
       chart,
-      bucketLabelsOf('hour', (date) => date),
+      bucketLabelsOf('hour', (date) => date, '24h'),
       (item) => [item.tokens],
     )
 
@@ -115,12 +115,12 @@ describe('barPointsOf', () => {
           point(new Date(2026, 10, 14, hour).getTime()),
         ),
       },
-      bucketLabelsOf('hour', (date) => date),
+      bucketLabelsOf('hour', (date) => date, '24h'),
       (item) => [item.tokens],
     )
     const daily = barPointsOf(
       { bucket: 'day', points: days(7) },
-      bucketLabelsOf('day', (date) => date),
+      bucketLabelsOf('day', (date) => date, '24h'),
       (item) => [item.tokens],
     )
 
@@ -137,7 +137,7 @@ describe('barPointsOf', () => {
   })
 
   it('неделя подписывается словами вызывающего', () => {
-    const labels = bucketLabelsOf('week', (date) => `Week of ${date}`)
+    const labels = bucketLabelsOf('week', (date) => `Week of ${date}`, '24h')
 
     expect(labels.full(day('2026-11-09'))).toBe('Week of Nov 9')
   })

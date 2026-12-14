@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next'
 
 import { Button } from '@agentic-workstation/ui/Button'
+import { Section } from '@agentic-workstation/ui/Section'
 
 import styles from '../AccountsScreen.module.scss'
 import type { ImportableListProps } from '../AccountsScreen.types'
@@ -13,8 +14,7 @@ export const ImportableList = ({ accounts, busy, onImport }: ImportableListProps
   if (accounts.length === 0) return null
 
   return (
-    <section className={styles.section}>
-      <div className={styles.sectionTitle}>{t('agentPanel.accounts.fromAccTitle')}</div>
+    <Section size="sm" title={t('agentPanel.accounts.fromAccTitle')}>
       <ul className={styles.list}>
         {accounts.map((account) => (
           <SettingsItem
@@ -29,6 +29,6 @@ export const ImportableList = ({ accounts, busy, onImport }: ImportableListProps
           />
         ))}
       </ul>
-    </section>
+    </Section>
   )
 }

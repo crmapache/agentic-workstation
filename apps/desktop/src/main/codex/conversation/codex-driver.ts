@@ -19,7 +19,7 @@ const connectorsLaunch = (runtime: ConversationRuntime): GatewayLaunch | null =>
 
   launch?.own({ conversationId: runtime.meta.id, workDir: runtime.meta.projectPath })
 
-  if (launch) runtime.connectors = launch
+  if (launch) runtime.attachConnectors(launch)
 
   return launch
 }

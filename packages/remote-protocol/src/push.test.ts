@@ -178,5 +178,9 @@ describe('уведомление', () => {
       }),
     ).toBeNull()
     expect(parsePushNotice([NOTICE])).toBeNull()
+    // id разговора - той же формы, что в командах: с «_» маршрут не ведёт никуда.
+    expect(
+      parsePushNotice({ ...NOTICE, route: { ...NOTICE.route, conversationId: 'a_b' } }),
+    ).toBeNull()
   })
 })

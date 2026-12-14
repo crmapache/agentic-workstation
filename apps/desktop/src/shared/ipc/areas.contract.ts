@@ -15,6 +15,8 @@ import type { ClaudeSettingsInvokeContract } from './claude-settings.contract'
 import { CLAUDE_SETTINGS_CHANNELS } from './claude-settings.contract'
 import type { ClaudeTabsEventContract, ClaudeTabsInvokeContract } from './claude-tabs.contract'
 import { CLAUDE_TABS_EVENTS, CLAUDE_TABS_CHANNELS } from './claude-tabs.contract'
+import type { CloudEventContract, CloudInvokeContract } from './cloud.contract'
+import { CLOUD_EVENTS, CLOUD_CHANNELS } from './cloud.contract'
 import type { CommitPushInvokeContract } from './commit-push.contract'
 import { COMMIT_PUSH_CHANNELS } from './commit-push.contract'
 import type { ComputerEventContract, ComputerInvokeContract } from './computer.contract'
@@ -106,6 +108,7 @@ export type AreaInvokeContract = AgentInvokeContract &
   InboxInvokeContract &
   OpenModelsInvokeContract &
   TrackerInvokeContract &
+  CloudInvokeContract &
   CalendarInvokeContract &
   SecretsInvokeContract &
   HarnessInvokeContract
@@ -135,6 +138,7 @@ export type AreaEventContract = AgentEventContract &
   InboxEventContract &
   OpenModelsEventContract &
   TrackerEventContract &
+  CloudEventContract &
   CalendarEventContract &
   SecretsEventContract &
   HarnessEventContract
@@ -171,6 +175,7 @@ export const AREA_CHANNELS = {
   ...INBOX_CHANNELS,
   ...OPEN_MODELS_CHANNELS,
   ...TRACKER_CHANNELS,
+  ...CLOUD_CHANNELS,
   ...CALENDAR_CHANNELS,
   ...SECRETS_CHANNELS,
   ...HARNESS_CHANNELS,
@@ -203,6 +208,7 @@ export const AREA_EVENTS = {
   ...INBOX_EVENTS,
   ...OPEN_MODELS_EVENTS,
   ...TRACKER_EVENTS,
+  ...CLOUD_EVENTS,
   ...CALENDAR_EVENTS,
   ...SECRETS_EVENTS,
   ...HARNESS_EVENTS,

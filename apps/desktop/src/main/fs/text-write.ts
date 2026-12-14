@@ -14,9 +14,9 @@ import {
   versionOf,
   decodeText,
   encodeText,
-  insideRoot,
   outsideFile,
   relativeInside,
+  resolveInsideRootOrThrow,
 } from './text-file.utils'
 
 const MISSING: FileWrite = { kind: 'missing' }
@@ -175,8 +175,12 @@ const tracked = <T>(job: Promise<T>): Promise<T> => {
 
 /** Файл проекта: в проекте - всегда, ссылкой за проект - только по просьбе человека. */
 const writeProjectFile = async (rootPath: string, relativePath: string, request: WriteRequest) =>
-  writeAt(insideRoot(rootPath, relativePath), relativePath, request, async (target) =>
-    request.outside ? true : relativeInside(await realpath(rootPath), target) !== null,
+  writeAt(
+    resolveInsideRootOrThrow(rootPath, relativePath),
+    relativePath,
+    request,
+    async (target) =>
+      request.outside ? true : relativeInside(await realpath(rootPath), target) !== null,
   )
 
 /** Файл вне проекта - только по просьбе человека, что бы ни прислало окно. */
@@ -215,7 +219,7 @@ const writeBytes = async (
   bytes: Buffer,
 ): Promise<'saved' | 'occupied' | FileFailure> => {
   try {
-    const absolute = insideRoot(rootPath, relativePath)
+    const absolute = resolveInsideRootOrThrow(rootPath, relativePath)
     const realRoot = await realpath(rootPath)
     const current = await statOrNull(absolute)
 

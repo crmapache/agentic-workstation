@@ -52,64 +52,69 @@ export const pwa = ({ root, tokensPath, localePath }: PwaOptions): Plugin => {
         injectTo: 'head',
       },
     ],
-    async generateBundle(_options, bundle) {
-      for (const icon of ICONS) {
+    // После всех: Vite выкидывает пустой JS-кусок у ленивых стилей (KaTeX) своим generateBundle, и
+    // список кэша, собранный раньше, назвал бы файл, которого в сборке нет.
+    generateBundle: {
+      order: 'post',
+      async handler(_options, bundle) {
+        for (const icon of ICONS) {
+          this.emitFile({
+            type: 'asset',
+            fileName: icon.file,
+            source: encodePng(
+              icon.size,
+              drawIcon(icon.size, hexColor(tile), hexColor(accent), icon.maskable),
+            ),
+          })
+        }
+
         this.emitFile({
           type: 'asset',
-          fileName: icon.file,
-          source: encodePng(
-            icon.size,
-            drawIcon(icon.size, hexColor(tile), hexColor(accent), icon.maskable),
+          fileName: 'manifest.webmanifest',
+          source: JSON.stringify(
+            {
+              name: locale.app.name,
+              short_name: locale.app.shortName,
+              start_url: '/',
+              scope: '/',
+              display: 'standalone',
+              orientation: 'portrait',
+              background_color: background,
+              theme_color: background,
+              icons: ICONS.filter((icon) => icon.size !== 180).map((icon) => ({
+                src: `/${icon.file}`,
+                sizes: `${icon.size}x${icon.size}`,
+                type: 'image/png',
+                purpose: icon.maskable ? 'maskable' : 'any',
+              })),
+            },
+            null,
+            2,
           ),
         })
-      }
 
-      this.emitFile({
-        type: 'asset',
-        fileName: 'manifest.webmanifest',
-        source: JSON.stringify(
-          {
-            name: locale.app.name,
-            short_name: locale.app.shortName,
-            start_url: '/',
-            scope: '/',
-            display: 'standalone',
-            orientation: 'portrait',
-            background_color: background,
-            theme_color: background,
-            icons: ICONS.filter((icon) => icon.size !== 180).map((icon) => ({
-              src: `/${icon.file}`,
-              sizes: `${icon.size}x${icon.size}`,
-              type: 'image/png',
-              purpose: icon.maskable ? 'maskable' : 'any',
-            })),
-          },
-          null,
-          2,
-        ),
-      })
+        const shell = new Set([
+          '/index.html',
+          '/manifest.webmanifest',
+          ...ICONS.map((icon) => `/${icon.file}`),
+          ...Object.keys(bundle)
+            .filter((file) => file !== 'index.html')
+            .map((file) => `/${file}`),
+        ])
+        const files = [...shell]
+        const cacheName = `aw-phone-${createHash('sha256').update(files.join('\n')).digest('hex').slice(0, 12)}`
 
-      const shell = new Set([
-        '/index.html',
-        '/manifest.webmanifest',
-        ...ICONS.map((icon) => `/${icon.file}`),
-        ...Object.keys(bundle)
-          .filter((file) => file !== 'index.html')
-          .map((file) => `/${file}`),
-      ])
-      const files = [...shell]
-      const cacheName = `aw-phone-${createHash('sha256').update(files.join('\n')).digest('hex').slice(0, 12)}`
-
-      this.emitFile({
-        type: 'asset',
-        fileName: 'sw.js',
-        source: await buildServiceWorker({
-          root,
-          cacheName,
-          shell: files,
-          strings: locale.push,
-        }),
-      })
+        this.emitFile({
+          type: 'asset',
+          fileName: 'sw.js',
+          source: await buildServiceWorker({
+            root,
+            cacheName,
+            shell: files,
+            strings: locale.push,
+          }),
+        })
+      },
     },
   }
 }

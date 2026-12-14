@@ -1,9 +1,10 @@
 import { join } from 'node:path'
 
 import type { HarnessLevel, HarnessInactive } from '@shared/harness'
+import { isRecord } from '@shared/records'
 
 import type { FoundItem } from '../../scan/found-item'
-import { tildeOf, isRecord, readJson } from '../../scan/harness-files'
+import { tildeOf, readJson } from '../../scan/harness-files'
 import type { HookPlace } from '../../scan/hook-items'
 import { hookItems } from '../../scan/hook-items'
 import type { CodexSetup } from './codex-config'

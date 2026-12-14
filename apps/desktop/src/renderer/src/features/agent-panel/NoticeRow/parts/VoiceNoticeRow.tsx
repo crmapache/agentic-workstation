@@ -1,10 +1,13 @@
+import type { ReactElement } from 'react'
 import { useTranslation } from 'react-i18next'
+
+import type { VoiceNoticeCode } from '@shared/conversation-feed'
 
 import { NoteLine } from '@agentic-workstation/ui/NoteLine'
 
 import { VOICE_END_KEYS } from '../NoticeRow.constants'
 import styles from '../NoticeRow.module.scss'
-import type { NoticeItemProps } from '../NoticeRow.types'
+import type { NoticeOf } from '../NoticeRow.types'
 
 /**
  * Отметки голосового звонка (ADR 0104), подписью Voice: звонок начался (из панели или с
@@ -12,7 +15,7 @@ import type { NoticeItemProps } from '../NoticeRow.types'
  * услышать: в ленте ответ целиком, а услышал он только начало. Реплика не на языке звонка или
  * неразборчивая (ADR 0138) - тоже здесь: агенту она не ушла, а человек видит, что её отложили.
  */
-export const VoiceNoticeRow = ({ item }: NoticeItemProps) => {
+export const VoiceNoticeRow = ({ item }: { item: NoticeOf<VoiceNoticeCode> }): ReactElement => {
   const { t } = useTranslation()
   const label = t('agentPanel.notice.voice.label')
 
@@ -46,12 +49,16 @@ export const VoiceNoticeRow = ({ item }: NoticeItemProps) => {
     )
   }
 
-  const why = VOICE_END_KEYS[item.detail]
+  switch (item.code) {
+    case 'voice-ended': {
+      const why = VOICE_END_KEYS[item.detail]
 
-  return (
-    <NoteLine label={label}>
-      {t('agentPanel.notice.voice.ended')}
-      {why && <span className={styles.reason}>{t(why)}</span>}
-    </NoteLine>
-  )
+      return (
+        <NoteLine label={label}>
+          {t('agentPanel.notice.voice.ended')}
+          {why && <span className={styles.reason}>{t(why)}</span>}
+        </NoteLine>
+      )
+    }
+  }
 }

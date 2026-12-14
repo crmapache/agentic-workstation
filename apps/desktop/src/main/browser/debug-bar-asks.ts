@@ -38,7 +38,7 @@ const isAsk = (value: unknown): value is QuitAsk => {
  * IDE, и после перезапуска IDE он помнит, что сигнал уже ушёл. Битый файл - как пустой.
  */
 export const fileQuitAsks = (path: string, now: () => number = Date.now): QuitAsks => {
-  const file = new JsonFile<Stored>(path, { mode: 0o600 })
+  const file = new JsonFile<Stored>(path, { mode: 0o600, shared: true })
   const load = async (): Promise<Stored> => {
     const value = await file.read()
 
@@ -51,13 +51,25 @@ export const fileQuitAsks = (path: string, now: () => number = Date.now): QuitAs
     )
   }
 
+  let changing: Promise<void> = Promise.resolve()
+  // Правка - прочитать, поменять, записать - по очереди: очередь записей JsonFile держит только
+  // запись, и две правки разом прочитали бы один снимок, а вторая стёрла бы первую.
+  const change = (edit: (stored: Stored) => Stored): Promise<void> => {
+    const run = changing.then(async () => file.write(edit(await load())))
+
+    changing = run.catch(() => undefined)
+
+    return run
+  }
+
   return {
     get: async (key) => (await load())[key] ?? null,
-    put: async (key, ask) => file.write({ ...(await load()), [key]: ask }),
-    remove: async (key) => {
-      const { [key]: _gone, ...rest } = await load()
+    put: (key, ask) => change((stored) => ({ ...stored, [key]: ask })),
+    remove: (key) =>
+      change((stored) => {
+        const { [key]: _gone, ...rest } = stored
 
-      await file.write(rest)
-    },
+        return rest
+      }),
   }
 }

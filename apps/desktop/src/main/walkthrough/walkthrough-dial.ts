@@ -6,7 +6,8 @@ import { callStartedNote } from '../agents/conversation/voice-note'
 /**
  * Звонок с экраном, который начинает модель по скиллу walkthrough (ADR 0142): человек написал
  * «/walkthrough что показать», модель зовёт инструмент start сервера walkthrough. Голос
- * поднимается после коннекторов, поэтому ручку ставит ide-features; до того - null.
+ * поднимается после коннекторов, поэтому ручку ставит связка показа (walkthrough-wiring.ts); до
+ * того - null.
  */
 export type WalkthroughDial = { start: ((conversationId: string) => Promise<string>) | null }
 

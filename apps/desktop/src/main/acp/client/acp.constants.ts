@@ -16,17 +16,8 @@ export const ACP_HANDSHAKE_TIMEOUT_MS = 60_000
  */
 export const ACP_PROMPT_TIMEOUT_MS = 0
 
-/** Пауза между закрытием stdin и сигналом: агент дописывает разговор на диск. */
-export const ACP_STDIN_CLOSE_GRACE_MS = 3_000
-
-/** Хвост stderr для причины падения. */
-export const ACP_STDERR_TAIL_CHARS = 4_000
-
 /** Версия протокола, на которой говорит IDE. */
 export const ACP_PROTOCOL_VERSION = 1
-
-/** Ответ на запрос агента, которого клиент не знает. */
-export const ACP_METHOD_NOT_FOUND = -32_601
 
 /** Ошибка, которую агент шлёт без входа (`agy`: «Authentication required»). */
 export const ACP_AUTH_REQUIRED = -32_000

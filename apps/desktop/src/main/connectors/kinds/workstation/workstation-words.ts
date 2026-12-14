@@ -16,6 +16,7 @@ const SCENARIO_WORDS: Record<ScenarioCode, string> = {
   scenarioNotMoved: 'The scenario was not moved.',
   orderNotWritten: 'The order of scenarios was not written.',
   schedulesNotWritten: 'The schedule file was not written.',
+  scheduleGone: 'There is no such schedule in that project.',
   queueGone: 'There is no such queue in that project.',
   queueBusy: 'The queue is busy right now (a scenario runs or its worktree is being removed).',
   queueClosed: 'The queue is closed.',
