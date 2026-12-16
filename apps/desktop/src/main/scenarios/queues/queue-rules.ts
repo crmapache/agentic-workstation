@@ -1,4 +1,9 @@
-import type { QueueItem, ScenarioQueue, QueueNameSource } from '@shared/scenario-queues'
+import type {
+  QueueItem,
+  QueueItemText,
+  ScenarioQueue,
+  QueueNameSource,
+} from '@shared/scenario-queues'
 import {
   isItemOver,
   lastOverItem,
@@ -220,6 +225,33 @@ export const removeItem = (queue: ScenarioQueue, itemId: string): ScenarioQueue 
     hold: queue.hold?.reason === 'refused' && queue.hold.itemId === itemId ? null : queue.hold,
   }
 }
+
+/**
+ * Ждущий элемент с новым текстом своей карточки (ADR 0215): элемент сценария берёт ответы, пометка -
+ * заголовок. Начатый и прошедший не меняются: их прогон уже взял прежний текст. null - менять нечего.
+ */
+export const retextItem = (
+  queue: ScenarioQueue,
+  itemId: string,
+  text: QueueItemText,
+): ScenarioQueue | null => {
+  const item = queue.items.find((one) => one.id === itemId)
+
+  if (!item || item.state !== 'waiting') return null
+  if ('inputs' in text) {
+    if (item.placeholder || sameInputs(item.inputs, text.inputs)) return null
+
+    return patchItem(queue, itemId, { inputs: text.inputs })
+  }
+
+  if (!item.placeholder || item.scenarioName === text.title) return null
+
+  return patchItem(queue, itemId, { scenarioName: text.title })
+}
+
+const sameInputs = (a: Record<string, string>, b: Record<string, string>): boolean =>
+  Object.keys(a).length === Object.keys(b).length &&
+  Object.entries(a).every(([name, value]) => b[name] === value)
 
 /**
  * Убрать все ждущие («drop what is left»): очередь, вставшая на неудачном прогоне, ночью - и

@@ -3,6 +3,7 @@ import { existsSync } from 'node:fs'
 import type { ProviderId } from '@shared/providers'
 import type {
   QueueAction,
+  QueueItemText,
   ScenarioQueue,
   ScenarioStartOutcome,
   ScenarioStartRequest,
@@ -140,6 +141,25 @@ export class QueueRunner {
     })
 
     return next
+  }
+
+  /**
+   * Ждущий элемент берёт новый текст своей карточки трекера (ADR 0215). Встаёт за шагом очереди:
+   * шаг мог уже запускать этот элемент с прежним текстом, и правка тогда достанется начатому
+   * элементу, который её не возьмёт. false - элемент не ждёт или текст тот же.
+   */
+  async retext(queueId: string, itemId: string, text: QueueItemText): Promise<boolean> {
+    await this.stepping.get(queueId)
+
+    const queue = this.host.book.get(queueId)
+    const changed = queue ? rules.retextItem(queue, itemId, text) : null
+
+    if (!changed) return false
+
+    this.host.book.put(changed)
+    this.host.onQueues()
+
+    return true
   }
 
   /** Выход из IDE ждёт шагов, которые уже начались: они могли быть посреди запуска. */

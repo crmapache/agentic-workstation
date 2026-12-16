@@ -20,7 +20,7 @@ export const ScenariosModals = ({ project }: ScenariosTabProps) => {
     case 'editor':
       return <EditorModal project={project} request={modal} />
     case 'author':
-      return <AuthorModal project={project} />
+      return <AuthorModal project={project} seed={modal.seed ?? null} />
     case 'schedule':
       return <ScheduleModal project={project} request={modal} />
     case 'worktreeRemove':

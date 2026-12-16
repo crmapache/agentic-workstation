@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next'
 
 import type { GoalSummary } from '@shared/goals'
+import type { TaskWritingFailure } from '@shared/task-author'
 import { nextDue } from '@shared/task-clock'
 import { isNextSkipped } from '@shared/tasks'
 import type { Task, TaskRunState, TaskSchedule } from '@shared/tasks'
@@ -70,5 +71,16 @@ export const useTaskWords = () => {
       .join(' · ')
   }
 
-  return { schedule, moment, day, next, goal }
+  /**
+   * Почему ИИ не написал задание в фоне (ADR 0213): его код словами окна, у отказа CLI - с его
+   * словами; написанное не сохранилось - причиной сервиса заданий.
+   */
+  const writingFailure = (failure: TaskWritingFailure) =>
+    failure.error === 'notSaved'
+      ? t('tasks.form.author.errors.notSaved', { reason: t(`tasks.codes.${failure.code}`) })
+      : t(`tasks.form.author.errors.${failure.error}`, {
+          detail: failure.detail || t('tasks.form.author.noDetail'),
+        })
+
+  return { schedule, moment, day, next, goal, writingFailure }
 }

@@ -20,6 +20,9 @@ export const STATE_TONES: Record<TaskRunState, BadgeTone> = {
 /** Как часто стареют «Next Today 09:00» и «Last run Yesterday». */
 export const CLOCK_TICK_MS = 60_000
 
+/** Часы письма ИИ на плашке тикают по секундам: «0:42», а не «0:00» на всю минуту. */
+export const CLOCK_SECOND_MS = 1_000
+
 /** Дни недели формы - с понедельника, по ISO. */
 export const WEEKDAYS: readonly number[] = [1, 2, 3, 4, 5, 6, 7]
 

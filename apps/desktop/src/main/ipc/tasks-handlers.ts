@@ -1,18 +1,14 @@
+import { isRecord } from '@shared/records'
 import type { TaskDraft } from '@shared/tasks'
 import type { TasksInvokeContract } from '@shared/ipc/tasks.contract'
 
-import type { TaskAuthor } from '../tasks/task-author'
 import type { TaskService } from '../tasks/task-service'
-import type { WorkspaceService } from '../workspace/workspace-service'
+import type { TaskWritings } from '../tasks/task-writings'
 import type { InvokeHandlers } from './handle'
 import { assertId } from './scenarios-validate'
 import { assertString } from './validate'
-import { projectRootOf } from './workspace-handlers'
 
 type TasksChannels = keyof TasksInvokeContract
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
 
 /**
  * Задание из окна: только форма записи. Поля разбирает и проверяет сервис (draftToTask) -
@@ -38,13 +34,12 @@ const descriptionOf = (value: unknown): string => {
 }
 
 /**
- * Каналы заданий по расписанию (ADR 0069): проверить запрос и позвать сервис. Автор пишет
- * задание для открытого проекта - папку берём у проекта, а не из окна.
+ * Каналы заданий по расписанию (ADR 0069): проверить запрос и позвать сервис. Задание, которое
+ * ИИ пишет в фоне (ADR 0213), встаёт в папку формы - её фон сверяет с проектами IDE, как Save.
  */
 export const createTasksHandlers = (
-  workspace: WorkspaceService,
   tasks: TaskService,
-  author: TaskAuthor,
+  writings: TaskWritings,
 ): Pick<InvokeHandlers, TasksChannels> => ({
   'tasks:get': () => tasks.view(),
   'tasks:save': ({ task }) => tasks.save(draftOf(task)),
@@ -104,11 +99,9 @@ export const createTasksHandlers = (
 
     return tasks.openChat(runId)
   },
-  'tasks:author': ({ projectId, authorId, description }) =>
-    author.write(
-      projectRootOf(workspace, projectId),
-      assertId(authorId, 'authorId'),
-      descriptionOf(description),
-    ),
-  'tasks:cancelAuthor': ({ authorId }) => author.cancel(assertId(authorId, 'authorId')),
+  'tasks:author': ({ description, task }) =>
+    writings.start(draftOf(task), descriptionOf(description)),
+  'tasks:writings': () => writings.view(),
+  'tasks:retryWriting': ({ writingId }) => writings.retry(assertId(writingId, 'writingId')),
+  'tasks:dropWriting': ({ writingId }) => writings.drop(assertId(writingId, 'writingId')),
 })

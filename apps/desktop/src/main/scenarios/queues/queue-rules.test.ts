@@ -9,6 +9,7 @@ import {
   closeQueue,
   removeItem,
   reopenItem,
+  retextItem,
   settleItem,
   markRefused,
   markStarted,
@@ -389,6 +390,36 @@ describe('placeholders - tracker cards without a scenario', () => {
 
     expect(setStopAfter(queue, 'p').stopAfterItemId).toBe('')
     expect(renameQueue(queue, '', 'user').name).toBe('Scenario a')
+  })
+})
+
+describe('new text of a tracker card', () => {
+  it('reaches only a waiting item: answers to a scenario, a title to a placeholder', () => {
+    const queue = queueOf(
+      item('a', { inputs: { task: 'Old', branch: 'main' } }),
+      item('b', { placeholder: true, scenarioName: 'Old note' }),
+      item('c', { state: 'running', runId: 'r1', inputs: { task: 'Old' } }),
+    )
+    const answered = retextItem(queue, 'a', { inputs: { task: 'New', branch: 'main' } })
+
+    expect(answered?.items[0]?.inputs).toEqual({ task: 'New', branch: 'main' })
+    expect(answered?.items.slice(1)).toEqual(queue.items.slice(1))
+    expect(retextItem(queue, 'b', { title: 'New note' })?.items[1]?.scenarioName).toBe('New note')
+    // Начатый прогон уже взял прежний текст.
+    expect(retextItem(queue, 'c', { inputs: { task: 'New' } })).toBeNull()
+  })
+
+  it('changes nothing for the same text, the wrong kind of item or an item that is gone', () => {
+    const queue = queueOf(
+      item('a', { inputs: { task: 'Same' } }),
+      item('b', { placeholder: true, scenarioName: 'Note' }),
+    )
+
+    expect(retextItem(queue, 'a', { inputs: { task: 'Same' } })).toBeNull()
+    expect(retextItem(queue, 'b', { title: 'Note' })).toBeNull()
+    expect(retextItem(queue, 'a', { title: 'Title' })).toBeNull()
+    expect(retextItem(queue, 'b', { inputs: { task: 'x' } })).toBeNull()
+    expect(retextItem(queue, 'zz', { title: 'x' })).toBeNull()
   })
 })
 

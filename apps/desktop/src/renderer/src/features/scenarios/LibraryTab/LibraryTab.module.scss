@@ -1,5 +1,6 @@
 @use '@agentic-workstation/ui/mixins' as *;
 @use '../scenarios' as *;
+@include breathing-keyframes;
 
 // Полки библиотеки: два раздела вида один под другим. Контейнер - для узкой середины окна:
 // там часы и кнопки строки уходят под имя.
@@ -226,4 +227,37 @@
     max-width: 100%;
     text-align: left;
   }
+}
+
+// Плашки сценариев, которые ИИ пишет в фоне (ADR 0213), - над полками, тесно друг к другу.
+.writings {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+// Подпись «ИИ пишет» мерцает, как «работа идёт» в панели; рядом часы ожидания.
+.writing {
+  @include breathing;
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+// Часы ожидания - показание прибора: консольный шрифт, ровные цифры.
+.elapsed {
+  @include code-font;
+
+  font-size: var(--font-size-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+// Слова человека под подписью - не длиннее двух строк.
+.said {
+  display: -webkit-box;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }

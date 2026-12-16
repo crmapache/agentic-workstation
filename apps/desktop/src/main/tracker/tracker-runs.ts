@@ -4,6 +4,7 @@ import type {
   QueueHours,
   QueueAction,
   QueueTarget,
+  QueueItemText,
   ScenarioQueue,
   ScenarioStartOutcome,
   ScenarioStartRequest,
@@ -19,13 +20,13 @@ import type {
 } from '@shared/tracker'
 import { isInQueue } from '@shared/tracker'
 import { dueKey } from '@shared/tracker-repeat'
-import { expandCardText, defaultInputValue } from '@shared/tracker-text'
 
 import type { RunLink } from './tracker-book'
 import { completeCard } from './tracker-complete'
 import { TrackerError } from './tracker-fields'
 import { own, openBranch } from './tracker-guards'
 import { flagOf, textOf } from './tracker-records'
+import { inputsOf, RunTexts } from './tracker-run-texts'
 import type { TrackerService } from './tracker-service'
 import type { TrackerPlace } from './tracker-spaces'
 import { TrackerTree } from './tracker-tree'
@@ -33,7 +34,7 @@ import { cardOf, isSameRound } from './tracker-view'
 
 /**
  * Узкая ручка сценариев: прочитать сценарий, поставить в очередь сценарий или пометку (карточку
- * без сценария), назвать очередь, увидеть её.
+ * без сценария), назвать очередь, увидеть её, дать ждущему элементу новый текст карточки.
  */
 export type TrackerScenariosPort = {
   fetch: (projectPath: string, id: string, scope: ScenarioScope) => Promise<Scenario | null>
@@ -41,6 +42,7 @@ export type TrackerScenariosPort = {
   placeholder: (request: QueuePlaceholderRequest) => Promise<ScenarioStartOutcome>
   act: (queueId: string, action: QueueAction) => Promise<ScenarioCode | null>
   queues: () => ScenarioQueue[]
+  retext: (queueId: string, itemId: string, text: QueueItemText) => Promise<boolean>
 }
 
 /** Сколько живут связи карточек с прошедшими прогонами: дольше статус никому не нужен. */
@@ -72,17 +74,6 @@ const QUEUE_CODES: ReadonlySet<ScenarioCode> = new Set(['queueGone', 'queueClose
 const refusedCard = (item: Prepared, lead: Prepared | null, code: ScenarioCode): string =>
   item.request || !lead || QUEUE_CODES.has(code) ? item.card.id : lead.card.id
 
-/** Значения полей сценария из карточки: каждое объявленное поле, подстановки раскрыты. */
-export const inputsOf = (scenario: Scenario, card: TrackerCard): Record<string, string> =>
-  Object.fromEntries(
-    scenario.inputs
-      .filter((input) => input.name.trim())
-      .map((input, index) => [
-        input.name,
-        expandCardText(card.scenario?.inputs[input.name] ?? defaultInputValue(index), card),
-      ]),
-  )
-
 /**
  * Карточки трекера в очередях сценариев (ADR 0101). Отправка проверяет все карточки до первого
  * запуска и ставит их по одной в порядке доски: первая открывает очередь (или встаёт в
@@ -92,6 +83,8 @@ export const inputsOf = (scenario: Scenario, card: TrackerCard): Record<string, 
  */
 export class TrackerRuns {
   private states = ''
+  /** Правка текста карточки в очереди доезжает до её ждущего элемента (ADR 0215). */
+  readonly texts: RunTexts
 
   constructor(
     private readonly tracker: TrackerService,
@@ -99,6 +92,7 @@ export class TrackerRuns {
     private readonly now: () => number = Date.now,
   ) {
     tracker.setRunState((link) => this.stateOf(link))
+    this.texts = new RunTexts(tracker, scenarios)
     this.queuesChanged()
   }
 

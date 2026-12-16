@@ -30,6 +30,7 @@ describe('черновик сценария', () => {
       service: () => service,
       dataDir: '/tmp',
       onShelves: () => undefined,
+      onWritings: () => undefined,
     })
     const drafted = shelves.draft('/p', 'd1', 'write a check', 'project')
 

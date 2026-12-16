@@ -1,4 +1,5 @@
 @use '@agentic-workstation/ui/mixins' as *;
+@include breathing-keyframes;
 
 // Вид середины окна: шапка с вкладками прибита сверху, прокручивается только страница под ней.
 .view {
@@ -72,6 +73,32 @@
   display: flex;
   align-items: center;
   gap: var(--space-1);
+}
+
+// Плашка задания, которое ИИ пишет в фоне (ADR 0213): подпись мерцает, как «работа идёт» в
+// панели, рядом часы ожидания, под ними слова человека - не длиннее двух строк.
+.writing {
+  @include breathing;
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+// Часы ожидания - показание прибора: консольный шрифт, ровные цифры.
+.elapsed {
+  @include code-font;
+
+  font-size: var(--font-size-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.said {
+  display: -webkit-box;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 
 // Дни прогонов: между днями шаг крупнее, чем между подписью дня и его рамкой.

@@ -5,6 +5,7 @@ import type { ProviderSources } from '../providers/provider-registry'
 import { listProviders } from '../providers/provider-registry'
 import type { ScenarioService } from '../scenarios/scenario-service'
 import type { WorkspaceService } from '../workspace/workspace-service'
+import { scopeOf } from '../scenarios/store/scenario-parse'
 import { parseOutgoing } from './agent-validate'
 import type { InvokeHandlers } from './handle'
 import {
@@ -76,15 +77,17 @@ export const createScenariosHandlers = (
           text(before, 'before'),
         ),
       ),
-    'scenarios:draft': ({ projectId, draftId, description, scope }) =>
-      scenarios.shelves.draft(
-        root(projectId),
-        assertId(draftId, 'draftId'),
-        text(description, 'description').slice(0, 20_000),
-        text(scope, 'scope'),
-      ),
-    'scenarios:cancelDraft': ({ draftId }) =>
-      scenarios.shelves.cancelDraft(assertId(draftId, 'draftId')),
+    'scenarios:write': ({ projectId, description, scope }) =>
+      scenarios.shelves.writings.start({
+        projectPath: root(projectId),
+        description: text(description, 'description').slice(0, 20_000),
+        scope: scopeOf(text(scope, 'scope')),
+      }),
+    'scenarios:writings': () => scenarios.shelves.writings.view(),
+    'scenarios:retryWriting': ({ writingId }) =>
+      scenarios.shelves.writings.retry(assertId(writingId, 'writingId')),
+    'scenarios:dropWriting': ({ writingId }) =>
+      scenarios.shelves.writings.drop(assertId(writingId, 'writingId')),
     'scenarios:queues': () => scenarios.queuesView(),
     'scenarios:start': (request) =>
       scenarios.start({

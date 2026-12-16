@@ -1,3 +1,4 @@
+import type { TaskWriting } from '@shared/task-author'
 import type { TaskDraft, TaskSaved, TaskOutcome, TaskStarted } from '@shared/tasks'
 import { useQueryClient } from '@tanstack/react-query'
 
@@ -11,7 +12,8 @@ import { useTasksStore } from './tasks.store'
 
 /**
  * Действия с заданиями: сохранить, удалить, включить, пропустить срок, запустить, остановить,
- * сказать прогону, открыть его разговор вкладкой панели. Новое состояние - в кэш, отказ - в угол окна.
+ * сказать прогону, открыть его разговор вкладкой панели; написать задание ИИ в фоне, повторить и
+ * отменить письмо. Новое состояние - в кэш, отказ - в угол окна.
  */
 export const useTaskActions = () => {
   const queryClient = useQueryClient()
@@ -29,7 +31,32 @@ export const useTaskActions = () => {
     return true
   }
 
+  const wrote = (writings: TaskWriting[]) =>
+    queryClient.setQueryData(QUERY_KEYS.taskWritings, writings)
+
   const save = async (task: TaskDraft) => took(await invoke('tasks:save', { task }))
+
+  /** ИИ пишет задание в фоне поверх формы (ADR 0213); true - плашка встала. */
+  const author = async (description: string, task: TaskDraft) => {
+    const started = await invoke('tasks:author', { description, task })
+
+    if (!started.ok) {
+      fail(started.code)
+
+      return false
+    }
+
+    wrote(started.writings)
+
+    return true
+  }
+
+  const retryWriting = async (writingId: string) =>
+    wrote(await invoke('tasks:retryWriting', { writingId }))
+
+  /** Отменить письмо ИИ или убрать его отказ. */
+  const dropWriting = async (writingId: string) =>
+    wrote(await invoke('tasks:dropWriting', { writingId }))
 
   const remove = async (taskId: string) => took(await invoke('tasks:remove', { taskId }))
 
@@ -63,5 +90,18 @@ export const useTaskActions = () => {
     useLayoutStore.getState().showProviderView(PROVIDER_VIEW_OF[runProviderOf(queryClient, runId)])
   }
 
-  return { save, remove, setEnabled, skipNext, runNow, stop, tell, wake, openChat }
+  return {
+    save,
+    remove,
+    setEnabled,
+    skipNext,
+    runNow,
+    stop,
+    tell,
+    wake,
+    openChat,
+    author,
+    retryWriting,
+    dropWriting,
+  }
 }

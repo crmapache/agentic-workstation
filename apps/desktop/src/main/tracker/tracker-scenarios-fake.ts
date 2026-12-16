@@ -2,12 +2,16 @@ import type {
   QueueItem,
   QueueAction,
   QueueTarget,
+  QueueItemText,
   ScenarioQueue,
   ScenarioStartOutcome,
   ScenarioStartRequest,
   QueuePlaceholderRequest,
 } from '@shared/scenario-queues'
 import type { Scenario } from '@shared/scenarios'
+
+import { retextItem } from '../scenarios/queues/queue-rules'
+import { scopeOf } from '../scenarios/store/scenario-parse'
 
 /**
  * Подставные сценарии для проверок трекера: полка в памяти, очереди растут от start и пометок,
@@ -57,6 +61,7 @@ export const scenariosFake = (shelf: Scenario[]) => {
   const actions: QueueAction[] = []
   const fetched: string[] = []
   const placeholders: QueuePlaceholderRequest[] = []
+  const retexts: ({ itemId: string } & QueueItemText)[] = []
   let next = 0
   const place = (
     target: QueueTarget,
@@ -83,6 +88,7 @@ export const scenariosFake = (shelf: Scenario[]) => {
     queues,
     started,
     placeholders,
+    retexts,
     actions,
     fetched,
     port: {
@@ -94,7 +100,11 @@ export const scenariosFake = (shelf: Scenario[]) => {
       start: (request: ScenarioStartRequest) => {
         started.push(request)
 
-        return place(request.target, {})
+        return place(request.target, {
+          scenarioId: request.scenarioId,
+          scope: scopeOf(request.scope),
+          inputs: request.inputs,
+        })
       },
       placeholder: (request: QueuePlaceholderRequest) => {
         placeholders.push(request)
@@ -107,6 +117,22 @@ export const scenariosFake = (shelf: Scenario[]) => {
         return Promise.resolve(null)
       },
       queues: () => queues,
+      // Правилом исполнителя очередей; элемент меняется на месте - проверки держат его ссылкой.
+      retext: (queueId: string, itemId: string, text: QueueItemText) => {
+        const queue = queues.find((one) => one.id === queueId)
+        const item = queue?.items.find((one) => one.id === itemId)
+        const changed = queue && retextItem(queue, itemId, text)
+
+        if (!item || !changed) return Promise.resolve(false)
+
+        retexts.push({ itemId, ...text })
+        Object.assign(
+          item,
+          changed.items.find((one) => one.id === itemId),
+        )
+
+        return Promise.resolve(true)
+      },
     },
   }
 }

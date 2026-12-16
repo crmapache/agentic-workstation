@@ -1947,7 +1947,6 @@
     "author": {
       "title": "New scenario",
       "description": "Say what the work is - AI writes it down",
-      "reading": "AI is reading the project",
       "what": "What the work is",
       "placeholder": "Describe the round of work: what to do, in what order, and what has to be true at the end.",
       "keptIn": "Kept in",
@@ -1958,12 +1957,10 @@
       "noRepository": "This project has no folder to keep a shared scenario in.",
       "byHand": "Build it myself",
       "write": "Write it for me",
-      "writing": "AI is writing it…",
-      "writingLabel": "AI is writing the scenario",
       "failed": "AI could not write it: {{error}}",
       "help": {
         "label": "About writing a scenario",
-        "text": "Say in your own words what the round of work is, and AI (Settings → AI) writes it down as stages and cards. It reads the project and your skills first; at a high effort this can take a few minutes.\n\nWhat it writes is not saved: it opens in the editor, you look it over and press Save. Build it myself opens an empty scenario instead."
+        "text": "Say in your own words what the round of work is, and press Write it for me. The window closes and AI (Settings → AI) writes it down as stages and cards in the background - you can cancel it above the shelves. It reads the project and your skills first; at a high effort this can take a few minutes.\n\nThe scenario lands on the shelf you picked as soon as it is written: open it in the editor to look it over or change it. Build it myself opens an empty scenario instead."
       },
       "errors": {
         "noClaude": "Claude Code is not installed or could not be found.",
@@ -1974,6 +1971,14 @@
         "unreadable": "AI answered, but not with a scenario. Try again, or build it yourself.",
         "failed": "The draft could not be written. Try again, or build it yourself."
       }
+    },
+    "writing": {
+      "text": "AI is writing the scenario…",
+      "cancel": "Cancel",
+      "failed": "Not written.",
+      "retry": "Try again",
+      "edit": "Edit",
+      "dismiss": "Dismiss"
     },
     "schedule": {
       "title": "Scheduled runs",
@@ -4032,6 +4037,7 @@
       "wakeLimit": "The goal woke up too many times today.",
       "expired": "The goal ran out of its days.",
       "gaveUp": "The goal could not be reached.",
+      "chatOnly": "Antigravity works only in its own chat: pick another AI for this task.",
       "unknown": "Something went wrong."
     },
     "form": {
@@ -4046,15 +4052,13 @@
         "what": "Describe the task",
         "placeholder": "Every weekday at 9, go through my mail and send me a short list of what needs an answer.",
         "write": "Write task",
-        "stop": "Stop",
-        "writing": "Writing the task…",
-        "writingLabel": "AI is writing the task",
         "noDetail": "no details",
         "errors": {
           "noClaude": "Claude Code is not found. Install it, then try again.",
           "timeout": "AI took too long. Try again or fill in the form by hand.",
           "unreadable": "AI did not answer with a task. Try again or say it differently.",
-          "failed": "AI could not write the task: {{detail}}"
+          "failed": "AI could not write the task: {{detail}}",
+          "notSaved": "AI wrote the task, but it was not saved: {{reason}}"
         }
       },
       "kind": "Kind",
@@ -4153,9 +4157,17 @@
       "remove": "Delete task",
       "help": {
         "label": "About the task form",
-        "text": "With AI: say in your own words what to do and when. AI writes the name, the instruction for the run and the schedule, then opens the form - check it and save. The model, effort and permissions stay yours to pick.\n\nThe task runs as a new Claude Code conversation in the project folder, with its CLAUDE.md, hooks and connectors, on the model and effort you pick. Default - as set for new chat tabs.\n\nProject: a new task belongs to the open project. When you edit a task, pick another project to move it there: its next runs go there, with that project's CLAUDE.md and connectors. Past runs stay where they ran - their conversations live in that folder. A task moves only when none of its runs is going and its goal is not asleep.\n\nUntil done: the goal keeps going over days. Its checks run on Haiku with low effort - only the real work uses the model you pick. Writing to people: by default every message waits for your Allow.\n\nPermissions: “Ask me” sends every permission request to Notifications and the run waits for your button. The other modes let Claude act on its own - pick them for tasks you trust.\n\nTimes are this computer's local time."
+        "text": "With AI: say in your own words what to do and when, then press Write task. The window closes and AI writes the name, the instruction for the run and the schedule in the background - you can cancel it in the list. The task is saved as soon as it is written: edit it any time. The project, model, effort and permissions come from this form, AI does not pick them.\n\nThe task runs as a new Claude Code conversation in the project folder, with its CLAUDE.md, hooks and connectors, on the model and effort you pick. Default - as set for new chat tabs.\n\nProject: a new task belongs to the open project. When you edit a task, pick another project to move it there: its next runs go there, with that project's CLAUDE.md and connectors. Past runs stay where they ran - their conversations live in that folder. A task moves only when none of its runs is going and its goal is not asleep.\n\nUntil done: the goal keeps going over days. Its checks run on Haiku with low effort - only the real work uses the model you pick. Writing to people: by default every message waits for your Allow.\n\nPermissions: “Ask me” sends every permission request to Notifications and the run waits for your button. The other modes let Claude act on its own - pick them for tasks you trust.\n\nTimes are this computer's local time."
       },
       "removeSure": "Delete for good"
+    },
+    "writing": {
+      "text": "AI is writing the task…",
+      "cancel": "Cancel",
+      "failed": "Not written.",
+      "retry": "Try again",
+      "edit": "Edit",
+      "dismiss": "Dismiss"
     },
     "run": {
       "tabs": {
@@ -4594,7 +4606,7 @@
       "provider": "Runs on",
       "providerDefault": "Scenario's choice ({{name}})",
       "questions": "Questions of {{name}}",
-      "inputsHelp": "A task card: title, subtitle, description, due date, priority and status. In progress marks a card someone is working on now, you or the AI; Done clears it. Done cards stay where they are on the board.\n\nA repeating card works like in Todoist: marking it done moves its due date to the next time and reopens its done follow-ups. Repeat counts from the schedule, or from the day it is done.\n\nBind a scenario to send the card to a scenario queue, alone or with its whole group. In the scenario's fields {{card}} is the whole card, {{title}}, {{subtitle}} and {{description}} its parts. They are filled in when the card is sent, so later edits reach the run. When the run is done, the card is marked done.\n\nWhile the card waits in its queue or its scenario runs (paused too), and after the scenario has done it, only the description and the status can change: the run took the card as it was when sent. A failed or stopped run opens the card again, and so does moving a card its scenario has done out of Done.\n\nRun at the due time sends the card to a new queue by itself when its due time comes. It is kept on this computer only, so other computers do not run it too; a time missed while the IDE was closed runs when it opens.",
+      "inputsHelp": "A task card: title, subtitle, description, due date, priority and status. In progress marks a card someone is working on now, you or the AI; Done clears it. Done cards stay where they are on the board.\n\nA repeating card works like in Todoist: marking it done moves its due date to the next time and reopens its done follow-ups. Repeat counts from the schedule, or from the day it is done.\n\nBind a scenario to send the card to a scenario queue, alone or with its whole group. In the scenario's fields {{card}} is the whole card, {{title}}, {{subtitle}} and {{description}} its parts. They are filled in when the card is sent, and again when its text changes while it waits in the queue. When the run is done, the card is marked done.\n\nWhile the card waits in its queue or its scenario runs (paused too), and after the scenario has done it, only its text and the status can change: the scenario, its fields and the due date already went to the run. A run that has started took the card as it was, so a new text only renames the card. A failed or stopped run opens the card again, and so does moving a card its scenario has done out of Done.\n\nRun at the due time sends the card to a new queue by itself when its due time comes. It is kept on this computer only, so other computers do not run it too; a time missed while the IDE was closed runs when it opens.",
       "inputsHelpLabel": "About this window",
       "save": "Save",
       "create": "Add",
@@ -4605,8 +4617,8 @@
       "nextMonth": "Next month",
       "run": "Run",
       "locked": {
-        "run": "The scenario of this card is queued or running: only the description and the status can change.",
-        "done": "The scenario has done this card: only the description and the status can change. Set another status to edit the rest."
+        "run": "The scenario of this card is queued or running: only the text and the status can change.",
+        "done": "The scenario has done this card: only the text and the status can change. Set another status to edit the rest."
       }
     },
     "entity": {
@@ -4698,7 +4710,7 @@
       "alreadyQueued": "This card is already in a queue.",
       "unknown": "Something went wrong.",
       "badRepeat": "The repeat is not valid.",
-      "locked": "Only the description and the status can change while its scenario is queued or running, or after it has done the card."
+      "locked": "Only the text and the status can change while its scenario is queued or running, or after it has done the card."
     }
   },
   "voice": {

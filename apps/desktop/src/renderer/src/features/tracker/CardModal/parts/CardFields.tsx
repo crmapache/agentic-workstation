@@ -15,8 +15,8 @@ import { StatusField } from './StatusField'
 
 /**
  * Карточка в правке: заголовок, подзаголовок, описание, срок с повтором, приоритет, статус,
- * сценарий с его полями и запуск в срок. Закрытая карточка (ADR 0110) правит только описание и
- * статус: остальное выключено группами. Правку начали с чтения - фокус сразу в заголовок.
+ * сценарий с его полями и запуск в срок. Закрытая карточка (ADR 0110) правит только текст и
+ * статус (ADR 0215): остальное выключено группами. Правку начали с чтения - фокус сразу в заголовок.
  */
 export const CardFields = ({ form, scenarios, card, today, now, isLocked }: CardFieldsProps) => {
   const { t } = useTranslation()
@@ -28,19 +28,17 @@ export const CardFields = ({ form, scenarios, card, today, now, isLocked }: Card
 
   return (
     <div ref={root} className={styles.body}>
-      <fieldset disabled={isLocked} className={styles.group}>
-        <TextField
-          data-autofocus={!isLocked || undefined}
-          label={t('tracker.cardModal.title')}
-          value={form.title}
-          onChange={(value) => form.set('title', value)}
-        />
-        <TextField
-          label={t('tracker.cardModal.subtitle')}
-          value={form.subtitle}
-          onChange={(value) => form.set('subtitle', value)}
-        />
-      </fieldset>
+      <TextField
+        data-autofocus
+        label={t('tracker.cardModal.title')}
+        value={form.title}
+        onChange={(value) => form.set('title', value)}
+      />
+      <TextField
+        label={t('tracker.cardModal.subtitle')}
+        value={form.subtitle}
+        onChange={(value) => form.set('subtitle', value)}
+      />
       <TextArea
         resizable
         label={t('tracker.cardModal.description')}

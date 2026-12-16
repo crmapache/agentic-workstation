@@ -107,6 +107,8 @@ export const QUERY_KEYS = {
    * в worktree могли закоммитить, поэтому читается на каждое открытие вопроса.
    */
   scenarioWorktreeFacts: (queueId: string) => ['scenarios', 'worktree-facts', queueId],
+  /** Сценарии, которые ИИ пишет в фоне (ADR 0213), - плашки всех проектов. */
+  scenarioWritings: ['scenarios', 'writings'],
   /** Провайдеры ИИ и на месте ли они. */
   providers: ['providers'],
   /** Remote Control (ADR 0041): связь, пара и телефоны; свежий вид присылает главный процесс. */
@@ -148,6 +150,8 @@ export const QUERY_KEYS = {
   /** Жизнь поручения (ADR 0080): журнал модели, сон, история. Префикс - все жизни разом. */
   taskGoals: ['tasks', 'goal'],
   taskGoal: (runId: string) => ['tasks', 'goal', runId],
+  /** Задания, которые ИИ пишет в фоне (ADR 0213), - плашки всех проектов. */
+  taskWritings: ['tasks', 'writings'],
   /** Уведомления IDE (ADR 0069). */
   inbox: ['inbox'],
   agentFeed: (provider: ProviderId, conversationId: string) => [

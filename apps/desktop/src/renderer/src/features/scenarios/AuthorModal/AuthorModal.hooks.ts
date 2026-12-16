@@ -1,92 +1,53 @@
-import { useEffect } from 'react'
+import { useRef, useState } from 'react'
 
-import type { ScenarioDraftOutcome } from '@shared/scenario-view'
+import type { ScenarioWriting } from '@shared/scenario-view'
 import type { ScenarioScope } from '@shared/scenarios'
 
+import { useScenarioWritingActions } from '../scenario-writings.actions'
 import { useScenariosStore } from '../scenarios.store'
-import { invoke } from '../../../lib/ipc'
 import { useAuthorStore } from './AuthorModal.store'
-import { scopeFor, freshDraftId } from './AuthorModal.utils'
+import { scopeFor } from './AuthorModal.utils'
 
 /**
- * Отказ IPC - тоже ответ, а не вечная полоса «пишет». Но словами окна, кодом: текст исключения
- * главного процесса (он по-русски) в английский интерфейс не попадает, а уходит в журнал.
+ * Новый сценарий (NewScenarioForm в ACC): описание и полка - в сторе формы. «Write it for me»
+ * отдаёт слова ИИ в фоне (ADR 0213): окно закрывается, над полками встаёт плашка с отменой, а
+ * написанное ложится на полку само - править его человек может потом в редакторе. Пока главный
+ * процесс принимает просьбу, второе нажатие не проходит: двойной клик завёл бы два сценария.
+ * Отказ, открытый по Edit (seed), - под полем, а его плашка уходит, когда встала новая.
  */
-const askDraft = async (
-  request: () => Promise<ScenarioDraftOutcome>,
-): Promise<ScenarioDraftOutcome> => {
-  try {
-    return await request()
-  } catch (error) {
-    console.warn('[scenarios] черновик сценария не написан:', error)
-
-    return { ok: false, error: 'failed', cancelled: false }
-  }
-}
-
-const cancelRunning = () => {
-  const { drafting, update } = useAuthorStore.getState()
-
-  if (!drafting) return
-
-  void invoke('scenarios:cancelDraft', { draftId: drafting.id })
-  update({ drafting: null })
-}
-
-/**
- * Новый сценарий (NewScenarioForm в ACC): описание и полка - в сторе формы, черновик модели -
- * номером запроса. Ответ кладётся, только если номер всё ещё тот: отменённый или переспрошенный
- * запрос не должен открыть редактор поверх того, что человек уже делает. Написанное не
- * сохраняется - оно открывается в редакторе, и Save жмёт человек.
- */
-export const useScenarioDraft = (projectId: string, canShare: boolean) => {
+export const useScenarioDraft = (
+  projectId: string,
+  canShare: boolean,
+  seed: ScenarioWriting | null,
+) => {
   const form = useAuthorStore()
+  const writings = useScenarioWritingActions()
   const open = useScenariosStore((store) => store.open)
   const close = useScenariosStore((store) => store.close)
+  const showTab = useScenariosStore((store) => store.setTab)
+  const [sending, setSending] = useState(false)
+  const busy = useRef(false)
   const scope = scopeFor(form.scope ?? 'project', canShare)
 
-  // Окно закрыли или сменили другим, пока модель пишет, - черновик бросается: открыться ему
-  // потом некуда. Окно, ушедшее вместе с видом, остаётся в сторе - и запрос идёт дальше.
-  useEffect(
-    () => () => {
-      if (useScenariosStore.getState().modal?.kind !== 'author') cancelRunning()
-    },
-    [],
-  )
-
   const write = async () => {
-    const { description, drafting, update, reset } = useAuthorStore.getState()
-    const text = description.trim()
+    const text = form.description.trim()
 
-    if (!text || drafting) return
+    if (!text || busy.current) return
 
-    const id = freshDraftId()
+    busy.current = true
+    setSending(true)
 
-    update({ drafting: { id, since: Date.now() }, error: '' })
+    try {
+      await writings.write(projectId, text, scope)
 
-    const outcome = await askDraft(() =>
-      invoke('scenarios:draft', { projectId, draftId: id, description: text, scope }),
-    )
-
-    if (useAuthorStore.getState().drafting?.id !== id) return
-
-    if (!outcome.ok) {
-      update({ drafting: null, error: outcome.cancelled ? '' : outcome.error })
-
-      return
+      if (seed) void writings.drop(seed.id)
+      form.reset()
+      showTab('library')
+      close()
+    } finally {
+      busy.current = false
+      setSending(false)
     }
-
-    reset()
-
-    if (useScenariosStore.getState().modal?.kind === 'author') {
-      open({ kind: 'editor', scenario: outcome.scenario, scope: outcome.scenario.scope })
-    }
-  }
-
-  const leave = () => {
-    cancelRunning()
-    form.update({ error: '' })
-    close()
   }
 
   const byHand = () => {
@@ -97,9 +58,10 @@ export const useScenarioDraft = (projectId: string, canShare: boolean) => {
   return {
     form,
     scope,
+    canWrite: Boolean(form.description.trim()) && !sending,
+    failure: seed?.failure ?? null,
     write: () => void write(),
-    cancel: cancelRunning,
-    leave,
+    leave: close,
     byHand,
     describe: (description: string) => form.update({ description }),
     choose: (chosen: ScenarioScope) => form.update({ scope: chosen }),

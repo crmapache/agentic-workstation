@@ -576,7 +576,7 @@ describe('инструменты самой IDE', () => {
     expect(ports.projects.open).not.toHaveBeenCalled()
   })
 
-  it('режим без вопросов агент не ставит сценарию, а заданию - сверх режима новых вкладок; поставленный человеком - остаётся', async () => {
+  it('режим без вопросов агент не ставит ни сценарию, ни заданию сверх режима новых вкладок; поставленный человеком - остаётся', async () => {
     const save = vi.fn(() =>
       Promise.resolve({ ok: true as const, state: null as never, taskId: 't1' }),
     )
@@ -628,6 +628,49 @@ describe('инструменты самой IDE', () => {
         .error,
     ).toBe(false)
     expect(saveScenario).toHaveBeenCalledTimes(1)
+  })
+
+  it('сценарию агент ставит режим до режима новых вкладок человека у его провайдера: bypass - если вкладки без вопросов, auto - никогда', async () => {
+    const saveScenario = vi.fn((_p: string, one: Scenario) =>
+      Promise.resolve({ ok: true as const, scenario: one }),
+    )
+    const scenarios = { save: saveScenario, fetch: () => Promise.resolve(null) }
+    const withMode = (permissionMode: string): Scenario => {
+      const one = scenario()
+
+      return { ...one, head: { ...one.head, provider: 'claude', permissionMode } }
+    }
+    const savedMode = () => saveScenario.mock.calls.at(-1)?.[1].head.permissionMode
+    const free = ideOf({ scenarios, newTabMode: 'bypassPermissions' })
+
+    expect(
+      (await free.call('save_scenario', { scenario: withMode('bypassPermissions') }, IN_WEB)).error,
+    ).toBe(false)
+    expect(savedMode()).toBe('bypassPermissions')
+    expect((await free.call('save_scenario', { scenario: withMode('auto') }, IN_WEB)).text).toBe(
+      "Only the person sets permission mode auto in a scenario, in its editor: the person's mode for new chats of claude is bypassPermissions, and auto is not for scenarios. You can set default, acceptEdits, plan, bypassPermissions.",
+    )
+
+    const careful = ideOf({ scenarios, newTabMode: 'acceptEdits' })
+
+    expect(
+      (await careful.call('save_scenario', { scenario: withMode('bypassPermissions') }, IN_WEB))
+        .text,
+    ).toBe(
+      "Only the person sets permission mode bypassPermissions in a scenario, in its editor: the person's mode for new chats of claude is acceptEdits, and auto is not for scenarios. You can set default, acceptEdits, plan.",
+    )
+    await careful.call('save_scenario', { scenario: withMode('acceptEdits') }, IN_WEB)
+    expect(savedMode()).toBe('acceptEdits')
+
+    // Вкладки в плане - не строже прежнего: «спрашивать» и план агент ставит всегда.
+    const planning = ideOf({ scenarios, newTabMode: 'plan' })
+
+    await planning.call('save_scenario', { scenario: withMode('default') }, IN_WEB)
+    expect(savedMode()).toBe('default')
+    expect(
+      (await planning.call('save_scenario', { scenario: withMode('acceptEdits') }, IN_WEB)).error,
+    ).toBe(true)
+    expect(saveScenario).toHaveBeenCalledTimes(3)
   })
 
   it('новое задание агента берёт режим новых вкладок человека; выше агент не поднимает, ниже - можно', async () => {

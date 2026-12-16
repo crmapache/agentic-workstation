@@ -83,7 +83,7 @@ export const TRACKER_TOOLS: NativeTool<WorkstationPorts>[] = [
       'A card may be bound to a scenario: sent to a queue (tracker_send_to_queue) it runs that scenario with the card text and is marked done when its queue item is done (a repeating card moves to its next due instead - do not mark it done again).',
       'A group with a day stands for that day (a flow of a week with a column per day): a card moved into it from another group gets that day as its due (its time stays), and the follow-ups that ride with it shift by as many days. Give the day to every group you make for one day.',
       'Ids here are what the other tracker_* tools take. Empty fields are left out; priority 1 is most urgent, 4 none; in_progress and done show only when true; due is local time; run is the queue item of the card on this computer.',
-      'locked: run - the scenario of the card is queued or running, locked: done - it has done the card; a locked card takes only description, in_progress and done.',
+      'locked: run - the scenario of the card is queued or running, locked: done - it has done the card; a locked card takes only title, subtitle, description, in_progress and done. A new text of a card still waiting in its queue reaches its run.',
     ].join(' '),
     access: 'read',
     inputSchema: {

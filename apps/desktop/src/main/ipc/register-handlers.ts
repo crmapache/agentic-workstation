@@ -22,8 +22,8 @@ import type { SecretsRuntime } from '../secrets/secrets-setup'
 import type { ServiceAiService } from '../service-ai/service-ai-service'
 import type { SoundsService } from '../sounds/sounds-service'
 import type { StatsService } from '../statistics/stats-service'
-import type { TaskAuthor } from '../tasks/task-author'
 import type { TaskService } from '../tasks/task-service'
+import type { TaskWritings } from '../tasks/task-writings'
 import type { TerminalService } from '../terminal/terminal-service'
 import type { TrackerRuntime } from '../tracker/tracker-setup'
 import type { UpdateService } from '../updates/update-service'
@@ -114,8 +114,8 @@ type Services = HandlerContext & {
   memorySaver: MemorySaverService
   /** Задания по расписанию (ADR 0069): задания, прогоны, их журналы. */
   tasks: TaskService
-  /** ИИ пишет задание из слов человека - для формы, без сохранения. */
-  taskAuthor: TaskAuthor
+  /** ИИ пишет задание из слов человека в фоне и сохраняет его сам (ADR 0213). */
+  taskWritings: TaskWritings
   /** Уведомления IDE (ADR 0069): вопросы прогонов, отчёты, напоминания от ИИ. */
   inbox: InboxService
   /** Панель открытых моделей (ADR 0084): её подключения - своими каналами. */
@@ -156,7 +156,7 @@ export const createInvokeHandlers = (services: Services): InvokeHandlers => {
     ),
     ...createIdePrefsHandlers(services.idePrefs),
     ...createCommitPushHandlers(workspace, services.commitPush),
-    ...createTasksHandlers(workspace, services.tasks, services.taskAuthor),
+    ...createTasksHandlers(services.tasks, services.taskWritings),
     ...createInboxHandlers(services.inbox),
     ...createTrackerHandlers(workspace, services.tracker.tracker, services.tracker.runs),
     ...createCloudHandlers(services.cloud.cloud),

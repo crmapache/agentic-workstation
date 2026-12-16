@@ -22,6 +22,17 @@ export const useTasks = () =>
     staleTime: Infinity,
   })
 
+/**
+ * Задания, которые ИИ пишет в фоне, и его отказы (ADR 0213) - плашки над списком проекта. Владелец -
+ * главный процесс: письмо идёт и при закрытом окне задания, и в чужом проекте.
+ */
+export const useTaskWritings = () =>
+  useQuery({
+    queryKey: QUERY_KEYS.taskWritings,
+    queryFn: () => invoke('tasks:writings'),
+    staleTime: Infinity,
+  })
+
 /** Провайдер прогона по зеркалу заданий: его разговор открывается в панели этого провайдера. */
 export const runProviderOf = (queryClient: QueryClient, runId: string): ProviderId =>
   queryClient.getQueryData<TasksState>(QUERY_KEYS.tasks)?.runs.find((run) => run.id === runId)
@@ -79,5 +90,9 @@ export const useTasksSync = () => {
 
     // Жизнь поручения меняется и без перемены прогона: сторож проверил, судья сказал «шум».
     void queryClient.invalidateQueries({ queryKey: QUERY_KEYS.taskGoals })
+  })
+
+  useIpcEvent('tasks:writingsChanged', (writings) => {
+    queryClient.setQueryData(QUERY_KEYS.taskWritings, writings)
   })
 }

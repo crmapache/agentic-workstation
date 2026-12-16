@@ -1,5 +1,6 @@
 import type { ProviderId } from '@shared/providers'
 import type {
+  ScenarioWriting,
   ScenarioSaveOutcome,
   ScenarioShelvesView,
   ScenarioDraftOutcome,
@@ -8,6 +9,8 @@ import type { Scenario, ScenarioCode } from '@shared/scenarios'
 
 import type { ScenarioProvider } from '../providers/scenario-provider'
 import type { RunDesk } from './run-desk'
+import { scenarioWritings } from './scenario-writings'
+import type { ScenarioWritings } from './scenario-writings'
 import { withAccRuns } from './store/acc-runs'
 import { scopeOf, parseScenario } from './store/scenario-parse'
 
@@ -18,6 +21,8 @@ export type ShelvesHost = {
   service?: (() => ProviderId) | undefined
   dataDir: string
   onShelves: (projectPath: string) => void
+  /** Плашки сценариев, которые ИИ пишет в фоне, - все проекты разом (ADR 0213). */
+  onWritings: (writings: ScenarioWriting[]) => void
 }
 
 /**
@@ -28,8 +33,19 @@ export type ShelvesHost = {
 export class ScenarioShelves {
   /** Черновики, которые пишутся сейчас, - у какого провайдера: отмена идёт к нему. */
   private readonly drafting = new Map<string, ScenarioProvider>()
+  /**
+   * Сценарии, которые ИИ пишет в фоне по словам человека (ADR 0213): черновик - здесь же, готовый
+   * встаёт на полку через save.
+   */
+  readonly writings: ScenarioWritings
 
-  constructor(private readonly host: ShelvesHost) {}
+  constructor(private readonly host: ShelvesHost) {
+    this.writings = scenarioWritings({
+      shelves: this,
+      onChange: host.onWritings,
+      now: () => Date.now(),
+    })
+  }
 
   async view(projectPath: string): Promise<ScenarioShelvesView> {
     const desk = this.host.desk(projectPath)

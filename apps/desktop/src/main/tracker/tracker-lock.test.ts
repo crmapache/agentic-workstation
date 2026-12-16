@@ -50,33 +50,85 @@ const sentCard = async () => {
 }
 
 describe('карточка со сценарием в работе', () => {
-  it('в очереди, у очереди на человеке и в прогоне правятся только описание и «сделано»', async () => {
+  it('в очереди, у очереди на человеке и в прогоне правятся только текст и отметки', async () => {
     const kit = await sentCard()
 
     expect((await kit.cardNow())?.lock).toBe('run')
-    expect(await kit.update({ title: 'B' })).toBe('locked')
     expect(await kit.update({ priority: 1 })).toBe('locked')
     expect(await kit.update({ due: { date: '2026-11-30', time: null } })).toBe('locked')
     expect(await kit.update({ scenario: null })).toBe('locked')
     expect(await kit.update({ autoRun: true })).toBe('locked')
-    expect(await kit.update({ description: 'заметка' })).toBe('ok')
+    expect(await kit.update({ title: 'B', subtitle: 'под', description: 'заметка' })).toBe('ok')
     // «В работе» поля сценария не трогает (ADR 0158).
     expect(await kit.update({ doing: true })).toBe('ok')
     expect((await kit.cardNow())?.doing).toBe(true)
     // Поле с прежним значением - не правка: модель может прислать его вместе с описанием.
-    expect(await kit.update({ title: 'A', description: 'ещё заметка' })).toBe('ok')
+    expect(await kit.update({ priority: 4, description: 'ещё заметка' })).toBe('ok')
 
     kit.item.refusal = 'noCli'
     kit.runs.queuesChanged()
     expect((await kit.cardNow())?.run?.state).toBe('refused')
-    expect(await kit.update({ title: 'B' })).toBe('locked')
+    expect(await kit.update({ title: 'C' })).toBe('ok')
+    expect(await kit.update({ priority: 2 })).toBe('locked')
 
     kit.item.refusal = null
     kit.item.state = 'running'
     kit.runs.queuesChanged()
     expect((await kit.cardNow())?.lock).toBe('run')
-    expect(await kit.update({ subtitle: 'B' })).toBe('locked')
-    expect((await kit.cardNow())?.title).toBe('A')
+    expect(await kit.update({ subtitle: 'D' })).toBe('ok')
+    expect(await kit.update({ priority: 2 })).toBe('locked')
+    expect((await kit.cardNow())?.title).toBe('C')
+  })
+
+  it('текст ждущей карточки доезжает до её элемента очереди, начатый прогон его не берёт', async () => {
+    const kit = await sentCard()
+
+    expect(kit.item.inputs).toEqual({ task: 'A\n\nabout A' })
+
+    await kit.update({ title: 'B', subtitle: 'под', description: 'новое' })
+    await kit.runs.texts.follow()
+    expect(kit.item.inputs).toEqual({ task: 'B\nпод\n\nновое' })
+
+    // Очередь отказала и ждёт человека - элемент всё ещё ждёт и берёт текст.
+    kit.item.refusal = 'noCli'
+    kit.runs.queuesChanged()
+    await kit.update({ title: 'C' })
+    await kit.runs.texts.follow()
+    expect(kit.item.inputs).toEqual({ task: 'C\nпод\n\nновое' })
+
+    kit.item.refusal = null
+    kit.item.state = 'running'
+    kit.runs.queuesChanged()
+    await kit.update({ title: 'D' })
+    await kit.runs.texts.follow()
+    expect(kit.item.inputs).toEqual({ task: 'C\nпод\n\nновое' })
+    expect(kit.retexts).toHaveLength(2)
+  })
+
+  it('ждущая пометка берёт новый заголовок карточки; правка без нового текста сценарий не читает', async () => {
+    const kit = await runsKit([scenario('fix', ['task'])])
+
+    closers.push(() => kit.service.close())
+
+    const note = await kit.card('О колонке', null)
+    const bound = await kit.card('B', {})
+
+    await kit.runs.send(PLACE, {
+      source: { kind: 'group', groupId: kit.groupId },
+      target: { kind: 'new', worktree: false },
+    })
+    await kit.runs.texts.follow()
+
+    const [noteItem] = kit.queues[0]?.items ?? []
+    const reads = kit.fetched.length
+
+    await kit.apply({ kind: 'card.update', id: note, fields: { title: 'Про колонку' } })
+    await kit.apply({ kind: 'card.update', id: bound, fields: { doing: true } })
+    await kit.runs.texts.follow()
+
+    expect(noteItem?.scenarioName).toBe('Про колонку')
+    expect(kit.retexts).toEqual([{ itemId: noteItem?.id, title: 'Про колонку' }])
+    expect(kit.fetched).toHaveLength(reads)
   })
 
   it('упавший или остановленный прогон открывает карточку', async () => {
@@ -103,11 +155,11 @@ describe('карточка со сценарием в работе', () => {
     kit.queues.splice(0)
     kit.runs.queuesChanged()
     expect(await kit.cardNow()).toMatchObject({ run: { state: 'gone' }, lock: 'done' })
-    expect(await kit.update({ title: 'B' })).toBe('locked')
-    expect(await kit.update({ description: 'итог' })).toBe('ok')
+    expect(await kit.update({ priority: 1 })).toBe('locked')
+    expect(await kit.update({ title: 'B', description: 'итог' })).toBe('ok')
 
-    expect(await kit.update({ done: false, title: 'B' })).toBe('ok')
-    expect(await kit.cardNow()).toMatchObject({ done: false, title: 'B', lock: null })
+    expect(await kit.update({ done: false, priority: 1 })).toBe('ok')
+    expect(await kit.cardNow()).toMatchObject({ done: false, title: 'B', priority: 1, lock: null })
 
     // Отмеченная снова руками - сделана человеком, а не сценарием: открыта.
     expect(await kit.update({ done: true })).toBe('ok')
@@ -119,8 +171,8 @@ describe('карточка со сценарием в работе', () => {
 
     kit.item.state = 'done'
     kit.runs.queuesChanged()
-    expect(await kit.update({ doing: true, title: 'B' })).toBe('ok')
-    expect(await kit.cardNow()).toMatchObject({ doing: true, done: false, title: 'B', lock: null })
+    expect(await kit.update({ doing: true, priority: 1 })).toBe('ok')
+    expect(await kit.cardNow()).toMatchObject({ doing: true, done: false, priority: 1, lock: null })
   })
 
   it('отмеченная руками карточка со сценарием и карточка-пометка не закрыты', async () => {

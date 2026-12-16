@@ -2,10 +2,17 @@ import styles from '../TasksView.module.scss'
 import type { TaskListProps } from '../TasksView.types'
 import { lastRunOf } from '../TasksView.utils'
 import { TaskRow } from './TaskRow'
+import { WritingNotice } from './WritingNotice'
 
-/** Задания открытого проекта строками; у поручения - сводка его живой жизни. */
-export const TaskList = ({ tasks, runs, goals, now }: TaskListProps) => (
+/**
+ * Задания открытого проекта строками; у поручения - сводка его живой жизни. Сверху - плашки
+ * заданий, которые ИИ пишет в фоне (ADR 0213): новое встанет строкой по имени, а плашка видна сразу.
+ */
+export const TaskList = ({ writings, tasks, runs, goals, now }: TaskListProps) => (
   <div className={styles.list}>
+    {writings.map((writing) => (
+      <WritingNotice key={writing.id} writing={writing} />
+    ))}
     {tasks.map((task) => (
       <TaskRow
         key={task.id}

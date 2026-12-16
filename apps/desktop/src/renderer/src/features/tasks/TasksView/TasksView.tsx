@@ -13,7 +13,7 @@ import { TaskModal } from '../TaskModal/TaskModal'
 import { TaskRunModal } from '../TaskRunModal/TaskRunModal'
 import { useNow } from '../../../lib/now.hooks'
 import { useTaskRunStore } from '../../../state/task-run.store'
-import { useTasks } from '../../../state/tasks.queries'
+import { useTasks, useTaskWritings } from '../../../state/tasks.queries'
 import { useActiveProject } from '../../../state/workspace.queries'
 import styles from './TasksView.module.scss'
 import { RunList } from './parts/RunList'
@@ -22,7 +22,8 @@ import { TaskList } from './parts/TaskList'
 /**
  * Задания (ADR 0069) и поручения (ADR 0080) - вид середины окна: задания открытого проекта и их
  * прогоны. Задание принадлежит проекту, как очередь (ADR 0072): чужие здесь не видны, а идут
- * сами. Задание правится окном по центру, прогон - своим окном с отчётом и разговором.
+ * сами. Задание правится окном по центру, прогон - своим окном с отчётом и разговором. Задания,
+ * которые ИИ пишет в фоне, - плашками над списком (ADR 0213).
  */
 export const TasksView = () => {
   const { t } = useTranslation()
@@ -31,6 +32,7 @@ export const TasksView = () => {
   const tab = useTasksStore((state) => state.tab)
   const setTab = useTasksStore((state) => state.setTab)
   const editing = useTasksStore((state) => state.editing)
+  const seed = useTasksStore((state) => state.seed)
   const edit = useTasksStore((state) => state.edit)
   const runId = useTaskRunStore((state) => state.runId)
   const now = useNow(true, CLOCK_TICK_MS)
@@ -39,6 +41,9 @@ export const TasksView = () => {
     .filter((task) => task.projectPath === root)
     .sort((left, right) => left.name.localeCompare(right.name))
   const runs = (data?.runs ?? []).filter((run) => run.projectPath === root)
+  const writings = (useTaskWritings().data ?? []).filter(
+    (writing) => writing.draft.projectPath === root,
+  )
   const counts = { tasks: tasks.length, runs: runs.length }
   const tabs = TASK_TABS.map((id) => ({ id, label: t(`tasks.tabs.${id}`), count: counts[id] }))
   const newButton = (
@@ -67,7 +72,7 @@ export const TasksView = () => {
         <div className={styles.page}>
           {tab === 'runs' ? (
             <RunList runs={runs} now={now} />
-          ) : tasks.length === 0 ? (
+          ) : tasks.length === 0 && writings.length === 0 ? (
             <EmptyState
               icon={CalendarClock}
               title={t('tasks.empty.title')}
@@ -75,11 +80,17 @@ export const TasksView = () => {
               action={newButton}
             />
           ) : (
-            <TaskList tasks={tasks} runs={runs} goals={data?.goals ?? []} now={now} />
+            <TaskList
+              writings={writings}
+              tasks={tasks}
+              runs={runs}
+              goals={data?.goals ?? []}
+              now={now}
+            />
           )}
         </div>
       </div>
-      {editing !== undefined && <TaskModal taskId={editing} />}
+      {editing !== undefined && <TaskModal taskId={editing} seed={seed} />}
       {runId && <TaskRunModal runId={runId} />}
     </div>
   )

@@ -11,7 +11,7 @@ export const featureServices = (features: IdeFeatures) => ({
   stats: features.statistics.stats,
   remote: features.remote,
   tasks: features.tasks,
-  taskAuthor: features.taskAuthor,
+  taskWritings: features.taskWritings,
   inbox: features.inbox,
   definitions: features.definitions,
   memorySaver: features.memorySaver,

@@ -1,3 +1,4 @@
+import type { ScenarioWriting } from '@shared/scenario-view'
 import type { Scenario, ScenarioCode, ScenarioScope } from '@shared/scenarios'
 import type { RunPlace } from '@shared/ipc/scenarios.contract'
 
@@ -12,7 +13,8 @@ export type ScenariosModal =
   | { kind: 'launch'; scenarioId?: string; scope?: ScenarioScope; queueId?: string }
   | { kind: 'run'; place: RunPlace; runId: string }
   | { kind: 'editor'; scenario: Scenario | null; scope: ScenarioScope }
-  | { kind: 'author' }
+  /** Новый сценарий словами; seed - отказ письма ИИ, открытый по Edit на плашке (ADR 0213). */
+  | { kind: 'author'; seed?: ScenarioWriting }
   | { kind: 'schedule'; scheduleId?: string; scenarioId?: string; scope?: ScenarioScope }
   | { kind: 'worktreeRemove'; queueId: string }
   | { kind: 'hours'; queueId: string }

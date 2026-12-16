@@ -1,25 +1,24 @@
-import { useRef, useState, useEffect } from 'react'
+import { useRef, useState } from 'react'
 
-import type { TaskAuthored, TaskAuthorOutcome } from '@shared/task-author'
+import type { TaskWriting } from '@shared/task-author'
 import type { TaskDraft } from '@shared/tasks'
 
 import { useTaskActions } from '../tasks.actions'
 import { useTasksStore } from '../tasks.store'
 import type { ScheduleForm } from '../tasks.types'
 import { formOf, draftOf, blankDraft, scheduleOf } from '../tasks.utils'
-import { invoke } from '../../../lib/ipc'
 import { useProviders, effectiveProvider } from '../../../state/providers.queries'
 import { useTaskRunStore } from '../../../state/task-run.store'
 import { useTasks } from '../../../state/tasks.queries'
 import { useWorkspace, useActiveProject } from '../../../state/workspace.queries'
-import type { AuthorFailure, AuthorWriting } from './TaskModal.types'
 
 /**
  * Форма задания: черновик и ритм формы, сохранить и удалить. Задание принадлежит проекту, как
  * очередь: новое встаёт в проект открытой вкладки, правка может перенести его в другой (ADR
- * 0081). Удаление - вторым нажатием.
+ * 0081). Удаление - вторым нажатием. Отказ письма ИИ (seed, ADR 0213) открывается с той формой,
+ * поверх которой ИИ писал, и его плашка уходит, когда задание сохранено.
  */
-export const useTaskForm = (taskId: string | null) => {
+export const useTaskForm = (taskId: string | null, seed: TaskWriting | null) => {
   const task = useTasks().data?.tasks.find((one) => one.id === taskId) ?? null
   const { data: workspace } = useWorkspace()
   const active = useActiveProject()
@@ -27,12 +26,15 @@ export const useTaskForm = (taskId: string | null) => {
   const close = useTasksStore((state) => state.closeEditor)
   const closeRun = useTaskRunStore((state) => state.close)
   const providers = useProviders().data ?? []
-  const [stored, setDraft] = useState<TaskDraft>(() =>
-    task ? draftOf(task) : blankDraft(active?.rootPath ?? workspace?.projects[0]?.rootPath ?? ''),
-  )
+  const [stored, setDraft] = useState<TaskDraft>(() => {
+    if (task) return draftOf(task)
+
+    return seed?.draft ?? blankDraft(active?.rootPath ?? workspace?.projects[0]?.rootPath ?? '')
+  })
   // Провайдер нового задания, пока человек его не выбрал, считается при показе: список
   // провайдеров мог ещё не прийти, а застывший Claude у машины только с Codex упал бы в свой час.
-  const [providerChosen, setProviderChosen] = useState(task !== null)
+  // У отказа письма ИИ провайдер уже стоял в форме, когда нажали Write task.
+  const [providerChosen, setProviderChosen] = useState(task !== null || seed !== null)
   const provider = effectiveProvider(providers, providerChosen ? stored.provider : null)
   const draft = providerChosen || !provider ? stored : { ...stored, provider: provider.id }
   const [schedule, setSchedule] = useState<ScheduleForm>(() => formOf(stored.schedule, Date.now()))
@@ -47,14 +49,11 @@ export const useTaskForm = (taskId: string | null) => {
     change({ schedule: scheduleOf(next) })
   }
 
-  /** Задание от ИИ - в форму поверх черновика: проект, модель и разрешения остаются за человеком. */
-  const apply = (authored: TaskAuthored) => {
-    setDraft((current) => ({ ...current, ...authored }))
-    setSchedule(formOf(authored.schedule, Date.now()))
-  }
-
   const save = async () => {
-    if (await actions.save({ ...draft, schedule: scheduleOf(schedule) })) close()
+    if (!(await actions.save({ ...draft, schedule: scheduleOf(schedule) }))) return
+
+    if (seed) void actions.dropWriting(seed.id)
+    close()
   }
 
   const remove = async () => {
@@ -75,7 +74,6 @@ export const useTaskForm = (taskId: string | null) => {
     canSave: Boolean(draft.name.trim() && draft.prompt.trim() && draft.projectPath),
     change,
     changeSchedule,
-    apply,
     save,
     remove,
     close,
@@ -83,82 +81,45 @@ export const useTaskForm = (taskId: string | null) => {
 }
 
 /**
- * Отказ IPC - тоже ответ, а не вечное «пишет». Словами окна, кодом: текст исключения главного
- * процесса (он по-русски) в английский интерфейс не попадает, а уходит в журнал.
+ * Вкладка «With AI»: слова человека уходят ИИ в фоне (ADR 0213) - окно закрывается сразу, в списке
+ * проекта встаёт плашка с отменой, написанное сохраняется само. С ними едет форма (проект,
+ * провайдер, модель, разрешения): на ней задание и встанет. Пока главный процесс принимает
+ * просьбу, второе нажатие не проходит - двойной клик завёл бы два задания. Отказ, открытый по
+ * Edit (seed), показывается под словами, а его плашка уходит, когда встала новая.
  */
-const askAuthor = async (request: () => Promise<TaskAuthorOutcome>): Promise<TaskAuthorOutcome> => {
-  try {
-    return await request()
-  } catch (error) {
-    console.warn('[tasks] ИИ не написал задание:', error)
-
-    return { ok: false, cancelled: false, error: 'failed', detail: '' }
-  }
-}
-
-/**
- * Вкладка «With AI»: слова человека, ИИ пишет по ним задание, написанное уходит в форму
- * (onWritten) - сохраняет человек. Ответ кладётся, только если запрос всё ещё тот: остановленный
- * не должен переписать форму, которую человек уже правит. Окно закрыли, пока ИИ пишет, -
- * запрос отменяется: открыть написанное уже некуда.
- */
-export const useTaskAuthor = (projectPath: string, onWritten: (task: TaskAuthored) => void) => {
-  const projectId = useWorkspace().data?.projects.find(
-    (project) => project.rootPath === projectPath,
-  )?.id
-  const [description, setDescription] = useState('')
-  const [writing, setWriting] = useState<AuthorWriting | null>(null)
-  const [failure, setFailure] = useState<AuthorFailure | null>(null)
-  const asking = useRef<string | null>(null)
-
-  useEffect(
-    () => () => {
-      if (asking.current) void invoke('tasks:cancelAuthor', { authorId: asking.current })
-    },
-    [],
-  )
+export const useTaskAuthor = (draft: TaskDraft, seed: TaskWriting | null) => {
+  const actions = useTaskActions()
+  const close = useTasksStore((state) => state.closeEditor)
+  const showTab = useTasksStore((state) => state.setTab)
+  const [description, setDescription] = useState(seed?.description ?? '')
+  const [sending, setSending] = useState(false)
+  const busy = useRef(false)
 
   const write = async () => {
     const text = description.trim()
 
-    if (!text || !projectId || asking.current) return
+    if (!text || !draft.projectPath || busy.current) return
 
-    const id = crypto.randomUUID()
+    busy.current = true
+    setSending(true)
 
-    asking.current = id
-    setWriting({ id, since: Date.now() })
-    setFailure(null)
+    try {
+      if (!(await actions.author(text, draft))) return
 
-    const outcome = await askAuthor(() =>
-      invoke('tasks:author', { projectId, authorId: id, description: text }),
-    )
-
-    if (asking.current !== id) return
-
-    asking.current = null
-    setWriting(null)
-
-    if (outcome.ok) onWritten(outcome.task)
-    else if (!outcome.cancelled) setFailure({ error: outcome.error, detail: outcome.detail })
-  }
-
-  const stop = () => {
-    const id = asking.current
-
-    if (!id) return
-
-    asking.current = null
-    setWriting(null)
-    void invoke('tasks:cancelAuthor', { authorId: id })
+      if (seed) void actions.dropWriting(seed.id)
+      showTab('tasks')
+      close()
+    } finally {
+      busy.current = false
+      setSending(false)
+    }
   }
 
   return {
     description,
-    writing,
-    failure,
-    canWrite: Boolean(description.trim() && projectId),
+    failure: seed?.failure ?? null,
+    canWrite: Boolean(description.trim() && draft.projectPath) && !sending,
     describe: setDescription,
     write: () => void write(),
-    stop,
   }
 }

@@ -5,6 +5,7 @@ import type { Task, TaskMode, TaskDraft, TaskSchedule } from '@shared/tasks'
 
 import { numberArg, stringArg, booleanArg, ArgumentError } from '../native-tools'
 import type { WorkstationPorts } from '../../../workstation/workstation-link'
+import { isWithin } from './mode-freedom'
 import {
   timeOf,
   clockOf,
@@ -97,18 +98,6 @@ const scheduleArg = (args: Record<string, unknown>, base: TaskSchedule): TaskSch
   }
 }
 
-/**
- * Режимы задания по свободе: только чтение, каждый шаг у человека, правки сами, классификатор,
- * всё без вопросов. Агент ставит любой не выше режима новых вкладок человека (ADR 0121).
- */
-const MODE_FREEDOM: Record<TaskMode, number> = {
-  readOnly: 0,
-  default: 1,
-  acceptEdits: 2,
-  auto: 3,
-  bypassPermissions: 4,
-}
-
 /** Режим вкладки как режим задания: плана у задания нет (никто не одобрит), он - «спрашивать». */
 const asTaskMode = (mode: PermissionMode | undefined): TaskMode =>
   TASK_MODES.find((one) => one === mode) ?? 'default'
@@ -146,10 +135,8 @@ const runnerOf = async (
   }
 
   // Свой прежний режим задания - не повышение: его уже поставил человек или потолок того дня.
-  if (named && named !== base.permissionMode && MODE_FREEDOM[named] > MODE_FREEDOM[ceiling]) {
-    const allowed = TASK_MODES.filter(
-      (mode) => fits(mode) && MODE_FREEDOM[mode] <= MODE_FREEDOM[ceiling],
-    )
+  if (named && named !== base.permissionMode && !isWithin(named, ceiling)) {
+    const allowed = TASK_MODES.filter((mode) => fits(mode) && isWithin(mode, ceiling))
 
     throw new ArgumentError(
       `Only the person sets permission mode ${named}, in the task window: the person's mode for new chats is ${ceiling}. You can set ${allowed.join(', ')}.`,

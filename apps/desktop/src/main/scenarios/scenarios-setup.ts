@@ -71,6 +71,7 @@ export const startScenarios = async (setup: ScenariosSetup): Promise<ScenarioSer
         setup.taps?.onQueues()
       },
       onShelves: (projectPath, view) => broadcast('scenarios:shelves', { projectPath, view }),
+      onWritings: (writings) => broadcast('scenarios:writingsChanged', writings),
       onRun: (projectPath, run) => {
         broadcast('scenarios:run', { projectPath, run })
         setup.taps?.onRun(run)

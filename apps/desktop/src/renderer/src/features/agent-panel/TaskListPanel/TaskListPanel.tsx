@@ -1,4 +1,3 @@
-import { useState } from 'react'
 import clsx from 'clsx'
 import { ListTodo } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
@@ -10,6 +9,7 @@ import { Spinner } from '@agentic-workstation/ui/Spinner'
 import { Tooltip } from '@agentic-workstation/ui/Tooltip'
 
 import { ROW_ICON_SIZE, ROW_ICON_STROKE } from '../panel.constants'
+import { useTaskListStore } from '../task-list.store'
 import { STATE_ICON, PAUSED_ICON, STATE_CLASS } from './TaskListPanel.constants'
 import styles from './TaskListPanel.module.scss'
 import type { TaskListPanelProps } from './TaskListPanel.types'
@@ -21,16 +21,16 @@ import { taskText } from './TaskListPanel.utils'
  * модель за них бралась. Свёрнутый - одна строка с текущей задачей. Идущая задача крутится,
  * только пока в разговоре что-то идёт; модель кончила ход, не закрыв её, - пауза: иначе
  * человек ждал бы работы, которой нет. Плитка - общая карточка, сворачивается до шапки: счёт и
- * свёрнутая текущая задача - в строке подписи.
+ * свёрнутая текущая задача - в строке подписи. По умолчанию свёрнута; развёрнута ли - одно на
+ * все разговоры и помнится (task-list.store), а не сбрасывается сменой вкладки.
  */
 export const TaskListPanel = ({ tasks, isWorking }: TaskListPanelProps) => {
   const { t } = useTranslation()
-  const [isOpen, setIsOpen] = useState(true)
+  const isOpen = useTaskListStore((state) => state.isOpen)
+  const toggle = useTaskListStore((state) => state.toggle)
   const done = tasks.filter((task) => task.state === 'completed').length
   const current = tasks.find((task) => task.state === 'in_progress')
   const paused = t('agentPanel.tasks.paused')
-
-  const handleToggle = () => setIsOpen((value) => !value)
 
   return (
     <Card
@@ -50,7 +50,7 @@ export const TaskListPanel = ({ tasks, isWorking }: TaskListPanelProps) => {
       collapse={{
         expanded: isOpen,
         label: isOpen ? t('agentPanel.tasks.collapse') : t('agentPanel.tasks.expand'),
-        onToggle: handleToggle,
+        onToggle: toggle,
       }}>
       <ul className={styles.list}>
         {tasksByProgress(tasks).map((task) => {

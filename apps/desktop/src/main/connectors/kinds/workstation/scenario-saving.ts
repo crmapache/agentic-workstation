@@ -1,8 +1,11 @@
+import type { PermissionMode } from '@shared/conversation'
+import { PERMISSION_MODES } from '@shared/conversation'
 import type { Scenario, ScenarioScope } from '@shared/scenarios'
 
 import { ArgumentError } from '../native-tools'
 import type { WorkstationPorts } from '../../../workstation/workstation-link'
 import { freshId, scopeOf } from '../../../scenarios/store/scenario-parse'
+import { isWithin, isPermissionMode } from './mode-freedom'
 
 /** Полка из аргументов; не названа - проектная. */
 export const scopeArg = (args: Record<string, unknown>): ScenarioScope => scopeOf(args['scope'])
@@ -38,18 +41,23 @@ export const shelfToSave = async (
   return personal ? 'user' : 'project'
 }
 
-/** Режимы головы и карточек, которые агент пишет сам: спрашивать, только планировать, только читать. */
-const AGENT_MODES: readonly string[] = ['', 'default', 'plan', 'readOnly']
-
 const modesOf = (scenario: Scenario): string[] => [
   scenario.head.permissionMode,
   ...scenario.stages.flatMap((stage) => stage.cards.map((card) => card.permissionMode)),
 ]
 
 /**
- * Режим без вопросов (правки сами, bypass) в сценарии ставит только человек в редакторе: иначе
- * агент написал бы себе исполнителя без вопросов и запустил бы его. Режимы, которые уже стоят в
- * этом сценарии на любой полке, - решение человека, их правка не трогает.
+ * Режимы сценария у провайдера: его режимы без `auto` - решение классификатора за человека в
+ * прогоне без присмотра не даётся (как в редакторе сценария). Панели нет - режимы сценария Claude.
+ */
+const scenarioModes = (modes: readonly PermissionMode[] | undefined): PermissionMode[] =>
+  (modes ?? PERMISSION_MODES).filter((mode) => mode !== 'auto')
+
+/**
+ * Режим, который агент ставит сценарию (ADR 0214): любой режим сценария не свободнее режима новых
+ * вкладок человека у провайдера сценария в этом проекте - как у задания (ADR 0121); «спрашивать» и
+ * план - всегда. Новые вкладки без вопросов - и сценарий от агента может работать без вопросов.
+ * Режимы, которые уже стоят в этом сценарии на любой полке, - решение человека, правка их не трогает.
  */
 export const checkModes = async (scenario: Scenario, path: string, ports: WorkstationPorts) => {
   const stored = scenario.id
@@ -59,11 +67,19 @@ export const checkModes = async (scenario: Scenario, path: string, ports: Workst
       ])
     : []
   const kept = new Set(stored.flatMap((one) => (one ? modesOf(one) : [])))
-  const raised = modesOf(scenario).find((mode) => !AGENT_MODES.includes(mode) && !kept.has(mode))
+  const { provider } = scenario.head
+  const port = ports.panels().find((one) => one.provider === provider)
+  const human = await port?.newTabMode?.(path)
+  const ceiling = human && !isWithin(human, 'default') ? human : 'default'
+  const fits = (mode: string) =>
+    mode === '' || (isPermissionMode(mode) && mode !== 'auto' && isWithin(mode, ceiling))
+  const raised = modesOf(scenario).find((mode) => !kept.has(mode) && !fits(mode))
 
   if (raised) {
+    const allowed = scenarioModes(port?.info()?.modes).filter((mode) => isWithin(mode, ceiling))
+
     throw new ArgumentError(
-      `Only the person sets permission mode ${raised} in a scenario, in its editor. Use default or plan.`,
+      `Only the person sets permission mode ${raised} in a scenario, in its editor: the person's mode for new chats of ${provider} is ${ceiling}, and auto is not for scenarios. You can set ${allowed.join(', ')}.`,
     )
   }
 }

@@ -29,11 +29,12 @@ import { JsonFile } from '../storage/json-file'
 import { openExternalWeb } from '../window/open-external'
 import type { WorkspaceService } from '../workspace/workspace-service'
 import type { PanelRegistry } from '../agents/panel/panel-registry'
-import type { TaskAuthor } from './task-author'
 import { TaskBook } from './task-book'
 import type { StoredTasks } from './task-book'
 import { taskChats } from './task-chats'
 import { TaskService } from './task-service'
+import { taskWritings } from './task-writings'
+import type { TaskWritings } from './task-writings'
 
 /** Такт часов заданий и напоминаний: срок «в 9:00» сработает не позже 9:00:20. */
 const TICK_MS = 20 * SECOND_MS
@@ -66,8 +67,8 @@ export type TasksSetup = {
 export type Tasks = {
   tasks: TaskService
   inbox: InboxService
-  /** ИИ пишет задание из слов человека - для формы, без сохранения. */
-  author: TaskAuthor
+  /** ИИ пишет задание из слов человека в фоне и сохраняет его сам (ADR 0213). */
+  writings: TaskWritings
   shutdown: () => Promise<void>
 }
 
@@ -190,6 +191,14 @@ export const startTasks = async (setup: TasksSetup): Promise<Tasks> => {
   for (const run of interrupted) inbox.finished(run, tasks.task(run.taskId))
   tasks.restoreGoals()
 
+  const writings = taskWritings({
+    author: serviceTaskAuthor(work, connectors),
+    save: (draft) => tasks.save(draft),
+    folderKnown: (path) => knownFolders().includes(path),
+    onChange: (list) => broadcast('tasks:writingsChanged', list),
+    now: () => Date.now(),
+  })
+
   const tick = () => {
     inbox.tick()
     void tasks.tick().catch((error: unknown) => console.warn('[tasks] такт часов упал:', error))
@@ -204,8 +213,9 @@ export const startTasks = async (setup: TasksSetup): Promise<Tasks> => {
   return {
     tasks,
     inbox,
-    author: serviceTaskAuthor(work, connectors),
+    writings,
     shutdown: () => {
+      writings.stopAll()
       clearInterval(clock)
       clearTimeout(first)
       powerMonitor.off('resume', tick)

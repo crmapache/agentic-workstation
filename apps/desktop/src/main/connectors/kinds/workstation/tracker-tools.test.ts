@@ -127,6 +127,8 @@ const ideOf = async (allowed?: (path: string) => boolean) => {
     placeholder,
     act: () => Promise.resolve(null),
     queues: () => queues,
+    // Текст ждущего элемента проверяет tracker-lock.test.ts.
+    retext: () => Promise.resolve(false),
   })
   const ports: WorkstationPorts = {
     projects: { state: () => WORKSPACE, open: vi.fn(() => Promise.resolve(WORKSPACE)) },
@@ -532,11 +534,13 @@ describe('трекер в инструментах самой IDE', () => {
       run: { state: 'waiting', queue_id: 'queue-1', item_id: 'item-1' },
       locked: 'run',
     })
-    // Карточка в очереди закрыта: заголовок - отказ словами, описание правится.
-    expect((await call('tracker_save_card', { id: a, title: 'A!' })).text).toContain(
+    // Карточка в очереди закрыта: приоритет - отказ словами, текст правится.
+    expect((await call('tracker_save_card', { id: a, priority: 1 })).text).toContain(
       'The card is locked',
     )
-    expect((await call('tracker_save_card', { id: a, description: 'note' })).error).toBe(false)
+    expect(
+      (await call('tracker_save_card', { id: a, title: 'A!', description: 'note' })).error,
+    ).toBe(false)
     expect((await call('tracker_send_to_queue', { group_id: groupId })).text).toContain(
       'Nothing to send',
     )

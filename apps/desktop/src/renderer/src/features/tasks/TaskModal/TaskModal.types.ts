@@ -1,4 +1,4 @@
-import type { TaskAuthorError } from '@shared/task-author'
+import type { TaskWriting, TaskWritingFailure } from '@shared/task-author'
 import type { Task, TaskDraft } from '@shared/tasks'
 
 import type { ScheduleForm } from '../tasks.types'
@@ -6,6 +6,8 @@ import type { ScheduleForm } from '../tasks.types'
 export type TaskModalProps = {
   /** Правка задания по id; null - новое. */
   taskId: string | null
+  /** Отказ письма ИИ, открытый по Edit на плашке (ADR 0213); иначе null. */
+  seed: TaskWriting | null
 }
 
 export type ScheduleFieldsProps = {
@@ -25,20 +27,12 @@ export type GoalFieldsProps = RunOptionsProps
 /** Вкладка нового задания: написать с ИИ или заполнить форму руками. */
 export type TaskModalMode = 'ai' | 'form'
 
-/** ИИ пишет задание: номер запроса (по нему отмена) и с какого момента ждём. */
-export type AuthorWriting = { id: string; since: number }
-
-/** Почему ИИ не написал: код для слов окна и, у отказа CLI, его слова. */
-export type AuthorFailure = { error: TaskAuthorError; detail: string }
-
 export type AuthorPaneProps = {
   description: string
-  writing: AuthorWriting | null
-  failure: AuthorFailure | null
+  /** Отказ письма ИИ, открытый по Edit, - под словами; у нового - null. */
+  failure: TaskWritingFailure | null
   onDescribe: (description: string) => void
 }
-
-export type AuthorWaitProps = { since: number }
 
 export type ProjectFieldProps = {
   /** Задание, как оно сохранено: его проект - откуда перенос. */

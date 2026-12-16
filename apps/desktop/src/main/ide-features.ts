@@ -38,8 +38,8 @@ import { startSecrets } from './secrets/secrets-setup'
 import type { ServiceAiService } from './service-ai/service-ai-service'
 import type { Statistics } from './statistics/statistics-wiring'
 import { startStatistics } from './statistics/statistics-wiring'
-import type { TaskAuthor } from './tasks/task-author'
 import type { TaskService } from './tasks/task-service'
+import type { TaskWritings } from './tasks/task-writings'
 import { startTasks } from './tasks/tasks-setup'
 import type { TrackerRuntime } from './tracker/tracker-setup'
 import { startTracker } from './tracker/tracker-setup'
@@ -70,8 +70,8 @@ export type IdeFeatures = {
   /** Задания по расписанию и уведомления IDE (ADR 0069). */
   tasks: TaskService
   inbox: InboxService
-  /** ИИ пишет задание из слов человека. */
-  taskAuthor: TaskAuthor
+  /** ИИ пишет задание из слов человека в фоне (ADR 0213). */
+  taskWritings: TaskWritings
   /**
    * «Где определено» для редактора (ADR 0061). Процесс с компилятором TypeScript поднимется первым
    * ⌘ + наведением в коде, а не со стартом IDE.
@@ -254,7 +254,7 @@ export const startIdeFeatures = async (setup: {
     remote,
     tasks: automation.tasks,
     inbox: automation.inbox,
-    taskAuthor: automation.author,
+    taskWritings: automation.writings,
     definitions,
     memorySaver,
     idePrefs,

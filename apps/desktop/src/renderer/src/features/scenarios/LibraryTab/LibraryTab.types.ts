@@ -1,6 +1,6 @@
 import type { DragEvent, KeyboardEvent } from 'react'
 
-import type { ScenarioShelvesView } from '@shared/scenario-view'
+import type { ScenarioWriting, ScenarioShelvesView } from '@shared/scenario-view'
 import type { Scenario, ScenarioScope, ScenarioSchedule } from '@shared/scenarios'
 
 import type { ScenarioFacts } from '../scenarios-shelves-facts.utils'
@@ -130,3 +130,7 @@ export type ShelfSlotProps = {
 }
 
 export type EmptyShelfProps = { scope: ScenarioScope; onCreate: (scope: ScenarioScope) => void }
+
+export type WritingNoticeProps = { writing: ScenarioWriting }
+
+export type WritingClockProps = { since: number }

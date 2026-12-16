@@ -107,7 +107,7 @@ export const SCENARIO_TOOLS: NativeTool<WorkstationPorts>[] = [
       'Create a scenario or replace one: the whole scenario object in the shape get_scenario returns (version, id, name, inputs, head, stages with cards).',
       'An existing id replaces that scenario; no id makes a new one. Missing ids of stages, cards, inputs and slots are filled in.',
       'Inputs appear in card prompts as {{name}}, slots as [[name]].',
-      'permissionMode of the head and cards: default or plan; modes that act without asking only the person sets, in the scenario editor (modes the scenario already has stay).',
+      "permissionMode of the head and cards: any mode of the scenario's provider except auto, up to the person's mode for new chats of that provider in this project (bypassPermissions only when new chats run in it); default and plan always; modes the scenario already has stay.",
     ].join(' '),
     access: 'write',
     inputSchema: {

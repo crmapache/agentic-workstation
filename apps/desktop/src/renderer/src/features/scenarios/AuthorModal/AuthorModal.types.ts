@@ -1,15 +1,12 @@
+import type { ScenarioWriting } from '@shared/scenario-view'
 import type { ScenarioScope } from '@shared/scenarios'
 
-/** Модель пишет сценарий: номер запроса (по нему отменяют и узнают опоздавший ответ) и с какого момента. */
-export type Drafting = { id: string; since: number }
+import type { ScenariosTabProps } from '../ScenariosView/ScenariosView.types'
 
 export type AuthorState = {
   description: string
   /** Выбранная полка; null - не выбирали: проектная, если она есть. */
   scope: ScenarioScope | null
-  drafting: Drafting | null
-  /** Чем кончилась последняя попытка: код отказа или слова CLI; пусто - не было отказа. */
-  error: string
 }
 
 export type AuthorStore = AuthorState & {
@@ -17,9 +14,9 @@ export type AuthorStore = AuthorState & {
   reset: () => void
 }
 
-export type DraftWaitProps = {
-  /** Когда модель начала писать (мс) - от него считается ожидание. */
-  since: number
+export type AuthorModalProps = ScenariosTabProps & {
+  /** Отказ письма ИИ, открытый по Edit на плашке (ADR 0213); иначе null. */
+  seed: ScenarioWriting | null
 }
 
 /** Вариант выбора строкой: что выбирают и что из этого выйдет. */
@@ -35,7 +32,5 @@ export type ChoiceRowsProps<Id extends string> = {
   label: string
   items: readonly ChoiceRow<Id>[]
   value: Id
-  /** Вся группа недоступна - пока модель пишет сценарий. */
-  disabled?: boolean | undefined
   onChange: (id: Id) => void
 }

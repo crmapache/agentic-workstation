@@ -208,6 +208,12 @@ export type QueuePlaceholderRequest = {
   hours?: QueueHours | null | undefined
 }
 
+/**
+ * Новый текст ждущего элемента от его карточки трекера (ADR 0215): ответы на вводы сценария или
+ * заголовок пометки. Начатый элемент его не берёт - прогон уже взял карточку прежней.
+ */
+export type QueueItemText = { inputs: Record<string, string> } | { title: string }
+
 export type ScenarioStartOutcome =
   { ok: true; queueId: string; itemId: string } | { ok: false; code: ScenarioCode; detail?: string }
 

@@ -17,18 +17,15 @@ import { FormPane } from './parts/FormPane'
  * Окно задания: имя, вид (по расписанию или до результата), что делать, ритм или пределы
  * поручения и как идёт (модель, усилие, разрешения, переключатели). Новое встаёт в открытый
  * проект, правка может перенести задание в другой (ADR 0081). Новое и правка - одним окном;
- * удаление - в его подвале, вторым нажатием. Новое
- * начинается с вкладки «With AI»: человек говорит своими словами, ИИ заполняет форму, человек
- * её проверяет и сохраняет. Правка - сразу форма.
+ * удаление - в его подвале, вторым нажатием. Новое начинается с вкладки «With AI»: человек
+ * говорит своими словами и жмёт Write task - окно закрывается, ИИ пишет задание в фоне и сохраняет
+ * его сам, а в списке до тех пор стоит плашка (ADR 0213). Правка - сразу форма.
  */
-export const TaskModal = ({ taskId }: TaskModalProps) => {
+export const TaskModal = ({ taskId, seed }: TaskModalProps) => {
   const { t } = useTranslation()
-  const form = useTaskForm(taskId)
+  const form = useTaskForm(taskId, seed)
   const [mode, setMode] = useState<TaskModalMode>(taskId === null ? 'ai' : 'form')
-  const author = useTaskAuthor(form.draft.projectPath, (task) => {
-    form.apply(task)
-    setMode('form')
-  })
+  const author = useTaskAuthor(form.draft, seed)
   const title = form.task ? t('tasks.form.editTitle') : t('tasks.form.newTitle')
   const modes = [
     { id: 'ai' as const, label: t('tasks.form.ways.ai'), icon: WandSparkles },
@@ -54,20 +51,12 @@ export const TaskModal = ({ taskId }: TaskModalProps) => {
       footer={
         isAuthoring ? (
           <div className={styles.footerEnd}>
-            {author.writing ? (
-              <Button variant="ghost" onClick={author.stop}>
-                {t('tasks.form.author.stop')}
-              </Button>
-            ) : (
-              <>
-                <Button variant="ghost" onClick={form.close}>
-                  {t('tasks.form.cancel')}
-                </Button>
-                <Button variant="primary" disabled={!author.canWrite} onClick={author.write}>
-                  {t('tasks.form.author.write')}
-                </Button>
-              </>
-            )}
+            <Button variant="ghost" onClick={form.close}>
+              {t('tasks.form.cancel')}
+            </Button>
+            <Button variant="primary" disabled={!author.canWrite} onClick={author.write}>
+              {t('tasks.form.author.write')}
+            </Button>
           </div>
         ) : (
           <div className={styles.footer}>
@@ -102,7 +91,6 @@ export const TaskModal = ({ taskId }: TaskModalProps) => {
         {isAuthoring ? (
           <AuthorPane
             description={author.description}
-            writing={author.writing}
             failure={author.failure}
             onDescribe={author.describe}
           />

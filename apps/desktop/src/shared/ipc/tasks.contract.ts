@@ -1,6 +1,6 @@
 import type { GoalLife } from '../goals'
 import type { StepLogPage } from '../scenario-view'
-import type { TaskAuthorOutcome } from '../task-author'
+import type { TaskWriting, TaskWritingStarted } from '../task-author'
 import type { TaskRun, TaskDraft, TaskSaved, TasksState, TaskOutcome, TaskStarted } from '../tasks'
 
 type RunRequest = { runId: string }
@@ -41,18 +41,26 @@ export type TasksInvokeContract = {
   /** Разговор прогона - обычной вкладкой панели его проекта (проект откроется). */
   'tasks:openChat': { request: RunRequest; response: TaskOutcome }
   /**
-   * ИИ пишет задание из слов человека для проекта; не сохраняет - написанное открывает форма.
-   * authorId - номер запроса: по нему отменяют.
+   * ИИ пишет задание из слов человека в фоне (ADR 0213): ответ сразу, с плашкой в списке проекта;
+   * написанное сохраняется само поверх task - формы в момент нажатия (проект, провайдер, модель,
+   * разрешения).
    */
   'tasks:author': {
-    request: { projectId: string; authorId: string; description: string }
-    response: TaskAuthorOutcome
+    request: { description: string; task: TaskDraft }
+    response: TaskWritingStarted
   }
-  'tasks:cancelAuthor': { request: { authorId: string }; response: void }
+  /** Задания, которые ИИ сейчас пишет, и отказы, которые человек ещё не убрал. */
+  'tasks:writings': { request: void; response: TaskWriting[] }
+  /** Написать заново после отказа - теми же словами и поверх той же формы. */
+  'tasks:retryWriting': { request: { writingId: string }; response: TaskWriting[] }
+  /** Отменить идущее письмо или убрать отказ. */
+  'tasks:dropWriting': { request: { writingId: string }; response: TaskWriting[] }
 }
 
 export type TasksEventContract = {
   'tasks:changed': TasksState
+  /** Плашки заданий, которые ИИ пишет в фоне, - все проекты разом (ADR 0213). */
+  'tasks:writingsChanged': TaskWriting[]
 }
 
 /** Каналы этой части в рантайме: их разворачивает INVOKE_CHANNELS. */
@@ -71,10 +79,13 @@ export const TASKS_CHANNELS = {
   'tasks:wake': true,
   'tasks:openChat': true,
   'tasks:author': true,
-  'tasks:cancelAuthor': true,
+  'tasks:writings': true,
+  'tasks:retryWriting': true,
+  'tasks:dropWriting': true,
 } satisfies Record<keyof TasksInvokeContract, true>
 
 /** События этой части: их разворачивает EVENT_CHANNELS. */
 export const TASKS_EVENTS = {
   'tasks:changed': true,
+  'tasks:writingsChanged': true,
 } satisfies Record<keyof TasksEventContract, true>

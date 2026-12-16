@@ -16,7 +16,6 @@ export const ChoiceRows = <Id extends string>({
   label,
   items,
   value,
-  disabled = false,
   onChange,
 }: ChoiceRowsProps<Id>) => (
   <Section size="sm" title={label}>
@@ -30,10 +29,12 @@ export const ChoiceRows = <Id extends string>({
             type="button"
             role="radio"
             aria-checked={isChosen}
-            disabled={disabled || item.disabled}
+            disabled={item.disabled}
             className={clsx(styles.choice, isChosen && styles.choiceOn)}
             onClick={() => onChange(item.id)}>
-            <ChoiceMark shape="circle" checked={isChosen} />
+            <span className={styles.choiceMark}>
+              <ChoiceMark shape="circle" checked={isChosen} />
+            </span>
             <span className={styles.choiceText}>
               <span className={styles.choiceName}>{item.label}</span>
               <span className={styles.choiceNote}>{item.note}</span>

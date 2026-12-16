@@ -11,12 +11,12 @@ import type {
 import type { ScenarioRun } from '../scenario-runs'
 import type {
   StepLogPage,
+  ScenarioWriting,
   ScenarioRunChanged,
   ScenarioRunControl,
   ScenarioHourRequest,
   ScenarioSaveOutcome,
   ScenarioShelvesView,
-  ScenarioDraftOutcome,
   ScenarioShelvesChanged,
 } from '../scenario-view'
 import type { Scenario, ScenarioScope, ScenarioOutcome } from '../scenarios'
@@ -57,11 +57,20 @@ export type ScenariosInvokeContract = {
     }
     response: ScenarioOutcome
   }
-  'scenarios:draft': {
-    request: ProjectRequest & { draftId: string; description: string; scope: ScenarioScope }
-    response: ScenarioDraftOutcome
+  /**
+   * ИИ пишет сценарий из слов человека в фоне (ADR 0213): ответ сразу - плашки всех проектов;
+   * написанное встаёт на полку scope само.
+   */
+  'scenarios:write': {
+    request: ProjectRequest & { description: string; scope: ScenarioScope }
+    response: ScenarioWriting[]
   }
-  'scenarios:cancelDraft': { request: { draftId: string }; response: void }
+  /** Сценарии, которые ИИ сейчас пишет, и отказы, которые человек ещё не убрал. */
+  'scenarios:writings': { request: void; response: ScenarioWriting[] }
+  /** Написать заново после отказа - теми же словами и на ту же полку. */
+  'scenarios:retryWriting': { request: { writingId: string }; response: ScenarioWriting[] }
+  /** Отменить идущее письмо или убрать отказ. */
+  'scenarios:dropWriting': { request: { writingId: string }; response: ScenarioWriting[] }
   /** Открытые очереди всех проектов и идущие прогоны. */
   'scenarios:queues': { request: void; response: ScenarioQueuesView }
   'scenarios:start': {
@@ -126,6 +135,8 @@ export type ScenariosEventContract = {
   'scenarios:queues': ScenarioQueuesView
   'scenarios:shelves': ScenarioShelvesChanged
   'scenarios:run': ScenarioRunChanged
+  /** Плашки сценариев, которые ИИ пишет в фоне, - все проекты разом (ADR 0213). */
+  'scenarios:writingsChanged': ScenarioWriting[]
 }
 
 export const SCENARIOS_CHANNELS = {
@@ -136,8 +147,10 @@ export const SCENARIOS_CHANNELS = {
   'scenarios:delete': true,
   'scenarios:duplicate': true,
   'scenarios:place': true,
-  'scenarios:draft': true,
-  'scenarios:cancelDraft': true,
+  'scenarios:write': true,
+  'scenarios:writings': true,
+  'scenarios:retryWriting': true,
+  'scenarios:dropWriting': true,
   'scenarios:queues': true,
   'scenarios:start': true,
   'scenarios:queue': true,
@@ -162,4 +175,5 @@ export const SCENARIOS_EVENTS = {
   'scenarios:queues': true,
   'scenarios:shelves': true,
   'scenarios:run': true,
+  'scenarios:writingsChanged': true,
 } satisfies Record<keyof ScenariosEventContract, true>

@@ -176,6 +176,7 @@ const loadService = () =>
     events: {
       onQueues: () => undefined,
       onShelves: () => undefined,
+      onWritings: () => undefined,
       onRun: () => undefined,
       notify: (title, body) => notes.push(`${title}: ${body}`),
       openProject: () => undefined,
@@ -338,6 +339,33 @@ describe('scenario service', () => {
     await until(() => queue(queueId).items.every((item) => item.state === 'done'))
 
     expect(queue(queueId).hold).toBeNull()
+  })
+
+  it('a waiting item takes the new text of its tracker card, a started one keeps its own', async () => {
+    const started = await start('a', { kind: 'new', worktree: false })
+
+    if (!started.ok) throw new Error('did not start')
+
+    const { queueId } = started
+
+    await start('b', { kind: 'queue', queueId })
+
+    const waiting = await start('c', { kind: 'queue', queueId })
+
+    if (!waiting.ok) throw new Error('did not queue')
+
+    await (service as ScenarioService).act(queueId, {
+      kind: 'stopAfter',
+      itemId: queue(queueId).items[1]?.id ?? null,
+    })
+    await until(() => queue(queueId).hold?.reason === 'stopAfter')
+
+    const { runner } = service as ScenarioService
+
+    expect(await runner.retext(queueId, waiting.itemId, { inputs: { task: 'New' } })).toBe(true)
+    expect(queue(queueId).items[2]?.inputs).toEqual({ task: 'New' })
+    expect(await runner.retext(queueId, started.itemId, { inputs: { task: 'New' } })).toBe(false)
+    expect(queue(queueId).items[0]?.inputs).toEqual({})
   })
 
   it('moves a run at work to the account the person switched to, and it finishes there', async () => {

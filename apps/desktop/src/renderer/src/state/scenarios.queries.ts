@@ -27,6 +27,17 @@ export const useScenarioQueues = () =>
     staleTime: Infinity,
   })
 
+/**
+ * Сценарии, которые ИИ пишет в фоне, и его отказы (ADR 0213) - плашки над полками проекта.
+ * Письмо идёт и без окна «New scenario», и в чужом проекте.
+ */
+export const useScenarioWritings = () =>
+  useQuery({
+    queryKey: QUERY_KEYS.scenarioWritings,
+    queryFn: () => invoke('scenarios:writings'),
+    staleTime: Infinity,
+  })
+
 /** Полки, история прогонов и расписание проекта. */
 export const useScenarioShelves = (projectId: string | null) =>
   useQuery({
@@ -85,5 +96,8 @@ export const useScenariosSync = () => {
     const key = QUERY_KEYS.scenarioRun(run.id)
 
     if (queryClient.getQueryState(key)) queryClient.setQueryData<ScenarioRun>(key, run)
+  })
+  useIpcEvent('scenarios:writingsChanged', (writings) => {
+    queryClient.setQueryData(QUERY_KEYS.scenarioWritings, writings)
   })
 }

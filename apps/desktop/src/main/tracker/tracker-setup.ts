@@ -48,6 +48,7 @@ export const startTracker = async (setup: {
     placeholder: (request) => setup.scenarios.startPlaceholder(request),
     act: (queueId, action) => setup.scenarios.act(queueId, action),
     queues: () => setup.scenarios.queuesView().queues,
+    retext: (queueId, itemId, text) => setup.scenarios.runner.retext(queueId, itemId, text),
   })
   const autoRuns = new TrackerAutoRuns(tracker, runs)
 

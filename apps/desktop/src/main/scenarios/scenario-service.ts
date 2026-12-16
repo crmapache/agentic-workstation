@@ -16,6 +16,7 @@ import type { RunState, ScenarioRun, RunQuestionRef } from '@shared/scenario-run
 import { isRunFinished } from '@shared/scenario-runs'
 import type {
   StepLogPage,
+  ScenarioWriting,
   RunControlRefusal,
   ScenarioRunControl,
   ScenarioHourRequest,
@@ -44,6 +45,8 @@ const BEAT_MS = 30_000
 export type ScenarioEvents = {
   onQueues: (view: ScenarioQueuesView) => void
   onShelves: (projectPath: string, view: ScenarioShelvesView) => void
+  /** Плашки сценариев, которые ИИ пишет в фоне, - все проекты разом (ADR 0213). */
+  onWritings: (writings: ScenarioWriting[]) => void
   onRun: (projectPath: string, run: ScenarioRun) => void
   /** Системное уведомление: прогон кончился, встал на вопросе, очередь остановилась. */
   notify: (title: string, body: string) => void
@@ -105,6 +108,7 @@ export class ScenarioService {
       service: options.service,
       dataDir: options.dataDir,
       onShelves: (path) => this.sendShelves(path),
+      onWritings: options.events.onWritings,
     })
     setHiddenConversations('scenarios', (path) => this.hiddenFor(path))
     followAccounts(options.providers, () => this.desks.values())
@@ -327,6 +331,7 @@ export class ScenarioService {
   async shutdown(): Promise<void> {
     this.closing = true
     clearInterval(this.clock)
+    this.shelves.writings.stopAll()
     await this.runner.settle()
     await Promise.all([...this.desks.values()].map((desk) => desk.shutdown()))
     await this.book.settle()

@@ -1,3 +1,4 @@
+import type { AiWriting } from './ai-writing'
 import type { ConversationFeed } from './conversation-feed'
 import type { ProviderId } from './providers'
 import type { RunSummary, ScenarioRun } from './scenario-runs'
@@ -38,6 +39,19 @@ export type ScenarioSaveOutcome =
 /** Модель написала сценарий (он не сохранён) или не смогла: текст CLI, короткий. */
 export type ScenarioDraftOutcome =
   { ok: true; scenario: Scenario } | { ok: false; error: string; cancelled: boolean }
+
+/** Просьба написать сценарий: проект, слова человека и полка, куда он встанет. */
+export type ScenarioWritingAsk = { projectPath: string; description: string; scope: ScenarioScope }
+
+/**
+ * Почему сценарий из фона не встал: модель не написала (код отказа или слова CLI) или
+ * написанное не сохранилось (код полки).
+ */
+export type ScenarioWritingFailure =
+  { kind: 'draft'; error: string } | { kind: 'save'; code: ScenarioCode }
+
+/** Сценарий, который ИИ пишет в фоне (ADR 0213), - плашка над полками проекта, пока не встанет. */
+export type ScenarioWriting = AiWriting<ScenarioWritingAsk, ScenarioWritingFailure>
 
 /** Лог шага - его разговор, прочитанный как обычная лента. found false - записи нет. */
 export type StepLogPage = { found: boolean; feed: ConversationFeed | null }

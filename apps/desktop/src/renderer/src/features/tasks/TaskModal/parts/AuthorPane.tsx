@@ -4,20 +4,16 @@ import { TextArea } from '@agentic-workstation/ui/TextArea'
 
 import styles from '../TaskModal.module.scss'
 import type { AuthorPaneProps } from '../TaskModal.types'
-import { AuthorWait } from './AuthorWait'
+import { useTaskWords } from '../../tasks.hooks'
 
 /**
  * Вкладка «With AI»: человек говорит своими словами, что делать и когда, - ИИ пишет по ним имя,
- * текст для прогона и ритм и открывает форму. Пока пишет, поле не принимает нажатий, под ним
- * идут полоса и часы; отказ - под полем красным, словами окна.
+ * текст для прогона и ритм в фоне, уже после того как окно закрылось (ADR 0213). Отказ прошлого
+ * письма, открытый по Edit на плашке, - под полем красным, словами окна.
  */
-export const AuthorPane = ({ description, writing, failure, onDescribe }: AuthorPaneProps) => {
+export const AuthorPane = ({ description, failure, onDescribe }: AuthorPaneProps) => {
   const { t } = useTranslation()
-  const error = failure
-    ? t(`tasks.form.author.errors.${failure.error}`, {
-        detail: failure.detail || t('tasks.form.author.noDetail'),
-      })
-    : undefined
+  const words = useTaskWords()
 
   return (
     <div className={styles.author}>
@@ -28,11 +24,9 @@ export const AuthorPane = ({ description, writing, failure, onDescribe }: Author
         label={t('tasks.form.author.what')}
         placeholder={t('tasks.form.author.placeholder')}
         value={description}
-        disabled={writing !== null}
-        error={error}
+        error={failure ? words.writingFailure(failure) : undefined}
         onChange={onDescribe}
       />
-      {writing && <AuthorWait since={writing.since} />}
     </div>
   )
 }
