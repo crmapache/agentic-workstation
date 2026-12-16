@@ -37,7 +37,7 @@ export const hover = async (page: Page, target: Target): Promise<void> => {
  */
 const reach = async (page: Page, ref: string) => {
   await moveTo(page, await aimOf(page, { ref }), 'click')
-  await pause(page, settleMs(page.motion.random))
+  await pause(page, settleMs(page.motion.random, page.motion.pace))
 }
 
 /** Выделить содержимое поля: набранное заменит его, как у человека после ⌘A. */
@@ -141,7 +141,7 @@ export const typeText = async (page: Page, options: TypeOptions): Promise<FieldC
   }
 
   if (options.submit) {
-    await pause(page, keyGapMs(text.at(-1) ?? '', page.motion.random))
+    await pause(page, keyGapMs(text.at(-1) ?? '', page.motion.random, page.motion.pace))
     await press(page, ['Enter'])
 
     return null
@@ -170,7 +170,7 @@ const SELECT_OPTIONS = `function (values) {
  */
 export const selectOptions = async (page: Page, ref: string, values: readonly string[]) => {
   await reach(page, ref)
-  await pause(page, pickMs(page.motion.random))
+  await pause(page, pickMs(page.motion.random, page.motion.pace))
 
   return callOn<string[]>(page, ref, SELECT_OPTIONS, [values])
 }

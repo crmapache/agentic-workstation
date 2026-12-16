@@ -71,6 +71,15 @@ export type AgentInvokeContract = {
   }
   'agent:newConversation': { request: PanelRequest & ProjectRequest; response: AgentPanelState }
   /**
+   * Новый разговор провайдера в проекте с первым сообщением, отправленным сразу, - и он же
+   * активная вкладка: кнопка, которая отдаёт ИИ готовую работу (установить расширение через
+   * Computer Use, ADR 0216), где человек уже сказал «сделай».
+   */
+  'agent:startChat': {
+    request: PanelRequest & ProjectRequest & { text: string }
+    response: AgentPanelState
+  }
+  /**
    * Человек смотрит на панель проекта без вкладок: пустая вкладка - только если их правда нет
    * (разговор от агента мог встать раньше). Она запасная (Conversation.spare).
    */
@@ -310,6 +319,7 @@ export const AGENT_CHANNELS = {
   'agent:feedItems': true,
   'agent:showSessionInfo': true,
   'agent:newConversation': true,
+  'agent:startChat': true,
   'agent:ensureConversation': true,
   'agent:activateConversation': true,
   'agent:send': true,

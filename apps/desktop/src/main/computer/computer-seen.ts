@@ -1,6 +1,6 @@
 import { isSameDisplay } from './computer-geometry'
 import type { Display, ShotFrame } from './computer-geometry'
-import { INPUT_JITTER_MS } from './computer.constants'
+import { INPUT_JITTER_MS, HAND_INPUT_SKEW_MS } from './computer.constants'
 import type { Point } from './computer.types'
 import { stackAt, isSameStack } from './screen-scene'
 import type { Scene, ScreenWitness } from './screen-scene'
@@ -13,6 +13,8 @@ export type Glance = {
   inputAt: number | null
   actedAt?: number | null | undefined
   scene: Scene | null
+  /** Когда посмотрели (часы now): ввод, датированный раньше, был до этого взгляда. */
+  lookedAt?: number | undefined
 }
 
 /**
@@ -87,6 +89,7 @@ export const glance = (witness: ScreenWitness, now: number): Glance => {
     inputAt: at(idle),
     ...(acted === undefined ? {} : { actedAt: at(acted) }),
     scene: read('the windows', witness.scene),
+    lookedAt: now,
   }
 }
 
@@ -114,12 +117,25 @@ const isLater = (before: number | null, after: number | null): boolean =>
   before !== null && after !== null && after - before > INPUT_JITTER_MS
 
 /**
+ * Последний ввод - после снимка: система записала его позже, чем был ввод при снимке, и сам он
+ * датирован не раньше снимка. Второе нужно руке ИИ: macOS записывает её нажатия и колесо с
+ * опозданием до 0,4 с, а датирует их раньше настоящего на 0,06-0,44 с (замер ADR 0216). Снимок
+ * после действия приходит быстрее этих 0,4 с, и свой клик, записанный уже после него, иначе
+ * выглядел бы чужим - следующее действие отказывало. Свои события рука шлёт до снимка как минимум
+ * за тишину ожидания (200 мс), поэтому датированное позже, чем за HAND_INPUT_SKEW_MS до снимка, -
+ * чужое.
+ */
+const isAfterShot = (seen: Glance, before: number | null, after: number | null): boolean =>
+  isLater(before, after) &&
+  (seen.lookedAt === undefined || (after ?? 0) > seen.lookedAt - HAND_INPUT_SKEW_MS)
+
+/**
  * Человек трогал мышь или клавиатуру после снимка: последний ввод позже того, что был при снимке.
  * Свои события рука шлёт до снимка после действия, так что после снимка ввод - чужой. Свидетель не
  * знает - false.
  */
 export const isTouchedSince = (seen: Glance, now: Glance): boolean =>
-  isLater(seen.inputAt, now.inputAt)
+  isAfterShot(seen, seen.inputAt, now.inputAt)
 
 /**
  * Человек нажимал мышь, клавиши или крутил колесо после снимка - экран мог измениться. Просто
@@ -129,7 +145,7 @@ export const isTouchedSince = (seen: Glance, now: Glance): boolean =>
  */
 export const isActedSince = (seen: Glance, now: Glance): boolean =>
   seen.actedAt !== undefined && now.actedAt !== undefined
-    ? isLater(seen.actedAt, now.actedAt)
+    ? isAfterShot(seen, seen.actedAt, now.actedAt)
     : isTouchedSince(seen, now)
 
 /**

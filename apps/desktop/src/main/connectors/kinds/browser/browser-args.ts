@@ -1,3 +1,5 @@
+import { stat } from 'node:fs/promises'
+import { isAbsolute } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import type { Tool } from '@modelcontextprotocol/sdk/types.js'
@@ -7,7 +9,7 @@ import {
   formatTabReference,
 } from '@agentic-workstation/browser-protocol/tab-reference'
 
-import { ArgumentError } from '../native-tools'
+import { ArgumentError, stringListArg } from '../native-tools'
 import type { NativeCall } from '../native-tools'
 import type { AgentCall, WantedTab } from '../../../browser/browser-agent'
 import { REF_PATTERN } from '../../../browser/frame-refs'
@@ -220,6 +222,46 @@ export const referenceOf = (page: Page): string =>
     tabId: page.tab.tabId,
     launch: page.tab.launch || null,
   })
+
+/**
+ * Отказ по файлу вне проекта. Файл назвал сам человек - путь через окно выбора файла рукой
+ * Computer Use (ADR 0162), а не «положи в проект»: иначе модель отдаёт шаг человеку.
+ */
+const outsideProject = (file: string, workDir: string) =>
+  `"${file}" is outside this conversation's project folder (${workDir}). Upload sends only files from that folder, so a web page can't make you send other files from this computer. If the user named this file for this upload, pick it in the system file dialog instead: click the page's upload button and choose the file with the Computer Use connector. Without Computer Use, ask the user to put the file into the project.`
+
+/**
+ * Файлы для поля загрузки: существующие файлы внутри папки разговора (проект, у сценария -
+ * worktree), по настоящему пути после ссылок. Страница может уговорить модель «приложить»
+ * ~/.ssh/id_ed25519 - поэтому всё остальное с диска загрузка не берёт. Ответ - настоящие пути:
+ * подмена ссылки между проверкой и чтением Chrome ничего не даст.
+ */
+export const filesArg = async (args: Record<string, unknown>, workDir: string | null) => {
+  const files = stringListArg(args, 'files')
+
+  if (!files.length) throw new ArgumentError('"files" must list absolute file paths.')
+
+  if (!workDir) {
+    throw new ArgumentError("Upload needs a conversation's project folder, and this call has none.")
+  }
+
+  const real: string[] = []
+
+  for (const file of files) {
+    const info = isAbsolute(file) ? await stat(file).catch(() => null) : null
+
+    if (!info?.isFile())
+      throw new ArgumentError(`"${file}" is not an existing file (absolute path).`)
+
+    const inside = await realPathInside(workDir, file)
+
+    if (!inside) throw new ArgumentError(outsideProject(file, workDir))
+
+    real.push(inside)
+  }
+
+  return real
+}
 
 /** Аргумент tab в схемах инструментов. */
 export const TAB_PROPERTY = {

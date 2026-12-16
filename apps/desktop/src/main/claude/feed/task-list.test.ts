@@ -42,6 +42,19 @@ describe('TaskList', () => {
     expect(subjects(list)).toEqual(['3:pending', '4:pending'])
   })
 
+  it('задача вдогонку к несделанному плану дописывается к нему, а не начинает новый', () => {
+    const list = new TaskList()
+
+    create(list, '1', 'Read')
+    create(list, '2', 'Edit')
+    complete(list, '1')
+    // «И ещё добавь кнопку» посреди работы: план не закончен.
+    list.markCarried()
+    create(list, '3', 'Button')
+
+    expect(subjects(list)).toEqual(['1:completed', '2:pending', '3:pending'])
+  })
+
   it('агент тронул прежнюю задачу после «+» - список тот же, новая к нему добавляется', () => {
     const list = new TaskList()
 

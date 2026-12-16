@@ -65,6 +65,7 @@ describe('computer tools', () => {
       scroll: 'write',
       type: 'write',
       key: 'write',
+      steps: 'write',
       open_app: 'write',
     })
   })

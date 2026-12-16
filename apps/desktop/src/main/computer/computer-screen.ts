@@ -5,7 +5,10 @@ import { IS_WINDOWS } from '../platform'
 import { ComputerError } from './computer-error'
 import { shotSize } from './computer-geometry'
 import type { Rect, Display, ShotFrame } from './computer-geometry'
+import { LIVE_MOTION } from './computer-hand'
 import { SHOT_JPEG_QUALITY, SHOT_MAX_PNG_BASE64 } from './computer.constants'
+import { SettleWatch } from './screen-settle'
+import type { Area, Frame, SettleEnd, SettlePlan } from './screen-settle'
 
 /** Картинка для модели: base64 и тип. */
 export type Picture = { data: string; mimeType: 'image/png' | 'image/jpeg' }
@@ -27,6 +30,7 @@ export const listDisplays = (): Display[] => {
     bounds: display.bounds,
     scaleFactor: display.scaleFactor,
     isMain: display.id === main,
+    workArea: display.workArea,
   }))
 }
 
@@ -74,12 +78,106 @@ const encode = (image: NativeImage): Picture => {
   return { data: image.toJPEG(SHOT_JPEG_QUALITY).toString('base64'), mimeType: 'image/jpeg' }
 }
 
-/** Снимок дисплея для модели: размер - shotSize, координаты действий - его пиксели. */
-export const shootDisplay = async (display: Display): Promise<Shot> => {
-  const image = await grab(display, shotSize(display.bounds))
+const shotOf = (display: Display, image: NativeImage): Shot => {
   const { width, height } = image.getSize()
 
   return { ...encode(image), frame: { display, width, height } }
+}
+
+const frameOf = (image: NativeImage): Frame => ({ bitmap: image.toBitmap(), ...image.getSize() })
+
+/** Снимок для модели и его пиксели: с ними сравнит кадры следующее ожидание (ADR 0216). */
+export type SeenShot = { shot: Shot; pixels: Frame }
+
+/** Снимок дисплея для модели: размер - shotSize, координаты действий - его пиксели. */
+export const shootDisplay = async (display: Display): Promise<SeenShot> => {
+  const image = await grab(display, shotSize(display.bounds))
+
+  return { shot: shotOf(display, image), pixels: frameOf(image) }
+}
+
+/** Рабочая часть дисплея в пикселях кадра размера снимка: без строки меню и Dock. */
+const areaOf = (display: Display, frame: { width: number; height: number }): Area | undefined => {
+  const { bounds, workArea } = display
+
+  if (!workArea) return undefined
+
+  const scale = frame.width / bounds.width
+
+  return {
+    x: (workArea.x - bounds.x) * scale,
+    y: (workArea.y - bounds.y) * scale,
+    width: workArea.width * scale,
+    height: workArea.height * scale,
+  }
+}
+
+/**
+ * Клетки-анимации, найденные прошлыми ожиданиями, по дисплею и размеру кадра - до какого
+ * времени помнить: мигающий значок или крутилка в чужом окне не держат снимок каждого действия.
+ */
+const ANIMATION_MEMORY_MS = 60_000
+const knownAnimations = new Map<string, Map<number, number>>()
+
+/** Кадр дисплея размера снимка - точка отсчёта перед действием (ADR 0216). */
+export const grabFrame = async (display: Display): Promise<Frame> =>
+  frameOf(await grab(display, shotSize(display.bounds)))
+
+/**
+ * Промежуток между кадрами ожидания: снимок стоит около 35 мс (замер ADR 0216), чаще - лишняя
+ * работа процессора, реже - лишнее ожидание.
+ */
+const FRAME_GAP_MS = 60
+
+/** Снимок, когда экран успокоился: что было на экране перед ним (look) и чем кончилось ожидание. */
+export type SettledShot<T> = SeenShot & { look: T; end: SettleEnd; hasChanged: boolean }
+
+/**
+ * Снимок дисплея, когда экран успокоился (ADR 0216, screen-settle.ts): кадры подряд, пока
+ * картинка меняется, но не дольше потолка плана. Последний кадр и есть снимок - второй раз не
+ * снимаем. look читается перед каждым кадром (окна и время ввода): снимку достаётся то, что было
+ * перед ним. before - кадр до действия: перемена, которую действие сделало сразу, тоже перемена.
+ */
+export const shootSettled = async <T>(
+  display: Display,
+  plan: SettlePlan,
+  look: () => T,
+  signal: AbortSignal | undefined,
+  before?: Frame,
+): Promise<SettledShot<T>> => {
+  const size = shotSize(display.bounds)
+  const memoryKey = `${display.id}:${size.width}x${size.height}`
+  const known = knownAnimations.get(memoryKey) ?? new Map<number, number>()
+  const now = Date.now()
+  const watch = new SettleWatch(plan, {
+    area: areaOf(display, size),
+    animated: [...known].filter(([, until]) => until > now).map(([cell]) => cell),
+  })
+  const started = performance.now()
+
+  if (before) watch.see(before, 0)
+
+  for (;;) {
+    const seen = look()
+    const image = await grab(display, size)
+    const at = performance.now() - started
+    const pixels = frameOf(image)
+    const end = watch.see(pixels, at)
+
+    if (end) {
+      const until = Date.now() + ANIMATION_MEMORY_MS
+
+      for (const cell of watch.found) known.set(cell, until)
+
+      knownAnimations.set(memoryKey, known)
+
+      const shot = shotOf(display, image)
+
+      return { shot, pixels, look: seen, end, hasChanged: watch.hasChanged }
+    }
+
+    await LIVE_MOTION.sleep(FRAME_GAP_MS - (performance.now() - started - at), signal)
+  }
 }
 
 /**

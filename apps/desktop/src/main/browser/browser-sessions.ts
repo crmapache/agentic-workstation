@@ -3,6 +3,7 @@ import type { SessionSummary } from '@agentic-workstation/browser-protocol/proto
 import type { ConsoleEntry } from './console-log'
 import type { ElementRef } from './frame-refs'
 import type { Point } from './human-motion'
+import type { SiteCare } from './site-pace'
 
 /** Вкладка, которую держит сессия агента. */
 export type HeldTab = {
@@ -45,6 +46,10 @@ export type HeldTab = {
   pointer: Point | null
   console: ConsoleEntry[]
   lastUsed: number
+  /** Темп руки на сайте вкладки (site-pace.ts): решён и когда; ещё не решали - нет. */
+  care?: SiteCare | undefined
+  /** Мир скриптов IDE в документе вкладки (page-settle.ts); документ сменился - создаётся заново. */
+  world?: number | undefined
 }
 
 /**

@@ -8,7 +8,7 @@ import { BrowserError, frameBlockedText } from './browser-error'
 import type { HubPort } from './browser-hub'
 import type { HeldTab } from './browser-sessions'
 import type { ElementRef } from './frame-refs'
-import type { Motion } from './human-motion'
+import type { Pace, Motion } from './human-motion'
 
 /** Путь курсора на экране: точки [x, y, мс от начала] и время всего пути. */
 export type CursorWay = { path: [number, number, number][]; duration: number }
@@ -37,6 +37,9 @@ export type CdpOptions = {
  * один вызов инструмента; отладчик уже подключён (BrowserAgent.page).
  */
 export class Page {
+  /** Темп руки на сайте вкладки, решённый перед действием (choosePace); не решали - темп motion. */
+  private pace: Pace | undefined
+
   constructor(
     private readonly hub: HubPort,
     readonly tab: HeldTab,
@@ -46,10 +49,25 @@ export class Page {
     /** Подключить отладчик заново: его сняли без нас (вторая IDE отпустила ту же вкладку). */
     private readonly reattach: () => Promise<void>,
     /** Время и случайность руки (human-motion.ts): живые, в тестах - мгновенные. */
-    readonly motion: Motion,
+    private readonly baseMotion: Motion,
     /** Вкладку трогают: долгий набор не должен выглядеть простоем и терять отладчик. */
     private readonly touch: () => void = () => undefined,
+    /** Темп руки по сайту (site-pace.ts, ADR 0216); нет - темп baseMotion (тесты). */
+    private readonly paceOfSite?: (page: Page) => Promise<Pace>,
   ) {}
+
+  /** Время, случайность и темп руки для действий во вкладке. */
+  get motion(): Motion {
+    return this.pace ? { ...this.baseMotion, pace: this.pace } : this.baseMotion
+  }
+
+  /**
+   * Решить темп руки по нынешнему сайту вкладки - перед действием мышью или клавиатурой: на
+   * сайтах, где банят за руку, - осторожный, на остальных - быстрый.
+   */
+  async choosePace(): Promise<void> {
+    if (this.paceOfSite) this.pace = await this.paceOfSite(this)
+  }
 
   /**
    * Команда CDP. Расширение ответило «отладчик не подключён», хотя мы его подключали, - его
@@ -159,15 +177,19 @@ export class Page {
   }
 
   /**
-   * После клика, Enter или перехода страница могла начать загрузку: дать ей начаться и
-   * дождаться конца, но не дольше settleMs. Событие загрузки могло проскочить между двумя
+   * После клика, Enter или перехода страница могла начать загрузку: дать ей начаться (pauseMs;
+   * уже подождали, пока затихнет DOM, - меньше) и дождаться конца, но не дольше settleMs. Событие загрузки могло проскочить между двумя
    * вопросами о вкладке - поэтому ждём кусками по секунде и спрашиваем снова. Ответ - адрес и
    * заголовок после действия.
    */
-  async settle(beforeUrl: string, settleMs = 10_000): Promise<{ url: string; title: string }> {
+  async settle(
+    beforeUrl: string,
+    settleMs = 10_000,
+    pauseMs = 150,
+  ): Promise<{ url: string; title: string }> {
     const deadline = Date.now() + settleMs
 
-    await new Promise((resolve) => setTimeout(resolve, 150))
+    await new Promise((resolve) => setTimeout(resolve, pauseMs))
 
     let info = await this.info()
 

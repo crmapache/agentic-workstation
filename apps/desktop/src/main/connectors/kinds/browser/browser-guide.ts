@@ -16,6 +16,8 @@
  * Клик (ADR 0119): 24 ноября 2026 агент нажал «Aceptar» в Outlook по точке со снимка, а под ней
  * уже была «Rechazar». Инструмент теперь сверяет попадание сам, а правило здесь - чтобы кнопки,
  * которые что-то отправляют или отменяют, модель жала только по ref и сверяла ответ clicked.
+ * Скорость (ADR 0216): цепочка действий по одному снимку - одним вызовом steps, а строка Scroll
+ * говорит, что лежит за краем окна: без неё модель решала «тут ничего нет», не прокрутив.
  * Пояснение режет Claude Code на 4096 знаках вместе с описанием человека (ADR 0145, держит тест),
  * поэтому слова сжаты.
  */
@@ -24,6 +26,7 @@ export const BROWSER_GUIDE = [
   "Buttons that send, accept, decline, delete or pay: only by ref from a fresh snapshot; check the answer's clicked is what you meant.",
   'Tabs: first see what the user has open (tabs), then work in your own tab (open), even if the page is open in theirs. Take a tab of theirs (take) only when they ask, directly or indirectly, or the context makes it clear: they half-filled a form or started something there and ask you to go on.',
   "Messages to people: write paragraphs like a person; type makes line breaks Shift+Enter, so chats don't send early. Before Enter, check the field picture it returns and the chat.",
+  'Several actions you can plan from one snapshot (click a field, type, press Enter, wait) - one steps call. The Scroll line tells what lies past the window edge: scroll there before you decide something is missing.',
 ].join('\n')
 
 /**

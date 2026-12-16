@@ -129,6 +129,9 @@ export type BrowserSetupProps = { browser: BrowserState }
 /** Плашка отладчика Chrome в браузерах с расширением и перезапуск без неё (ADR 0180). */
 export type BrowserDebugBarProps = { debugBar: DebugBarState }
 
+/** Установка расширения руками Computer Use: папка, которую ИИ выберет в «Load unpacked». */
+export type BrowserInstallByComputerProps = { extensionDir: string }
+
 /** Разрешения macOS для Computer Use. */
 export type ComputerSetupProps = { computer: ComputerState }
 

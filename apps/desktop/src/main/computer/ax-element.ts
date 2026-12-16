@@ -18,9 +18,9 @@ import type { MacAxNode } from './screen-element'
  * собственных окон IDE отвечает прямо в вызове, а из фонового потока (koffi async) Electron падает.
  */
 
-type Ref = unknown
+export type Ref = unknown
 
-type AxNative = {
+export type AxNative = {
   systemWide: Ref
   application: (pid: number) => Ref
   elementAt: (from: Ref, x: number, y: number, found: Ref[]) => number
@@ -31,6 +31,11 @@ type AxNative = {
   /** Текст CFString; не строка - пусто. */
   text: (ref: Ref) => string
   release: (ref: Ref) => void
+  /** Точка или размер из AXValue (AXPosition - 1, AXSize - 2) в out: x, y или ширина, высота. */
+  axValue: (value: Ref, kind: number, out: Float64Array) => boolean
+  /** Элемент CFArray по номеру (не свой объект: не освобождать) и длина массива. */
+  item: (array: Ref, index: number) => Ref
+  count: (array: Ref) => number
 }
 
 const UTF8 = 0x08000100
@@ -63,6 +68,7 @@ const loadAx = (): AxNative => {
   )
   const typeOf = cf.func('unsigned long CFGetTypeID(void *ref)')
   const stringType = Number(cf.func('unsigned long CFStringGetTypeID()')())
+  const arrayCount = cf.func('long CFArrayGetCount(void *array)')
   const systemWide: Ref = ax.func('void *AXUIElementCreateSystemWide()')()
   const keys = new Map<string, Ref>()
 
@@ -104,15 +110,19 @@ const loadAx = (): AxNative => {
         : ''
     },
     release: cf.func('void CFRelease(void *ref)'),
+    axValue: ax.func('bool AXValueGetValue(void *value, int kind, _Out_ double *out)'),
+    item: cf.func('void *CFArrayGetValueAtIndex(void *array, long index)'),
+    count: (array) => Number(arrayCount(array)),
   }
 }
 
 let native: AxNative | null = null
 
-const loaded = (): AxNative => (native ??= loadAx())
+/** Доступность macOS, загруженная на первом вызове (и для ax-scroll.ts). */
+export const loaded = (): AxNative => (native ??= loadAx())
 
 /** Строковый атрибут элемента; нет или не строка - пусто. */
-const textOf = (lib: AxNative, element: Ref, name: string): string => {
+export const textOf = (lib: AxNative, element: Ref, name: string): string => {
   const value: Ref[] = [null]
 
   if (lib.attribute(element, lib.key(name), value) !== AX_SUCCESS || !value[0]) return ''

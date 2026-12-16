@@ -1,7 +1,14 @@
 import { it, vi, expect, describe } from 'vitest'
 
 import type { Display } from './computer-geometry'
-import { ageOf, glance, outdated, changedSince } from './computer-seen'
+import {
+  ageOf,
+  glance,
+  outdated,
+  changedSince,
+  isActedSince,
+  isTouchedSince,
+} from './computer-seen'
 import type { Seen } from './computer-seen'
 import type { SceneWindow } from './screen-scene'
 
@@ -157,12 +164,26 @@ describe('what changed on the screen since the screenshot', () => {
 })
 
 describe('glance at the screen', () => {
+  it('свой клик, который macOS записала уже после быстрого снимка, - не ввод человека', () => {
+    // Снимок в 10 000; рука нажала в 9 600, macOS записала нажатие позже снимка и датировала 9 500.
+    const seen = { inputAt: 5000, actedAt: 5000, scene: null, lookedAt: 10_000 }
+    const own = { inputAt: 9500, actedAt: 9500, scene: null, lookedAt: 12_000 }
+    // Человек нажал через полсекунды после снимка.
+    const person = { inputAt: 10_500, actedAt: 10_500, scene: null, lookedAt: 12_000 }
+
+    expect(isActedSince(seen, own)).toBe(false)
+    expect(isTouchedSince(seen, own)).toBe(false)
+    expect(isActedSince(seen, person)).toBe(true)
+    expect(isTouchedSince(seen, person)).toBe(true)
+  })
+
   it('turns "how long ago" into the time of the last input', () => {
     const scene = [window(1, 0, 0)]
 
     expect(glance({ scene: () => scene, idleMs: () => 1500 }, 10_000)).toEqual({
       inputAt: 8500,
       scene,
+      lookedAt: 10_000,
     })
   })
 
@@ -179,7 +200,7 @@ describe('glance at the screen', () => {
         },
         10_000,
       ),
-    ).toEqual({ inputAt: null, scene: null })
+    ).toEqual({ inputAt: null, scene: null, lookedAt: 10_000 })
     expect(warn).toHaveBeenCalledOnce()
     warn.mockRestore()
   })

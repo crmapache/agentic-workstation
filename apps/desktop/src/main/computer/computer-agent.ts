@@ -1,16 +1,25 @@
-import type { ComputerState, ComputerPermission } from '@shared/computer'
+import type { ComputerPermission } from '@shared/computer'
 
 import { isMultiline } from '../browser/typed-lines'
 import { assertComputerAccess } from './computer-access'
+import type { Aim, ComputerPort, ComputerAnswer } from './computer-agent.types'
 import { openApp } from './computer-apps'
-import type { DeskCall, ComputerDesk } from './computer-desk'
+import {
+  pausedNote,
+  scrollNote,
+  waitedNote,
+  shotCaption,
+  SCROLL_STILL,
+  ComputerCamera,
+} from './computer-camera'
+import type { Look } from './computer-camera'
+import type { DeskCall } from './computer-desk'
 import { ComputerError } from './computer-error'
 import { toShot, regionOf, toScreen, displayToShoot } from './computer-geometry'
 import type { Display, ShotFrame } from './computer-geometry'
 import { LIVE_MOTION } from './computer-hand'
-import type { ComputerHand } from './computer-hand'
 import type { KeyChord } from './computer-keys'
-import { shootRegion, listDisplays, shootDisplay, orderedDisplays } from './computer-screen'
+import { shootRegion, listDisplays, orderedDisplays } from './computer-screen'
 import type { Picture } from './computer-screen'
 import {
   glance,
@@ -22,72 +31,21 @@ import {
   windowsChangedAt,
 } from './computer-seen'
 import type { Seen, Glance } from './computer-seen'
-import { SETTLE_AFTER_OPEN_MS, SETTLE_AFTER_ACTION_MS } from './computer.constants'
 import type { Point, MouseButton } from './computer.types'
-import type { KeyPort } from './key-target'
 import { clickedText } from './screen-element'
-import type { ScreenWitness } from './screen-scene'
+import { waitPlan, AFTER_OPEN, AFTER_ACTION } from './screen-settle'
 import { typeSecretAt } from './secret-typing'
 import type { SecretDecide } from './secret-typing'
+import { ShotMemory } from './shot-memory'
 
-/**
- * Ответ инструмента: картинка экрана и что про неё знать. isRefusal - действие не сделано
- * проверкой (ADR 0119): модель получает и снимок, и отказ.
- */
-export type ComputerAnswer = { picture: Picture; text: string; isRefusal?: boolean }
-
-/**
- * Куда ложится метка показа Walkthrough (ADR 0134): дисплей последнего снимка и перевод его
- * пикселей в точки экрана, а снимок не годится - почему (refusal), словами для модели.
- */
-export type Aim = { display: Display; toScreen: (pixel: Point) => Point } | { refusal: string }
-
-/** Что агенту нужно от IDE: стол, рука, разрешения, капсула (пропускать клики сквозь себя). */
-export type ComputerPort = {
-  desk: ComputerDesk
-  hand: ComputerHand
-  access: () => ComputerState
-  /**
-   * Пропускать клики сквозь капсулу к приложению под ней. Только пока рука бьёт в точку под
-   * капсулой (covers): всё остальное время её Pause и Stop ловят человека и посреди действия.
-   */
-  passThrough: (isOn: boolean) => void
-  /** Лежит ли точка экрана под капсулой. */
-  covers: (point: Point) => boolean
-  /** Снять экран так, чтобы капсулы на снимке не было (старый Windows 10 её не исключает). */
-  hiddenFromShot: <T>(shoot: () => Promise<T>) => Promise<T>
-  /** Окна экрана и время последнего ввода: сверка экрана перед действием (ADR 0129). */
-  witness: ScreenWitness
-  /** Куда идёт клавиатура и как вернуть вперёд приложение: секрет хранилища (ADR 0173). */
-  keys: KeyPort
-  /**
-   * Разговор кончил работу, в которой брал компьютер, и человек после последнего снимка ИИ
-   * компьютер не трогал: IDE возвращает его к чату (ADR 0130).
-   */
-  finished: (key: string) => void
-  /**
-   * Перед каждым действием (ADR 0134): показ Walkthrough ждёт, пока прозвучат слова модели перед
-   * действием, и стирает метки - экран сейчас поменяется. Нет - действие идёт сразу.
-   */
-  beforeAct?: ((key: string, signal: AbortSignal) => Promise<void>) | undefined
-}
+export type { Aim, ComputerPort, ComputerAnswer } from './computer-agent.types'
 
 const MISMATCH_NEXT = 'Look at this screenshot before you click again.'
 
-/** Начало подписи снимка в ответе: до неё - что сделано (кусок показа Walkthrough берёт эту часть). */
-export const SHOT_CAPTION = 'Screenshot of display'
+export { SHOT_CAPTION } from './computer-camera'
 
 /** Клавиатуре точка не нужна: под капсулой она не бьёт никогда, а сверяются окна перед ней. */
 const NOWHERE = (): Point[] => []
-
-/**
- * Вызов простоял на паузе человека - модель узнаёт, сколько: пока она ждала, человек мог
- * поменять экран сам. Короче секунды - не пауза, а очередь.
- */
-const pausedNote = (pausedMs: number): string =>
-  pausedMs >= 1000
-    ? `The user had you paused for ${Math.round(pausedMs / 1000)} s before this call ran; the screen may have changed.`
-    : ''
 
 /**
  * Computer Use (ADR 0057): снимки экрана и действия настоящими мышью и клавиатурой от имени
@@ -96,12 +54,17 @@ const pausedNote = (pausedMs: number): string =>
  * пускает (ADR 0129). Всё идёт через стол: один разговор за раз, пауза и остановка человеком.
  */
 export class ComputerAgent {
-  /** Последний снимок каждого разговора: в его пикселях модель называет точки, с ним сверяется экран. */
-  private frames = new Map<string, Seen>()
-  /** Разговоры, бравшие компьютер в нынешней работе: её конец возвращает человека к чату. */
-  private used = new Set<string>()
+  /** Что видел каждый разговор: снимок, его пиксели, брал ли он компьютер. */
+  private readonly memory = new ShotMemory()
+  /** Снимки: сразу и когда экран успокоился (ADR 0216). */
+  private readonly camera: ComputerCamera
 
-  constructor(private readonly port: ComputerPort) {}
+  constructor(private readonly port: ComputerPort) {
+    this.camera = new ComputerCamera({
+      hiddenFromShot: (shoot) => port.hiddenFromShot(shoot),
+      mark: () => ({ ...this.glance(), pauses: port.desk.pauses, letGos: port.desk.letGos }),
+    })
+  }
 
   screenshot(
     call: DeskCall,
@@ -110,9 +73,17 @@ export class ComputerAgent {
   ): Promise<ComputerAnswer> {
     return this.port.desk.run(call, async (signal, pausedMs) => {
       this.need(['screen'])
-      await LIVE_MOTION.sleep(waitMs, signal)
 
-      return this.shoot(call, this.pick(call, displayNumber), pausedNote(pausedMs))
+      const display = this.pick(call, displayNumber)
+
+      if (waitMs <= 0) return this.shoot(call, display, pausedNote(pausedMs))
+
+      // Ждать по экрану, а не по часам (ADR 0216): что-то случилось и успокоилось - снимок сразу.
+      // Отсчёт - от того, что модель видела последним: перемена, пока она думала, - тоже перемена.
+      const before = this.memory.pixelsOf(call.key)
+      const look = await this.camera.settled(display, { plan: waitPlan(waitMs), signal, before })
+
+      return this.answer(call, look, [pausedNote(pausedMs), waitedNote(look, waitMs)].join(' '))
     })
   }
 
@@ -188,14 +159,19 @@ export class ComputerAgent {
   ): Promise<ComputerAnswer> {
     const target = (frame: ShotFrame) => [toScreen(frame, at.x, at.y)]
 
-    return this.act(call, target, async (frame, signal) => {
-      const { bounds } = frame.display
-      const point = toScreen(frame, at.x, at.y)
+    return this.act(
+      call,
+      target,
+      async (frame, signal) => {
+        const { bounds } = frame.display
+        const point = toScreen(frame, at.x, at.y)
 
-      await this.port.hand.scroll(point, bounds, by.down, by.right, signal)
+        await this.port.hand.scroll(point, bounds, by.down, by.right, signal)
 
-      return `Scrolled at (${at.x}, ${at.y}).`
-    })
+        return `Scrolled at (${at.x}, ${at.y}).`
+      },
+      { stillNote: SCROLL_STILL },
+    )
   }
 
   /**
@@ -249,10 +225,9 @@ export class ComputerAgent {
       await this.port.beforeAct?.(call.key, signal)
 
       const opened = await openApp(name, signal)
+      const look = await this.camera.settled(this.pick(call, null), { plan: AFTER_OPEN, signal })
 
-      await LIVE_MOTION.sleep(SETTLE_AFTER_OPEN_MS, signal)
-
-      return this.shoot(call, this.pick(call, null), `Opened ${opened}.`)
+      return this.answer(call, look, `Opened ${opened}.`)
     })
   }
 
@@ -263,7 +238,7 @@ export class ComputerAgent {
    * человека не помеха: слушая показ, он двигает мышь.
    */
   aim(key: string, pixels: readonly Point[]): Aim {
-    const seen = this.frames.get(key)
+    const seen = this.memory.seenBy(key)
     const reason = this.outdatedOf(seen)
 
     if (reason || !seen) return { refusal: reason ?? SHOOT_AGAIN }
@@ -285,7 +260,7 @@ export class ComputerAgent {
    * рука шлёт до снимка после действия, так что ввод после него - чужой. Снимка нет - нет.
    */
   touched(key: string): boolean {
-    const seen = this.frames.get(key)
+    const seen = this.memory.seenBy(key)
 
     return seen !== undefined && isTouchedSince(seen, this.glance())
   }
@@ -295,7 +270,7 @@ export class ComputerAgent {
    * получает в координатах своего снимка. Снимка нет или точка на другом дисплее - null.
    */
   pixelsOf(key: string, points: readonly Point[]): Point[] | null {
-    const frame = this.frames.get(key)?.frame
+    const frame = this.memory.seenBy(key)?.frame
 
     if (!frame) return null
 
@@ -321,14 +296,13 @@ export class ComputerAgent {
 
   /** Разговор закрыт: его снимок больше не нужен, компьютер - свободен. */
   endConversation(key: string): void {
-    this.frames.delete(key)
-    this.used.delete(key)
+    this.memory.forget(key)
     this.port.desk.endConversation(key)
   }
 
   /** Процесс разговора кончился: возвращать к чату, которого нет, нечего. */
   release(key: string): void {
-    this.used.delete(key)
+    this.memory.release(key)
     this.port.desk.release(key)
   }
 
@@ -341,9 +315,9 @@ export class ComputerAgent {
   idle(key: string): void {
     this.port.desk.idle(key)
 
-    if (!this.used.delete(key)) return
+    if (!this.memory.takeUsed(key)) return
 
-    const seen = this.frames.get(key)
+    const seen = this.memory.seenBy(key)
 
     if (seen && isTouchedSince(seen, this.glance())) return
 
@@ -366,7 +340,7 @@ export class ComputerAgent {
 
   /** Снимок для zoom: его область - пиксели последнего снимка, и он должен быть ещё правдой. */
   private frameOf(call: DeskCall): ShotFrame {
-    const seen = this.frames.get(call.key)
+    const seen = this.memory.seenBy(call.key)
     const reason = this.outdatedOf(seen)
 
     if (reason || !seen) throw new ComputerError('no-shot', `${reason ?? ''} ${SHOOT_AGAIN}`.trim())
@@ -387,13 +361,14 @@ export class ComputerAgent {
     call: DeskCall,
     targets: (frame: ShotFrame) => Point[],
     work: (frame: ShotFrame, signal: AbortSignal, seen: Seen) => Promise<string>,
+    options: { stillNote?: string } = {},
   ): Promise<ComputerAnswer> {
     return this.port.desk.run(call, async (signal) => {
       this.need(['accessibility', 'screen'])
       // Показ: сначала договорить то, что модель сказала перед действием, - потом сверка экрана.
       await this.port.beforeAct?.(call.key, signal)
 
-      const seen = this.frames.get(call.key)
+      const seen = this.memory.seenBy(call.key)
       const reason = this.outdatedOf(seen)
 
       if (reason || !seen) return this.refuse(call, reason ?? '')
@@ -409,6 +384,8 @@ export class ComputerAgent {
       if (changed) return this.refuse(call, changed)
 
       const isUnder = points.some((point) => this.port.covers(point))
+      // Кадр до действия (ADR 0216): перемена, которую действие сделало мгновенно, видна сразу.
+      const before = await this.camera.before(frame.display)
 
       if (isUnder) this.port.passThrough(true)
 
@@ -429,9 +406,9 @@ export class ComputerAgent {
         if (isUnder) this.port.passThrough(false)
       }
 
-      await LIVE_MOTION.sleep(SETTLE_AFTER_ACTION_MS, signal)
-
-      const answer = await this.shoot(call, frame.display, said)
+      const look = await this.camera.settled(frame.display, { plan: AFTER_ACTION, signal, before })
+      const still = look.hasChanged ? '' : (options.stillNote ?? '')
+      const answer = this.answer(call, look, [said, still].filter(Boolean).join(' '), points[0])
 
       return isRefusal ? { ...answer, isRefusal } : answer
     })
@@ -449,7 +426,7 @@ export class ComputerAgent {
 
   /** Какой дисплей снимать: названный, иначе прошлый, иначе тот, где сейчас мышь. */
   private pick(call: DeskCall, number: number | null): Display {
-    const last = this.frames.get(call.key)?.frame.display.id
+    const last = this.memory.seenBy(call.key)?.frame.display.id
 
     return displayToShoot(orderedDisplays(), number, last, number === null ? this.pointer() : null)
   }
@@ -466,35 +443,28 @@ export class ComputerAgent {
     }
   }
 
-  /**
-   * Снимок для модели - и запомнить его как то, что она видела. Счётчики стола, окна и время
-   * ввода читаются до снимка: пауза или перемена посреди съёмки считается бывшей после него, в
-   * пользу отказа.
-   */
+  /** Снимок сразу, без ожидания. */
   private async shoot(call: DeskCall, display: Display, said: string): Promise<ComputerAnswer> {
-    const displays = orderedDisplays()
-    // Дисплей мог поменять размер или пропасть - берём его нынешний вид.
-    const now = displays.find((one) => one.id === display.id) ?? displays[0] ?? display
-    const { pauses, letGos } = this.port.desk
-    const look = this.glance()
-    const shot = await this.port.hiddenFromShot(() => shootDisplay(now))
-    const at = this.pointer()
-    const pointer = at ? toShot(shot.frame, at) : null
-    const number = displays.indexOf(now) + 1
+    return this.answer(call, await this.camera.now(display), said)
+  }
 
-    this.frames.set(call.key, { ...look, frame: shot.frame, at: Date.now(), pauses, letGos })
-    this.used.add(call.key)
+  /**
+   * Ответ со снимком - и запомнить снимок как то, что модель видела (ADR 0129). focus - точка
+   * действия: о прокрутке говорится там, где модель работает (нет - где мышь).
+   */
+  private answer(call: DeskCall, look: Look, said: string, focus?: Point): ComputerAnswer {
+    const at = this.pointer()
+    const scroll = scrollNote(this.port.scrollAt, focus ?? at, look)
+
+    this.memory.remember(
+      call.key,
+      { ...look.mark, frame: look.shot.frame, at: Date.now() },
+      look.pixels,
+    )
 
     return {
-      picture: shot,
-      text: [
-        said,
-        `${SHOT_CAPTION} ${number} of ${displays.length}, ${shot.frame.width}x${shot.frame.height} px: ` +
-          'coordinates of your actions are pixels of this picture.',
-        pointer
-          ? `The mouse pointer (not drawn) is at (${pointer.x}, ${pointer.y}).`
-          : 'The mouse pointer is on another display.',
-      ]
+      picture: look.shot,
+      text: [said, scroll, shotCaption(look, at ? toShot(look.shot.frame, at) : null)]
         .filter(Boolean)
         .join(' '),
     }

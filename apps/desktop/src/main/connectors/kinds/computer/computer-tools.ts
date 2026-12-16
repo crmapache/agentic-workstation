@@ -8,6 +8,14 @@ import { SecretError } from '../../../secrets/secret-access'
 import type { SecretsLink } from '../../../secrets/secrets-link'
 import { BUTTONS, DIRECTIONS, COMPUTER_ACTIONS } from './computer-actions'
 import { schema, stepOf, deskCall, pointArg, POINT_PROPERTIES } from './computer-args'
+import {
+  runSteps,
+  stepsArg,
+  STEPS_MAX,
+  stepsSchema,
+  STEP_PROPERTIES,
+  COMPUTER_STEP_KINDS,
+} from './computer-steps'
 
 /** Снимок с подписью - картинкой и текстом, как его отдаёт MCP. */
 export const answer = ({ picture, text, isRefusal }: ComputerAnswer) =>
@@ -19,7 +27,7 @@ export const answer = ({ picture, text, isRefusal }: ComputerAnswer) =>
     ...(isRefusal ? { isError: true } : {}),
   })
 
-const AFTER = 'Returns a fresh screenshot.'
+const AFTER = 'Returns a screenshot once the screen settles.'
 
 /**
  * Инструменты Computer Use (ADR 0057): снимок и его область - чтение, действия мышью и
@@ -40,7 +48,7 @@ export const COMPUTER_TOOLS: NativeTool<ComputerAgent>[] = [
       },
       wait: {
         type: 'number',
-        description: `Seconds to wait before the screenshot, up to ${WAIT_MAX_S}.`,
+        description: `Wait up to this many seconds, at most ${WAIT_MAX_S}, for something to happen on the screen (a page loads, an app opens): the screenshot comes as soon as the screen changes and settles.`,
       },
     }),
     run: async (args, agent, call) => {
@@ -177,6 +185,16 @@ export const COMPUTER_TOOLS: NativeTool<ComputerAgent>[] = [
       ['keys'],
     ),
     run: async (args, agent, call) => answer(await COMPUTER_ACTIONS.key(args, agent, call)),
+  },
+  {
+    // Цепочка по одному снимку (ADR 0216): кругов к модели и снимков в разговоре в разы меньше.
+    name: 'steps',
+    description: `Do up to ${STEPS_MAX} actions in one call, in order: click, type, key, scroll, drag, move, or wait (ends as soon as the screen settles). Use it for what you can plan from your latest screenshot - click a field, type, press Return; open a menu you can see and pick in it - instead of one call per action. Points are pixels of that screenshot. Each step gets the checks of the single tool; the run stops at a refused step, a step that changed nothing on the screen, or a point where a window opened, closed or moved since your screenshot. The answer lists what each step did, with one screenshot at the end.`,
+    access: 'write',
+    inputSchema: stepsSchema(COMPUTER_STEP_KINDS, STEP_PROPERTIES, {
+      intent: STEP_PROPERTIES.intent,
+    }),
+    run: (args, agent, call) => runSteps(stepsArg(args), agent, call),
   },
   {
     name: 'open_app',

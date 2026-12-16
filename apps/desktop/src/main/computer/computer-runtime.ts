@@ -21,6 +21,7 @@ import { WalkthroughPanel } from '../walkthrough/walkthrough-panel'
 import { WalkthroughRemote } from '../walkthrough/walkthrough-remote'
 import { WalkthroughStage } from '../walkthrough/walkthrough-stage'
 import { WalkthroughWindow } from '../walkthrough/walkthrough-window'
+import { macScrollAt } from './ax-scroll'
 import { macCursor } from './cg-cursor'
 import { macInput } from './cg-events'
 import { macWitness } from './cg-scene'
@@ -129,6 +130,7 @@ export class ComputerRuntime {
         ),
       witness: IS_WINDOWS ? windowsWitness : macWitness,
       keys: IS_WINDOWS ? windowsKeys : macKeys,
+      scrollAt: IS_WINDOWS ? undefined : macScrollAt,
       finished: (key) => this.finished(key),
       beforeAct: (key, signal) => this.walkthrough.beforeAct(key, signal),
     })

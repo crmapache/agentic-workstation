@@ -1,5 +1,12 @@
 import type { Motion } from '../browser/human-motion'
-import { holdMs, settleMs, humanPath, wheelTicks, doubleGapMs } from '../browser/human-motion'
+import {
+  holdMs,
+  settleMs,
+  humanPath,
+  BRISK_PACE,
+  wheelTicks,
+  doubleGapMs,
+} from '../browser/human-motion'
 import { ComputerError, asComputerError } from './computer-error'
 import { isApart, brokenAxisOf } from './computer-geometry'
 import type { Rect } from './computer-geometry'
@@ -29,10 +36,15 @@ const PERSON_BUSY =
   'The user is using the mouse or keyboard right now and has not let go for a while. Wait, ' +
   'or ask them whether to go on.'
 
-/** Живое время руки: паузы настоящие, обрыв сигнала прерывает их своей причиной. */
+/**
+ * Живое время руки: паузы настоящие, обрыв сигнала прерывает их своей причиной. Темп быстрый
+ * (ADR 0216): по экрану едет стрелка ИИ, а курсор человека приходит в точку только на нажатие,
+ * так что медленная рука лишь заставляла ждать.
+ */
 export const LIVE_MOTION: Motion = {
   random: Math.random,
   now: () => performance.now(),
+  pace: BRISK_PACE,
   sleep: (ms, signal) =>
     new Promise((resolve, reject) => {
       if (signal?.aborted) return reject(asComputerError(signal))
@@ -79,6 +91,16 @@ const assertOnScreen = (at: Point): void => {
     )
   }
 }
+
+/**
+ * Chromium (Chrome, приложения на Electron) будит доступность первым вопросом, а заснувшую после
+ * простоя - тоже, и пока дерево не построено, отвечает страницей целиком: под кнопкой «web area».
+ * Клик с expect тогда отказывал, и модель тратила ход (живой прогон ADR 0216). Спросить ещё раз:
+ * дереву хватает долей секунды.
+ */
+const UNBUILT_ROLES = new Set(['web area', 'scroll area'])
+const WAKE_TRIES = 4
+const WAKE_GAP_MS = 150
 
 /**
  * Рука агента на настоящих мыши и клавиатуре (ADR 0057): ведёт курсор путём человека (ADR 0044),
@@ -163,12 +185,12 @@ export class ComputerHand {
 
     if (this.input.borrow && !this.isBorrowing) return this.glide(to, signal)
 
-    const { now, sleep, random } = this.motion
+    const { now, sleep, random, pace } = this.motion
     const from = this.input.cursor()
     // Путь дуги и проскок у края дисплея не уходят за него: система прижала бы курсор к краю, и
     // рука приняла бы это за руку человека. Переезд на другой дисплей идёт без прижима.
     const isSameDisplay = inside(area, from)
-    const steps = humanPath(from, to, random).map((step) =>
+    const steps = humanPath(from, to, random, pace).map((step) =>
       isSameDisplay ? { ...clampInto(area, step), at: step.at } : step,
     )
     const started = now()
@@ -202,16 +224,17 @@ export class ComputerHand {
     options: HandClick,
     signal: AbortSignal,
   ): Promise<ElementLookup> {
-    const { sleep, random } = this.motion
+    const { sleep, random, pace } = this.motion
     let first: ElementLookup | null = null
 
     this.checkReach(at)
     await this.moveTo(at, area, signal)
-    await sleep(settleMs(random), signal)
+    await sleep(settleMs(random, pace), signal)
+    await this.wake(at, options.expect, signal)
     await this.deliver(at, () =>
       this.keyboard.holding(options.modifiers, signal, async (flags) => {
         for (let click = 1; click <= options.count; click += 1) {
-          if (click > 1) await sleep(doubleGapMs(random), signal)
+          if (click > 1) await sleep(doubleGapMs(random, pace), signal)
 
           this.guard(true)
 
@@ -225,7 +248,7 @@ export class ComputerHand {
           first ??= seen
           this.input.mouse('down', at, options.button, click, flags)
           // Кнопку отпускают всегда: обрыв посреди нажатия не должен оставить её зажатой.
-          await sleep(this.input.borrow ? BORROWED_HOLD_MS : holdMs(random)).finally(() =>
+          await sleep(this.input.borrow ? BORROWED_HOLD_MS : holdMs(random, pace)).finally(() =>
             this.input.mouse('up', at, options.button, click, flags),
           )
         }
@@ -236,20 +259,20 @@ export class ComputerHand {
   }
 
   async drag(from: Point, to: Point, area: Rect, signal: AbortSignal): Promise<void> {
-    const { sleep, random } = this.motion
+    const { sleep, random, pace } = this.motion
 
     this.checkReach(from)
     await this.moveTo(from, area, signal)
-    await sleep(settleMs(random), signal)
+    await sleep(settleMs(random, pace), signal)
     // Со своей стрелкой ИИ курсор одолжен на всё перетаскивание: путь с кнопкой - настоящий.
     await this.deliver(from, async () => {
       this.guard(true)
       this.input.mouse('down', from, 'left', 1, 0)
 
       try {
-        await sleep(holdMs(random), signal)
+        await sleep(holdMs(random, pace), signal)
         await this.moveTo(to, area, signal, 'left')
-        await sleep(settleMs(random), signal)
+        await sleep(settleMs(random, pace), signal)
       } finally {
         // Отпустить там, где курсор сейчас: если мышь перехватил человек, событие с точкой
         // назначения дёрнуло бы курсор у него из-под руки. Одолженный курсор - у руки.
@@ -260,11 +283,11 @@ export class ComputerHand {
 
   /** Колесо в точке: серия убывающих толчков, как трекпад (ADR 0044). */
   async scroll(at: Point, area: Rect, down: number, right: number, signal: AbortSignal) {
-    const { now, sleep, random } = this.motion
+    const { now, sleep, random, pace } = this.motion
 
     this.checkReach(at)
     await this.moveTo(at, area, signal)
-    await sleep(settleMs(random), signal)
+    await sleep(settleMs(random, pace), signal)
     // Колесо крутит окно под курсором: со своей стрелкой ИИ курсор одолжен на все толчки.
     await this.deliver(at, async () => {
       const started = now()
@@ -300,6 +323,23 @@ export class ComputerHand {
   }
 
   /**
+   * Клик с expect по странице Chromium, чьё дерево доступности ещё не построено (UNBUILT_ROLES):
+   * подождать, пока под точкой появится настоящий элемент, но не дольше WAKE_TRIES вопросов.
+   * Курсор человека не трогается - вопрос по точке, без нажатия.
+   */
+  private async wake(at: Point, expect: string | undefined, signal: AbortSignal): Promise<void> {
+    if (expect === undefined) return
+
+    for (let tries = 0; tries < WAKE_TRIES; tries += 1) {
+      const { element } = elementUnder(this.input, at)
+
+      if (!element || element.isActionable || !UNBUILT_ROLES.has(element.role)) return
+
+      await this.motion.sleep(WAKE_GAP_MS, signal)
+    }
+  }
+
+  /**
    * Достанет ли рука до окна в точке (null - до окна в фокусе). Windows не пускает ввод обычной
    * программы в приложение, запущенное от администратора, и не говорит об этом: клик просто
    * пропал бы. На маке такого запрета нет.
@@ -317,8 +357,8 @@ export class ComputerHand {
    * своего места (в первый раз - оттуда, где курсор человека).
    */
   private async glide(to: Point, signal: AbortSignal): Promise<void> {
-    const { now, sleep, random } = this.motion
-    const steps = humanPath(this.placed ?? this.input.cursor(), to, random)
+    const { now, sleep, random, pace } = this.motion
+    const steps = humanPath(this.placed ?? this.input.cursor(), to, random, pace)
     const started = now()
 
     for (const [index, step] of steps.entries()) {

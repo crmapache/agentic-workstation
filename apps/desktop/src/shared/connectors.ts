@@ -320,6 +320,22 @@ export const BROWSER_SERVER_NAME = 'browser-chrome'
 export const CHROME_EXTENSIONS_URL = 'chrome://extensions'
 
 /**
+ * Задача ИИ «поставь расширение Browser Use руками Computer Use» (ADR 0216): человек нажал
+ * кнопку в окне коннектора и смотрит, как ИИ работает на его экране. Текст - модели, не
+ * интерфейсу: подписи Chrome бывают на языке человека, папка - та, что IDE разложила сама.
+ */
+export const browserInstallPrompt = (extensionDir: string): string =>
+  [
+    'Install the Agentic Workstation extension in my Google Chrome with the Computer Use tools, so the Browser Use connector works. I am watching your pointer: go step by step and use steps calls where you can.',
+    `1. Bring Chrome to the front (open_app "Google Chrome"), open a new tab and go to ${CHROME_EXTENSIONS_URL}.`,
+    '2. Turn on Developer mode at the top right if it is off.',
+    `3. Click Load unpacked and choose this folder in the file dialog: ${extensionDir} (press cmd+shift+g in the dialog, type the path, Return, then confirm).`,
+    '4. Pin the extension: the puzzle icon right of the address bar, then the pin next to Agentic Workstation.',
+    '5. Open the extension popup and check it says it is connected.',
+    'Chrome labels may be in my language. If Chrome has several profiles open, ask me which of them need the extension and do it in each. Do not touch anything else, then tell me in a sentence or two what you did.',
+  ].join('\n')
+
+/**
  * Вход в IDE снаружи (ADR 0090): сервер workstation на постоянном порту 127.0.0.1 для чужих
  * агентов - Claude Code в терминале, Codex, Antigravity CLI, Kimi Code, любого клиента MCP.
  * off - выключен человеком; on - слушает; port-busy - порт занят другим процессом; failed - не

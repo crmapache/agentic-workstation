@@ -5,6 +5,7 @@ import { BrowserError } from '../../../browser/browser-error'
 import { isProfileNamed } from '../../../browser/browser-hub'
 import { formatConsole } from '../../../browser/console-log'
 import { snapshot, pageHeader, screenshot } from '../../../browser/page-read'
+import { scrollLine } from '../../../browser/page-scroll-info'
 import { schema, tabArg, agentCall, TAB_PROPERTY } from './browser-args'
 import { tabLines } from './browser-tab-list'
 
@@ -101,11 +102,12 @@ export const BROWSER_READ_TOOLS: NativeTool<BrowserAgent>[] = [
 
       try {
         const shot = await screenshot(page, booleanArg(args, 'fullPage', false))
+        const lines = [header, shot.note, await scrollLine(page)].filter(Boolean)
 
         return new ToolOutput({
           content: [
             { type: 'image', data: shot.data, mimeType: shot.mimeType },
-            { type: 'text', text: shot.note ? `${header}\n${shot.note}` : header },
+            { type: 'text', text: lines.join('\n') },
           ],
         })
       } catch (error) {

@@ -720,7 +720,7 @@
       },
       "browser": {
         "title": "Browser for the AI",
-        "text": "The extension connects Chrome to Agentic Workstation through a small helper that Chrome starts itself; nothing listens on a network port.\n\nEach conversation gets its own orange tab group. When the AI finishes, it closes its tabs and the group, and lets go of the tabs you shared. Stop in the extension window ends it at any time; so does Cancel on Chrome's \"started debugging\" bar, when Chrome shows it.\n\nCopy tab reference for AI (right-click on a page or on the extension icon) copies a reference the AI understands: paste it into the chat to point it at that tab. A reference works until Chrome restarts. The AI tells profiles apart by the name you give each one in the extension window.\n\nThe AI can see and use every tab of a connected profile. Uploading files to a site is off until you turn it on in the connector's tools, and even then the AI uploads and opens only files inside the conversation's project. Turn the connector off or limit it to some projects to keep it out."
+        "text": "The extension connects Chrome to Agentic Workstation through a small helper that Chrome starts itself; nothing listens on a network port.\n\nEach conversation gets its own orange tab group. When the AI finishes, it closes its tabs and the group, and lets go of the tabs you shared. Stop in the extension window ends it at any time; so does Cancel on Chrome's \"started debugging\" bar, when Chrome shows it.\n\nCopy tab reference for AI (right-click on a page or on the extension icon) copies a reference the AI understands: paste it into the chat to point it at that tab. A reference works until Chrome restarts. The AI tells profiles apart by the name you give each one in the extension window.\n\nThe AI can see and use every tab of a connected profile. Uploading files to a site is off until you turn it on in the connector's tools, and even then the AI uploads and opens only files inside the conversation's project. Turn the connector off or limit it to some projects to keep it out.\n\nWith the Computer Use connector on, Install with Computer Use hands the setup to the AI of the chat you pick: it opens Chrome's extensions page, loads the extension and pins it on your screen while you watch."
       },
       "debugBar": {
         "title": "Chrome's debugging bar",
@@ -794,7 +794,14 @@
         "addressCopied": "Chrome did not open. The address is copied: paste it into the address bar.",
         "showFolder": "Show extension folder",
         "folder": "Extension folder",
-        "folderMissing": "The folder is not there. Turn the connector off and on again."
+        "folderMissing": "The folder is not there. Turn the connector off and on again.",
+        "byComputer": {
+          "button": "Install with Computer Use",
+          "with": "Install with",
+          "noProject": "Open a project first: the chat starts in it",
+          "notInProject": "Computer Use is off in this project",
+          "failed": "The chat did not start. Try again, or install the extension by hand."
+        }
       },
       "failure": {
         "install-failed": "The IDE couldn't set up the Chrome helper. Turn the connector off and on to try again.",

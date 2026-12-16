@@ -17,13 +17,32 @@ export type MoveStep = Point & { at: number }
 export type Random = () => number
 
 /**
+ * Темп руки (ADR 0216): доля от времени обычного человека у пути мыши, пауз у цели, удержания
+ * кнопки и промежутков набора. Форма движения не меняется - путь, разгон, удержание и ритм те
+ * же, только быстрее.
+ */
+export type Pace = { move: number; pause: number; hold: number; keys: number }
+
+/** Как человек средней руки: так рука ходит там, где сайт следит за ботами. */
+export const CAREFUL_PACE: Pace = { move: 1, pause: 1, hold: 1, keys: 1 }
+
+/**
+ * Быстрая рука: путь в 2,5 раза короче, задумчивых пауз при наборе нет. Так Computer Use (стрелку
+ * ИИ видно, а курсор человека приходит в точку только на нажатие) и Browser на сайтах, где за
+ * скорость руки не банят.
+ */
+export const BRISK_PACE: Pace = { move: 0.4, pause: 0.35, hold: 0.6, keys: 0.45 }
+
+/**
  * Время и случайность действий: живые - у человека, мгновенные - в тестах. now - часы руки:
- * по ним опоздавшие шаги пропускаются; в тестах они стоят, и шаги идут все.
+ * по ним опоздавшие шаги пропускаются; в тестах они стоят, и шаги идут все. Темп не задан -
+ * осторожный.
  */
 export type Motion = {
   random: Random
   sleep: (ms: number, signal?: AbortSignal) => Promise<void>
   now: () => number
+  pace?: Pace | undefined
 }
 
 /** Шаг событий движения: столько у мыши примерно и выходит - 60 событий в секунду. */
@@ -70,13 +89,18 @@ const bezier = (p0: Point, p1: Point, p2: Point, p3: Point, s: number): Point =>
 const round2 = (value: number) => Math.round(value * 100) / 100
 
 /** Сколько рука идёт до цели: дальнее - дольше, но не бесконечно; немного по-разному каждый раз. */
-export const moveDurationOf = (distance: number, random: Random): number =>
+export const moveDurationOf = (
+  distance: number,
+  random: Random,
+  pace: Pace = CAREFUL_PACE,
+): number =>
   Math.round(
     clamp(
       (FITTS_A_MS + FITTS_B_MS * Math.log2(1 + distance / TARGET_WIDTH_PX)) *
-        between(random, 0.85, 1.15),
-      MIN_MOVE_MS,
-      MAX_MOVE_MS,
+        between(random, 0.85, 1.15) *
+        pace.move,
+      MIN_MOVE_MS * pace.move,
+      MAX_MOVE_MS * pace.move,
     ),
   )
 
@@ -119,12 +143,17 @@ const arc = (
  * Путь руки от from до to: дуга с разгоном и торможением, на длинном пути иногда проскок за
  * цель и короткая доводка. Последний шаг - ровно to. Совсем рядом - один шаг.
  */
-export const humanPath = (from: Point, to: Point, random: Random): MoveStep[] => {
+export const humanPath = (
+  from: Point,
+  to: Point,
+  random: Random,
+  pace: Pace = CAREFUL_PACE,
+): MoveStep[] => {
   const distance = Math.hypot(to.x - from.x, to.y - from.y)
 
   if (distance < 1) return [{ ...to, at: 0 }]
 
-  const duration = moveDurationOf(distance, random)
+  const duration = moveDurationOf(distance, random, pace)
 
   if (distance < OVERSHOOT_FROM_PX || random() >= OVERSHOOT_CHANCE) {
     return arc(from, to, duration, 0, random)
@@ -138,7 +167,7 @@ export const humanPath = (from: Point, to: Point, random: Random): MoveStep[] =>
 
   return [
     ...arc(from, past, duration, 0, random),
-    ...arc(past, to, CORRECTION_MS, duration, random),
+    ...arc(past, to, Math.round(CORRECTION_MS * pace.move), duration, random),
   ]
 }
 
@@ -163,27 +192,32 @@ export const aimInside = (box: Box, random: Random): Point => {
 }
 
 /** Пауза у цели перед нажатием: рука останавливается, потом жмёт. */
-export const settleMs = (random: Random) => Math.round(between(random, 40, 130))
+export const settleMs = (random: Random, pace: Pace = CAREFUL_PACE) =>
+  Math.round(between(random, 40, 130) * pace.pause)
 
 /** Сколько держит кнопку мыши или клавишу. */
-export const holdMs = (random: Random) => Math.round(between(random, 55, 120))
+export const holdMs = (random: Random, pace: Pace = CAREFUL_PACE) =>
+  Math.round(between(random, 55, 120) * pace.hold)
 
 /** Между двумя нажатиями двойного клика. */
-export const doubleGapMs = (random: Random) => Math.round(between(random, 70, 130))
+export const doubleGapMs = (random: Random, pace: Pace = CAREFUL_PACE) =>
+  Math.round(between(random, 70, 130) * pace.hold)
 
 /** Список раскрыт: глаз находит вариант, рука его выбирает. */
-export const pickMs = (random: Random) => Math.round(between(random, 150, 350))
+export const pickMs = (random: Random, pace: Pace = CAREFUL_PACE) =>
+  Math.round(between(random, 150, 350) * pace.pause)
 
 /**
  * Пауза перед следующим знаком при наборе: обычный - 35-110 мс, после пробела и знака
- * препинания рука задерживается дольше, иногда - заметно (подумал).
+ * препинания рука задерживается дольше, иногда - заметно (подумал). Быстрая рука не
+ * задумывается: её текст модель уже знает целиком.
  */
-export const keyGapMs = (previous: string, random: Random): number => {
+export const keyGapMs = (previous: string, random: Random, pace: Pace = CAREFUL_PACE): number => {
   const base = between(random, 35, 110)
   const afterWord = /[\s.,;:!?]/.test(previous) ? between(random, 30, 140) : 0
-  const thought = random() < 0.04 ? between(random, 150, 380) : 0
+  const thought = random() < 0.04 && pace.keys >= 1 ? between(random, 150, 380) : 0
 
-  return Math.round(base + afterWord + thought)
+  return Math.round((base + afterWord) * pace.keys + thought)
 }
 
 /** Длиннее этого текст человек скорее вставит, чем наберёт: набор шёл бы десятки секунд. */

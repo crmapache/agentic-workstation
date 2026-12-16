@@ -12,6 +12,7 @@ import { agentCall } from './browser-args'
 import { BROWSER_INPUT_TOOLS } from './browser-input-tools'
 import { BROWSER_PAGE_TOOLS } from './browser-page-tools'
 import { BROWSER_READ_TOOLS } from './browser-read-tools'
+import { BROWSER_STEPS_TOOL } from './browser-steps'
 
 /**
  * Заметки сессии (страница не дала уйти, Chrome забрал вкладку у отладчика) - к ответу
@@ -56,6 +57,7 @@ export const BROWSER_TOOLS: readonly NativeTool<BrowserAgent>[] = [
   ...BROWSER_READ_TOOLS,
   ...BROWSER_PAGE_TOOLS,
   ...BROWSER_INPUT_TOOLS,
+  BROWSER_STEPS_TOOL,
 ].map(withNotes)
 
 /** Ошибки браузера и разбора клавиш модели полезны текстом: она поправит вызов. */

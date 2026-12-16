@@ -89,7 +89,7 @@ export const moveTo = async (page: Page, to: Point, action: CursorAction): Promi
   const from = startOf(page, view)
   // Дуга и проскок у края окна не уходят за него: мышь за краем - mouseleave, и сайт закрыл
   // бы меню под наведением или показал окно «вы уходите?».
-  const steps = humanPath(from, to, page.motion.random).map((step) => ({
+  const steps = humanPath(from, to, page.motion.random, page.motion.pace).map((step) => ({
     ...step,
     x: Math.min(Math.max(step.x, 0), Math.max(0, width - 1)),
     y: Math.min(Math.max(step.y, 0), Math.max(0, height - 1)),

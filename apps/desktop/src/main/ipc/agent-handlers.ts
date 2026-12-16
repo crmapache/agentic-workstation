@@ -68,6 +68,15 @@ export const createAgentHandlers = (
       panels.get(provider).actions.showSessionInfo(id(conversationId)),
     'agent:newConversation': ({ provider, projectId }) =>
       panels.get(provider).newConversation(root(projectId)),
+    'agent:startChat': async ({ provider, projectId, text }) => {
+      const panel = panels.get(provider)
+      const message = parseOutgoing({ text })
+      const conversationId = await panel.openConversation(root(projectId), {})
+
+      await panel.actions.send(conversationId, message)
+
+      return panel.activateConversation(conversationId)
+    },
     'agent:ensureConversation': ({ provider, projectId }) =>
       panels.get(provider).ensureConversation(root(projectId)),
     'agent:activateConversation': ({ provider, conversationId }) =>

@@ -6,7 +6,14 @@ import type { Point } from './computer.types'
 export type Rect = { x: number; y: number; width: number; height: number }
 
 /** Дисплей: id - как у screen Electron и у источника desktopCapturer. */
-export type Display = { id: number; bounds: Rect; scaleFactor: number; isMain: boolean }
+export type Display = {
+  id: number
+  bounds: Rect
+  scaleFactor: number
+  isMain: boolean
+  /** Рабочая часть: без строки меню и Dock (ожидание по экрану смотрит только её, ADR 0216). */
+  workArea?: Rect | undefined
+}
 
 /**
  * Последний снимок, который видела модель: с какого дисплея и какого размера в пикселях.

@@ -30,7 +30,7 @@ const keys = async (page: Page, events: readonly KeyEvent[]) => {
 
   try {
     for (const [index, event] of events.entries()) {
-      if (index > 0) await pause(page, Math.round(holdMs(page.motion.random) / 2))
+      if (index > 0) await pause(page, Math.round(holdMs(page.motion.random, page.motion.pace) / 2))
 
       await page.cdp('Input.dispatchKeyEvent', event)
 
@@ -55,7 +55,9 @@ const keys = async (page: Page, events: readonly KeyEvent[]) => {
 
 export const press = async (page: Page, combos: readonly string[]): Promise<void> => {
   for (const [index, combo] of combos.entries()) {
-    if (index > 0) await pause(page, keyGapMs(combos[index - 1] ?? '', page.motion.random))
+    if (index > 0) {
+      await pause(page, keyGapMs(combos[index - 1] ?? '', page.motion.random, page.motion.pace))
+    }
 
     await keys(page, keyEvents(combo))
   }
@@ -70,7 +72,9 @@ const typeByKeys = async (page: Page, text: string, paced: boolean) => {
   let previous = ''
 
   for (const char of text) {
-    if (previous && paced) await pause(page, keyGapMs(previous, page.motion.random))
+    if (previous && paced) {
+      await pause(page, keyGapMs(previous, page.motion.random, page.motion.pace))
+    }
 
     await keys(page, charEvents(char))
     previous = char
@@ -88,10 +92,10 @@ export const typeInto = async (
   text: string,
   { slowly, whole }: { slowly: boolean; whole: boolean },
 ): Promise<void> => {
-  const { random } = page.motion
+  const { random, pace } = page.motion
 
   if (whole && !slowly) {
-    await pause(page, settleMs(random))
+    await pause(page, settleMs(random, pace))
     await page.cdp('Input.insertText', { text })
 
     return
@@ -102,9 +106,9 @@ export const typeInto = async (
 
   for (const [index, line] of lines.entries()) {
     if (index > 0) {
-      await pause(page, keyGapMs(lines[index - 1]?.at(-1) ?? '', random))
+      await pause(page, keyGapMs(lines[index - 1]?.at(-1) ?? '', random, pace))
       await press(page, ['Shift+Enter'])
-      await pause(page, keyGapMs('\n', random))
+      await pause(page, keyGapMs('\n', random, pace))
     }
 
     if (!line) continue
@@ -112,7 +116,7 @@ export const typeInto = async (
     if (slowly || isShort) {
       await typeByKeys(page, line, isShort)
     } else {
-      await pause(page, settleMs(random))
+      await pause(page, settleMs(random, pace))
       await page.cdp('Input.insertText', { text: line })
     }
   }

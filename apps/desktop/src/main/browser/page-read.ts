@@ -5,6 +5,8 @@ import type { Page } from './page'
 import { readSnapshot } from './page-frames'
 import { callOn, exceptionText } from './page-nodes'
 import { watchScripted } from './page-scripted'
+import { scrollLine } from './page-scroll-info'
+import { PageWatch, waitedText, pageWaitPlan } from './page-settle'
 import { JPEG_QUALITIES, planScreenshot, SHOT_MAX_BASE64 } from './screenshot-plan'
 import type { Rect } from './screenshot-plan'
 
@@ -46,7 +48,9 @@ export const snapshot = async (page: Page): Promise<string> => {
     ? '\n… The snapshot is cut: scroll or use evaluate to read the rest of the page.'
     : ''
 
-  return `${await pageHeader(page)}\n\n${body}${cut}`
+  const scroll = await scrollLine(page)
+
+  return `${await pageHeader(page)}${scroll ? `\n${scroll}` : ''}\n\n${body}${cut}`
 }
 
 type LayoutMetrics = {
@@ -212,7 +216,7 @@ const pageHas = async (page: Page, text: string): Promise<boolean | null> => {
 }
 
 /**
- * Подождать: текст появился, текст пропал или просто время. Опрос по тексту страницы - он
+ * Подождать: текст появился, текст пропал или страница поменялась и затихла (не дольше seconds). Опрос по тексту страницы - он
  * работает и в фоновой вкладке, где кадры не рисуются; переход страницы посреди ожидания -
  * не сбой, ждём дальше до срока.
  */
@@ -226,9 +230,11 @@ export const waitFor = async (
   }: { text?: string; textGone?: string; seconds?: number; timeoutMs: number },
 ): Promise<string> => {
   if (!text && !textGone) {
-    await new Promise((resolve) => setTimeout(resolve, (seconds ?? 1) * 1000))
+    // Ждать по странице, а не по часам (ADR 0216): поменялась и затихла - ответ сразу.
+    const waitMs = (seconds ?? 1) * 1000
+    const watch = await PageWatch.start(page)
 
-    return `Waited ${seconds ?? 1} s.`
+    return waitedText(await watch.settle(pageWaitPlan(waitMs)), waitMs)
   }
 
   const deadline = Date.now() + timeoutMs

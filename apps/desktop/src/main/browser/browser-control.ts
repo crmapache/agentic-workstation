@@ -3,9 +3,11 @@ import type { BrowserMethod, BrowserMethods } from '@agentic-workstation/browser
 import { BrowserError, frameBlockedText } from './browser-error'
 import type { HubPort } from './browser-hub'
 import type { HeldTab, SessionEnd, BrowserSession, BrowserSessions } from './browser-sessions'
-import type { Motion } from './human-motion'
+import { HUMAN_MOTION } from './human-motion'
+import type { Pace, Motion } from './human-motion'
 import type { LoadWaitList } from './load-waits'
 import { Page } from './page'
+import { sitePace } from './site-pace'
 
 export type ControlDeps = {
   hub: HubPort
@@ -15,6 +17,8 @@ export type ControlDeps = {
   pushSummaries: (profileKey: string) => void
   /** Время и случайность руки: живые у агента, мгновенные в тестах. */
   motion: Motion
+  /** Темп руки по сайту (site-pace.ts); нет - темп motion. */
+  sitePace?: ((page: Page) => Promise<Pace>) | undefined
 }
 
 /** CDP-домены, без которых не работают снимок, консоль и ожидание загрузки. */
@@ -45,6 +49,8 @@ export class TabControl {
       () => {
         tab.lastUsed = this.deps.now()
       },
+      // Темп руки по сайту (ADR 0216) - у живой руки; рука, подменённая тестом, идёт своим темпом.
+      this.deps.sitePace ?? (this.deps.motion === HUMAN_MOTION ? sitePace : undefined),
     )
 
     tab.lastUsed = this.deps.now()

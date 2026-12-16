@@ -142,13 +142,17 @@ export const BROWSER_PAGE_TOOLS: NativeTool<BrowserAgent>[] = [
   {
     name: 'wait',
     description:
-      'Wait until a text appears (text) or disappears (textGone) on the page, or just wait some seconds.',
+      'Wait until a text appears (text) or disappears (textGone) on the page, or wait up to some seconds for the page to change and settle (data loads, a list updates): the answer comes as soon as it does.',
     access: 'write',
     inputSchema: schema({
       ...TAB_PROPERTY,
       text: { type: 'string', description: 'Wait until this text is on the page.' },
       textGone: { type: 'string', description: 'Wait until this text is gone from the page.' },
-      seconds: { type: 'number', description: 'Just wait this long (without text or textGone).' },
+      seconds: {
+        type: 'number',
+        description:
+          'Without text or textGone: wait up to this long for the page to change and settle.',
+      },
       timeout: {
         type: 'number',
         description: 'Give up after this many seconds (default 10, max 60).',

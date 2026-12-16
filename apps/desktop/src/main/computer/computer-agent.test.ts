@@ -24,26 +24,40 @@ const DISPLAY: Display = {
 /** Снимки - подделка: каждый считается, координаты снимка совпадают с точками экрана. */
 const screen = vi.hoisted(() => ({ shots: 0 }))
 
-vi.mock('./computer-screen', () => ({
-  listDisplays: () => [DISPLAY],
-  orderedDisplays: () => [DISPLAY],
-  shootDisplay: (display: Display) => {
+vi.mock('./computer-screen', () => {
+  const shoot = (display: Display) => {
     screen.shots += 1
 
-    return Promise.resolve({
+    return {
       data: `shot-${screen.shots}`,
       mimeType: 'image/png',
       frame: { display, width: 1920, height: 1080 },
-    })
-  },
-  shootRegion: () => Promise.resolve({ data: 'zoom', mimeType: 'image/png' }),
-}))
+    }
+  }
 
-// Приложение перерисовывается мгновенно, и вперёд выходит быстро: тест не ждёт настоящих 450 мс
-// и полутора секунд.
+  const pixels = { bitmap: Buffer.alloc(0), width: 0, height: 0 }
+
+  return {
+    listDisplays: () => [DISPLAY],
+    orderedDisplays: () => [DISPLAY],
+    shootDisplay: (display: Display) => Promise.resolve({ shot: shoot(display), pixels }),
+    // Приложение перерисовывается мгновенно: экран успокаивается с первого кадра.
+    shootSettled: (display: Display, _plan: unknown, look: () => unknown) =>
+      Promise.resolve({
+        shot: shoot(display),
+        pixels,
+        look: look(),
+        end: 'settled',
+        hasChanged: true,
+      }),
+    grabFrame: () => Promise.resolve({ bitmap: Buffer.alloc(0), width: 0, height: 0 }),
+    shootRegion: () => Promise.resolve({ data: 'zoom', mimeType: 'image/png' }),
+  }
+})
+
+// Вперёд приложение выходит быстро: тест не ждёт полутора секунд.
 vi.mock('./computer.constants', async (importOriginal) => ({
   ...(await importOriginal<typeof Constants>()),
-  SETTLE_AFTER_ACTION_MS: 0,
   REFOCUS_MS: 60,
   REFOCUS_STEP_MS: 5,
 }))

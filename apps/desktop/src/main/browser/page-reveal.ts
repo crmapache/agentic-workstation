@@ -194,7 +194,8 @@ const wheelInto = async (page: Page, element: ElementRef, ref: string): Promise<
       if (!isPlan(plan) || plan.done) return isPlan(plan)
       if (!plan.point) return false
 
-      if (round > 0) await page.motion.sleep(settleMs(page.motion.random), page.signal)
+      if (round > 0)
+        await page.motion.sleep(settleMs(page.motion.random, page.motion.pace), page.signal)
 
       await moveTo(page, plan.point, 'move')
       await wheel(page, plan.point, plan.dx, plan.dy)

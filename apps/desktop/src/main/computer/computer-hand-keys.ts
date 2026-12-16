@@ -94,7 +94,7 @@ export class HandKeys {
     this.hooks.reach()
 
     for (let time = 0; time < repeat; time += 1) {
-      if (time > 0) await sleep(keyGapMs('', random), signal)
+      if (time > 0) await sleep(keyGapMs('', random, this.motion.pace), signal)
 
       this.checkKeyboard(signal)
       await this.hit(chord, signal)
@@ -143,13 +143,15 @@ export class HandKeys {
   private gap(previous: string, isRhythm: boolean): number {
     const { gapMs } = this.input.typing
 
-    return isRhythm ? Math.max(keyGapMs(previous, this.motion.random), gapMs) : gapMs
+    return isRhythm
+      ? Math.max(keyGapMs(previous, this.motion.random, this.motion.pace), gapMs)
+      : gapMs
   }
 
   private async tap(code: number, flags: number, signal: AbortSignal): Promise<void> {
     this.input.key(code, true, flags)
     // Клавишу отпускают всегда - иначе она осталась бы зажатой у человека.
-    await this.motion.sleep(holdMs(this.motion.random), signal).finally(() => {
+    await this.motion.sleep(holdMs(this.motion.random, this.motion.pace), signal).finally(() => {
       this.input.key(code, false, flags)
     })
   }

@@ -67,15 +67,15 @@ export const click = async (
       : { point: target, ...(expect !== undefined ? { expect } : {}) }
   const element = 'ref' in target ? page.elementOf(target.ref) : null
   const action = double ? 'double' : button === 'right' ? 'right' : 'click'
-  const { random } = page.motion
+  const { random, pace } = page.motion
   let point = await aimOf(page, target)
   let firstPress: Hit | null | undefined
 
   await moveTo(page, point, action)
-  await pause(page, settleMs(random))
+  await pause(page, settleMs(random, pace))
 
   for (const count of double ? [1, 2] : [1]) {
-    if (count > 1) await pause(page, doubleGapMs(random))
+    if (count > 1) await pause(page, doubleGapMs(random, pace))
 
     let hit = await look(page, point)
     let verdict = judge(aim, hit, element)
@@ -83,7 +83,7 @@ export const click = async (
     if (!verdict.ok && verdict.reaim && count === 1) {
       point = await aimOf(page, target)
       await moveTo(page, point, action)
-      await pause(page, settleMs(random))
+      await pause(page, settleMs(random, pace))
       hit = await look(page, point)
       verdict = judge(aim, hit, element)
     }
@@ -93,7 +93,7 @@ export const click = async (
     await mouse(page, 'mousePressed', point, button, count)
 
     try {
-      await pause(page, holdMs(random))
+      await pause(page, holdMs(random, pace))
     } finally {
       await mouse(page, 'mouseReleased', point, button, count)
     }

@@ -1,6 +1,3 @@
-import { stat } from 'node:fs/promises'
-import { isAbsolute } from 'node:path'
-
 import { numberArg, stringArg, booleanArg, ArgumentError, stringListArg } from '../native-tools'
 import type { NativeTool } from '../native-tools'
 import type { BrowserAgent } from '../../../browser/browser-agent'
@@ -16,11 +13,13 @@ import {
   selectOptions,
 } from '../../../browser/page-actions'
 import type { FieldCheck, MouseButton } from '../../../browser/page-actions'
-import { realPathInside } from '../../../browser/project-files'
+import { scrollLine } from '../../../browser/page-scroll-info'
+import { PageWatch, PAGE_AFTER_ACTION } from '../../../browser/page-settle'
 import {
   refArg,
   schema,
   tabArg,
+  filesArg,
   pointArg,
   agentCall,
   expectArg,
@@ -35,13 +34,21 @@ import { typedAnswer } from './browser-typed'
 
 const BUTTONS: readonly MouseButton[] = ['left', 'right', 'middle']
 
-/** После действия: страница могла перейти - дождаться и сказать, где вкладка теперь. */
+/**
+ * Действие во вкладке (ADR 0216): темп руки - по сайту; после действия - дождаться, пока страница
+ * затихнет (подгрузка, перерисовка) или перейдёт на другой адрес, и сказать, где вкладка теперь.
+ */
 const act = async (page: Page, run: () => Promise<unknown>) => {
   const before = (await page.info())?.url ?? ''
 
+  await page.choosePace()
+
+  const watch = await PageWatch.start(page)
+
   await run()
 
-  const { url, title } = await page.settle(before)
+  const quiet = await watch.settle(PAGE_AFTER_ACTION)
+  const { url, title } = await page.settle(before, undefined, Math.max(0, 150 - quiet.ms))
 
   return { tab: referenceOf(page), url, title, ...(url !== before ? { navigated: true } : {}) }
 }
@@ -90,46 +97,6 @@ const typesChar = (key: string): boolean => {
   const name = parts.at(-1) ?? ''
 
   return [...name].length === 1 && parts.slice(0, -1).every((part) => part === 'Shift')
-}
-
-/**
- * Отказ по файлу вне проекта. Файл назвал сам человек - путь через окно выбора файла рукой
- * Computer Use (ADR 0162), а не «положи в проект»: иначе модель отдаёт шаг человеку.
- */
-const outsideProject = (file: string, workDir: string) =>
-  `"${file}" is outside this conversation's project folder (${workDir}). Upload sends only files from that folder, so a web page can't make you send other files from this computer. If the user named this file for this upload, pick it in the system file dialog instead: click the page's upload button and choose the file with the Computer Use connector. Without Computer Use, ask the user to put the file into the project.`
-
-/**
- * Файлы для поля загрузки: существующие файлы внутри папки разговора (проект, у сценария -
- * worktree), по настоящему пути после ссылок. Страница может уговорить модель «приложить»
- * ~/.ssh/id_ed25519 - поэтому всё остальное с диска загрузка не берёт. Ответ - настоящие пути:
- * подмена ссылки между проверкой и чтением Chrome ничего не даст.
- */
-const filesArg = async (args: Record<string, unknown>, workDir: string | null) => {
-  const files = stringListArg(args, 'files')
-
-  if (!files.length) throw new ArgumentError('"files" must list absolute file paths.')
-
-  if (!workDir) {
-    throw new ArgumentError("Upload needs a conversation's project folder, and this call has none.")
-  }
-
-  const real: string[] = []
-
-  for (const file of files) {
-    const info = isAbsolute(file) ? await stat(file).catch(() => null) : null
-
-    if (!info?.isFile())
-      throw new ArgumentError(`"${file}" is not an existing file (absolute path).`)
-
-    const inside = await realPathInside(workDir, file)
-
-    if (!inside) throw new ArgumentError(outsideProject(file, workDir))
-
-    real.push(inside)
-  }
-
-  return real
 }
 
 /** Мышь и клавиатура во вкладке: курсор агента подъезжает перед нажатием. */
@@ -322,7 +289,7 @@ export const BROWSER_INPUT_TOOLS: NativeTool<BrowserAgent>[] = [
       const point = pointArg(args)
       const limits = { min: -100_000, max: 100_000, fallback: 0 }
 
-      return act(page, () =>
+      const result = await act(page, () =>
         scroll(page, {
           ...(ref ? { ref } : {}),
           ...(point ? { point } : {}),
@@ -330,6 +297,10 @@ export const BROWSER_INPUT_TOOLS: NativeTool<BrowserAgent>[] = [
           dy: numberArg(args, 'deltaY', limits),
         }),
       )
+      const where = await scrollLine(page)
+
+      // Где теперь прокрутка (ADR 0216): упёрлись в конец - видно сразу, без лишнего снимка.
+      return where ? { ...result, scroll: where } : result
     },
   },
   {

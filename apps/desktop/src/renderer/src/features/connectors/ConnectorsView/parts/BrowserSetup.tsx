@@ -13,6 +13,7 @@ import styles from '../ConnectorsView.module.scss'
 import type { BrowserSetupProps } from '../ConnectorsView.types'
 import { useConnectorActions } from '../../../../state/connectors.queries'
 import { BrowserDebugBar } from './BrowserDebugBar'
+import { BrowserInstallByComputer } from './BrowserInstallByComputer'
 import { ConnectorsHelp } from './ConnectorsHelp'
 
 /**
@@ -106,6 +107,7 @@ export const BrowserSetup = ({ browser }: BrowserSetupProps) => {
               {t('connectors.browser.setup.showFolder')}
             </Button>
           </div>
+          {browser.extensionDir && <BrowserInstallByComputer extensionDir={browser.extensionDir} />}
           {notice && (
             <p className={notice === 'folderMissing' ? styles.failure : styles.hint}>
               {t(`connectors.browser.setup.${notice}`)}

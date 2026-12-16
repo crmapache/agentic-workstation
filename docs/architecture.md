@@ -512,7 +512,12 @@ iframe под их строкой и ссылками `f2e7` (`page-frames.ts`: 
 Shift+Enter, многострочный текст с `submit` - отказ, а `type` в редактор отвечает текстом поля по
 строкам и его картинкой: сообщение людям модель сверяет до Enter
 ([ADR 0095](adr/0095-line-breaks-shift-enter-check-before-send.md), `page-typing.ts`,
-`field-read.ts`). Инструменты - `connectors/kinds/browser/`, мост
+`field-read.ts`). Темп руки - по сайту ([ADR 0216](adr/0216-faster-hands-settle-steps-scroll.md),
+`site-pace.ts`): прежний на соцсетях, рынках, в деньгах и под защитой от ботов, быстрый на
+остальных. После каждого действия и в `wait` с `seconds` страница ждётся по переменам DOM
+(`page-settle.ts`: MutationObserver в изолированном мире скриптов IDE, опрос из IDE), снимок,
+картинка, прокрутка и цепочка `steps` (`browser-steps.ts`) говорят строкой Scroll, сколько страницы
+и её крупных списков за краем окна (`page-scroll-info.ts`). Инструменты - `connectors/kinds/browser/`, мост
 ставит и убирает `BrowserRuntime` вместе с коннектором (манифесты host во все браузеры
 семейства Chromium, копия расширения в видимой `~/Agentic Workstation/Chrome Extension` для
 «Load unpacked»). Протокол, имена host, id расширения и ссылка на вкладку - пакет
@@ -524,7 +529,13 @@ Shift+Enter, многострочный текст с `submit` - отказ, а 
 мышью и клавиатурой по снимкам экрана - другие приложения и то, куда Chrome не пускает расширение.
 На чистой установке (реестра `connectors.json` ещё не было) IDE заводит его сама, включённым во
 всех проектах (`seedFreshInstall`, [ADR 0176](adr/0176-computer-use-on-by-default.md)), но это
-обычный коннектор: удалённый не возвращается, существующим установкам он не добавляется. Снимки - `desktopCapturer`, ввод через koffi: на маке CoreGraphics (`main/computer/cg-events.ts`),
+обычный коннектор: удалённый не возвращается, существующим установкам он не добавляется.
+Снимки - `desktopCapturer` (`computer-screen.ts`, `computer-camera.ts`): после действия и в
+ожидании кадры подряд, пока рабочая часть экрана не затихнет, - не фиксированная пауза
+(`screen-settle.ts`, [ADR 0216](adr/0216-faster-hands-settle-steps-scroll.md)); рука ходит быстрым
+темпом; цепочка `steps` (`connectors/kinds/computer/computer-steps.ts`) делает до 8 действий по
+одному снимку; под точкой действия - строка о прокрутке у приложений macOS (`ax-scroll.ts`).
+Ввод через koffi: на маке CoreGraphics (`main/computer/cg-events.ts`),
 на Windows SendInput и SetCursorPos (`win-input.ts`, перед действием - отказ у окна
 администратора); раскладка клавиш - по системе; координаты модели - пиксели её последнего
 снимка (`computer-geometry.ts`). Текст на Windows вставляется через буфер обмена
@@ -1061,7 +1072,7 @@ Computer Use (везде, Chrome тоже; Browser - только прочита
   файл с меткой; dev и копия со своим профилем не пишут. Скилл вызывает только человек; он велит модели позвать `start` и показать то, что
   написано после `/walkthrough`.
 - **Кусок показа** - `show` (`walkthrough-show.ts`, ADR 0138): до 8 шагов - подсветки с фразой и
-  действия Computer Use через общие `COMPUTER_ACTIONS` (`connectors/kinds/computer/computer-actions.ts`),
+  действия Computer Use движком цепочки `steps` Computer Use (`computer-steps.ts`, ADR 0216) через общие `COMPUTER_ACTIONS` (`connectors/kinds/computer/computer-actions.ts`),
   по одному снимку модели и с одним снимком в ответе. Останавливается на отказе шага, на шаге без
   перемены на экране (снимок до байта тот же) и на точке, где окна не те, что в начале куска.
   Нажимает и печатает - спрашивается, как действия Computer Use.
