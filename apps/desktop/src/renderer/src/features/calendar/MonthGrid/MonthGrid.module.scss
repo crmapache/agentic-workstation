@@ -21,12 +21,19 @@
   border-bottom: var(--border-width) solid var(--color-border);
 }
 
+// День недели - с той же линией слева, что клетки под ним (у первой колонки её нет): границы дней
+// в шапке продолжают линии месяца, как на неделе (ADR 0218).
 .weekday {
   @include caps-label;
 
   padding: var(--space-1-5) var(--space-1);
+  border-left: var(--border-width) solid var(--color-border);
   color: var(--color-fg-muted);
   text-align: center;
+
+  &:first-child {
+    border-left: none;
+  }
 }
 
 .cells {

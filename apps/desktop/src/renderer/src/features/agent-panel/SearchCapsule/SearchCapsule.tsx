@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { Button } from '@agentic-workstation/ui/Button'
 import { IconButton } from '@agentic-workstation/ui/IconButton'
 import { Spinner } from '@agentic-workstation/ui/Spinner'
+import { ToolbarSeparator } from '@agentic-workstation/ui/ToolbarSeparator'
 
 import { useSearchStore } from '../search.store'
 import styles from './SearchCapsule.module.scss'
@@ -49,7 +50,7 @@ export const SearchCapsule = ({ conversationId, offset }: SearchCapsuleProps) =>
         )}
         {capsule.hits.length > 1 && (
           <>
-            <span className={styles.rule} aria-hidden />
+            <ToolbarSeparator />
             <span className={styles.count}>
               {t('agentPanel.search.capsule.position', {
                 at: capsule.at + 1,

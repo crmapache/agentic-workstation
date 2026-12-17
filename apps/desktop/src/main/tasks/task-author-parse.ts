@@ -1,19 +1,18 @@
 import { DEFAULT_GOAL } from '@shared/goals'
+import { isRecord } from '@shared/records'
 import type { TaskAuthored } from '@shared/task-author'
 import { nextDue } from '@shared/task-clock'
 import { TASK_KINDS } from '@shared/tasks'
 
 import { AUTHOR_OUTBOUNDS } from './task-author-brief'
-import { goalOf, NAME_MAX, PROMPT_MAX, scheduleOf } from './task-parse'
+import { goalOf, NAME_MAX, PROMPT_MAX } from './task-parse'
+import { scheduleOf } from './task-schedule-parse'
 
 /** Будни: weekly без дней не бывает, а «по будням» - самый частый ответ на «каждый день». */
 const WORK_DAYS = [1, 2, 3, 4, 5]
 
 /** Время без ответа модели - девять утра, как у нового задания в форме. */
 const DEFAULT_AT = 9 * 60
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
 
 const words = (value: unknown, max: number) =>
   typeof value === 'string' ? value.trim().slice(0, max) : ''
@@ -27,6 +26,15 @@ const minutesOf = (value: unknown): number | null => {
   return match && hours < 24 && minutes < 60 ? hours * 60 + minutes : null
 }
 
+/** Окна interval из ответа: «HH:MM» - в минуты, окно с битым концом выпадает, а не ломает ритм. */
+const windowsOf = (value: unknown) =>
+  (Array.isArray(value) ? value : []).flatMap((window: unknown) => {
+    const from = isRecord(window) ? minutesOf(window['from']) : null
+    const to = isRecord(window) ? minutesOf(window['to']) : null
+
+    return from === null || to === null ? [] : [{ from, to }]
+  })
+
 const pad = (value: number) => String(value).padStart(2, '0')
 
 const dayOf = (at: Date) => `${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad(at.getDate())}`
@@ -37,8 +45,7 @@ const dayOf = (at: Date) => `${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad
  * со сроком в прошлом не сохранится, а человек просил «в 18:00», а не дату.
  */
 const onceDate = (date: string, at: number, now: Date): string => {
-  if (date && nextDue({ repeat: 'once', at, days: [], monthDay: 1, date }, now.getTime()) > 0)
-    return date
+  if (date && nextDue(scheduleOf({ repeat: 'once', at, date }), now.getTime()) > 0) return date
 
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, at)
   const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1)
@@ -66,10 +73,12 @@ export const authoredTask = (output: unknown, now: Date): TaskAuthored | null =>
     ...output,
     at,
     repeat: kind === 'goal' ? 'manual' : output['repeat'],
+    windows: windowsOf(output['windows']),
   })
   const schedule = {
     ...parsed,
-    days: parsed.days.length > 0 ? parsed.days : WORK_DAYS,
+    // У interval пустые дни - каждый день, у weekly таких не бывает.
+    days: parsed.days.length > 0 || parsed.repeat === 'interval' ? parsed.days : WORK_DAYS,
     date: parsed.repeat === 'once' ? onceDate(parsed.date, at, now) : '',
   }
   const goal = goalOf(output)

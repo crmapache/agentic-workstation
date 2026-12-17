@@ -1,6 +1,6 @@
 import { it, expect, describe } from 'vitest'
 
-import { nextDue, GRACE_MS, parseDay, dueVerdict } from './task-clock'
+import { nextDue, GRACE_MS, parseDay, dueVerdict, intervalMinutes } from './task-clock'
 import type { TaskSchedule } from './tasks'
 import { MINUTE_MS } from './time-units'
 
@@ -10,6 +10,8 @@ const schedule = (patch: Partial<TaskSchedule>): TaskSchedule => ({
   days: [],
   monthDay: 1,
   date: '',
+  every: 60,
+  windows: [],
   ...patch,
 })
 
@@ -29,12 +31,84 @@ describe('nextDue', () => {
     expect(nextDue(daily, local(2026, 11, 16, 9))).toBe(local(2026, 11, 17, 9))
   })
 
-  it('runs an hourly task at its minute of the next hour', () => {
-    const hourly = schedule({ repeat: 'hourly', at: 15 })
+  it('runs an interval task all day on a steady grid when it has no windows', () => {
+    const half = schedule({ repeat: 'interval', every: 30 })
+
+    expect(nextDue(half, local(2026, 11, 16, 8, 10))).toBe(local(2026, 11, 16, 8, 30))
+    expect(nextDue(half, local(2026, 11, 16, 8, 30))).toBe(local(2026, 11, 16, 9))
+    expect(nextDue(half, local(2026, 11, 16, 23, 40))).toBe(local(2026, 11, 17, 0))
+    expect(intervalMinutes(half)).toHaveLength(48)
+  })
+
+  it('runs an interval task inside its windows, the end included', () => {
+    // 16.11.2026 - понедельник; будни с 9 до 18 и вечер с 20 до 22, каждые полчаса.
+    const work = schedule({
+      repeat: 'interval',
+      every: 30,
+      days: [1, 2, 3, 4, 5],
+      windows: [
+        { from: 9 * 60, to: 18 * 60 },
+        { from: 20 * 60, to: 22 * 60 },
+      ],
+    })
+
+    expect(nextDue(work, local(2026, 11, 16, 7))).toBe(local(2026, 11, 16, 9))
+    expect(nextDue(work, local(2026, 11, 16, 17, 45))).toBe(local(2026, 11, 16, 18))
+    expect(nextDue(work, local(2026, 11, 16, 18))).toBe(local(2026, 11, 16, 20))
+    expect(nextDue(work, local(2026, 11, 16, 22))).toBe(local(2026, 11, 17, 9))
+    // Пятница вечером - следующий будний день, понедельник.
+    expect(nextDue(work, local(2026, 11, 20, 22, 10))).toBe(local(2026, 11, 23, 9))
+    expect(intervalMinutes(work)).toHaveLength(19 + 5)
+  })
+
+  it('starts the steps of a window at its start, not on the hour', () => {
+    const hourly = schedule({ repeat: 'interval', windows: [{ from: 15, to: 23 * 60 + 15 }] })
 
     expect(nextDue(hourly, local(2026, 11, 16, 8, 10))).toBe(local(2026, 11, 16, 8, 15))
     expect(nextDue(hourly, local(2026, 11, 16, 8, 15))).toBe(local(2026, 11, 16, 9, 15))
     expect(nextDue(hourly, local(2026, 11, 16, 23, 40))).toBe(local(2026, 11, 17, 0, 15))
+  })
+
+  it('runs a window past midnight on the day it started', () => {
+    // Только понедельник, с 22:00 до 02:00, каждый час.
+    const night = schedule({
+      repeat: 'interval',
+      days: [1],
+      windows: [{ from: 22 * 60, to: 2 * 60 }],
+    })
+
+    expect(nextDue(night, local(2026, 11, 16, 12))).toBe(local(2026, 11, 16, 22))
+    expect(nextDue(night, local(2026, 11, 16, 23, 30))).toBe(local(2026, 11, 17, 0))
+    expect(nextDue(night, local(2026, 11, 17, 1, 10))).toBe(local(2026, 11, 17, 2))
+    expect(nextDue(night, local(2026, 11, 17, 2))).toBe(local(2026, 11, 23, 22))
+  })
+
+  it('merges overlapping windows and runs a one-minute window once', () => {
+    const twice = schedule({
+      repeat: 'interval',
+      every: 60,
+      windows: [
+        { from: 9 * 60, to: 11 * 60 },
+        { from: 10 * 60, to: 12 * 60 },
+        { from: 15 * 60 + 5, to: 15 * 60 + 5 },
+      ],
+    })
+
+    expect(intervalMinutes(twice)).toEqual([540, 600, 660, 720, 905])
+    expect(nextDue(twice, local(2026, 11, 16, 12))).toBe(local(2026, 11, 16, 15, 5))
+  })
+
+  it('keeps the wall clock of a window across a daylight saving change', () => {
+    const morning = schedule({
+      repeat: 'interval',
+      every: 60,
+      windows: [{ from: 9 * 60, to: 10 * 60 }],
+    })
+    // 29.03.2026 в Европе и 08.03.2026 в США - переход на летнее время; срок всё равно в девять.
+    const before = local(2026, 3, 7, 12)
+
+    expect(new Date(nextDue(morning, before)).getHours()).toBe(9)
+    expect(new Date(nextDue(morning, local(2026, 3, 28, 12))).getHours()).toBe(9)
   })
 
   it('runs a weekly task only on its days', () => {

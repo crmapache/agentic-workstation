@@ -2158,7 +2158,6 @@
     },
     "navigator": {
       "today": "Today",
-      "yesterday": "Yesterday",
       "range": "{{from}} - {{to}}",
       "pick": "Pick a date",
       "previous": {
@@ -3976,13 +3975,28 @@
     "schedule": {
       "manual": "Only when started by hand",
       "once": "Once, {{date}} at {{time}}",
-      "hourly": "Every hour at :{{minute}}",
+      "interval": "Every {{step}}",
+      "intervalAt": "Every hour at :{{minute}}",
+      "intervalHours": "Every {{step}}, {{hours}}",
       "daily": "Every day at {{time}}",
       "weekdays": "Weekdays at {{time}}",
+      "weekend": "Weekends at {{time}}",
       "weekly": "Every {{days}} at {{time}}",
       "everyDay": "Every day at {{time}}",
       "monthly": "Monthly on day {{day}} at {{time}}",
-      "monthlyLast": "Monthly on the last day at {{time}}"
+      "monthlyLast": "Monthly on the last day at {{time}}",
+      "steps": {
+        "minutes_one": "{{count}} min",
+        "minutes_other": "{{count}} min",
+        "hours_one": "hour",
+        "hours_other": "{{count}} hours"
+      },
+      "on": {
+        "everyDay": "{{rhythm}}",
+        "weekdays": "{{rhythm}} on weekdays",
+        "weekend": "{{rhythm}} on weekends",
+        "list": "{{rhythm}} on {{days}}"
+      }
     },
     "states": {
       "running": "Running",
@@ -4081,7 +4095,7 @@
       "repeats": {
         "manual": "By hand",
         "once": "Once",
-        "hourly": "Hourly",
+        "interval": "Interval",
         "daily": "Daily",
         "weekly": "Weekly",
         "monthly": "Monthly"
@@ -4091,11 +4105,27 @@
       "hour": "Hour",
       "minute": "Minute",
       "days": "Days",
+      "every": "Every",
+      "steps": {
+        "minutes_one": "{{count}} minute",
+        "minutes_other": "{{count}} minutes",
+        "hours_one": "{{count}} hour",
+        "hours_other": "{{count}} hours"
+      },
+      "hours": "Hours",
+      "allDay": "All day",
+      "from": "From",
+      "to": "To",
+      "toNextDay": "To (next day)",
+      "addHours": "Add hours",
+      "removeHours": "Remove hours {{index}}",
       "monthDay": "Day of month",
       "lastDay": "Last day",
       "next": "Next run: {{when}}",
       "nextSkipping": "Next run: {{when}}, skipping {{skipped}}",
       "noNext": "No next run",
+      "perDay_one": "{{count}} run a day",
+      "perDay_other": "{{count}} runs a day",
       "project": "Project",
       "moveNote": "Saving moves the task to {{name}}. Past runs stay in this project.",
       "moveBusy": "A run of this task is going or waits - stop it before moving the task.",
@@ -4163,7 +4193,7 @@
       "remove": "Delete task",
       "help": {
         "label": "About the task form",
-        "text": "With AI: say in your own words what to do and when, then press Write task. The window closes and AI writes the name, the instruction for the run and the schedule in the background - you can cancel it in the list. The task is saved as soon as it is written: edit it any time. The project, model, effort and permissions come from this form, AI does not pick them.\n\nThe task runs as a new Claude Code conversation in the project folder, with its CLAUDE.md, hooks and connectors, on the model and effort you pick. Default - as set for new chat tabs.\n\nProject: a new task belongs to the open project. When you edit a task, pick another project to move it there: its next runs go there, with that project's CLAUDE.md and connectors. Past runs stay where they ran - their conversations live in that folder. A task moves only when none of its runs is going and its goal is not asleep.\n\nUntil done: the goal keeps going over days. Its checks run on Haiku with low effort - only the real work uses the model you pick. Writing to people: by default every message waits for your Allow.\n\nPermissions: “Ask me” sends every permission request to Notifications and the run waits for your button. The other modes let Claude act on its own - pick them for tasks you trust.\n\nTimes are this computer's local time."
+        "text": "With AI: say in your own words what to do and when, then press Write task. The window closes and AI writes the name, the instruction for the run and the schedule in the background - you can cancel it in the list. The task is saved as soon as it is written: edit it any time. The project, model, effort and permissions come from this form, AI does not pick them.\n\nInterval: a run every few minutes or hours on the days you pick. Add hours to run only inside them: the first run at the start, then every step up to the end, the end included. An end earlier than the start runs past midnight. No hours - all day from midnight. No days picked - every day.\n\nThe task runs as a new Claude Code conversation in the project folder, with its CLAUDE.md, hooks and connectors, on the model and effort you pick. Default - as set for new chat tabs.\n\nProject: a new task belongs to the open project. When you edit a task, pick another project to move it there: its next runs go there, with that project's CLAUDE.md and connectors. Past runs stay where they ran - their conversations live in that folder. A task moves only when none of its runs is going and its goal is not asleep.\n\nUntil done: the goal keeps going over days. Its checks run on Haiku with low effort - only the real work uses the model you pick. Writing to people: by default every message waits for your Allow.\n\nPermissions: “Ask me” sends every permission request to Notifications and the run waits for your button. The other modes let Claude act on its own - pick them for tasks you trust.\n\nTimes are this computer's local time."
       },
       "removeSure": "Delete for good"
     },

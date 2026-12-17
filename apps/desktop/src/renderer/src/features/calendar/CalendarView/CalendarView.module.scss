@@ -28,34 +28,22 @@
 }
 
 // Сетка недели, дня или месяца - всё место под шапкой. Уже наименьшей ширины сетка не
-// сжимается, а прокручивается вбок: дни в узкой колонке превращались в кашу.
+// сжимается, а прокручивается вбок: дни в узкой колонке превращались в кашу. Воздух и линия
+// над ней отделяют строку дней от ряда кнопок шапки: строка шла вплотную, и ряд со строкой
+// читались одной кучей (ADR 0218).
 .body {
   display: flex;
   flex: 1;
   flex-direction: column;
   min-height: 0;
+  margin-top: var(--space-2);
   overflow-x: auto;
+  border-top: var(--border-width) solid var(--color-border);
 }
 
-// Листание периода, неделя или день и накладки - одной строкой под заголовком.
-.toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-.navigator {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
-}
-
-.spacer {
-  flex: 1;
-}
-
-.overlaps {
+// Часть нижнего ряда шапки: слева листание, справа накладки и вид. PageHeader разводит части по
+// краям, а узкая середина ставит правую строкой ниже.
+.toolbarPart {
   display: flex;
   align-items: center;
   gap: var(--space-2);

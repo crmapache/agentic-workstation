@@ -12,6 +12,9 @@ export type SampleTabId = 'overview' | 'changes' | 'history'
 /** Второй ряд вкладок в нижнем ряду шапки вида: какие проекты. */
 export type SampleScopeId = 'all' | 'only'
 
+/** Вид образца ряда календаря: день, неделя или месяц. */
+export type SamplePeriodModeId = 'day' | 'week' | 'month'
+
 export type AvatarSample = { tone: AvatarTone; initials: string }
 
 export type BadgeSample = { tone: BadgeTone; labelKey: ParseKeys<'showcase'> }

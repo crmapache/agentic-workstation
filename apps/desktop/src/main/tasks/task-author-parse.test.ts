@@ -14,6 +14,8 @@ const answer = (patch: Record<string, unknown> = {}) => ({
   days: [1, 3, 5],
   monthDay: 1,
   date: '',
+  every: 60,
+  windows: [],
   catchUp: true,
   report: true,
   lifeDays: 7,
@@ -28,7 +30,15 @@ describe('authoredTask', () => {
       kind: 'schedule',
       name: 'Inbox digest',
       prompt: 'Read the inbox and list what needs an answer.',
-      schedule: { repeat: 'weekly', at: 9 * 60 + 15, days: [1, 3, 5], monthDay: 1, date: '' },
+      schedule: {
+        repeat: 'weekly',
+        at: 9 * 60 + 15,
+        days: [1, 3, 5],
+        monthDay: 1,
+        date: '',
+        every: 60,
+        windows: [],
+      },
       catchUp: true,
       report: true,
       goal: { outbound: 'confirm', budgetUsd: 5, lifeDays: 7 },
@@ -45,6 +55,25 @@ describe('authoredTask', () => {
     const task = authoredTask(answer({ time: '25:99', days: [], repeat: 'yearly' }), NOW)
 
     expect(task?.schedule).toMatchObject({ repeat: 'manual', at: 9 * 60, days: [1, 2, 3, 4, 5] })
+  })
+
+  it('interval: окна из «HH:MM» в минуты, битое окно выпадает, пустые дни - каждый день', () => {
+    const task = authoredTask(
+      answer({
+        repeat: 'interval',
+        every: 30,
+        days: [],
+        windows: [{ from: '09:00', to: '18:00' }, { from: '25:00', to: '26:00' }, 'evening'],
+      }),
+      NOW,
+    )
+
+    expect(task?.schedule).toMatchObject({
+      repeat: 'interval',
+      every: 30,
+      days: [],
+      windows: [{ from: 9 * 60, to: 18 * 60 }],
+    })
   })
 
   it('разовый без дня - сегодня, если час впереди, иначе завтра', () => {

@@ -2,7 +2,7 @@ import type { ClockFormat } from '@shared/clock'
 import { isAlwaysOn, nextClosing, nextOpening, isWorkingTime } from '@shared/queue-hours'
 import type { QueueHours, ScenarioQueue } from '@shared/scenario-queues'
 
-import { clockOfMinutes } from '../../lib/dates.utils'
+import { clockRangeLabel } from '../../lib/dates.utils'
 import { waitingItems, runningItemOf } from './scenarios-queues.utils'
 
 /**
@@ -14,53 +14,9 @@ import { waitingItems, runningItemOf } from './scenarios-queues.utils'
 /** Часы, с которыми открывается окно у очереди без них: будни, с 10 до 19. */
 export const DEFAULT_HOURS: QueueHours = { from: 10 * 60, to: 19 * 60, days: [1, 2, 3, 4, 5] }
 
-const WORK_DAYS: readonly number[] = [1, 2, 3, 4, 5]
-const WEEKEND: readonly number[] = [6, 7]
-
-/** Дни подряд от стольких - диапазоном «Mon-Thu», а не перечнем. */
-const RANGE_FROM = 3
-
-const sameDays = (left: readonly number[], right: readonly number[]) =>
-  left.length === right.length && left.every((day, index) => day === right[index])
-
-/** Дни словами: ключ i18n и перечень для ключа list. */
-export type DaysWords = { key: 'everyDay' | 'weekdays' | 'weekend' | 'list'; days: string }
-
-/** Дни по порядку (как их хранит очередь) словами: «Weekdays», «Mon-Thu, Sat». */
-export const daysWords = (days: readonly number[], name: (day: number) => string): DaysWords => {
-  if (days.length === 7) return { key: 'everyDay', days: '' }
-  if (sameDays(days, WORK_DAYS)) return { key: 'weekdays', days: '' }
-  if (sameDays(days, WEEKEND)) return { key: 'weekend', days: '' }
-
-  const parts: string[] = []
-
-  for (let start = 0; start < days.length;) {
-    let end = start
-
-    while (end + 1 < days.length && (days[end + 1] ?? 0) === (days[end] ?? 0) + 1) end += 1
-
-    const run = days.slice(start, end + 1)
-
-    if (run.length >= RANGE_FROM) parts.push(`${name(run[0] ?? 1)}-${name(run.at(-1) ?? 1)}`)
-    else parts.push(...run.map(name))
-
-    start = end + 1
-  }
-
-  return { key: 'list', days: parts.join(', ') }
-}
-
-/**
- * Окно словами: «10:00-19:00» или «10:00 AM - 7:00 PM» (у 12-часового формата слитный дефис
- * склеил бы «AM-7»); null - сутки целиком (начало и конец совпали).
- */
-export const spanLabel = (hours: QueueHours, format: ClockFormat): string | null => {
-  if (hours.from === hours.to) return null
-
-  const separator = format === '24h' ? '-' : ' - '
-
-  return `${clockOfMinutes(hours.from, format)}${separator}${clockOfMinutes(hours.to, format)}`
-}
+/** Окно словами («10:00 AM - 7:00 PM»); null - сутки целиком (начало и конец совпали). */
+export const spanLabel = (hours: QueueHours, format: ClockFormat): string | null =>
+  hours.from === hours.to ? null : clockRangeLabel(hours.from, hours.to, format)
 
 /** Что часы сделают, если сохранить их сейчас. */
 export type HoursNow =

@@ -3,47 +3,19 @@ import { DEFAULT_GOAL, GOAL_OUTBOUNDS } from '@shared/goals'
 import type { GoalSettings } from '@shared/goals'
 import { MODEL_NAME_PATTERN } from '@shared/panel-prefs'
 import { isProviderId, worksUnattended } from '@shared/providers'
-import { nextDue, parseDay } from '@shared/task-clock'
-import type {
-  Task,
-  TaskRun,
-  TaskCode,
-  TaskSkip,
-  TaskDraft,
-  TaskSchedule,
-  TaskRunSummary,
-} from '@shared/tasks'
-import { TASK_KINDS, TASK_MODES, TASK_SKIPS, TASK_REPEATS, LAST_MONTH_DAY } from '@shared/tasks'
+import { isRecord } from '@shared/records'
+import { nextDue } from '@shared/task-clock'
+import type { Task, TaskRun, TaskCode, TaskSkip, TaskDraft, TaskRunSummary } from '@shared/tasks'
+import { TASK_KINDS, TASK_MODES, TASK_SKIPS } from '@shared/tasks'
+
+import { text, clamp, number } from './task-parse-values'
+import { scheduleOf } from './task-schedule-parse'
 
 /** Пределы: имя - строка списка, текст - задание, отчёт - концовка разговора. */
 export const NAME_MAX = 120
 export const PROMPT_MAX = 20_000
 export const REPORT_MAX = 16_000
 const PREVIEW_MAX = 280
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
-
-const text = (value: unknown, max: number) => (typeof value === 'string' ? value.slice(0, max) : '')
-
-const number = (value: unknown, fallback = 0) =>
-  typeof value === 'number' && Number.isFinite(value) ? value : fallback
-
-const clamp = (value: unknown, min: number, max: number, fallback: number) =>
-  Math.min(max, Math.max(min, Math.round(number(value, fallback))))
-
-export const scheduleOf = (raw: unknown): TaskSchedule => {
-  const stored = isRecord(raw) ? raw : {}
-  const days = Array.isArray(stored['days']) ? stored['days'] : []
-
-  return {
-    repeat: TASK_REPEATS.find((repeat) => repeat === stored['repeat']) ?? 'manual',
-    at: clamp(stored['at'], 0, 24 * 60 - 1, 9 * 60),
-    days: [...new Set(days.map((day) => clamp(day, 1, 7, 1)))].sort(),
-    monthDay: clamp(stored['monthDay'], 1, LAST_MONTH_DAY, 1),
-    date: parseDay(text(stored['date'], 10)) ? text(stored['date'], 10) : '',
-  }
-}
 
 /** Пределы поручения: деньги - от цента до тысячи, дни жизни - от одного до года. */
 export const goalOf = (raw: unknown): GoalSettings => {

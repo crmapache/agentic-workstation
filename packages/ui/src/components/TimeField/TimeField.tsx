@@ -21,8 +21,8 @@ import { TimeMenu } from './parts/TimeMenu'
 /**
  * Время формы - часом и минутами в узких SelectField со списками, а не полем type="time":
  * браузер рисует его своей системной панелью, чужой посреди тёмной формы. С meridiem - по
- * 12-часовому циферблату и с выбором AM/PM, как часы человека. minutesOnly - только минуты часа
- * («каждый час в :15»); note - когда это наступит, справа от полей.
+ * 12-часовому циферблату и с выбором AM/PM, как часы человека; note - когда это наступит,
+ * справа от полей.
  */
 export const TimeField = ({
   label,
@@ -31,7 +31,6 @@ export const TimeField = ({
   value,
   onChange,
   minuteStep = DEFAULT_MINUTE_STEP,
-  minutesOnly = false,
   note,
   meridiem,
 }: TimeFieldProps) => {
@@ -53,30 +52,26 @@ export const TimeField = ({
         {label}
       </span>
       <div className={styles.row}>
-        {!minutesOnly && (
-          <>
-            <TimeMenu
-              label={hourLabel}
-              options={meridiem ? DIAL_HOURS : HOURS}
-              checked={meridiem ? dialHour(hour) : hour}
-              value={meridiem ? String(dialHour(hour)) : pad2(hour)}
-              optionLabel={meridiem ? String : pad2}
-              onSelect={handleHour}
-            />
-            <span className={styles.colon} aria-hidden>
-              {TIME_SEPARATOR}
-            </span>
-          </>
-        )}
+        <TimeMenu
+          label={hourLabel}
+          options={meridiem ? DIAL_HOURS : HOURS}
+          checked={meridiem ? dialHour(hour) : hour}
+          value={meridiem ? String(dialHour(hour)) : pad2(hour)}
+          optionLabel={meridiem ? String : pad2}
+          onSelect={handleHour}
+        />
+        <span className={styles.colon} aria-hidden>
+          {TIME_SEPARATOR}
+        </span>
         <TimeMenu
           label={minuteLabel}
           options={minutesOf(minuteStep, minute)}
           checked={minute}
-          value={minutesOnly ? `${TIME_SEPARATOR}${pad2(minute)}` : pad2(minute)}
+          value={pad2(minute)}
           optionLabel={pad2}
           onSelect={handleMinute}
         />
-        {meridiem && !minutesOnly && (
+        {meridiem && (
           <TimeMenu
             label={meridiem.label}
             options={HALVES}

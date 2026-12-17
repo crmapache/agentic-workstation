@@ -1,6 +1,6 @@
 # 0069. Задания по расписанию и уведомления IDE: свой прогон без вкладки, лента с кнопками, коннектор notify
 
-- **Статус:** Частично заменено [0126](0126-always-trust-project-folders.md) (сбоя «Trust folder and run» нет)
+- **Статус:** Частично заменено [0126](0126-always-trust-project-folders.md) (сбоя «Trust folder and run» нет), [0219](0219-task-interval-rhythm.md) (ритм «каждый час» стал interval)
 - **Дата:** 2026-11-16
 
 ## Контекст

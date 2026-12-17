@@ -14,7 +14,15 @@ const task = (patch: Partial<Task> = {}): Task => ({
   name: 'Invoice',
   projectPath: '/p',
   prompt: 'Do it',
-  schedule: { repeat: 'monthly', at: 9 * 60, days: [], monthDay: 1, date: '' },
+  schedule: {
+    repeat: 'monthly',
+    at: 9 * 60,
+    days: [],
+    monthDay: 1,
+    date: '',
+    every: 60,
+    windows: [],
+  },
   enabled: true,
   catchUp: true,
   report: true,
@@ -105,7 +113,15 @@ describe('draftToTask', () => {
   })
 
   it('lets a past one-off task be renamed, but not set into the past', () => {
-    const once = { repeat: 'once' as const, at: 9 * 60, days: [], monthDay: 1, date: '2026-11-20' }
+    const once = {
+      repeat: 'once' as const,
+      at: 9 * 60,
+      days: [],
+      monthDay: 1,
+      date: '2026-11-20',
+      every: 60,
+      windows: [],
+    }
     const previous = task({ schedule: once, nextAt: 0 })
 
     expect(draftToTask({ ...draftOf(previous), name: 'Old' }, previous, known, now)).toMatchObject({

@@ -1,3 +1,5 @@
+import { DAY_MS } from '@shared/time-units'
+
 import type { CalendarHeatmapDay } from '@agentic-workstation/ui/CalendarHeatmap.types'
 
 import { weekdayDayLabel } from '../../../lib/dates.utils'
@@ -25,3 +27,20 @@ export const calendarSample = (activity: (index: number) => number): CalendarHea
       monthLabel: date.getDate() === 1 ? MONTH.format(date) : undefined,
     }
   })
+
+const SHORT_DAY = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric' })
+
+/** Понедельник недели образца листания: «сегодня» образца (14 ноября 2026) - в неделе 0. */
+const sampleWeekStart = (offset: number): Date => new Date(2026, 10, 9 + offset * 7)
+
+/** Неделя образца словами, как у календаря: «Nov 9 - Nov 15». */
+export const sampleWeekLabel = (offset: number): string => {
+  const start = sampleWeekStart(offset)
+  const end = new Date(start.getFullYear(), start.getMonth(), start.getDate() + 6)
+
+  return `${SHORT_DAY.format(start)} - ${SHORT_DAY.format(end)}`
+}
+
+/** Неделя образца, в которой лежит день из календаря (местная полночь), - сдвиг от недели 0. */
+export const sampleWeekOf = (day: number): number =>
+  Math.floor(Math.round((day - sampleWeekStart(0).getTime()) / DAY_MS) / 7)

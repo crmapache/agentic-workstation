@@ -2,16 +2,7 @@ import { it, expect, describe } from 'vitest'
 
 import type { QueueItem, ScenarioQueue } from '@shared/scenario-queues'
 
-import {
-  hoursNow,
-  daysWords,
-  queueRest,
-  spanLabel,
-  DEFAULT_HOURS,
-} from './scenarios-queue-hours.utils'
-
-const NAMES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
-const name = (day: number) => NAMES[day - 1] ?? ''
+import { hoursNow, queueRest, spanLabel, DEFAULT_HOURS } from './scenarios-queue-hours.utils'
 
 /** Местное время: 16 ноября 2026 - понедельник. */
 const at = (day: number, hour: number) => new Date(2026, 10, day, hour).getTime()
@@ -49,15 +40,6 @@ const queueOf = (patch: Partial<ScenarioQueue>, ...items: QueueItem[]): Scenario
 })
 
 describe('queue hours on screen', () => {
-  it('names the days shortly', () => {
-    expect(daysWords([1, 2, 3, 4, 5, 6, 7], name).key).toBe('everyDay')
-    expect(daysWords([1, 2, 3, 4, 5], name).key).toBe('weekdays')
-    expect(daysWords([6, 7], name).key).toBe('weekend')
-    expect(daysWords([1, 2, 3, 4, 6], name)).toEqual({ key: 'list', days: 'Mon-Thu, Sat' })
-    expect(daysWords([1, 3, 5], name)).toEqual({ key: 'list', days: 'Mon, Wed, Fri' })
-    expect(daysWords([1, 2, 5, 6, 7], name)).toEqual({ key: 'list', days: 'Mon, Tue, Fri-Sun' })
-  })
-
   it('shows the window, or nothing for a whole day', () => {
     expect(spanLabel(DEFAULT_HOURS, '24h')).toBe('10:00-19:00')
     expect(spanLabel(DEFAULT_HOURS, '12h')?.replace(/\s/gu, ' ')).toBe('10:00 AM - 7:00 PM')

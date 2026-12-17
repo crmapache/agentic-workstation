@@ -2,6 +2,7 @@ import { ZoomIn, ZoomOut } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
 import { IconButton } from '@agentic-workstation/ui/IconButton'
+import { ToolbarSeparator } from '@agentic-workstation/ui/ToolbarSeparator'
 
 import { zoomPercent } from '../zoom.utils'
 import styles from './ViewToolbar.module.scss'
@@ -30,7 +31,7 @@ export const ViewToolbar = ({
   return (
     <div role="toolbar" aria-label={label} className={styles.toolbar}>
       <span className={styles.info}>{info}</span>
-      <span className={styles.separator} aria-hidden />
+      <ToolbarSeparator />
       <IconButton
         icon={ZoomOut}
         size="sm"
@@ -50,7 +51,7 @@ export const ViewToolbar = ({
         tooltipPlacement="bottom"
         onClick={handleZoomIn}
       />
-      <span className={styles.separator} aria-hidden />
+      <ToolbarSeparator />
       {children}
     </div>
   )

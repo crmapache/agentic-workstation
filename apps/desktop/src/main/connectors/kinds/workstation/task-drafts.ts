@@ -1,7 +1,15 @@
 import type { PermissionMode } from '@shared/conversation'
 import { DEFAULT_GOAL } from '@shared/goals'
-import { TASK_KINDS, TASK_MODES, TASK_REPEATS } from '@shared/tasks'
-import type { Task, TaskMode, TaskDraft, TaskSchedule } from '@shared/tasks'
+import { isRecord } from '@shared/records'
+import {
+  TASK_KINDS,
+  TASK_MODES,
+  TASK_STEPS,
+  WINDOWS_MAX,
+  DEFAULT_STEP,
+  TASK_REPEATS,
+} from '@shared/tasks'
+import type { Task, TaskMode, TaskDraft, TaskWindow, TaskSchedule } from '@shared/tasks'
 
 import { numberArg, stringArg, booleanArg, ArgumentError } from '../native-tools'
 import type { WorkstationPorts } from '../../../workstation/workstation-link'
@@ -18,13 +26,22 @@ import { taskError } from './workstation-words'
 
 const PREVIEW_MAX = 400
 
-const scheduleView = (schedule: TaskSchedule) => ({
-  repeat: schedule.repeat,
-  at: clockOf(schedule.at),
-  ...(schedule.repeat === 'weekly' && { days: schedule.days }),
-  ...(schedule.repeat === 'monthly' && { monthDay: schedule.monthDay }),
-  ...(schedule.repeat === 'once' && { date: schedule.date }),
-})
+/** Ритм модели - теми же словами, что она пишет в save_task; поля чужого ритма не показываются. */
+const scheduleView = (schedule: TaskSchedule) =>
+  schedule.repeat === 'interval'
+    ? {
+        repeat: schedule.repeat,
+        every: schedule.every,
+        days: schedule.days,
+        windows: schedule.windows.map(({ from, to }) => ({ from: clockOf(from), to: clockOf(to) })),
+      }
+    : {
+        repeat: schedule.repeat,
+        at: clockOf(schedule.at),
+        ...(schedule.repeat === 'weekly' && { days: schedule.days }),
+        ...(schedule.repeat === 'monthly' && { monthDay: schedule.monthDay }),
+        ...(schedule.repeat === 'once' && { date: schedule.date }),
+      }
 
 export const taskView = (task: Task) => ({
   id: task.id,
@@ -49,7 +66,15 @@ const blankDraft = (projectPath: string): TaskDraft => ({
   name: '',
   projectPath,
   prompt: '',
-  schedule: { repeat: 'daily', at: 9 * 60, days: [1, 2, 3, 4, 5], monthDay: 1, date: '' },
+  schedule: {
+    repeat: 'daily',
+    at: 9 * 60,
+    days: [1, 2, 3, 4, 5],
+    monthDay: 1,
+    date: '',
+    every: DEFAULT_STEP,
+    windows: [],
+  },
   enabled: true,
   catchUp: true,
   report: true,
@@ -83,6 +108,35 @@ const daysArg = (value: unknown, key: string): number[] | undefined => {
   return value as number[]
 }
 
+/** Шаг interval: только из списка - форма окна другого не покажет. */
+const everyArg = (value: unknown, fallback: number): number => {
+  if (value === undefined || value === null) return fallback
+  if (typeof value !== 'number' || !TASK_STEPS.includes(value)) {
+    throw new ArgumentError(`"schedule.every" is minutes, one of: ${TASK_STEPS.join(', ')}`)
+  }
+
+  return value
+}
+
+/** Окна interval: список {from, to} в HH:MM, не больше WINDOWS_MAX; пустой - весь день. */
+const windowsArg = (value: unknown): TaskWindow[] | undefined => {
+  if (value === undefined || value === null) return undefined
+  if (!Array.isArray(value) || value.length > WINDOWS_MAX) {
+    throw new ArgumentError(`"schedule.windows" is a list of up to ${WINDOWS_MAX} {from, to}`)
+  }
+
+  return value.map((window: unknown, index) => {
+    const key = `schedule.windows[${index}]`
+
+    if (!isRecord(window)) throw new ArgumentError(`"${key}" is {from, to}`)
+
+    return {
+      from: minutesOf(window['from'], `${key}.from`),
+      to: minutesOf(window['to'], `${key}.to`),
+    }
+  })
+}
+
 /** Ритм из аргумента поверх прежнего: модель называет только то, что меняет. */
 const scheduleArg = (args: Record<string, unknown>, base: TaskSchedule): TaskSchedule => {
   const value = recordArg(args, 'schedule')
@@ -95,6 +149,8 @@ const scheduleArg = (args: Record<string, unknown>, base: TaskSchedule): TaskSch
     days: daysArg(value['days'], 'schedule.days') ?? base.days,
     monthDay: numberArg(value, 'month_day', { min: 1, max: 31, fallback: base.monthDay }),
     date: stringArg(value, 'date') ?? base.date,
+    every: everyArg(value['every'], base.every),
+    windows: windowsArg(value['windows']) ?? base.windows,
   }
 }
 

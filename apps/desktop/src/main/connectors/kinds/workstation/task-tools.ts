@@ -1,4 +1,4 @@
-import { TASK_KINDS, TASK_MODES, TASK_REPEATS } from '@shared/tasks'
+import { TASK_KINDS, TASK_MODES, TASK_STEPS, WINDOWS_MAX, TASK_REPEATS } from '@shared/tasks'
 
 import { stringArg } from '../native-tools'
 import type { NativeTool } from '../native-tools'
@@ -78,7 +78,8 @@ export const TASK_TOOLS: NativeTool<WorkstationPorts>[] = [
     name: 'save_task',
     description: [
       'Create a task, or change one (task_id: give only what changes).',
-      'schedule.repeat: manual (only by hand), once (date YYYY-MM-DD at), hourly (at minute of the hour), daily, weekly (days 1 Monday...7 Sunday), monthly (month_day). at is HH:MM local time.',
+      'schedule.repeat: manual (only by hand), once (date YYYY-MM-DD at), interval (every, days, windows), daily, weekly (days 1 Monday...7 Sunday), monthly (month_day). at is HH:MM local time.',
+      `interval: a run every N minutes (every: ${TASK_STEPS.join(', ')}) on days (1 Monday...7 Sunday, empty - every day) inside windows [{from, to}] HH:MM local: first run at from, then every step while not later than to (to included); to earlier than from runs past midnight; no windows - all day from 00:00. Every hour at :30 is windows [{from: "00:30", to: "23:30"}], every 30 minutes on weekdays 9 to 18 is every 30, days [1,2,3,4,5], windows [{from: "09:00", to: "18:00"}]. Up to ${WINDOWS_MAX} windows.`,
       'kind goal: a goal pursued until done, the prompt says what result is wanted; no schedule.',
       "permission_mode: leave it out - a new task gets the person's mode for new chats of that provider. You may set a narrower one (default sends every permission question to the notifications and waits for the person, readOnly lets it only read: Codex, open models), never a freer one.",
     ].join(' '),
@@ -99,6 +100,19 @@ export const TASK_TOOLS: NativeTool<WorkstationPorts>[] = [
             days: { type: 'array', items: { type: 'number' } },
             month_day: { type: 'number' },
             date: { type: 'string', description: 'YYYY-MM-DD for once.' },
+            every: { type: 'number', enum: [...TASK_STEPS], description: 'Minutes, for interval.' },
+            windows: {
+              type: 'array',
+              description: 'For interval; an empty list - all day.',
+              items: {
+                type: 'object',
+                properties: {
+                  from: { type: 'string', description: 'HH:MM' },
+                  to: { type: 'string', description: 'HH:MM' },
+                },
+                required: ['from', 'to'],
+              },
+            },
           },
         },
         enabled: { type: 'boolean' },

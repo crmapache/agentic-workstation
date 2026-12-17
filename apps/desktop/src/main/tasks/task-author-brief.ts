@@ -1,5 +1,5 @@
 import { GOAL_BUDGETS, GOAL_LIFE_DAYS } from '@shared/goals'
-import { TASK_KINDS, TASK_REPEATS } from '@shared/tasks'
+import { TASK_KINDS, TASK_STEPS, TASK_REPEATS } from '@shared/tasks'
 
 /**
  * Слова, которыми IDE просит модель написать задание из фразы человека, и форма ответа. По-
@@ -34,6 +34,19 @@ export const AUTHOR_SCHEMA = {
     days: { type: 'array', items: { type: 'integer' } },
     monthDay: { type: 'integer' },
     date: { type: 'string', description: 'YYYY-MM-DD or empty' },
+    every: { type: 'integer', enum: TASK_STEPS },
+    windows: {
+      type: 'array',
+      items: {
+        type: 'object',
+        additionalProperties: false,
+        properties: {
+          from: { type: 'string', description: 'HH:MM, 24-hour, local time' },
+          to: { type: 'string', description: 'HH:MM, 24-hour, local time' },
+        },
+        required: ['from', 'to'],
+      },
+    },
     catchUp: { type: 'boolean' },
     report: { type: 'boolean' },
     lifeDays: { type: 'integer', enum: GOAL_LIFE_DAYS },
@@ -49,6 +62,8 @@ export const AUTHOR_SCHEMA = {
     'days',
     'monthDay',
     'date',
+    'every',
+    'windows',
     'catchUp',
     'report',
     'lifeDays',
@@ -69,9 +84,11 @@ const RULES = [
   'Fields:',
   '- name: 2 to 5 words, no quotes, no trailing period, in the language of the request.',
   '- prompt: the whole instruction for the run, in the language of the request; the run sees nothing else. Say what to do, step by step where order matters; where to look (which connector, which files); what result to produce and where to put it; what the final report must contain. For a goal, say what result counts as done and what to wait for. Name connectors by what they are (Gmail, Calendar), not by server names. Never let the run send messages, emails or comments to other people unless the request asks for it, and then prefer drafts. Do not invent facts about the person. Do not put the schedule into the prompt. Write plain hyphens (-), never long dashes.',
-  '- repeat: "manual" (only when started by hand) when the request gives no rhythm and no time; "once" for one run at a date and time; "hourly" (time gives the minute of the hour); "daily"; "weekly" with days; "monthly" with monthDay.',
-  '- time: "HH:MM", 24-hour, local time. No time given: "09:00".',
-  '- days: for weekly, 1 is Monday and 7 is Sunday; otherwise [1, 2, 3, 4, 5].',
+  '- repeat: "manual" (only when started by hand) when the request gives no rhythm and no time; "once" for one run at a date and time; "interval" for runs every few minutes or hours (every, days, windows); "daily"; "weekly" with days; "monthly" with monthDay.',
+  '- time: "HH:MM", 24-hour, local time. No time given: "09:00". Not read for interval.',
+  '- days: for weekly, 1 is Monday and 7 is Sunday; for interval the same, [] means every day; otherwise [1, 2, 3, 4, 5].',
+  '- every: for interval, minutes between runs, one of the allowed values; otherwise 60.',
+  '- windows: for interval, time ranges of a day when runs happen: the first run at from, then every step while not later than to (to included). to earlier than from runs past midnight. [] means all day from 00:00. "Every hour at :30" is [{"from": "00:30", "to": "23:30"}]. Otherwise [].',
   '- monthDay: for monthly, 1 to 31, where 31 means the last day of the month; otherwise 1.',
   '- date: for once, "YYYY-MM-DD"; otherwise "".',
   '- For kind "goal": repeat "manual"; the other schedule fields keep their defaults.',

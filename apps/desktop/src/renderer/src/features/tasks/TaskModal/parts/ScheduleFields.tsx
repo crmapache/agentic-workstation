@@ -1,6 +1,5 @@
 import { useTranslation } from 'react-i18next'
 
-import { nextDue } from '@shared/task-clock'
 import { TASK_REPEATS } from '@shared/tasks'
 import type { TaskRepeat } from '@shared/tasks'
 
@@ -8,13 +7,10 @@ import { ChoiceField } from '@agentic-workstation/ui/ChoiceField'
 import { DateField } from '@agentic-workstation/ui/DateField'
 import { Tabs } from '@agentic-workstation/ui/Tabs'
 import { TimeField } from '@agentic-workstation/ui/TimeField'
-import { ToggleChip } from '@agentic-workstation/ui/ToggleChip'
 
 import styles from '../TaskModal.module.scss'
 import type { ScheduleFieldsProps } from '../TaskModal.types'
-import { WEEKDAYS, MONTH_DAYS, HOURLY_STEP, CLOCK_TICK_MS } from '../../tasks.constants'
-import { useTaskWords } from '../../tasks.hooks'
-import { scheduleOf } from '../../tasks.utils'
+import { MONTH_DAYS, CLOCK_TICK_MS } from '../../tasks.constants'
 import {
   fullDayLabel,
   weekdayNames,
@@ -23,39 +19,34 @@ import {
 } from '../../../../lib/dates.utils'
 import { useNow } from '../../../../lib/now.hooks'
 import { useTimeFieldMeridiem } from '../../../../state/clock.hooks'
+import { IntervalFields } from './IntervalFields'
+import { NextRunNote } from './NextRunNote'
+import { WeekdayChips } from './WeekdayChips'
 
 /**
- * Ритм задания: вкладками - вручную, один раз, каждый час, день, по дням недели, раз в месяц;
- * под ними - то, что этому ритму нужно (день, дни недели, число месяца, время). Внизу - когда
- * задание пойдёт в следующий раз, тем же счётом, что у главного процесса, и пропущенный срок.
+ * Ритм задания: вкладками - вручную, один раз, с шагом, каждый день, по дням недели, раз в месяц;
+ * под ними - то, что этому ритму нужно (день, шаг и окна, дни недели, число месяца, время). Внизу -
+ * когда задание пойдёт в следующий раз.
  */
 export const ScheduleFields = ({ schedule, skipAt, onChange }: ScheduleFieldsProps) => {
   const { t } = useTranslation()
   const meridiem = useTimeFieldMeridiem()
-  const words = useTaskWords()
   const now = useNow(true, CLOCK_TICK_MS)
-  const names = weekdayNames()
   const today = new Date(now).setHours(0, 0, 0, 0)
-  const due = nextDue(scheduleOf(schedule), now)
-  // Пропуск держится, пока ближайший срок тот же (главный процесс решает так же при сохранении).
-  const after = due > 0 && due === skipAt ? nextDue(scheduleOf(schedule), due) : 0
   const repeats = TASK_REPEATS.map((id) => ({ id, label: t(`tasks.form.repeats.${id}`) }))
   const monthDays = MONTH_DAYS.map((day) => ({
     value: String(day),
     label: day === MONTH_DAYS.length ? t('tasks.form.lastDay') : String(day),
   }))
-  const time = {
-    label: t('tasks.form.at'),
-    hourLabel: t('tasks.form.hour'),
-    minuteLabel: t('tasks.form.minute'),
-  }
   const { repeat } = schedule
+  // Время одним часом - у всех, кроме «вручную» и interval: тот берёт время из окон.
+  const timed = repeat !== 'manual' && repeat !== 'interval'
 
-  const handleDay = (day: number) => (pressed: boolean) =>
-    onChange({
-      ...schedule,
-      days: pressed ? [...schedule.days, day].sort() : schedule.days.filter((one) => one !== day),
-    })
+  const handleRepeat = (next: TaskRepeat) => onChange({ ...schedule, repeat: next })
+  const handleDays = (days: number[]) => onChange({ ...schedule, days })
+  const handleDay = (day: number) => onChange({ ...schedule, day })
+  const handleMonthDay = (day: string) => onChange({ ...schedule, monthDay: Number(day) })
+  const handleAt = (at: number) => onChange({ ...schedule, at })
 
   return (
     <>
@@ -68,26 +59,13 @@ export const ScheduleFields = ({ schedule, skipAt, onChange }: ScheduleFieldsPro
             label={t('tasks.form.repeat')}
             items={repeats}
             value={repeat}
-            onChange={(next: TaskRepeat) => onChange({ ...schedule, repeat: next })}
+            onChange={handleRepeat}
           />
         </div>
       </div>
-      {repeat === 'weekly' && (
-        <div className={styles.field}>
-          <span className={styles.caption}>{t('tasks.form.days')}</span>
-          <div className={styles.days}>
-            {WEEKDAYS.map((day) => (
-              <ToggleChip
-                key={day}
-                label={names[day - 1] ?? ''}
-                pressed={schedule.days.includes(day)}
-                onChange={handleDay(day)}
-              />
-            ))}
-          </div>
-        </div>
-      )}
-      {repeat !== 'manual' && (
+      {repeat === 'interval' && <IntervalFields schedule={schedule} onChange={onChange} />}
+      {repeat === 'weekly' && <WeekdayChips days={schedule.days} onChange={handleDays} />}
+      {timed && (
         <div className={styles.row}>
           {repeat === 'once' && (
             <DateField
@@ -98,10 +76,10 @@ export const ScheduleFields = ({ schedule, skipAt, onChange }: ScheduleFieldsPro
               min={today}
               monthLabel={monthYearLabel}
               dayLabel={fullDayLabel}
-              weekdayLabels={names}
+              weekdayLabels={weekdayNames()}
               previousMonthLabel={t('inbox.dates.previousMonth')}
               nextMonthLabel={t('inbox.dates.nextMonth')}
-              onChange={(day) => onChange({ ...schedule, day })}
+              onChange={handleDay}
             />
           )}
           {repeat === 'monthly' && (
@@ -109,29 +87,20 @@ export const ScheduleFields = ({ schedule, skipAt, onChange }: ScheduleFieldsPro
               label={t('tasks.form.monthDay')}
               value={String(schedule.monthDay)}
               options={monthDays}
-              onPick={(day) => onChange({ ...schedule, monthDay: Number(day) })}
+              onPick={handleMonthDay}
             />
           )}
           <TimeField
             meridiem={meridiem}
-            {...time}
+            label={t('tasks.form.at')}
+            hourLabel={t('tasks.form.hour')}
+            minuteLabel={t('tasks.form.minute')}
             value={schedule.at}
-            minutesOnly={repeat === 'hourly'}
-            minuteStep={repeat === 'hourly' ? HOURLY_STEP : undefined}
-            onChange={(at) => onChange({ ...schedule, at })}
+            onChange={handleAt}
           />
         </div>
       )}
-      <span className={styles.note}>
-        {after
-          ? t('tasks.form.nextSkipping', {
-              when: words.moment(after, now),
-              skipped: words.moment(due, now),
-            })
-          : due
-            ? t('tasks.form.next', { when: words.moment(due, now) })
-            : t('tasks.form.noNext')}
-      </span>
+      <NextRunNote schedule={schedule} skipAt={skipAt} />
     </>
   )
 }

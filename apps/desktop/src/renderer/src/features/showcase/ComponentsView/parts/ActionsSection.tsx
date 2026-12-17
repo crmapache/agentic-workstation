@@ -27,13 +27,14 @@ import { ShowcaseSection } from '../../ShowcaseSection/ShowcaseSection'
 import { Specimen } from '../../Specimen/Specimen'
 import { CallLightSpecimen } from './CallLightSpecimen'
 import { CounterSpecimen } from './CounterSpecimen'
+import { PeriodNavigatorSpecimens } from './PeriodNavigatorSpecimens'
 import { TintedButtonsSpecimen } from './TintedButtonsSpecimen'
 import { TooltipSpecimens } from './TooltipSpecimens'
 import { TouchSpecimens } from './TouchSpecimens'
 
 /**
- * Раздел «Действия»: кнопки всех вариантов и размеров, кнопки-иконки, переключатели,
- * подсказка и ручка изменения ширины.
+ * Раздел «Действия»: кнопки всех вариантов и размеров, кнопки-иконки, переключатели, листание
+ * периода, подсказка и ручка изменения ширины.
  */
 export const ActionsSection = () => {
   const { t } = useTranslation('showcase')
@@ -160,6 +161,8 @@ export const ActionsSection = () => {
           menuLabel={t('samples.dateMenu')}
         />
       </Specimen>
+
+      <PeriodNavigatorSpecimens />
 
       <TooltipSpecimens />
 

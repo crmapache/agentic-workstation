@@ -78,7 +78,7 @@ paths:
 ## Час и дата
 
 - **Час человеку - только общими функциями** `lib/dates.utils.ts` (`clockLabel`,
-  `weekdayClockLabel`, `momentLabel`, `clockOfMinutes`) с форматом из `useClockFormat()`
+  `weekdayClockLabel`, `momentLabel`, `clockOfMinutes`, `clockRangeLabel`) с форматом из `useClockFormat()`
   (ADR 0206): формат - настройка IDE, по умолчанию «2:05 PM». Свой `toLocaleTimeString`,
   `hourCycle` или «ЧЧ:ММ» руками для показа не писать (ревью). Поле времени - `TimeField` с
   `meridiem={useTimeFieldMeridiem()}`.

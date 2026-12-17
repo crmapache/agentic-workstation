@@ -1,64 +1,104 @@
 import type { ClockFormat } from '@shared/clock'
 import { DEFAULT_GOAL } from '@shared/goals'
 import { parseDay } from '@shared/task-clock'
-import type { Task, TaskDraft, TaskSchedule } from '@shared/tasks'
-import { LAST_MONTH_DAY } from '@shared/tasks'
+import type { Task, TaskDraft, TaskWindow, TaskSchedule } from '@shared/tasks'
+import { DEFAULT_STEP, LAST_MONTH_DAY } from '@shared/tasks'
 
-import { pad2, isoDay, clockOfMinutes } from '../../lib/dates.utils'
-import { WORK_DAYS } from './tasks.constants'
-import type { ScheduleForm, ScheduleWords, ScheduleValues } from './tasks.types'
+import { pad2, isoDay, clockOfMinutes, clockRangeLabel } from '../../lib/dates.utils'
+import { WORK_DAYS } from '../../lib/week-days.constants'
+import { daysWords } from '../../lib/week-days.utils'
+import { DAY_END, WINDOW_GAP, FIRST_WINDOW, WINDOW_LENGTH } from './tasks.constants'
+import type { ScheduleForm, ScheduleWords, ScheduleLabels, ScheduleValues } from './tasks.types'
 
-const sameDays = (left: readonly number[], right: readonly number[]) =>
-  left.length === right.length && left.every((day) => right.includes(day))
+/** Окно словами: «9:00 AM - 6:00 PM», окно в одну минуту - одним часом. */
+const windowLabel = (window: TaskWindow, format: ClockFormat) =>
+  window.from === window.to
+    ? clockOfMinutes(window.from, format)
+    : clockRangeLabel(window.from, window.to, format)
 
 /**
- * Ритм словами для строки задания: ключ i18n и подстановки. Неделя со всеми днями - «каждый
- * день», с буднями - «Weekdays», 31-е число - «последний день месяца».
+ * Минута «каждый час в :30» - бывший часовой ритм (ADR 0219): шаг в час и одно окно от минуты
+ * первого часа до того же часа последнего. null - ритм говорит окнами.
  */
-export const scheduleWords = (
-  schedule: TaskSchedule,
-  weekdayName: (day: number) => string,
-  dayLabel: (day: number) => string,
-  format: ClockFormat,
-): ScheduleWords => {
-  const time = clockOfMinutes(schedule.at, format)
+const hourlyMinute = ({ every, windows }: TaskSchedule): number | null => {
+  const [window] = windows
+
+  if (every !== 60 || windows.length !== 1 || !window) return null
+
+  return window.from < 60 && window.to >= 23 * 60 + window.from ? window.from : null
+}
+
+/**
+ * Ритм словами для строки задания: ключ i18n и подстановки. Дни - общими словами недели
+ * («Weekdays», «Mon-Thu, Sat»), 31-е число - «последний день месяца»; у interval дни встают поверх
+ * шага и окон, пустые - каждый день.
+ */
+export const scheduleWords = (schedule: TaskSchedule, labels: ScheduleLabels): ScheduleWords => {
   const values = (patch: Partial<ScheduleValues>): ScheduleValues => ({
-    time,
+    time: clockOfMinutes(schedule.at, labels.format),
     date: '',
     minute: '',
     day: '',
     days: '',
+    step: '',
+    hours: '',
     ...patch,
+  })
+  const plain = (
+    key: ScheduleWords['key'],
+    patch: Partial<ScheduleValues> = {},
+  ): ScheduleWords => ({
+    key,
+    values: values(patch),
+    on: null,
   })
 
   switch (schedule.repeat) {
     case 'manual':
-      return { key: 'manual', values: values({}) }
+      return plain('manual')
     case 'once': {
       const day = parseDay(schedule.date)
 
-      return {
-        key: 'once',
-        values: values({ date: day ? dayLabel(day.getTime()) : schedule.date }),
-      }
+      return plain('once', { date: day ? labels.date(day.getTime()) : schedule.date })
     }
-    case 'hourly':
-      return { key: 'hourly', values: values({ minute: pad2(schedule.at % 60) }) }
+    case 'interval': {
+      const on = schedule.days.length > 0 ? daysWords(schedule.days, labels.weekday) : null
+      const step = labels.step(schedule.every)
+      const minute = hourlyMinute(schedule)
+      const hours = schedule.windows.map((window) => windowLabel(window, labels.format)).join(', ')
+
+      if (minute !== null) return { ...plain('intervalAt', { minute: pad2(minute) }), on }
+
+      return { ...plain(hours ? 'intervalHours' : 'interval', { step, hours }), on }
+    }
     case 'daily':
-      return { key: 'daily', values: values({}) }
-    case 'weekly':
-      if (schedule.days.length === 0 || schedule.days.length === 7) {
-        return { key: 'everyDay', values: values({}) }
-      }
+      return plain('daily')
+    case 'weekly': {
+      const days = daysWords(schedule.days, labels.weekday)
 
-      if (sameDays(schedule.days, WORK_DAYS)) return { key: 'weekdays', values: values({}) }
+      if (schedule.days.length === 0) return plain('everyDay')
 
-      return { key: 'weekly', values: values({ days: schedule.days.map(weekdayName).join(', ') }) }
+      return days.key === 'list' ? plain('weekly', { days: days.days }) : plain(days.key)
+    }
     case 'monthly':
       return schedule.monthDay >= LAST_MONTH_DAY
-        ? { key: 'monthlyLast', values: values({}) }
-        : { key: 'monthly', values: values({ day: String(schedule.monthDay) }) }
+        ? plain('monthlyLast')
+        : plain('monthly', { day: String(schedule.monthDay) })
   }
+}
+
+/**
+ * Окно, которое встаёт по «Add hours»: первое - рабочий день, следующее - через час после конца
+ * прошлого, на два часа и не за полночь (окно через полночь ставит сам человек).
+ */
+export const nextWindow = (windows: readonly TaskWindow[]): TaskWindow => {
+  const last = windows.at(-1)
+
+  if (!last) return FIRST_WINDOW
+
+  const from = Math.min(last.to + WINDOW_GAP, DAY_END - WINDOW_LENGTH)
+
+  return { from, to: from + WINDOW_LENGTH }
 }
 
 /** Ритм формы: день разового запуска - местной полночью (завтра, если дня нет). */
@@ -87,7 +127,15 @@ export const blankDraft = (projectPath: string): TaskDraft => ({
   name: '',
   projectPath,
   prompt: '',
-  schedule: { repeat: 'daily', at: 9 * 60, days: [...WORK_DAYS], monthDay: 1, date: '' },
+  schedule: {
+    repeat: 'daily',
+    at: 9 * 60,
+    days: [...WORK_DAYS],
+    monthDay: 1,
+    date: '',
+    every: DEFAULT_STEP,
+    windows: [],
+  },
   enabled: true,
   catchUp: true,
   report: true,

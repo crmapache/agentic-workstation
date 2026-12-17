@@ -56,12 +56,10 @@ export type CacheShareProps = { tokens: StatsTokens }
 
 /** Слова подписи периода в шапке - из i18n: пакет дат их не знает. */
 export type PeriodWords = {
-  today: string
-  yesterday: string
   range: (from: string, to: string) => string
 }
 
 /** Границы периода, по которым листают, и начало данных - раньше листать некуда. */
-export type PeriodNavigatorProps = { range: StatisticsRange; dataStart: number | null }
+export type StatisticsNavigatorProps = { range: StatisticsRange; dataStart: number | null }
 
-export type StatisticsFiltersProps = PeriodNavigatorProps
+export type StatisticsFiltersProps = StatisticsNavigatorProps

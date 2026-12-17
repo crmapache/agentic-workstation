@@ -1,0 +1,9 @@
+// Тянется на высоту ряда (ряд - flex, у соседей задана высота контрола), поля сверху и снизу -
+// черта короче кнопок рядом. Цвет - сильная линия: обычная (7%) на подложке ряда терялась.
+.toolbarSeparator {
+  flex: none;
+  align-self: stretch;
+  width: var(--border-width);
+  margin: var(--space-1) var(--space-0-5);
+  background-color: var(--color-border-strong);
+}

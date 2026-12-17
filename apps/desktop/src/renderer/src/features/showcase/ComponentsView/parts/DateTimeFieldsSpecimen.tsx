@@ -15,15 +15,13 @@ import { Specimen } from '../../Specimen/Specimen'
 
 /**
  * Образцы полей дня и времени формы: день с календарём во всплывающей панели, время часом и
- * минутами с подписью «когда это» - 24-часовое и 12-часовое с AM/PM (формат часов IDE), и только
- * минуты часа - как в окне задания по расписанию.
+ * минутами с подписью «когда это» - 24-часовое и 12-часовое с AM/PM (формат часов IDE).
  */
 export const DateTimeFieldsSpecimen = () => {
   const { t } = useTranslation('showcase')
   const [day, setDay] = useState(DATE_SAMPLE_TODAY)
   const [at, setAt] = useState(TIME_SAMPLE_AT)
   const [dialAt, setDialAt] = useState(TIME_SAMPLE_AT)
-  const [minute, setMinute] = useState(TIME_SAMPLE_AT % 60)
   const times = {
     label: t('samples.timeLabel'),
     hourLabel: t('samples.selectHour'),
@@ -58,7 +56,6 @@ export const DateTimeFieldsSpecimen = () => {
         note={t('samples.timeNote')}
         onChange={setDialAt}
       />
-      <TimeField {...times} value={minute} minutesOnly minuteStep={15} onChange={setMinute} />
     </Specimen>
   )
 }

@@ -7,7 +7,7 @@ import type { StatisticsFiltersProps } from '../StatisticsView.types'
 import { SCOPES, PERIODS, SOURCES, PROVIDERS } from '../../statistics.constants'
 import { useStatisticsStore } from '../../statistics.store'
 import { useActiveProject } from '../../../../state/workspace.queries'
-import { PeriodNavigator } from './PeriodNavigator'
+import { StatisticsNavigator } from './StatisticsNavigator'
 
 /**
  * Фильтры - нижний ряд шапки вида (PageHeader toolbar): период и листание по датам слева,
@@ -36,7 +36,7 @@ export const StatisticsFilters = ({ range, dataStart }: StatisticsFiltersProps) 
           value={period}
           onChange={setPeriod}
         />
-        <PeriodNavigator range={range} dataStart={dataStart} />
+        <StatisticsNavigator range={range} dataStart={dataStart} />
       </div>
       <div className={styles.filterGroup}>
         <Tabs

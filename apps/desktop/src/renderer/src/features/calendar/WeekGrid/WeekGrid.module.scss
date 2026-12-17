@@ -25,6 +25,17 @@
   grid-template-columns: var(--size-calendar-gutter) var(--day-columns, minmax(0, 1fr));
 }
 
+// Шапка дней и полоса «весь день» держат справа то же место, что полоса прокрутки часов (ADR
+// 0218): иначе колонки часов были уже на её ширину, и к воскресенью линии дней расходились на
+// 9 px, а тёмная подложка выходных в шапке начиналась не там, где в сетке. Место считает браузер
+// по той же полосе (scrollbar-width из base.css), а не число в стилях; у полос поверх
+// содержимого (системная настройка macOS) оно 0 во всех трёх рядах.
+.head,
+.allDay {
+  overflow: hidden;
+  scrollbar-gutter: stable;
+}
+
 .head {
   border-bottom: var(--border-width) solid var(--color-border);
 }
@@ -33,12 +44,15 @@
   display: block;
 }
 
+// День в шапке - с той же линией слева, что колонка дня и клетка «весь день»: границы дней сверху
+// продолжают линии сетки, и глазу есть с чем сверить колонки.
 .dayName {
   display: flex;
   flex-direction: column;
   align-items: center;
   min-width: 0;
   padding: var(--space-1-5) var(--space-1);
+  border-left: var(--border-width) solid var(--color-border);
   color: var(--color-fg-muted);
   line-height: var(--line-height-tight);
 }
@@ -94,12 +108,14 @@
   border-left: var(--border-width) solid var(--color-border);
 }
 
+// Название - серединой заглавных (из одних строчных - строчных) по середине плашки (ADR 0184).
 .chip {
   @include button-reset;
   @include truncate;
   @include tinted-plaque(var(--tone, var(--color-calendar-0)));
+  @include cap-centered;
 
-  padding: 0 var(--space-1);
+  padding-inline: var(--space-1);
   border-radius: var(--radius-sm);
   font-size: var(--font-size-xs);
   text-align: left;
@@ -111,10 +127,13 @@
   opacity: var(--opacity-faint);
 }
 
+// Место под полосу прокрутки - и когда сутки влезли целиком (высокое окно): шапка держит его
+// всегда, и колонки не расходятся ни с прокруткой, ни без неё.
 .scroller {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
+  scrollbar-gutter: stable;
 }
 
 // Сутки - 24 часа высотой --size-calendar-hour: встречи стоят долями этой высоты.

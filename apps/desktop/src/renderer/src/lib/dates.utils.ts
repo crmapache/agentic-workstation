@@ -134,6 +134,13 @@ export const clockOfMinutes = (minutes: number, format: ClockFormat): string =>
   minutesClockText(minutes, format)
 
 /**
+ * Промежуток часов из минут от полуночи: «10:00-19:00» или «10:00 AM - 7:00 PM» (у 12-часового
+ * формата слитный дефис склеил бы «AM-7»).
+ */
+export const clockRangeLabel = (from: number, to: number, format: ClockFormat): string =>
+  `${clockOfMinutes(from, format)}${format === '24h' ? '-' : ' - '}${clockOfMinutes(to, format)}`
+
+/**
  * Целый час сетки (колонка часов календаря): в 12-часовом - «2 PM», минуты «:00» в узкой колонке
  * ничего не говорят и не влезают («11:00 AM»); в 24-часовом - «14:00», как в остальном окне.
  */

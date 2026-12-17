@@ -210,7 +210,15 @@ describe('TaskService', () => {
   it('starts a due task on the tick and moves its due time on', async () => {
     const { tasks, book } = await start(() => ({ kind: 'say', text: 'ok' }))
     const taskId = await saved(tasks, {
-      schedule: { repeat: 'hourly', at: 0, days: [], monthDay: 1, date: '' },
+      schedule: {
+        repeat: 'interval',
+        at: 0,
+        days: [],
+        monthDay: 1,
+        date: '',
+        every: 60,
+        windows: [],
+      },
     })
     const task = tasks.task(taskId)
 
@@ -228,7 +236,15 @@ describe('TaskService', () => {
   it('passes a due time the person skipped and runs the one after it', async () => {
     const { tasks, book } = await start(() => ({ kind: 'say', text: 'ok' }))
     const taskId = await saved(tasks, {
-      schedule: { repeat: 'hourly', at: 0, days: [], monthDay: 1, date: '' },
+      schedule: {
+        repeat: 'interval',
+        at: 0,
+        days: [],
+        monthDay: 1,
+        date: '',
+        every: 60,
+        windows: [],
+      },
     })
     const due = tasks.task(taskId)?.nextAt ?? 0
 
@@ -253,10 +269,26 @@ describe('TaskService', () => {
   it('gives a skipped due time back and refuses to skip a task without a next one', async () => {
     const { tasks } = await start(() => ({ kind: 'say', text: 'ok' }))
     const hourly = await saved(tasks, {
-      schedule: { repeat: 'hourly', at: 0, days: [], monthDay: 1, date: '' },
+      schedule: {
+        repeat: 'interval',
+        at: 0,
+        days: [],
+        monthDay: 1,
+        date: '',
+        every: 60,
+        windows: [],
+      },
     })
     const manual = await saved(tasks, {
-      schedule: { repeat: 'manual', at: 0, days: [], monthDay: 1, date: '' },
+      schedule: {
+        repeat: 'manual',
+        at: 0,
+        days: [],
+        monthDay: 1,
+        date: '',
+        every: 60,
+        windows: [],
+      },
     })
 
     await tasks.skipNext(hourly, true)
@@ -270,7 +302,15 @@ describe('TaskService', () => {
     const { tasks, book } = await start(() => ({ kind: 'say', text: 'ok' }))
     const taskId = await saved(tasks, {
       catchUp: false,
-      schedule: { repeat: 'daily', at: 9 * 60, days: [], monthDay: 1, date: '' },
+      schedule: {
+        repeat: 'daily',
+        at: 9 * 60,
+        days: [],
+        monthDay: 1,
+        date: '',
+        every: 60,
+        windows: [],
+      },
     })
     const task = tasks.task(taskId)
 
@@ -329,7 +369,15 @@ describe('TaskService', () => {
     const { tasks, book } = await start(() => ({ kind: 'say', text: 'ok' }), {
       prepare: () => gate,
     })
-    const hourly = { repeat: 'hourly' as const, at: 0, days: [], monthDay: 1, date: '' }
+    const hourly = {
+      repeat: 'interval' as const,
+      at: 0,
+      days: [],
+      monthDay: 1,
+      date: '',
+      every: 60,
+      windows: [],
+    }
     const first = await saved(tasks, { name: 'A', schedule: hourly })
     const second = await saved(tasks, { name: 'B', schedule: hourly })
 

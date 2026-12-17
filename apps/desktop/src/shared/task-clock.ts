@@ -1,4 +1,5 @@
-import type { Task, TaskSchedule } from './tasks'
+import { TASK_STEPS, DEFAULT_STEP } from './tasks'
+import type { Task, TaskWindow, TaskSchedule } from './tasks'
 import { MINUTE_MS } from './time-units'
 
 /**
@@ -32,6 +33,71 @@ const nextDay = (day: Date, minutes: number): Date => {
 }
 
 const isoWeekday = (day: Date) => day.getDay() || 7
+
+/** Дни недели ритма; пустой набор - каждый день: неделя без дней не пустила бы задание никогда. */
+const weekdaysOf = (days: readonly number[]) => new Set(days.filter((day) => day >= 1 && day <= 7))
+
+/** Весь день interval без окон: от полуночи ровной сеткой шага. */
+const ALL_DAY: TaskWindow = { from: 0, to: DAY_MINUTES - 1 }
+
+/** Вперёд на столько дней ищется срок interval: неделя дней и запас на окно, начатое вчера. */
+const REACH_DAYS = 8
+
+/** Шаг interval, на который можно положиться: чужой - шаг по умолчанию. */
+const stepOf = (every: number) => (TASK_STEPS.includes(every) ? every : DEFAULT_STEP)
+
+/**
+ * Минуты прогонов interval от полуночи дня, в который начались окна, - по возрастанию и без
+ * повторов (окна могут перекрываться); окно через полночь уходит за 24:00. Сколько их - столько
+ * прогонов в выбранный день.
+ */
+export const intervalMinutes = (schedule: Pick<TaskSchedule, 'every' | 'windows'>): number[] => {
+  const step = stepOf(schedule.every)
+  const windows = schedule.windows.length > 0 ? schedule.windows : [ALL_DAY]
+  const minutes = new Set<number>()
+
+  for (const window of windows) {
+    const from = clampMinutes(window.from)
+    const to = clampMinutes(window.to)
+    const end = to < from ? to + DAY_MINUTES : to
+
+    for (let minute = from; minute <= end; minute += step) minutes.add(minute)
+  }
+
+  return [...minutes].sort((left, right) => left - right)
+}
+
+/**
+ * Ближайший прогон interval строго после from. Момент собирается календарём из полей дня и минут
+ * (`new Date(y, m, d, 0, минуты)`), а не прибавлением миллисекунд: окно «9:00-18:00» остаётся им и
+ * в день перевода часов, а минуты за 24:00 сами встают на следующий день.
+ */
+const nextInterval = (schedule: TaskSchedule, from: number): number => {
+  const minutes = intervalMinutes(schedule)
+  const days = weekdaysOf(schedule.days)
+  const now = new Date(from)
+  let best = 0
+
+  // Со вчерашнего дня: окно через полночь, начатое вчера, ещё идёт сегодня.
+  for (let offset = -1; offset <= REACH_DAYS; offset += 1) {
+    const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset)
+
+    // День начался позже лучшего срока - все его прогоны ещё позже.
+    if (best > 0 && day.getTime() > best) break
+    if (days.size > 0 && !days.has(isoWeekday(day))) continue
+
+    for (const minute of minutes) {
+      const moment = new Date(day.getFullYear(), day.getMonth(), day.getDate(), 0, minute)
+
+      if (moment.getTime() <= from) continue
+      if (best === 0 || moment.getTime() < best) best = moment.getTime()
+
+      break
+    }
+  }
+
+  return best
+}
 
 const daysInMonth = (year: number, month: number) => new Date(year, month + 1, 0).getDate()
 
@@ -70,25 +136,19 @@ export const nextDue = (schedule: TaskSchedule, from: number): number => {
 
       return moment > from ? moment : 0
     }
-    case 'hourly': {
-      const moment = new Date(now)
-
-      moment.setMinutes(minutes % 60, 0, 0)
-
-      return moment.getTime() > from ? moment.getTime() : moment.getTime() + 60 * MINUTE_MS
-    }
+    case 'interval':
+      return nextInterval(schedule, from)
     case 'daily': {
       const today = atTime(now, minutes)
 
       return (today.getTime() > from ? today : nextDay(now, minutes)).getTime()
     }
     case 'weekly': {
-      const days = new Set(schedule.days.filter((day) => day >= 1 && day <= 7))
+      const days = weekdaysOf(schedule.days)
       let moment = atTime(now, minutes)
 
       if (moment.getTime() <= from) moment = nextDay(now, minutes)
 
-      // Пустой набор дней - это каждый день: неделя без дней не пустила бы задание никогда.
       for (let step = 0; step < 8 && days.size > 0; step += 1) {
         if (days.has(isoWeekday(moment))) break
 

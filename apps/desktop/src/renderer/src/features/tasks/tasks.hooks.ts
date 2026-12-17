@@ -11,18 +11,32 @@ import { useClockFormat } from '../../state/ide-prefs.queries'
 import { scheduleWords } from './tasks.utils'
 
 /**
- * Ритм, моменты и поручения словами окна: «Monthly on day 1 at 09:00», «Tomorrow 09:00»,
- * «Waiting: Corey's reply · next check 14:20».
+ * Ритм, моменты и поручения словами окна: «Every 30 min, 9:00 AM - 6:00 PM on weekdays»,
+ * «Tomorrow 09:00», «Waiting: Corey's reply · next check 14:20».
  */
 export const useTaskWords = () => {
   const { t } = useTranslation()
   const clockFormat = useClockFormat()
   const names = weekdayNames()
 
-  const schedule = (value: TaskSchedule) => {
-    const words = scheduleWords(value, (day) => names[day - 1] ?? '', weekdayDayLabel, clockFormat)
+  /** Шаг interval в строке ритма: «30 min», «hour», «2 hours». */
+  const step = (minutes: number) =>
+    minutes % 60 === 0
+      ? t('tasks.schedule.steps.hours', { count: minutes / 60 })
+      : t('tasks.schedule.steps.minutes', { count: minutes })
 
-    return t(`tasks.schedule.${words.key}`, words.values)
+  const schedule = (value: TaskSchedule) => {
+    const words = scheduleWords(value, {
+      weekday: (day) => names[day - 1] ?? '',
+      date: weekdayDayLabel,
+      step,
+      format: clockFormat,
+    })
+    const rhythm = t(`tasks.schedule.${words.key}`, words.values)
+
+    return words.on
+      ? t(`tasks.schedule.on.${words.on.key}`, { rhythm, days: words.on.days })
+      : rhythm
   }
 
   const near = {

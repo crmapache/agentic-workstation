@@ -7,17 +7,42 @@ import type { ProviderId } from './providers'
  * уведомления IDE (shared/inbox.ts). Задание - уровня IDE, а не открытой вкладки проекта.
  */
 
-/** Ритм задания: только вручную, один раз, каждый час, день, по дням недели, раз в месяц. */
-export type TaskRepeat = 'manual' | 'once' | 'hourly' | 'daily' | 'weekly' | 'monthly'
+/**
+ * Ритм задания: только вручную, один раз, с шагом (каждые N минут или часов в окнах времени по
+ * дням недели, ADR 0219), каждый день, по дням недели, раз в месяц.
+ */
+export type TaskRepeat = 'manual' | 'once' | 'interval' | 'daily' | 'weekly' | 'monthly'
 
 export const TASK_REPEATS: readonly TaskRepeat[] = [
   'manual',
   'once',
-  'hourly',
+  'interval',
   'daily',
   'weekly',
   'monthly',
 ]
+
+/**
+ * Шаги interval в минутах: от пяти минут (такт часов - двадцать секунд, запас опоздания - пять
+ * минут) до двенадцати часов (раз в сутки - это daily). Каждый делит сутки нацело: «весь день»
+ * идёт ровной сеткой и через полночь.
+ */
+export const TASK_STEPS: readonly number[] = [
+  5, 10, 15, 20, 30, 45, 60, 120, 180, 240, 360, 480, 720,
+]
+
+/** Шаг нового interval и бывшего «каждый час». */
+export const DEFAULT_STEP = 60
+
+/** Окон времени у interval не больше стольких: утро, обед, вечер и запас, а не расписание поминутно. */
+export const WINDOWS_MAX = 6
+
+/**
+ * Окно времени interval: прогоны в from, from + шаг… и в to, если шаг на него попал (конец
+ * включён: «с 9 до 18 каждые полчаса» - это и 18:00). Минуты от полуночи; to раньше from - окно
+ * идёт через полночь и принадлежит дню, в который началось; to равно from - один прогон.
+ */
+export type TaskWindow = { from: number; to: number }
 
 /** Последний день месяца: «31-е» в феврале - это 28-е или 29-е, а не март. */
 export const LAST_MONTH_DAY = 31
@@ -28,14 +53,18 @@ export const LAST_MONTH_DAY = 31
  */
 export type TaskSchedule = {
   repeat: TaskRepeat
-  /** Минуты от полуночи; у hourly берутся только минуты часа. */
+  /** Минуты от полуночи once, daily, weekly и monthly; interval время берёт из окон. */
   at: number
-  /** Дни недели weekly: 1 - понедельник, 7 - воскресенье. */
+  /** Дни недели weekly и interval: 1 - понедельник, 7 - воскресенье; пусто - каждый день. */
   days: number[]
   /** День месяца monthly, 1-31; дней в месяце меньше - последний его день. */
   monthDay: number
   /** День разового запуска, YYYY-MM-DD. */
   date: string
+  /** Шаг interval в минутах, один из TASK_STEPS. */
+  every: number
+  /** Окна времени interval; пусто - весь день от полуночи. */
+  windows: TaskWindow[]
 }
 
 /**

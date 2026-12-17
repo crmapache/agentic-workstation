@@ -3,9 +3,10 @@ import { useTranslation } from 'react-i18next'
 import type { QueueHours } from '@shared/scenario-queues'
 
 import { momentLabel, weekdayNames } from '../../lib/dates.utils'
+import { daysWords } from '../../lib/week-days.utils'
 import { useClockFormat } from '../../state/ide-prefs.queries'
 import type { HoursNow, QueueRest } from './scenarios-queue-hours.utils'
-import { daysWords, spanLabel } from './scenarios-queue-hours.utils'
+import { spanLabel } from './scenarios-queue-hours.utils'
 
 /**
  * Рабочие часы очереди словами (ADR 0074) - одни на метку полосы, пункт меню, строку «вне

@@ -165,6 +165,13 @@
   background-color: var(--color-surface-editor);
 }
 
+// Часть нижнего ряда шапки в образце календаря - как toolbarPart вида Calendar.
+.toolbarPart {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
 .pageBody {
   display: flex;
   flex-direction: column;

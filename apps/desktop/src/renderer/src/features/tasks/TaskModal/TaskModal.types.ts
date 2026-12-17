@@ -17,6 +17,18 @@ export type ScheduleFieldsProps = {
   onChange: (schedule: ScheduleForm) => void
 }
 
+/** Дни недели ритма чипами: weekly и interval, пустой набор - каждый день. */
+export type WeekdayChipsProps = {
+  days: readonly number[]
+  onChange: (days: number[]) => void
+}
+
+/** Поля interval: шаг, дни и окна времени. */
+export type IntervalFieldsProps = Omit<ScheduleFieldsProps, 'skipAt'>
+
+/** Строка под ритмом: следующий запуск, пропуск и прогонов в день у interval. */
+export type NextRunNoteProps = Omit<ScheduleFieldsProps, 'onChange'>
+
 export type RunOptionsProps = {
   draft: TaskDraft
   onChange: (patch: Partial<TaskDraft>) => void

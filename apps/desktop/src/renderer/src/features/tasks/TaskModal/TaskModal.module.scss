@@ -39,6 +39,20 @@
   font-size: var(--font-size-xs);
 }
 
+// Окна interval строками «с - до»: между строками воздуха больше, чем между подписью и полем,
+// иначе подпись следующей строки читается подписью предыдущей.
+.windows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+// Окон у interval нет - весь день: значение поля, а не пояснение, поэтому кеглем поля.
+.allDay {
+  color: var(--color-fg);
+  font-size: var(--font-size-sm);
+}
+
 .footer {
   display: flex;
   flex: 1;

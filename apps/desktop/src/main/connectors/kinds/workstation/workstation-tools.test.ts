@@ -419,7 +419,15 @@ describe('инструменты самой IDE', () => {
       expect.objectContaining({
         id: null,
         projectPath: WEB,
-        schedule: { repeat: 'daily', at: 540, days: [1, 2, 3, 4, 5], monthDay: 1, date: '' },
+        schedule: {
+          repeat: 'daily',
+          at: 540,
+          days: [1, 2, 3, 4, 5],
+          monthDay: 1,
+          date: '',
+          every: 60,
+          windows: [],
+        },
         permissionMode: 'default',
       }),
     )
@@ -433,9 +441,47 @@ describe('инструменты самой IDE', () => {
       expect.objectContaining({
         id: 't1',
         name: 'Invoice',
-        schedule: { repeat: 'monthly', at: 630, days: [1, 2, 3, 4, 5], monthDay: 1, date: '' },
+        schedule: {
+          repeat: 'monthly',
+          at: 630,
+          days: [1, 2, 3, 4, 5],
+          monthDay: 1,
+          date: '',
+          every: 60,
+          windows: [],
+        },
       }),
     )
+
+    await call(
+      'save_task',
+      {
+        task_id: 't1',
+        schedule: {
+          repeat: 'interval',
+          every: 30,
+          days: [1, 2, 3, 4, 5],
+          windows: [{ from: '09:00', to: '18:00' }],
+        },
+      },
+      IN_WEB,
+    )
+    expect(save.mock.lastCall?.[0].schedule).toMatchObject({
+      repeat: 'interval',
+      every: 30,
+      windows: [{ from: 540, to: 1080 }],
+    })
+
+    const calls = save.mock.calls.length
+
+    expect(
+      (await call('save_task', { task_id: 't1', schedule: { every: 25 } }, IN_WEB)).error,
+    ).toBe(true)
+    expect(
+      (await call('save_task', { task_id: 't1', schedule: { windows: [{ from: '9' }] } }, IN_WEB))
+        .error,
+    ).toBe(true)
+    expect(save).toHaveBeenCalledTimes(calls)
   })
 
   it('снаружи списки - по всем проектам, а «проект разговора» - пусто', async () => {
@@ -515,7 +561,15 @@ describe('инструменты самой IDE', () => {
       name: 'Report',
       projectPath: API,
       prompt: 'Report',
-      schedule: { repeat: 'daily', at: 540, days: [1], monthDay: 1, date: '' },
+      schedule: {
+        repeat: 'daily',
+        at: 540,
+        days: [1],
+        monthDay: 1,
+        date: '',
+        every: 60,
+        windows: [],
+      },
       enabled: true,
       catchUp: true,
       report: true,
@@ -587,7 +641,15 @@ describe('инструменты самой IDE', () => {
       projectPath: WEB,
       provider: 'claude',
       permissionMode: 'bypassPermissions',
-      schedule: { repeat: 'daily', at: 540, days: [], monthDay: 1, date: '' },
+      schedule: {
+        repeat: 'daily',
+        at: 540,
+        days: [],
+        monthDay: 1,
+        date: '',
+        every: 60,
+        windows: [],
+      },
     } as unknown as Task
     const { call } = ideOf({ scenarios: {}, tasks: { save, task: () => mine } })
 

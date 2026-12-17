@@ -12,6 +12,8 @@ const OUTPUT = {
   days: [1, 2, 3, 4, 5],
   monthDay: 1,
   date: '',
+  every: 60,
+  windows: [],
   catchUp: true,
   report: true,
   lifeDays: 7,

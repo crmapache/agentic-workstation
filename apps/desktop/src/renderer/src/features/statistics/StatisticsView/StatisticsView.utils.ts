@@ -16,7 +16,6 @@ import {
   weekdayRangeLabel,
 } from '../statistics-dates.utils'
 import { formatCount } from '../statistics-format.utils'
-import { addDays } from '../statistics-period.utils'
 import { tokensOf } from '../statistics-totals.utils'
 import { YOU_TONE, AGENTS_TONE } from '../statistics.constants'
 import type { RankedRow, PeriodKind, CalendarMetric, StatisticsRange } from '../statistics.types'
@@ -138,8 +137,9 @@ export const projectRows = (
     }))
 
 /**
- * Подпись периода в шапке вида: сутки - «Today», «Yesterday» или день с днём недели
- * («Thu, Nov 12»), 7 и 30 дней - отрезком дат («Nov 6 - Nov 12»).
+ * Подпись периода в шапке вида: сутки - день с днём недели («Thu, Nov 12»), 7 и 30 дней - отрезком
+ * дат («Nov 6 - Nov 12»). Сегодня - тоже датой: что на экране сегодня, говорит серая кнопка
+ * «Today» рядом (PeriodNavigator, ADR 0218), а слово в подписи повторяло бы её.
  */
 export const periodLabelOf = (
   kind: PeriodKind,
@@ -152,9 +152,6 @@ export const periodLabelOf = (
       pickedDayLabel(range.lastDay, range.today, false),
     )
   }
-
-  if (range.lastDay === range.today) return words.today
-  if (range.lastDay === addDays(range.today, -1)) return words.yesterday
 
   return pickedDayLabel(range.lastDay, range.today, true)
 }

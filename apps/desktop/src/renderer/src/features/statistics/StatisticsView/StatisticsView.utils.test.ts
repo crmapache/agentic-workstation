@@ -89,16 +89,14 @@ describe('правила вида статистики', () => {
 
 describe('periodLabelOf', () => {
   const now = new Date('2026-11-14T10:00:00').getTime()
-  const words = {
-    today: 'Today',
-    yesterday: 'Yesterday',
-    range: (from: string, to: string) => `${from} - ${to}`,
-  }
+  const words = { range: (from: string, to: string) => `${from} - ${to}` }
   const picked = (text: string) => new Date(`${text}T00:00:00`).getTime()
 
-  it('сутки - словами рядом с сегодня, дальше - днём недели и датой', () => {
-    expect(periodLabelOf('day', rangeOf('day', now, null), words)).toBe('Today')
-    expect(periodLabelOf('day', rangeOf('day', now, picked('2026-11-13')), words)).toBe('Yesterday')
+  it('сутки - днём недели и датой, и сегодня тоже: «сегодня» говорит кнопка Today', () => {
+    expect(periodLabelOf('day', rangeOf('day', now, null), words)).toBe('Sat, Nov 14')
+    expect(periodLabelOf('day', rangeOf('day', now, picked('2026-11-13')), words)).toBe(
+      'Fri, Nov 13',
+    )
     expect(periodLabelOf('day', rangeOf('day', now, picked('2026-11-10')), words)).toBe(
       'Tue, Nov 10',
     )

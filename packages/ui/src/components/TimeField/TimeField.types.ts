@@ -17,8 +17,6 @@ export type TimeFieldProps = {
   onChange: (value: number) => void
   /** Шаг минут в списке; по умолчанию 5 - договор с утром, а не будильник. */
   minuteStep?: number | undefined
-  /** Только минуты часа - «каждый час в :15»: поля часа нет. */
-  minutesOnly?: boolean | undefined
   /** Строка справа от полей: когда это наступит («Tomorrow, in 14 h»). */
   note?: string | undefined
   /** 12-часовое поле (формат часов человека): час 12, 1…11 и выбор AM/PM; без него - 00…23. */
