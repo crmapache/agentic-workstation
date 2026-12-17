@@ -121,6 +121,14 @@ describe('капсулы над лентой - идущие задачи раз�
     expect(taskCapsules(undefined)).toEqual([])
   })
 
+  it('вызов агента, который модель ещё пишет, - без капсулы: агента ещё нет', () => {
+    const capsules = taskCapsules({
+      items: [agent('a1', { drafting: { lines: 0 }, task: undefined }), agent('a2')],
+    })
+
+    expect(capsules.map((one) => one.id)).toEqual(['a2'])
+  })
+
   it('флот workflow - долей законченных; агент без имени задачи - без остановки', () => {
     const [fleet, bare] = taskCapsules({
       items: [

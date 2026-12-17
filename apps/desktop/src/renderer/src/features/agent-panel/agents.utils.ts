@@ -4,7 +4,12 @@ import type { Conversation } from '@shared/conversation'
 import type { CliTask, FeedItem, FleetAgent, ToolFeedItem } from '@shared/conversation-feed'
 
 import type { FleetFact } from '@agentic-workstation/feed-rules/agent-run'
-import { fleetDot, fleetFacts, isDroppedAgent } from '@agentic-workstation/feed-rules/agent-run'
+import {
+  fleetDot,
+  fleetFacts,
+  agentHeadShown,
+  isDroppedAgent,
+} from '@agentic-workstation/feed-rules/agent-run'
 
 import { MAX_JOURNAL_STEPS, COMMAND_OUTCOME_KEYS } from './agents.constants'
 import { toolKind } from './feed-rows.utils'
@@ -22,9 +27,12 @@ export const isAgentCall = (item: FeedItem): item is ToolFeedItem =>
 export const isWorkflow = (tool: ToolFeedItem): boolean =>
   (tool.action.kind === 'agent' && tool.action.workflow) || tool.task?.kind === 'workflow'
 
-/** Агент верхнего уровня разговора, который ещё работает. */
+/**
+ * Агент верхнего уровня разговора, который ещё работает. Вызов, который модель пишет, - ещё не
+ * агент: его не ждут и чипа у него нет (ADR 0225).
+ */
 const isLiveAgent = (item: FeedItem): boolean =>
-  item.parentToolUseId === null && isAgentCall(item) && item.status === 'running'
+  item.parentToolUseId === null && isAgentCall(item) && item.status === 'running' && !item.drafting
 
 /**
  * Сколько субагентов ещё работает - для «Waiting for N subagents». Фоновые команды не в
@@ -67,15 +75,36 @@ export const pendingWakeups = (items: readonly FeedItem[]): ToolFeedItem[] =>
 export const isAnythingRunning = (conversation: Conversation, items: readonly FeedItem[]) =>
   worksOnItsOwn(conversation) || runningCommands(items).length > 0
 
-/** Как назвать агента: тип субагента; у флота subagent_type нет вовсе. */
-export const agentType = (tool: ToolFeedItem, t: TFunction): string =>
-  isWorkflow(tool)
-    ? t('agentPanel.agents.workflow')
-    : (tool.action.kind === 'agent' && tool.action.agent) || t('agentPanel.agents.agent')
+/**
+ * Как назвать агента: тип субагента, у флота - имя прогона. Не известен (Codex, вызов пишется) -
+ * пусто: запасное слово повторило бы плашку рядом - «Agent agent» (ADR 0225).
+ */
+export const agentType = (tool: ToolFeedItem): string =>
+  tool.action.kind === 'agent' ? tool.action.agent : ''
 
 /** Чем занят агент: описание из вызова, иначе из события CLI. */
 export const agentDescription = (tool: ToolFeedItem): string =>
   (tool.action.kind === 'agent' && tool.action.description) || tool.task?.activity || ''
+
+/** Задание агента из вида действия вызова; не агент - пусто. */
+export const agentPrompt = (tool: ToolFeedItem): string =>
+  tool.action.kind === 'agent' ? tool.action.prompt : ''
+
+/**
+ * Шапка строки агента: тип и поручение, когда их пора показать (feed-rules/agent-run), а пока
+ * модель пишет вызов и ни того, ни другого нет, - writing: на их месте подпись «пишется».
+ */
+export const agentHead = (tool: ToolFeedItem) => {
+  const shown = agentHeadShown({
+    drafting: Boolean(tool.drafting),
+    workflow: isWorkflow(tool),
+    prompt: agentPrompt(tool),
+  })
+  const type = shown ? agentType(tool) : ''
+  const description = shown ? agentDescription(tool) : ''
+
+  return { type, description, writing: Boolean(tool.drafting) && !type && !description }
+}
 
 /** Сколько шёл вызов к моменту now: до конца или, пока идёт, до сейчас. 0 - неизвестно. */
 export const elapsedMs = (tool: ToolFeedItem, now: number): number => {

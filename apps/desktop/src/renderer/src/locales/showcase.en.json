@@ -69,6 +69,7 @@
     "badgeSmall": "Status, size sm - next to text sm",
     "badgeSoft": "Soft badges",
     "badgeIcons": "Badges with an icon",
+    "badgeLive": "Soft badges of what is still being written",
     "noteLine": "Note lines - the label is the first word, the text wraps under it",
     "notice": "Notices - the tone colors the plaque and the text, the label is the first word, buttons and the close take the tone",
     "kbd": "Shortcuts",
@@ -139,6 +140,9 @@
     "periodToolbar": "Page header row in two parts: panel toggle, separator and period on the left, overlaps and view on the right"
   },
   "samples": {
+    "think": "Think",
+    "write": "Write",
+    "bash": "Bash",
     "choiceHint": "What this option means",
     "primary": "Primary",
     "secondary": "Secondary",

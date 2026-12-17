@@ -2,6 +2,7 @@ import clsx from 'clsx'
 import { X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
+import { letterCase } from '@agentic-workstation/ui/Badge.utils'
 import { IconButton } from '@agentic-workstation/ui/IconButton'
 import { Popover } from '@agentic-workstation/ui/Popover'
 import { usePopover } from '@agentic-workstation/ui/Popover.hooks'
@@ -40,7 +41,11 @@ export const CommandChip = ({ tool, onStop }: CommandChipProps) => {
 
   return (
     <div className={clsx(styles.chip, styles.static, canStop && styles.stoppable)}>
-      <button {...popover.triggerProps} type="button" className={styles.pick}>
+      <button
+        {...popover.triggerProps}
+        type="button"
+        className={styles.pick}
+        data-case={letterCase(t(keys.name))}>
         <StatusDot status="running" />
         <span className={styles.name}>{t(keys.name)}</span>
         <ChipClock startedAt={startedAt} />

@@ -1,8 +1,10 @@
 import { useState } from 'react'
+import clsx from 'clsx'
 import { X, Check, Wrench } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
 import type { FeedItemWire } from '@agentic-workstation/remote-protocol/wire-types'
+import { letterCase } from '@agentic-workstation/ui/Badge.utils'
 import { Disclosure } from '@agentic-workstation/ui/Disclosure'
 import { Spinner } from '@agentic-workstation/ui/Spinner'
 
@@ -21,6 +23,7 @@ import { AgentRun } from '../../AgentRun/AgentRun'
 import type { FleetReader } from '../../AgentRun/AgentRun.types'
 import { hasAgentRun, isAgentCall } from '../../AgentRun/AgentRun.utils'
 import { PathText } from '../../../../shell/PathText/PathText'
+import { callWriting } from './ToolItem.utils'
 
 const StatusIcon = ({ status }: { status: string }) => {
   if (status === 'running') return <Spinner size="sm" tone="accent" />
@@ -69,6 +72,9 @@ export const ToolItem = ({
   const output = result ? text(result, 'stdout') || text(result, 'text') : ''
   const errors = result ? text(result, 'stderr') : ''
   const agentCall = isAgentCall(item)
+  const label = toolLabel(name, action) || t('feed.tool')
+  const summary = toolSummary(name, input, action)
+  const writing = callWriting(item, summary)
 
   return (
     <div className={styles.toolItem}>
@@ -78,13 +84,24 @@ export const ToolItem = ({
             size="touch"
             expanded={isOpen}
             disabled={agentCall && !hasAgentRun(item)}
+            data-case={letterCase(label)}
             onClick={() => setIsOpen((open) => !open)}>
             <StatusIcon status={status} />
-            <span className={styles.toolName}>{toolLabel(name, action) || t('feed.tool')}</span>
-            <span className={styles.toolSummary}>
-              <PathText text={toolSummary(name, input, action)} />
+            <span className={clsx(styles.toolName, writing.writing && styles.writing)}>
+              {label}
             </span>
-            {counts && (
+            <span className={clsx(styles.toolSummary, writing.note && styles.writingNote)}>
+              {writing.note === 'task' && t('feed.writingTask')}
+              {writing.note === 'call' && t('feed.writingCall')}
+              {!writing.note && <PathText text={summary} />}
+            </span>
+            {writing.lines > 0 && (
+              <span className={clsx(styles.steps, styles.writing)}>
+                {t('feed.writtenLines', { count: writing.lines })}
+              </span>
+            )}
+            {/* Итога правки, пока модель пишет вызов, ещё нет - вместо него строки файла выше. */}
+            {counts && !writing.writing && (
               <span className={styles.counts}>
                 {counts === 'uncounted' ? (
                   <span className={styles.uncounted}>{t('feed.uncounted')}</span>

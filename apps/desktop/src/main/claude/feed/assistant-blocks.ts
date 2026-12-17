@@ -4,11 +4,12 @@ import { numberField, recordField, stringField } from '../cli/cli-messages'
 import type { FeedStore } from '../../agents/feed/feed-store'
 import { EMPTY_TEXT_PLACEHOLDER } from './feed.constants'
 import { claudeToolAction } from './tool-action'
+import { WritingCall } from './writing-call'
 
 type BlockKind = 'text' | 'thinking' | 'tool'
 
 /** Блок ответа, начатый потоком: ждёт готового сообщения, которое его подтвердит. */
-type StreamBlock = { itemId: string; kind: BlockKind; confirmed: boolean }
+type StreamBlock = { itemId: string; kind: BlockKind; confirmed: boolean; call?: WritingCall }
 
 const blockKind = (type: string): BlockKind | null => {
   if (type === 'text') return 'text'
@@ -107,12 +108,18 @@ export class AssistantBlocks {
     if (!kind || !this.messageId) return
 
     const itemId = kind === 'tool' ? stringField(block, 'id') : `${this.messageId}:${index}`
-    const entry: StreamBlock = { itemId, kind, confirmed: false }
+    const name = stringField(block, 'name')
+    const entry: StreamBlock = {
+      itemId,
+      kind,
+      confirmed: false,
+      ...(kind === 'tool' && { call: new WritingCall(name) }),
+    }
 
     this.byIndex.set(index, entry)
     this.streamed.set(this.messageId, [...(this.streamed.get(this.messageId) ?? []), entry])
 
-    if (kind === 'tool') return this.putTool(block, null, at)
+    if (kind === 'tool') return this.putTool(block, null, at, true)
 
     this.store.put(
       kind === 'text'
@@ -148,15 +155,39 @@ export class AssistantBlocks {
         text: item.text + text,
         tokens: tokens || item.tokens,
       }))
+    } else if (type === 'input_json_delta' && block.call) {
+      this.growCall(block.itemId, block.call, stringField(delta, 'partial_json'))
     }
   }
 
+  /** Модель дописала кусок входа: строка вызова показывает написанное, пока он не готов. */
+  private growCall(itemId: string, call: WritingCall, chunk: string) {
+    const view = call.push(chunk)
+
+    if (!view) return
+
+    this.store.update(itemId, 'tool', (item) =>
+      item.drafting
+        ? {
+            ...item,
+            input: view.input,
+            action: claudeToolAction(item.name, view.input, true),
+            drafting: view.drafting,
+          }
+        : item,
+    )
+  }
+
+  /**
+   * Блок закрыт потоком. Вызов здесь не трогается: дописанным его делает готовое сообщение,
+   * которое приходит раньше закрытия, а не пришло - конец хода (closeStreaming).
+   */
   private stopBlock(index: number) {
     const block = this.byIndex.get(index)
 
     this.byIndex.delete(index)
 
-    if (block) this.markStopped(block)
+    if (block && block.kind !== 'tool') this.markStopped(block)
   }
 
   private markStopped(block: StreamBlock) {
@@ -164,6 +195,11 @@ export class AssistantBlocks {
 
     if ((item?.kind === 'assistant' || item?.kind === 'thinking') && item.streaming) {
       this.store.put({ ...item, streaming: false })
+    } else if (item?.kind === 'tool' && item.drafting) {
+      // Ход оборвался посреди записи вызова: дописан он уже не будет, закроет его конец хода.
+      const { drafting, ...written } = item
+
+      this.store.put(written)
     }
   }
 
@@ -198,7 +234,18 @@ export class AssistantBlocks {
     )
   }
 
-  private putTool(block: Record<string, unknown>, parentToolUseId: string | null, at: number) {
+  /**
+   * Вызов в ленту. drafting - поток только начал его, модель ещё пишет. Готовое сообщение с тем же
+   * вызовом делает его дописанным: инструмент запускается с этой минуты, и его время идёт отсюда, а
+   * не с первой буквы вызова - задание агента и большой файл модель пишет десятки секунд (ADR 0225,
+   * 0226).
+   */
+  private putTool(
+    block: Record<string, unknown>,
+    parentToolUseId: string | null,
+    at: number,
+    drafting = false,
+  ) {
     const id = stringField(block, 'id')
 
     if (!id) return
@@ -207,13 +254,16 @@ export class AssistantBlocks {
     const input = recordField(block, 'input')
 
     if (existing?.kind === 'tool') {
+      const { drafting: wasDrafting, ...written } = existing
       const latest = Object.keys(input).length > 0 ? input : existing.input
+      const action = claudeToolAction(existing.name, latest)
 
       this.store.put({
-        ...existing,
+        ...written,
         input: latest,
-        action: claudeToolAction(existing.name, latest),
+        action,
         parentToolUseId: existing.parentToolUseId ?? parentToolUseId,
+        startedAt: wasDrafting ? at : existing.startedAt,
       })
     } else {
       const name = stringField(block, 'name')
@@ -224,12 +274,13 @@ export class AssistantBlocks {
         parentToolUseId,
         name,
         input,
-        action: claudeToolAction(name, input),
+        action: claudeToolAction(name, input, drafting),
         status: 'running',
         result: null,
         startedAt: at,
         endedAt: 0,
         closedReason: null,
+        ...(drafting && { drafting: { lines: 0 } }),
       })
     }
   }

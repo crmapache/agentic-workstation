@@ -20,7 +20,9 @@ import type { ToolHeadProps } from './ToolHead.types'
 /**
  * Шапка вызова, как в ACC: стрелка (только если есть что раскрыть), чип вида, цель (путь
  * файла - ссылка), итог, справа длительность. Строка - кнопка раскрытия, а путь внутри -
- * своя кнопка; одна в другой не стоит, поэтому строка - div с ролью кнопки.
+ * своя кнопка; одна в другой не стоит, поэтому строка - div с ролью кнопки. Пока модель пишет
+ * вызов, чип дышит, до цели на её месте подпись «пишется», вместо итога - сколько строк файла
+ * уже написано, а времени нет: инструмент ещё не запущен (ADR 0226).
  */
 export const ToolHead = ({ tool, meta, canOpen, expanded, onToggle }: ToolHeadProps) => {
   const { t } = useTranslation()
@@ -30,6 +32,8 @@ export const ToolHead = ({ tool, meta, canOpen, expanded, onToggle }: ToolHeadPr
   const target = toolTarget(tool, projectPath)
   const file = fileTarget(tool)
   const isFailed = tool.status === 'error' || tool.status === 'denied'
+  const isWriting = Boolean(tool.drafting)
+  const writingNote = isWriting && !target ? t('agentPanel.feed.tool.writingCall') : ''
 
   // Клавиша на пути принадлежит пути: строка не сворачивается вместо открытия файла.
   const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
@@ -46,7 +50,7 @@ export const ToolHead = ({ tool, meta, canOpen, expanded, onToggle }: ToolHeadPr
   return (
     <div
       className={clsx(styles.toolHead, canOpen && styles.openable)}
-      data-case={letterCase(target)}
+      data-case={letterCase(target || writingNote)}
       role={canOpen ? 'button' : undefined}
       tabIndex={canOpen ? 0 : undefined}
       aria-expanded={canOpen ? expanded : undefined}
@@ -60,27 +64,34 @@ export const ToolHead = ({ tool, meta, canOpen, expanded, onToggle }: ToolHeadPr
           aria-hidden
         />
       )}
-      <Badge tone={chipTone(chip)} variant="soft">
+      <Badge tone={chipTone(chip)} variant="soft" live={isWriting}>
         {t(CHIP_KEYS[chip])}
       </Badge>
-      <span className={clsx(styles.target, isFailed && styles.failed)}>
-        {file ? (
-          <span onClick={handleTargetEvent} onKeyDown={handleTargetEvent}>
-            <PathLink request={file} tone="inherit" className={styles.link}>
-              {target}
-            </PathLink>
-          </span>
-        ) : (
-          target
-        )}
+      <span
+        className={clsx(
+          styles.target,
+          isFailed && styles.failed,
+          writingNote && styles.writingNote,
+        )}>
+        {writingNote ||
+          (file ? (
+            <span onClick={handleTargetEvent} onKeyDown={handleTargetEvent}>
+              <PathLink request={file} tone="inherit" className={styles.link}>
+                {target}
+              </PathLink>
+            </span>
+          ) : (
+            target
+          ))}
       </span>
       <ToolStatus
         meta={meta}
-        running={tool.status === 'running'}
+        running={tool.status === 'running' && !isWriting}
         awaiting={tool.id === awaitingId}
+        writing={tool.drafting?.lines}
       />
       <span className={styles.spacer} />
-      <ElapsedTime startedAt={tool.startedAt} endedAt={tool.endedAt} />
+      {!isWriting && <ElapsedTime startedAt={tool.startedAt} endedAt={tool.endedAt} />}
     </div>
   )
 }

@@ -103,6 +103,19 @@ export const errandText = (prompt: string): string => {
   return trimmed.length > PROMPT_SHOWN_CHARS ? `${trimmed.slice(0, PROMPT_SHOWN_CHARS)}…` : trimmed
 }
 
+/** Вызов агента, как его видят правила строки: пишется ли он ещё, флот ли и сколько задания. */
+export type AgentCallFields = { drafting: boolean; workflow: boolean; prompt: string }
+
+/**
+ * Показывать ли тип и поручение у вызова агента (ADR 0225). Пока модель пишет вызов, она пишет
+ * поручение и тип первыми, а задание последним, десяток секунд. Тип и поручение встают вместе,
+ * когда она взялась за задание: иначе тип, пришедший вслед за поручением, сдвигал бы его, и
+ * строка прыгала. До того на их месте - подпись «пишется». Дописанный вызов - всегда; у флота
+ * задания нет, его имя встаёт, как только написано.
+ */
+export const agentHeadShown = ({ drafting, workflow, prompt }: AgentCallFields): boolean =>
+  !drafting || workflow || prompt !== ''
+
 /** Почему вызов агента закрыт без ответа (ClosedReason ленты IDE). */
 export const CLOSED_REASONS = [
   'replay',

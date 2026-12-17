@@ -3,7 +3,7 @@ import type { TFunction } from 'i18next'
 import type { FeedView } from '@agentic-workstation/remote-protocol/feed'
 import type { FeedItemWire } from '@agentic-workstation/remote-protocol/wire-types'
 
-import { fleetOf, isAgentCall, isWorkflowCall } from '../AgentRun/AgentRun.utils'
+import { fleetOf, isDrafting, isAgentCall, isWorkflowCall } from '../AgentRun/AgentRun.utils'
 import type { Fields } from '../Feed/Feed.utils'
 import {
   text,
@@ -40,7 +40,8 @@ const capsuleOf = (item: FeedItemWire, steps: Map<string, number>): Capsule | nu
   const action = actionOf(item) ?? {}
   const input = fields(item, 'input') ?? {}
   const taskKind = text(task ?? {}, 'kind')
-  const agent = isAgentCall(item) && text(item, 'status') === 'running'
+  // Вызов, который модель ещё пишет, - не агент: капсула встаёт с его запуска (ADR 0225).
+  const agent = isAgentCall(item) && text(item, 'status') === 'running' && !isDrafting(item)
   const kind: CapsuleKind | null = agent
     ? isWorkflowCall(item)
       ? 'workflow'

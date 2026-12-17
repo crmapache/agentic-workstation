@@ -1,4 +1,5 @@
 import { memo, useState } from 'react'
+import clsx from 'clsx'
 import { useTranslation } from 'react-i18next'
 
 import { Badge } from '@agentic-workstation/ui/Badge'
@@ -19,7 +20,8 @@ import type { ToolGroupProps } from './ToolGroup.types'
 /**
  * Подряд идущие вызовы одной строкой, как в ACC: пока пачка идёт - в шапке текущий
  * вызов и «· running», справа «N tools» и время; кончилась - «N tools». Раскрытая -
- * карточки вызовов. Из одного вызова - просто его карточка, без рамки группы.
+ * карточки вызовов. Из одного вызова - просто его карточка, без рамки группы. Текущий вызов
+ * модель ещё пишет - в шапке он такой же, как своя строка (ADR 0226).
  */
 export const ToolGroup = memo(({ items }: ToolGroupProps) => {
   const { t } = useTranslation()
@@ -32,6 +34,9 @@ export const ToolGroup = memo(({ items }: ToolGroupProps) => {
   const startedAt = Math.min(...items.map((tool) => tool.startedAt || Number.MAX_SAFE_INTEGER))
   const endedAt = isRunning ? 0 : Math.max(...items.map((tool) => tool.endedAt))
   const count = t('agentPanel.feed.tool.count', { count: items.length })
+  const target = current ? toolTarget(current, projectPath) : ''
+  const isWriting = Boolean(current?.drafting)
+  const writingNote = isWriting && !target ? t('agentPanel.feed.tool.writingCall') : ''
 
   const handleToggle = () => setIsOpen((value) => !value)
 
@@ -44,18 +49,25 @@ export const ToolGroup = memo(({ items }: ToolGroupProps) => {
     <div className={styles.toolGroup}>
       <Disclosure
         expanded={isOpen}
-        data-case={letterCase(isCollapsed ? count : toolTarget(current, projectPath))}
+        data-case={letterCase(isCollapsed ? count : target || writingNote)}
         onClick={handleToggle}>
         {isCollapsed ? (
           <span className={styles.target}>{count}</span>
         ) : (
           <>
-            <Badge tone={chipTone(chip)} variant="soft">
+            <Badge tone={chipTone(chip)} variant="soft" live={isWriting}>
               {t(CHIP_KEYS[chip])}
             </Badge>
-            <span className={styles.target}>{toolTarget(current, projectPath)}</span>
+            <span className={clsx(styles.target, writingNote && styles.writingNote)}>
+              {writingNote || target}
+            </span>
             {isRunning && (
-              <ToolStatus meta={{ kind: 'none' }} running awaiting={current.id === awaitingId} />
+              <ToolStatus
+                meta={{ kind: 'none' }}
+                running={!isWriting}
+                awaiting={current.id === awaitingId}
+                writing={current.drafting?.lines}
+              />
             )}
           </>
         )}

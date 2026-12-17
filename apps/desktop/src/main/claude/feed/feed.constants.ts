@@ -31,3 +31,6 @@ export const FAST_QUIET_REASONS = new Set(['sdk_opt_in_required', 'pending'])
  * модели отметила сообщение, или модели нужна доплата либо согласие.
  */
 export const MODEL_FALLBACK_SUBTYPES = new Set(['model_refusal_fallback', 'model_consent_fallback'])
+
+/** Тип субагента, которого Claude Code запускает, когда модель тип в вызове не указала. */
+export const DEFAULT_SUBAGENT_TYPE = 'general-purpose'

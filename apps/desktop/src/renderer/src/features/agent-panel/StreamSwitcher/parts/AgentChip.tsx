@@ -3,6 +3,7 @@ import clsx from 'clsx'
 import { X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
+import { letterCase } from '@agentic-workstation/ui/Badge.utils'
 import { IconButton } from '@agentic-workstation/ui/IconButton'
 import { RingMeter } from '@agentic-workstation/ui/RingMeter'
 import { Tooltip } from '@agentic-workstation/ui/Tooltip'
@@ -29,10 +30,17 @@ export const AgentChip = memo(({ tool, isActive, onPick, onStop }: AgentChipProp
   const { t } = useTranslation()
   const fleet = tool.task?.fleet
   const percent = fleetPercent(tool)
+  const workflow = isWorkflow(tool)
+  // Тип не известен (у Codex его нет) - чип зовётся видом: плашки рядом нет, повтора не будет.
   const label =
-    isWorkflow(tool) && fleet
+    workflow && fleet
       ? t('agentPanel.agents.streams.workflow', { count: fleet.total })
-      : agentType(tool, t)
+      : agentType(tool) ||
+        t(
+          workflow
+            ? 'agentPanel.agents.streams.workflowName'
+            : 'agentPanel.agents.streams.agentName',
+        )
   const activity = tool.task?.activity || agentDescription(tool)
   const isRunning = tool.status === 'running'
   const taskId = isRunning ? (tool.task?.taskId ?? '') : ''
@@ -47,7 +55,12 @@ export const AgentChip = memo(({ tool, isActive, onPick, onStop }: AgentChipProp
   return (
     <div className={clsx(styles.chip, isActive && styles.active, canStop && styles.stoppable)}>
       <Tooltip label={activity} disabled={!activity}>
-        <button type="button" className={styles.pick} aria-pressed={isActive} onClick={handlePick}>
+        <button
+          type="button"
+          className={styles.pick}
+          data-case={letterCase(label)}
+          aria-pressed={isActive}
+          onClick={handlePick}>
           {percent === null ? (
             <StatusDot status={agentDotState(tool)} />
           ) : (

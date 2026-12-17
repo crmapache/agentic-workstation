@@ -2,6 +2,7 @@ import clsx from 'clsx'
 import { AlarmClock } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
+import { letterCase } from '@agentic-workstation/ui/Badge.utils'
 import { RingMeter } from '@agentic-workstation/ui/RingMeter'
 import { Spinner } from '@agentic-workstation/ui/Spinner'
 
@@ -53,6 +54,7 @@ export const CapsuleChip = ({
   const time = capsuleTime(t, capsule, now)
   const meta = capsuleMeta(capsule)
   const isAgent = capsule.kind === 'agent' || capsule.kind === 'workflow'
+  const name = capsuleName(t, capsule)
 
   return (
     <button
@@ -60,9 +62,10 @@ export const CapsuleChip = ({
       className={clsx(styles.capsule, !isAgent && styles.static)}
       aria-haspopup="dialog"
       aria-expanded={isOpen}
+      data-case={letterCase(name)}
       onClick={() => onOpen(capsule.id)}>
       <CapsuleMark capsule={capsule} />
-      <span className={styles.name}>{capsuleName(t, capsule)}</span>
+      <span className={styles.name}>{name}</span>
       {time && <span className={styles.time}>{time}</span>}
       {meta && <span className={styles.meta}>{meta}</span>}
     </button>

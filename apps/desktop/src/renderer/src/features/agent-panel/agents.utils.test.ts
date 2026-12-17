@@ -11,6 +11,7 @@ import type {
 } from '@shared/conversation-feed'
 
 import {
+  agentHead,
   streamAgents,
   pendingAgents,
   commandEndText,
@@ -96,6 +97,43 @@ describe('pendingAgents', () => {
     ]
 
     expect(pendingAgents(items)).toBe(3)
+  })
+
+  it('вызов, который модель ещё пишет, - не агент: его не ждут и чипа у него нет', () => {
+    const items: FeedItem[] = [tool('a', 'Agent', { drafting: { lines: 0 } }), tool('b', 'Agent')]
+
+    expect(pendingAgents(items)).toBe(1)
+    expect(streamAgents(items, null).map((item) => item.id)).toEqual(['b'])
+  })
+})
+
+describe('шапка строки агента', () => {
+  const agent = (over: Partial<Extract<ToolAction, { kind: 'agent' }>>, drafting = false) =>
+    tool('a', 'Agent', {
+      action: { kind: 'agent', agent: '', description: '', prompt: '', workflow: false, ...over },
+      ...(drafting && { drafting: { lines: 0 } }),
+    })
+
+  it('пока пишется и задания нет - подпись «пишется» вместо типа и поручения', () => {
+    expect(agentHead(agent({ description: 'Remove likes' }, true))).toEqual({
+      type: '',
+      description: '',
+      writing: true,
+    })
+  })
+
+  it('модель взялась за задание - тип и поручение встают вместе', () => {
+    expect(agentHead(agent({ agent: 'Explore', description: 'Find', prompt: 'Lo' }, true))).toEqual(
+      { type: 'Explore', description: 'Find', writing: false },
+    )
+  })
+
+  it('типа нет (Codex) - без запасного слова, только поручение', () => {
+    expect(agentHead(agent({ description: 'Check release notes' }))).toEqual({
+      type: '',
+      description: 'Check release notes',
+      writing: false,
+    })
   })
 })
 

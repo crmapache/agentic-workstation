@@ -6,6 +6,7 @@ import {
   errandText,
   fleetFacts,
   compactTokens,
+  agentHeadShown,
 } from '@agentic-workstation/feed-rules/agent-run'
 import type { FeedItemWire } from '@agentic-workstation/remote-protocol/wire-types'
 
@@ -127,6 +128,20 @@ export const factsText = (
   fleetFacts(agent, now, options)
     .map((fact) => factText(t, fact))
     .join(' · ')
+
+/** Модель ещё пишет этот вызов: инструмент не запущен, вход растёт по мере записи (ADR 0225). */
+export const isDrafting = (item: FeedItemWire): boolean => fields(item, 'drafting') !== null
+
+/**
+ * Модель пишет вызов агента и за задание ещё не взялась: на месте поручения - подпись «пишется»,
+ * как в строке окна IDE (feed-rules/agent-run).
+ */
+export const isAgentHeadWriting = (item: FeedItemWire): boolean =>
+  !agentHeadShown({
+    drafting: isDrafting(item),
+    workflow: isWorkflowCall(item),
+    prompt: text(actionOf(item) ?? {}, 'prompt') || text(fields(item, 'input') ?? {}, 'prompt'),
+  })
 
 /** Задание агента словами модели - коротко, как в карточке окна; у флота задания нет. */
 export const errandOf = (item: FeedItemWire): string =>

@@ -4,6 +4,7 @@ import type { PatchHunk, ToolInput, ToolAction } from '@shared/conversation-feed
 import { isRecord } from '@shared/records'
 
 import { recordField, stringField } from '../cli/cli-messages'
+import { DEFAULT_SUBAGENT_TYPE } from './feed.constants'
 
 /** Сколько контекста вокруг правки, когда дифф по входу считаем сами. */
 const CONTEXT_LINES = 2
@@ -20,6 +21,9 @@ const TODO_TOOLS = new Set([
 
 /** Вызов MCP-инструмента: `mcp__сервер__инструмент`. */
 const MCP_NAME = /^mcp__(.+?)__(.+)$/
+
+/** Имя встроенного сценария Workflow: сценарий начинается с `export const meta = { name: … }`. */
+const WORKFLOW_META_NAME = /\bmeta\s*=\s*\{[\s\S]*?\bname\s*:\s*['"`]([^'"`]+)['"`]/
 
 const firstLine = (value: string) => value.split('\n')[0]?.trim() ?? ''
 
@@ -92,13 +96,40 @@ const writeAction = (input: ToolInput): ToolAction => {
   }
 }
 
-const agentAction = (name: string, input: ToolInput): ToolAction => ({
-  kind: 'agent',
-  agent: stringField(input, 'subagent_type'),
-  description: stringField(input, 'description'),
-  prompt: stringField(input, 'prompt'),
-  workflow: name === 'Workflow',
-})
+/**
+ * Имя прогона Workflow - то, чем флот назван в вызове: сохранённый сценарий по имени, файл
+ * сценария без расширения или `name` из `meta` встроенного сценария. Ничего из этого - пусто:
+ * повторять в строке слово «workflow» рядом с плашкой Workflow незачем.
+ */
+const workflowName = (input: ToolInput): string => {
+  const saved = stringField(input, 'name')
+
+  if (saved) return saved
+
+  const file = stringField(input, 'scriptPath').split(/[\\/]/).pop() ?? ''
+
+  if (file) return file.replace(/\.[^.]+$/, '')
+
+  return WORKFLOW_META_NAME.exec(stringField(input, 'script'))?.[1] ?? ''
+}
+
+/**
+ * Субагент: тип, поручение, задание; у флота вместо типа - имя прогона. Модель не указала тип -
+ * Claude Code запускает general-purpose, так и пишется, но только когда вызов дописан: пока он
+ * пишется, тип может прийти следующим куском.
+ */
+const agentAction = (name: string, input: ToolInput, writing: boolean): ToolAction => {
+  const workflow = name === 'Workflow'
+  const type = workflow ? workflowName(input) : stringField(input, 'subagent_type')
+
+  return {
+    kind: 'agent',
+    agent: type || (workflow || writing ? '' : DEFAULT_SUBAGENT_TYPE),
+    description: stringField(input, 'description'),
+    prompt: stringField(input, 'prompt'),
+    workflow,
+  }
+}
 
 /** Monitor: команда оболочки или WebSocket (`ws.url`) - одно из двух. */
 const monitorAction = (input: ToolInput): ToolAction => ({
@@ -109,7 +140,7 @@ const monitorAction = (input: ToolInput): ToolAction => ({
 })
 
 /** Свои инструменты Claude Code по имени; MCP и незнакомые - отдельно. */
-const knownAction = (name: string, input: ToolInput): ToolAction | null => {
+const knownAction = (name: string, input: ToolInput, writing: boolean): ToolAction | null => {
   switch (name) {
     case 'Read':
     case 'NotebookRead':
@@ -151,7 +182,7 @@ const knownAction = (name: string, input: ToolInput): ToolAction | null => {
     case 'Task':
     case 'Agent':
     case 'Workflow':
-      return agentAction(name, input)
+      return agentAction(name, input, writing)
     case 'ExitPlanMode':
       return { kind: 'plan', plan: stringField(input, 'plan') }
     case 'AskUserQuestion':
@@ -163,10 +194,11 @@ const knownAction = (name: string, input: ToolInput): ToolAction | null => {
 
 /**
  * Вызов инструмента Claude Code общими словами (ADR 0083): по имени и входу - что он делает.
- * Вход вызова растёт, пока идёт поток, - вид считается заново на каждый новый вход.
+ * Вход вызова растёт, пока модель его пишет, - вид считается заново на каждый новый вход;
+ * writing - вызов ещё не дописан: недостающее не подставляется (ADR 0225).
  */
-export const claudeToolAction = (name: string, input: ToolInput): ToolAction => {
-  const known = knownAction(name, input)
+export const claudeToolAction = (name: string, input: ToolInput, writing = false): ToolAction => {
+  const known = knownAction(name, input, writing)
 
   if (known) return known
   if (TODO_TOOLS.has(name)) return { kind: 'todo' }

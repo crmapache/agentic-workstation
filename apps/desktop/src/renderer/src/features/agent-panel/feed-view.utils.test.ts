@@ -72,6 +72,17 @@ describe('шапка вызова', () => {
     expect(toolTarget(tool('Grep', { kind: 'search', pattern: 'TODO', path: '' }))).toBe('TODO')
   })
 
+  it('пока вызов пишется, своей цели нет - пусто, а не имя вызова рядом с чипом', () => {
+    const write: ToolAction = { kind: 'write', path: '', preview: [], lines: 0 }
+
+    expect(toolTarget(tool('Write', write))).toBe('Write')
+    expect(toolTarget(tool('Write', write, { drafting: { lines: 0 } }))).toBe('')
+    expect(toolTarget(tool('Bash', command(''), { drafting: { lines: 0 } }))).toBe('')
+    expect(
+      toolTarget(tool('Write', { ...write, path: '/p/a.ts' }, { drafting: { lines: 3 } }), '/p'),
+    ).toBe('a.ts')
+  })
+
   it('итог: строки, совпадения, вывод, причина закрытия', () => {
     const lines = tool('Read', read, {
       result: { text: '1\ta\n2\tb\n', isError: false, truncated: false },

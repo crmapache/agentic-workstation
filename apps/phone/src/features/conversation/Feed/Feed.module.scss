@@ -1,5 +1,6 @@
 @use '@agentic-workstation/ui/mixins' as *;
 @include shimmer-keyframes;
+@include breathing-keyframes;
 
 .feed {
   display: flex;
@@ -135,7 +136,11 @@
   min-width: 0;
 }
 
+// Подписи строки вызова - серединой заглавных по середине строки, на одной линии со значком и
+// стрелкой (ADR 0184); строка ставит data-case по имени вызова, остальные подписи идут за ним.
 .toolName {
+  @include cap-centered;
+
   flex: none;
   color: var(--color-fg);
   font-weight: var(--font-weight-medium);
@@ -152,10 +157,23 @@
 .toolSummary {
   @include truncate;
   @include code-font;
+  @include cap-centered;
 
   flex: 1;
   min-width: 0;
   color: var(--color-fg-muted);
+}
+
+// Модель пишет вызов агента: имя дышит, как чип агента в окне IDE (ADR 0225).
+.writing {
+  @include breathing;
+}
+
+// Поручения ещё нет - на его месте тихая подпись «пишется», дышит вместе с именем.
+.writingNote {
+  @include breathing;
+
+  color: var(--color-fg-disabled);
 }
 
 .counts {
@@ -188,6 +206,8 @@
 }
 
 .steps {
+  @include cap-centered;
+
   flex: none;
   color: var(--color-fg-subtle);
   font-size: var(--font-size-xs);

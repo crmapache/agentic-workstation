@@ -75,6 +75,10 @@ export type ToolAction =
   | { kind: 'web'; target: string }
   | { kind: 'mcp'; server: string; tool: string; target: string; path: string }
   | { kind: 'skill'; skill: string; args: string }
+  /**
+   * Субагент или флот: agent - тип субагента, у флота - имя прогона; пусто - не известен (у
+   * Codex типа нет, вызов ещё пишется). Слова «agent» на его месте не бывает (ADR 0225).
+   */
   | { kind: 'agent'; agent: string; description: string; prompt: string; workflow: boolean }
   | { kind: 'plan'; plan: string }
   | { kind: 'question'; questions: string[] }
@@ -173,7 +177,19 @@ export type ToolFeedItem = FeedItemBase & {
   closedReason: ClosedReason | null
   /** Задача CLI за вызовом (task_*): субагент, флот workflow, фоновая команда. Нет - не задача. */
   task?: CliTask | undefined
+  /**
+   * Модель ещё пишет вызов: поток его начал, а готового сообщения с ним нет (ADR 0225, 0226).
+   * Инструмент не запущен; вход растёт по мере записи (у агента - весь, у остальных - цель: путь,
+   * первая строка команды). Нет - вызов написан целиком.
+   */
+  drafting?: ToolDrafting | undefined
 }
+
+/**
+ * Вызов, который модель пишет: lines - сколько строк содержимого уже написано (файл записи, новая
+ * версия правки) - строка вызова считает их на глазах; 0 - считать нечего.
+ */
+export type ToolDrafting = { lines: number }
 
 // --- Субагенты, флот workflow, фоновые команды (события task_* CLI) ---
 

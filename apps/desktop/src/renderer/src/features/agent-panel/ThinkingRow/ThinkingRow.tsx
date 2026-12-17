@@ -1,5 +1,4 @@
 import { memo, useState } from 'react'
-import clsx from 'clsx'
 import { useTranslation } from 'react-i18next'
 
 import { Badge } from '@agentic-workstation/ui/Badge'
@@ -29,9 +28,9 @@ export const ThinkingRow = memo(({ items }: ThinkingRowProps) => {
   return (
     <div className={styles.thinkingRow}>
       <Disclosure expanded={isOpen} data-case={letterCase(firstLine)} onClick={handleToggle}>
-        <span className={clsx(styles.chip, isWriting && styles.writing)}>
-          <Badge variant="soft">{t('agentPanel.feed.think.chip')}</Badge>
-        </span>
+        <Badge variant="soft" live={isWriting}>
+          {t('agentPanel.feed.think.chip')}
+        </Badge>
         <span className={styles.lastThought}>{firstLine}</span>
         {items.length > 1 && !isOpen && <span className={styles.count}>{items.length}</span>}
       </Disclosure>

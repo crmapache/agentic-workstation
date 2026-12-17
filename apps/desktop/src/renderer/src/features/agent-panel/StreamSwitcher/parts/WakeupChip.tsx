@@ -2,6 +2,7 @@ import clsx from 'clsx'
 import { AlarmClock } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
+import { letterCase } from '@agentic-workstation/ui/Badge.utils'
 import { Popover } from '@agentic-workstation/ui/Popover'
 import { usePopover } from '@agentic-workstation/ui/Popover.hooks'
 
@@ -27,7 +28,11 @@ export const WakeupChip = ({ tool }: WakeupChipProps) => {
 
   return (
     <div className={clsx(styles.chip, styles.static)}>
-      <button {...popover.triggerProps} type="button" className={styles.pick}>
+      <button
+        {...popover.triggerProps}
+        type="button"
+        className={styles.pick}
+        data-case={letterCase(t('agentPanel.agents.streams.wakeup'))}>
         <AlarmClock
           className={styles.wakeIcon}
           size={ROW_ICON_SIZE}

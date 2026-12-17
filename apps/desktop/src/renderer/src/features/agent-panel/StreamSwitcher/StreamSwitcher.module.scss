@@ -109,13 +109,20 @@
   }
 }
 
+// Подписи чипа - серединой заглавных по середине чипа, на одной линии с точкой и кольцом (ADR
+// 0184); подпись из одних строчных («main», «general-purpose») - по середине строчных: чип ставит
+// data-case по своему имени, остальные подписи идут за ним.
 .name {
+  @include cap-centered;
+
   flex-shrink: 0;
   color: var(--color-fg);
   font-weight: var(--font-weight-medium);
 }
 
 .duration {
+  @include cap-centered;
+
   flex-shrink: 0;
   color: var(--color-fg-subtle);
   font-variant-numeric: tabular-nums;
@@ -130,6 +137,7 @@
 // Чем занят агент - своей мерой с многоточием: полное - в подсказке.
 .meta {
   @include truncate;
+  @include cap-centered;
 
   max-width: var(--size-stream-activity);
   color: var(--color-fg-subtle);

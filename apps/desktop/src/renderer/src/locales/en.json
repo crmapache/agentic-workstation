@@ -2349,8 +2349,7 @@
     "agents": {
       "chipAgent": "Agent",
       "chipWorkflow": "Workflow",
-      "agent": "agent",
-      "workflow": "workflow",
+      "writing": "Writing the task…",
       "errand": "WHAT IT WAS ASKED",
       "working": "Working · {{duration}}",
       "trimmed_one": "…{{count}} earlier step trimmed",
@@ -2400,6 +2399,8 @@
         "background": "bg",
         "commandTitle": "Background command",
         "workflow": "workflow:{{count}}",
+        "agentName": "agent",
+        "workflowName": "workflow",
         "stopAgent": "Stop this agent",
         "stopAgentTitle": "Stop this agent?",
         "stopCommand": "Stop this command",
@@ -2694,6 +2695,7 @@
       },
       "tool": {
         "running": "· running",
+        "writingCall": "Writing the call…",
         "waitingForYou": "· waiting for you",
         "failed": "· failed",
         "denied": "· denied",

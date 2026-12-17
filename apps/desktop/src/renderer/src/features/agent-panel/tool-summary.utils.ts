@@ -22,25 +22,37 @@ export const toolLabel = (tool: Pick<ToolFeedItem, 'name' | 'action'>): string =
 const filePathOf = (action: ToolAction): string =>
   action.kind === 'read' || action.kind === 'edit' || action.kind === 'write' ? action.path : ''
 
+/**
+ * Что сказать, когда своей цели у вызова нет: имя вызова. Пока модель его пишет - ничего: имя
+ * повторило бы чип рядом («Write Write»), а цель вот-вот встанет (ADR 0226).
+ */
+const noTarget = (tool: Pick<ToolFeedItem, 'name' | 'action' | 'drafting'>) =>
+  tool.drafting ? '' : toolLabel(tool)
+
 /** Путь от корня проекта, иначе текст цели, иначе имя вызова. */
 const pathOrText = (
-  tool: Pick<ToolFeedItem, 'name' | 'action'>,
+  tool: Pick<ToolFeedItem, 'name' | 'action' | 'drafting'>,
   path: string,
   text: string,
   root?: string,
-) => (path ? relativePath(path, root) : text || toolLabel(tool))
+) => (path ? relativePath(path, root) : text || noTarget(tool))
 
 /**
  * Цель вызова в шапке, как в ACC: у скилла - имя и аргументы, у файла - путь от корня,
  * у команды - первая строка, у наблюдателя - зачем он (его команда - `tail -F … | grep`), у
- * поиска - папка или шаблон, дальше адрес, запрос, описание; ничего - имя.
+ * поиска - папка или шаблон, дальше адрес, запрос, описание; ничего - имя, а пока вызов пишется -
+ * пусто.
  */
-export const toolTarget = (tool: Pick<ToolFeedItem, 'name' | 'action'>, root?: string): string => {
+export const toolTarget = (
+  tool: Pick<ToolFeedItem, 'name' | 'action' | 'drafting'>,
+  root?: string,
+): string => {
   const { action } = tool
+  const fallback = noTarget(tool)
 
   switch (action.kind) {
     case 'skill':
-      if (!action.skill) return toolLabel(tool)
+      if (!action.skill) return fallback
 
       return action.args ? `${action.skill} ${action.args}` : action.skill
     case 'read':
@@ -50,18 +62,18 @@ export const toolTarget = (tool: Pick<ToolFeedItem, 'name' | 'action'>, root?: s
     case 'search':
       return pathOrText(tool, action.path, action.pattern, root)
     case 'command':
-      return firstLine(action.command) || tool.name
+      return firstLine(action.command) || fallback
     case 'monitor':
-      return firstLine(action.description || action.command || action.url) || tool.name
+      return firstLine(action.description || action.command || action.url) || fallback
     case 'web':
-      return action.target || toolLabel(tool)
+      return action.target || fallback
     case 'mcp':
     case 'other':
       return pathOrText(tool, action.path, action.target, root)
     case 'agent':
-      return firstLine(action.description || action.prompt) || toolLabel(tool)
+      return firstLine(action.description || action.prompt) || fallback
     default:
-      return toolLabel(tool)
+      return fallback
   }
 }
 

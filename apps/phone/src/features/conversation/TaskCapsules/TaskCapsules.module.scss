@@ -57,13 +57,20 @@
   color: var(--color-fg-subtle);
 }
 
+// Подписи капсулы - серединой заглавных по середине капсулы, на одной линии со значком (ADR
+// 0184); имя из одних строчных («general-purpose») - по середине строчных: капсула ставит data-case
+// по имени, остальные подписи идут за ним.
 .name {
+  @include cap-centered;
+
   flex: none;
   color: var(--color-fg);
   font-weight: var(--font-weight-medium);
 }
 
 .time {
+  @include cap-centered;
+
   flex: none;
   color: var(--color-fg-subtle);
   font-variant-numeric: tabular-nums;
@@ -72,6 +79,7 @@
 // Чем занят агент - узко, с многоточием: целиком - в листе.
 .meta {
   @include truncate;
+  @include cap-centered;
 
   max-width: var(--size-stream-activity);
   color: var(--color-fg-subtle);

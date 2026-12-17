@@ -7,6 +7,7 @@ import {
   errandText,
   fleetFacts,
   compactTokens,
+  agentHeadShown,
   isDroppedAgent,
   PROMPT_SHOWN_CHARS,
 } from './agent-run'
@@ -106,5 +107,12 @@ describe('вызов агента', () => {
     // Незнакомая причина (IDE новее телефона) - просто остановлен.
     expect(agentEnd('interrupted', 'newReason', null)).toEqual({ kind: 'stopped', tone: 'bad' })
     expect(agentEnd('done', null, 'completed')).toBeNull()
+  })
+
+  it('пока вызов пишется, тип и поручение встают, когда модель взялась за задание', () => {
+    expect(agentHeadShown({ drafting: true, workflow: false, prompt: '' })).toBe(false)
+    expect(agentHeadShown({ drafting: true, workflow: false, prompt: 'Y' })).toBe(true)
+    expect(agentHeadShown({ drafting: false, workflow: false, prompt: '' })).toBe(true)
+    expect(agentHeadShown({ drafting: true, workflow: true, prompt: '' })).toBe(true)
   })
 })

@@ -43,7 +43,8 @@ export const AgentLog = ({ tool, steps }: AgentLogProps) => {
           <Markdown text={report} />
         </div>
       )}
-      {tool.status === 'running' && <AgentWorking tool={tool} />}
+      {/* Пока модель пишет вызов, агент ещё не работает - «Working» соврал бы (ADR 0225). */}
+      {tool.status === 'running' && !tool.drafting && <AgentWorking tool={tool} />}
     </div>
   )
 }

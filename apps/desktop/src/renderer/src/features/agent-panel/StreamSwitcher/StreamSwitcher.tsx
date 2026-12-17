@@ -2,6 +2,8 @@ import { useState, useCallback } from 'react'
 import clsx from 'clsx'
 import { useTranslation } from 'react-i18next'
 
+import { letterCase } from '@agentic-workstation/ui/Badge.utils'
+
 import { streamAgents, pendingWakeups, runningCommands, selectedStreamOf } from '../agents.utils'
 import { usePanelCapabilities } from '../panel.queries'
 import { useStreamsStore } from '../streams.store'
@@ -54,6 +56,7 @@ export const StreamSwitcher = ({ conversation, items }: StreamSwitcherProps) => 
           <button
             type="button"
             className={styles.pick}
+            data-case={letterCase(t('agentPanel.agents.streams.main'))}
             aria-pressed={activeId === null}
             onClick={handlePickMain}>
             {conversation.status !== 'idle' && <StatusDot status={conversation.status} />}

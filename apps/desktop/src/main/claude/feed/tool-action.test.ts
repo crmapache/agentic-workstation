@@ -112,7 +112,11 @@ describe('claudeToolAction', () => {
       prompt: 'Look',
       workflow: false,
     })
-    expect(claudeToolAction('Workflow', {})).toMatchObject({ kind: 'agent', workflow: true })
+    expect(claudeToolAction('Workflow', {})).toMatchObject({
+      kind: 'agent',
+      agent: '',
+      workflow: true,
+    })
     expect(claudeToolAction('ExitPlanMode', { plan: '1. Do' })).toEqual({
       kind: 'plan',
       plan: '1. Do',
@@ -120,6 +124,30 @@ describe('claudeToolAction', () => {
     expect(
       claudeToolAction('AskUserQuestion', { questions: [{ question: 'Which?' }, { header: 'x' }] }),
     ).toEqual({ kind: 'question', questions: ['Which?'] })
+  })
+
+  it('тип не указан - general-purpose, но только у дописанного вызова', () => {
+    const input = { description: 'Remove likes', prompt: 'Go' }
+
+    expect(claudeToolAction('Agent', input)).toMatchObject({ agent: 'general-purpose' })
+    expect(claudeToolAction('Agent', input, true)).toMatchObject({ agent: '' })
+    expect(claudeToolAction('Agent', { ...input, subagent_type: 'Explore' }, true)).toMatchObject({
+      agent: 'Explore',
+    })
+  })
+
+  it('у Workflow вместо типа - имя прогона', () => {
+    expect(claudeToolAction('Workflow', { name: 'arch-audit-pool', args: {} })).toMatchObject({
+      agent: 'arch-audit-pool',
+    })
+    expect(
+      claudeToolAction('Workflow', { scriptPath: '/p/.claude/workflows/review-changes.js' }),
+    ).toMatchObject({ agent: 'review-changes' })
+    expect(
+      claudeToolAction('Workflow', {
+        script: "export const meta = {\n  name: 'fix-flaky',\n  description: 'x',\n}\n",
+      }),
+    ).toMatchObject({ agent: 'fix-flaky' })
   })
 
   it('служебные вызовы списка задач - todo, лента их не рисует', () => {

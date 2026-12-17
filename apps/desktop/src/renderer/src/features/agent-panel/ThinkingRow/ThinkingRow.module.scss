@@ -5,16 +5,6 @@
   min-width: 0;
 }
 
-.chip {
-  display: inline-flex;
-  flex-shrink: 0;
-}
-
-// Мысль ещё пишется - чип «дышит», как всё живое в ленте.
-.writing {
-  @include breathing;
-}
-
 // Подпись строки ленты - серединой заглавных по середине строки, как подпись метки и центр
 // стрелки рядом (ADR 0184): иначе текст стоял на пиксель ниже метки.
 .lastThought {
@@ -62,5 +52,3 @@
   overflow-wrap: anywhere;
   user-select: text;
 }
-
-@include breathing-keyframes;
