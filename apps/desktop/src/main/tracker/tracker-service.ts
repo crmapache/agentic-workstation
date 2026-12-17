@@ -4,6 +4,7 @@ import { readRemote } from '../git/git-origin'
 import type { TrackerBook } from './tracker-book'
 import { TrackerError } from './tracker-fields'
 import { healOrphans } from './tracker-heal'
+import { healNumbers, cardWithNumber } from './tracker-numbers'
 import { applyOp } from './tracker-ops'
 import type { TrackerPlace } from './tracker-spaces'
 import { resolveSpace, mergeTwinSpaces } from './tracker-spaces'
@@ -64,9 +65,15 @@ export class TrackerService {
         healOrphans(options.book)
       }
 
+      // Номера (ADR 0229) - после любой перемены: возвращённая карточка без номера получает его
+      // сразу. Только по сверенной копии: иначе машина раздала бы номера карточкам, номера
+      // которых уже лежат в облаке.
+      if (this.synced) healNumbers(options.book)
+
       this.scheduleRedraw()
     })
     this.synced = options.waitForSync !== true
+    if (this.synced) healNumbers(options.book)
     this.purgeExpired()
     this.purging = setInterval(() => this.purgeExpired(), PURGE_EVERY_MS)
     this.purging.unref()
@@ -122,6 +129,11 @@ export class TrackerService {
       .map(([path]) => path)
   }
 
+  /** id живой карточки с номером (ADR 0229); null - такой нет. Ничего не заводит, как pathsOf. */
+  cardByNumber(number: number): string | null {
+    return cardWithNumber(this.book.records(), number)
+  }
+
   /** Правка доски; отказ - кодом. */
   async apply(place: TrackerPlace, op: TrackerOp): Promise<TrackerOutcome> {
     const spaceId = await this.spaceOf(place)
@@ -154,6 +166,7 @@ export class TrackerService {
     if (this.synced || roundStartedAt < this.staleSince) return
 
     this.synced = true
+    healNumbers(this.book)
     this.purgeExpired()
   }
 

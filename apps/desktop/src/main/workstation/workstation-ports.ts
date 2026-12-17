@@ -43,6 +43,7 @@ export const workstationPorts = (setup: {
       apply: (place, op) => setup.tracker.tracker.apply(place, op),
       send: (place, request) => setup.tracker.runs.send(place, request),
       pathsOf: (id) => setup.tracker.tracker.pathsOf(id),
+      cardByNumber: (number) => setup.tracker.tracker.cardByNumber(number),
     },
     panels: () => panels.list(),
     calendar: () => ({

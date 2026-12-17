@@ -15,6 +15,7 @@ import { dueKey } from '@shared/tracker-repeat'
 
 import type { RunLink, AutoRunLink } from './tracker-book'
 import { dayOf, dueOf, repeatOf, scenarioOf } from './tracker-fields'
+import { cardNumberOf } from './tracker-numbers'
 import type { TrackerRecord } from './tracker-records'
 import { flagOf, textOf, valueOf, numberOf } from './tracker-records'
 import type { TrackerTree } from './tracker-tree'
@@ -104,6 +105,7 @@ export const cardOf = (record: TrackerRecord, local: CardLocal): TrackerCard => 
 
   return {
     id: record.id,
+    number: cardNumberOf(record),
     title: textOf(record, 'title'),
     subtitle: textOf(record, 'subtitle'),
     description: textOf(record, 'description'),

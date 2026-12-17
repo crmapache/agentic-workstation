@@ -170,6 +170,12 @@ const scopedTracker = (tracker: TrackerPort, allowed: (path: string) => boolean)
     send: (place, request) => (check(place), tracker.send(place, request)),
     // Доска чужого проекта разговору не видна - и путь к ней тоже.
     pathsOf: (id) => tracker.pathsOf(id).filter(allowed),
+    // И карточка по номеру: номер чужой доски - как карточки нет.
+    cardByNumber: (number) => {
+      const id = tracker.cardByNumber(number)
+
+      return id && tracker.pathsOf(id).some(allowed) ? id : null
+    },
   }
 }
 

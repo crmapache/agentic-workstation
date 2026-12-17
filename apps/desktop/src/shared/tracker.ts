@@ -129,6 +129,11 @@ export type TrackerCardFields = {
 
 export type TrackerCard = TrackerCardFields & {
   id: string
+  /**
+   * Номер карточки (ADR 0229): один счёт на все проекты аккаунта, не меняется и не повторяется.
+   * null - номер ещё не выдан: карточку завела прежняя версия IDE, а сверки с облаком пока не было.
+   */
+  number: number | null
   doneAt: number | null
   /** Прогон по карточке на этом компьютере; null - не отправлялась или давно. */
   run: TrackerCardRun | null

@@ -1,5 +1,5 @@
 import type { TrackerOp } from '@shared/tracker'
-import { cardIdOf } from '@shared/tracker-link'
+import { cardIdOf, cardNumberIn } from '@shared/tracker-link'
 
 import { stringArg, ArgumentError } from '../native-tools'
 import type { NativeTool } from '../native-tools'
@@ -82,7 +82,7 @@ export const TRACKER_TOOLS: NativeTool<WorkstationPorts>[] = [
       "Tracker projects and flows are the user's: put cards into the ones that fit. If no flow fits, suggest a new one and make it only after the user agrees; suggest a new tracker project only for a very weighty reason - the user makes those.",
       'A card may be bound to a scenario: sent to a queue (tracker_send_to_queue) it runs that scenario with the card text and is marked done when its queue item is done (a repeating card moves to its next due instead - do not mark it done again).',
       'A group with a day stands for that day (a flow of a week with a column per day): a card moved into it from another group gets that day as its due (its time stays), and the follow-ups that ride with it shift by as many days. Give the day to every group you make for one day.',
-      'Ids here are what the other tracker_* tools take. Empty fields are left out; priority 1 is most urgent, 4 none; in_progress and done show only when true; due is local time; run is the queue item of the card on this computer.',
+      'Ids here are what the other tracker_* tools take; number is the card number the user sees before its title (#412), one count across all projects. Empty fields are left out; priority 1 is most urgent, 4 none; in_progress and done show only when true; due is local time; run is the queue item of the card on this computer.',
       'locked: run - the scenario of the card is queued or running, locked: done - it has done the card; a locked card takes only title, subtitle, description, in_progress and done. A new text of a card still waiting in its queue reaches its run.',
     ].join(' '),
     access: 'read',
@@ -106,7 +106,7 @@ export const TRACKER_TOOLS: NativeTool<WorkstationPorts>[] = [
   {
     name: 'tracker_card',
     description: [
-      'One tracker card by its link aw://tracker/card/<id> or its id: the user puts such links into the chat to point at a card (to implement it, to discuss it).',
+      'One tracker card by its link aw://tracker/card/<id>, its id or its number (#412 - the user sees it before the card title and names cards by it): the user puts such links and numbers into the chat to point at a card (to implement it, to discuss it).',
       'Gives the card (a task with its follow-ups, a follow-up with the task it follows), its link and where it lies: project_path, tracker project, flow and group.',
       'The card is looked for on every board this conversation may see, its own project first; project narrows it to one board.',
       'To change the card, pass its id and its project_path as project to the other tracker_* tools.',
@@ -115,13 +115,23 @@ export const TRACKER_TOOLS: NativeTool<WorkstationPorts>[] = [
     inputSchema: {
       type: 'object',
       properties: {
-        card: { type: 'string', description: 'The link aw://tracker/card/<id> or the card id.' },
+        card: {
+          type: 'string',
+          description: 'The link aw://tracker/card/<id>, the card id or its number (#412 or 412).',
+        },
         project: PROJECT_ARG,
       },
       required: ['card'],
     },
     run: async (args, ports, call) => {
-      const id = cardIdOf(stringArg(args, 'card', true))
+      const reference = stringArg(args, 'card', true)
+      const number = cardNumberIn(reference)
+      // Номер - один счёт на все проекты (ADR 0229): по нему находится id, дальше - как по ссылке.
+      const id = number === null ? cardIdOf(reference) : ports.tracker.cardByNumber(number)
+
+      if (id === null)
+        throw new ArgumentError(`card: no card #${number} on the boards this conversation may see.`)
+
       const own = call.launch?.projectPath
       // Без проекта - только доски, где карточка правда лежит: board завёл бы доску каждому.
       const places =

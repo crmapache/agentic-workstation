@@ -139,6 +139,7 @@ const ideOf = async (allowed?: (path: string) => boolean) => {
       apply: (place, op) => kit.service.apply(place, op),
       send: (place, request) => runs.send(place, request),
       pathsOf: (id) => kit.service.pathsOf(id),
+      cardByNumber: (number) => kit.service.cardByNumber(number),
     },
     panels: () => [],
     calendar: () => null,
@@ -212,7 +213,7 @@ describe('трекер в инструментах самой IDE', () => {
     expect(said('tracker_save_group')).toContain('without asking')
   })
 
-  it('доска коротко: id на каждом уровне, пустое не пишется, срок - как его принимают', async () => {
+  it('доска коротко: id на каждом уровне, номер карточки, пустое не пишется, срок - как его принимают', async () => {
     const { call, columns, card } = await ideOf()
     const { projectId, flowId, groupId } = await columns()
     const a = await card({ group_id: groupId, title: 'A', due: '2026-11-21 9:30', priority: 1 })
@@ -236,11 +237,19 @@ describe('трекер в инструментах самой IDE', () => {
                   tasks: [
                     {
                       id: a,
+                      number: 1,
                       title: 'A',
                       due: '2026-11-21 09:30',
                       priority: 1,
                       follow_ups: [
-                        { id: a2, title: 'A2', description: 'Why', priority: 4, done: true },
+                        {
+                          id: a2,
+                          number: 2,
+                          title: 'A2',
+                          description: 'Why',
+                          priority: 4,
+                          done: true,
+                        },
                       ],
                     },
                   ],
@@ -316,7 +325,7 @@ describe('трекер в инструментах самой IDE', () => {
     const a = await card({ group_id: groupId, title: 'A', subtitle: 'sub', due: '2026-11-21' })
     const saved = await call('tracker_save_card', { id: a, due: '', priority: 2 })
 
-    expect(saved.json).toEqual({ id: a, title: 'A', subtitle: 'sub', priority: 2 })
+    expect(saved.json).toEqual({ id: a, number: 1, title: 'A', subtitle: 'sub', priority: 2 })
     expect((await call('tracker_save_card', { id: a, group_id: groupId })).text).toBe(
       'group_id: to move it, use tracker_move.',
     )
@@ -574,10 +583,11 @@ describe('трекер в инструментах самой IDE', () => {
 
     expect(read).toEqual({
       id: task,
+      number: 1,
       title: 'Fix the warning',
       description: 'Why',
       priority: 4,
-      follow_ups: [{ id: check, title: 'Check later', priority: 4 }],
+      follow_ups: [{ id: check, number: 2, title: 'Check later', priority: 4 }],
       link: `aw://tracker/card/${task}`,
       project_path: WEB,
       tracker_project: { id: projectId, title: 'Release' },
@@ -588,6 +598,25 @@ describe('трекер в инструментах самой IDE', () => {
       id: check,
       follow_up_of: { id: task, title: 'Fix the warning' },
     })
+  })
+
+  it('карточка по номеру из чата: «#2» и «2» - та же, что по ссылке', async () => {
+    const { call, columns, card } = await ideOf()
+    const { groupId } = await columns()
+    const task = await card({ group_id: groupId, title: 'Fix the warning' })
+    const check = await card({ follow_up_of: task, title: 'Check later' })
+
+    expect((await call('tracker_card', { card: '#2' })).json).toMatchObject({
+      id: check,
+      number: 2,
+    })
+    expect((await call('tracker_card', { card: ' 1 ' })).json).toMatchObject({
+      id: task,
+      number: 1,
+    })
+    expect((await call('tracker_card', { card: '#3' })).text).toBe(
+      'card: no card #3 on the boards this conversation may see.',
+    )
   })
 
   it('карточка чужого проекта - с его путём; закрытый проект и пропавшая - отказ, доски не заводятся', async () => {
@@ -618,6 +647,8 @@ describe('трекер в инструментах самой IDE', () => {
     ).json.id
 
     expect((await closed.call('tracker_card', { card: secret })).text).toContain('no such card')
+    // Номер карточки закрытого проекта - как номера нет.
+    expect((await closed.call('tracker_card', { card: '#1' })).text).toContain('no card #1')
   })
 
   it('сужение по проектам: чужая доска не видна ни по имени, ни по id, снаружи - видна', async () => {

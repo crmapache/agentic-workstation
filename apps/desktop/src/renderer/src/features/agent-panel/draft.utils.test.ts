@@ -78,6 +78,7 @@ describe('черновик для модели', () => {
   it('карточка трекера - ссылка и текст карточки в теге, из транскрипта - снова чип', () => {
     const card = cardChip({
       id: 'c-1',
+      number: 12,
       title: 'Fix the warning',
       subtitle: '',
       description: 'See "the log" at @src/a.ts\n```sh\nnpm test\n```',
@@ -89,7 +90,7 @@ describe('черновик для модели', () => {
     const text = tokensText(sent, 0)
 
     expect(text).toBe(
-      '<tracker-card link="aw://tracker/card/c-1">\nFix the warning\n\nSee "the log" at @src/a.ts\n```sh\nnpm test\n```\n</tracker-card>\nstart with tests',
+      '<tracker-card link="aw://tracker/card/c-1">\n#12 Fix the warning\n\nSee "the log" at @src/a.ts\n```sh\nnpm test\n```\n</tracker-card>\nstart with tests',
     )
     expect(replayedDraft(text, ['the log is long enough to be a quotation here']).tokens).toEqual(
       sent,
@@ -137,6 +138,7 @@ describe('чипы', () => {
   it('у карточки - заголовок, длинный режется в конце; подсказка - начало текста', () => {
     const card = cardChip({
       id: 'c-1',
+      number: null,
       title: 'Find out why the Runner drops the first stage of the run',
       subtitle: 'Runner',
       description: '',
@@ -189,7 +191,7 @@ describe('буфер обмена', () => {
   })
 
   it('карточка в тексте буфера - ссылка на неё', () => {
-    const card = cardChip({ id: 'c-1', title: 'Fix', subtitle: '', description: '' })
+    const card = cardChip({ id: 'c-1', number: null, title: 'Fix', subtitle: '', description: '' })
 
     expect(clipboardTextOf([{ kind: 'chip', chip: card }])).toBe('aw://tracker/card/c-1')
   })

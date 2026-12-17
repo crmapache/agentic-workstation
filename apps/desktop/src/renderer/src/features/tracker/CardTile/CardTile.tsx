@@ -3,6 +3,8 @@ import { useMemo } from 'react'
 import { clsx } from 'clsx'
 import { useTranslation } from 'react-i18next'
 
+import { numberedTitle } from '@shared/tracker-link'
+
 import { letterCase } from '@agentic-workstation/ui/Badge.utils'
 import { ChoiceMark } from '@agentic-workstation/ui/ChoiceMark'
 
@@ -10,6 +12,7 @@ import { useTrackerActions } from '../tracker.actions'
 import { useTrackerStore } from '../tracker.store'
 import { ActionsMenu } from '../ActionsMenu/ActionsMenu'
 import { useBoard } from '../Board/Board.context'
+import { CardNumber } from '../CardNumber/CardNumber'
 import { useCardMenu } from './CardTile.hooks'
 import styles from './CardTile.module.scss'
 import type { CardTileProps } from './CardTile.types'
@@ -18,10 +21,11 @@ import { CardMeta } from './parts/CardMeta'
 import { CardScenario } from './parts/CardScenario'
 
 /**
- * Карточка задачи или продолжения: галочка, заголовок, подзаголовок, начало описания без адресов,
- * метки и подвал сценария с прогоном (ADR 0183). Выполненная остаётся на своём месте, только
- * гаснет. Нажатие открывает её окно, перетаскивание - переносит; Alt+стрелки сдвигают на шаг. Все
- * действия, и новое продолжение тоже, - в меню «⋯»: вторая кнопка рядом закрывала заголовок.
+ * Карточка задачи или продолжения: галочка, номер первым словом заголовка (ADR 0229),
+ * подзаголовок, начало описания без адресов, метки и подвал сценария с прогоном (ADR 0183).
+ * Выполненная остаётся на своём месте, только гаснет. Нажатие открывает её окно, перетаскивание -
+ * переносит; Alt+стрелки сдвигают на шаг. Все действия, и новое продолжение тоже, - в меню «⋯»:
+ * вторая кнопка рядом закрывала заголовок.
  */
 export const CardTile = ({ card, groupId, followUp, rootId }: CardTileProps) => {
   const { t } = useTranslation()
@@ -82,9 +86,10 @@ export const CardTile = ({ card, groupId, followUp, rootId }: CardTileProps) => 
           <button
             type="button"
             className={styles.title}
-            data-case={letterCase(card.title)}
+            data-case={letterCase(numberedTitle(card))}
             onClick={handleTitleClick}
             onKeyDown={handleKey}>
+            <CardNumber number={card.number} size="sm" />
             {card.title}
           </button>
           {card.subtitle && <span className={styles.subtitle}>{card.subtitle}</span>}

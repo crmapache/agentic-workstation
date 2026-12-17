@@ -48,6 +48,8 @@ export type TrackerPort = {
   send: (place: TrackerPlace, request: TrackerSendRequest) => Promise<TrackerSendOutcome>
   /** Пути проектов, на чьей доске лежит запись; доски никому не заводит. */
   pathsOf: (id: string) => string[]
+  /** id живой карточки с номером (ADR 0229); null - такой нет. */
+  cardByNumber: (number: number) => string | null
 }
 
 /**

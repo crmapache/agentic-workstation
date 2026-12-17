@@ -5,6 +5,7 @@ import { dayFollower } from './tracker-day'
 import { cardFieldsOf, TrackerError } from './tracker-fields'
 import type { OpContext } from './tracker-guards'
 import { own, openBranch, slotBefore, assertOpenFields } from './tracker-guards'
+import { nextCardNumber } from './tracker-numbers'
 import { rankBetween } from './tracker-rank'
 import type { TrackerRecord } from './tracker-records'
 import { refOf, flagOf, valueOf } from './tracker-records'
@@ -66,7 +67,8 @@ const chainRoot = (ctx: OpContext, tree: TrackerTree, cardId: string): TrackerRe
 
 /**
  * Новая карточка: задача группы или продолжение задачи (followUpOf - задача или любое её
- * продолжение; без beforeId встаёт в конец цепочки).
+ * продолжение; без beforeId встаёт в конец цепочки). Номер - следующий по всему аккаунту (ADR 0229)
+ * и сразу, без связи с облаком тоже: совпадение с номером другой машины сведёт healNumbers.
  */
 export const createCard = (ctx: OpContext, tree: TrackerTree, op: CardCreate): string => {
   const { autoRun, ...parsed } = cardFieldsOf(op.fields)
@@ -107,6 +109,7 @@ export const createCard = (ctx: OpContext, tree: TrackerTree, op: CardCreate): s
   const id = ctx.book.create('card', {
     ...fields,
     ...place,
+    number: nextCardNumber(ctx.book.records()),
     doneAt: fields.done ? ctx.now : null,
   })
 

@@ -1,0 +1,30 @@
+@use '@agentic-workstation/ui/mixins' as *;
+
+// Номер в строке заголовка (ADR 0229): тише заголовка и моноширинный, цифры одной ширины - номера
+// колонки стоят ровно друг под другом. Кегль мельче заголовка: рядом с галочкой (заголовок -
+// caps-line) середина его заглавных поднята к середине заглавных строки, в ряду одних подписей
+// он стоит на базовой линии заголовка. Зачёркивание сделанной карточки номер не задевает: номер
+// остаётся именем карточки.
+.number {
+  @include code-font;
+  @include inline-on-line-caps;
+
+  margin-right: var(--space-1-5);
+  color: var(--color-fg-subtle);
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--font-weight-regular);
+  white-space: nowrap;
+}
+
+.xs {
+  font-size: var(--font-size-xs);
+}
+
+.sm {
+  font-size: var(--font-size-sm);
+}
+
+.lg {
+  margin-right: var(--space-2);
+  font-size: var(--font-size-lg);
+}

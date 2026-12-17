@@ -31,7 +31,7 @@ Hide Design System»).
    Пропустишь витрину или README - упадёт тест `showcase.coverage.test.ts`.
 
 Новый примитив собирается из того, что уже есть: миксины (`interactive-surface`,
-`glass-overlay`, `tinted-plaque`, `tinted-fill`, `caps-label`, `cap-centered`, `first-line-cap-centered`, `mark-on-first-line`, `control-on-line`, `control-in-first-line`, `disclosure-row`, `disclosure-size`, `disclosure-chevron`, `disclosure-body`, каркас вида середины - `view-frame`, `view-scroller`, `view-page`), существующие роли и шкалы. Строка, которая раскрывается, но не может быть кнопкой Disclosure (в ней свои кнопки), - миксинами раскрывашки, а не копией её стилей. Если для
+`glass-overlay`, `tinted-plaque`, `tinted-fill`, `caps-label`, `cap-centered`, `first-line-cap-centered`, `mark-on-first-line`, `control-on-line`, `control-in-first-line`, `caps-line` с `inline-on-line-caps`, `disclosure-row`, `disclosure-size`, `disclosure-chevron`, `disclosure-body`, каркас вида середины - `view-frame`, `view-scroller`, `view-page`), существующие роли и шкалы. Строка, которая раскрывается, но не может быть кнопкой Disclosure (в ней свои кнопки), - миксинами раскрывашки, а не копией её стилей. Если для
 него нужен новый токен - сначала пройди ступени токена ниже.
 
 ## Токен: от существующего к новому
@@ -131,7 +131,10 @@ Hide Design System»).
   на строку по главной подписи: подписи без своего атрибута идут за ней, базовые линии совпадают;
   капсула в строке ставит свой. Значок у первой строки многострочного текста -
   `mark-on-first-line` (контрол - `control-on-line`, плавающая кнопка в тексте -
-  `control-in-first-line`), текст - `first-line-cap-centered`. Проверка - замер `ui-align`, не глаз и
+  `control-in-first-line`), текст - `first-line-cap-centered`. Подпись мельче или другим шрифтом
+  внутри такой строки (номер карточки перед заголовком, ADR 0229) - `inline-on-line-caps`, строка -
+  `caps-line`: середина её заглавных встаёт на середину заглавных строки по метрикам шрифтов, а не
+  поправкой числом. Проверка - замер `ui-align`, не глаз и
   не рамки. Метка рядом с текстом sm - `Badge size="sm"`, а не мельче соседа
   (подписи встали бы на разные линии). Значок в метке - `--size-icon-xs`, мягкая плашка -
   `--size-plaque`.

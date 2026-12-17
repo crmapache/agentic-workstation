@@ -152,8 +152,11 @@
   min-width: 0;
 }
 
+// Номер карточки - первым словом заголовка, мельче него (ADR 0229): строка отдаёт ему свою высоту
+// заглавных.
 .viewTitle {
   @include first-line-cap-centered;
+  @include caps-line;
 
   margin: 0;
   overflow-wrap: anywhere;

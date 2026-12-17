@@ -6,6 +6,7 @@ import { rowStartOf, spanInView, columnAlignedLeft } from './FlowSection.utils'
 
 const card = (id: string, done: boolean): TrackerCard => ({
   id,
+  number: null,
   title: id,
   subtitle: '',
   description: '',

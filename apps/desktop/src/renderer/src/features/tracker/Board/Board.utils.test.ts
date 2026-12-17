@@ -7,6 +7,7 @@ import { opOf, cardOf, stepPlace, isSamePlace } from './Board.utils'
 
 const card = (id: string): TrackerCard => ({
   id,
+  number: null,
   title: id,
   subtitle: '',
   description: '',

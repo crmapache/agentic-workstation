@@ -8,6 +8,7 @@ import type { Rect } from './Board/Board.types'
 
 const card = (id: string): TrackerCard => ({
   id,
+  number: null,
   title: id,
   subtitle: '',
   description: '',

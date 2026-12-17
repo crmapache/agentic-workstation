@@ -1,19 +1,22 @@
 import { clsx } from 'clsx'
 import { useTranslation } from 'react-i18next'
 
+import { numberedTitle } from '@shared/tracker-link'
+
 import { letterCase } from '@agentic-workstation/ui/Badge.utils'
 import { ChoiceMark } from '@agentic-workstation/ui/ChoiceMark'
 
 import styles from '../CardModal.module.scss'
 import type { CardViewProps } from '../CardModal.types'
+import { CardNumber } from '../../CardNumber/CardNumber'
 import { CardDescription } from './CardDescription'
 import { CardFacts } from './CardFacts'
 
 /**
- * Карточка на чтение (окно открывается так): слева галочка «сделано» с заголовком и
- * подзаголовком и под ними описание ровным текстом шириной для чтения, справа - свойства. Галочка работает и здесь,
- * как на плитке, и у закрытой карточки тоже: «сделано» ей можно (ADR 0110). Остальное правится
- * кнопкой Edit.
+ * Карточка на чтение (окно открывается так): слева галочка «сделано» с номером (ADR 0229),
+ * заголовком и подзаголовком и под ними описание ровным текстом шириной для чтения, справа -
+ * свойства. Галочка работает и здесь, как на плитке, и у закрытой карточки тоже: «сделано» ей
+ * можно (ADR 0110). Остальное правится кнопкой Edit.
  */
 export const CardView = ({ card, today, onToggleDone }: CardViewProps) => {
   const { t } = useTranslation()
@@ -33,7 +36,8 @@ export const CardView = ({ card, today, onToggleDone }: CardViewProps) => {
           <div className={styles.titles}>
             <h3
               className={clsx(styles.viewTitle, card.done && styles.viewDone)}
-              data-case={letterCase(card.title)}>
+              data-case={letterCase(numberedTitle(card))}>
+              <CardNumber number={card.number} size="lg" />
               {card.title}
             </h3>
             {card.subtitle && <p className={styles.viewSubtitle}>{card.subtitle}</p>}

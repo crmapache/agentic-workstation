@@ -7,6 +7,7 @@ import { dueTone, dueDayOf, dueLabel, findNode, repeatWords } from './tracker.ut
 
 const card = (id: string): TrackerCard => ({
   id,
+  number: null,
   title: `T ${id}`,
   subtitle: '',
   description: '',

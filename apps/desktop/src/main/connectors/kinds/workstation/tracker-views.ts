@@ -32,6 +32,7 @@ const scenarioView = (scenario: TrackerScenario) => ({
 
 export const cardView = (card: TrackerCard) => ({
   id: card.id,
+  ...(card.number !== null && { number: card.number }),
   title: card.title,
   ...(card.subtitle && { subtitle: card.subtitle }),
   ...(card.description && { description: card.description }),
