@@ -2,7 +2,6 @@ import { useState } from 'react'
 import { ChartColumn } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
-import { HelpButton } from '@agentic-workstation/ui/HelpButton'
 import { PageHeader } from '@agentic-workstation/ui/PageHeader'
 import { Tabs } from '@agentic-workstation/ui/Tabs'
 
@@ -25,14 +24,12 @@ export const PageToolbarSpecimen = () => {
         <PageHeader
           icon={ChartColumn}
           title={t('samples.pageToolbarTitle')}
-          help={
-            <HelpButton
-              label={t('samples.help')}
-              title={t('samples.pageToolbarTitle')}
-              text={t('samples.pageToolbarHelp')}
-              closeLabel={t('samples.close')}
-            />
-          }
+          help={{
+            label: t('samples.help'),
+            title: t('samples.pageToolbarTitle'),
+            text: t('samples.pageToolbarHelp'),
+            closeLabel: t('samples.close'),
+          }}
           toolbar={
             <>
               <Tabs

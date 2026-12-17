@@ -3,7 +3,6 @@ import { useTranslation } from 'react-i18next'
 
 import { Button } from '@agentic-workstation/ui/Button'
 import { EmptyState } from '@agentic-workstation/ui/EmptyState'
-import { HelpButton } from '@agentic-workstation/ui/HelpButton'
 import { PageHeader } from '@agentic-workstation/ui/PageHeader'
 import { Tabs } from '@agentic-workstation/ui/Tabs'
 
@@ -52,14 +51,12 @@ export const ScenariosView = () => {
       <PageHeader
         icon={Workflow}
         title={t('scenarios.title')}
-        help={
-          <HelpButton
-            label={t('scenarios.help.label')}
-            title={t('scenarios.help.title')}
-            text={t('scenarios.help.text')}
-            closeLabel={t('common.close')}
-          />
-        }
+        help={{
+          label: t('scenarios.help.label'),
+          title: t('scenarios.help.title'),
+          text: t('scenarios.help.text'),
+          closeLabel: t('common.close'),
+        }}
         actions={
           <>
             <Button variant="ghost" icon={Plus} onClick={handleNew}>

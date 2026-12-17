@@ -3,7 +3,6 @@ import { useTranslation } from 'react-i18next'
 
 import { Button } from '@agentic-workstation/ui/Button'
 import { EmptyState } from '@agentic-workstation/ui/EmptyState'
-import { HelpButton } from '@agentic-workstation/ui/HelpButton'
 import { PageHeader } from '@agentic-workstation/ui/PageHeader'
 import { Tabs } from '@agentic-workstation/ui/Tabs'
 
@@ -57,14 +56,12 @@ export const TasksView = () => {
       <PageHeader
         icon={CalendarClock}
         title={t('tasks.title')}
-        help={
-          <HelpButton
-            label={t('tasks.help.label')}
-            title={t('tasks.help.title')}
-            text={t('tasks.help.text')}
-            closeLabel={t('common.close')}
-          />
-        }
+        help={{
+          label: t('tasks.help.label'),
+          title: t('tasks.help.title'),
+          text: t('tasks.help.text'),
+          closeLabel: t('common.close'),
+        }}
         actions={newButton}
         toolbar={<Tabs label={t('tasks.tabs.label')} items={tabs} value={tab} onChange={setTab} />}
       />

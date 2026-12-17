@@ -3,6 +3,8 @@ import { useTranslation } from 'react-i18next'
 
 import type { StatsReport } from '@shared/statistics'
 
+import type { HelpContent } from '@agentic-workstation/ui/HelpButton.types'
+
 import {
   rangeOf,
   compareMomentOf,
@@ -14,6 +16,7 @@ import { useStatisticsStore } from '../statistics.store'
 import type { StatisticsData } from '../statistics.types'
 import { useStatsReport } from '../../../state/statistics.queries'
 import { useActiveProject } from '../../../state/workspace.queries'
+import type { HelpTopic } from './StatisticsView.types'
 import { humanNoteOf } from './StatisticsView.utils'
 
 /**
@@ -97,4 +100,19 @@ export const useStatisticsData = () => {
   }
 
   return { data, failed: false, range }
+}
+
+/**
+ * Что говорит «?» вида статистики или его раздела. Кнопку шапки вида рисует сама PageHeader,
+ * ростом с её ряд (ADR 0227), у разделов - StatisticsHelp.
+ */
+export const useStatisticsHelp = (topic: HelpTopic): HelpContent => {
+  const { t } = useTranslation()
+
+  return {
+    label: t('statistics.help.label'),
+    title: t(`statistics.help.${topic}.title`),
+    text: t(`statistics.help.${topic}.text`),
+    closeLabel: t('common.close'),
+  }
 }

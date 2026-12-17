@@ -26,19 +26,13 @@ export const PageSpecimen = () => {
           icon={Plug}
           iconTone="accent"
           title={t('samples.pageTitle')}
-          help={
-            <HelpButton
-              label={t('samples.help')}
-              title={t('samples.pageTitle')}
-              text={t('samples.pageHelp')}
-              closeLabel={t('samples.close')}
-            />
-          }
-          actions={
-            <Button size="sm" icon={Plus}>
-              {t('samples.tileAddTitle')}
-            </Button>
-          }
+          help={{
+            label: t('samples.help'),
+            title: t('samples.pageTitle'),
+            text: t('samples.pageHelp'),
+            closeLabel: t('samples.close'),
+          }}
+          actions={<Button icon={Plus}>{t('samples.tileAddTitle')}</Button>}
         />
         <div className={styles.pageBody}>
           <Section

@@ -40,7 +40,7 @@ export const QueueItemMenu = ({ queue, item, isFirst, isLast }: QueueItemMenuPro
       <IconButton
         {...popover.triggerProps}
         icon={Ellipsis}
-        size="xs"
+        size="sm"
         label={label}
         aria-haspopup="menu"
       />

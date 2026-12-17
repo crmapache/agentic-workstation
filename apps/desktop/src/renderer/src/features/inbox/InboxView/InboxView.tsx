@@ -3,7 +3,6 @@ import { useTranslation } from 'react-i18next'
 
 import { Button } from '@agentic-workstation/ui/Button'
 import { EmptyState } from '@agentic-workstation/ui/EmptyState'
-import { HelpButton } from '@agentic-workstation/ui/HelpButton'
 import { PageHeader } from '@agentic-workstation/ui/PageHeader'
 import { Tabs } from '@agentic-workstation/ui/Tabs'
 
@@ -44,14 +43,12 @@ export const InboxView = () => {
       <PageHeader
         icon={Bell}
         title={t('inbox.title')}
-        help={
-          <HelpButton
-            label={t('inbox.help.label')}
-            title={t('inbox.help.title')}
-            text={t('inbox.help.text')}
-            closeLabel={t('common.close')}
-          />
-        }
+        help={{
+          label: t('inbox.help.label'),
+          title: t('inbox.help.title'),
+          text: t('inbox.help.text'),
+          closeLabel: t('common.close'),
+        }}
         actions={
           <Button variant="ghost" icon={AlarmClock} onClick={() => setReminding(true)}>
             {t('inbox.actions.remind')}

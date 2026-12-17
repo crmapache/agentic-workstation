@@ -1,3 +1,5 @@
+import clsx from 'clsx'
+
 import styles from '../QueueCard.module.scss'
 import type { QueueItemEndProps } from '../QueueCard.types'
 import { waitingItems } from '../../scenarios-queues.utils'
@@ -27,7 +29,7 @@ export const QueueItemEnd = ({ queue, item, run }: QueueItemEndProps) => {
   }
 
   return run ? (
-    <span className={styles.itemEnd}>
+    <span className={clsx(styles.itemEnd, styles.itemReadings)}>
       <RunReadings run={run} />
     </span>
   ) : null

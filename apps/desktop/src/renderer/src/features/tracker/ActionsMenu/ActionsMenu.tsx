@@ -13,7 +13,8 @@ import { ActionLeafItem } from './parts/ActionLeafItem'
 
 /**
  * Кнопка «⋯» с меню действий карточки, группы или потока; пункт с вариантами открывает меню
- * сбоку. Ни нажатие, ни клик по ней и по её пунктам не доходят до того, на чём она стоит:
+ * сбоку. Размер - строки листа, sm (ADR 0227): xs в 18 px был мельче кнопок шапки, и в него
+ * трудно было попасть мышью. Ни нажатие, ни клик по ней и по её пунктам не доходят до того, на чём она стоит:
  * карточка не начинает перетаскивание и не открывает своё окно поверх выбранного действия.
  */
 export const ActionsMenu = ({ label, items }: ActionsMenuProps) => {
@@ -23,7 +24,7 @@ export const ActionsMenu = ({ label, items }: ActionsMenuProps) => {
 
   return (
     <span className={styles.actionsMenu} onMouseDown={handleStop} onClick={handleStop}>
-      <IconButton {...popover.triggerProps} icon={Ellipsis} label={label} size="xs" />
+      <IconButton {...popover.triggerProps} icon={Ellipsis} label={label} size="sm" />
       <Popover {...popover.popoverProps}>
         {popover.isOpen && (
           <Menu label={label} autoFocus>

@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import type { LucideIcon } from 'lucide-react'
 
 import type { BadgeTone } from '../Badge/Badge.types'
+import type { HelpContent } from '../HelpButton/HelpButton.types'
 
 /**
  * md - шапка вида в середине окна: плитка иконки и крупный заголовок. sm - шапка вида боковой
@@ -15,9 +16,15 @@ export type PageHeaderProps = {
   icon?: LucideIcon | undefined
   iconTone?: BadgeTone | undefined
   title: string
-  /** У правого края, после действий: кнопка справки (HelpButton) - что это за вид. */
-  help?: ReactNode | undefined
-  /** Справа: главное действие вида. */
+  /**
+   * У правого края, после действий: что это за вид. Кнопку «?» шапка рисует сама, ростом с её ряд
+   * (ADR 0227): своя HelpButton в шапке была мельче кнопок рядом.
+   */
+  help?: HelpContent | undefined
+  /**
+   * Справа: главное действие вида. Кнопки - размера ряда: в шапке md - md (так по умолчанию у
+   * Button и IconButton), в шапке sm - `size="sm"`.
+   */
   actions?: ReactNode | undefined
   /**
    * Нижний ряд под линией шапки: вкладки или фильтры, которые меняют весь вид. Части ряда

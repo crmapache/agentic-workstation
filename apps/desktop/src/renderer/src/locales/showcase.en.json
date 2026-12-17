@@ -59,6 +59,7 @@
     "modalTouch": "Modal with a touch-sized close button (phone)",
     "menuButtons": "Button with a menu",
     "iconButtons": "Icon buttons",
+    "buttonPlaces": "Icon buttons by place: md in a view header, sm on a sheet",
     "dropdowns": "Dropdown buttons",
     "avatars": "Project badges",
     "fileIcons": "File icons - by name, extension and parent folder; open folders",
@@ -492,6 +493,13 @@
       "month": "Month"
     },
     "periodToolbarBody": "Columns of days start here, under the line.",
-    "todayValue": "Sat, Nov 14"
+    "todayValue": "Sat, Nov 14",
+    "placesTitle": "Tracker",
+    "placesHelp": "Every button in a view header is as tall as the strip, the ? too. On a sheet, menus and the ? are the size of a row.",
+    "placesArchive": "Archive",
+    "placesCloud": "Cloud sync: synced",
+    "placesCard": "Intake: weekly pacing",
+    "placesCardHelp": "The menu of a card, a group or a row is an sm button: as big as the other buttons on the sheet.",
+    "placesCardBody": "The ⋯ menu here is the same size as the ? next to it."
   }
 }

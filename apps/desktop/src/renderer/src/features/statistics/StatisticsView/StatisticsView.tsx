@@ -4,10 +4,9 @@ import { useTranslation } from 'react-i18next'
 import { EmptyState } from '@agentic-workstation/ui/EmptyState'
 import { PageHeader } from '@agentic-workstation/ui/PageHeader'
 
-import { useStatisticsData } from './StatisticsView.hooks'
+import { useStatisticsData, useStatisticsHelp } from './StatisticsView.hooks'
 import styles from './StatisticsView.module.scss'
 import { StatisticsFilters } from './parts/StatisticsFilters'
-import { StatisticsHelp } from './parts/StatisticsHelp'
 import { StatisticsPage } from './parts/StatisticsPage'
 
 /**
@@ -19,13 +18,14 @@ import { StatisticsPage } from './parts/StatisticsPage'
 export const StatisticsView = () => {
   const { t } = useTranslation()
   const { data, failed, range } = useStatisticsData()
+  const help = useStatisticsHelp('page')
 
   return (
     <div className={styles.view}>
       <PageHeader
         icon={ChartColumn}
         title={t('statistics.title')}
-        help={<StatisticsHelp topic="page" />}
+        help={help}
         toolbar={<StatisticsFilters range={range} dataStart={data?.report.dataStart ?? null} />}
       />
       <div className={styles.scroller}>

@@ -5,12 +5,12 @@ import { PageHeader } from '@agentic-workstation/ui/PageHeader'
 
 import { useConnectors } from '../../../state/connectors.queries'
 import { useWorkspace } from '../../../state/workspace.queries'
+import { useConnectorsHelp } from './ConnectorsView.hooks'
 import styles from './ConnectorsView.module.scss'
 import { knownProjects, forgottenProjects } from './ConnectorsView.utils'
 import { AddCatalog } from './parts/AddCatalog'
 import { AiJobs } from './parts/AiJobs'
 import { ConnectorGrid } from './parts/ConnectorGrid'
-import { ConnectorsHelp } from './parts/ConnectorsHelp'
 import { ConnectorsModals } from './parts/ConnectorsModals'
 import { ForgottenProjects } from './parts/ForgottenProjects'
 
@@ -23,6 +23,7 @@ export const ConnectorsView = () => {
   const { t } = useTranslation()
   const { data } = useConnectors()
   const { data: workspace } = useWorkspace()
+  const help = useConnectorsHelp('page')
 
   if (!data) return null
 
@@ -31,11 +32,7 @@ export const ConnectorsView = () => {
 
   return (
     <div className={styles.view}>
-      <PageHeader
-        icon={Plug}
-        title={t('connectors.title')}
-        help={<ConnectorsHelp topic="page" />}
-      />
+      <PageHeader icon={Plug} title={t('connectors.title')} help={help} />
       <div className={styles.scroller}>
         <div className={styles.page}>
           {!data.vault && <p className={styles.warning}>{t('connectors.vaultMissing')}</p>}

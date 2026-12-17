@@ -1,19 +1,11 @@
-import { useTranslation } from 'react-i18next'
-
 import { HelpButton } from '@agentic-workstation/ui/HelpButton'
 
+import { useConnectorsHelp } from '../ConnectorsView.hooks'
 import type { ConnectorsHelpProps } from '../ConnectorsView.types'
 
-/** «?» у заголовка вида Connectors или его раздела: пояснение окном, а не абзацем. */
+/** «?» у заголовка раздела вида Connectors: пояснение окном, а не абзацем. */
 export const ConnectorsHelp = ({ topic }: ConnectorsHelpProps) => {
-  const { t } = useTranslation()
+  const help = useConnectorsHelp(topic)
 
-  return (
-    <HelpButton
-      label={t('connectors.help.label')}
-      title={t(`connectors.help.${topic}.title`)}
-      text={t(`connectors.help.${topic}.text`)}
-      closeLabel={t('connectors.modal.close')}
-    />
-  )
+  return <HelpButton {...help} />
 }

@@ -10,9 +10,9 @@ import { helpChunks, helpParagraphs } from './HelpButton.utils'
 /**
  * Кнопка «?» у правого края шапки вида, раздела, карточки или окна: пояснение открывается окном, а не
  * лежит абзацем в интерфейсе. На виду остаются подписи, состояния и ошибки, а что это и
- * как работает - здесь. Окно справки встаёт и поверх другого окна. Крестик окна - того же
- * размера, что сама кнопка: на телефоне под палец и он. Адрес https в тексте - ссылка наружу
- * (условия сервиса, документация).
+ * как работает - здесь. Окно справки встаёт и поверх другого окна. Размер кнопки - размер её ряда
+ * (ADR 0227), а крестик окна - как у всех окон IDE; на телефоне под палец и он. Адрес https в тексте
+ * - ссылка наружу (условия сервиса, документация).
  */
 export const HelpButton = ({ label, title, text, closeLabel, size = 'sm' }: HelpButtonProps) => {
   const [isOpen, setIsOpen] = useState(false)
@@ -26,7 +26,7 @@ export const HelpButton = ({ label, title, text, closeLabel, size = 'sm' }: Help
         iconTone="info"
         title={title}
         closeLabel={closeLabel}
-        closeSize={size}
+        closeSize={size === 'touch' ? 'touch' : undefined}
         onClose={() => setIsOpen(false)}>
         <div className={styles.text}>
           {helpParagraphs(text).map((paragraph, index) => (

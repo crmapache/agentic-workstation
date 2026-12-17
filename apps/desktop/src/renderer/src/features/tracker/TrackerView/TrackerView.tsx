@@ -4,7 +4,6 @@ import { useTranslation } from 'react-i18next'
 
 import { Button } from '@agentic-workstation/ui/Button'
 import { EmptyState } from '@agentic-workstation/ui/EmptyState'
-import { HelpButton } from '@agentic-workstation/ui/HelpButton'
 import { IconButton } from '@agentic-workstation/ui/IconButton'
 import { PageHeader } from '@agentic-workstation/ui/PageHeader'
 
@@ -60,14 +59,12 @@ export const TrackerView = () => {
       <PageHeader
         icon={SquareKanban}
         title={t('tracker.title')}
-        help={
-          <HelpButton
-            label={t('tracker.help.label')}
-            title={t('tracker.help.title')}
-            text={t('tracker.help.text')}
-            closeLabel={t('common.close')}
-          />
-        }
+        help={{
+          label: t('tracker.help.label'),
+          title: t('tracker.help.title'),
+          text: t('tracker.help.text'),
+          closeLabel: t('common.close'),
+        }}
         actions={
           project && (
             <div className={styles.actions}>

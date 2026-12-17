@@ -2,7 +2,6 @@ import { Layers, Search } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
 import { EmptyState } from '@agentic-workstation/ui/EmptyState'
-import { HelpButton } from '@agentic-workstation/ui/HelpButton'
 import { PageHeader } from '@agentic-workstation/ui/PageHeader'
 import { TextField } from '@agentic-workstation/ui/TextField'
 
@@ -49,14 +48,12 @@ export const HarnessView = () => {
       <PageHeader
         icon={Layers}
         title={t('harness.title')}
-        help={
-          <HelpButton
-            label={t('harness.help.label')}
-            title={t('harness.help.title')}
-            text={t('harness.help.text')}
-            closeLabel={t('common.close')}
-          />
-        }
+        help={{
+          label: t('harness.help.label'),
+          title: t('harness.help.title'),
+          text: t('harness.help.text'),
+          closeLabel: t('common.close'),
+        }}
         actions={
           data && (
             <div className={styles.actions}>

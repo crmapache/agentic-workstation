@@ -2,7 +2,6 @@ import { Plus, KeyRound } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
 import { Button } from '@agentic-workstation/ui/Button'
-import { HelpButton } from '@agentic-workstation/ui/HelpButton'
 import { PageHeader } from '@agentic-workstation/ui/PageHeader'
 
 import { useSecrets } from '../vault.queries'
@@ -36,23 +35,16 @@ export const VaultView = () => {
       <PageHeader
         icon={KeyRound}
         title={t('vault.title')}
-        help={
-          <HelpButton
-            label={t('vault.help.label')}
-            title={t('vault.help.title')}
-            text={t('vault.help.text')}
-            closeLabel={t('common.close')}
-          />
-        }
+        help={{
+          label: t('vault.help.label'),
+          title: t('vault.help.title'),
+          text: t('vault.help.text'),
+          closeLabel: t('common.close'),
+        }}
         actions={
           <div className={styles.actions}>
             {cloudButton}
-            <Button
-              variant="primary"
-              size="sm"
-              icon={Plus}
-              disabled={!canCreate}
-              onClick={handleCreate}>
+            <Button variant="primary" icon={Plus} disabled={!canCreate} onClick={handleCreate}>
               {t('vault.newEntry')}
             </Button>
           </div>

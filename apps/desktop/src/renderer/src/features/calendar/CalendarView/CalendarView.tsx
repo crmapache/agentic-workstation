@@ -5,7 +5,6 @@ import { useTranslation } from 'react-i18next'
 
 import { Button } from '@agentic-workstation/ui/Button'
 import { EmptyState } from '@agentic-workstation/ui/EmptyState'
-import { HelpButton } from '@agentic-workstation/ui/HelpButton'
 import { PageHeader } from '@agentic-workstation/ui/PageHeader'
 
 import { CALENDAR_TICK_MS } from '../calendar.constants'
@@ -68,14 +67,12 @@ export const CalendarView = () => {
         <PageHeader
           icon={CalendarDays}
           title={t('calendar.title')}
-          help={
-            <HelpButton
-              label={t('calendar.help.label')}
-              title={t('calendar.help.title')}
-              text={t('calendar.help.text')}
-              closeLabel={t('common.close')}
-            />
-          }
+          help={{
+            label: t('calendar.help.label'),
+            title: t('calendar.help.title'),
+            text: t('calendar.help.text'),
+            closeLabel: t('common.close'),
+          }}
           actions={hasSources && <SyncButton sources={sources} />}
           toolbar={
             hasSources && (

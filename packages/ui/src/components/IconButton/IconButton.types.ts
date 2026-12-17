@@ -5,8 +5,10 @@ import type { CallLightTone } from '../CallLight/CallLight.types'
 import type { TooltipPlacement } from '../Tooltip/Tooltip.types'
 
 /**
- * xs - знак внутри плотной плашки (крестик на чипе), sm - строка и поле, md - полосы окна,
- * touch - под палец (телефон): квадрат --size-touch-target.
+ * Размер - по месту, где кнопка стоит (ADR 0227), а не по тому, насколько она важна: md - полосы
+ * окна и шапка вида, sm - строка, поле и шапки на листе (раздел, карточка, группа; «⋯» плитки и
+ * строки), xs - только знак внутри плотной плашки (крестик на чипе): в него не попасть мышью как в
+ * отдельную кнопку. touch - под палец (телефон): квадрат --size-touch-target.
  */
 export type IconButtonSize = 'xs' | 'sm' | 'md' | 'touch'
 

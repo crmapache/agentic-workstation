@@ -1,5 +1,6 @@
 import { useState, useEffect, useEffectEvent } from 'react'
 import type { KeyboardEvent } from 'react'
+import { useTranslation } from 'react-i18next'
 
 import {
   aliasOwners,
@@ -12,6 +13,8 @@ import {
 import type { GenerateConnectorRequest } from '@shared/connector-spec'
 import type { Connector, ImportOutcome } from '@shared/connectors'
 
+import type { HelpContent } from '@agentic-workstation/ui/HelpButton.types'
+
 import { useConnectorAddForm } from '../connector-add.hooks'
 import { useImportCandidates } from '../connectors.queries'
 import type { OnAdded } from '../connectors.types'
@@ -23,7 +26,12 @@ import {
   EMPTY_AI_REQUEST,
   DESCRIPTION_SAVE_MS,
 } from './ConnectorsView.constants'
-import type { FormKind, AddFormState, AddFormFields } from './ConnectorsView.types'
+import type {
+  FormKind,
+  AddFormState,
+  AddFormFields,
+  ConnectorsHelpProps,
+} from './ConnectorsView.types'
 import { addRequest, defaultImportChoice } from './ConnectorsView.utils'
 
 /**
@@ -221,4 +229,19 @@ export const useInProjectDraft = ({ id, inProjects }: Connector, projectPath: st
     void actions.setInProject(id, projectPath, { instructions: draft.trim(), browserProfile })
 
   return { draft, setDraft, flush, profile: saved.browserProfile, pickProfile }
+}
+
+/**
+ * Что говорит «?» вида Connectors или его раздела. Кнопку шапки вида рисует сама PageHeader, ростом
+ * с её ряд (ADR 0227), у разделов - ConnectorsHelp.
+ */
+export const useConnectorsHelp = (topic: ConnectorsHelpProps['topic']): HelpContent => {
+  const { t } = useTranslation()
+
+  return {
+    label: t('connectors.help.label'),
+    title: t(`connectors.help.${topic}.title`),
+    text: t(`connectors.help.${topic}.text`),
+    closeLabel: t('connectors.modal.close'),
+  }
 }

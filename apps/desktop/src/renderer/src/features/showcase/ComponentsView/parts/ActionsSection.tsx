@@ -25,6 +25,7 @@ import { SAMPLE_ICON_SIZE, SAMPLE_ICON_STROKE_WIDTH } from '../ComponentsView.co
 import styles from '../ComponentsView.module.scss'
 import { ShowcaseSection } from '../../ShowcaseSection/ShowcaseSection'
 import { Specimen } from '../../Specimen/Specimen'
+import { ButtonPlacesSpecimen } from './ButtonPlacesSpecimen'
 import { CallLightSpecimen } from './CallLightSpecimen'
 import { CounterSpecimen } from './CounterSpecimen'
 import { PeriodNavigatorSpecimens } from './PeriodNavigatorSpecimens'
@@ -109,6 +110,7 @@ export const ActionsSection = () => {
         <IconButton icon={Square} variant="danger" label={t('samples.stop')} />
         <IconButton icon={Play} size="sm" label={t('samples.preparing')} busy />
       </Specimen>
+      <ButtonPlacesSpecimen />
 
       <CallLightSpecimen />
 

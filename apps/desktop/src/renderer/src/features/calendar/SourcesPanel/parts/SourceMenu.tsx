@@ -34,7 +34,7 @@ export const SourceMenu = ({ source }: Pick<SourceRowProps, 'source'>) => {
 
   return (
     <>
-      <IconButton {...popover.triggerProps} icon={Ellipsis} label={label} size="xs" />
+      <IconButton {...popover.triggerProps} icon={Ellipsis} label={label} size="sm" />
       <Popover {...popover.popoverProps}>
         {popover.isOpen && (
           <Menu label={label} autoFocus>

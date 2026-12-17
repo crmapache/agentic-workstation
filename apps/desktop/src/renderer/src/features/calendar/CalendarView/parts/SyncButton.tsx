@@ -25,12 +25,7 @@ export const SyncButton = ({ sources }: SyncButtonProps) => {
       <div className={styles.sync}>
         <Spinner variant="steps" label={t('calendar.sync.running')} />
         <span>{t('calendar.sync.left', { count: busy })}</span>
-        <IconButton
-          icon={X}
-          size="sm"
-          label={t('calendar.sync.stop')}
-          onClick={() => void cancel(null)}
-        />
+        <IconButton icon={X} label={t('calendar.sync.stop')} onClick={() => void cancel(null)} />
       </div>
     )
   }

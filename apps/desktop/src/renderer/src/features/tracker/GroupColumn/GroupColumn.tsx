@@ -75,7 +75,14 @@ export const GroupColumn = ({ group, flowId }: GroupColumnProps) => {
           type="button"
           className={styles.heading}
           onClick={() => edit({ kind: 'group', id: group.id, flowId })}>
-          <span className={styles.title} data-case={letterCase(group.title)}>
+          <span
+            className={styles.title}
+            data-case={letterCase(group.title)}
+            data-align-ignore={
+              group.subtitle
+                ? 'Заголовок - первая из двух строк шапки, не одна подпись в её середине'
+                : undefined
+            }>
             {group.title}
           </span>
           {group.subtitle && <span className={styles.subtitle}>{group.subtitle}</span>}
