@@ -55,7 +55,7 @@ export const TabMenu = ({ projectId, anchor, order, onClose }: TabMenuProps) => 
         />
         <MenuItem
           icon={Archive}
-          iconTone="danger"
+          danger
           label={t('tracker.tabs.archive')}
           onSelect={() => run(() => void apply({ kind: 'project.archive', id: projectId }))}
         />

@@ -108,15 +108,21 @@
 
 // «⋯» видна под рукой и при фокусе внутри карточки, иначе не шумит. Встаёт поверх угла, а не
 // колонкой: пустая колонка под невидимые кнопки рвала заголовок на середине ширины. Пока не
-// видна, нажатия проходят к заголовку под ней.
+// видна, нажатия проходят к заголовку под ней. Центр - на середине первой строки заголовка
+// (ADR 0223): от верха тела, где эта строка начинается, на половину разницы строки и плашки, с
+// кеглем и межстрочным заголовка. От верха карточки на space-2 плашка стояла на 1,5 px выше.
 .actions {
+  @include control-on-line(calc(var(--size-control-xs) + 2 * var(--space-0-5)));
+
   position: absolute;
-  top: var(--space-2);
+  top: var(--space-3);
   right: var(--space-2);
   display: flex;
   align-items: center;
   gap: var(--space-0-5);
   padding: var(--space-0-5);
+  font-size: var(--font-size-md);
+  line-height: var(--line-height-snug);
   border-radius: var(--radius-md);
   background: var(--color-surface-raised);
   opacity: 0;

@@ -7,6 +7,7 @@ import { MenuSubmenu } from '@agentic-workstation/ui/MenuSubmenu'
 import { Popover } from '@agentic-workstation/ui/Popover'
 import { usePopover } from '@agentic-workstation/ui/Popover.hooks'
 
+import styles from './ActionsMenu.module.scss'
 import type { ActionsMenuProps } from './ActionsMenu.types'
 import { ActionLeafItem } from './parts/ActionLeafItem'
 
@@ -21,7 +22,7 @@ export const ActionsMenu = ({ label, items }: ActionsMenuProps) => {
   const handleStop = (event: MouseEvent) => event.stopPropagation()
 
   return (
-    <span onMouseDown={handleStop} onClick={handleStop}>
+    <span className={styles.actionsMenu} onMouseDown={handleStop} onClick={handleStop}>
       <IconButton {...popover.triggerProps} icon={Ellipsis} label={label} size="xs" />
       <Popover {...popover.popoverProps}>
         {popover.isOpen && (

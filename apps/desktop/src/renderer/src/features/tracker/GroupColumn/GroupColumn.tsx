@@ -2,6 +2,8 @@ import { clsx } from 'clsx'
 import { Send, Pencil, Trash2, ArrowLeft, ArrowRight } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
+import { letterCase } from '@agentic-workstation/ui/Badge.utils'
+
 import { useTrackerActions } from '../tracker.actions'
 import { useTrackerStore } from '../tracker.store'
 import { queueCardsOf } from '../tracker.utils'
@@ -73,10 +75,14 @@ export const GroupColumn = ({ group, flowId }: GroupColumnProps) => {
           type="button"
           className={styles.heading}
           onClick={() => edit({ kind: 'group', id: group.id, flowId })}>
-          <span className={styles.title}>{group.title}</span>
+          <span className={styles.title} data-case={letterCase(group.title)}>
+            {group.title}
+          </span>
           {group.subtitle && <span className={styles.subtitle}>{group.subtitle}</span>}
         </button>
-        <ActionsMenu label={t('tracker.group.menu')} items={items} />
+        <span className={styles.tools}>
+          <ActionsMenu label={t('tracker.group.menu')} items={items} />
+        </span>
       </header>
       <GroupBody group={group} />
     </section>

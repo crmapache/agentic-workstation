@@ -73,6 +73,7 @@ export const SourceMenu = ({ source }: Pick<SourceRowProps, 'source'>) => {
             <MenuSeparator />
             <MenuItem
               icon={Trash2}
+              danger
               label={t('calendar.sources.remove')}
               onSelect={handle(() => remove(source.id))}
             />

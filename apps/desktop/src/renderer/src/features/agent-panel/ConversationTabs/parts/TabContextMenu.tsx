@@ -85,6 +85,7 @@ export const TabContextMenu = ({ conversation, anchor, onClose }: TabContextMenu
           <MenuSeparator />
           <MenuItem
             icon={Trash2}
+            danger
             label={t('agentPanel.tabs.menu.delete')}
             description={t('agentPanel.tabs.menu.deleteHint')}
             onSelect={handleDelete}

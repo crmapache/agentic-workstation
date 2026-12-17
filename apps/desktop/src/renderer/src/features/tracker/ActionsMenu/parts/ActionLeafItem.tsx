@@ -8,7 +8,7 @@ export const ActionLeafItem = ({ item, onClose }: ActionLeafItemProps) => (
     icon={item.icon}
     label={item.label}
     description={item.description}
-    iconTone={item.danger ? 'danger' : undefined}
+    danger={item.danger}
     disabled={item.disabled}
     onSelect={() => {
       onClose()

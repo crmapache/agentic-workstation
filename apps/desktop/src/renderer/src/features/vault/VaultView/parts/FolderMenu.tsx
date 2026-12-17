@@ -37,6 +37,7 @@ export const FolderMenu = ({ group, projectPath }: FolderMenuProps) => {
             />
             <MenuItem
               icon={Trash2}
+              danger
               label={t('vault.folders.delete')}
               onSelect={handle(() => openDeleteFolder(projectPath, folder.id))}
             />

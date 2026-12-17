@@ -1,5 +1,13 @@
 import { useState } from 'react'
-import { Eye, Globe, FileCode, FilePlus, FolderOpen, SquareArrowOutUpRight } from 'lucide-react'
+import {
+  Eye,
+  Globe,
+  Trash2,
+  FileCode,
+  FilePlus,
+  FolderOpen,
+  SquareArrowOutUpRight,
+} from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
 import { Button } from '@agentic-workstation/ui/Button'
@@ -9,6 +17,7 @@ import { DropdownButton } from '@agentic-workstation/ui/DropdownButton'
 import { Lightbox } from '@agentic-workstation/ui/Lightbox'
 import { Menu } from '@agentic-workstation/ui/Menu'
 import { MenuItem } from '@agentic-workstation/ui/MenuItem'
+import { MenuSeparator } from '@agentic-workstation/ui/MenuSeparator'
 import { MenuSubmenu } from '@agentic-workstation/ui/MenuSubmenu'
 import { Popover } from '@agentic-workstation/ui/Popover'
 import { usePopover } from '@agentic-workstation/ui/Popover.hooks'
@@ -79,6 +88,13 @@ export const OverlaysSection = () => {
                   onSelect={() => undefined}
                 />
               </MenuSubmenu>
+              <MenuSeparator />
+              <MenuItem
+                icon={Trash2}
+                danger
+                label={t('samples.deleteFile')}
+                onSelect={() => undefined}
+              />
             </Menu>
           )}
         </Popover>

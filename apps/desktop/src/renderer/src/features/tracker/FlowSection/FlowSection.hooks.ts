@@ -3,9 +3,16 @@ import { useRef, useState, useEffect, useLayoutEffect } from 'react'
 import type { RowSize, RowSpan, RowStart } from './FlowSection.types'
 import { spanInView, rowStartKey, columnAlignedLeft } from './FlowSection.utils'
 
-/** Колонки ряда (группы и место новой) от начала его прокрутки. */
+/** Поле дорожки ряда слева (ADR 0223): колонки встают не к краю листа, а на это поле от него. */
+const insetOf = (track: HTMLElement): number =>
+  Number.parseFloat(getComputedStyle(track).paddingInlineStart) || 0
+
+/**
+ * Колонки ряда (группы и место новой) от начала содержимого дорожки: прокрутка на start ставит
+ * колонку на поле дорожки от края ряда, а не вплотную к нему.
+ */
 const spansOf = (node: HTMLElement, track: HTMLElement): RowSpan[] => {
-  const origin = node.getBoundingClientRect().left - node.scrollLeft
+  const origin = node.getBoundingClientRect().left - node.scrollLeft + insetOf(track)
 
   return Array.from(track.children).map((child) => {
     const box = child.getBoundingClientRect()
@@ -39,8 +46,10 @@ const placeOf = (
   const spans = spansOf(node, track)
   const target = targetSpan(track, spans, start)
   const max = Math.max(0, node.scrollWidth - node.clientWidth)
+  // Видно целиком - между полями дорожки с обеих сторон, а не по самый край ряда.
+  const width = node.clientWidth - 2 * insetOf(track)
 
-  if (keepInView && target && spanInView(target, node.scrollLeft, node.clientWidth)) return null
+  if (keepInView && target && spanInView(target, node.scrollLeft, width)) return null
 
   const wanted = start?.kind === 'end' ? max : (target?.start ?? 0)
 

@@ -26,6 +26,11 @@ export type MenuItemProps = {
   hintTone?: BadgeTone | undefined
   /** Иконка в тонированной плитке: строка бокового меню, где у каждого пункта свой цвет. */
   iconTone?: BadgeTone | undefined
+  /**
+   * Действие, которое удаляет или убирает (Delete, Remove, Archive): значок цветом опасного, без
+   * плитки, подпись обычная (ADR 0224). Красная плитка у одного пункта кричала громче всего меню.
+   */
+  danger?: boolean | undefined
   /** Справа стрелка: пункт открывает следующий экран, а не делает действие. */
   chevron?: boolean | undefined
   /**

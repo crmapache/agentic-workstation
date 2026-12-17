@@ -39,7 +39,14 @@
     "fileIcons": "File type icons",
     "ansi": "Terminal colors",
     "vcs": "Git status",
-    "charts": "Chart series"
+    "charts": "Chart series",
+    "layers": "Surface layers in a view"
+  },
+  "layers": {
+    "page": "Page",
+    "sheet": "Section sheet",
+    "plate": "Header",
+    "tile": "Tile"
   },
   "specimens": {
     "buttons": "Buttons",
@@ -255,6 +262,7 @@
     "openWithEditor": "Editor",
     "openWithBrowser": "Browser",
     "openWithUnavailable": "Preview",
+    "deleteFile": "Delete file",
     "notInstalled": "Not installed",
     "currentItem": "agentic-workstation",
     "currentPath": "~/Documents/Projects/agentic-workstation",

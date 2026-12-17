@@ -75,6 +75,7 @@ export const QueueItemMenu = ({ queue, item, isFirst, isLast }: QueueItemMenuPro
             {!item.placeholder && <MenuSeparator />}
             <MenuItem
               icon={Trash2}
+              danger
               label={t('scenarios.queues.itemMenu.remove')}
               onSelect={handleRemove}
             />

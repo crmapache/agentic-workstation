@@ -1,5 +1,7 @@
 import type { ParseKeys } from 'i18next'
 
+import type { SURFACE_LAYERS } from './FoundationsView.constants'
+
 /** Группа цветовых токенов в витрине: заголовок и имена ролей. */
 export type ColorGroup = {
   titleKey: ParseKeys<'showcase'>
@@ -23,3 +25,5 @@ export type TokenScaleProps = {
 export type TypeScaleProps = {
   values: Readonly<Record<string, string>>
 }
+
+export type SurfaceLayer = keyof typeof SURFACE_LAYERS

@@ -1,52 +1,62 @@
 @use '@agentic-workstation/ui/mixins' as *;
 
+// Поток - лист доски (ADR 0223): светлее страницы, с рамкой; шапка полосой сверху, под линией -
+// ряд групп. Потоки отделяют края листов, а не пустота. Подсветка шапки и ряд, листаемый вбок,
+// не выходят за скругление листа.
 .flow {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
+  overflow: clip;
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-xl);
+  background-color: var(--color-surface-panel);
 }
 
 .dragging {
   opacity: var(--opacity-muted);
 }
 
-// Шапка потока во всю ширину: сворачивает по нажатию, за неё поток тянут.
+// Шапка потока - полоса листа: сворачивает по нажатию, за неё поток тянут. Слева - стрелка,
+// заголовок и подзаголовок (кнопка сворачивания), справа - счётчик и меню. Обе части стоят на
+// базовой линии заголовка: счётчик мельче, и по центру строки его буквы встали бы на пиксель
+// выше заголовка (ADR 0223). Кегль и межстрочный полосы - заголовка.
 .header {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: var(--space-2);
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-3);
   padding: var(--space-2) var(--space-3);
-  border: var(--border-width) solid var(--color-border);
-  border-radius: var(--radius-lg);
-  background: var(--color-surface-raised);
+  font-size: var(--font-size-lg);
+  line-height: var(--line-height-normal);
   cursor: grab;
   user-select: none;
+
+  @media (hover: hover) {
+    &:hover {
+      background-color: var(--color-bg-hover);
+    }
+  }
 }
 
-// Заголовок и счётчик разного кегля - на одной базовой линии (ADR 0184): по центру строки их
-// базовые линии расходились на 2 px. Стрелка - у первой строки заголовка, центром на середине
-// его заглавных, и с подзаголовком тоже.
+// Стрелка - центром на середине заглавных заголовка (заголовок - cap-centered во всю строку),
+// подзаголовок - второй строкой под заголовком. Базовая линия кнопки - заголовка: по ней шапка
+// ставит счётчик справа.
 .toggle {
   @include button-reset;
 
-  display: flex;
-  align-items: flex-start;
-  gap: var(--space-2);
+  display: grid;
+  flex: 1;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-0-5) var(--space-2);
   min-width: 0;
   text-align: left;
   cursor: pointer;
 }
 
 .chevron {
-  @include mark-on-first-line(var(--size-icon-md));
-
   display: block;
-  flex: none;
   width: var(--size-icon-md);
   height: var(--size-icon-md);
-  font-size: var(--font-size-lg);
-  line-height: var(--line-height-normal);
   color: var(--color-fg-muted);
   transition: transform var(--duration-fast) var(--easing-standard);
 }
@@ -55,78 +65,77 @@
   transform: rotate(90deg);
 }
 
-.titles {
-  display: flex;
-  flex-direction: column;
-  align-self: baseline;
-  gap: var(--space-0-5);
-  min-width: 0;
-}
-
 .title {
   @include truncate;
   @include cap-centered;
 
+  align-self: baseline;
   color: var(--color-fg-strong);
-  font-size: var(--font-size-lg);
-  line-height: var(--line-height-normal);
   font-weight: var(--font-weight-semibold);
 }
 
 .subtitle {
   @include truncate;
 
+  grid-column: 2;
   color: var(--color-fg-muted);
   font-size: var(--font-size-sm);
 }
 
-// Сколько групп и задач - справа от заголовков, счётчиком.
+// Счётчик и меню всего потока: меню - центром на середине заглавных счётчика, сам счётчик - на
+// базовой линии заголовка (по ней его ставит шапка).
+.meta {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+// Сколько групп и задач - счётчиком справа.
 .count {
   @include code-font;
+  @include cap-centered;
 
-  flex: none;
-  align-self: baseline;
-  margin-left: auto;
   color: var(--color-fg-subtle);
   font-size: var(--font-size-xs);
   white-space: nowrap;
 }
 
-.tools {
-  display: flex;
-  align-items: center;
-}
-
-// Ряд групп и полоса его прокрутки: полоса прибита к низу экрана, но из потока не выходит.
+// Ряд групп под линией шапки и полоса его прокрутки: полоса прибита к низу экрана, но из потока
+// не выходит. Свёрнутый поток - одна шапка, без линии.
 .rowArea {
   display: flex;
   flex-direction: column;
+  border-top: var(--border-width) solid var(--color-border);
 }
 
 // Ряд групп листается вбок, сколько бы их ни было. Своя полоса спрятана: листают полосой
-// у низа экрана (.bar), колесом и жестом трекпада.
+// у низа экрана (.bar), колесом и жестом трекпада. Поля листа - внутри ряда (.track): листаемые
+// колонки уходят под край листа, а не обрезаются на отступе от него.
 .groups {
   overflow-x: auto;
   scrollbar-width: none;
 }
 
-// Колонки плотно, слева направо; зазор шире зазора между карточками цепочки - колонка не
-// сливается с продолжениями соседней. Две строки на весь ряд - шапки и задачи: колонка берёт обе
+// Колонки слева направо; зазор шире зазора между карточками цепочки - колонка не сливается с
+// продолжениями соседней. Две строки на весь ряд - шапки и задачи: колонка берёт обе
 // (GroupColumn), и шапка без подзаголовка тянется до высоты соседних, а не поднимает свои задачи.
 .track {
   display: grid;
   grid-template-rows: auto auto;
   grid-auto-columns: max-content;
   grid-auto-flow: column;
-  column-gap: var(--space-5);
+  column-gap: var(--space-4);
   width: max-content;
+  padding: var(--space-3);
 }
 
-// «New group» - на строке шапок, своей высоты.
+// «New group» - на строке шапок, своей высоты, по её середине: вровень с плашками шапок, а не
+// прилипнув к их верху.
 .rowEnd {
   display: flex;
   grid-row: 1;
-  align-self: start;
+  align-self: center;
   width: var(--size-tile-min);
 
   > * {

@@ -14,9 +14,10 @@ import type { FlowSectionProps } from './FlowSection.types'
 import { GroupsRow } from './parts/GroupsRow'
 
 /**
- * Поток - шапка во всю ширину и ряд групп под ней, который листается вбок своей полосой у низа
- * экрана. Нажатие на шапку сворачивает и разворачивает поток (это помнится между запусками), за
- * неё же поток тянут.
+ * Поток - лист доски (ADR 0223): шапка полосой сверху и под линией ряд групп, который листается
+ * вбок своей полосой у низа экрана. Стрелка, заголовок, счётчик и меню стоят на строке заголовка
+ * (счётчик - на его базовой линии), подзаголовок - под ней. Нажатие на шапку сворачивает и разворачивает поток (это помнится между
+ * запусками), за неё же поток тянут.
  */
 export const FlowSection = ({ flow, projectId }: FlowSectionProps) => {
   const { t } = useTranslation()
@@ -30,6 +31,10 @@ export const FlowSection = ({ flow, projectId }: FlowSectionProps) => {
     (sum, group) => sum + group.tasks.reduce((cards, task) => cards + 1 + task.followUps.length, 0),
     0,
   )
+  const summary = t('tracker.flow.summary', {
+    groups: t('tracker.flow.groups', { count: flow.groups.length }),
+    tasks: t('tracker.flow.tasks', { count: tasks }),
+  })
   const items: ActionItem[] = [
     {
       key: 'edit',
@@ -75,25 +80,15 @@ export const FlowSection = ({ flow, projectId }: FlowSectionProps) => {
           }
           onClick={() => toggleFlow(flow.id)}>
           <ChevronRight className={clsx(styles.chevron, !collapsed && styles.open)} aria-hidden />
-          <span className={styles.titles}>
-            <span className={styles.title} data-case={letterCase(flow.title)}>
-              {flow.title}
-            </span>
-            {flow.subtitle && <span className={styles.subtitle}>{flow.subtitle}</span>}
+          <span className={styles.title} data-case={letterCase(flow.title)}>
+            {flow.title}
           </span>
-          <span
-            className={styles.count}
-            data-align-ignore="счётчик стоит на базовой линии заголовка, а не по центру шапки: подписи разного кегля в одной строке - по базовой линии">
-            {t('tracker.flow.summary', {
-              groups: t('tracker.flow.groups', { count: flow.groups.length }),
-              tasks: t('tracker.flow.tasks', { count: tasks }),
-            })}
-          </span>
+          {flow.subtitle && <span className={styles.subtitle}>{flow.subtitle}</span>}
         </button>
-        <span
-          className={styles.tools}
-          data-align-ignore="меню всего потока - по середине шапки, на середине заглавных заголовка; счётчик рядом стоит на базовой линии заголовка"
-          onMouseDown={(event) => event.stopPropagation()}>
+        <span className={styles.meta}>
+          <span className={styles.count} data-case={letterCase(summary)}>
+            {summary}
+          </span>
           <ActionsMenu label={t('tracker.flow.menu')} items={items} />
         </span>
       </header>

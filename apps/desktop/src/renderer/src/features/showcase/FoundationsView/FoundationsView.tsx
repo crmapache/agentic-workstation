@@ -6,6 +6,7 @@ import { RADII, SPACES, SHADOWS, COLOR_GROUPS, VALUE_TOKENS } from './Foundation
 import { useTokenValues } from './FoundationsView.hooks'
 import styles from './FoundationsView.module.scss'
 import { ColorGroupSpecimen } from './parts/ColorGroupSpecimen'
+import { SurfaceLayers } from './parts/SurfaceLayers'
 import { TokenScale } from './parts/TokenScale'
 import { TypeScaleSpecimens } from './parts/TypeScaleSpecimens'
 
@@ -23,6 +24,7 @@ export const FoundationsView = () => {
         {COLOR_GROUPS.map((group) => (
           <ColorGroupSpecimen key={group.titleKey} {...group} values={values} />
         ))}
+        <SurfaceLayers />
       </ShowcaseSection>
 
       <ShowcaseSection title={t('sections.typography')}>

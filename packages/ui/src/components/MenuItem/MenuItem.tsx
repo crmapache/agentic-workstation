@@ -15,7 +15,8 @@ import type { MenuItemProps } from './MenuItem.types'
  * всплывающую панель, в которой пункт стоит (с keepOpen - нет: дальше следующий шаг). С selection -
  * вариант выбора с отметкой (вопрос с вариантами ответа). С iconTone и chevron -
  * строка бокового меню: иконка в плитке, значение справа, стрелка на следующий экран. С expanded -
- * пункт, за которым меню сбоку (его ставит MenuSubmenu).
+ * пункт, за которым меню сбоку (его ставит MenuSubmenu). С danger - удаление: красный значок без
+ * плитки.
  */
 export const MenuItem = ({
   label,
@@ -28,6 +29,7 @@ export const MenuItem = ({
   hint,
   hintTone,
   iconTone,
+  danger = false,
   chevron = false,
   selection,
   checked = false,
@@ -69,6 +71,7 @@ export const MenuItem = ({
         (current || (selection && checked)) && styles.current,
         expanded && styles.expanded,
         wrapDescription && styles.wrapped,
+        danger && styles.destructive,
       )}
       onClick={handleClick}>
       <span className={clsx(styles.visual, iconTone && [styles.tile, styles[iconTone]])}>

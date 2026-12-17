@@ -239,3 +239,12 @@ export const VALUE_TOKENS: readonly string[] = [
   ...SPACES,
   ...RADII,
 ]
+
+// Слои поверхностей вида (ADR 0223) снизу вверх: страница, лист раздела, на листе - утопленная
+// шапка столбца и плитка. Подпись слоя - перевод по ключу и роль.
+export const SURFACE_LAYERS = {
+  page: '--color-surface-editor',
+  sheet: '--color-surface-panel',
+  plate: '--color-surface-sunken',
+  tile: '--color-surface-raised',
+} as const

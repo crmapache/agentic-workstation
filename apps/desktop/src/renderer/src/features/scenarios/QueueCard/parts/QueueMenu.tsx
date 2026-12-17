@@ -74,6 +74,7 @@ export const QueueMenu = ({ queue, onRename }: QueueMenuProps) => {
                 />
                 <MenuItem
                   icon={Trash2}
+                  danger
                   label={t('scenarios.queues.menu.removeWorktree')}
                   description={busy}
                   wrapDescription

@@ -129,3 +129,60 @@
   font-size: var(--font-size-md);
   user-select: text;
 }
+
+// Слои поверхностей вида (ADR 0223): страница, лист раздела с полосой шапки, утопленная шапка
+// столбца и плитка - теми же ролями, полями и скруглениями, что доска трекера.
+.layerPage {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  width: 100%;
+  padding: var(--space-4) var(--size-panel-gutter);
+  border-radius: var(--radius-sm);
+  background-color: var(--color-surface-editor);
+}
+
+.layerSheet {
+  overflow: clip;
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-xl);
+  background-color: var(--color-surface-panel);
+}
+
+.layerSheetHead {
+  display: flex;
+  padding: var(--space-2) var(--space-3);
+}
+
+.layerSheetBody {
+  display: grid;
+  grid-template-columns: var(--size-tile-min);
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border-top: var(--border-width) solid var(--color-border);
+}
+
+.layerPlate {
+  display: flex;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-lg);
+  background-color: var(--color-surface-sunken);
+}
+
+.layerTile {
+  display: flex;
+  padding: var(--space-3);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background-color: var(--color-surface-raised);
+}
+
+// Подпись слоя - серединой заглавных по середине своей полосы: имя и токен в одну строку.
+.layerName {
+  @include truncate;
+  @include code-font;
+  @include cap-centered;
+
+  color: var(--color-fg-muted);
+  font-size: var(--font-size-xs);
+}

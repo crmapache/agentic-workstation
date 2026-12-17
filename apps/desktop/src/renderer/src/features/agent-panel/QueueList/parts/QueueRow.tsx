@@ -65,6 +65,7 @@ export const QueueRow = ({
           />
           <MenuItem
             icon={X}
+            danger
             label={t('agentPanel.queue.remove')}
             wrapDescription={isEditing}
             onSelect={onRemove}
