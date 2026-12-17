@@ -9,14 +9,35 @@
 .rows {
   display: flex;
   flex-direction: column;
-  gap: var(--space-0-5);
 }
 
+// Сообщения - строками через тонкую черту (ADR 0222): без неё строки в две строки текста
+// сливались в одну ленту. Ручка, номер и кнопки - у первой строки сообщения, а не по середине
+// двух (ADR 0221). Строка текста - высотой плашки вложения: плашка в первой строке её не
+// раздвигает, и середина первой строки одна, есть в ней плашка или нет. Кнопки выше строки и
+// стоят в её полях, как control-on-line.
 .row {
+  --queue-line: calc(var(--font-size-sm) * var(--line-height-normal) + 2 * var(--border-width));
+
+  position: relative;
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: var(--space-1-5);
+  padding-block: var(--space-1-5);
   border-radius: var(--radius-md);
+  font-size: var(--font-size-sm);
+  line-height: var(--queue-line);
+
+  // Черта - своим слоем, а не рамкой строки: рамка брала скругление подсветки и загибалась на
+  // концах. На высоту строки она не влияет.
+  & + &::before {
+    position: absolute;
+    top: 0;
+    right: 0;
+    left: 0;
+    border-top: var(--border-width) solid var(--color-border);
+    content: '';
+  }
 
   // Строку несут за ручку: сама она бледнеет, а место, куда встанет, подсвечено.
   &.dragging {
@@ -29,6 +50,8 @@
 }
 
 .grip {
+  @include mark-on-first-line(var(--size-icon-sm));
+
   display: inline-flex;
   flex-shrink: 0;
   color: var(--color-fg-subtle);
@@ -36,8 +59,10 @@
   touch-action: none;
 }
 
+// Строка ряда - строка текста сообщения (1lh): номер по середине заглавных в ней.
 .number {
   @include code-font;
+  @include cap-centered;
 
   flex-shrink: 0;
   min-width: var(--space-3);
@@ -53,11 +78,19 @@
   min-width: 0;
   overflow: hidden;
   color: var(--color-fg);
-  font-size: var(--font-size-sm);
-  line-height: var(--line-height-normal);
   overflow-wrap: anywhere;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
+}
+
+// «Отправить сейчас» и меню сообщения - плотной парой, как одна панель.
+.actions {
+  @include control-on-line;
+
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: var(--space-0-5);
 }
 
 .quote {

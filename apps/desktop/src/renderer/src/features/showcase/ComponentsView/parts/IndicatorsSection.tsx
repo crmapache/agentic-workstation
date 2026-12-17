@@ -27,6 +27,7 @@ import { Specimen } from '../../Specimen/Specimen'
 import { useGrowthFlash } from '../../../../lib/growth-flash.hooks'
 import { splitPath } from '../../../../lib/path.utils'
 import { AgentPointerSpecimen } from './AgentPointerSpecimen'
+import { FileIconToneSpecimen } from './FileIconToneSpecimen'
 import { NoteLineSpecimen } from './NoteLineSpecimen'
 import { NoticeSpecimen } from './NoticeSpecimen'
 
@@ -88,6 +89,8 @@ export const IndicatorsSection = () => {
           </span>
         ))}
       </Specimen>
+
+      <FileIconToneSpecimen />
 
       <Specimen label={t('specimens.badgeMarkers')}>
         {BADGE_SAMPLES.map(({ tone, labelKey }) => (

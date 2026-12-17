@@ -141,6 +141,29 @@
   font-size: var(--font-size-sm);
 }
 
+// Иконка файла в цветной плашке, как вложение сообщения: линии иконки - тоном плашки.
+.tintedFileSample {
+  @include tinted-plaque(var(--color-info));
+  @include code-font;
+
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin-right: var(--space-2);
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-sm);
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-normal);
+}
+
+.accentPlaque {
+  @include tinted-plaque(var(--color-fg-accent));
+}
+
+.tintedFileName {
+  @include cap-centered;
+}
+
 // Часть значения своим тоном - режим в значении кнопки модели, усилия и режима.
 .accentText {
   color: var(--color-accent-strong);

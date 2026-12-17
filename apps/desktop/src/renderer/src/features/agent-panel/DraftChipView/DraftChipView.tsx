@@ -3,6 +3,7 @@ import clsx from 'clsx'
 import { X, PencilLine } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
+import { letterCase } from '@agentic-workstation/ui/Badge.utils'
 import { Tooltip } from '@agentic-workstation/ui/Tooltip'
 
 import { chipLabel, chipTitle } from '../chips.utils'
@@ -36,7 +37,9 @@ export const DraftChipView = ({
   const body = (
     <span className={styles.body}>
       <ChipIcon chip={chip} />
-      <span className={styles.label}>{label}</span>
+      <span className={styles.label} data-case={letterCase(label)}>
+        {label}
+      </span>
     </span>
   )
 

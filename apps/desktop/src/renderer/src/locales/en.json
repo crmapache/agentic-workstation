@@ -2961,6 +2961,7 @@
       "afterYou": "{{count}} will fire in order after your next message · drag to reorder",
       "afterReopen": "{{count}} will fire in order after your next message - the turn they waited for was stopped · drag to reorder",
       "edit": "Edit in the field",
+      "editBusy": "Another queued message is in the field now - put it back first",
       "editing": "Being edited in the field · {{key}} or {{button}} puts it back here",
       "drag": "Drag to reorder"
     },

@@ -9,6 +9,13 @@ export type FileIconKind = 'file' | 'folder'
  */
 export type FileIconSize = 'sm' | 'md'
 
+/**
+ * Чьим цветом линии. type - тонами набора: по цвету узнают тип файла (дерево, списки,
+ * подсказка «@»). inherit - цветом текста вокруг: иконка в цветной плашке (вложение в
+ * сообщении), где серая папка и синий .tsx выбивались из тона плашки (ADR 0221).
+ */
+export type FileIconTone = 'type' | 'inherit'
+
 export type FileIconProps = {
   /**
    * Путь через «/» или просто имя: иконку выбирают имя, расширение и папка над файлом.
@@ -19,6 +26,7 @@ export type FileIconProps = {
   /** Раскрытая папка - открытая папка. У файла ничего не меняет. */
   expanded?: boolean | undefined
   size?: FileIconSize | undefined
+  tone?: FileIconTone | undefined
 }
 
 /** Элемент картинки иконки: тег, атрибуты React, вложенные элементы. */

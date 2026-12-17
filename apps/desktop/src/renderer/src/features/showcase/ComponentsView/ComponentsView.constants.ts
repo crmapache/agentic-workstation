@@ -57,7 +57,18 @@ export const FILE_ICON_SAMPLES: readonly FileIconSample[] = [
   { path: 'notes.zzz', kind: 'file' },
 ]
 
-// Мелкие - как в чипах и строках текста ленты Claude Code.
+// В цветной плашке - как вложения сообщения: папки (обычная и с бейджем) и файлы, чей тип в
+// дереве выдаёт цвет. Тон плашки - справочный, как у вложений, и акцент, как у команды.
+export const FILE_ICON_TINTED_SAMPLES: readonly FileIconSample[] = [
+  { path: 'UI fixes', kind: 'folder' },
+  { path: 'docs', kind: 'folder' },
+  { path: 'README.md', kind: 'file' },
+  { path: 'src/App.tsx', kind: 'file' },
+  { path: 'package.json', kind: 'file' },
+  { path: 'notes.txt', kind: 'file' },
+]
+
+// Мелкие - как в строках текста ленты Claude Code.
 export const FILE_ICON_SMALL_SAMPLES: readonly string[] = [
   'src/App.tsx',
   'package.json',
