@@ -86,6 +86,7 @@ describe('агент флота', () => {
     expect(compactTokens(4_210)).toBe('4.2k')
     expect(compactTokens(42_100)).toBe('42k')
     expect(compactTokens(1_300_000)).toBe('1.3M')
+    expect(compactTokens(3_018_512_455)).toBe('3.0B')
   })
 })
 

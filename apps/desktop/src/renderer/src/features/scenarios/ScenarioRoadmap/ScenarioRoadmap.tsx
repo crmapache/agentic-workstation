@@ -9,6 +9,7 @@ import {
   bandedParts,
   isLinkPassed,
 } from '../scenarios-road.utils'
+import { ScenarioStop } from '../ScenarioStop/ScenarioStop'
 import { NO_STOP } from './ScenarioRoadmap.constants'
 import { useRoadMeasure } from './ScenarioRoadmap.hooks'
 import styles from './ScenarioRoadmap.module.scss'
@@ -42,7 +43,7 @@ export const ScenarioRoadmap = ({ stops, mood, ownWidth = false }: ScenarioRoadm
       // eslint-disable-next-line no-restricted-syntax -- число остановок приходит с прогоном: по нему дорога своей ширины
       style={ownWidth ? roadStopsStyle(stops.length) : undefined}>
       <div ref={probeRef} className={styles.probe} aria-hidden>
-        <span className={styles.stop} />
+        <ScenarioStop look="ahead" number={0} />
         <span className={styles.link} />
         <span className={styles.fold} />
       </div>

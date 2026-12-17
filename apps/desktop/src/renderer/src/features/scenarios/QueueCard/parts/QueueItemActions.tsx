@@ -9,11 +9,11 @@ import type { QueueItemActionsProps } from '../QueueCard.types'
 import { useScenarioActions } from '../../scenarios.actions'
 
 /**
- * Кнопки строки у её правого края, рядом с цифрами. У идущего их здесь нет: пауза и остановки -
- * внизу его строки (QueueRunning). Строка, с которой очередь пойдёт дальше (goOnOf), - яркое «Continue»: на несделанном оно продолжает его прогон с
- * места, на ждущем после остановки - пускает очередь с него; полоса остановки над списком только
- * говорит, почему очередь встала. Упавший или остановленный - ещё «Mark done»: работу доделали
- * руками (в разговоре головы), и очередь должна считать её сделанной.
+ * Кнопки вставшей строки - внизу справа её раскрытого раздела, там же, где пауза и остановки у
+ * идущей (ADR 0231). Строка, с которой очередь пойдёт дальше (goOnOf), - яркое «Continue»: на
+ * несделанном оно продолжает его прогон с места, на ждущем после остановки - пускает очередь с
+ * него. Упавший или остановленный - ещё «Mark done»: работу доделали руками (в разговоре головы),
+ * и очередь должна считать её сделанной.
  */
 export const QueueItemActions = ({ queue, item, goOn }: QueueItemActionsProps) => {
   const { t } = useTranslation()
@@ -30,10 +30,8 @@ export const QueueItemActions = ({ queue, item, goOn }: QueueItemActionsProps) =
 
   const handleMarkDone = () => void actions.queue(queue.id, { kind: 'markDone', itemId: item.id })
 
-  if (!goOn && !canMarkDone) return null
-
   return (
-    <span className={styles.itemActions}>
+    <div className={styles.controls} role="group" aria-label={t('scenarios.queues.controls.label')}>
       {goOn && (
         <Tooltip label={goOnHint}>
           <Button size="sm" variant="primary" icon={Play} onClick={handleGoOn}>
@@ -48,6 +46,6 @@ export const QueueItemActions = ({ queue, item, goOn }: QueueItemActionsProps) =
           </Button>
         </Tooltip>
       )}
-    </span>
+    </div>
   )
 }

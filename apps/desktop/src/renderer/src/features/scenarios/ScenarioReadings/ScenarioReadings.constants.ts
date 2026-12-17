@@ -1,2 +1,2 @@
-/** Знак показания в столбике - ростом с мелкий текст значения. */
-export const READING_ICON_SIZE = 12
+/** Разделитель значений в строке показаний: «1:00:02 · 61.0M tokens». */
+export const READINGS_SEPARATOR = ' · '

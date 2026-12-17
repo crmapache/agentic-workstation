@@ -1,7 +1,6 @@
 @use '@agentic-workstation/ui/mixins' as *;
 
-// Полоса очереди внутри карточки: шапка, остановка, элементы (идущий - со своим прогоном внутри),
-// «добавить» - сверху вниз.
+// Очередь внутри карточки: шапка, плашки всей очереди, дорога строк, «добавить» - сверху вниз.
 .lane {
   display: flex;
   flex-direction: column;
@@ -9,25 +8,82 @@
   min-width: 0;
 }
 
-// Шапка: имя забирает свободное место и режется, метки и меню - справа.
+// ---- Шапка (ADR 0231): стрелка с именем и меню, где работает и что делает, ход очереди.
+// Сворачивает щелчок по ней мимо имени и кнопок: курсор руки - на всей шапке.
 .header {
   display: flex;
   flex-direction: column;
-  gap: var(--space-1);
+  gap: var(--space-1-5);
   min-width: 0;
+  cursor: pointer;
+
+  @media (hover: hover) {
+    &:hover .chevron {
+      color: var(--color-fg);
+    }
+  }
 }
 
-// Имя тянется на всю строку и режется троеточием, меню - у правого края.
+// Имя режется троеточием, меню - у правого края.
 .titleRow {
   display: flex;
   align-items: center;
   gap: var(--space-2);
   min-width: 0;
+}
 
-  > :first-child {
-    flex: 1;
-    min-width: 0;
-  }
+// Стрелка и имя - одной группой, пустое место за ними - шапка, которая сворачивает.
+.titleLead {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--space-1-5);
+  min-width: 0;
+}
+
+.fold {
+  @include button-reset;
+
+  display: flex;
+  flex: none;
+  cursor: pointer;
+}
+
+// Стрелка раскрывашки, на тон ярче обычной: она здесь единственная ручка сворачивания на виду.
+.chevron {
+  @include disclosure-chevron;
+
+  display: block;
+  color: var(--color-fg-muted);
+}
+
+.open {
+  transform: rotate(90deg);
+}
+
+// Ростом с кнопку шапки: середина заглавных - на середине ряда, вровень со стрелкой и меню.
+.name {
+  @include truncate;
+  @include cap-centered(var(--size-control-sm));
+
+  margin: 0;
+  color: var(--color-fg-strong);
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-semibold);
+  cursor: default;
+
+  // Двойной клик - переименование, а не выделение слова.
+  user-select: none;
+}
+
+.nameField {
+  flex: 1;
+  min-width: 0;
+}
+
+// Строки шапки под именем - ровно под ним, а не под стрелкой.
+.underName {
+  padding-left: calc(var(--size-icon-sm) + var(--space-1-5));
 }
 
 // Провайдер, папка и состояние: переносятся, а не сжимают друг друга.
@@ -36,25 +92,6 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-1) var(--space-2);
-  min-width: 0;
-}
-
-// Ростом с кнопку шапки: подсказка-обёртка тянется на высоту ряда, и имя встаёт по центру.
-.name {
-  @include truncate;
-
-  margin: 0;
-  color: var(--color-fg-strong);
-  font-size: var(--font-size-md);
-  font-weight: var(--font-weight-semibold);
-  line-height: var(--size-control-sm);
-
-  // Двойной клик - переименование, а не выделение слова.
-  user-select: none;
-}
-
-.nameField {
-  flex: 1;
   min-width: 0;
 }
 
@@ -74,71 +111,88 @@
   gap: var(--space-2);
 }
 
-// Элементы - строками во всю ширину одна под другой: порядок читается сверху вниз. Колонки -
-// общие на весь список (строки - subgrid): номера и цифры прогонов стоят ровно одни под другими,
-// а не прыгают от ширины соседей.
-.items {
-  display: grid;
-  grid-template-columns: max-content minmax(0, 1fr) max-content;
-  gap: var(--space-2) var(--space-1-5);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-// Номер - своей колонкой, середина - во второй: строки под шапкой (ответы, отказ, прогон
-// идущего) встают ровно под именем; у края - цифры или меню. Номер стоит на базовой линии имени,
-// а не по центру строки, которая у идущего вырастает в целую карточку.
-.item {
-  display: grid;
-  grid-column: 1 / -1;
-  grid-template-columns: subgrid;
-  align-items: baseline;
+// Обёртка метки места - только ради исключения замера: раскладку не меняет.
+.place {
+  display: flex;
   min-width: 0;
-  padding: var(--space-1) var(--space-1-5) var(--space-1) var(--space-2);
-  border: var(--border-width) solid var(--color-border);
-  border-radius: var(--radius-md);
 }
 
-// Середина строки: слева то, что о сценарии, справа его кнопки - по верху, вровень с шапкой
-// (она ростом с кнопку). Тесно - кнопки уходят под текст к правому краю, а не сжимают имя до нуля.
-.itemMain {
+// Ход очереди: полоса по сценариям, «12/15 done», итог прогонов. Тесно - итог уходит строкой ниже.
+.progress {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-start;
+  align-items: center;
   gap: var(--space-1) var(--space-3);
   min-width: 0;
 }
 
-.itemBody {
+// Полоса не шире строки текста: на широком окне она не тянется через весь экран.
+.progressBar {
   display: flex;
-  flex: 1 1 var(--size-text-narrow);
-  flex-direction: column;
-  gap: var(--space-1);
-  min-width: 0;
-}
-
-// Кнопки строки - вплотную к колонке цифр.
-.itemActions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
+  flex: 1 1 var(--size-fact-min);
   align-items: center;
-  gap: var(--space-1);
-  margin-left: auto;
+  max-width: var(--size-text-narrow);
 }
 
-// Идущий - подложкой и рамкой поярче: глаз находит его в ряду сразу.
-.itemRunning {
-  border-color: var(--color-border-strong);
-  background-color: var(--color-bg-hover);
+.progressCount {
+  @include code-font;
+  @include cap-centered;
+
+  color: var(--color-fg);
+  font-size: var(--font-size-xs);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
-// Пометка - карточка трекера без сценария: стоит для обзора, очередь проходит мимо. Бледная и
-// с пунктирной рамкой - не работа очереди.
-.itemPlaceholder {
-  border-style: dashed;
-  opacity: var(--opacity-muted);
+// ---- Дорога очереди (ADR 0231): строки сверху вниз, кружок каждой - на общем рельсе. Колонки
+// общие на весь список (строки - subgrid): кружок, имя, состояние, цифры, распорка, меню. Имя,
+// состояние и цифры всех строк стоят одни под другими, цифры - сразу за состоянием, а не у
+// дальнего края. В узкой середине тесноту делят имя и цифры поровну: короткое имя видно целиком,
+// режется хвост цифр. Поля строк (подложка под курсором) выходят за край списка - кружки и имена
+// стоят там же, где без них. Поле строки слева входит в первую колонку (subgrid отдаёт его
+// крайней колонке), поэтому она шире кружка ровно на это поле; снизу список добирает поле до
+// зазора строк - «добавить» стоит от последней строки, как строки друг от друга.
+.items {
+  display: grid;
+  grid-template-columns:
+    calc(var(--size-control-xs) + var(--space-1-5)) minmax(0, max-content) max-content
+    minmax(0, max-content) minmax(0, 1fr) max-content;
+  column-gap: var(--space-2);
+  margin: calc(var(--space-1) * -1) calc(var(--space-1-5) * -1) var(--space-1);
+  padding: 0;
+  list-style: none;
+}
+
+// Строка: первая строка ростом с кнопку sm (меню ждущей стоит в ней), под ней ответы и раздел
+// текущей. Колонки свои у каждой строки не считаются - они общие (subgrid).
+.item {
+  position: relative;
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-rows: var(--size-control-sm);
+  grid-template-columns: subgrid;
+  align-items: center;
+  row-gap: var(--space-0-5);
+  min-width: 0;
+  padding: var(--space-1) var(--space-1-5);
+  border-radius: var(--radius-md);
+}
+
+// Рельс - черта от кружка строки вниз до кружка следующей, поверх подложки соседней строки.
+.item:not(:last-child)::before {
+  position: absolute;
+  top: calc(var(--space-1) + var(--size-control-sm) / 2 + var(--size-control-xs) / 2);
+  bottom: calc((var(--space-1) + (var(--size-control-sm) - var(--size-control-xs)) / 2) * -1);
+  left: calc(var(--space-1-5) + var(--size-control-xs) / 2 - var(--border-width) / 2);
+  z-index: var(--z-sticky);
+  width: var(--border-width);
+  background-color: var(--color-border-strong);
+  content: '';
+}
+
+// Пройденный отрезок между двумя галочками - их цвета, как связка дороги карточек.
+.itemPassed:not(:last-child)::before {
+  background-color: var(--color-success);
 }
 
 // Строка с прогоном нажимается вся: подложка под курсором, как у пункта списка.
@@ -146,28 +200,14 @@
   @include interactive-surface;
 }
 
-// Идущий и так на подложке наведения: под курсором - на ступень плотнее.
-.itemRunning.itemPressable {
-  @include interactive-surface(var(--color-bg-active));
+// Пометка - карточка трекера без сценария: стоит для обзора, очередь проходит мимо. Бледная, а
+// кружок - пунктиром: не работа очереди.
+.itemPlaceholder {
+  opacity: var(--opacity-muted);
 }
 
-// Шапка строки ростом с кнопку: кнопки справа, цифры и меню встают по её середине, и строка с
-// кнопками не выше той, где их нет.
-.itemHead {
+.itemStop {
   display: flex;
-  align-items: center;
-  gap: var(--space-1-5);
-  min-width: 0;
-  min-height: var(--size-control-sm);
-}
-
-.itemNumber {
-  @include code-font;
-
-  flex-shrink: 0;
-  color: var(--color-fg-subtle);
-  font-size: var(--font-size-xs);
-  font-variant-numeric: tabular-nums;
 }
 
 .itemName {
@@ -186,23 +226,12 @@
 
   color: var(--color-fg);
   font-size: var(--font-size-sm);
-  line-height: var(--size-control-xs);
 }
 
-// Цифры прогона или меню ждущего - у самого правого края, по верху строки: меню - кнопка sm, как
-// шапка строки (она ростом с кнопку sm, ADR 0227). Цифры прижаты к краю общей колонки: знаки всех
-// строк стоят одной линией, сколько бы знаков ни было в числе, меню - там, где оно стоит везде.
-// Отступ слева - от кнопок и текста середины: общий зазор колонок рассчитан на номер.
-.itemEnd {
+.itemState {
   display: flex;
-  justify-content: flex-end;
-  align-self: start;
-  margin-left: var(--space-2);
-}
-
-// Первая строка цифр - ростом с контрол xs: по середине шапки строки.
-.itemReadings {
-  margin-top: calc((var(--size-control-sm) - var(--size-control-xs)) / 2);
+  align-items: center;
+  gap: var(--space-1);
 }
 
 // Метка «очередь встанет после него» - оранжевым: это то, что человек поставил сам и о чём
@@ -211,6 +240,27 @@
   display: block;
   flex: none;
   color: var(--color-fg-accent);
+}
+
+.itemReadings {
+  display: flex;
+  min-width: 0;
+}
+
+// Меню ждущей - у самого правого края, в последней колонке.
+.itemEnd {
+  display: flex;
+  grid-column: -2;
+  justify-content: flex-end;
+}
+
+// Под шапкой строки - ответы, отказ: от колонки имени до правого края.
+.itemBelow {
+  display: flex;
+  grid-column: 2 / -1;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
 }
 
 .itemMeta {
@@ -226,27 +276,18 @@
   font-size: var(--font-size-xs);
 }
 
-// Прогон идущего - своим разделом строки под шапкой и цифрами: черта через всю строку отделяет
-// его от того, что о сценарии, а колонки общие со строкой (subgrid), поэтому этап и дорога стоят
-// ровно под именем. Снизу поле добирает отступ строки до её поля справа: кнопки в нижнем правом
-// углу стоят от рамки одинаково с обеих сторон.
-.running {
-  display: grid;
-  grid-column: 1 / -1;
-  grid-template-columns: subgrid;
-  min-width: 0;
-  margin-top: var(--space-2);
-  padding: var(--space-2) 0 var(--space-0-5);
-  border-top: var(--border-width) solid var(--color-border);
-}
-
-// Этап, дорога, вопрос и кнопки - сверху вниз, от колонки имени до правого края строки.
-.runningBody {
+// ---- Раскрытая строка: на мягкой подложке под именем - этап, дорога, вопрос или почему
+// встала, кнопки последним рядом справа.
+.focus {
   display: flex;
   grid-column: 2 / -1;
   flex-direction: column;
   gap: var(--space-2);
   min-width: 0;
+  margin-top: var(--space-1-5);
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  background-color: var(--color-bg-hover);
 }
 
 // Этап тише имени сценария над ним: это часть строки, а не второй заголовок.
@@ -257,23 +298,24 @@
   font-size: var(--font-size-sm);
 }
 
-// Ряд дороги: дорога в нём своей ширины, полоса доли (пока дороги нет) - во всю.
+// Ряд дороги: дорога своей ширины, полоса доли (пока дороги нет) - не шире строки текста.
 .road {
   display: flex;
-  min-width: 0;
-}
-
-.progress {
-  display: flex;
-  flex: 1;
   align-items: center;
   gap: var(--space-2);
   min-width: 0;
 }
 
+.roadBar {
+  display: flex;
+  flex: 0 1 var(--size-text-narrow);
+  align-items: center;
+}
+
 // Сколько карточек готово рядом с полосой - показание, как цифры прогона.
-.progressCount {
+.roadCount {
   @include code-font;
+  @include cap-centered;
 
   color: var(--color-fg);
   font-size: var(--font-size-xs);
@@ -281,8 +323,7 @@
   white-space: nowrap;
 }
 
-// Кнопки идущего прогона - тесной группой в самом низу его раздела, у правого края строки: это
-// одно управление, а не три отдельных действия.
+// Кнопки строки - тесной группой в самом низу её раздела, у правого края: это одно управление.
 .controls {
   display: flex;
   flex-wrap: wrap;

@@ -12,3 +12,6 @@ export const LINK_ANSWER = /^https?:\/\/\S+$/i
 
 /** Протокол и www ссылки: в чипе они - одинаковое начало каждой ссылки, без них виден адрес. */
 export const LINK_SCHEME = /^https?:\/\/(?:www\.)?/i
+
+/** Ключ в localStorage: какие очереди свёрнуты (ADR 0231). */
+export const QUEUE_FOLD_STORAGE_KEY = 'agentic-workstation.scenarios.queue-fold.v1'

@@ -5,6 +5,7 @@ import type { BarChartPoint } from '@agentic-workstation/ui/BarChart.types'
 import type { CalendarHeatmapDay } from '@agentic-workstation/ui/CalendarHeatmap.types'
 import type { MarkSteps } from '@agentic-workstation/ui/ChartTip.types'
 import type { NoticeTone } from '@agentic-workstation/ui/Notice.types'
+import type { ProgressStep } from '@agentic-workstation/ui/ProgressBar.types'
 
 import type {
   ChipSample,
@@ -110,6 +111,21 @@ export const PROGRESS_SAMPLES: readonly ProgressSample[] = [
   { value: 0.58, tone: 'warning' },
   { value: 0.78, tone: 'high' },
   { value: 0.93, tone: 'danger' },
+]
+
+/**
+ * Ход по шагам (ADR 0231) - очередь сценариев: сделанные, идущий сам, ждущий человека, стоящий,
+ * не сделанный и ещё не начатые - все тоны шагов по одному разу.
+ */
+export const PROGRESS_STEPS: readonly ProgressStep[] = [
+  { key: '1', tone: 'success' },
+  { key: '2', tone: 'success' },
+  { key: '3', tone: 'neutral' },
+  { key: '4', tone: 'danger' },
+  { key: '5', tone: 'warning' },
+  { key: '6', tone: 'accent' },
+  { key: '7', tone: 'rest' },
+  { key: '8', tone: 'rest' },
 ]
 
 // Иконка рядом с подписью в переключателе ветки - как в шапке окна.

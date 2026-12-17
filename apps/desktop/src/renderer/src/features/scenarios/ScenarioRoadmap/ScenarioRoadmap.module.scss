@@ -1,8 +1,8 @@
 @use '@agentic-workstation/ui/mixins' as *;
 
-// Дорога карточек: кружки ростом с маленький контрол, связка - короткая черта одной длины
-// везде, складка «+N» - плашка в полторы остановки. Размеры частей - здесь, и только здесь: ряд
-// складывается по образцу (.probe), нарисованному этими же классами, и растёт вместе с размером
+// Дорога карточек: кружки ростом с маленький контрол (ScenarioStop, он же у дороги очереди),
+// связка - короткая черта одной длины везде, складка «+N» - плашка в полторы остановки. Ряд
+// складывается по образцу (.probe), нарисованному теми же частями, и растёт вместе с размером
 // текста IDE. Больше места в ряду не берёт ничего: круглые концы полосы этапа нарисованы за
 // краями частей, и промежутки между остановками везде одинаковые.
 .scenarioRoadmap {
@@ -123,72 +123,6 @@
   right: calc(var(--road-reach) * -1);
   border-start-end-radius: var(--radius-full);
   border-end-end-radius: var(--radius-full);
-}
-
-.stop {
-  @include code-font;
-
-  position: relative;
-  display: inline-flex;
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: center;
-  width: var(--road-stop);
-  height: var(--road-stop);
-  border: var(--border-width) solid var(--color-border-strong);
-  border-radius: var(--radius-full);
-  color: var(--color-fg-subtle);
-  font-size: var(--font-size-2xs);
-  line-height: var(--line-height-tight);
-}
-
-.done {
-  border-color: var(--color-success);
-  color: var(--color-success);
-}
-
-.failed {
-  border-color: var(--color-danger);
-  color: var(--color-danger);
-}
-
-.skipped {
-  border-style: dashed;
-  color: var(--color-fg-disabled);
-}
-
-.ahead {
-  color: var(--color-fg-subtle);
-}
-
-.here {
-  color: var(--color-fg-strong);
-}
-
-.working {
-  border-color: var(--color-warning);
-  background-color: var(--color-bg-selected);
-}
-
-.asking {
-  border-color: var(--color-accent);
-  background-color: var(--color-bg-selected);
-}
-
-.paused {
-  border-color: var(--color-fg-subtle);
-}
-
-// Пока прогон работает или ждёт человека, кольцом текущей остановки становится Spinner: его
-// бледная дорожка ложится на место рамки, дуга бежит по ней, номер внутри остаётся виден.
-.spinning {
-  border-color: transparent;
-}
-
-.ring {
-  position: absolute;
-  inset: calc(var(--border-width) * -1);
-  display: flex;
 }
 
 // Складка «+N» - плашка ростом с остановку в пунктирной рамке: часть дороги, а не подпись,

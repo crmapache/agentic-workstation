@@ -1,0 +1,83 @@
+@use '@agentic-workstation/ui/mixins' as *;
+
+// Кружок остановки ростом с маленький контрол: дорога карточек прогона складывается по его
+// ширине (образец в ScenarioRoadmap), рельс очереди ставит его в свою колонку. Номер - шрифтом
+// кода, самым мелким кеглем: знак в крошечной плашке.
+.scenarioStop {
+  @include code-font;
+
+  position: relative;
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: var(--size-control-xs);
+  height: var(--size-control-xs);
+  border: var(--border-width) solid var(--color-border-strong);
+  border-radius: var(--radius-full);
+  color: var(--color-fg-subtle);
+  font-size: var(--font-size-2xs);
+  line-height: var(--line-height-tight);
+}
+
+.done {
+  border-color: var(--color-success);
+  color: var(--color-success);
+}
+
+.failed {
+  border-color: var(--color-danger);
+  color: var(--color-danger);
+}
+
+.skipped {
+  border-style: dashed;
+  color: var(--color-fg-disabled);
+}
+
+.ahead {
+  color: var(--color-fg-subtle);
+}
+
+// Остановлена человеком посреди работы (строка очереди): пунктир, как у пропущенной, но номер
+// ярче - очередь стоит на ней и пойдёт с неё дальше.
+.stopped {
+  border-style: dashed;
+  border-color: var(--color-fg-muted);
+  color: var(--color-fg-strong);
+}
+
+.here {
+  color: var(--color-fg-strong);
+}
+
+.working {
+  border-color: var(--color-warning);
+  background-color: var(--color-bg-selected);
+}
+
+.asking {
+  border-color: var(--color-accent);
+  background-color: var(--color-bg-selected);
+}
+
+.paused {
+  border-color: var(--color-fg-subtle);
+}
+
+// Текущая без кольца - только рамкой тона, без заливки выбранного.
+.still {
+  background-color: transparent;
+}
+
+// Пока прогон работает или ждёт человека, кольцом текущей остановки становится Spinner: его
+// бледная дорожка ложится на место рамки, дуга бежит по ней, номер внутри остаётся виден.
+.spinning {
+  border-color: transparent;
+}
+
+.ring {
+  position: absolute;
+  inset: calc(var(--border-width) * -1);
+  display: flex;
+}

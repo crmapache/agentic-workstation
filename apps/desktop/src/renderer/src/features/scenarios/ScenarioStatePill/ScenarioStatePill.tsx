@@ -19,7 +19,9 @@ export const ScenarioStatePill = (props: ScenarioStatePillProps) => {
       : t(`scenarios.common.stepStates.${props.state}`)
 
   return (
-    <Badge tone={props.limited ? 'warning' : (STATE_TONES[props.state] ?? 'neutral')}>
+    <Badge
+      tone={props.limited ? 'warning' : (STATE_TONES[props.state] ?? 'neutral')}
+      size={props.size}>
       {label}
     </Badge>
   )

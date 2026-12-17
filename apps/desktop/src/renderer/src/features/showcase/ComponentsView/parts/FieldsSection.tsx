@@ -9,7 +9,7 @@ import { Spinner } from '@agentic-workstation/ui/Spinner'
 import { TextArea } from '@agentic-workstation/ui/TextArea'
 import { TextField } from '@agentic-workstation/ui/TextField'
 
-import { PROGRESS_SAMPLES } from '../ComponentsView.constants'
+import { PROGRESS_STEPS, PROGRESS_SAMPLES } from '../ComponentsView.constants'
 import styles from '../ComponentsView.module.scss'
 import { ShowcaseSection } from '../../ShowcaseSection/ShowcaseSection'
 import { Specimen } from '../../Specimen/Specimen'
@@ -123,6 +123,7 @@ export const FieldsSection = () => {
           <ProgressBar key={value} value={value} tone={tone} label={t('samples.progressLabel')} />
         ))}
         <ProgressBar label={t('samples.progressLabel')} />
+        <ProgressBar steps={PROGRESS_STEPS} label={t('samples.progressSteps')} />
       </Specimen>
 
       <Specimen label={t('specimens.spinner')}>

@@ -223,6 +223,7 @@
     "timeAm": "AM",
     "timePm": "PM",
     "progressLabel": "Downloading update",
+    "progressSteps": "2/8 done",
     "spinnerLabel": "Working",
     "preparing": "Preparing the sample",
     "spinnerStop": "3",

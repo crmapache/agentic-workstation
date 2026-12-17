@@ -9,7 +9,7 @@ import { useScenariosStore } from '../../scenarios.store'
 
 /**
  * Добавить сценарий в конец очереди - под списком, куда он и встанет. Можно всегда: очередь
- * набивают, пока она работает. Кнопки идущего прогона живут в его строке (QueueItemActions).
+ * набивают, пока она работает. Кнопки идущего и вставшего живут в их раскрытой строке (QueueFocus).
  */
 export const QueueAdd = ({ queueId }: QueueAddProps) => {
   const { t } = useTranslation()

@@ -82,12 +82,16 @@ export const fleetFacts = (
   return facts
 }
 
-/** Токены коротко, как в строке агента: «850», «4.2k», «42k», «1.3M». */
+/**
+ * Токены коротко, как в строке агента: «850», «4.2k», «42k», «1.3M», «3.0B» - итог очереди
+ * сценариев набирает миллиарды, и «3018.5M» читалось бы хуже.
+ */
 export const compactTokens = (tokens: number): string => {
   if (tokens < 1000) return String(tokens)
   if (tokens < 1_000_000) return `${(tokens / 1000).toFixed(tokens < 10_000 ? 1 : 0)}k`
+  if (tokens < 1_000_000_000) return `${(tokens / 1_000_000).toFixed(1)}M`
 
-  return `${(tokens / 1_000_000).toFixed(1)}M`
+  return `${(tokens / 1_000_000_000).toFixed(1)}B`
 }
 
 /**

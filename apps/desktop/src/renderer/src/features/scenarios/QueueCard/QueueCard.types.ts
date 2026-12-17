@@ -3,6 +3,8 @@ import type { RunSummary } from '@shared/scenario-runs'
 
 import type { QueueRest } from '../scenarios-queue-hours.utils'
 import type { QueueGoOn, QueueStatus } from '../scenarios-queues.utils'
+import type { RoadMood } from '../ScenarioRoadmap/ScenarioRoadmap.types'
+import type { StopLook } from '../ScenarioStop/ScenarioStop.types'
 import type { FolderWait } from '../../../state/queue-folder.utils'
 
 export type QueueCardProps = {
@@ -17,13 +19,21 @@ export type QueueCardProps = {
 
 export type QueueHeaderProps = {
   queue: ScenarioQueue
-  /** Состояние очереди меткой; null - его говорит строка идущего элемента. */
+  live: RunSummary | undefined
+  runs: readonly RunSummary[]
+  /** Состояние очереди меткой; null - его говорит раскрытая строка идущего элемента. */
   status: QueueStatus | null
+  isFolded: boolean
   isRenaming: boolean
   onRenaming: (isRenaming: boolean) => void
+  onToggle: () => void
 }
 
-export type QueueNameProps = Omit<QueueHeaderProps, 'status'>
+export type QueueNameProps = Pick<QueueHeaderProps, 'queue' | 'isRenaming' | 'onRenaming'>
+
+export type QueueFoldProps = Pick<QueueHeaderProps, 'queue' | 'isFolded' | 'onToggle'>
+
+export type QueueProgressProps = Pick<QueueHeaderProps, 'queue' | 'live' | 'runs'>
 
 export type QueueNameFieldProps = { queue: ScenarioQueue; onDone: () => void }
 
@@ -39,6 +49,8 @@ export type QueueItemsProps = {
   queue: ScenarioQueue
   live: RunSummary | undefined
   runs: readonly RunSummary[]
+  /** С какой строки очередь пойдёт дальше (goOnOf); null - ни с какой: идёт или нечему. */
+  goOn: QueueGoOn | null
 }
 
 export type QueueItemChipProps = {
@@ -48,9 +60,13 @@ export type QueueItemChipProps = {
   number: number
   /** Сводка прогона строки (itemRunOf): живая у идущего, из истории у прошедшего. */
   run: RunSummary | undefined
+  /** Сделана, и следующая тоже: рельс от её кружка вниз - цвета галочек. */
+  isPassed: boolean
   /** Очередь пойдёт дальше с этой строки - кнопка Continue; null - не с неё. */
   goOn: QueueGoOn | null
 }
+
+export type QueueItemStateProps = { item: QueueItem; run: RunSummary | undefined }
 
 export type QueueItemActionsProps = {
   queue: ScenarioQueue
@@ -58,11 +74,7 @@ export type QueueItemActionsProps = {
   goOn: QueueGoOn | null
 }
 
-export type QueueItemEndProps = {
-  queue: ScenarioQueue
-  item: QueueItem
-  run: RunSummary | undefined
-}
+export type QueueItemEndProps = { queue: ScenarioQueue; item: QueueItem }
 
 export type QueueItemMenuProps = {
   queue: ScenarioQueue
@@ -72,12 +84,18 @@ export type QueueItemMenuProps = {
   isLast: boolean
 }
 
-export type QueueRunningProps = {
+export type QueueFocusProps = {
   queue: ScenarioQueue
   item: QueueItem
-  /** Сводка идущего прогона; нет - прогон только поднимается: этап пустой, дороги ещё нет. */
-  live: RunSummary | undefined
+  /**
+   * Сводка прогона строки: у идущей - живая (нет - прогон только поднимается: этап пустой,
+   * дороги ещё нет), у вставшей - из истории (нет - прогон стёрт или ещё не начинался).
+   */
+  run: RunSummary | undefined
+  goOn: QueueGoOn | null
 }
+
+export type QueueFocusRoadProps = { run: RunSummary; isRunning: boolean }
 
 export type RunControlsProps = {
   queue: ScenarioQueue
@@ -106,3 +124,15 @@ export type StopRunDialogProps = {
 }
 
 export type CloseQueueDialogProps = { queue: ScenarioQueue; onClose: () => void }
+
+/** Итог очереди для шапки: сколько сценариев сделано из скольких, время, токены и деньги. */
+export type QueueTotals = {
+  done: number
+  total: number
+  worked: number
+  tokens: number
+  cost: number
+}
+
+/** Кружок строки на рельсе очереди: как он выглядит и что делает, если очередь стоит на нём. */
+export type ItemStop = { look: StopLook; here: RoadMood | undefined }

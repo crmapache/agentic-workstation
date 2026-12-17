@@ -34,6 +34,44 @@
   animation: sweep var(--duration-breathe) var(--easing-standard) infinite;
 }
 
+// Ход по шагам: кусок на шаг через зазор фона, по порядку шагов, высотой с полосу. Тон куска -
+// состояние шага ролями состояний (как точка метки), не ступени шкалы: зелёный - сделан, жёлтый
+// - идёт сам, оранжевый - ждёт человека, красный - не сделан, серый - стоит, дорожка - не начат.
+.steps {
+  display: flex;
+  gap: var(--space-0-5);
+  width: 100%;
+  height: var(--size-progress);
+  overflow: hidden;
+  border-radius: var(--radius-full);
+}
+
+.step {
+  flex: 1 1 0;
+  min-width: var(--space-0-5);
+  background-color: var(--color-bg-active);
+
+  &[data-tone='success'] {
+    background-color: var(--color-success);
+  }
+
+  &[data-tone='warning'] {
+    background-color: var(--color-warning);
+  }
+
+  &[data-tone='accent'] {
+    background-color: var(--color-accent);
+  }
+
+  &[data-tone='danger'] {
+    background-color: var(--color-danger);
+  }
+
+  &[data-tone='neutral'] {
+    background-color: var(--color-fg-subtle);
+  }
+}
+
 @keyframes sweep {
   from {
     translate: -100% 0;

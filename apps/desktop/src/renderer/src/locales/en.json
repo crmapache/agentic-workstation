@@ -1424,7 +1424,15 @@
       "readings": {
         "worked": "Active time",
         "tokens": "Tokens",
+        "tokensUnit": "tokens",
         "cost": "Cost"
+      },
+      "progress": {
+        "count": "{{done}}/{{total}} done"
+      },
+      "fold": {
+        "collapse": "Collapse {{name}}",
+        "expand": "Expand {{name}}"
       },
       "running": {
         "progress": "Cards done",

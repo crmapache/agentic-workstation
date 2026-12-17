@@ -2,8 +2,11 @@ import { useTranslation } from 'react-i18next'
 
 import type { QueueWorkdir, ScenarioQueue } from '@shared/scenario-queues'
 
+import { formatCost, formatTokens } from '../scenarios-format.utils'
 import type { QueueStatus } from '../scenarios-queues.utils'
 import { useScenariosStore } from '../scenarios.store'
+import type { ScenarioReading } from '../ScenarioReadings/ScenarioReadings.types'
+import { waitClock } from '../../../lib/dates.utils'
 import { useProviders } from '../../../state/providers.queries'
 import { WORD_LIST } from './QueueCard.constants'
 
@@ -48,4 +51,29 @@ export const useOpenRun = (queueId: string) => {
   const open = useScenariosStore((state) => state.open)
 
   return (runId: string) => open({ kind: 'run', place: { queueId }, runId })
+}
+
+/**
+ * Показания строкой значений - одни у строки и у итога в шапке (ADR 0231): время работы, токены
+ * со словом «tokens» (без него число не отличить) и деньги - последние два, как только больше нуля.
+ */
+export const useReadingsLine = () => {
+  const { t } = useTranslation()
+
+  return (worked: number, tokens: number, cost: number): ScenarioReading[] => [
+    { key: 'worked', label: t('scenarios.queues.readings.worked'), value: waitClock(worked) },
+    ...(tokens > 0
+      ? [
+          {
+            key: 'tokens',
+            label: t('scenarios.queues.readings.tokens'),
+            value: formatTokens(tokens),
+            unit: t('scenarios.queues.readings.tokensUnit'),
+          },
+        ]
+      : []),
+    ...(cost > 0
+      ? [{ key: 'cost', label: t('scenarios.queues.readings.cost'), value: formatCost(cost) }]
+      : []),
+  ]
 }

@@ -8,15 +8,6 @@
   gap: var(--space-1) var(--space-3);
 }
 
-// Столбиком - одно под другим по правому краю, знаки ровной колонкой справа от значений, цифры
-// разной длины выровнены по последнему знаку. Строка показания ростом с маленький контрол: столбик
-// встаёт рядом с кнопками и меню, и его строку ровняют по их середине.
-.column {
-  flex-flow: column nowrap;
-  align-items: flex-end;
-  gap: 0;
-}
-
 .reading {
   display: inline-flex;
   align-items: baseline;
@@ -24,23 +15,9 @@
   white-space: nowrap;
 }
 
-// В столбике знак встаёт по центру строки значения: у svg базовая линия - его низ.
-.column .reading {
-  align-items: center;
-  gap: var(--space-1-5);
-  min-height: var(--size-control-xs);
-}
-
 .label {
   color: var(--color-fg-subtle);
   font-size: var(--font-size-xs);
-}
-
-// Знак тих, как подпись, которую он заменил.
-.icon {
-  display: block;
-  flex: none;
-  color: var(--color-fg-subtle);
 }
 
 // Значение - показание прибора: консольный шрифт, цифры одной ширины - часы тикают, а строка
@@ -51,4 +28,26 @@
   color: var(--color-fg);
   font-size: var(--font-size-xs);
   font-variant-numeric: tabular-nums;
+}
+
+// Строка значений (очередь): точки и слово единицы тише значений, значения - тише имени рядом.
+// Одна подпись по середине заглавных: цифры в ней есть всегда. Тесно - режется хвост, а не имя
+// сценария рядом.
+.line {
+  @include code-font;
+  @include truncate;
+  @include cap-centered;
+
+  color: var(--color-fg-subtle);
+  font-size: var(--font-size-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.lineValue {
+  color: var(--color-fg-muted);
+}
+
+// Итог очереди в шапке - главное число её строки.
+.strong .lineValue {
+  color: var(--color-fg);
 }
