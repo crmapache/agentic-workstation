@@ -1,8 +1,10 @@
 import clsx from 'clsx'
 
+import { letterCase } from '@agentic-workstation/ui/Badge.utils'
 import { Tooltip } from '@agentic-workstation/ui/Tooltip'
 
 import { answerChips } from '../scenarios-answers.utils'
+import { NAME_FOLLOWS_VALUE } from './ScenarioFormsAnswers.constants'
 import styles from './ScenarioFormsAnswers.module.scss'
 import type { ScenarioFormsAnswersProps } from './ScenarioFormsAnswers.types'
 
@@ -15,8 +17,14 @@ import type { ScenarioFormsAnswersProps } from './ScenarioFormsAnswers.types'
 export const ScenarioFormsAnswers = ({ inputs }: ScenarioFormsAnswersProps) =>
   answerChips(inputs).map(({ name, value, link }) => (
     <Tooltip key={name} label={`${name}: ${inputs[name] ?? value}`}>
-      <span className={styles.chip}>
-        <span className={styles.name}>{name}</span>
+      <span className={styles.chip} data-case={letterCase(value)}>
+        <span
+          className={styles.name}
+          data-align-ignore={
+            letterCase(name) === letterCase(value) ? undefined : NAME_FOLLOWS_VALUE
+          }>
+          {name}
+        </span>
         <span className={clsx(styles.value, link && styles.link)}>
           <bdi className={styles.text}>{value}</bdi>
         </span>

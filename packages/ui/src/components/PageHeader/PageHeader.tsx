@@ -1,8 +1,9 @@
 import clsx from 'clsx'
 
+import { letterCase } from '../Badge/Badge.utils'
 import { HelpButton } from '../HelpButton/HelpButton'
 import { IconPlaque } from '../IconPlaque/IconPlaque'
-import { HELP_SIZE } from './PageHeader.constants'
+import { HELP_SIZE, TITLE_ALIGN_IGNORE } from './PageHeader.constants'
 import styles from './PageHeader.module.scss'
 import type { PageHeaderProps } from './PageHeader.types'
 
@@ -26,7 +27,12 @@ export const PageHeader = ({
   <header className={clsx(styles.pageHeader, styles[size])}>
     <div className={styles.strip}>
       {icon && size === 'md' && <IconPlaque icon={icon} tone={iconTone} />}
-      <h1 className={styles.title}>{title}</h1>
+      <h1
+        className={styles.title}
+        data-case={letterCase(title)}
+        data-align-ignore={TITLE_ALIGN_IGNORE[size]}>
+        {title}
+      </h1>
       {(actions || help) && (
         <div className={styles.actions}>
           {actions}
@@ -34,6 +40,7 @@ export const PageHeader = ({
         </div>
       )}
     </div>
+    <div className={styles.divider} />
     {toolbar && <div className={styles.toolbar}>{toolbar}</div>}
   </header>
 )

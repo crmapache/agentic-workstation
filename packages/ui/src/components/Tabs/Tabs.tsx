@@ -1,6 +1,7 @@
 import type { KeyboardEvent } from 'react'
 import clsx from 'clsx'
 
+import { letterCase } from '../Badge/Badge.utils'
 import { Tooltip } from '../Tooltip/Tooltip'
 import { TAB_SELECTOR, TAB_ICON_SIZE, TAB_ICON_STROKE_WIDTH } from './Tabs.constants'
 import styles from './Tabs.module.scss'
@@ -53,7 +54,9 @@ export const Tabs = <TabId extends string>({
             className={clsx(styles.tab, isActive && styles.active)}
             onClick={() => onChange(id)}>
             {Icon && <Icon size={TAB_ICON_SIZE} strokeWidth={TAB_ICON_STROKE_WIDTH} aria-hidden />}
-            {itemLabel}
+            <span className={styles.label} data-case={letterCase(itemLabel)}>
+              {itemLabel}
+            </span>
             {count !== undefined && (
               // Ключ - номер вспышки: новый рост посреди вспышки начинает её заново.
               <span

@@ -1,6 +1,7 @@
 import { clsx } from 'clsx'
 import { useTranslation } from 'react-i18next'
 
+import { letterCase } from '@agentic-workstation/ui/Badge.utils'
 import { Switch } from '@agentic-workstation/ui/Switch'
 import { Tooltip } from '@agentic-workstation/ui/Tooltip'
 
@@ -31,7 +32,9 @@ export const SourceRow = ({ source, now }: SourceRowProps) => {
     <li className={clsx(styles.row, !source.visible && styles.hidden)}>
       <span className={clsx(styles.dot, styles[`tone${source.color}`])} />
       <div className={styles.text}>
-        <span className={styles.name}>{source.name}</span>
+        <span className={styles.name} data-case={letterCase(source.name)}>
+          {source.name}
+        </span>
         <Tooltip label={text}>
           <span className={clsx(styles.status, styles[status.tone])}>{text}</span>
         </Tooltip>

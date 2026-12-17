@@ -37,8 +37,19 @@
   min-width: 0;
 }
 
+// Точка цвета - у первой строки, имени, а не по середине имени и состояния под ним (ADR 0228):
+// она метит источник, а не строку. Кегль - имени: 1lh у точки и имени совпадает.
+.row > .dot {
+  @include mark-on-first-line(var(--size-status-dot));
+
+  align-self: start;
+  font-size: var(--font-size-md);
+}
+
+// Имя - серединой заглавных по середине своей строки, на одной линии с точкой.
 .name {
   @include truncate;
+  @include cap-centered;
 
   color: var(--color-fg);
   font-size: var(--font-size-md);
