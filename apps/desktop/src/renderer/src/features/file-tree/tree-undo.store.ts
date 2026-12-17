@@ -1,11 +1,10 @@
 import { create } from 'zustand'
 
-import type { UndoStep } from './file-tree.types'
-
 /** Сколько шагов помнить на проект в каждую сторону. */
 const UNDO_LIMIT = 100
 
-type History = { done: UndoStep[]; undone: UndoStep[] }
+/** Ключи журнала главного процесса (files:revert) по сторонам, последний - сверху. */
+type History = { done: string[]; undone: string[] }
 
 const EMPTY: History = { done: [], undone: [] }
 
@@ -14,15 +13,15 @@ type TreeUndoStore = {
   /** Отмена или повтор идёт: следующий ⌘Z ждёт его, а не отменяет то же самое второй раз. */
   busy: boolean
   /** Новое действие: в историю отмены, а повторять после него уже нечего. */
-  record: (projectId: string, step: UndoStep) => void
+  record: (projectId: string, token: string) => void
   /** Снять последний шаг стороны; пусто - undefined. */
-  take: (projectId: string, side: keyof History) => UndoStep | undefined
+  take: (projectId: string, side: keyof History) => string | undefined
   /** Положить шаг на сторону, не трогая другую: отменённое - в повтор, повторённое - в отмену. */
-  put: (projectId: string, side: keyof History, step: UndoStep) => void
+  put: (projectId: string, side: keyof History, token: string) => void
   setBusy: (busy: boolean) => void
 }
 
-const limited = (steps: readonly UndoStep[]) => steps.slice(-UNDO_LIMIT)
+const limited = (tokens: readonly string[]) => tokens.slice(-UNDO_LIMIT)
 
 /**
  * История отмены действий дерева (⌘Z, ⇧⌘Z), своя у каждого проекта (ADR 0189). Окно держит
@@ -32,22 +31,22 @@ const limited = (steps: readonly UndoStep[]) => steps.slice(-UNDO_LIMIT)
 export const useTreeUndoStore = create<TreeUndoStore>()((set, get) => ({
   byProject: {},
   busy: false,
-  record: (projectId, step) =>
+  record: (projectId, token) =>
     set((state) => {
       const history = state.byProject[projectId] ?? EMPTY
 
       return {
         byProject: {
           ...state.byProject,
-          [projectId]: { done: limited([...history.done, step]), undone: [] },
+          [projectId]: { done: limited([...history.done, token]), undone: [] },
         },
       }
     }),
   take: (projectId, side) => {
     const history = get().byProject[projectId] ?? EMPTY
-    const step = history[side].at(-1)
+    const token = history[side].at(-1)
 
-    if (step) {
+    if (token) {
       set((state) => ({
         byProject: {
           ...state.byProject,
@@ -56,16 +55,16 @@ export const useTreeUndoStore = create<TreeUndoStore>()((set, get) => ({
       }))
     }
 
-    return step
+    return token
   },
-  put: (projectId, side, step) =>
+  put: (projectId, side, token) =>
     set((state) => {
       const history = state.byProject[projectId] ?? EMPTY
 
       return {
         byProject: {
           ...state.byProject,
-          [projectId]: { ...history, [side]: limited([...history[side], step]) },
+          [projectId]: { ...history, [side]: limited([...history[side], token]) },
         },
       }
     }),

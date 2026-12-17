@@ -14,17 +14,16 @@ import { useToastStore } from '../../state/toast.store'
 const isComplete = (data: DeletedWire | null): boolean => data?.complete !== false
 
 /**
- * Итог удаления разговора уведомлением (ADR 0155): удалён или удалён не весь - что-то осталось на
- * диске, и разговор виден в истории. Общий у экрана разговора и истории.
+ * Итог удаления разговора уведомлением (ADR 0155): только когда удалён не весь - что-то осталось на
+ * диске, и разговор виден в истории. Удача молчит - разговор и так пропал (ADR 0220). Общий у
+ * экрана разговора и истории.
  */
 export const useDeletedNotice = () => {
   const { t } = useTranslation()
   const show = useToastStore((state) => state.show)
 
   return (data: DeletedWire | null) => {
-    if (isComplete(data)) {
-      show(t('conversation.delete.done'), undefined, 'neutral')
-    } else {
+    if (!isComplete(data)) {
       show(t('conversation.delete.leftovers'), t('conversation.delete.leftoversText'), 'neutral')
     }
   }
@@ -37,7 +36,7 @@ export const useCanDelete = (agentId: string): boolean =>
 /**
  * Удалить разговор насовсем (ADR 0155) - после «точно?» в настройках разговора. Команда живёт на
  * экране, а не в листе настроек: IDE шлёт «разговора нет» раньше итога, и лист к итогу уже снят.
- * Удалён - экран уходит к проекту (если человек ещё на нём), итог - уведомлением.
+ * Удалён - экран уходит к проекту (если человек ещё на нём); удалён не весь - ещё и уведомление.
  */
 export const useDeleteConversation = (route: RouteOf<'conversation'>) => {
   const canDelete = useCanDelete(route.agentId)

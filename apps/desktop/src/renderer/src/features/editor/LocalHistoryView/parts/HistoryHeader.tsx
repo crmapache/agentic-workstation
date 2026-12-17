@@ -5,7 +5,6 @@ import { Button } from '@agentic-workstation/ui/Button'
 import { HelpButton } from '@agentic-workstation/ui/HelpButton'
 import { Tooltip } from '@agentic-workstation/ui/Tooltip'
 
-import { useWhenLabels } from '../LocalHistoryView.hooks'
 import styles from '../LocalHistoryView.module.scss'
 import type { HistoryHeaderProps } from '../LocalHistoryView.types'
 import { useRestoreVersion } from '../../local-history.queries'
@@ -25,11 +24,10 @@ export const HistoryHeader = ({
 }: HistoryHeaderProps) => {
   const { t } = useTranslation()
   const restore = useRestoreVersion(projectId)
-  const { when } = useWhenLabels()
   const canRestore = row !== null && row.version !== null && !restore.isPending
 
   const handleRestore = () => {
-    if (row?.version) restore.mutate({ path: row.path, key: row.version, when: when(row.at) })
+    if (row?.version) restore.mutate({ path: row.path, key: row.version })
   }
 
   return (

@@ -14,9 +14,5 @@ export type TreeTarget = { at: TreeItem; paths: string[] }
  */
 export type TreeSelection = { paths: string[]; lead: string | null; anchor: string | null }
 
-/** Какое действие отменяют ⌘Z и повторяют ⇧⌘Z - для подписи в углу окна; copy - брошенное мышью. */
-export type TreeActionLabel =
-  'create' | 'paste' | 'copy' | 'duplicate' | 'move' | 'rename' | 'trash'
-
-/** Шаг истории отмены: ключ журнала главного процесса и что за действие. */
-export type UndoStep = { token: string; label: TreeActionLabel }
+/** Откуда перенос: вставленное вырезанное после него уходит из буфера, переименование и перенос - нет. */
+export type MoveLabel = 'paste' | 'move' | 'rename'

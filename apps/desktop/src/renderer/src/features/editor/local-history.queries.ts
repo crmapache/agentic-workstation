@@ -58,12 +58,13 @@ export const useLocalHistorySync = () => {
   })
 }
 
-type RestoreRequest = { path: string; key: string; when: string }
+type RestoreRequest = { path: string; key: string }
 
 /**
  * Вернуть файлу версию. Несохранённое в редакторе сначала дописывается - иначе возврат
  * встретил бы правку конфликтом, - потом версия ложится на диск, и открытый файл сразу
- * сверяется с ним. Итог - в углу окна; прежнее содержимое остаётся в истории.
+ * сверяется с ним. Удача молчит - файл уже другой (ADR 0220), в углу окна - только отказ;
+ * прежнее содержимое остаётся в истории.
  */
 export const useRestoreVersion = (projectId: string) => {
   const { t } = useTranslation()
@@ -75,13 +76,11 @@ export const useRestoreVersion = (projectId: string) => {
 
       return invoke('history:restore', { projectId, path, key })
     },
-    onSuccess: (outcome, { path, when }) => {
-      const { name } = splitPath(path)
-
+    onSuccess: (outcome, { path }) => {
       if (!outcome.ok) {
         return show({
           tone: 'danger',
-          title: t('localHistory.restore.failed', { name }),
+          title: t('localHistory.restore.failed', { name: splitPath(path).name }),
           details: t(`localHistory.restore.codes.${outcome.code}`),
         })
       }
@@ -92,11 +91,6 @@ export const useRestoreVersion = (projectId: string) => {
         renamed: [],
         files: [path],
         git: false,
-      })
-      show({
-        tone: 'success',
-        title: t('localHistory.restore.done', { name }),
-        details: t('localHistory.restore.doneDetails', { when }),
       })
     },
     onError: (_error, { path }) =>

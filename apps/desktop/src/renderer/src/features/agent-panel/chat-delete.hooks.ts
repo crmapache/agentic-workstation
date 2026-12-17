@@ -39,8 +39,9 @@ export const useDeletedChatsSync = () => {
 /**
  * Удалить после «точно?» в диалоге (ADR 0155): разговор вкладки, прошлый разговор истории или
  * закрытую вкладку. Уходит последняя вкладка проекта - экран «Let's start», как после закрытия.
- * История перечитывается. Итог - в углу окна: удалено, что-то осталось на диске (тогда разговор
- * виден в истории, оттуда его удаляют снова) или удаление не дошло до главного процесса.
+ * История перечитывается. Удача молчит - разговор и так пропал (ADR 0220); в углу окна - только
+ * неудача: что-то осталось на диске (тогда разговор виден в истории, оттуда его удаляют снова) или
+ * удаление не дошло до главного процесса.
  */
 export const useDeleteChat = () => {
   const { t } = useTranslation()
@@ -69,9 +70,9 @@ export const useDeleteChat = () => {
         queryKey: QUERY_KEYS.agentHistory(provider, project.id),
       })
 
-      if (complete === true) {
-        show({ tone: 'success', title: t('agentPanel.deleteChat.done') })
-      } else if (complete === false) {
+      if (complete === true) return
+
+      if (complete === false) {
         show({
           tone: 'danger',
           title: t('agentPanel.deleteChat.leftovers'),

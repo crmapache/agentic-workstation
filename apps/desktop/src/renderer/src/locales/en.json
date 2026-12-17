@@ -1037,41 +1037,12 @@
       "submitWindows": "Move to Recycle Bin"
     },
     "notices": {
-      "renamed": "Renamed to {{name}}",
-      "moved_one": "Moved to {{folder}}",
-      "moved_other": "Moved {{count}} items to {{folder}}",
-      "duplicated": "Duplicated as {{name}}",
-      "duplicatedMany_one": "Duplicated {{count}} item",
-      "duplicatedMany_other": "Duplicated {{count}} items",
-      "pasted": "Pasted {{name}}",
-      "pastedMany_one": "Pasted {{count}} item",
-      "pastedMany_other": "Pasted {{count}} items",
-      "copied": "Copied {{name}}",
-      "copiedMany_one": "Copied {{count}} item",
-      "copiedMany_other": "Copied {{count}} items",
-      "trashed": "{{name}} is in the Trash",
-      "trashedWindows": "{{name}} is in the Recycle Bin",
-      "trashedMany_one": "{{count}} item is in the Trash",
-      "trashedMany_other": "{{count}} items are in the Trash",
-      "trashedWindowsMany_one": "{{count}} item is in the Recycle Bin",
-      "trashedWindowsMany_other": "{{count}} items are in the Recycle Bin",
-      "undone": "Undid {{action}}",
-      "redone": "Redid {{action}}",
-      "references_one": "Updated {{count}} reference in {{files}} file",
-      "references_other": "Updated {{count}} references in {{files}} files",
-      "skipped_one": "{{count}} file changed meanwhile and was left as is",
-      "skipped_other": "{{count}} files changed meanwhile and were left as is",
-      "partial_one": "{{count}} item was skipped: {{reason}}",
-      "partial_other": "{{count}} items were skipped: {{reason}}"
-    },
-    "actions": {
-      "create": "Create",
-      "paste": "Paste",
-      "copy": "Copy",
-      "duplicate": "Duplicate",
-      "move": "Move",
-      "rename": "Rename",
-      "trash": "Delete"
+      "skipped_one": "{{count}} item was skipped",
+      "skipped_other": "{{count}} items were skipped",
+      "staleReferences_one": "References in {{count}} file were not updated",
+      "staleReferences_other": "References in {{count}} files were not updated",
+      "staleReferencesDetails_one": "It changed during the move. Check its imports and links.",
+      "staleReferencesDetails_other": "They changed during the move. Check their imports and links."
     },
     "errors": {
       "exists": "Something with this name is already there.",
@@ -1163,8 +1134,6 @@
     "restore": {
       "action": "Restore",
       "hint": "Put this version back into the file. What is there now stays in local history.",
-      "done": "Restored {{name}}",
-      "doneDetails": "Version from {{when}}. What was there before is kept in local history.",
       "failed": "Couldn't restore {{name}}",
       "codes": {
         "lost": "This version is no longer stored.",
@@ -2583,7 +2552,6 @@
       "title": "Delete this chat?",
       "note": "It closes and is erased from this computer for good, with everything the AI and the IDE kept about it. Forks that already have their own messages stay.",
       "submit": "Delete",
-      "done": "Chat deleted",
       "leftovers": "Chat deleted, but some of its files stayed",
       "leftoversDetails": "The AI provider did not erase everything. Open the chat from History and delete it again.",
       "failed": "The chat was not deleted"

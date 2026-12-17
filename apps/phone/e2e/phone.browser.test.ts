@@ -1170,10 +1170,11 @@ describe('телефон в мобильном Chromium против насто�
     await confirm.getByRole('button', { name: 'Delete chat' }).click()
     expect((await called('delete')).args).toEqual([CONVERSATION_ID])
     ide.service.panelChanged()
-    await page.getByText('Chat deleted').waitFor()
     await page.getByRole('button', { name: 'New conversation' }).waitFor()
     await page.getByRole('button', { name: /Fix the login bug/ }).waitFor({ state: 'detached' })
     expect(page.url()).toBe(projectUrl)
+    // Удача молчит (ADR 0220): разговор и так пропал, уведомления нет.
+    expect(await page.getByText('Chat deleted').count()).toBe(0)
 
     // Удалить прошлый разговор прямо из истории: корзина у строки, «точно?», строки больше нет.
     await page.getByRole('button', { name: /Past conversations/ }).click()
@@ -1188,7 +1189,6 @@ describe('телефон в мобильном Chromium против насто�
       .getByRole('button', { name: 'Delete chat' })
       .click()
     expect((await called('deleteHistory')).args).toEqual([PROJECT_PATH, PAST_SESSION])
-    await page.getByText('Chat deleted').first().waitFor()
     await pastRow.waitFor({ state: 'detached' })
 
     expect(errors).toEqual([])

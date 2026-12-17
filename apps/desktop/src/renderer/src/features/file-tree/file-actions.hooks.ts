@@ -17,18 +17,19 @@ import { useActionNoticeStore } from '../../state/action-notice.store'
 import { editorDocuments } from '../../state/editor-documents'
 import { useSelectionStore } from '../../state/selection.store'
 import { applyEffect } from './file-effects'
-import { revertNotice, outcomeNotice } from './file-notices.utils'
+import { shortfallNotice } from './file-notices.utils'
 import { useFileTreeStore } from './file-tree.store'
-import type { TreeActionLabel } from './file-tree.types'
+import type { MoveLabel } from './file-tree.types'
 import { useTreeUndoStore } from './tree-undo.store'
 
-type MoveRequest = { moves: FileMove[]; update: boolean; label: TreeActionLabel }
+type MoveRequest = { moves: FileMove[]; update: boolean; label: MoveLabel }
 
 /**
  * Действия дерева над главным процессом (files:*, ADR 0043, 0189): после ответа - окно следом
- * (applyEffect), шаг - в историю отмены, итог - в углу окна. Папки перечитает событие диска.
- * Отказ создания и переноса - в ответе: окно с полем имени показывает его у поля. Исключение
- * главного процесса - в углу окна, кнопки диалога снова доступны.
+ * (applyEffect), шаг - в историю отмены. Удача молчит, в углу окна - только то, что не вышло
+ * (ADR 0220). Папки перечитает событие диска. Отказ создания и переноса - в ответе: окно с полем
+ * имени показывает его у поля. Исключение главного процесса - в углу окна, кнопки диалога снова
+ * доступны.
  */
 export const useFileActions = (project: Pick<Project, 'id' | 'rootPath'>) => {
   const { t } = useTranslation()
@@ -37,17 +38,22 @@ export const useFileActions = (project: Pick<Project, 'id' | 'rootPath'>) => {
   const fail = (code: FileOpCode) => show({ tone: 'danger', title: t(`fileTree.errors.${code}`) })
   const failed = () => fail('failed')
 
-  /** Вышло - окно следом, шаг в историю, итог в угол; не вышло - причину в угол (quiet - нет). */
-  const settle = (label: TreeActionLabel, outcome: FileOpsOutcome, quiet = false) => {
+  /** Пропущенное и устаревшие ссылки в угол; всё вышло - тишина. */
+  const reportShortfall = (outcome: Extract<FileOpsOutcome, { ok: true }>) => {
+    const notice = shortfallNotice(t, outcome)
+
+    if (notice) show(notice)
+  }
+
+  /** Вышло - окно следом и шаг в историю; не вышло - причину в угол (quiet - нет). */
+  const settle = (outcome: FileOpsOutcome, quiet = false) => {
     if (!outcome.ok) return quiet ? undefined : fail(outcome.code)
 
     applyEffect(projectId, outcome.effect)
 
-    if (outcome.undo) useTreeUndoStore.getState().record(projectId, { token: outcome.undo, label })
+    if (outcome.undo) useTreeUndoStore.getState().record(projectId, outcome.undo)
 
-    const notice = outcomeNotice(t, label, outcome)
-
-    if (notice) show(notice)
+    reportShortfall(outcome)
   }
 
   const create = useMutation({
@@ -56,7 +62,7 @@ export const useFileActions = (project: Pick<Project, 'id' | 'rootPath'>) => {
     onSuccess: (outcome, { kind }) => {
       if (!outcome.ok) return
 
-      settle('create', outcome)
+      settle(outcome)
 
       const [path] = outcome.effect.added
 
@@ -85,7 +91,7 @@ export const useFileActions = (project: Pick<Project, 'id' | 'rootPath'>) => {
     // Отказ показывает окно переноса у себя. Вставленное вырезанное - прочь из буфера: на старом
     // месте его больше нет, и вторая вставка лишь сказала бы «нет на диске».
     onSuccess: (outcome, { moves, label }) => {
-      settle(label, outcome, true)
+      settle(outcome, true)
 
       if (!outcome.ok || label !== 'paste') return
 
@@ -100,13 +106,13 @@ export const useFileActions = (project: Pick<Project, 'id' | 'rootPath'>) => {
 
   const duplicate = useMutation({
     mutationFn: (paths: string[]) => invoke('files:duplicate', { projectId, paths }),
-    onSuccess: (outcome) => settle('duplicate', outcome),
+    onSuccess: (outcome) => settle(outcome),
     onError: failed,
   })
 
   const trash = useMutation({
     mutationFn: (paths: string[]) => invoke('files:trash', { projectId, paths }),
-    onSuccess: (outcome) => settle('trash', outcome),
+    onSuccess: (outcome) => settle(outcome),
     onError: failed,
   })
 
@@ -120,7 +126,7 @@ export const useFileActions = (project: Pick<Project, 'id' | 'rootPath'>) => {
       // Вырезанное вставлено - бледность строк больше не нужна.
       if (outcome.ok) useFileTreeStore.getState().setCut(null)
 
-      settle('paste', outcome)
+      settle(outcome)
     },
     onError: failed,
   })
@@ -129,7 +135,7 @@ export const useFileActions = (project: Pick<Project, 'id' | 'rootPath'>) => {
   const importFiles = useMutation({
     mutationFn: ({ toDirectory, items }: { toDirectory: string; items: DroppedItem[] }) =>
       invoke('files:import', { projectId, toDirectory, items }),
-    onSuccess: (outcome) => settle('copy', outcome),
+    onSuccess: (outcome) => settle(outcome),
     onError: failed,
   })
 
@@ -164,29 +170,25 @@ export const useFileActions = (project: Pick<Project, 'id' | 'rootPath'>) => {
 
     if (history.busy) return
 
-    const step = history.take(projectId, direction === 'undo' ? 'done' : 'undone')
+    const token = history.take(projectId, direction === 'undo' ? 'done' : 'undone')
 
-    if (!step) return
+    if (!token) return
 
     history.setBusy(true)
 
     try {
       await editorDocuments()?.saveAll()
 
-      const outcome = await invoke('files:revert', { projectId, token: step.token })
+      const outcome = await invoke('files:revert', { projectId, token })
 
       if (!outcome.ok) return fail(outcome.code)
 
       applyEffect(projectId, outcome.effect)
 
-      if (outcome.undo) {
-        history.put(projectId, direction === 'undo' ? 'undone' : 'done', {
-          token: outcome.undo,
-          label: step.label,
-        })
-      }
+      if (outcome.undo)
+        history.put(projectId, direction === 'undo' ? 'undone' : 'done', outcome.undo)
 
-      show(revertNotice(t, direction, step.label, outcome))
+      reportShortfall(outcome)
     } catch {
       failed()
     } finally {

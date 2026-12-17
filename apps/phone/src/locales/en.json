@@ -456,7 +456,6 @@
       "button": "Delete chat",
       "title": "Delete this chat?",
       "text": "It closes and is erased from the computer for good, with everything the AI and the IDE kept about it. Forks that already have their own messages stay.",
-      "done": "Chat deleted",
       "leftovers": "Chat deleted, but some of its files stayed",
       "leftoversText": "The AI provider did not erase everything. Open the chat from History and delete it again."
     },
