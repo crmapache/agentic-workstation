@@ -8,19 +8,19 @@ import type { JumpButtonProps } from '../Feed.types'
 
 /**
  * Круглая кнопка «вниз» справа внизу, как в ACC: «Jump to latest», с числом строк,
- * пришедших, пока ленту читали выше.
+ * пришедших, пока ленту читали выше, - каплей самой кнопки, как на полосе видов (ADR 0217).
  */
 export const JumpButton = ({ unread, onJump }: JumpButtonProps) => {
   const { t } = useTranslation()
 
   return (
     <div className={styles.jump}>
-      <IconButton icon={ArrowDown} label={t('agentPanel.feed.jumpToLatest')} onClick={onJump} />
-      {unread > 0 && (
-        <span className={styles.unread} aria-hidden>
-          {unread}
-        </span>
-      )}
+      <IconButton
+        icon={ArrowDown}
+        label={t('agentPanel.feed.jumpToLatest')}
+        count={unread}
+        onClick={onJump}
+      />
     </div>
   )
 }

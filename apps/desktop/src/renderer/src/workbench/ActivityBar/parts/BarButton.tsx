@@ -7,9 +7,10 @@ import styles from '../ActivityBar.module.scss'
 import type { BarButtonProps } from '../ActivityBar.types'
 
 /**
- * Кнопка полосы: иконка, на углу - число того, что ждёт человека, или точка, что у вида что-то
- * изменилось. Её же несут рукой: она едет за курсором, соседи уступают место. Ручка - сама
- * иконка (data-drag-handle), клик, которым кончается жест, кнопку не нажимает.
+ * Кнопка полосы: иконка, на углу - число того, что ждёт человека (капля самой кнопки, ADR 0217),
+ * или точка, что у вида что-то изменилось. Её же несут рукой: она едет за курсором, соседи
+ * уступают место. Ручка - сама иконка (data-drag-handle), клик, которым кончается жест, кнопку не
+ * нажимает.
  */
 export const BarButton = ({
   button,
@@ -39,14 +40,10 @@ export const BarButton = ({
         tooltipPlacement={tooltipPlacement}
         call={button.call}
         callSince={button.callSince}
+        count={count}
         data-drag-handle=""
         onClick={button.onClick}
       />
-      {count > 0 && (
-        <span className={styles.badge} aria-hidden="true">
-          {count > 9 ? '9+' : count}
-        </span>
-      )}
       {mark && <span className={clsx(styles.mark, styles[mark.tone])} aria-hidden="true" />}
     </div>
   )

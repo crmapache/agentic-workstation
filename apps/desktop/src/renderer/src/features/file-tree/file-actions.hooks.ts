@@ -146,11 +146,14 @@ export const useFileActions = (project: Pick<Project, 'id' | 'rootPath'>) => {
     }
   }
 
-  /** Полные пути от корня системы - в буфер обмена, по строке на путь. */
+  /**
+   * Полные пути от корня системы - в буфер обмена, по строке на путь. Удача молчит, как у вкладки
+   * и списка изменений: результат виден при вставке. В угол - только отказ буфера.
+   */
   const copyPath = (paths: readonly string[]) =>
     navigator.clipboard
       .writeText(paths.map((path) => joinRoot(project.rootPath, path)).join('\n'))
-      .then(() => show({ tone: 'success', title: t('fileTree.notices.pathCopied') }), failed)
+      .catch(failed)
 
   /**
    * ⌘Z и ⇧⌘Z: шаг истории - в журнал главного процесса, его ответ - на другую сторону истории.

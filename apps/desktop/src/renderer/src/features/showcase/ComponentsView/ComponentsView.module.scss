@@ -94,6 +94,14 @@
   border-radius: var(--radius-sm);
 }
 
+// Кнопка «вниз» с числом новых строк - в круглом стекле, как над лентой разговора.
+.jumpSample {
+  @include glass-overlay;
+
+  display: inline-flex;
+  border-radius: var(--radius-full);
+}
+
 // Полоса разговоров переносится в несколько рядов - узкая, чтобы перенос был виден.
 .tabStripWrap {
   display: flex;

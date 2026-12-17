@@ -1057,7 +1057,6 @@
       "trashedWindowsMany_other": "{{count}} items are in the Recycle Bin",
       "undone": "Undid {{action}}",
       "redone": "Redid {{action}}",
-      "pathCopied": "Path copied",
       "references_one": "Updated {{count}} reference in {{files}} file",
       "references_other": "Updated {{count}} references in {{files}} files",
       "skipped_one": "{{count}} file changed meanwhile and was left as is",

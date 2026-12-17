@@ -503,6 +503,15 @@
   --size-tree-row: round(calc(26px * var(--font-scale)), 1px);
   --size-status-dot: 6px;
 
+  /* Счётчик на кнопке-значке (IconButton count, ADR 0217): мягкая капля в правом верхнем углу
+     кнопки md, на плече значка. Цифра в ней - строка текста, поэтому капля растёт с размером
+     текста. Капля 14 px с центром на углу значка вместе с вырезом съедала полколокольчика. */
+  --size-counter: round(calc(12px * var(--font-scale)), 1px);
+
+  /* Насколько центр капли отстоит наружу от угла значка md: капля стоит в углу кнопки и за её
+     край не выходит. При обычном тексте - 1 px, при крупном капля отходит от значка дальше. */
+  --offset-counter: calc((var(--size-control-md) - var(--size-icon-md) - var(--size-counter)) / 2);
+
   /* Переключатель настройки: дорожка, ручка и её ход (ширина дорожки минус ручка и поля).
      Рисунок, а не строка текста: с размером текста не растёт, иначе ручка не доедет. */
   --size-switch-width: 30px;
@@ -808,6 +817,23 @@
     var(--palette-orange-400)
   );
   --duration-shimmer: 2600ms;
+
+  /* Вырез в значке под счётчиком (IconButton count, ADR 0217): маска значка прозрачна в круге
+     по центру капли, на зазор space-0-5 шире неё, - капля не лежит на линиях значка и не
+     сливается с ними, а фон кнопки (наведение, выбор, свет позвавшего) под ней остаётся целым.
+     Круг стоит от угла значка на --offset-counter, как капля в углу кнопки md. Широкая капля
+     («9+») длиннее на space-1-5 влево: её левый край вырезает второй круг, маски
+     пересекаются (mask-composite: intersect). Маска, а не градиент-подложка: объёма нет. */
+  --mask-counter-cutout: radial-gradient(
+    circle at calc(100% + var(--offset-counter)) calc(-1 * var(--offset-counter)),
+    transparent calc(var(--size-counter) / 2 + var(--space-0-5)),
+    #000 calc(var(--size-counter) / 2 + var(--space-0-5) + 0.5px)
+  );
+  --mask-counter-cutout-wide: radial-gradient(
+    circle at calc(100% + var(--offset-counter) - var(--space-1-5)) calc(-1 * var(--offset-counter)),
+    transparent calc(var(--size-counter) / 2 + var(--space-0-5)),
+    #000 calc(var(--size-counter) / 2 + var(--space-0-5) + 0.5px)
+  );
 
   /* Вспышка счётчика, который только что вырос от нажатия в другом месте экрана (как в
      ACC): ответ на нажатие там, где человек и не смотрел бы. Дольше перехода, короче

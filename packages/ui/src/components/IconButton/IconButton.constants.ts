@@ -13,6 +13,10 @@ export const ICON_SIZE: Record<IconButtonSize, number> = {
 
 export const ICON_STROKE_WIDTH = ICON_STROKE
 
+// Больше девяти капля пишет «9+»: две цифры в капле 12 px не помещаются, а точное число ждущего
+// видно в подсказке и на самом виде.
+export const COUNT_MAX = 9
+
 // Крутилка занятой кнопки - на месте глифа и не больше него.
 export const BUSY_SPINNER_SIZE: Record<IconButtonSize, SpinnerSize> = {
   xs: 'sm',

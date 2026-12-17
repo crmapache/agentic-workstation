@@ -117,6 +117,44 @@
   }
 }
 
+// Число того, что ждёт человека (ADR 0217): мягкая капля в правом верхнем углу кнопки md, на плече
+// значка, - заливка тона акцента без рамки, как мягкая метка (Badge soft). За квадрат кнопки не
+// выходит: прежний кружок с рамкой висел на 4 px за краем, вылезал за подсветку наведения и
+// читался тяжёлой плашкой. Цифры полужирные, ровной ширины, по середине заглавных (cap-centered).
+// Жест мыши капля не ловит: нажимают кнопку.
+.count {
+  @include tinted-fill(var(--color-accent-strong));
+  @include cap-centered(var(--size-counter));
+
+  position: absolute;
+  top: 0;
+  right: 0;
+  min-width: var(--size-counter);
+  padding-inline: var(--space-0-5);
+  border-radius: var(--radius-full);
+  font-size: var(--font-size-2xs);
+  font-weight: var(--font-weight-semibold);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  pointer-events: none;
+}
+
+// «9+» - длиннее на space-1-5, влево от угла: правый край капли стоит на месте.
+.countedWide .count {
+  min-width: calc(var(--size-counter) + var(--space-1-5));
+}
+
+// Значок под каплей вырезан с зазором: капля не ложится на его линии. Вырезан сам значок, а не
+// закрашен фон под каплей - подсветка наведения, выбор и свет позвавшего под ней остаются целыми.
+.counted .glyph {
+  mask-image: var(--mask-counter-cutout);
+}
+
+.countedWide .glyph {
+  mask-image: var(--mask-counter-cutout), var(--mask-counter-cutout-wide);
+  mask-composite: intersect;
+}
+
 // Включённый переключатель - серая плашка и белая иконка, как выбранный раздел в
 // навигации. Так же горит кнопка, чья панель открыта (три точки над меню): видно, откуда
 // меню.
