@@ -10,13 +10,16 @@ export type SendModalProps = {
 
 export type CardListProps = {
   sending: TrackerSending
-  /** Карточки, которые уйдут, по порядку доски; без сценария - пометками. */
+  /** Карточки, которые уйдут, по порядку очереди; без сценария - пометками. */
   cards: readonly TrackerCard[]
+  /** Ждут то, что очередь не сделает раньше них (ADR 0230): останутся на доске. */
+  waiting: readonly TrackerCard[]
   /** Заголовок группы (или карточки) - подпись над списком. */
   title: string
 }
 
-export type CardRowProps = { card: TrackerCard; index: number }
+/** index - место в очереди; null - карточка ждёт и в очередь не уйдёт. */
+export type CardRowProps = { card: TrackerCard; index: number | null }
 
 export type FolderTurnProps = {
   /** Кого новая очередь будет ждать - именами одной строкой. */

@@ -62,6 +62,27 @@ const setup = async (options: { waitForSync?: boolean; shelf?: string[] } = {}) 
 }
 
 describe('запуск в срок', () => {
+  it('ждущая в срок не уходит, а дожидается своих и уходит сама (ADR 0230)', async () => {
+    const kit = await setup()
+    const id = await kit.card({ date: '2026-11-16', time: '09:00' })
+    const groupId = (await kit.service.board(PLACE)).projects[0]?.flows[0]?.groups[0]?.id ?? ''
+    const review = await kit.make({ kind: 'card.create', groupId, fields: { title: 'Ревью' } })
+
+    await kit.apply({ kind: 'card.update', id, fields: { blockedBy: [review] } })
+    kit.clock.now = at('2026-11-16', '09:00')
+    await kit.autoRuns.tick()
+
+    expect(kit.started).toHaveLength(0)
+    expect((await kit.task())?.autoRunFailure).toBe('blocked')
+
+    await kit.apply({ kind: 'card.update', id: review, fields: { done: true } })
+    kit.clock.now = at('2026-11-16', '11:00')
+    await kit.autoRuns.tick()
+
+    expect(kit.started).toHaveLength(1)
+    expect((await kit.task())?.autoRunFailure).toBeNull()
+  })
+
   it('в срок уходит в очередь один раз, до срока - нет', async () => {
     const kit = await setup()
 

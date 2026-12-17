@@ -13,6 +13,7 @@ const EMPTY: CardForm = {
   doing: false,
   done: false,
   scenario: null,
+  blockedBy: [],
   autoRun: false,
 }
 

@@ -22,6 +22,10 @@ const card = (id: string, done: boolean): TrackerCard => ({
   autoRunSent: false,
   run: null,
   lock: null,
+  blockedBy: [],
+  blockers: [],
+  blocked: false,
+  unblocks: [],
 })
 
 const group = (id: string, tasks: TrackerGroup['tasks']): TrackerGroup => ({
@@ -49,13 +53,13 @@ const dated = (id: string, date: string, fields: Partial<TrackerCard> = {}): Tra
 })
 
 describe('куда встаёт ряд при открытии', () => {
-  it('к первой колонке, где есть невыполненное, - и в продолжениях тоже', () => {
+  it('к первой колонке, где есть невыполненное, - и не первым в ней', () => {
     expect(
       rowStartOf(
         flow([
-          group('done', [{ ...card('a', true), followUps: [] }]),
-          group('chain', [{ ...card('b', true), followUps: [card('b1', false)] }]),
-          group('later', [{ ...card('c', false), followUps: [] }]),
+          group('done', [card('a', true)]),
+          group('chain', [card('b', true), card('b1', false)]),
+          group('later', [card('c', false)]),
         ]),
         TODAY,
       ),
@@ -64,17 +68,12 @@ describe('куда встаёт ряд при открытии', () => {
 
   it('пустая колонка не работа: её пропускают', () => {
     expect(
-      rowStartOf(
-        flow([group('empty', []), group('open', [{ ...card('a', false), followUps: [] }])]),
-        TODAY,
-      ),
+      rowStartOf(flow([group('empty', []), group('open', [card('a', false)])]), TODAY),
     ).toEqual({ kind: 'group', id: 'open' })
   })
 
   it('сделано всё - в конец ряда; колонок нет - в начало', () => {
-    expect(
-      rowStartOf(flow([group('done', [{ ...card('a', true), followUps: [] }])]), TODAY),
-    ).toEqual({ kind: 'end' })
+    expect(rowStartOf(flow([group('done', [card('a', true)])]), TODAY)).toEqual({ kind: 'end' })
     expect(rowStartOf(flow([]), TODAY)).toBeNull()
   })
 
@@ -86,12 +85,12 @@ describe('куда встаёт ряд при открытии', () => {
 })
 
 describe('срок впереди ряд не держит', () => {
-  it('продолжение со сроком в будущем пропускают - ряд идёт к работе без срока', () => {
+  it('карточку со сроком в будущем пропускают - ряд идёт к работе без срока', () => {
     expect(
       rowStartOf(
         flow([
-          group('review', [{ ...card('a', true), followUps: [dated('monthly', '2027-01-04')] }]),
-          group('campaigns', [{ ...card('b', false), followUps: [] }]),
+          group('review', [card('a', true), dated('monthly', '2027-01-04')]),
+          group('campaigns', [card('b', false)]),
         ]),
         TODAY,
       ),
@@ -102,10 +101,8 @@ describe('срок впереди ряд не держит', () => {
     expect(
       rowStartOf(
         flow([
-          group('later', [{ ...dated('a', '2026-12-09'), followUps: [] }]),
-          group('today', [
-            { ...card('b', false), due: { date: '2026-12-08', time: '23:30' }, followUps: [] },
-          ]),
+          group('later', [dated('a', '2026-12-09')]),
+          group('today', [{ ...card('b', false), due: { date: '2026-12-08', time: '23:30' } }]),
         ]),
         TODAY,
       ),
@@ -113,8 +110,8 @@ describe('срок впереди ряд не держит', () => {
     expect(
       rowStartOf(
         flow([
-          group('later', [{ ...dated('a', '2026-12-20'), followUps: [] }]),
-          group('overdue', [{ ...dated('b', '2026-12-01'), followUps: [] }]),
+          group('later', [dated('a', '2026-12-20')]),
+          group('overdue', [dated('b', '2026-12-01')]),
         ]),
         TODAY,
       ),
@@ -125,11 +122,8 @@ describe('срок впереди ряд не держит', () => {
     expect(
       rowStartOf(
         flow([
-          group('mixed', [
-            { ...dated('a', '2027-01-04'), followUps: [] },
-            { ...card('b', false), followUps: [] },
-          ]),
-          group('next', [{ ...card('c', false), followUps: [] }]),
+          group('mixed', [dated('a', '2027-01-04'), card('b', false)]),
+          group('next', [card('c', false)]),
         ]),
         TODAY,
       ),
@@ -140,8 +134,8 @@ describe('срок впереди ряд не держит', () => {
     expect(
       rowStartOf(
         flow([
-          group('doing', [{ ...dated('a', '2027-01-04', { doing: true }), followUps: [] }]),
-          group('open', [{ ...card('b', false), followUps: [] }]),
+          group('doing', [dated('a', '2027-01-04', { doing: true })]),
+          group('open', [card('b', false)]),
         ]),
         TODAY,
       ),
@@ -151,10 +145,7 @@ describe('срок впереди ряд не держит', () => {
   it('срок, который не читается датой, ряд держит: сказать, что он впереди, нечем', () => {
     expect(
       rowStartOf(
-        flow([
-          group('odd', [{ ...dated('a', 'someday'), followUps: [] }]),
-          group('open', [{ ...card('b', false), followUps: [] }]),
-        ]),
+        flow([group('odd', [dated('a', 'someday')]), group('open', [card('b', false)])]),
         TODAY,
       ),
     ).toEqual({ kind: 'group', id: 'odd' })
@@ -164,9 +155,9 @@ describe('срок впереди ряд не держит', () => {
     expect(
       rowStartOf(
         flow([
-          group('march', [{ ...dated('a', '2027-03-01'), followUps: [] }]),
-          group('january', [{ ...card('b', true), followUps: [dated('b1', '2027-01-04')] }]),
-          group('twin', [{ ...dated('c', '2027-01-04'), followUps: [] }]),
+          group('march', [dated('a', '2027-03-01')]),
+          group('january', [card('b', true), dated('b1', '2027-01-04')]),
+          group('twin', [dated('c', '2027-01-04')]),
         ]),
         TODAY,
       ),
@@ -177,8 +168,8 @@ describe('срок впереди ряд не держит', () => {
     expect(
       rowStartOf(
         flow([
-          group('done', [{ ...dated('a', '2026-12-08', { done: true }), followUps: [] }]),
-          group('later', [{ ...dated('b', '2026-12-10'), followUps: [] }]),
+          group('done', [dated('a', '2026-12-08', { done: true })]),
+          group('later', [dated('b', '2026-12-10')]),
         ]),
         TODAY,
       ),

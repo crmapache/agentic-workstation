@@ -29,6 +29,8 @@ export class TrackerError extends Error {
 const DATE = /^(\d{4})-(\d{2})-(\d{2})$/
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/
 const MAX_INPUTS = 50
+/** id записи - UUID; длиннее - не id. */
+const MAX_ID = 200
 
 /** Заголовок: обязательный, одной строкой. */
 export const titleOf = (value: unknown): string => {
@@ -184,6 +186,24 @@ export const scenarioOf = (value: unknown): TrackerScenario | null => {
 }
 
 /**
+ * Кого ждёт карточка (ADR 0230): список id без повторов, не длиннее потолка. Что это живые
+ * карточки той же доски и что ожидание не замкнулось в круг, проверяет правка - ей нужна доска.
+ */
+export const blockerListOf = (value: unknown): string[] => {
+  if (
+    !Array.isArray(value) ||
+    value.some((id) => typeof id !== 'string' || !id.trim() || id.length > MAX_ID)
+  )
+    throw new TrackerError('badBlocker')
+
+  const ids = [...new Set((value as string[]).map((id) => id.trim()))]
+
+  if (ids.length > TRACKER_LIMITS.blockers) throw new TrackerError('badBlocker')
+
+  return ids
+}
+
+/**
  * Поля карточки из правки: только присланные, каждое проверено. title присылают всегда при
  * создании, при правке - если меняют.
  */
@@ -207,6 +227,7 @@ export const cardFieldsOf = (
   if (fields.doing !== undefined) out.doing = fields.doing === true
   if (fields.done !== undefined) out.done = fields.done === true
   if (fields.scenario !== undefined) out.scenario = scenarioOf(fields.scenario)
+  if (fields.blockedBy !== undefined) out.blockedBy = blockerListOf(fields.blockedBy)
   if (fields.autoRun !== undefined) out.autoRun = fields.autoRun === true
 
   return out

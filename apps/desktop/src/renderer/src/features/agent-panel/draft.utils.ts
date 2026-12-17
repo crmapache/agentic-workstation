@@ -3,7 +3,7 @@ import type { ImageMediaType, ImageAttachment } from '@shared/conversation'
 import { IMAGE_MEDIA_TYPES } from '@shared/conversation'
 import type { DraftChip, DraftQuote, DraftToken, MessageDraft } from '@shared/message-draft'
 import type { ProviderId } from '@shared/providers'
-import { cardLink } from '@shared/tracker-link'
+import { cardLink, groupLink, GROUP_REFERENCE_NOTE } from '@shared/tracker-link'
 
 import type { ComposerDraft } from './draft.types'
 
@@ -53,6 +53,14 @@ export const cardReferenceText = (chip: DraftChip): string =>
   `<tracker-card link="${cardLink(chip.value)}">\n${chip.text ?? ''}\n</tracker-card>\n`
 
 /**
+ * Группа трекера целиком (ADR 0230): ссылка на группу, первой строкой - что это ссылка на все её
+ * задачи сразу, а не на одну, дальше - задачи строками со ссылками (groupChip). Слова в самом
+ * сообщении: их видит любой провайдер, и с выключенным коннектором IDE тоже.
+ */
+export const groupReferenceText = (chip: DraftChip): string =>
+  `<tracker-group link="${groupLink(chip.value)}">\n${GROUP_REFERENCE_NOTE}\n${chip.text ?? ''}\n</tracker-group>\n`
+
+/**
  * Накладка звонков на разбор (ADR 0116): весь разбор - внутри тега с ключом накладки, по тегу
  * окно узнаёт чип при повторе сообщения. Ключ - в кодировке адреса: в нём бывают кавычки.
  */
@@ -74,6 +82,7 @@ export const tokenText = (token: DraftToken): string => {
   // Свёрнутая вставка - ровно вставленный текст: свёрнута она только на экране.
   if (chip.kind === 'paste') return chip.text ?? ''
   if (chip.kind === 'card') return cardReferenceText(chip)
+  if (chip.kind === 'group') return groupReferenceText(chip)
   if (chip.kind === 'overlap') return overlapReferenceText(chip)
   // Картинка без байтов выбрана файлом - обычная ссылка, которую модель прочтёт.
   return `@${chip.value}`

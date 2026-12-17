@@ -3,6 +3,7 @@ import {
   Play,
   Image,
   Quote,
+  Columns3,
   CalendarX2,
   SquareSlash,
   SquareKanban,
@@ -47,8 +48,8 @@ export const CHIP_PATH_KINDS: Record<PathChipKind, FileIconKind> = {
 }
 
 /**
- * Значок чипа без пути: картинка, команда, цитата, вставка, карточка (значок вида трекера),
- * накладка звонков, «продолжить» оборванную уходом IDE работу.
+ * Значок чипа без пути: картинка, команда, цитата, вставка, карточка (значок вида трекера), группа
+ * трекера целиком - колонка (ADR 0230), накладка звонков, «продолжить» оборванную уходом IDE работу.
  */
 export const CHIP_ICONS: Record<Exclude<ChipKind, PathChipKind>, LucideIcon> = {
   img: Image,
@@ -56,6 +57,7 @@ export const CHIP_ICONS: Record<Exclude<ChipKind, PathChipKind>, LucideIcon> = {
   quote: Quote,
   paste: ClipboardList,
   card: SquareKanban,
+  group: Columns3,
   overlap: CalendarX2,
   continue: Play,
 }

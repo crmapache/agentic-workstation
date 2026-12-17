@@ -1,13 +1,6 @@
-import type { TrackerCard } from '@shared/tracker'
+import type { TrackerCard, TrackerCardRef } from '@shared/tracker'
 
-export type CardTileProps = {
-  card: TrackerCard
-  groupId: string
-  /** Продолжение задачи (стоит в цепочке справа), а не задача группы. */
-  followUp: boolean
-  /** Задача цепочки: к ней добавляются продолжения. */
-  rootId: string
-}
+export type CardTileProps = { card: TrackerCard; groupId: string }
 
 /**
  * Начало описания для плитки: текст без адресов и хост первого адреса для метки ссылки. more -
@@ -19,5 +12,14 @@ export type CardMetaProps = { card: TrackerCard; today: number; preview: CardPre
 
 export type CardScenarioProps = { card: TrackerCard }
 
-/** Что меню «⋯» знает о карточке: её саму, группу, ось сдвига и задачу цепочки. */
-export type CardMenuArgs = Pick<CardTileProps, 'card' | 'groupId' | 'followUp' | 'rootId'>
+/** Полоса ожидания сверху ждущей карточки (ADR 0230). */
+export type WaitsStripProps = { card: TrackerCard }
+
+/** Галочка ждущей карточки - замок: отметить её нельзя. */
+export type WaitLockProps = { card: TrackerCard }
+
+/** Номер связанной карточки кнопкой: наведение показывает её на доске, нажатие открывает. */
+export type CardRefButtonProps = { target: TrackerCardRef }
+
+/** Что меню «⋯» знает о карточке: её саму. */
+export type CardMenuArgs = Pick<CardTileProps, 'card'>

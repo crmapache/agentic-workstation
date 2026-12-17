@@ -144,23 +144,17 @@ export const fieldsOf = (card: TrackerCard): CardForm => ({
   doing: card.doing,
   done: card.done,
   scenario: card.scenario,
+  blockedBy: card.blockedBy,
   autoRun: card.autoRun,
 })
 
 /** Заголовок окна карточки - ключ `tracker.cardModal.*`. */
 export const cardModalTitleKey = (state: {
   isNew: boolean
-  followUp: boolean
   editing: boolean
-}):
-  | 'tracker.cardModal.newFollowUp'
-  | 'tracker.cardModal.newTask'
-  | 'tracker.cardModal.editing'
-  | 'tracker.cardModal.edit' =>
+}): 'tracker.cardModal.newTask' | 'tracker.cardModal.editing' | 'tracker.cardModal.edit' =>
   state.isNew
-    ? state.followUp
-      ? 'tracker.cardModal.newFollowUp'
-      : 'tracker.cardModal.newTask'
+    ? 'tracker.cardModal.newTask'
     : state.editing
       ? 'tracker.cardModal.editing'
       : 'tracker.cardModal.edit'

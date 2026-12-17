@@ -13,22 +13,32 @@ import { CardNumber } from '../../CardNumber/CardNumber'
 /**
  * Строка карточки в списке отправки: место в очереди, номер с заголовком (ADR 0229) и её сценарий.
  * Карточка без сценария - бледная, с «Skipped»: в очереди она встанет пометкой, и очередь пройдёт
- * мимо.
+ * мимо. Ждущая (ADR 0230) - бледная без места, справа - кого она ждёт.
  */
 export const CardRow = ({ card, index }: CardRowProps) => {
   const { t } = useTranslation()
   const name = useScenarioName(card.scenario)
+  const waits = card.blockers
+    .filter((one) => !one.done)
+    .map((one) => numberedTitle(one))
+    .join(', ')
+  const note =
+    index === null
+      ? t('tracker.send.waits', { cards: waits })
+      : card.scenario
+        ? name
+        : t('tracker.send.passed')
 
   return (
     <li
-      className={clsx(styles.item, !card.scenario && styles.placeholder)}
+      className={clsx(styles.item, (!card.scenario || index === null) && styles.placeholder)}
       data-case={letterCase(numberedTitle(card))}>
-      <span className={styles.index}>{index + 1}</span>
+      <span className={styles.index}>{index === null ? '' : index + 1}</span>
       <span className={styles.cardTitle}>
         <CardNumber number={card.number} size="xs" />
         {card.title}
       </span>
-      <span className={styles.scenarioName}>{card.scenario ? name : t('tracker.send.passed')}</span>
+      <span className={styles.scenarioName}>{note}</span>
     </li>
   )
 }

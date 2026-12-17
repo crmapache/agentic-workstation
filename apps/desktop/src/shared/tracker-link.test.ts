@@ -1,6 +1,13 @@
 import { it, expect, describe } from 'vitest'
 
-import { cardChip, cardNumberIn, numberedTitle } from './tracker-link'
+import {
+  cardChip,
+  groupChip,
+  groupIdOf,
+  groupLink,
+  cardNumberIn,
+  numberedTitle,
+} from './tracker-link'
 
 describe('номер карточки словами (ADR 0229)', () => {
   it('«#412» и «412» - номер, ссылка, id и ноль - нет', () => {
@@ -21,5 +28,45 @@ describe('номер карточки словами (ADR 0229)', () => {
     const chip = cardChip({ id: 'c1', number: 412, title: 'Fix', subtitle: 'now', description: '' })
 
     expect(chip).toEqual({ kind: 'card', value: 'c1', text: '#412 Fix\nnow' })
+  })
+})
+
+describe('ссылка на группу (ADR 0230)', () => {
+  it('ссылка и id из неё; чужая строка - как есть', () => {
+    expect(groupLink('g-1')).toBe('aw://tracker/group/g-1')
+    expect(groupIdOf(' aw://tracker/group/g-1 ')).toBe('g-1')
+    expect(groupIdOf('g-1')).toBe('g-1')
+  })
+
+  it('чип группы: на чипе - заголовок и число задач, модели - задачи со состоянием и ссылкой', () => {
+    const chip = groupChip({
+      id: 'g',
+      title: 'Friday',
+      tasks: [
+        { id: 'a', number: null, title: 'Plan', done: false, doing: true, blockers: [] },
+        {
+          id: 'b',
+          number: 2,
+          title: 'Ship',
+          done: false,
+          doing: false,
+          blockers: [
+            { id: 'a', number: null, title: 'Plan', done: false },
+            { id: 'x', number: 9, title: 'Old', done: true },
+          ],
+        },
+      ],
+    })
+
+    expect(chip).toEqual({
+      kind: 'group',
+      value: 'g',
+      text: [
+        'Friday · 2 tasks',
+        'Plan - in progress - aw://tracker/card/a',
+        '#2 Ship - waits for Plan - aw://tracker/card/b',
+      ].join('\n'),
+    })
+    expect(groupChip({ id: 'g', title: 'One', tasks: [] }).text).toBe('One · 0 tasks')
   })
 })

@@ -1,0 +1,91 @@
+@use '@agentic-workstation/ui/mixins' as *;
+
+// Подпись, поле с чипами, варианты и пояснение - колонкой, как остальные поля окна карточки.
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1-5);
+}
+
+.caption {
+  color: var(--color-fg-muted);
+  font-size: var(--font-size-sm);
+}
+
+// Поле - рамкой поля ввода (field-frame): чипы выбранных и строка поиска переносятся рядами, поиск
+// занимает остаток ряда. Ряд - по базовой линии: подпись чипа и текст поиска одного кегля стоят на
+// одной линии, и середины их заглавных совпадают (по центру рамок текст поля встал бы ниже чипа -
+// строку в поле ввода браузер центрирует рамкой строки, а не буквами).
+.box {
+  @include field-frame;
+
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1-5);
+  min-height: var(--size-control-md);
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-md);
+}
+
+// Чип выбранной - тонированная плашка тихим тоном: номер с заголовком (режется) и крестик. Подпись -
+// серединой заглавных по середине плашки, как подпись чипа в поле чата; номер мельче - строка
+// отдаёт ему свою высоту заглавных (caps-line, как у заголовка карточки).
+.chip {
+  @include tinted-plaque(var(--color-fg-muted));
+
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-0-5);
+  max-width: 100%;
+  padding: 0 var(--space-0-5) 0 var(--space-1-5);
+  border-radius: var(--radius-sm);
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-normal);
+}
+
+.chipText {
+  @include truncate;
+  @include cap-centered;
+  @include caps-line;
+
+  max-width: var(--size-tile-min);
+  margin-right: var(--space-0-5);
+  color: var(--color-fg);
+}
+
+// Ту, которую ждать уже не надо, - зачёркнутой и тише.
+.chipDone {
+  color: var(--color-fg-subtle);
+  text-decoration: line-through;
+}
+
+.input {
+  flex: 1 1 var(--size-field-min);
+  min-width: 0;
+  height: var(--size-control-sm);
+  padding: 0;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: var(--color-fg-strong);
+  font: inherit;
+  font-size: var(--font-size-sm);
+
+  &::placeholder {
+    color: var(--color-fg-disabled);
+  }
+}
+
+// Варианты под полем - своей рамкой поверхности списка: список длиннее своего потолка листается.
+.found {
+  padding: var(--space-1);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-md);
+  background-color: var(--color-surface-overlay);
+}
+
+.note {
+  color: var(--color-fg-subtle);
+  font-size: var(--font-size-xs);
+}

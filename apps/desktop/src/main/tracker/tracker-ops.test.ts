@@ -21,31 +21,24 @@ const boardKit = async (now?: () => number) => {
   const projectId = await kit.make({ kind: 'project.create', title: 'Релиз' })
   const flowId = await kit.make({ kind: 'flow.create', projectId, title: 'Бэкенд' })
   const groupId = await kit.make({ kind: 'group.create', flowId, title: 'Неделя 1' })
-  const card = (title: string, extra: { followUpOf?: string; beforeId?: string } = {}) =>
+  const card = (title: string, extra: { beforeId?: string } = {}) =>
     kit.make({ kind: 'card.create', groupId, fields: { title }, ...extra })
 
   return { ...kit, projectId, flowId, groupId, card }
 }
 
 const titles = (board: TrackerBoard) =>
-  board.projects[0]?.flows[0]?.groups[0]?.tasks.map((task) => [
-    task.title,
-    ...task.followUps.map((one) => one.title),
-  ])
+  board.projects[0]?.flows[0]?.groups[0]?.tasks.map((task) => task.title)
 
 describe('доска', () => {
-  it('задачи по порядку, продолжения цепочкой справа', async () => {
+  it('задачи по порядку', async () => {
     const { card, service } = await boardKit()
     const first = await card('A')
 
     await card('B')
-    await card('A2', { followUpOf: first })
-    const a3 = await card('A3', { followUpOf: first })
-
-    await card('A4', { followUpOf: a3 })
     await card('C', { beforeId: first })
 
-    expect(titles(await service.board(PLACE))).toEqual([['C'], ['A', 'A2', 'A3', 'A4'], ['B']])
+    expect(titles(await service.board(PLACE))).toEqual(['C', 'A', 'B'])
   })
 
   it('выполненная задача остаётся на месте и помнит время', async () => {
@@ -66,74 +59,30 @@ describe('доска', () => {
     expect(undone.board.projects[0]?.flows[0]?.groups[0]?.tasks[0]?.doneAt).toBeNull()
   })
 
-  it('задача с продолжениями переезжает в чужую цепочку целиком', async () => {
-    const { card, apply } = await boardKit()
-    const a = await card('A')
-    const b = await card('B')
-
-    await card('B2', { followUpOf: b })
-    await card('B3', { followUpOf: b })
-    await card('A2', { followUpOf: a })
-
-    const { board } = await apply({
-      kind: 'card.move',
-      id: b,
-      groupId: '',
-      followUpOf: a,
-      beforeId: null,
-    })
-
-    expect(titles(board)).toEqual([['A', 'A2', 'B', 'B2', 'B3']])
-  })
-
-  it('продолжение становится задачей другой группы, задача переезжает с продолжениями', async () => {
+  it('карточка переезжает в другую группу и меняет место в своей', async () => {
     const { card, apply, make, flowId, groupId } = await boardKit()
     const a = await card('A')
-    const a2 = await card('A2', { followUpOf: a })
+    const b = await card('B')
     const other = await make({ kind: 'group.create', flowId, title: 'Неделя 2' })
 
-    await apply({ kind: 'card.move', id: a2, groupId: other, followUpOf: null, beforeId: null })
-    const { board } = await apply({
-      kind: 'card.move',
-      id: a,
-      groupId: other,
-      followUpOf: null,
-      beforeId: a2,
-    })
+    await apply({ kind: 'card.move', id: b, groupId, beforeId: a })
+    const { board } = await apply({ kind: 'card.move', id: a, groupId: other, beforeId: null })
     const groups = board.projects[0]?.flows[0]?.groups ?? []
 
-    expect(groups.map((group) => group.id)).toEqual([groupId, other])
-    expect(groups[1]?.tasks.map((task) => task.title)).toEqual(['A', 'A2'])
+    expect(groups.map((group) => group.tasks.map((task) => task.title))).toEqual([['B'], ['A']])
   })
 
-  it('задачу нельзя сделать продолжением самой себя', async () => {
-    const kit = await boardKit()
-    const a = await kit.card('A')
-    const a2 = await kit.card('A2', { followUpOf: a })
-    const outcome = await kit.service.apply(PLACE, {
-      kind: 'card.move',
-      id: a,
-      groupId: '',
-      followUpOf: a2,
-      beforeId: null,
-    })
-
-    expect(outcome).toEqual({ ok: false, code: 'badFollowUp' })
-  })
-
-  it('удаление задачи уносит продолжения, Undo возвращает всё', async () => {
+  it('удаление карточки, Undo возвращает её', async () => {
     const { card, apply } = await boardKit()
     const a = await card('A')
-
-    await card('A2', { followUpOf: a })
     const removed = await apply({ kind: 'card.delete', id: a })
 
-    expect(removed.removed).toHaveLength(2)
+    expect(removed.removed).toEqual([a])
     expect(titles(removed.board)).toEqual([])
 
     const back = await apply({ kind: 'undelete', ids: removed.removed })
 
-    expect(titles(back.board)).toEqual([['A', 'A2']])
+    expect(titles(back.board)).toEqual(['A'])
   })
 
   it('проверки полей', async () => {

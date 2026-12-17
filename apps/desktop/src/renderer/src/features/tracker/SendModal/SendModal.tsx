@@ -25,8 +25,8 @@ import { CardList } from './parts/CardList'
 import { FolderTurn } from './parts/FolderTurn'
 
 /**
- * Отправка в очередь сценариев: какие карточки уйдут (по порядку доски, без сценария - бледными
- * пометками) и куда - новая очередь (по желанию в своём worktree) или открытая очередь проекта.
+ * Отправка в очередь сценариев: какие карточки уйдут (по порядку очереди, без сценария - бледными
+ * пометками), какие ждут и останутся на доске (ADR 0230) и куда - новая очередь (по желанию в своём worktree) или открытая очередь проекта.
  * Новая без worktree в занятой папке проекта ждёт своей очереди к ней или, по выбору человека,
  * начинает сразу рядом (ADR 0128).
  */
@@ -45,7 +45,7 @@ export const SendModal = ({ sending, board }: SendModalProps) => {
     (queue) => queue.projectPath === project?.rootPath && queue.closedAt === 0,
   )
   const chosen = queues.find((queue) => queue.id === queueId) ?? null
-  const { cards, title } = sendingOf(board, sending, chosen?.id ?? null)
+  const { cards, waiting, title } = sendingOf(board, sending, chosen?.id ?? null)
   // Пометки (карточки без сценария) встают в очередь, но запускать в них нечего - в счёт не идут.
   const runs = cards.filter((card) => card.scenario).length
   const takers = !chosen && !worktree ? folderTakers(data, project?.rootPath ?? '') : []
@@ -95,7 +95,7 @@ export const SendModal = ({ sending, board }: SendModalProps) => {
         </div>
       }>
       <div className={styles.body}>
-        <CardList sending={sending} cards={cards} title={title} />
+        <CardList sending={sending} cards={cards} waiting={waiting} title={title} />
         <div>
           <SelectField
             {...popover.triggerProps}

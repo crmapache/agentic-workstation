@@ -5,10 +5,7 @@ import {
   Pencil,
   Trash2,
   ArrowUp,
-  ListPlus,
   ArrowDown,
-  ArrowLeft,
-  ArrowRight,
   CirclePlay,
   CirclePause,
 } from 'lucide-react'
@@ -70,10 +67,10 @@ const useCardChat = (card: TrackerCard) => {
 
 /**
  * Меню «⋯» карточки: открыть, отметка «в работе» (ADR 0158: у сделанной она открывает карточку
- * снова), сделать руками ИИ, продолжение, очередь, ссылка, сдвиг на шаг и удаление. Сдвиг идёт по
- * оси, на которой карточка стоит: задача - вверх и вниз, продолжение - влево и вправо.
+ * снова), сделать руками ИИ, очередь, ссылка, сдвиг на шаг вверх или вниз и удаление. Ждущая
+ * (ADR 0230) недоступна: ни «в работе», ни очереди, пока не сделано то, чего она ждёт.
  */
-export const useCardMenu = ({ card, groupId, followUp, rootId }: CardMenuArgs): ActionItem[] => {
+export const useCardMenu = ({ card }: CardMenuArgs): ActionItem[] => {
   const { t } = useTranslation()
   const { moveBy } = useBoard()
   const { apply } = useTrackerActions()
@@ -93,6 +90,7 @@ export const useCardMenu = ({ card, groupId, followUp, rootId }: CardMenuArgs): 
       key: 'doing',
       icon: card.doing ? CirclePause : CirclePlay,
       label: card.doing ? t('tracker.card.markNotDoing') : t('tracker.card.markDoing'),
+      disabled: card.blocked && !card.doing,
       onSelect: () =>
         void apply({ kind: 'card.update', id: card.id, fields: { doing: !card.doing } }),
     },
@@ -101,33 +99,30 @@ export const useCardMenu = ({ card, groupId, followUp, rootId }: CardMenuArgs): 
       icon: Hammer,
       label: t('tracker.card.implement'),
       menuLabel: t('tracker.card.implementWith'),
+      // Ждущую в работу не берут: «Implement» отметил бы её «в работе», а ей рано.
+      disabled: card.blocked,
       items: targets,
-    },
-    {
-      key: 'follow',
-      icon: ListPlus,
-      label: t('tracker.card.addFollowUp'),
-      onSelect: () => edit({ kind: 'newCard', groupId, followUpOf: rootId }),
     },
     {
       key: 'send',
       icon: Send,
       label: t('tracker.card.send'),
-      // Карточка, которая уже стоит в очереди, второй раз не уходит - главный процесс откажет.
-      disabled: !card.scenario || isInQueue(card.run),
+      // Карточка, которая уже стоит в очереди, второй раз не уходит, ждущая - пока ждёт: главный
+      // процесс откажет.
+      disabled: !card.scenario || isInQueue(card.run) || card.blocked,
       onSelect: () => openSend({ kind: 'card', cardId: card.id }),
     },
     { key: 'link', icon: Link, label: t('tracker.card.copyLink'), onSelect: copyLink },
     {
       key: 'back',
-      icon: followUp ? ArrowLeft : ArrowUp,
-      label: followUp ? t('tracker.card.moveLeft') : t('tracker.card.moveUp'),
+      icon: ArrowUp,
+      label: t('tracker.card.moveUp'),
       onSelect: () => moveBy(source, -1),
     },
     {
       key: 'forward',
-      icon: followUp ? ArrowRight : ArrowDown,
-      label: followUp ? t('tracker.card.moveRight') : t('tracker.card.moveDown'),
+      icon: ArrowDown,
+      label: t('tracker.card.moveDown'),
       onSelect: () => moveBy(source, 1),
     },
     {

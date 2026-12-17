@@ -23,6 +23,10 @@ const card = (id: string): TrackerCard => ({
   autoRunSent: false,
   run: null,
   lock: null,
+  blockedBy: [],
+  blockers: [],
+  blocked: false,
+  unblocks: [],
 })
 
 const PROJECT: TrackerProject = {
@@ -40,7 +44,7 @@ const PROJECT: TrackerProject = {
           title: 'G',
           subtitle: '',
           day: null,
-          tasks: [{ ...card('a'), followUps: [card('a1')] }],
+          tasks: [card('a'), card('a1')],
         },
       ],
     },
@@ -57,11 +61,10 @@ describe('узел доски по id', () => {
     expect(findNode([PROJECT], 'p')?.kind).toBe('project')
     expect(findNode([PROJECT], 'f')).toMatchObject({ kind: 'flow', project: { id: 'p' } })
     expect(findNode([PROJECT], 'g')).toMatchObject({ kind: 'group', flow: { id: 'f' } })
-    expect(findNode([PROJECT], 'a')).toMatchObject({ kind: 'task', card: { id: 'a' } })
+    expect(findNode([PROJECT], 'a')).toMatchObject({ kind: 'card', card: { id: 'a' } })
     expect(findNode([PROJECT], 'a1')).toMatchObject({
-      kind: 'followUp',
+      kind: 'card',
       card: { id: 'a1' },
-      task: { id: 'a' },
       group: { id: 'g' },
     })
   })

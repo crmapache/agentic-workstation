@@ -25,7 +25,7 @@ import { CardView } from './parts/CardView'
  * Окно карточки. Открытая карточка сначала читается (CardView): заголовок, свойства и описание
  * ровным текстом, а не формой. Edit переводит в правку (CardFields): заголовок, подзаголовок,
  * описание, срок с повтором, приоритет, статус (ADR 0158), сценарий и запуск в срок; Save и
- * Cancel возвращают к чтению. Новая карточка - задача группы или продолжение - сразу в правке.
+ * Cancel возвращают к чтению. Новая карточка - задача группы - сразу в правке.
  * Карточка со сценарием в работе правит только текст и статус (ADR 0110, 0215).
  */
 export const CardModal = (props: CardModalProps) => {
@@ -61,7 +61,6 @@ export const CardModal = (props: CardModalProps) => {
     const { created } = await apply({
       kind: 'card.create',
       groupId: props.groupId,
-      followUpOf: props.followUpOf,
       fields: form.all(),
     })
 
@@ -99,13 +98,7 @@ export const CardModal = (props: CardModalProps) => {
       open
       size="lg"
       icon={SquareKanban}
-      title={t(
-        cardModalTitleKey({
-          isNew,
-          followUp: props.mode === 'new' && props.followUpOf !== null,
-          editing,
-        }),
-      )}
+      title={t(cardModalTitleKey({ isNew, editing }))}
       closeLabel={t('common.close')}
       onClose={handleClose}
       headerActions={
@@ -122,7 +115,15 @@ export const CardModal = (props: CardModalProps) => {
           isNew={isNew}
           canSave={form.title.trim() !== ''}
           send={
-            scenario ? { disabled: (editing && !form.title.trim()) || isQueued || isLocked } : null
+            scenario
+              ? {
+                  disabled:
+                    (editing && !form.title.trim()) ||
+                    isQueued ||
+                    isLocked ||
+                    (card?.blocked ?? false),
+                }
+              : null
           }
           onDelete={() => void handleDelete()}
           onSend={() => void handleSend()}
@@ -146,6 +147,7 @@ export const CardModal = (props: CardModalProps) => {
           <CardFields
             form={form}
             scenarios={scenarios}
+            board={props.board}
             card={card}
             today={today}
             now={now}

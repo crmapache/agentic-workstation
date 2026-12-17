@@ -40,7 +40,7 @@ const machine = async (cloud: FakeCloud, options: { now?: () => number } = {}) =
 const tasksOf = async (kit: Awaited<ReturnType<typeof machine>>) =>
   (await kit.service.board(PLACE)).projects[0]?.flows[0]?.groups.map((group) => [
     group.title,
-    ...group.tasks.map((task) => [task.title, ...task.followUps.map((one) => one.title)]),
+    ...group.tasks.map((task) => [task.title, ...task.blockers.map((one) => one.title)]),
   ])
 
 /** Доска с проектом, потоком и группой на первой машине, у второй - её копия. */
@@ -75,47 +75,48 @@ describe('встречные правки двух машин', () => {
     expect(await tasksOf(windows)).toEqual([['G', ['Офлайн']]])
   })
 
-  it('перенос задачи в цепочку и продолжение к ней с другой машины - всё в одной цепочке', async () => {
+  it('продолжение, заведённое прежней версией на другой машине, - задача, ждущая свою', async () => {
     const { mac, windows, groupId } = await twoMachines()
     const t1 = await mac.make({ kind: 'card.create', groupId, fields: { title: 'T1' } })
     const t2 = await mac.make({ kind: 'card.create', groupId, fields: { title: 'T2' } })
+    const f = await mac.make({ kind: 'card.create', groupId, fields: { title: 'F' } })
 
     await mac.sync.syncOnce()
     await windows.sync.syncOnce()
-    await mac.apply({ kind: 'card.move', id: t1, groupId: '', followUpOf: t2, beforeId: null })
-    await windows.make({ kind: 'card.create', groupId, followUpOf: t1, fields: { title: 'F' } })
-    await mac.sync.syncOnce()
+    // Прежняя версия на второй машине сделала F продолжением T1 - полем parent.
+    windows.book.write(f, { parent: t1, rank: 'zz' })
     await windows.sync.syncOnce()
     await mac.sync.syncOnce()
+    await windows.sync.syncOnce()
 
-    // Место F и T1 в цепочке могло совпасть (оба - первые в своих цепочках): порядок решает id,
-    // одинаково на обеих машинах. Главное - никто не пропал и корень один.
-    const [group] = (await tasksOf(mac)) ?? []
-    const [, chain] = group ?? []
-
-    expect(group?.length).toBe(2)
-    expect(chain?.[0]).toBe('T2')
-    expect([...(chain ?? [])].sort()).toEqual(['F', 'T1', 'T2'])
+    expect(await tasksOf(mac)).toEqual([['G', ['T1'], ['F', 'T1'], ['T2']]])
     expect(await tasksOf(windows)).toEqual(await tasksOf(mac))
+    expect(t2).toBeTruthy()
   })
 
-  it('встречные переносы задач друг к другу - цикл рвётся одинаково, ничего не пропадает', async () => {
+  it('встречные ожидания двух машин друг друга - обе ждут, ничего не пропадает', async () => {
     const { mac, windows, groupId } = await twoMachines()
     const a = await mac.make({ kind: 'card.create', groupId, fields: { title: 'A' } })
     const b = await mac.make({ kind: 'card.create', groupId, fields: { title: 'B' } })
 
     await mac.sync.syncOnce()
     await windows.sync.syncOnce()
-    await mac.apply({ kind: 'card.move', id: a, groupId: '', followUpOf: b, beforeId: null })
-    await windows.apply({ kind: 'card.move', id: b, groupId: '', followUpOf: a, beforeId: null })
+    await mac.apply({ kind: 'card.update', id: a, fields: { blockedBy: [b] } })
+    await windows.apply({ kind: 'card.update', id: b, fields: { blockedBy: [a] } })
     await mac.sync.syncOnce()
     await windows.sync.syncOnce()
     await mac.sync.syncOnce()
 
-    const cards = (await tasksOf(mac))?.[0]?.slice(1).flat()
-
-    expect(cards?.sort()).toEqual(['A', 'B'])
+    expect(await tasksOf(mac)).toEqual([['G', ['A', 'B'], ['B', 'A']]])
     expect(await tasksOf(windows)).toEqual(await tasksOf(mac))
+
+    // Круг человек разрывает сам: снятое ожидание снова открывает обе.
+    const { board } = await mac.apply({ kind: 'card.update', id: a, fields: { blockedBy: [] } })
+
+    expect(board.projects[0]?.flows[0]?.groups[0]?.tasks.map((one) => one.blocked)).toEqual([
+      false,
+      true,
+    ])
   })
 })
 

@@ -2,14 +2,14 @@ import type {
   TrackerDue,
   TrackerCard,
   TrackerFlow,
-  TrackerTask,
   TrackerBoard,
   TrackerGroup,
+  TrackerCardRef,
   TrackerProject,
   TrackerArchived,
   TrackerScenario,
 } from '@shared/tracker'
-import { cardLink } from '@shared/tracker-link'
+import { cardLink, groupLink } from '@shared/tracker-link'
 
 import { repeatView, autoRunView } from './tracker-repeat-args'
 import { timeOf } from './workstation-args'
@@ -30,6 +30,14 @@ const scenarioView = (scenario: TrackerScenario) => ({
   ...(Object.keys(scenario.inputs).length > 0 && { inputs: scenario.inputs }),
 })
 
+/** Связанная карточка: id, номер и заголовок; done - только когда ждать её уже не надо. */
+const refView = (ref: TrackerCardRef) => ({
+  id: ref.id,
+  ...(ref.number !== null && { number: ref.number }),
+  title: ref.title,
+  ...(ref.done && { done: true }),
+})
+
 export const cardView = (card: TrackerCard) => ({
   id: card.id,
   ...(card.number !== null && { number: card.number }),
@@ -41,6 +49,8 @@ export const cardView = (card: TrackerCard) => ({
   priority: card.priority,
   ...(card.doing && { in_progress: true }),
   ...(card.done && { done: true }),
+  ...(card.blockers.length > 0 && { waits_for: card.blockers.map(refView) }),
+  ...(card.blocked && { blocked: true }),
   ...(card.scenario && { scenario: scenarioView(card.scenario) }),
   ...autoRunView(card),
   ...(card.run && {
@@ -49,17 +59,12 @@ export const cardView = (card: TrackerCard) => ({
   ...(card.lock && { locked: card.lock }),
 })
 
-const taskView = (task: TrackerTask) => ({
-  ...cardView(task),
-  ...(task.followUps.length > 0 && { follow_ups: task.followUps.map(cardView) }),
-})
-
 const groupView = (group: TrackerGroup) => ({
   id: group.id,
   title: group.title,
   ...(group.subtitle && { subtitle: group.subtitle }),
   ...(group.day && { day: group.day }),
-  tasks: group.tasks.map(taskView),
+  tasks: group.tasks.map(cardView),
 })
 
 const flowView = (flow: TrackerFlow) => ({
@@ -95,8 +100,8 @@ export const boardView = (board: TrackerBoard, onlyId?: string) => {
   }
 }
 
-/** Где на доске лежит запись: её вид, родитель и задача, в цепочке которой она продолжение. */
-export type Spot = { view: unknown; parentId: string | null; chainOf: string | null }
+/** Где на доске лежит запись: её вид и родитель. */
+export type Spot = { view: unknown; parentId: string | null }
 
 type Row = { flow: TrackerFlow; projectId: string }
 
@@ -111,35 +116,22 @@ const groupsOf = (board: TrackerBoard) =>
 const tasksOf = (board: TrackerBoard) =>
   groupsOf(board).flatMap(({ group }) => group.tasks.map((task) => ({ task, groupId: group.id })))
 
-/** Все карточки открытой части доски: задачи и их продолжения. */
+/** Все карточки открытой части доски. */
 export const cardsOf = (board: TrackerBoard): TrackerCard[] =>
-  tasksOf(board).flatMap(({ task }) => [task, ...task.followUps])
-
-/** Задача, в цепочке которой стоит карточка (сама задача или её продолжение). */
-const chainTask = (board: TrackerBoard, cardId: string) =>
-  tasksOf(board).find(
-    ({ task }) => task.id === cardId || task.followUps.some((one) => one.id === cardId),
-  )
+  tasksOf(board).map(({ task }) => task)
 
 /** Запись на открытой части доски (архив не смотрится); null - её там нет. */
 export const locate = (board: TrackerBoard, id: string): Spot | null => {
   const project = board.projects.find((one) => one.id === id)
   const flow = flowsOf(board).find((one) => one.flow.id === id)
   const group = groupsOf(board).find((one) => one.group.id === id)
-  const chain = chainTask(board, id)
+  const card = tasksOf(board).find(({ task }) => task.id === id)
 
-  if (project) return { view: projectView(project), parentId: null, chainOf: null }
-  if (flow) return { view: flowView(flow.flow), parentId: flow.projectId, chainOf: null }
-  if (group) return { view: groupView(group.group), parentId: group.flowId, chainOf: null }
-  if (!chain) return null
-  if (chain.task.id === id)
-    return { view: taskView(chain.task), parentId: chain.groupId, chainOf: null }
+  if (project) return { view: projectView(project), parentId: null }
+  if (flow) return { view: flowView(flow.flow), parentId: flow.projectId }
+  if (group) return { view: groupView(group.group), parentId: group.flowId }
 
-  const followUp = chain.task.followUps.find((one) => one.id === id)
-
-  return followUp
-    ? { view: cardView(followUp), parentId: chain.groupId, chainOf: chain.task.id }
-    : null
+  return card ? { view: cardView(card.task), parentId: card.groupId } : null
 }
 
 const placedTasks = (board: TrackerBoard) =>
@@ -152,22 +144,18 @@ const placedTasks = (board: TrackerBoard) =>
 const titled = (one: { id: string; title: string }) => ({ id: one.id, title: one.title })
 
 /**
- * Одна карточка по ссылке из чата (tracker_card, ADR 0113): сама карточка (у задачи - с
- * продолжениями, у продолжения - задача, чьё оно), где лежит и ссылка. Путь проекта - чтобы
- * правка карточки из чужого проекта назвала её доску. null - на открытой части доски её нет.
+ * Одна карточка по ссылке из чата (tracker_card, ADR 0113): сама карточка с теми, кто её ждёт
+ * (ADR 0230), где лежит и ссылка. Путь проекта - чтобы правка карточки из чужого проекта назвала
+ * её доску. null - на открытой части доски её нет.
  */
 export const cardPlaceView = (board: TrackerBoard, id: string) => {
-  const spot = placedTasks(board).find(
-    ({ task }) => task.id === id || task.followUps.some((one) => one.id === id),
-  )
+  const spot = placedTasks(board).find(({ task }) => task.id === id)
 
   if (!spot) return null
 
-  const followUp = spot.task.followUps.find((one) => one.id === id)
-
   return {
-    ...(followUp ? cardView(followUp) : taskView(spot.task)),
-    ...(followUp && { follow_up_of: titled(spot.task) }),
+    ...cardView(spot.task),
+    ...(spot.task.unblocks.length > 0 && { waited_by: spot.task.unblocks.map(refView) }),
     link: cardLink(id),
     project_path: board.projectPath,
     tracker_project: titled(spot.project),
@@ -176,11 +164,31 @@ export const cardPlaceView = (board: TrackerBoard, id: string) => {
   }
 }
 
-/** Куда встаёт запись: вкладки, потоки проекта, группы потока, задачи группы, цепочка задачи. */
-export type Slot =
-  | { kind: 'project' }
-  | { kind: 'flow' | 'group' | 'task'; parentId: string }
-  | { kind: 'followUp'; cardId: string }
+/**
+ * Группа по ссылке из чата (tracker_group, ADR 0230): человек тянет в чат шапку группы, и это
+ * ссылка на все её задачи сразу. Задачи с их ссылками, где лежит группа и её ссылка.
+ */
+export const groupPlaceView = (board: TrackerBoard, id: string) => {
+  const spot = board.projects
+    .flatMap((project) =>
+      project.flows.flatMap((flow) => flow.groups.map((group) => ({ project, flow, group }))),
+    )
+    .find(({ group }) => group.id === id)
+
+  if (!spot) return null
+
+  return {
+    ...groupView(spot.group),
+    tasks: spot.group.tasks.map((task) => ({ ...cardView(task), link: cardLink(task.id) })),
+    link: groupLink(id),
+    project_path: board.projectPath,
+    tracker_project: titled(spot.project),
+    flow: titled(spot.flow),
+  }
+}
+
+/** Куда встаёт запись: вкладки, потоки проекта, группы потока, задачи группы. */
+export type Slot = { kind: 'project' } | { kind: 'flow' | 'group' | 'task'; parentId: string }
 
 const ids = (list: readonly { id: string }[]) => list.map((one) => one.id)
 
@@ -203,11 +211,6 @@ export const slotOrder = (board: TrackerBoard, slot: Slot): string[] | null => {
       const row = groupsOf(board).find((one) => one.group.id === slot.parentId)
 
       return row ? ids(row.group.tasks) : null
-    }
-    case 'followUp': {
-      const row = chainTask(board, slot.cardId)
-
-      return row ? ids(row.task.followUps) : null
     }
   }
 }

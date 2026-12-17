@@ -1,6 +1,7 @@
 import { it, expect, describe, afterEach } from 'vitest'
 
 import type { Scenario } from '@shared/scenarios'
+import type { TrackerSendRequest } from '@shared/tracker'
 
 import { scenario } from './tracker-scenarios-fake'
 import { PLACE, runsKit } from './tracker-test-kit'
@@ -22,9 +23,9 @@ const setup = async (shelf: Scenario[]) => {
 describe('отправка в очередь', () => {
   it('группа уходит одной очередью по порядку доски; без сценария - пометкой, сделанные - нет', async () => {
     const kit = await setup([scenario('fix', ['task'])])
-    const a = await kit.card('A', {})
 
-    await kit.card('A2', {}, { followUpOf: a })
+    await kit.card('A', {})
+    await kit.card('A2', {})
     await kit.card('Без сценария', null)
     await kit.card('Сделано', {}, { done: true })
     await kit.card('B', { inputs: { task: 'Сделай {{title}}: {{description}}' } })
@@ -60,6 +61,46 @@ describe('отправка в очередь', () => {
     })
 
     expect(again).toEqual({ ok: false, code: 'nothingToSend', cardId: null })
+  })
+
+  it('та, которую ждут, уходит раньше ждущей; ждущая пометку остаётся на доске (ADR 0230)', async () => {
+    const kit = await setup([scenario('fix', ['task'])])
+    const summary = await kit.card('Итог', {})
+    const build = await kit.card('Сборка', {})
+    const manual = await kit.card('Проверка руками', null)
+
+    await kit.apply({ kind: 'card.update', id: summary, fields: { blockedBy: [build] } })
+    await kit.card('После проверки', {}, { blockedBy: [manual] })
+
+    const outcome = await kit.runs.send(PLACE, {
+      source: { kind: 'group', groupId: kit.groupId },
+      target: { kind: 'new', worktree: false },
+    })
+    const titles = kit.started.map((request) => request.inputs.task?.split('\n')[0])
+
+    expect(outcome.ok && [...outcome.sent].length).toBe(2)
+    expect(titles).toEqual(['Сборка', 'Итог'])
+    expect(kit.placeholders.map(({ title }) => title)).toEqual(['Проверка руками'])
+  })
+
+  it('одну ждущую не отправить, пока то, чего она ждёт, не стоит раньше в той же очереди', async () => {
+    const kit = await setup([scenario('fix', ['task'])])
+    const build = await kit.card('Сборка', {})
+    const summary = await kit.card('Итог', {}, { blockedBy: [build] })
+    const one = (cardId: string, target: TrackerSendRequest['target']) =>
+      kit.runs.send(PLACE, { source: { kind: 'card', cardId }, target })
+
+    expect(await one(summary, { kind: 'new', worktree: false })).toEqual({
+      ok: false,
+      code: 'blocked',
+      cardId: summary,
+    })
+
+    const sent = await one(build, { kind: 'new', worktree: false })
+    const queueId = sent.ok ? sent.queueId : ''
+
+    expect(await one(summary, { kind: 'new', worktree: false })).toMatchObject({ code: 'blocked' })
+    expect((await one(summary, { kind: 'queue', queueId })).ok).toBe(true)
   })
 
   it('пометка первой открывает очередь; одни пометки - отправлять нечего', async () => {

@@ -75,8 +75,10 @@ const TRACKER_WORDS: Record<TrackerCode, string> = {
     'The due date is not a real date: YYYY-MM-DD, optionally with a time HH:MM (00:00-23:59).',
   badDay: 'The day of a group is not a real date: YYYY-MM-DD, or an empty string to clear it.',
   badRepeat: `The repeat is wrong: unit is day, week, month or year, every is 1-${TRACKER_REPEAT_MAX}, weekdays are mon-sun, start is YYYY-MM-DD.`,
-  badFollowUp:
-    'A follow-up goes after a task that is not deleted, and a task cannot follow itself or one of its own follow-ups.',
+  badBlocker:
+    'A card waits only for live cards of its own board - not for itself and not for a card that waits for it, directly or through others.',
+  blocked:
+    'The card waits for cards that are not done yet (waits_for): it can be marked done, in progress or sent to a queue only after they are done.',
   badScenario:
     'The scenario binding is wrong: scenario_id is required, scope is project or user, inputs are texts.',
   tooLong: `Too long: a title or subtitle takes up to ${TRACKER_LIMITS.title} characters, a description up to ${TRACKER_LIMITS.description}.`,
@@ -91,7 +93,7 @@ const SEND_WORDS: Record<TrackerSendCode, string> = {
   ...SCENARIO_WORDS,
   ...TRACKER_WORDS,
   nothingToSend:
-    'Nothing to send: every card there is done, has no scenario or is already waiting or running in a queue.',
+    'Nothing to send: every card there is done, has no scenario, is already waiting or running in a queue, or waits for cards the queue will not do before it.',
   noScenario: 'The card has no scenario: bind one first (tracker_save_card scenario).',
   alreadyQueued: 'The card is already in a queue: wait for it or remove it from the queue first.',
 }

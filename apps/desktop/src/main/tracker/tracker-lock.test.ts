@@ -31,9 +31,7 @@ const sentCard = async () => {
   const cardNow = async () => {
     const board = await kit.service.board(PLACE)
     const cards = board.projects.flatMap((project) =>
-      project.flows.flatMap((flow) =>
-        flow.groups.flatMap((group) => group.tasks.flatMap((task) => [task, ...task.followUps])),
-      ),
+      project.flows.flatMap((flow) => flow.groups.flatMap((group) => group.tasks)),
     )
 
     return cards.find((card) => card.id === id)

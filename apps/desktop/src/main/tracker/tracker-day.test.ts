@@ -26,20 +26,17 @@ const weekKit = async () => {
   const card = (
     groupId: string,
     title: string,
-    extra: { due?: TrackerDue | null; followUpOf?: string } = {},
+    extra: { due?: TrackerDue | null; blockedBy?: string[] } = {},
   ) =>
     kit.make({
       kind: 'card.create',
       groupId,
-      ...(extra.followUpOf ? { followUpOf: extra.followUpOf } : {}),
-      fields: { title, due: extra.due ?? null },
+      fields: { title, due: extra.due ?? null, blockedBy: extra.blockedBy ?? [] },
     })
   const toGroup = (id: string, groupId: string, beforeId: string | null = null) =>
-    kit.apply({ kind: 'card.move', id, groupId, followUpOf: null, beforeId })
-  const toChain = (id: string, followUpOf: string) =>
-    kit.apply({ kind: 'card.move', id, groupId: '', followUpOf, beforeId: null })
+    kit.apply({ kind: 'card.move', id, groupId, beforeId })
 
-  return { ...kit, flowId, wednesday, friday, misc, card, toGroup, toChain }
+  return { ...kit, flowId, wednesday, friday, misc, card, toGroup }
 }
 
 const day = (date: string, time: string | null = null): TrackerDue => ({ date, time })
@@ -50,7 +47,7 @@ const dues = (board: TrackerBoard) =>
     board.projects
       .flatMap((project) => project.flows)
       .flatMap((flow) => flow.groups)
-      .flatMap((group) => group.tasks.flatMap((task) => [task, ...task.followUps]))
+      .flatMap((group) => group.tasks)
       .map((card) => [card.title, card.due]),
   )
 
@@ -75,7 +72,7 @@ describe('колонка за день (ADR 0181)', () => {
     ).rejects.toThrow('отказ badDay')
   })
 
-  it('задача из среды в пятницу: срок на пятницу со своим временем, продолжения - на столько же', async () => {
+  it('задача из среды в пятницу: срок на пятницу со своим временем, ждущие её - на своих днях', async () => {
     const kit = await weekKit()
     const reply = await kit.card(kit.wednesday, 'Ответ Service Desk', {
       due: day('2026-12-09', '08:00'),
@@ -83,50 +80,31 @@ describe('колонка за день (ADR 0181)', () => {
 
     await kit.card(kit.wednesday, 'Проверить ответ', {
       due: day('2026-12-10', '17:45'),
-      followUpOf: reply,
+      blockedBy: [reply],
     })
-    await kit.card(kit.wednesday, 'Когда-нибудь', { followUpOf: reply })
 
     const { board } = await kit.toGroup(reply, kit.friday)
 
     expect(dues(board)).toEqual({
       'Ответ Service Desk': day('2026-12-11', '08:00'),
-      'Проверить ответ': day('2026-12-12', '17:45'),
-      'Когда-нибудь': null,
+      'Проверить ответ': day('2026-12-10', '17:45'),
     })
   })
 
-  it('срок не совпадал с колонкой: карточка встаёт на день колонки, продолжения - на тот же сдвиг', async () => {
+  it('срок не совпадал с колонкой: карточка встаёт на день колонки', async () => {
     const kit = await weekKit()
     const course = await kit.card(kit.wednesday, 'Курс', { due: day('2026-12-21') })
 
-    await kit.card(kit.wednesday, 'EIP за курс', { due: day('2026-12-22'), followUpOf: course })
-
-    const { board } = await kit.toGroup(course, kit.friday)
-
-    expect(dues(board)).toEqual({ Курс: day('2026-12-11'), 'EIP за курс': day('2026-12-12') })
+    expect(dues((await kit.toGroup(course, kit.friday)).board)).toEqual({ Курс: day('2026-12-11') })
   })
 
-  it('без срока: из колонки без дня - весь день колонки, продолжения не трогаются', async () => {
+  it('без срока - весь день колонки', async () => {
     const kit = await weekKit()
     const loose = await kit.card(kit.misc, 'Без срока')
 
-    await kit.card(kit.misc, 'Потом', { due: day('2026-12-20'), followUpOf: loose })
-
-    const { board } = await kit.toGroup(loose, kit.friday)
-
-    expect(dues(board)).toEqual({ 'Без срока': day('2026-12-11'), Потом: day('2026-12-20') })
-  })
-
-  it('без срока из колонки за день: сдвиг продолжений считается от её дня', async () => {
-    const kit = await weekKit()
-    const loose = await kit.card(kit.wednesday, 'Без срока')
-
-    await kit.card(kit.wednesday, 'Потом', { due: day('2026-12-10'), followUpOf: loose })
-
-    const { board } = await kit.toGroup(loose, kit.friday)
-
-    expect(dues(board)).toEqual({ 'Без срока': day('2026-12-11'), Потом: day('2026-12-12') })
+    expect(dues((await kit.toGroup(loose, kit.friday)).board)).toEqual({
+      'Без срока': day('2026-12-11'),
+    })
   })
 
   it('внутри колонки и в колонку без дня срок не меняется', async () => {
@@ -143,46 +121,14 @@ describe('колонка за день (ADR 0181)', () => {
     })
   })
 
-  it('продолжение в цепочку задачи другой колонки встаёт на её день', async () => {
-    const kit = await weekKit()
-    const answer = await kit.card(kit.wednesday, 'Ответ банку', { due: day('2026-12-09') })
-    const reaction = await kit.card(kit.wednesday, 'Реакция банка', {
-      due: day('2026-12-10', '10:00'),
-      followUpOf: answer,
-    })
-    const meeting = await kit.card(kit.friday, 'Встреча', { due: day('2026-12-11', '08:00') })
-
-    expect(dues((await kit.toChain(reaction, meeting)).board)).toMatchObject({
-      'Ответ банку': day('2026-12-09'),
-      'Реакция банка': day('2026-12-11', '10:00'),
-    })
-  })
-
-  it('задача уходит в чужую цепочку другой колонки вместе с продолжениями и их сдвигом', async () => {
-    const kit = await weekKit()
-    const task = await kit.card(kit.wednesday, 'Черновик', { due: day('2026-12-09') })
-
-    await kit.card(kit.wednesday, 'Ревью черновика', { due: day('2026-12-10'), followUpOf: task })
-
-    const meeting = await kit.card(kit.friday, 'Встреча', { due: day('2026-12-11') })
-
-    expect(dues((await kit.toChain(task, meeting)).board)).toEqual({
-      Встреча: day('2026-12-11'),
-      Черновик: day('2026-12-11'),
-      'Ревью черновика': day('2026-12-12'),
-    })
-  })
-
-  it('закрытая карточка (выполнена сценарием, ADR 0110) едет без смены срока, продолжения - тоже', async () => {
+  it('закрытая карточка (выполнена сценарием, ADR 0110) едет без смены срока', async () => {
     const kit = await weekKit()
     const done = await kit.card(kit.wednesday, 'Сделано сценарием', { due: day('2026-12-09') })
 
-    await kit.card(kit.wednesday, 'Проверка', { due: day('2026-12-10'), followUpOf: done })
     kit.book.write(done, { done: true, doneByRun: true })
 
     expect(dues((await kit.toGroup(done, kit.friday)).board)).toEqual({
       'Сделано сценарием': day('2026-12-09'),
-      Проверка: day('2026-12-10'),
     })
   })
 

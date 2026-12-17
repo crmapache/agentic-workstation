@@ -24,22 +24,15 @@ const groupIn = async (
   const flowId = await kit.make({ kind: 'flow.create', projectId, title: 'F' }, place)
   const groupId = await kit.make({ kind: 'group.create', flowId, title: 'G' }, place)
 
-  return (title: string, followUpOf?: string) =>
-    kit.make(
-      { kind: 'card.create', groupId, fields: { title }, ...(followUpOf ? { followUpOf } : {}) },
-      place,
-    )
+  return (title: string) => kit.make({ kind: 'card.create', groupId, fields: { title } }, place)
 }
 
 const numbersOf = (board: TrackerBoard) =>
-  board.projects[0]?.flows[0]?.groups[0]?.tasks.flatMap((task) => [
-    [task.title, task.number],
-    ...task.followUps.map((one) => [one.title, one.number]),
-  ])
+  board.projects[0]?.flows[0]?.groups[0]?.tasks.map((task) => [task.title, task.number])
 
 /** Карточка в книге в обход правок - как пришла бы с машины, где номеров ещё не было. */
 const bare = (book: TrackerBook, title: string, extra: Record<string, unknown> = {}) =>
-  book.create('card', { title, group: 'g', parent: '', rank: 'a', ...extra })
+  book.create('card', { title, group: 'g', rank: 'a', ...extra })
 
 const numberIn = (book: TrackerBook, id: string) => {
   const record = book.get(id)
@@ -48,17 +41,16 @@ const numberIn = (book: TrackerBook, id: string) => {
 }
 
 describe('номер карточки', () => {
-  it('один счёт на все проекты: задачи и продолжения по порядку создания', async () => {
+  it('один счёт на все проекты, по порядку создания', async () => {
     const kit = await trackerKit()
 
     kits.push(kit)
 
     const here = await groupIn(kit)
     const there = await groupIn(kit, OTHER)
-    const first = await here('A')
-
+    await here('A')
     await there('B')
-    await here('A2', first)
+    await here('A2')
     await there('C')
 
     expect(numbersOf(await kit.service.board(PLACE))).toEqual([

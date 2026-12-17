@@ -19,6 +19,7 @@ import type {
   TrackerSendRequest,
 } from '@shared/tracker'
 import { isInQueue } from '@shared/tracker'
+import { queuePlan } from '@shared/tracker-queue-plan'
 import { dueKey } from '@shared/tracker-repeat'
 
 import type { RunLink } from './tracker-book'
@@ -76,8 +77,8 @@ const refusedCard = (item: Prepared, lead: Prepared | null, code: ScenarioCode):
 
 /**
  * Карточки трекера в очередях сценариев (ADR 0101). Отправка проверяет все карточки до первого
- * запуска и ставит их по одной в порядке доски: первая открывает очередь (или встаёт в
- * выбранную), остальные - за ней. Связь «карточка → элемент очереди» живёт только на этом
+ * запуска и ставит их по одной в порядке доски, а ту, которую ждут, - раньше ждущей (ADR 0230):
+ * первая открывает очередь (или встаёт в выбранную), остальные - за ней. Связь «карточка → элемент очереди» живёт только на этом
  * компьютере; когда элемент сделан, карточка отмечается выполненной (повторяющаяся - переезжает на
  * следующий срок) - один раз: снятую потом руками галочку очередь назад не ставит.
  */
@@ -163,6 +164,13 @@ export class TrackerRuns {
       local: this.tracker.local(),
     }
     const tree = new TrackerTree(this.tracker.book.records())
+    const queueId = request.target.kind === 'queue' ? request.target.queueId : null
+    // Карточка, которую ждут, - любая на доске: та, что уже в очереди, среди отправляемых не стоит.
+    const anyCard = (id: string) => {
+      const record = tree.alive(id, 'card')
+
+      return record ? cardOf(record, ctx.local, tree) : null
+    }
     let cards: TrackerCard[]
     let groupTitle: string | null = null
 
@@ -171,17 +179,23 @@ export class TrackerRuns {
         const group = openBranch(ctx, tree, request.source.groupId, 'group')
 
         groupTitle = textOf(group, 'title')
-        cards = tree
-          .tasks(group.id)
-          .flatMap((task) => [task, ...tree.followUps(task.id)])
-          .map((one) => cardOf(one.record, ctx.local))
-          .filter((card) => isQueueable(card, request.target))
+        // Ждущие то, что очередь не сделает раньше них, остаются на доске (ADR 0230).
+        cards = queuePlan(
+          tree
+            .tasks(group.id)
+            .map((one) => cardOf(one.record, ctx.local, tree))
+            .filter((card) => isQueueable(card, request.target)),
+          queueId,
+          anyCard,
+        ).send
       } else {
         const record = own(ctx, tree, request.source.cardId, 'card')
-        const card = cardOf(record, ctx.local)
+        const card = cardOf(record, ctx.local, tree)
 
         if (!card.scenario) return { ok: false, code: 'noScenario', cardId: card.id }
         if (isInQueue(card.run)) return { ok: false, code: 'alreadyQueued', cardId: card.id }
+        if (queuePlan([card], queueId, anyCard).waiting.length > 0)
+          return { ok: false, code: 'blocked', cardId: card.id }
 
         cards = [card]
       }

@@ -24,9 +24,13 @@ const card = (id: string): TrackerCard => ({
   autoRunSent: false,
   run: null,
   lock: null,
+  blockedBy: [],
+  blockers: [],
+  blocked: false,
+  unblocks: [],
 })
 
-/** Доска: два потока, в первом две группы; в группе g1 задачи a (с продолжениями a1, a2) и b. */
+/** Доска: два потока, в первом две группы; в группе g1 задачи a, a1, a2 и b, в g2 - c. */
 const PROJECT: TrackerProject = {
   id: 'p',
   title: 'P',
@@ -42,17 +46,14 @@ const PROJECT: TrackerProject = {
           title: 'G1',
           subtitle: '',
           day: null,
-          tasks: [
-            { ...card('a'), followUps: [card('a1'), card('a2')] },
-            { ...card('b'), followUps: [] },
-          ],
+          tasks: [card('a'), card('a1'), card('a2'), card('b')],
         },
         {
           id: 'g2',
           title: 'G2',
           subtitle: '',
           day: null,
-          tasks: [{ ...card('c'), followUps: [] }],
+          tasks: [card('c')],
         },
       ],
     },
@@ -63,54 +64,27 @@ const PROJECT: TrackerProject = {
 const near = neighboursOf(PROJECT)
 const RECT: Rect = { left: 100, top: 100, width: 200, height: 80 }
 
-const cardHit = (id: string, followUp = false) => ({
-  kind: 'card' as const,
-  id,
-  groupId: 'g1',
-  followUp,
-  rect: RECT,
-  gap: 12,
-  chainGap: 12,
-})
+const cardHit = (id: string) => ({ kind: 'card' as const, id, groupId: 'g1', rect: RECT, gap: 12 })
 
 describe('место броска карточки', () => {
-  it('задача: верхняя половина - перед ней, нижняя - перед следующей; линия посреди зазора', () => {
+  it('верхняя половина - перед ней, нижняя - перед следующей; линия посреди зазора', () => {
     const above = placeOf(cardHit('b'), 150, 110, { kind: 'card', id: 'c' }, near)
 
-    expect(above?.place).toEqual({ kind: 'card', groupId: 'g1', followUpOf: null, beforeId: 'b' })
+    expect(above?.place).toEqual({ kind: 'card', groupId: 'g1', beforeId: 'b' })
     expect(above?.mark).toEqual({ axis: 'h', x: 100, y: 94, length: 200 })
     expect(placeOf(cardHit('b'), 150, 170, { kind: 'card', id: 'c' }, near)).toMatchObject({
       place: { beforeId: null },
       mark: { y: 186 },
     })
-  })
-
-  it('правый край задачи - первой в её цепочке, даже если продолжений нет', () => {
-    expect(placeOf(cardHit('b'), 290, 110, { kind: 'card', id: 'c' }, near)).toEqual({
-      place: { kind: 'card', groupId: 'g1', followUpOf: 'b', beforeId: null },
-      mark: { axis: 'v', x: 306, y: 100, length: 80 },
-    })
-    expect(placeOf(cardHit('a'), 290, 110, { kind: 'card', id: 'c' }, near)?.place).toMatchObject({
-      followUpOf: 'a',
-      beforeId: 'a1',
-    })
-  })
-
-  it('продолжение: левая половина - перед ним в цепочке, правая - после', () => {
-    expect(placeOf(cardHit('a1', true), 120, 140, { kind: 'card', id: 'b' }, near)?.place).toEqual({
+    expect(placeOf(cardHit('a'), 290, 170, { kind: 'card', id: 'c' }, near)?.place).toEqual({
       kind: 'card',
       groupId: 'g1',
-      followUpOf: 'a',
       beforeId: 'a1',
     })
-    expect(
-      placeOf(cardHit('a1', true), 280, 140, { kind: 'card', id: 'b' }, near)?.place,
-    ).toMatchObject({ followUpOf: 'a', beforeId: 'a2' })
   })
 
-  it('задачу не кладут в её же цепочку и на неё саму', () => {
-    expect(placeOf(cardHit('a1', true), 120, 140, { kind: 'card', id: 'a' }, near)).toBeNull()
-    expect(placeOf(cardHit('a'), 290, 140, { kind: 'card', id: 'a' }, near)).toBeNull()
+  it('на саму себя места нет', () => {
+    expect(placeOf(cardHit('a'), 150, 140, { kind: 'card', id: 'a' }, near)).toBeNull()
   })
 
   it('колонка мимо карточек - в конец группы', () => {
@@ -119,14 +93,13 @@ describe('место броска карточки', () => {
     expect(placeOf(group, 150, 300, { kind: 'card', id: 'a' }, near)?.place).toEqual({
       kind: 'card',
       groupId: 'g2',
-      followUpOf: null,
       beforeId: null,
     })
   })
 })
 
 describe('место группы и потока', () => {
-  // Ряд: g1 - широкая колонка (цепочки) с узкой шапкой, g2 правее, зазор 16.
+  // Ряд: g1 - колонка шире своей шапки, g2 правее, зазор 16.
   const row = {
     kind: 'row' as const,
     flowId: 'f1',

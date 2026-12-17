@@ -146,18 +146,9 @@ describe('строка описания - кусками', () => {
 })
 
 describe('заголовок окна карточки', () => {
-  it('новая - задача или продолжение; открытая - чтение или правка', () => {
-    expect(cardModalTitleKey({ isNew: true, followUp: false, editing: true })).toBe(
-      'tracker.cardModal.newTask',
-    )
-    expect(cardModalTitleKey({ isNew: true, followUp: true, editing: true })).toBe(
-      'tracker.cardModal.newFollowUp',
-    )
-    expect(cardModalTitleKey({ isNew: false, followUp: false, editing: false })).toBe(
-      'tracker.cardModal.edit',
-    )
-    expect(cardModalTitleKey({ isNew: false, followUp: false, editing: true })).toBe(
-      'tracker.cardModal.editing',
-    )
+  it('новая - задача; открытая - чтение или правка', () => {
+    expect(cardModalTitleKey({ isNew: true, editing: true })).toBe('tracker.cardModal.newTask')
+    expect(cardModalTitleKey({ isNew: false, editing: false })).toBe('tracker.cardModal.edit')
+    expect(cardModalTitleKey({ isNew: false, editing: true })).toBe('tracker.cardModal.editing')
   })
 })

@@ -33,7 +33,7 @@ const OP_KINDS: readonly TrackerOpKind[] = [
 /** Поля со строкой-id: должны быть строкой, если есть. */
 const ID_FIELDS = ['id', 'projectId', 'flowId', 'groupId'] as const
 /** Поля «место»: строка или null. */
-const PLACE_FIELDS = ['beforeId', 'followUpOf'] as const
+const PLACE_FIELDS = ['beforeId'] as const
 /** Поля текста: строка, если есть. */
 const TEXT_FIELDS = ['title', 'subtitle', 'description'] as const
 

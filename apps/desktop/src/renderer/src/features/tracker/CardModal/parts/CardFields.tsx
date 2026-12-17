@@ -6,6 +6,7 @@ import { TextField } from '@agentic-workstation/ui/TextField'
 
 import styles from '../CardModal.module.scss'
 import type { CardFieldsProps } from '../CardModal.types'
+import { WaitsForField } from '../../WaitsForField/WaitsForField'
 import { AutoRunField } from './AutoRunField'
 import { DueFields } from './DueFields'
 import { PriorityField } from './PriorityField'
@@ -14,11 +15,20 @@ import { ScenarioFields } from './ScenarioFields'
 import { StatusField } from './StatusField'
 
 /**
- * Карточка в правке: заголовок, подзаголовок, описание, срок с повтором, приоритет, статус,
- * сценарий с его полями и запуск в срок. Закрытая карточка (ADR 0110) правит только текст и
- * статус (ADR 0215): остальное выключено группами. Правку начали с чтения - фокус сразу в заголовок.
+ * Карточка в правке: заголовок, подзаголовок, описание, срок с повтором, приоритет, статус, кого
+ * она ждёт (ADR 0230), сценарий с его полями и запуск в срок. Закрытая карточка (ADR 0110) правит
+ * только текст и статус (ADR 0215): остальное выключено группами. Правку начали с чтения - фокус
+ * сразу в заголовок.
  */
-export const CardFields = ({ form, scenarios, card, today, now, isLocked }: CardFieldsProps) => {
+export const CardFields = ({
+  form,
+  scenarios,
+  board,
+  card,
+  today,
+  now,
+  isLocked,
+}: CardFieldsProps) => {
   const { t } = useTranslation()
   const root = useRef<HTMLDivElement>(null)
 
@@ -55,6 +65,14 @@ export const CardFields = ({ form, scenarios, card, today, now, isLocked }: Card
         </fieldset>
         <StatusField form={form} />
       </div>
+      <fieldset disabled={isLocked} className={styles.group}>
+        <WaitsForField
+          value={form.blockedBy}
+          board={board}
+          card={card}
+          onChange={(value) => form.set('blockedBy', value)}
+        />
+      </fieldset>
       <fieldset disabled={isLocked} className={styles.group}>
         <ScenarioFields form={form} scenarios={scenarios} />
         {form.scenario && <AutoRunField form={form} card={card} now={now} />}

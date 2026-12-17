@@ -21,9 +21,10 @@ import { trackerError } from './workstation-words'
 
 type NewCard = Partial<TrackerCardFields> & { title: string }
 
-type Planned = { fields: NewCard; followUps: { fields: NewCard; where: string }[]; where: string }
+/** Карточка пачки; steps - номера карточек той же пачки (с 1), которых она ждёт. */
+type Planned = { fields: NewCard; steps: number[]; where: string }
 
-type Made = { id: string; follow_ups?: string[] }
+type Made = { id: string }
 
 /** Карточек за один вызов: пачка из разговора, а не перенос целой доски. */
 const BATCH_MAX = 100
@@ -47,53 +48,53 @@ const at = <T>(where: string, read: () => T): T => {
  * Карточка пачки: разобрана и проверена той же проверкой, что у правки трекера, - отказ по
  * сроку или длине виден до первой созданной карточки.
  */
-const plannedCard = (value: unknown, where: string): NewCard =>
+const plannedCard = (value: unknown, where: string, ports: WorkstationPorts): NewCard =>
   at(where, () => {
     if (!isRecord(value)) throw new ArgumentError('a card is an object')
 
-    const fields = { ...cardFieldsArg(value), title: textArg(value, 'title') ?? '' }
+    const fields = { ...cardFieldsArg(value, ports), title: textArg(value, 'title') ?? '' }
 
     cardFieldsOf(fields)
 
     return fields
   })
 
-const planOf = (args: Record<string, unknown>): Planned[] => {
+/** Номера карточек той же пачки, которых карточка ждёт: только тех, что стоят выше неё. */
+const stepsOf = (value: unknown, index: number, where: string): number[] => {
+  if (value === undefined) return []
+  if (
+    !Array.isArray(value) ||
+    value.some((one) => !Number.isInteger(one) || Number(one) < 1 || Number(one) > index)
+  )
+    throw new ArgumentError(
+      `${where}.waits_for_steps: positions of cards earlier in this call, 1 for the first${index === 0 ? ' - the first card has none' : ''}`,
+    )
+
+  return [...new Set(value as number[])]
+}
+
+const planOf = (args: Record<string, unknown>, ports: WorkstationPorts): Planned[] => {
   const cards = args['cards']
 
   if (!Array.isArray(cards) || cards.length === 0)
     throw new ArgumentError('"cards" is a list of cards, at least one')
+  if (cards.length > BATCH_MAX)
+    throw new ArgumentError(`Up to ${BATCH_MAX} cards a call: split the list.`)
 
-  const planned = cards.map((card: unknown, index): Planned => {
+  return cards.map((card: unknown, index): Planned => {
     const where = `cards[${index}]`
-    const fields = plannedCard(card, where)
-    const raw = isRecord(card) ? card['follow_ups'] : undefined
 
-    if (raw !== undefined && !Array.isArray(raw))
-      throw new ArgumentError(`${where}.follow_ups is a list of cards`)
-
-    const followUps = (raw ?? []).map((one: unknown, step) => {
-      const spot = `${where}.follow_ups[${step}]`
-
-      if (isRecord(one) && one['follow_ups'] !== undefined)
-        throw new ArgumentError(`${spot}: follow-ups do not nest - list them all in one follow_ups`)
-
-      return { fields: plannedCard(one, spot), where: spot }
-    })
-
-    return { fields, followUps, where }
+    return {
+      fields: plannedCard(card, where, ports),
+      steps: stepsOf(isRecord(card) ? card['waits_for_steps'] : undefined, index, where),
+      where,
+    }
   })
-  const total = planned.reduce((sum, card) => sum + 1 + card.followUps.length, 0)
-
-  if (total > BATCH_MAX)
-    throw new ArgumentError(`Up to ${BATCH_MAX} cards a call (follow-ups count): split the list.`)
-
-  return planned
 }
 
 /** Сценарии всех карточек пачки - до первой созданной: отказ называет карточку. */
 const checkPlanned = async (ports: WorkstationPorts, projectPath: string, planned: Planned[]) => {
-  for (const one of planned.flatMap((card) => [card, ...card.followUps])) {
+  for (const one of planned) {
     try {
       await checkBindings(ports, projectPath, [one.fields.scenario])
     } catch (error) {
@@ -124,20 +125,11 @@ const createAll = async (
   }
 
   for (const card of planned) {
-    const task: Made = {
-      id: await make({ kind: 'card.create', groupId, fields: card.fields }, card.where),
-    }
+    const steps = card.steps.flatMap((step) => made[step - 1]?.id ?? [])
+    const blockedBy = [...new Set([...(card.fields.blockedBy ?? []), ...steps])]
+    const fields = { ...card.fields, ...(blockedBy.length > 0 && { blockedBy }) }
 
-    made.push(task)
-
-    for (const followUp of card.followUps) {
-      const id = await make(
-        { kind: 'card.create', groupId: '', followUpOf: task.id, fields: followUp.fields },
-        followUp.where,
-      )
-
-      task.follow_ups = [...(task.follow_ups ?? []), id]
-    }
+    made.push({ id: await make({ kind: 'card.create', groupId, fields }, card.where) })
   }
 
   return made
@@ -149,8 +141,8 @@ export const TRACKER_CARD_TOOLS: NativeTool<WorkstationPorts>[] = [
     name: 'tracker_save_card',
     description: [
       'Create a card or change one (id: give only what changes; to move it use tracker_move).',
-      'A new card is a task at the end of a group (group_id) or a follow-up at the end of a task chain (follow_up_of: the task or any of its follow-ups); before_id puts it before that card instead.',
-      'A next step of the work is a task of the group; a follow-up is only what to do after its task is done, like checking later that it worked.',
+      'A new card is a task at the end of a group (group_id); before_id puts it before that card instead.',
+      'A next step of the work is a task of the group; a task that can be done only after other tasks are (from any group or flow, even a check later that a task worked) waits for them: waits_for. Until they are done it is blocked - it cannot be marked done or sent to a queue.',
     ].join(' '),
     access: 'write',
     inputSchema: {
@@ -159,7 +151,6 @@ export const TRACKER_CARD_TOOLS: NativeTool<WorkstationPorts>[] = [
         project: PROJECT_ARG,
         id: { type: 'string', description: 'The card to change. Without it a new one is made.' },
         group_id: { type: 'string' },
-        follow_up_of: { type: 'string' },
         before_id: { type: 'string' },
         ...CARD_FIELDS_SCHEMA,
       },
@@ -167,37 +158,27 @@ export const TRACKER_CARD_TOOLS: NativeTool<WorkstationPorts>[] = [
     run: async (args, ports, call) => {
       const place = trackerPlaceOf(args, call, ports)
       const id = stringArg(args, 'id')
-      const fields = cardFieldsArg(args)
+      const fields = cardFieldsArg(args, ports)
 
-      if (id) noMove(args, ['group_id', 'follow_up_of', 'before_id'])
+      if (id) noMove(args, ['group_id', 'before_id'])
 
       await checkBindings(ports, place.rootPath, [fields.scenario])
 
       if (id) return savedView(args, call, ports, { kind: 'card.update', id, fields })
 
       const groupId = stringArg(args, 'group_id')
-      const followUpOf = stringArg(args, 'follow_up_of')
       const beforeId = stringArg(args, 'before_id') ?? null
 
-      if (Boolean(groupId) === Boolean(followUpOf))
-        throw new ArgumentError(
-          'A new card needs group_id (a task of that group) or follow_up_of (a follow-up in that task chain) - one of them.',
-        )
+      if (!groupId)
+        throw new ArgumentError('A new card needs group_id: it is a task of that group.')
 
       if (beforeId) {
-        checkBefore(
-          await ports.tracker.board(place),
-          beforeId,
-          followUpOf
-            ? { kind: 'followUp', cardId: followUpOf }
-            : { kind: 'task', parentId: groupId ?? '' },
-        )
+        checkBefore(await ports.tracker.board(place), beforeId, { kind: 'task', parentId: groupId })
       }
 
       return savedView(args, call, ports, {
         kind: 'card.create',
-        groupId: groupId ?? '',
-        followUpOf: followUpOf ?? null,
+        groupId,
         beforeId,
         fields: { ...fields, title: fields.title ?? '' },
       })
@@ -206,8 +187,8 @@ export const TRACKER_CARD_TOOLS: NativeTool<WorkstationPorts>[] = [
   {
     name: 'tracker_add_cards',
     description: [
-      'Add tasks to the end of a group in one call, each with its follow-ups: the way to turn a plan agreed in the chat into cards.',
-      'The steps of the plan are the tasks, in order (a new plan gets its own group, tracker_save_group), not follow-ups of one big task.',
+      'Add tasks to the end of a group in one call: the way to turn a plan agreed in the chat into cards.',
+      'The steps of the plan are the tasks, in order (a new plan gets its own group, tracker_save_group). A task that can start only after others are done waits for them: waits_for (cards already on the board) or waits_for_steps (cards earlier in this call).',
       'Then send the group to a queue (tracker_send_to_queue) if its cards have scenarios.',
       'Every card is checked before the first one is made; if the board still refuses one, it stops there and says which and what was made.',
     ].join(' '),
@@ -219,16 +200,16 @@ export const TRACKER_CARD_TOOLS: NativeTool<WorkstationPorts>[] = [
         group_id: { type: 'string' },
         cards: {
           type: 'array',
-          description: `Tasks in order, up to ${BATCH_MAX} cards with follow-ups.`,
+          description: `Tasks in order, up to ${BATCH_MAX}.`,
           items: {
             type: 'object',
             properties: {
               ...CARD_FIELDS_SCHEMA,
-              follow_ups: {
+              waits_for_steps: {
                 type: 'array',
+                items: { type: 'number' },
                 description:
-                  'What to do after this task is done, in order - like checking later, once new data comes in, that it worked; not its steps. Same fields, no nesting.',
-                items: { type: 'object', properties: CARD_FIELDS_SCHEMA, required: ['title'] },
+                  'Cards earlier in this call this one waits for, by position: 1 is the first card of cards.',
               },
             },
             required: ['title'],
@@ -240,7 +221,7 @@ export const TRACKER_CARD_TOOLS: NativeTool<WorkstationPorts>[] = [
     run: async (args, ports, call) => {
       const place = trackerPlaceOf(args, call, ports)
       const groupId = stringArg(args, 'group_id', true)
-      const planned = planOf(args)
+      const planned = planOf(args, ports)
 
       if (!slotOrder(await ports.tracker.board(place), { kind: 'task', parentId: groupId }))
         throw trackerError('notFound', 'group_id')

@@ -45,6 +45,13 @@ export const REPLAY_SNIPPET = /(?<=^|[\s(])@(\S+) \((L[^)]*)\):\n(`{3,})\n([\s\S
 export const REPLAY_CARD =
   /<tracker-card link="aw:\/\/tracker\/card\/([^"\s]+)">\n([\s\S]*?)\n<\/tracker-card>(?:\n|$)/g
 
+/**
+ * Группа трекера, как её пишет поле (groupReferenceText, ADR 0230): тег со ссылкой, строка о том,
+ * что это вся группа (её чип не показывает - group 2 её пропускает), задачи, закрывающий тег.
+ */
+export const REPLAY_GROUP =
+  /<tracker-group link="aw:\/\/tracker\/group\/([^"\s]+)">\n(?:A whole group \(column\)[^\n]*\n)?([\s\S]*?)\n<\/tracker-group>(?:\n|$)/g
+
 /** Накладка звонков на разбор, как её пишет поле (overlapReferenceText): тег с ключом и разбор. */
 export const REPLAY_OVERLAP =
   /<calendar-overlap key="([^"\s]+)">\n([\s\S]*?)\n<\/calendar-overlap>(?:\n|$)/g

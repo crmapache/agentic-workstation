@@ -79,14 +79,14 @@ export const runsKit = async (shelf: Scenario[], now?: () => number) => {
   const card = (
     title: string,
     bound: Partial<TrackerScenario> | null,
-    extra: { followUpOf?: string; done?: boolean } = {},
+    extra: { blockedBy?: string[]; done?: boolean } = {},
   ) =>
     kit.make({
       kind: 'card.create',
       groupId,
-      ...(extra.followUpOf ? { followUpOf: extra.followUpOf } : {}),
       fields: {
         title,
+        blockedBy: extra.blockedBy ?? [],
         description: `about ${title}`,
         done: extra.done === true,
         scenario: bound

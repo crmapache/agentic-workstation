@@ -28,16 +28,16 @@ const TARGETS: Record<Kind, readonly string[]> = {
   project: [],
   flow: ['tracker_project_id'],
   group: ['flow_id'],
-  card: ['group_id', 'follow_up_of'],
+  card: ['group_id'],
 }
 
-const TARGET_KEYS = ['tracker_project_id', 'flow_id', 'group_id', 'follow_up_of']
+const TARGET_KEYS = ['tracker_project_id', 'flow_id', 'group_id']
 
 const KIND_ARG = { type: 'string', enum: [...KINDS] }
 
 /**
  * Правка переноса и место, куда встаёт запись. Не названное место - нынешнее: поток остаётся в
- * своём проекте, карточка - задачей своей группы или продолжением своей цепочки.
+ * своём проекте, карточка - в своей группе.
  */
 const moveOf = (
   args: Record<string, unknown>,
@@ -69,27 +69,19 @@ const moveOf = (
       }
     }
     case 'card': {
-      const groupId = stringArg(args, 'group_id')
-      const chain = stringArg(args, 'follow_up_of') ?? (groupId ? null : (here?.chainOf ?? null))
-
-      if (groupId && chain)
-        throw new ArgumentError(
-          'Give group_id (it becomes a task of that group) or follow_up_of (it joins that task chain), not both.',
-        )
-
-      const group = chain ? '' : (groupId ?? here?.parentId ?? '')
+      const groupId = parentOr('group_id')
 
       return {
-        op: { kind: 'card.move', id, groupId: group, followUpOf: chain, beforeId },
-        slot: chain ? { kind: 'followUp', cardId: chain } : { kind: 'task', parentId: group },
+        op: { kind: 'card.move', id, groupId, beforeId },
+        slot: { kind: 'task', parentId: groupId },
       }
     }
   }
 }
 
 /**
- * Карточки, срок которых сдвинул перенос (ADR 0181): карточка, вставшая в группу за день, и
- * продолжения, которые ехали с ней. Модель видит новый срок, а не узнаёт его следующим чтением.
+ * Карточки, срок которых сдвинул перенос (ADR 0181): карточка, вставшая в группу за день. Модель
+ * видит новый срок, а не узнаёт его следующим чтением.
  */
 const redatedOf = (before: TrackerBoard, after: TrackerBoard) => {
   const was = new Map(cardsOf(before).map((card) => [card.id, card.due && dueText(card.due)]))
@@ -103,8 +95,8 @@ const redatedOf = (before: TrackerBoard, after: TrackerBoard) => {
 
 /**
  * Карточки группы, которые не пошли запуском, и почему: без сценария - пометкой, мимо которой
- * очередь пройдёт (или уже стояла пометкой в этой очереди); сделанные и уже стоящие в очереди не
- * пошли вовсе.
+ * очередь пройдёт (или уже стояла пометкой в этой очереди); сделанные, уже стоящие в очереди и
+ * ждущие то, что очередь не сделает раньше них (ADR 0230), не пошли вовсе.
  */
 const skippedOf = (
   board: TrackerBoard,
@@ -123,9 +115,11 @@ const skippedOf = (
           ? 'done'
           : card.run?.state === 'waiting' || card.run?.state === 'running'
             ? 'already in a queue'
-            : !card.scenario
-              ? 'no scenario: already a placeholder in this queue'
-              : 'not sent',
+            : card.blocked
+              ? 'waits for cards the queue will not do before it - send it once they are done'
+              : !card.scenario
+                ? 'no scenario: already a placeholder in this queue'
+                : 'not sent',
     }))
 
 /**
@@ -157,8 +151,8 @@ export const TRACKER_MOVE_TOOLS: NativeTool<WorkstationPorts>[] = [
     name: 'tracker_move',
     description: [
       'Move a tracker project, flow, group or card; before_id puts it before that sibling, without it - last.',
-      'A flow can go to another tracker project, a group to another flow; a card becomes a task of a group (group_id) or a follow-up in a task chain (follow_up_of) - a task moves with its follow-ups. Without a target it stays where it is and only changes order.',
-      'A card moved into another group that has a day gets that day as its due, its follow-ups shift by as many days; due_moved lists the cards whose due changed.',
+      'A flow can go to another tracker project, a group to another flow, a card to another group (group_id). Without a target it stays where it is and only changes order. Cards waiting for a moved card keep their places.',
+      'A card moved into another group that has a day gets that day as its due; due_moved lists the cards whose due changed.',
     ].join(' '),
     access: 'write',
     inputSchema: {
@@ -170,8 +164,7 @@ export const TRACKER_MOVE_TOOLS: NativeTool<WorkstationPorts>[] = [
         before_id: { type: 'string' },
         tracker_project_id: { type: 'string', description: 'Flow: the tracker project to go to.' },
         flow_id: { type: 'string', description: 'Group: the flow to go to.' },
-        group_id: { type: 'string', description: 'Card: becomes a task of this group.' },
-        follow_up_of: { type: 'string', description: 'Card: joins the chain of this task.' },
+        group_id: { type: 'string', description: 'Card: goes to this group.' },
       },
       required: ['kind', 'id'],
     },
@@ -203,7 +196,7 @@ export const TRACKER_MOVE_TOOLS: NativeTool<WorkstationPorts>[] = [
   },
   {
     name: 'tracker_delete',
-    description: `Delete from the board. A tracker project goes to the archive: restorable with tracker_restore_project for ${TRACKER_ARCHIVE_DAYS} days, then deleted for good. A flow, group or card is deleted at once with everything in it (a task with its follow-ups) and you cannot bring it back - mark finished cards done instead.`,
+    description: `Delete from the board. A tracker project goes to the archive: restorable with tracker_restore_project for ${TRACKER_ARCHIVE_DAYS} days, then deleted for good. A flow, group or card is deleted at once with everything in it and you cannot bring it back - mark finished cards done instead. Cards that waited for a deleted card stop waiting for it.`,
     access: 'write',
     inputSchema: {
       type: 'object',
@@ -253,7 +246,7 @@ export const TRACKER_MOVE_TOOLS: NativeTool<WorkstationPorts>[] = [
   {
     name: 'tracker_send_to_queue',
     description: [
-      'Send cards to a scenario queue: a whole group (group_id: its tasks top-down, each followed by its follow-ups; a card without a scenario goes in as a placeholder at its place, which the queue passes without running; cards done or already waiting or running in a queue stay out; a group with no card to run is refused) or one card (card_id, it needs a scenario).',
+      'Send cards to a scenario queue: a whole group (group_id: its tasks top-down, a card it waits for going before it; a card without a scenario goes in as a placeholder at its place, which the queue passes without running; cards done, already waiting or running in a queue, or waiting for cards the queue will not do before them (not done and not sent ahead of them with a scenario) stay out; a group with no card to run is refused) or one card (card_id, it needs a scenario and nothing to wait for, unless that is already in the same queue).',
       'Each card runs its scenario with the card text; a card whose queue item is done gets marked done (a repeating card moves to its next due instead).',
       'Into a new queue named after the group (worktree and working hours optional) or the end of an existing one (queue_id from list_queues). A new queue without a worktree waits its turn while another queue works in the project folder and starts by itself when the folder is free. All cards are checked before the first one goes.',
     ].join(' '),

@@ -73,7 +73,7 @@ export const useComposer = ({ project, conversation, draftKey }: ComposerProps) 
     chipClassName: styles.chip ?? '',
   })
   const insert = useFieldInsert(field)
-  // Брошенное жестом IDE (карточка с доски трекера) - в конец набранного, как брошенный файл.
+  // Брошенное жестом IDE (карточка или группа с доски трекера) - в конец набранного, как файл.
   const chatDrop = useChatDropZone((chip) => {
     insert.insertChip(chip, 'end')
     field.takeKeyboard()

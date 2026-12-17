@@ -1,7 +1,7 @@
 import { it, expect, describe } from 'vitest'
 
 import type { DraftToken } from '@shared/message-draft'
-import { cardChip } from '@shared/tracker-link'
+import { cardChip, groupChip, GROUP_REFERENCE_NOTE } from '@shared/tracker-link'
 
 import { chipLabel, chipTitle, collapsesPaste, truncateMiddle } from './chips.utils'
 import {
@@ -95,6 +95,44 @@ describe('черновик для модели', () => {
     expect(replayedDraft(text, ['the log is long enough to be a quotation here']).tokens).toEqual(
       sent,
     )
+  })
+
+  it('группа трекера (ADR 0230) - ссылка, слова «вся группа» и задачи в теге; из транскрипта - снова чип', () => {
+    const group = groupChip({
+      id: 'g-1',
+      title: 'Thursday',
+      tasks: [
+        { id: 'a', number: 7, title: 'Build', done: true, doing: false, blockers: [] },
+        {
+          id: 'b',
+          number: 8,
+          title: 'Check',
+          done: false,
+          doing: false,
+          blockers: [{ id: 'x', number: 3, title: 'Review', done: false }],
+        },
+      ],
+    })
+    const sent: DraftToken[] = [
+      { kind: 'chip', chip: group },
+      { kind: 'text', value: 'what is left?' },
+    ]
+    const text = tokensText(sent, 0)
+
+    expect(text).toBe(
+      [
+        '<tracker-group link="aw://tracker/group/g-1">',
+        GROUP_REFERENCE_NOTE,
+        'Thursday · 2 tasks',
+        '#7 Build - done - aw://tracker/card/a',
+        '#8 Check - waits for #3 Review - aw://tracker/card/b',
+        '</tracker-group>',
+        'what is left?',
+      ].join('\n'),
+    )
+    expect(chipLabel(group)).toBe('Thursday · 2 tasks')
+    expect(replayedDraft(text).tokens).toEqual(sent)
+    expect(clipboardTextOf([{ kind: 'chip', chip: group }])).toBe('aw://tracker/group/g-1')
   })
 
   it('накладка звонков - разбор в теге с ключом, из транскрипта - снова чип с подписью', () => {

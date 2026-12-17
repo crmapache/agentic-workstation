@@ -7,13 +7,13 @@ export type DragSource = { kind: 'card' | 'group' | 'flow'; id: string }
 
 /** Куда положат: место в списке своего вида (beforeId - перед ним, null - в конец). */
 export type DropPlace =
-  | { kind: 'card'; groupId: string; followUpOf: string | null; beforeId: string | null }
+  | { kind: 'card'; groupId: string; beforeId: string | null }
   | { kind: 'group'; flowId: string; beforeId: string | null }
   | { kind: 'flow'; beforeId: string | null }
 
 /**
- * Куда бросили: место на доске или поле чата ИИ (только карточку - чипом в поле, ADR 0127;
- * zone - id поля из chat-drop.store).
+ * Куда бросили: место на доске или поле чата ИИ (карточку и группу - чипом в поле, ADR 0127,
+ * 0230; zone - id поля из chat-drop.store).
  */
 export type BoardDrop = { kind: 'place'; place: DropPlace } | { kind: 'chat'; zone: string }
 
@@ -28,19 +28,10 @@ export type RowColumn = { id: string; rect: Rect; head: Rect }
 /**
  * То, над чем рука: карточка, колонка группы (для карточки), ряд групп (для группы), поток.
  * gap - зазор до соседа в пикселях: линия места встаёт посреди него, а не на краю одного из
- * соседей, - «после A» и «перед B» тогда одна и та же линия. У карточки два зазора: между
- * задачами колонки (gap) и между карточками цепочки (chainGap).
+ * соседей, - «после A» и «перед B» тогда одна и та же линия.
  */
 export type DropHit =
-  | {
-      kind: 'card'
-      id: string
-      groupId: string
-      followUp: boolean
-      rect: Rect
-      gap: number
-      chainGap: number
-    }
+  | { kind: 'card'; id: string; groupId: string; rect: Rect; gap: number }
   | { kind: 'group'; id: string; end: Rect | null; gap: number }
   | {
       kind: 'row'

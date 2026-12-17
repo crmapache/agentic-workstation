@@ -78,7 +78,7 @@ export const REPEAT_FIELDS_SCHEMA = {
   repeat: {
     type: 'object',
     description:
-      'Repeat like Todoist; null stops it. Marking a repeating card done moves its due to the next time instead (done follow-ups reopen). Without a due, it gets the first matching day; a new repeat that the due does not fit moves the due to its next day.',
+      'Repeat like Todoist; null stops it. Marking a repeating card done moves its due to the next time instead and lets the cards waiting for it go for that time (done ones reopen). Without a due, it gets the first matching day; a new repeat that the due does not fit moves the due to its next day.',
     properties: {
       unit: { type: 'string', enum: [...TRACKER_REPEAT_UNITS] },
       every: { type: 'number', description: 'Every N units, default 1.' },

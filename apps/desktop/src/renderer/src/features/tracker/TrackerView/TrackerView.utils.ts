@@ -3,11 +3,11 @@ import type { TrackerCard, TrackerBoard } from '@shared/tracker'
 import type { TrackerEditor } from '../tracker.types'
 import { findNode } from '../tracker.utils'
 
-/** Карточка доски по id - задача или продолжение. */
+/** Карточка доски по id. */
 export const findCard = (board: TrackerBoard, cardId: string): TrackerCard | null => {
   const node = findNode(board.projects, cardId)
 
-  return node?.kind === 'task' || node?.kind === 'followUp' ? node.card : null
+  return node?.kind === 'card' ? node.card : null
 }
 
 /** Заголовок, подзаголовок и день группы того, что правит окно проекта, потока или группы. */

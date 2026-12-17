@@ -1,5 +1,6 @@
 import type { TrackerOp, TrackerDue, TrackerRepeat, TrackerRepeated } from '@shared/tracker'
 import {
+  dueKey,
   dateOfDay,
   dayNumber,
   weekdayOf,
@@ -12,7 +13,7 @@ import type { TrackerBook } from './tracker-book'
 import { flagOf } from './tracker-records'
 import type { TrackerRecord } from './tracker-records'
 import type { TrackerTree } from './tracker-tree'
-import { dueValue, repeatValue } from './tracker-view'
+import { dueValue, releasedOf, repeatValue } from './tracker-view'
 
 /**
  * Срок и повтор карточки вместе (ADR 0103): повтор держится за срок, а отметка «сделано» у
@@ -73,8 +74,9 @@ export const timingOf = (
 }
 
 /**
- * Отметить карточку сделанной. Повторяющаяся не гаснет: срок уходит на следующий день правила,
- * а сделанные продолжения задачи снова открыты - их черёд в новом круге. sentAt - когда её
+ * Отметить карточку сделанной. Повторяющаяся не гаснет: срок уходит на следующий день правила, а
+ * задачи, которые её ждут, этот круг отпускает (released, ADR 0230): иначе они ждали бы её вечно -
+ * сделанной она не бывает. Сделанные из них снова открыты - их черёд в новом круге. sentAt - когда её
  * отправили прогоном, если отмечает очередь (nextRepeat); сделанная очередью закрыта на правку
  * (doneByRun, ADR 0110). Ответ - что вернёт «Undo»; null - обычная карточка, она просто сделана.
  */
@@ -97,10 +99,8 @@ export const completeCard = (
   }
 
   const next = nextRepeat(repeat, due, now, sentAt)
-  const reopened = tree
-    .followUps(card.id)
-    .filter((one) => flagOf(one.record, 'done'))
-    .map((one) => one.id)
+  const waiting = tree.waitingFor(card.id)
+  const reopened = waiting.filter((one) => flagOf(one, 'done')).map((one) => one.id)
 
   // Карточка, сделанная до того, как у неё появился повтор, снова открыта: дальше её круг.
   book.write(
@@ -109,11 +109,17 @@ export const completeCard = (
     true,
   )
 
+  for (const one of waiting) {
+    book.write(one.id, { released: { ...releasedOf(one), [card.id]: dueKey(due) } }, true)
+  }
+
   for (const id of reopened) book.write(id, { done: false, doneAt: null, doneByRun: false }, true)
 
+  // Сначала снова сделанные ждущие, потом прежний срок: со сроком назад круг их уже не отпускает, и
+  // «сделано» ждущей отказало бы.
   const undo: TrackerOp[] = [
-    { kind: 'card.update', id: card.id, fields: { due, ...(wasDoing && { doing: true }) } },
     ...reopened.map((id): TrackerOp => ({ kind: 'card.update', id, fields: { done: true } })),
+    { kind: 'card.update', id: card.id, fields: { due, ...(wasDoing && { doing: true }) } },
   ]
 
   return { cardId: card.id, due: next, undo }

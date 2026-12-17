@@ -6,9 +6,8 @@ import type { RowSpan, RowStart } from './FlowSection.types'
 /** Запас на дробные пиксели раскладки: край колонки на 840.4 - это ещё 840. */
 const PIXEL_SLACK = 1
 
-/** Невыполненные карточки колонки: задачи и их продолжения. */
-const openCardsOf = (group: TrackerGroup): TrackerCard[] =>
-  group.tasks.flatMap((task) => [task, ...task.followUps]).filter((card) => !card.done)
+/** Невыполненные карточки колонки. */
+const openCardsOf = (group: TrackerGroup): TrackerCard[] => group.tasks.filter((card) => !card.done)
 
 /**
  * День, которого карточка ждёт: срок позже сегодня; null - карточка - работа уже сейчас (срока нет,

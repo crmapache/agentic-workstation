@@ -4,13 +4,13 @@ import { timingOf, completeCard } from './tracker-complete'
 import { dayFollower } from './tracker-day'
 import { cardFieldsOf, TrackerError } from './tracker-fields'
 import type { OpContext } from './tracker-guards'
-import { own, openBranch, slotBefore, assertOpenFields } from './tracker-guards'
+import { openBranch, slotBefore, assertBlockers, assertOpenFields } from './tracker-guards'
 import { nextCardNumber } from './tracker-numbers'
-import { rankBetween } from './tracker-rank'
 import type { TrackerRecord } from './tracker-records'
-import { refOf, flagOf, valueOf } from './tracker-records'
-import type { Ranked, TrackerTree } from './tracker-tree'
-import { dueValue, repeatValue } from './tracker-view'
+import { flagOf, valueOf } from './tracker-records'
+import type { TrackerTree } from './tracker-tree'
+import { blockerIdsOf } from './tracker-tree'
+import { dueValue, blockersOf, repeatValue } from './tracker-view'
 
 type CardCreate = Extract<TrackerOp, { kind: 'card.create' }>
 type CardMove = Extract<TrackerOp, { kind: 'card.move' }>
@@ -27,6 +27,7 @@ const EMPTY_CARD: Omit<CardRecordFields, 'title'> = {
   doing: false,
   done: false,
   scenario: null,
+  blockedBy: [],
 }
 
 /**
@@ -54,21 +55,29 @@ const setAutoRun = (ctx: OpContext, cardId: string, on: boolean | undefined) => 
   )
 }
 
-/** Задача, в цепочку которой встаёт продолжение: живая задача своей доски не в архиве. */
-const chainRoot = (ctx: OpContext, tree: TrackerTree, cardId: string): TrackerRecord => {
-  own(ctx, tree, cardId, 'card')
+/**
+ * Отметки «сделано» и «в работе» - только у карточки, которой ничего не надо ждать (ADR 0230): ждущая
+ * недоступна, пока не сделано то, чего она ждёт. ids - кого она будет ждать после этой правки.
+ * Снять отметку можно всегда.
+ */
+const assertFree = (
+  tree: TrackerTree,
+  card: TrackerRecord,
+  ids: readonly string[],
+  fields: Partial<TrackerCardFields>,
+) => {
+  const marks =
+    (fields.done === true && !flagOf(card, 'done')) ||
+    (fields.doing === true && !flagOf(card, 'doing'))
 
-  const root = tree.rootOf(cardId)
-
-  if (!root || flagOf(root, 'deleted')) throw new TrackerError('badFollowUp')
-
-  return openBranch(ctx, tree, root.id, 'card')
+  if (marks && blockersOf(tree, card, ids).some((one) => !one.done))
+    throw new TrackerError('blocked')
 }
 
 /**
- * Новая карточка: задача группы или продолжение задачи (followUpOf - задача или любое её
- * продолжение; без beforeId встаёт в конец цепочки). Номер - следующий по всему аккаунту (ADR 0229)
- * и сразу, без связи с облаком тоже: совпадение с номером другой машины сведёт healNumbers.
+ * Новая карточка - задача группы (без beforeId - в конец). Номер - следующий по всему аккаунту
+ * (ADR 0229) и сразу, без связи с облаком тоже: совпадение с номером другой машины сведёт
+ * healNumbers. Ждать может только то, что уже есть на доске; ждущая не рождается сделанной.
  */
 export const createCard = (ctx: OpContext, tree: TrackerTree, op: CardCreate): string => {
   const { autoRun, ...parsed } = cardFieldsOf(op.fields)
@@ -84,31 +93,21 @@ export const createCard = (ctx: OpContext, tree: TrackerTree, op: CardCreate): s
   if (fields.done) fields.doing = false
 
   checkSize(fields)
-  const place = op.followUpOf
-    ? (() => {
-        const root = chainRoot(ctx, tree, op.followUpOf)
+  openBranch(ctx, tree, op.groupId, 'group')
+  assertBlockers(ctx, tree, null, fields.blockedBy)
 
-        // Продолжение помнит группу своей задачи: если цикл встречных переносов сделает его
-        // корнем, ему есть где встать.
-        return {
-          parent: root.id,
-          group: refOf(root, 'group') ?? '',
-          rank: slotBefore(ctx, tree.followUps(root.id), op.beforeId ?? null),
-        }
-      })()
-    : (() => {
-        openBranch(ctx, tree, op.groupId, 'group')
+  const waits = fields.blockedBy.some((id) => {
+    const one = tree.alive(id, 'card')
 
-        return {
-          parent: '',
-          group: op.groupId,
-          rank: slotBefore(ctx, tree.tasks(op.groupId), op.beforeId ?? null),
-        }
-      })()
+    return one !== undefined && !flagOf(one, 'done')
+  })
+
+  if ((fields.done || fields.doing) && waits) throw new TrackerError('blocked')
 
   const id = ctx.book.create('card', {
     ...fields,
-    ...place,
+    group: op.groupId,
+    rank: slotBefore(ctx, tree.tasks(op.groupId), op.beforeId ?? null),
     number: nextCardNumber(ctx.book.records()),
     doneAt: fields.done ? ctx.now : null,
   })
@@ -143,7 +142,9 @@ export const updateCard = (
     else delete incoming.doing
   }
 
-  assertOpenFields(ctx, card, incoming)
+  assertOpenFields(ctx, tree, card, incoming)
+  if (incoming.blockedBy) assertBlockers(ctx, tree, card.id, incoming.blockedBy)
+  assertFree(tree, card, incoming.blockedBy ?? blockerIdsOf(card), incoming)
 
   const { autoRun, ...parsed } = incoming
   const { done: sent, ...fields } = {
@@ -176,62 +177,19 @@ export const updateCard = (
   return null
 }
 
-/** Продолжения переносимой задачи встают за ней по порядку, перед следующей карточкой цепочки. */
-const carryFollowUps = (
-  ctx: OpContext,
-  root: { id: string; group: string },
-  movedRank: string,
-  next: Ranked | undefined,
-  followUps: Ranked[],
-) => {
-  let after = movedRank
-
-  for (const followUp of followUps) {
-    const rank = rankBetween(after, next?.rank ?? null)
-
-    ctx.book.write(followUp.id, { parent: root.id, group: root.group, rank }, true)
-    after = rank
-  }
-}
-
 /**
- * Перенос карточки. В группу - задачей (продолжения задачи едут с ней сами: они держатся за
- * задачу, а не за группу). В цепочку - продолжением; задача со своими продолжениями встаёт в
- * чужую цепочку вся, по порядку. В колонку за день - со сроком на этот день (dayFollower).
+ * Перенос карточки в группу (в ту же - смена порядка). Задачи, которые её ждут, остаются на своих
+ * местах: они держатся за неё ожиданием, а не местом (ADR 0230). В колонку за день - со сроком на
+ * этот день (dayFollower).
  */
 export const moveCard = (ctx: OpContext, tree: TrackerTree, op: CardMove) => {
   const card = openBranch(ctx, tree, op.id, 'card')
   const followDay = dayFollower(ctx, tree, card)
 
-  if (!op.followUpOf) {
-    openBranch(ctx, tree, op.groupId, 'group')
+  openBranch(ctx, tree, op.groupId, 'group')
 
-    const list = tree.tasks(op.groupId).filter((one) => one.id !== card.id)
+  const list = tree.tasks(op.groupId).filter((one) => one.id !== card.id)
 
-    ctx.book.write(
-      card.id,
-      { group: op.groupId, parent: '', rank: slotBefore(ctx, list, op.beforeId) },
-      true,
-    )
-    followDay(op.groupId)
-
-    return
-  }
-
-  const root = chainRoot(ctx, tree, op.followUpOf)
-
-  if (root.id === card.id) throw new TrackerError('badFollowUp')
-
-  const carried = tree.followUps(card.id)
-  const chain = tree
-    .followUps(root.id)
-    .filter((one) => one.id !== card.id && !carried.some((followUp) => followUp.id === one.id))
-  const rank = slotBefore(ctx, chain, op.beforeId)
-  const next = chain.find((one) => one.rank > rank)
-
-  const group = refOf(root, 'group') ?? ''
-
-  ctx.book.write(card.id, { parent: root.id, group, rank }, true)
-  carryFollowUps(ctx, { id: root.id, group }, rank, next, carried)
-  followDay(group)
+  ctx.book.write(card.id, { group: op.groupId, rank: slotBefore(ctx, list, op.beforeId) }, true)
+  followDay(op.groupId)
 }

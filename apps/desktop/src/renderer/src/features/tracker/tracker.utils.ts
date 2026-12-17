@@ -61,30 +61,24 @@ export const runTone = (run: TrackerCardRun): BadgeTone | null =>
             : null
 
 /**
- * Что уйдёт в очередь из группы - тем же правилом, что у главного процесса: открытые карточки не
- * из очереди, по порядку доски. Карточка без сценария идёт пометкой - очередь пройдёт мимо; в
- * очередь queueId, где она уже стояла пометкой, второй раз не идёт.
+ * Открытые карточки группы, которые могут пойти в очередь, - тем же правилом, что у главного
+ * процесса: не сделанные и не стоящие в очереди, по порядку доски. Карточка без сценария идёт
+ * пометкой - очередь пройдёт мимо; в очередь queueId, где она уже стояла пометкой, второй раз не
+ * идёт. Кто из них уйдёт и в каком порядке, решает queuePlan (ADR 0230).
  */
 export const queueCardsOf = (group: TrackerGroup, queueId: string | null = null): TrackerCard[] =>
-  group.tasks
-    .flatMap((task) => [task, ...task.followUps])
-    .filter(
-      (card) =>
-        !card.done &&
-        !isInQueue(card.run) &&
-        !(!card.scenario && queueId !== null && card.run?.queueId === queueId),
-    )
+  group.tasks.filter(
+    (card) =>
+      !card.done &&
+      !isInQueue(card.run) &&
+      !(!card.scenario && queueId !== null && card.run?.queueId === queueId),
+  )
 
-/** Соседи для перетаскивания: кто следующий в группе, в цепочке, в потоке, на доске. */
+/** Соседи для перетаскивания: кто следующий в группе, в потоке, на доске. */
 export type BoardNeighbours = {
   nextTask: Map<string, string | null>
-  nextFollowUp: Map<string, string | null>
   nextGroup: Map<string, string | null>
   nextFlow: Map<string, string | null>
-  /** Задача карточки: сама задача или задача её цепочки. */
-  rootOf: Map<string, string>
-  /** Продолжения задачи: их нельзя сделать местом её же переноса. */
-  followUpsOf: Map<string, string[]>
   /** Группа задачи и поток группы: «то же место» - только в своём же списке. */
   groupOf: Map<string, string>
   flowOf: Map<string, string>
@@ -96,11 +90,8 @@ const nextOf = (ids: readonly string[]) =>
 export const neighboursOf = (project: TrackerProject): BoardNeighbours => {
   const neighbours: BoardNeighbours = {
     nextTask: new Map(),
-    nextFollowUp: new Map(),
     nextGroup: new Map(),
     nextFlow: nextOf(project.flows.map((flow) => flow.id)),
-    rootOf: new Map(),
-    followUpsOf: new Map(),
     groupOf: new Map(),
     flowOf: new Map(),
   }
@@ -115,18 +106,7 @@ export const neighboursOf = (project: TrackerProject): BoardNeighbours => {
       for (const [id, next] of nextOf(group.tasks.map((task) => task.id)))
         neighbours.nextTask.set(id, next)
 
-      for (const task of group.tasks) {
-        const chain = task.followUps.map((card) => card.id)
-
-        neighbours.rootOf.set(task.id, task.id)
-        neighbours.groupOf.set(task.id, group.id)
-        neighbours.followUpsOf.set(task.id, chain)
-
-        for (const [id, next] of nextOf(chain)) {
-          neighbours.nextFollowUp.set(id, next)
-          neighbours.rootOf.set(id, task.id)
-        }
-      }
+      for (const task of group.tasks) neighbours.groupOf.set(task.id, group.id)
     }
   }
 
@@ -197,7 +177,7 @@ export const repeatWords = (repeat: TrackerRepeat): RepeatWords => {
 }
 
 /**
- * Один обход доски проект → поток → группа → задача → продолжение для поиска по id: окна,
+ * Один обход доски проект → поток → группа → карточка для поиска по id: окна,
  * отправка и призрак перетаскивания берут узел отсюда, а не обходят доску каждый по-своему.
  */
 export const findNode = (projects: readonly TrackerProject[], id: string): TrackerNode | null => {
@@ -210,13 +190,9 @@ export const findNode = (projects: readonly TrackerProject[], id: string): Track
       for (const group of flow.groups) {
         if (group.id === id) return { kind: 'group', group, flow, project }
 
-        for (const task of group.tasks) {
-          if (task.id === id) return { kind: 'task', card: task, group, flow, project }
+        const card = group.tasks.find((one) => one.id === id)
 
-          const card = task.followUps.find((one) => one.id === id)
-
-          if (card) return { kind: 'followUp', card, task, group, flow, project }
-        }
+        if (card) return { kind: 'card', card, group, flow, project }
       }
     }
   }

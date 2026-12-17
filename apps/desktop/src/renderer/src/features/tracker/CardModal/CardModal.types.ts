@@ -2,14 +2,19 @@ import type { Scenario } from '@shared/scenarios'
 import type {
   TrackerDue,
   TrackerCard,
+  TrackerBoard,
   TrackerRepeat,
   TrackerPriority,
   TrackerScenario,
 } from '@shared/tracker'
 
-/** Открытая карточка или новая: в какую группу и чьим продолжением. */
-export type CardModalProps =
-  { mode: 'edit'; card: TrackerCard } | { mode: 'new'; groupId: string; followUpOf: string | null }
+/**
+ * Открытая карточка или новая: в какую группу. board - доска, из которой выбирают, кого карточка
+ * ждёт (ADR 0230).
+ */
+export type CardModalProps = (
+  { mode: 'edit'; card: TrackerCard } | { mode: 'new'; groupId: string }
+) & { board: TrackerBoard }
 
 /** Поля формы карточки - то, что уйдёт правкой по «Save». */
 export type CardForm = {
@@ -22,6 +27,8 @@ export type CardForm = {
   doing: boolean
   done: boolean
   scenario: TrackerScenario | null
+  /** Кого карточка ждёт (ADR 0230): id карточек доски по порядку. */
+  blockedBy: string[]
   autoRun: boolean
 }
 
@@ -60,6 +67,7 @@ export type AutoRunFieldProps = { form: CardFormApi; card: TrackerCard | null; n
 export type CardFieldsProps = {
   form: CardFormApi
   scenarios: readonly Scenario[]
+  board: TrackerBoard
   card: TrackerCard | null
   today: number
   now: number

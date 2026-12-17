@@ -4,7 +4,6 @@ import type {
   TrackerCard,
   TrackerCode,
   TrackerFlow,
-  TrackerTask,
   TrackerBoard,
   TrackerGroup,
   TrackerProject,
@@ -16,7 +15,7 @@ import type { BadgeTone } from '@agentic-workstation/ui/Badge.types'
 /** Что правится в окне по центру: карточка, новая карточка или заголовок проекта, потока, группы. */
 export type TrackerEditor =
   | { kind: 'card'; cardId: string }
-  | { kind: 'newCard'; groupId: string; followUpOf: string | null }
+  | { kind: 'newCard'; groupId: string }
   | { kind: 'project'; id: string | null }
   | { kind: 'flow'; id: string | null; projectId: string }
   | { kind: 'group'; id: string | null; flowId: string }
@@ -36,7 +35,7 @@ export type TrackerNotice =
 /**
  * Только что сделанное, что можно вернуть, - карточка в углу с «Undo». Удалённое (kind - чем
  * было) возвращает undelete; повторяющаяся карточка, отмеченная сделанной, - правки ops (прежний
- * срок и сделанные продолжения), due - её новый срок для подписи. projectId - проект IDE, где
+ * срок и сделанные задачи, которые её ждали), due - её новый срок для подписи. projectId - проект IDE, где
  * правили: «Undo» после перехода в другой проект возвращает туда, а не в открытый.
  */
 export type TrackerUndo =
@@ -53,16 +52,8 @@ export type TrackerNode =
   | { kind: 'flow'; flow: TrackerFlow; project: TrackerProject }
   | { kind: 'group'; group: TrackerGroup; flow: TrackerFlow; project: TrackerProject }
   | {
-      kind: 'task'
-      card: TrackerTask
-      group: TrackerGroup
-      flow: TrackerFlow
-      project: TrackerProject
-    }
-  | {
-      kind: 'followUp'
+      kind: 'card'
       card: TrackerCard
-      task: TrackerTask
       group: TrackerGroup
       flow: TrackerFlow
       project: TrackerProject

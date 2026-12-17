@@ -1,10 +1,11 @@
+import { isRecord } from '@shared/records'
 import type {
   TrackerDue,
   TrackerCard,
   TrackerLock,
-  TrackerTask,
   TrackerBoard,
   TrackerRepeat,
+  TrackerCardRef,
   TrackerCardRun,
   TrackerPriority,
   TrackerRunState,
@@ -19,6 +20,7 @@ import { cardNumberOf } from './tracker-numbers'
 import type { TrackerRecord } from './tracker-records'
 import { flagOf, textOf, valueOf, numberOf } from './tracker-records'
 import type { TrackerTree } from './tracker-tree'
+import { blockerIdsOf } from './tracker-tree'
 
 /** Состояние элемента очереди по связи карточки; gone - элемента больше нет. */
 export type RunStateOf = (link: RunLink) => TrackerRunState
@@ -89,12 +91,11 @@ const lockOf = (
   return null
 }
 
-/** Карточка для окна и модели из записи. */
-export const cardOf = (record: TrackerRecord, local: CardLocal): TrackerCard => {
+/** Прогон карточки на этом компьютере; null - не отправлялась или давно. */
+const runOf = (record: TrackerRecord, local: CardLocal): TrackerCardRun | null => {
   const link = local.runs[record.id]
-  const autoRun = local.autoRuns[record.id]
-  const due = dueValue(record)
-  const run: TrackerCardRun | null = link
+
+  return link
     ? {
         queueId: link.queueId,
         itemId: link.itemId,
@@ -102,6 +103,74 @@ export const cardOf = (record: TrackerRecord, local: CardLocal): TrackerCard => 
         state: local.runState(link),
       }
     : null
+}
+
+/** Почему карточка закрыта на правку (ADR 0110); null - открыта. Без дерева: только отметки. */
+export const cardLock = (record: TrackerRecord, local: CardLocal): TrackerLock | null =>
+  lockOf(record, local.runs[record.id], runOf(record, local))
+
+/**
+ * Круги повторяющихся карточек, которые отпустили эту (ADR 0230): поле released, id повторяющейся
+ * → срок сделанного круга (dueKey). Сделанный круг не делает повторяющуюся сделанной - она уезжает
+ * на следующий срок, - поэтому ждущих её отпускает отметка у них самих.
+ */
+export const releasedOf = (record: TrackerRecord): Record<string, string> => {
+  const value = valueOf(record, 'released')
+
+  return isRecord(value)
+    ? Object.fromEntries(
+        Object.entries(value).filter(
+          (pair): pair is [string, string] => typeof pair[1] === 'string',
+        ),
+      )
+    : {}
+}
+
+/**
+ * Ждать ли карточку blocker уже не надо: она сделана, или это повторяющаяся, чей круг отпустил
+ * ждущую и с тех пор не вернулся назад (её срок позже сделанного круга; «Undo» круга вернёт срок,
+ * и ждущая снова ждёт).
+ */
+const isMet = (blocker: TrackerRecord, released: Record<string, string>): boolean => {
+  const round = released[blocker.id]
+  const due = dueValue(blocker)
+
+  return flagOf(blocker, 'done') || (round !== undefined && due !== null && dueKey(due) > round)
+}
+
+const cardRef = (record: TrackerRecord, done: boolean): TrackerCardRef => ({
+  id: record.id,
+  number: cardNumberOf(record),
+  title: textOf(record, 'title'),
+  done,
+})
+
+/**
+ * Кого ждёт карточка: живые из её blockedBy. done - ждать её уже не надо: сделана или её круг
+ * отпустил эту карточку.
+ */
+export const blockersOf = (
+  tree: TrackerTree,
+  record: TrackerRecord,
+  ids: readonly string[] = blockerIdsOf(record),
+): TrackerCardRef[] => {
+  const released = releasedOf(record)
+
+  return ids.flatMap((id) => {
+    const one = tree.alive(id, 'card')
+
+    return one ? [cardRef(one, isMet(one, released))] : []
+  })
+}
+
+/** Карточка для окна и модели из записи. */
+export const cardOf = (record: TrackerRecord, local: CardLocal, tree: TrackerTree): TrackerCard => {
+  const link = local.runs[record.id]
+  const autoRun = local.autoRuns[record.id]
+  const due = dueValue(record)
+  const run = runOf(record, local)
+  const blockers = blockersOf(tree, record)
+  const done = flagOf(record, 'done')
 
   return {
     id: record.id,
@@ -113,15 +182,19 @@ export const cardOf = (record: TrackerRecord, local: CardLocal): TrackerCard => 
     repeat: repeatValue(record),
     priority: priorityValue(record),
     // Встречные правки двух машин могут оставить обе отметки: сделанная - не в работе.
-    doing: flagOf(record, 'doing') && !flagOf(record, 'done'),
-    done: flagOf(record, 'done'),
+    doing: flagOf(record, 'doing') && !done,
+    done,
     doneAt: numberOf(record, 'doneAt'),
     scenario: scenarioValue(record),
+    blockedBy: blockers.map((one) => one.id),
     autoRun: autoRun !== undefined,
     autoRunFailure: autoRun?.failure ?? null,
     autoRunSent: autoRun !== undefined && due !== null && autoRun.firedFor === dueKey(due),
     run,
     lock: lockOf(record, link, run),
+    blockers,
+    blocked: !done && blockers.some((one) => !one.done),
+    unblocks: tree.waitingFor(record.id).map((one) => cardRef(one, flagOf(one, 'done'))),
   }
 }
 
@@ -132,11 +205,7 @@ export const boardOf = (
   projectPath: string,
   local: CardLocal,
 ): TrackerBoard => {
-  const card = (record: TrackerRecord) => cardOf(record, local)
-  const task = (record: TrackerRecord): TrackerTask => ({
-    ...card(record),
-    followUps: tree.followUps(record.id).map((one) => card(one.record)),
-  })
+  const card = (record: TrackerRecord) => cardOf(record, local, tree)
   const projects = tree.children(spaceId, 'project')
 
   return {
@@ -156,7 +225,7 @@ export const boardOf = (
             title: textOf(group.record, 'title'),
             subtitle: textOf(group.record, 'subtitle'),
             day: groupDay(group.record),
-            tasks: tree.tasks(group.id).map((one) => task(one.record)),
+            tasks: tree.tasks(group.id).map((one) => card(one.record)),
           })),
         })),
       })),

@@ -2,7 +2,11 @@ import type { MouseEvent } from 'react'
 import { useRef, useEffect } from 'react'
 import clsx from 'clsx'
 
-import { OPTION_ICON_SIZE, OPTION_ICON_STROKE_WIDTH } from './ListBoxOption.constants'
+import {
+  OPTION_ICON_SIZE,
+  DESCRIPTION_ALIGN_IGNORE,
+  OPTION_ICON_STROKE_WIDTH,
+} from './ListBoxOption.constants'
 import styles from './ListBoxOption.module.scss'
 import type { ListBoxOptionProps } from './ListBoxOption.types'
 import { splitByRanges } from './ListBoxOption.utils'
@@ -71,7 +75,11 @@ export const ListBoxOption = ({
             ),
           )}
         </span>
-        {description && <span className={styles.description}>{description}</span>}
+        {description && (
+          <span className={styles.description} data-align-ignore={DESCRIPTION_ALIGN_IGNORE}>
+            {description}
+          </span>
+        )}
       </span>
       {hint && <span className={styles.hint}>{hint}</span>}
     </div>

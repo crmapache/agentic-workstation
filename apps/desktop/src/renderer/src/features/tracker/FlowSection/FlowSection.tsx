@@ -27,10 +27,7 @@ export const FlowSection = ({ flow, projectId }: FlowSectionProps) => {
   const toggleFlow = useTrackerStore((state) => state.toggleFlow)
   const edit = useTrackerStore((state) => state.edit)
   const source = { kind: 'flow' as const, id: flow.id }
-  const tasks = flow.groups.reduce(
-    (sum, group) => sum + group.tasks.reduce((cards, task) => cards + 1 + task.followUps.length, 0),
-    0,
-  )
+  const tasks = flow.groups.reduce((sum, group) => sum + group.tasks.length, 0)
   const summary = t('tracker.flow.summary', {
     groups: t('tracker.flow.groups', { count: flow.groups.length }),
     tasks: t('tracker.flow.tasks', { count: tasks }),

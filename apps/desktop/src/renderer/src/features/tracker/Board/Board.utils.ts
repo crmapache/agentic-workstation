@@ -1,4 +1,6 @@
-import type { TrackerOp, TrackerCard, TrackerProject } from '@shared/tracker'
+import type { DraftChip } from '@shared/message-draft'
+import type { TrackerOp, TrackerProject } from '@shared/tracker'
+import { cardChip, groupChip } from '@shared/tracker-link'
 
 import type { BoardNeighbours } from '../tracker.utils'
 import { findNode } from '../tracker.utils'
@@ -19,17 +21,9 @@ export const isSamePlace = (
       near.nextGroup.get(source.id) === place.beforeId
     )
 
-  const root = near.rootOf.get(source.id)
-  const isTask = root === source.id
-
-  if (place.followUpOf === null)
-    return (
-      isTask &&
-      near.groupOf.get(source.id) === place.groupId &&
-      near.nextTask.get(source.id) === place.beforeId
-    )
-
-  return !isTask && root === place.followUpOf && near.nextFollowUp.get(source.id) === place.beforeId
+  return (
+    near.groupOf.get(source.id) === place.groupId && near.nextTask.get(source.id) === place.beforeId
+  )
 }
 
 /** Список, где стоит несомое, и место «на шаг» в нём; null - дальше некуда. */
@@ -42,7 +36,7 @@ const stepIn = (ids: readonly string[], id: string, delta: -1 | 1) => {
   return delta < 0 ? (ids[target] ?? null) : (ids[target + 1] ?? null)
 }
 
-/** Место на шаг выше или ниже (левее или правее) - для клавиш и меню. */
+/** Место на шаг выше или ниже (у группы и потока - левее или правее) - для клавиш и меню. */
 export const stepPlace = (
   project: TrackerProject,
   source: DragSource,
@@ -73,21 +67,7 @@ export const stepPlace = (
       if (taskIds.includes(source.id)) {
         const beforeId = stepIn(taskIds, source.id, delta)
 
-        return beforeId === undefined
-          ? null
-          : { kind: 'card', groupId: group.id, followUpOf: null, beforeId }
-      }
-
-      for (const task of group.tasks) {
-        const chain = task.followUps.map((card) => card.id)
-
-        if (!chain.includes(source.id)) continue
-
-        const beforeId = stepIn(chain, source.id, delta)
-
-        return beforeId === undefined
-          ? null
-          : { kind: 'card', groupId: group.id, followUpOf: task.id, beforeId }
+        return beforeId === undefined ? null : { kind: 'card', groupId: group.id, beforeId }
       }
     }
   }
@@ -101,13 +81,7 @@ export const opOf = (projectId: string, source: DragSource, place: DropPlace): T
     ? { kind: 'flow.move', id: source.id, projectId, beforeId: place.beforeId }
     : place.kind === 'group'
       ? { kind: 'group.move', id: source.id, flowId: place.flowId, beforeId: place.beforeId }
-      : {
-          kind: 'card.move',
-          id: source.id,
-          groupId: place.groupId,
-          followUpOf: place.followUpOf,
-          beforeId: place.beforeId,
-        }
+      : { kind: 'card.move', id: source.id, groupId: place.groupId, beforeId: place.beforeId }
 
 /** Подпись призрака: заголовок того, что несут. */
 export const titleOf = (project: TrackerProject, source: DragSource): string => {
@@ -118,17 +92,22 @@ export const titleOf = (project: TrackerProject, source: DragSource): string => 
       return node.flow.title
     case 'group':
       return node.group.title
-    case 'task':
-    case 'followUp':
+    case 'card':
       return node.card.title
     default:
       return ''
   }
 }
 
-/** Карточка доски по id - задача или продолжение; не карточка (группа, поток) - null. */
-export const cardOf = (project: TrackerProject, id: string): TrackerCard | null => {
+/**
+ * Что ляжет в поле чата, если бросить туда несомое (ADR 0127, 0230): карточка - её чипом, тем же,
+ * что «Copy link»; группа целиком - чипом группы, ссылкой на все её задачи; поток - ничего.
+ */
+export const chatChipOf = (project: TrackerProject, id: string): DraftChip | null => {
   const node = findNode([project], id)
 
-  return node?.kind === 'task' || node?.kind === 'followUp' ? node.card : null
+  if (node?.kind === 'card') return cardChip(node.card)
+  if (node?.kind === 'group') return groupChip(node.group)
+
+  return null
 }

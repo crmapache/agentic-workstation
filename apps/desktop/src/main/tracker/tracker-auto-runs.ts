@@ -25,7 +25,8 @@ const SOON_MS = 2_000
  * живёт в книге этого компьютера и в облако не уходит, иначе один срок поднял бы прогон на каждом
  * компьютере. На каждый срок карточка уходит один раз (firedFor): упавший прогон сам не
  * повторяется каждые полминуты, а новый срок (повтор сдвинул его, человек поменял) - новый
- * запуск. Пропущенный, пока IDE была закрыта, срок наверстывается одним запуском. До первой
+ * запуск. Пропущенный, пока IDE была закрыта, срок наверстывается одним запуском, а срок карточки,
+ * которая ещё ждёт другие (ADR 0230), - когда их сделают. До первой
  * сверки с облаком часы стоят: по старой копии машина запустила бы то, что на другой уже сделали.
  */
 export class TrackerAutoRuns {
@@ -100,7 +101,18 @@ export class TrackerAutoRuns {
 
       if (!link || !record || !key || this.stopped) continue
 
-      const card = cardOf(record, this.tracker.local())
+      const card = cardOf(record, this.tracker.local(), tree)
+
+      // Ждущая (ADR 0230) срок не занимает: запустится, когда сделают то, чего она ждёт, - как
+      // пропущенный срок. Пока ждёт, на ней «не запустилась».
+      if (card.blocked) {
+        if (link.failure !== 'blocked') {
+          book.setAutoRun(cardId, { ...link, failure: 'blocked' })
+          marked = true
+        }
+
+        continue
+      }
 
       // Срок занят до отправки: такт, пришедший посреди неё, его уже не видит.
       book.setAutoRun(cardId, { ...link, firedFor: key, failure: null })
@@ -128,7 +140,7 @@ export class TrackerAutoRuns {
    * доска - та, что у этой папки на этой машине (папку могли перепривязать к другой доске).
    */
   private dueKeyOf(tree: TrackerTree, record: TrackerRecord, link: AutoRunLink): string | null {
-    const card = cardOf(record, this.tracker.local())
+    const card = cardOf(record, this.tracker.local(), tree)
     const project = tree.ancestor(record.id, 'project')
 
     if (card.done || !card.scenario || !card.due) return null

@@ -1,5 +1,5 @@
 import type { DraftChip } from './message-draft'
-import type { TrackerCardFields } from './tracker'
+import type { TrackerCard, TrackerCardFields } from './tracker'
 import { cardText } from './tracker-text'
 
 /**
@@ -52,3 +52,51 @@ export const cardChip = (card: CardSource): DraftChip => ({
   value: card.id,
   text: cardText({ ...card, title: numberedTitle(card) }),
 })
+
+/** Начало ссылки на группу (ADR 0230); за ним - id группы. Путь повторяет имя tracker_group. */
+export const TRACKER_GROUP_LINK = 'aw://tracker/group/'
+
+export const groupLink = (groupId: string): string => `${TRACKER_GROUP_LINK}${groupId}`
+
+/** id группы из ссылки или из самого id. */
+export const groupIdOf = (reference: string): string => {
+  const trimmed = reference.trim()
+
+  return trimmed.startsWith(TRACKER_GROUP_LINK) ? trimmed.slice(TRACKER_GROUP_LINK.length) : trimmed
+}
+
+/**
+ * Что модель узнаёт о чипе группы первой строкой внутри тега: перетащенная шапка - ссылка на все
+ * задачи группы разом, а не на одну из них. Слова - в самом сообщении: их видит любой провайдер, и
+ * с выключенным коннектором IDE тоже.
+ */
+export const GROUP_REFERENCE_NOTE =
+  'A whole group (column) of the tracker board: this reference means all of its tasks together, in board order, not one of them. A task in full: tracker_card with its link; the group anew: tracker_group with the group link.'
+
+type GroupTask = Pick<TrackerCard, 'id' | 'number' | 'title' | 'done' | 'doing' | 'blockers'>
+
+/** Состояние задачи словами для модели: сделана, ждёт кого-то, в работе или к работе. */
+const taskState = (card: GroupTask): string => {
+  const waits = card.blockers.filter((one) => !one.done)
+
+  if (card.done) return 'done'
+  if (waits.length > 0) return `waits for ${waits.map((one) => numberedTitle(one)).join('; ')}`
+
+  return card.doing ? 'in progress' : 'to do'
+}
+
+/**
+ * Чип группы для поля ввода (ADR 0230): на чипе - заголовок группы и сколько в ней задач, модели -
+ * ссылка на группу и задачи по порядку доски строками «#412 Заголовок - состояние - ссылка», как
+ * они были, когда чип положили. Описания не едут: в группе их бывает на десятки тысяч знаков, а
+ * нужную задачу модель дочитает по ссылке.
+ */
+export const groupChip = (group: { id: string; title: string; tasks: readonly GroupTask[] }) => {
+  const count = group.tasks.length
+  const head = `${group.title} · ${count} ${count === 1 ? 'task' : 'tasks'}`
+  const lines = group.tasks.map(
+    (card) => `${numberedTitle(card)} - ${taskState(card)} - ${cardLink(card.id)}`,
+  )
+
+  return { kind: 'group', value: group.id, text: [head, ...lines].join('\n') } satisfies DraftChip
+}

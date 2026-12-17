@@ -3,6 +3,7 @@ import type { TrackerOp, TrackerBoard, TrackerOutcome } from '@shared/tracker'
 import { readRemote } from '../git/git-origin'
 import type { TrackerBook } from './tracker-book'
 import { TrackerError } from './tracker-fields'
+import { healFollowUps } from './tracker-follow-ups'
 import { healOrphans } from './tracker-heal'
 import { healNumbers, cardWithNumber } from './tracker-numbers'
 import { applyOp } from './tracker-ops'
@@ -65,6 +66,10 @@ export class TrackerService {
         healOrphans(options.book)
       }
 
+      // Продолжения прежних версий - задачи, которые ждут свою задачу (ADR 0230): и пришедшие из
+      // облака, и заведённые прежней версией на другом компьютере.
+      healFollowUps(options.book)
+
       // Номера (ADR 0229) - после любой перемены: возвращённая карточка без номера получает его
       // сразу. Только по сверенной копии: иначе машина раздала бы номера карточкам, номера
       // которых уже лежат в облаке.
@@ -73,6 +78,7 @@ export class TrackerService {
       this.scheduleRedraw()
     })
     this.synced = options.waitForSync !== true
+    healFollowUps(options.book)
     if (this.synced) healNumbers(options.book)
     this.purgeExpired()
     this.purging = setInterval(() => this.purgeExpired(), PURGE_EVERY_MS)

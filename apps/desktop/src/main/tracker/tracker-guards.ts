@@ -68,10 +68,11 @@ export const openBranch = (ctx: OpContext, tree: TrackerTree, id: string, kind: 
  */
 export const assertOpenFields = (
   ctx: OpContext,
+  tree: TrackerTree,
   record: TrackerRecord,
   fields: Partial<TrackerCardFields>,
 ) => {
-  const card = cardOf(record, ctx.local)
+  const card = cardOf(record, ctx.local, tree)
 
   if (!isLockedWith(card.lock, fields.done ?? card.done)) return
 
@@ -81,6 +82,24 @@ export const assertOpenFields = (
   )
 
   if (closed) throw new TrackerError('locked')
+}
+
+/**
+ * Кого карточка может ждать (ADR 0230): живые карточки своей доски, не она сама и не те, что сами
+ * ждут её (прямо или через других), - иначе обе ждали бы друг друга вечно. cardId null - новая
+ * карточка: её ещё никто не ждёт.
+ */
+export const assertBlockers = (
+  ctx: OpContext,
+  tree: TrackerTree,
+  cardId: string | null,
+  ids: readonly string[],
+) => {
+  for (const id of ids) {
+    if (id === cardId || !tree.alive(id, 'card') || tree.spaceOf(id) !== ctx.spaceId)
+      throw new TrackerError('badBlocker')
+    if (cardId !== null && tree.reaches(id, cardId)) throw new TrackerError('badBlocker')
+  }
 }
 
 /** Живые проекты доски не из архива, по месту. */

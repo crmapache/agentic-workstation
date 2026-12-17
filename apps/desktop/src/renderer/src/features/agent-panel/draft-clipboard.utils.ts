@@ -1,7 +1,7 @@
 import type { DraftChip, DraftToken } from '@shared/message-draft'
 import { CHIP_KINDS, isPastedImage } from '@shared/message-draft'
 import { isProviderId } from '@shared/providers'
-import { cardLink } from '@shared/tracker-link'
+import { cardLink, groupLink } from '@shared/tracker-link'
 
 import type { ClipboardPicture } from '../../lib/draft-clipboard'
 import { tokensHtml, PICTURES_ATTRIBUTE, CLIPBOARD_ATTRIBUTE } from '../../lib/draft-clipboard'
@@ -25,8 +25,9 @@ export const clipboardText = (token: DraftToken): string => {
   if (chip.kind === 'quote' || chip.kind === 'paste' || chip.kind === 'overlap') {
     return chip.text ?? ''
   }
-  // Карточка - ссылкой: её понимает чат IDE, а текст карточки в чате или задаче - лишняя простыня.
+  // Карточка и группа - ссылкой: её понимает чат IDE, а текст в чате или задаче - лишняя простыня.
   if (chip.kind === 'card') return cardLink(chip.value)
+  if (chip.kind === 'group') return groupLink(chip.value)
   if (chip.kind === 'ref') {
     const place = chip.range ? `${chip.value} (${chip.range})` : chip.value
 

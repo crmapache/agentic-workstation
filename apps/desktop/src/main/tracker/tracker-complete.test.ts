@@ -155,7 +155,7 @@ describe('повтор и срок', () => {
 })
 
 describe('сделано у повторяющейся', () => {
-  it('срок уходит вперёд, карточка открыта, продолжения сброшены; Undo возвращает всё', async () => {
+  it('срок уходит вперёд, карточка открыта, ждущие её сделанные открыты; Undo возвращает всё', async () => {
     const kit = await boardKit()
     const id = await kit.make({
       kind: 'card.create',
@@ -164,32 +164,36 @@ describe('сделано у повторяющейся', () => {
     })
     const step = await kit.make({
       kind: 'card.create',
-      groupId: '',
-      followUpOf: id,
+      groupId: kit.groupId,
       fields: { title: 'Разослать', done: true },
     })
-    const done = await kit.apply({ kind: 'card.update', id, fields: { done: true } })
-    const task = firstTask(done.board)
 
-    expect([task?.done, task?.due, task?.followUps[0]?.done]).toEqual([
+    await kit.apply({ kind: 'card.update', id: step, fields: { blockedBy: [id] } })
+
+    const done = await kit.apply({ kind: 'card.update', id, fields: { done: true } })
+    const stepOf = (board: TrackerBoard) =>
+      board.projects[0]?.flows[0]?.groups[0]?.tasks.find((one) => one.id === step)
+
+    expect([firstTask(done.board)?.done, firstTask(done.board)?.due]).toEqual([
       false,
       { date: '2026-11-23', time: '09:00' },
-      false,
     ])
+    expect(stepOf(done.board)).toMatchObject({ done: false, blocked: false })
     expect(done.repeated).toEqual({
       cardId: id,
       due: { date: '2026-11-23', time: '09:00' },
       undo: [
-        { kind: 'card.update', id, fields: { due: { date: '2026-11-16', time: '09:00' } } },
         { kind: 'card.update', id: step, fields: { done: true } },
+        { kind: 'card.update', id, fields: { due: { date: '2026-11-16', time: '09:00' } } },
       ],
     })
 
     for (const op of done.repeated?.undo ?? []) await kit.apply(op)
 
-    const back = firstTask(await kit.service.board(PLACE))
+    const board = await kit.service.board(PLACE)
+    const back = firstTask(board)
 
-    expect([back?.due, back?.repeat?.weekdays, back?.followUps[0]?.done]).toEqual([
+    expect([back?.due, back?.repeat?.weekdays, stepOf(board)?.done]).toEqual([
       { date: '2026-11-16', time: '09:00' },
       [1],
       true,

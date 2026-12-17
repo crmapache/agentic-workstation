@@ -21,6 +21,11 @@ type TrackerStore = {
   dialog: TrackerDialog | null
   notice: TrackerNotice
   undo: TrackerUndo
+  /**
+   * Карточка, на номер которой навели в полосе «Waits for» или метке «Unblocks» (ADR 0230): доска
+   * подсвечивает её, чтобы было видно, где она. null - никакая.
+   */
+  pointed: string | null
   setActive: (projectPath: string, trackerProjectId: string) => void
   toggleFlow: (flowId: string) => void
   edit: (editor: TrackerEditor | null) => void
@@ -31,6 +36,7 @@ type TrackerStore = {
   sent: (count: number) => void
   dismiss: () => void
   offerUndo: (undo: TrackerUndo) => void
+  point: (cardId: string | null) => void
 }
 
 const TRACKER_STORAGE_KEY = 'agentic-workstation.tracker.v1'
@@ -50,6 +56,7 @@ export const useTrackerStore = create<TrackerStore>()(
       dialog: null,
       notice: null,
       undo: null,
+      pointed: null,
       setActive: (projectPath, trackerProjectId) =>
         set((state) => ({
           activeByPath: { ...state.activeByPath, [projectPath]: trackerProjectId },
@@ -70,6 +77,7 @@ export const useTrackerStore = create<TrackerStore>()(
       sent: (count) => set({ notice: { kind: 'sent', count } }),
       dismiss: () => set({ notice: null }),
       offerUndo: (undo) => set({ undo }),
+      point: (pointed) => set({ pointed }),
     }),
     {
       name: TRACKER_STORAGE_KEY,

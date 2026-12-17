@@ -15,9 +15,9 @@ export const TrackerModals = ({ board, onCreatedProject }: TrackerModalsProps) =
 
   return (
     <>
-      {card && <CardModal key={card.id} mode="edit" card={card} />}
+      {card && <CardModal key={card.id} mode="edit" card={card} board={board} />}
       {editor?.kind === 'newCard' && (
-        <CardModal mode="new" groupId={editor.groupId} followUpOf={editor.followUpOf} />
+        <CardModal mode="new" groupId={editor.groupId} board={board} />
       )}
       {(editor?.kind === 'project' || editor?.kind === 'flow' || editor?.kind === 'group') && (
         <EntityModal

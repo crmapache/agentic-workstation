@@ -2,8 +2,6 @@ import { useMemo } from 'react'
 import { Plus } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
-import { cardChip } from '@shared/tracker-link'
-
 import { Button } from '@agentic-workstation/ui/Button'
 
 import { useTrackerActions } from '../tracker.actions'
@@ -18,7 +16,7 @@ import { BoardContext } from './Board.context'
 import { useBoardDrag } from './Board.hooks'
 import styles from './Board.module.scss'
 import type { BoardProps, DragSource } from './Board.types'
-import { opOf, cardOf, titleOf, stepPlace } from './Board.utils'
+import { opOf, titleOf, stepPlace, chatChipOf } from './Board.utils'
 import { DragLayer } from './parts/DragLayer'
 
 /**
@@ -34,12 +32,12 @@ export const Board = ({ project, scroller }: BoardProps) => {
   const neighbours = useMemo(() => neighboursOf(project), [project])
   const today = new Date(now).setHours(0, 0, 0, 0)
   const { drag, press } = useBoardDrag(neighbours, scroller, (source, drop) => {
-    // Карточка в поле чата - тем же чипом, что «Copy link»: заголовок на чипе, модели - ссылка и
-    // текст карточки (ADR 0113).
-    const card = drop.kind === 'chat' ? cardOf(project, source.id) : null
+    // Карточка или группа в поле чата - чипом (ADR 0113, 0230): на чипе заголовок, модели - ссылка
+    // и текст карточки или ссылка на группу с её задачами.
+    const chip = drop.kind === 'chat' ? chatChipOf(project, source.id) : null
 
     if (drop.kind === 'place') void apply(opOf(project.id, source, drop.place))
-    else if (card) dropIntoChat(drop.zone, cardChip(card))
+    else if (chip) dropIntoChat(drop.zone, chip)
   })
   const moveBy = (source: DragSource, delta: -1 | 1) => {
     const place = stepPlace(project, source, delta)

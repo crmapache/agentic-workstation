@@ -3,7 +3,7 @@ import { it, expect, describe } from 'vitest'
 import type { TrackerCard, TrackerProject } from '@shared/tracker'
 
 import { neighboursOf } from '../tracker.utils'
-import { opOf, cardOf, stepPlace, isSamePlace } from './Board.utils'
+import { opOf, stepPlace, chatChipOf, isSamePlace } from './Board.utils'
 
 const card = (id: string): TrackerCard => ({
   id,
@@ -23,9 +23,13 @@ const card = (id: string): TrackerCard => ({
   autoRunSent: false,
   run: null,
   lock: null,
+  blockedBy: [],
+  blockers: [],
+  blocked: false,
+  unblocks: [],
 })
 
-/** Доска: два потока, в первом две группы; в группе g1 задачи a (с продолжениями a1, a2) и b. */
+/** Доска: два потока, в первом две группы; в группе g1 задачи a, a1, a2 и b, в g2 - c. */
 const PROJECT: TrackerProject = {
   id: 'p',
   title: 'P',
@@ -41,17 +45,14 @@ const PROJECT: TrackerProject = {
           title: 'G1',
           subtitle: '',
           day: null,
-          tasks: [
-            { ...card('a'), followUps: [card('a1'), card('a2')] },
-            { ...card('b'), followUps: [] },
-          ],
+          tasks: [card('a'), card('a1'), card('a2'), card('b')],
         },
         {
           id: 'g2',
           title: 'G2',
           subtitle: '',
           day: null,
-          tasks: [{ ...card('c'), followUps: [] }],
+          tasks: [card('c')],
         },
       ],
     },
@@ -64,18 +65,10 @@ const near = neighboursOf(PROJECT)
 describe('своё место', () => {
   it('бросок на своё же место ничего не меняет', () => {
     expect(
-      isSamePlace(
-        { kind: 'card', id: 'a' },
-        { kind: 'card', groupId: 'g1', followUpOf: null, beforeId: 'b' },
-        near,
-      ),
+      isSamePlace({ kind: 'card', id: 'a' }, { kind: 'card', groupId: 'g1', beforeId: 'a1' }, near),
     ).toBe(true)
     expect(
-      isSamePlace(
-        { kind: 'card', id: 'b' },
-        { kind: 'card', groupId: 'g2', followUpOf: null, beforeId: null },
-        near,
-      ),
+      isSamePlace({ kind: 'card', id: 'b' }, { kind: 'card', groupId: 'g2', beforeId: null }, near),
     ).toBe(false)
     expect(
       isSamePlace(
@@ -88,11 +81,12 @@ describe('своё место', () => {
 })
 
 describe('шаг клавишами и меню', () => {
-  it('задача, продолжение, группа и поток двигаются на шаг; у края - некуда', () => {
-    expect(stepPlace(PROJECT, { kind: 'card', id: 'a' }, 1)).toMatchObject({ beforeId: null })
+  it('карточка, группа и поток двигаются на шаг; у края - некуда', () => {
+    expect(stepPlace(PROJECT, { kind: 'card', id: 'a' }, 1)).toMatchObject({ beforeId: 'a2' })
     expect(stepPlace(PROJECT, { kind: 'card', id: 'a' }, -1)).toBeNull()
-    expect(stepPlace(PROJECT, { kind: 'card', id: 'a2' }, -1)).toMatchObject({
-      followUpOf: 'a',
+    expect(stepPlace(PROJECT, { kind: 'card', id: 'a2' }, -1)).toEqual({
+      kind: 'card',
+      groupId: 'g1',
       beforeId: 'a1',
     })
     expect(stepPlace(PROJECT, { kind: 'group', id: 'g2' }, -1)).toEqual({
@@ -113,12 +107,21 @@ describe('шаг клавишами и меню', () => {
   })
 })
 
-describe('карточка для чата', () => {
-  it('задача и продолжение - карточки, группа, поток и чужой id - нет', () => {
-    expect(cardOf(PROJECT, 'b')?.id).toBe('b')
-    expect(cardOf(PROJECT, 'a2')?.id).toBe('a2')
-    expect(cardOf(PROJECT, 'g1')).toBeNull()
-    expect(cardOf(PROJECT, 'f1')).toBeNull()
-    expect(cardOf(PROJECT, 'gone')).toBeNull()
+describe('бросок в чат (ADR 0127, 0230)', () => {
+  it('карточка - чипом карточки, группа - чипом группы со всеми задачами, поток и чужой id - ничем', () => {
+    expect(chatChipOf(PROJECT, 'b')).toMatchObject({ kind: 'card', value: 'b' })
+    expect(chatChipOf(PROJECT, 'g1')).toEqual({
+      kind: 'group',
+      value: 'g1',
+      text: [
+        'G1 · 4 tasks',
+        'a - to do - aw://tracker/card/a',
+        'a1 - to do - aw://tracker/card/a1',
+        'a2 - to do - aw://tracker/card/a2',
+        'b - to do - aw://tracker/card/b',
+      ].join('\n'),
+    })
+    expect(chatChipOf(PROJECT, 'f1')).toBeNull()
+    expect(chatChipOf(PROJECT, 'gone')).toBeNull()
   })
 })

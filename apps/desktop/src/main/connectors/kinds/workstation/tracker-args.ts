@@ -10,6 +10,7 @@ import type {
   TrackerCardFields,
 } from '@shared/tracker'
 import { TRACKER_PRIORITIES } from '@shared/tracker'
+import { cardIdOf, cardNumberIn } from '@shared/tracker-link'
 
 import { stringArg, ArgumentError } from '../native-tools'
 import type { NativeCall } from '../native-tools'
@@ -179,8 +180,40 @@ const bindingArg = (args: Record<string, unknown>): TrackerScenario | null => {
   }
 }
 
+/**
+ * Карточка словами модели: ссылка aw://tracker/card/<id>, номер (#412 - один счёт на все проекты,
+ * ADR 0229) или id. Номера нет ни у одной карточки - отказ словами; есть ли карточка с таким id,
+ * решает правка.
+ */
+export const cardIdArg = (reference: string, ports: WorkstationPorts, key = 'card'): string => {
+  const number = cardNumberIn(reference)
+
+  if (number === null) return cardIdOf(reference)
+
+  const id = ports.tracker.cardByNumber(number)
+
+  if (id === null)
+    throw new ArgumentError(`${key}: no card #${number} on the boards this conversation may see.`)
+
+  return id
+}
+
+/** Кого карточка ждёт (ADR 0230): список карточек словами модели; null или [] - никого. */
+const waitsForArg = (value: unknown, ports: WorkstationPorts): string[] => {
+  if (value === null) return []
+  if (!Array.isArray(value) || value.some((one) => typeof one !== 'string'))
+    throw new ArgumentError(
+      '"waits_for" is a list of cards - links, numbers (#412) or ids; empty to clear',
+    )
+
+  return value.map((one: string) => cardIdArg(one, ports, 'waits_for'))
+}
+
 /** Поля карточки из аргументов: только присланные, каждое приведено к виду правки. */
-export const cardFieldsArg = (args: Record<string, unknown>): Partial<TrackerCardFields> => {
+export const cardFieldsArg = (
+  args: Record<string, unknown>,
+  ports: WorkstationPorts,
+): Partial<TrackerCardFields> => {
   const fields: Partial<TrackerCardFields> = {}
   const title = textArg(args, 'title')
   const subtitle = textArg(args, 'subtitle')
@@ -203,6 +236,7 @@ export const cardFieldsArg = (args: Record<string, unknown>): Partial<TrackerCar
     fields.done = args['done']
   }
   if (args['scenario'] !== undefined) fields.scenario = bindingArg(args)
+  if (args['waits_for'] !== undefined) fields.blockedBy = waitsForArg(args['waits_for'], ports)
   if (args['repeat'] !== undefined) fields.repeat = repeatArg(args['repeat'])
   if (args['auto_run'] !== undefined) fields.autoRun = autoRunArg(args['auto_run'])
 
@@ -254,7 +288,16 @@ export const CARD_FIELDS_SCHEMA = {
     description:
       'Someone is working on the card now. true on a done card reopens it; done: true clears it.',
   },
-  done: { type: 'boolean' },
+  done: {
+    type: 'boolean',
+    description: 'A card that still waits for others (blocked) cannot be marked done.',
+  },
+  waits_for: {
+    type: 'array',
+    items: { type: 'string' },
+    description:
+      'The cards this one waits for: it can be done only after all of them are - several allowed, from any group or flow of the board. Links, numbers (#412) or ids; the whole list, empty to clear.',
+  },
   scenario: {
     type: 'object',
     description:

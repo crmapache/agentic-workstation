@@ -1,11 +1,12 @@
 import { byRank } from './tracker-rank'
 import type { RecordKind, TrackerRecord } from './tracker-records'
-import { refOf, textOf, isAlive } from './tracker-records'
+import { refOf, textOf, isAlive, valueOf } from './tracker-records'
 
 /**
  * Дерево доски поверх записей: кто чей ребёнок и в каком пространстве запись. Родитель - поле
- * записи (проект → space, поток → project, группа → flow, задача → group, продолжение →
- * parent), поэтому перенос - правка одного поля, а дерево строится заново на каждый взгляд.
+ * записи (проект → space, поток → project, группа → flow, карточка → group), поэтому перенос -
+ * правка одного поля, а дерево строится заново на каждый взгляд. Кто кого ждёт (ADR 0230) - не
+ * родство: поле blockedBy карточки, его читают waitsFor и waitingFor.
  */
 
 /** Поле-родитель записи каждого вида. */
@@ -16,7 +17,7 @@ const PARENT_FIELD: Record<Exclude<RecordKind, 'space'>, string> = {
   card: 'group',
 }
 
-/** Насколько глубоко ищется задача продолжения: цепочку из гонок правок не дать зациклить. */
+/** Насколько глубоко идёт цепочка родителей: битые записи не дадут зациклить. */
 const MAX_DEPTH = 8
 
 export type Ranked = { id: string; rank: string; record: TrackerRecord }
@@ -27,14 +28,20 @@ const rankedOf = (record: TrackerRecord): Ranked => ({
   record,
 })
 
+/** id карточек из поля blockedBy записи: только строки, без повторов. */
+export const blockerIdsOf = (record: TrackerRecord): string[] => {
+  const value = valueOf(record, 'blockedBy')
+
+  return Array.isArray(value)
+    ? [...new Set(value.filter((id): id is string => typeof id === 'string' && id !== ''))]
+    : []
+}
+
 export class TrackerTree {
   private readonly byId = new Map<string, TrackerRecord>()
   private readonly kids = new Map<string, TrackerRecord[]>()
-  /** Задачи по группам и цепочки по задачам - один проход на дерево, а не на каждый вопрос. */
-  private cached: {
-    tasks: Map<string, TrackerRecord[]>
-    chains: Map<string, TrackerRecord[]>
-  } | null = null
+  /** Кто ждёт карточку - один проход на дерево, а не на каждый вопрос. */
+  private waiting: Map<string, TrackerRecord[]> | null = null
 
   constructor(records: Iterable<TrackerRecord>) {
     for (const record of records) {
@@ -62,7 +69,7 @@ export class TrackerTree {
     return [...this.byId.values()].filter((record) => record.kind === kind)
   }
 
-  /** Живые дети нужного вида по месту. Продолжения задачи - дети вида card по полю parent. */
+  /** Живые дети нужного вида по месту. */
   children(parentId: string, kind: RecordKind): Ranked[] {
     return (this.kids.get(parentId) ?? [])
       .filter((record) => isAlive(record) && record.kind === kind)
@@ -70,72 +77,54 @@ export class TrackerTree {
       .sort(byRank)
   }
 
-  /**
-   * Задачи группы: карточки этой группы, которые сами себе задача (rootOf). Задача, ставшая
-   * корнем после разрыва цикла, - тоже здесь, хотя поле parent у неё не пустое.
-   */
+  /** Задачи группы сверху вниз. */
   tasks(groupId: string): Ranked[] {
-    return (this.cards().tasks.get(groupId) ?? []).map(rankedOf).sort(byRank)
+    return this.children(groupId, 'card')
   }
 
-  /**
-   * Продолжения задачи слева направо: все живые карточки, чей корень - эта задача. Продолжение
-   * продолжения (встречные переносы двух машин) встаёт в ту же цепочку, а не пропадает.
-   */
-  followUps(taskId: string): Ranked[] {
-    return (this.cards().chains.get(taskId) ?? []).map(rankedOf).sort(byRank)
+  /** Живые карточки, которых ждёт карточка, по порядку её поля (удалённую ждать незачем). */
+  waitsFor(cardId: string): TrackerRecord[] {
+    const card = this.byId.get(cardId)
+
+    return (card ? blockerIdsOf(card) : []).flatMap((id) => {
+      const one = this.alive(id, 'card')
+
+      return one ? [one] : []
+    })
   }
 
-  /** Живые карточки по корню: задачи - в свою группу, остальные - в цепочку своей задачи. */
-  private cards() {
-    if (this.cached) return this.cached
+  /** Живые карточки, которые ждут эту. */
+  waitingFor(cardId: string): TrackerRecord[] {
+    if (!this.waiting) {
+      this.waiting = new Map()
 
-    const tasks = new Map<string, TrackerRecord[]>()
-    const chains = new Map<string, TrackerRecord[]>()
+      for (const record of this.byId.values()) {
+        if (record.kind !== 'card' || !isAlive(record)) continue
 
-    for (const record of this.byId.values()) {
-      if (record.kind !== 'card' || !isAlive(record)) continue
-
-      const root = this.rootOf(record.id)
-
-      if (!root) continue
-
-      const [map, key] = root.id === record.id ? [tasks, refOf(record, 'group')] : [chains, root.id]
-
-      if (key) map.set(key, [...(map.get(key) ?? []), record])
-    }
-
-    this.cached = { tasks, chains }
-
-    return this.cached
-  }
-
-  /**
-   * Задача, к цепочке которой относится карточка: сама карточка, если она задача. Цикл (две
-   * машины перенесли задачи друг к другу) рвётся одинаково везде: корень - карточка цикла с
-   * меньшим id. null - цепочка оборвана (родителя нет) или слишком длинна.
-   */
-  rootOf(cardId: string): TrackerRecord | null {
-    const seen: TrackerRecord[] = []
-    let current = this.byId.get(cardId)
-
-    for (let depth = 0; current && depth < MAX_DEPTH; depth += 1) {
-      if (seen.includes(current)) {
-        const cycle = seen.slice(seen.indexOf(current))
-
-        return cycle.reduce((least, one) => (one.id < least.id ? one : least))
+        for (const id of blockerIdsOf(record))
+          this.waiting.set(id, [...(this.waiting.get(id) ?? []), record])
       }
-
-      seen.push(current)
-
-      const parent = refOf(current, 'parent')
-
-      if (!parent) return current
-
-      current = this.byId.get(parent)
     }
 
-    return null
+    return this.waiting.get(cardId) ?? []
+  }
+
+  /**
+   * Ждёт ли from (сама или через тех, кого ждёт) карточку target: тогда target не может ждать from
+   * - обе ждали бы друг друга вечно. Удалённые звенья цепочку не держат.
+   */
+  reaches(from: string, target: string): boolean {
+    const seen = new Set<string>()
+    const walk = (id: string): boolean => {
+      if (id === target) return true
+      if (seen.has(id)) return false
+
+      seen.add(id)
+
+      return this.waitsFor(id).some((one) => walk(one.id))
+    }
+
+    return walk(from)
   }
 
   /** Пространство записи по цепочке родителей (и у удалённой записи тоже). */
@@ -208,9 +197,6 @@ export class TrackerTree {
   }
 
   private parentOf(record: TrackerRecord): string | null {
-    if (record.kind === 'space') return null
-    if (record.kind === 'card') return refOf(record, 'parent') ?? refOf(record, 'group')
-
-    return refOf(record, PARENT_FIELD[record.kind])
+    return record.kind === 'space' ? null : refOf(record, PARENT_FIELD[record.kind])
   }
 }

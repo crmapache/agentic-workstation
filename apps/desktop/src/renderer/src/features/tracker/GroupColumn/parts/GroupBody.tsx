@@ -7,13 +7,12 @@ import { Button } from '@agentic-workstation/ui/Button'
 import styles from '../GroupColumn.module.scss'
 import type { GroupBodyProps } from '../GroupColumn.types'
 import { useTrackerActions } from '../../tracker.actions'
+import { CardTile } from '../../CardTile/CardTile'
 import { QuickAdd } from '../../QuickAdd/QuickAdd'
-import { TaskRow } from './TaskRow'
 
 /**
- * Тело группы: ряды задач сверху вниз (задача и справа её продолжения) и «Add task» под ними.
- * Продолжение стоит на уровне своей задачи, а не своим ходом в отдельном столбике: иначе с
- * несколькими цепочками не видно, что к чему относится (жалоба владельца).
+ * Тело группы: задачи сверху вниз и «Add task» под ними. Кто кого ждёт, видно на самих карточках
+ * (ADR 0230), а не местом: ждать можно задачу из любой группы.
  */
 export const GroupBody = ({ group }: GroupBodyProps) => {
   const { t } = useTranslation()
@@ -25,8 +24,8 @@ export const GroupBody = ({ group }: GroupBodyProps) => {
 
   return (
     <div className={styles.body} data-group-body="">
-      {group.tasks.map((task) => (
-        <TaskRow key={task.id} task={task} groupId={group.id} />
+      {group.tasks.map((card) => (
+        <CardTile key={card.id} card={card} groupId={group.id} />
       ))}
       <div
         className={styles.end}

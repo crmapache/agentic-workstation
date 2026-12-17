@@ -2,6 +2,7 @@ import type { DraftChip, DraftToken, MessageDraft } from '@shared/message-draft'
 
 import {
   REPLAY_CARD,
+  REPLAY_GROUP,
   REPLAY_RANGE,
   QUOTATION_MIN,
   REPLAY_COMMAND,
@@ -192,7 +193,7 @@ const keyOf = (encoded: string): string => {
 }
 
 /**
- * Карточки трекера и накладки звонков в тексте по порядку: их теги поле пишет само, внутри -
+ * Карточки и группы трекера и накладки звонков в тексте по порядку: их теги поле пишет само, внутри -
  * текст, который принадлежит им целиком.
  */
 const attachedIn = (text: string): { index: number; length: number; chip: DraftChip }[] =>
@@ -201,6 +202,11 @@ const attachedIn = (text: string): { index: number; length: number; chip: DraftC
       index: match.index,
       length: match[0].length,
       chip: { kind: 'card' as const, value: match[1] ?? '', text: match[2] ?? '' },
+    })),
+    ...[...text.matchAll(REPLAY_GROUP)].map((match) => ({
+      index: match.index,
+      length: match[0].length,
+      chip: { kind: 'group' as const, value: match[1] ?? '', text: match[2] ?? '' },
     })),
     ...[...text.matchAll(REPLAY_OVERLAP)].map((match) => ({
       index: match.index,

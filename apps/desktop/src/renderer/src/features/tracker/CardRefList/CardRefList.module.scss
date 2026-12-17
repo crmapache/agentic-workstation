@@ -1,0 +1,44 @@
+@use '@agentic-workstation/ui/mixins' as *;
+
+// Строки одна под другой во всю ширину колонки свойств.
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0-5);
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+// Строка - кнопка: галочка-состояние и заголовок с номером на одной середине заглавных, длинный
+// заголовок режется многоточием, подложка - по наведению.
+.row {
+  @include button-reset;
+  @include interactive-surface;
+
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-width: 0;
+  padding: var(--space-1) var(--space-1-5);
+  border-radius: var(--radius-sm);
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-normal);
+  text-align: left;
+}
+
+.title {
+  @include truncate;
+  @include cap-centered;
+
+  flex: 1 1 auto;
+  min-width: 0;
+  color: var(--color-fg);
+}
+
+.done {
+  color: var(--color-fg-subtle);
+  text-decoration: line-through;
+}

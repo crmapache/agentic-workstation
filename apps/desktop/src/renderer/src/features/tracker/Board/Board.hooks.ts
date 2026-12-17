@@ -56,23 +56,6 @@ const rowAt = (under: Element): DropHit | null => {
   }
 }
 
-/**
- * Карточка под рукой. Пустое место ряда задачи (под низкой карточкой рядом с высоким
- * продолжением, правее короткой цепочки) - карточка ряда, над которой стоит рука, или последняя
- * левее неё: иначе бросок в середину группы уходил бы в её конец.
- */
-const cardAt = (under: Element, x: number): HTMLElement | null => {
-  const card = under.closest<HTMLElement>('[data-card]')
-
-  if (card) return card
-
-  const cards = [
-    ...(under.closest('[data-task-row]')?.querySelectorAll<HTMLElement>('[data-card]') ?? []),
-  ]
-
-  return cards.findLast((one) => one.getBoundingClientRect().left <= x) ?? cards[0] ?? null
-}
-
 /** Что под рукой: ближайший размеченный узел доски (data-атрибуты карточек, колонок, потоков). */
 const hitAt = (x: number, y: number, kind: DragSource['kind']): DropHit | null => {
   const under = document.elementFromPoint(x, y)
@@ -94,10 +77,9 @@ const hitAt = (x: number, y: number, kind: DragSource['kind']): DropHit | null =
 
   if (kind === 'group') return rowAt(under)
 
-  const card = cardAt(under, x)
+  const card = under.closest<HTMLElement>('[data-card]')
   const column = under.closest<HTMLElement>('[data-group-column]')
-  // Ряды задач стоят в теле колонки (GroupBody): зазор между задачами - зазор тела, между
-  // карточками цепочки - зазор их ряда.
+  // Задачи стоят в теле колонки (GroupBody): зазор между ними - зазор тела.
   const body = column?.querySelector('[data-group-body]') ?? null
 
   if (card?.dataset.card && card.dataset.group !== undefined)
@@ -105,10 +87,8 @@ const hitAt = (x: number, y: number, kind: DragSource['kind']): DropHit | null =
       kind: 'card',
       id: card.dataset.card,
       groupId: card.dataset.group,
-      followUp: card.dataset.followUp === 'true',
       rect: rectOf(card),
       gap: gapOf(body, 'row'),
-      chainGap: gapOf(card.parentElement, 'column'),
     }
 
   if (column?.dataset.groupColumn) {
@@ -160,8 +140,9 @@ const autoScroll = (scroller: HTMLElement | null, x: number, y: number) => {
 /**
  * Перетаскивание по доске: карточки (в группах и цепочках), группы (между потоками), потоки.
  * Порог 4 пикселя, под рукой - призрак того, что несут, место показывает линия. У края ряда и
- * страницы - прокрутка сама. Esc - отмена; своё же место не предлагается вовсе. Карточку можно
- * вынести с доски в поле чата ИИ - оно подсвечивается и примет её чипом (ADR 0127).
+ * страницы - прокрутка сама. Esc - отмена; своё же место не предлагается вовсе. Карточку и группу
+ * (за шапку) можно вынести с доски в поле чата ИИ - оно подсвечивается и примет их чипом (ADR 0127,
+ * 0230); поток в чат не бросают.
  */
 export const useBoardDrag = (
   neighbours: BoardNeighbours,
@@ -203,7 +184,7 @@ export const useBoardDrag = (
         if (!current) return
 
         const { neighbours } = latest.current
-        const chat = source.kind === 'card' ? chatDropAt(pointer.x, pointer.y) : null
+        const chat = source.kind === 'flow' ? null : chatDropAt(pointer.x, pointer.y)
         const hit = chat ? null : hitAt(pointer.x, pointer.y, source.kind)
         const found = hit ? placeOf(hit, pointer.x, pointer.y, source, neighbours) : null
         // Место, где несомое и так стоит, не показывается: бросок туда ничего не меняет.

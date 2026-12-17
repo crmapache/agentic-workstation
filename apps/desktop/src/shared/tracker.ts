@@ -3,9 +3,9 @@ import type { ScenarioCode, ScenarioScope } from './scenarios'
 
 /**
  * Трекер задач (ADR 0101): у каждого проекта IDE своя доска - проекты трекера вкладками, в них
- * потоки, в потоке группы колонками по порядку работы, в группе задачи сверху вниз, у задачи -
- * продолжения цепочкой вправо. Доска хранится у IDE и синхронизируется с облаком шифром
- * (ADR 0102). Здесь - то, что видит окно и инструменты MCP.
+ * потоки, в потоке группы колонками по порядку работы, в группе задачи сверху вниз. Задача может
+ * ждать другие задачи доски (ADR 0230): пока они не сделаны, она недоступна. Доска хранится у IDE и
+ * синхронизируется с облаком шифром (ADR 0102). Здесь - то, что видит окно и инструменты MCP.
  */
 
 /** Приоритет как в Todoist: 1 - самый срочный, 4 - без приоритета. */
@@ -43,8 +43,16 @@ export type TrackerRepeat = {
 /** Сколько живёт проект трекера в архиве до удаления. */
 export const TRACKER_ARCHIVE_DAYS = 30
 
-/** Потолки длины полей: заголовок - строка, описание - заметка. */
-export const TRACKER_LIMITS = { title: 300, subtitle: 300, description: 20_000 } as const
+/**
+ * Потолки полей: заголовок - строка, описание - заметка, задач, которых карточка ждёт, - не
+ * больше 50 (больше - уже не зависимость, а свалка).
+ */
+export const TRACKER_LIMITS = {
+  title: 300,
+  subtitle: 300,
+  description: 20_000,
+  blockers: 50,
+} as const
 
 /**
  * Сценарий карточки: какой сценарий и чем заполнить его поля. В значениях полей - подстановки
@@ -110,7 +118,8 @@ export const isLockedWith = (lock: TrackerLock | null, done: boolean): boolean =
 /**
  * Поля карточки, которые правит человек или ИИ. doing - карточка в работе (ADR 0158): ставят
  * руками или просьбой к ИИ, «сделано» её снимает, а отметка «в работе» у сделанной открывает её
- * снова - одна карточка не бывает и в работе, и сделанной. autoRun - запускать сценарий карточки в
+ * снова - одна карточка не бывает и в работе, и сделанной. blockedBy - задачи этой доски, которых
+ * карточка ждёт (ADR 0230): правка присылает список целиком. autoRun - запускать сценарий карточки в
  * срок на этом компьютере (ADR 0103): отметка живёт только здесь и в облако не уходит, иначе один
  * срок запустил бы прогон на каждом компьютере.
  */
@@ -124,8 +133,15 @@ export type TrackerCardFields = {
   doing: boolean
   done: boolean
   scenario: TrackerScenario | null
+  blockedBy: string[]
   autoRun: boolean
 }
+
+/**
+ * Связанная карточка - та, которую карточка ждёт, или та, что ждёт её (ADR 0230): номер и заголовок
+ * для подписи и done - у той, которую ждут, «её уже можно не ждать» (сделана или прошла её круг).
+ */
+export type TrackerCardRef = { id: string; number: number | null; title: string; done: boolean }
 
 export type TrackerCard = TrackerCardFields & {
   id: string
@@ -143,10 +159,13 @@ export type TrackerCard = TrackerCardFields & {
   autoRunSent: boolean
   /** Закрыта на правку, кроме текста и отметок: почему; null - открыта. */
   lock: TrackerLock | null
+  /** Кого ждёт, по порядку blockedBy: живые карточки (удалённая ждать перестаёт). */
+  blockers: TrackerCardRef[]
+  /** Ждёт: не сделана, а хоть одну из blockers ещё нельзя не ждать. Галочки и очереди нет. */
+  blocked: boolean
+  /** Кто ждёт её - живые карточки, у которых она в blockedBy. */
+  unblocks: TrackerCardRef[]
 }
-
-/** Задача группы с продолжениями слева направо. */
-export type TrackerTask = TrackerCard & { followUps: TrackerCard[] }
 
 /**
  * Группа - колонка задач. day - день колонки `YYYY-MM-DD`, когда группа стоит за день (поток
@@ -157,7 +176,7 @@ export type TrackerGroup = {
   title: string
   subtitle: string
   day: string | null
-  tasks: TrackerTask[]
+  tasks: TrackerCard[]
 }
 
 export type TrackerFlow = { id: string; title: string; subtitle: string; groups: TrackerGroup[] }
@@ -185,10 +204,7 @@ export type TrackerBoard = {
   archived: TrackerArchived[]
 }
 
-/**
- * Правка доски одним действием. beforeId - место «перед этим», null - в конец. Карточка с
- * followUpOf - продолжение задачи (встаёт в её цепочку), без него - задача группы.
- */
+/** Правка доски одним действием. beforeId - место «перед этим», null - в конец. */
 export type TrackerOp =
   | { kind: 'project.create'; title: string; description?: string }
   | { kind: 'project.update'; id: string; title?: string; description?: string }
@@ -213,18 +229,11 @@ export type TrackerOp =
   | {
       kind: 'card.create'
       groupId: string
-      followUpOf?: string | null
       beforeId?: string | null
       fields: Partial<TrackerCardFields> & { title: string }
     }
   | { kind: 'card.update'; id: string; fields: Partial<TrackerCardFields> }
-  | {
-      kind: 'card.move'
-      id: string
-      groupId: string
-      followUpOf: string | null
-      beforeId: string | null
-    }
+  | { kind: 'card.move'; id: string; groupId: string; beforeId: string | null }
   | { kind: 'card.delete'; id: string }
   | { kind: 'undelete'; ids: string[] }
 
@@ -238,7 +247,8 @@ export type TrackerCode =
   | 'badDue'
   | 'badDay'
   | 'badRepeat'
-  | 'badFollowUp'
+  | 'badBlocker'
+  | 'blocked'
   | 'badScenario'
   | 'tooLong'
   | 'archived'
@@ -247,7 +257,7 @@ export type TrackerCode =
 
 /**
  * Повторяющаяся карточка отмечена сделанной: срок ушёл на следующий день правила (due), undo -
- * правки, которые вернут как было (прежний срок и сделанные продолжения).
+ * правки, которые вернут как было (прежний срок и сделанные задачи, которые её ждали).
  */
 export type TrackerRepeated = { cardId: string; due: TrackerDue; undo: TrackerOp[] }
 
@@ -266,9 +276,10 @@ export type TrackerOutcome =
   | { ok: false; code: TrackerCode }
 
 /**
- * Что отправить в очередь сценариев: группу (задачи сверху вниз, у каждой - её продолжения
- * слева направо; выполненные, без сценария и уже стоящие в очереди пропускаются) или одну
- * карточку. hours - рабочие часы новой очереди (ADR 0074).
+ * Что отправить в очередь сценариев: группу (задачи сверху вниз, а та, которую ждут, - раньше
+ * той, что её ждёт; выполненные, уже стоящие в очереди и ждущие то, что очередь не сделает,
+ * пропускаются, без сценария - идут пометкой) или одну карточку. hours - рабочие часы новой
+ * очереди (ADR 0074).
  */
 export type TrackerSendRequest = {
   source: { kind: 'group'; groupId: string } | { kind: 'card'; cardId: string }

@@ -1,13 +1,21 @@
-import type { TrackerOp } from '@shared/tracker'
-import { cardIdOf, cardNumberIn } from '@shared/tracker-link'
+import type { TrackerOp, TrackerBoard } from '@shared/tracker'
+import { groupIdOf } from '@shared/tracker-link'
 
 import { stringArg, ArgumentError } from '../native-tools'
-import type { NativeTool } from '../native-tools'
+import type { NativeCall, NativeTool } from '../native-tools'
 import type { WorkstationPorts } from '../../../workstation/workstation-link'
-import { noMove, present, textArg, savedView, placeOfPath, trackerPlaceOf } from './tracker-args'
+import {
+  noMove,
+  present,
+  textArg,
+  cardIdArg,
+  savedView,
+  placeOfPath,
+  trackerPlaceOf,
+} from './tracker-args'
 import { TRACKER_CARD_TOOLS } from './tracker-card-tools'
 import { TRACKER_MOVE_TOOLS } from './tracker-move-tools'
-import { boardView, cardPlaceView } from './tracker-views'
+import { boardView, cardPlaceView, groupPlaceView } from './tracker-views'
 import { PROJECT_ARG } from './workstation-args'
 import { trackerError } from './workstation-words'
 
@@ -70,6 +78,36 @@ const branchTool = (
 })
 
 /**
+ * Запись по ссылке из чата (карточка - ADR 0113, группа - ADR 0230) на досках, которые видит
+ * разговор: сначала своего проекта. Без проекта в аргументах - только доски, где запись правда
+ * лежит: board завёл бы доску каждому проекту, где её ищут. null - нигде нет.
+ */
+const foundOn = async <T>(
+  args: Record<string, unknown>,
+  call: NativeCall,
+  ports: WorkstationPorts,
+  id: string,
+  view: (board: TrackerBoard, id: string) => T | null,
+): Promise<T | null> => {
+  const own = call.launch?.projectPath
+  const places =
+    args['project'] === undefined
+      ? ports.tracker
+          .pathsOf(id)
+          .sort((a, b) => Number(b === own) - Number(a === own))
+          .map((path) => placeOfPath(path, ports))
+      : [trackerPlaceOf(args, call, ports)]
+
+  for (const place of places) {
+    const found = view(await ports.tracker.board(place), id)
+
+    if (found) return found
+  }
+
+  return null
+}
+
+/**
  * Трекер задач (ADR 0101): доска проекта IDE и её правка - проекты трекера, потоки, группы,
  * карточки, перенос, удаление и отправка карточек в очередь сценариев.
  */
@@ -77,11 +115,11 @@ export const TRACKER_TOOLS: NativeTool<WorkstationPorts>[] = [
   {
     name: 'tracker_board',
     description: [
-      'The task tracker of a project: tracker projects (tabs) hold flows; a flow holds groups (columns left to right in work order: the leftmost is done first, a new group goes last, on the right); a group holds tasks (cards, top-down); a task may have follow-ups (cards to its right, in a chain).',
-      'Laying out work: the steps of one piece of work are tasks of one group, in order - a new sequence gets its own group in the flow it belongs to. A follow-up is not a step of its task but what to do after it is done, like checking later, once new data comes in, that it really worked (give it a due if the time is known).',
+      'The task tracker of a project: tracker projects (tabs) hold flows; a flow holds groups (columns left to right in work order: the leftmost is done first, a new group goes last, on the right); a group holds tasks (cards, top-down). A task may wait for other tasks of the board, from any group or flow (waits_for): until all of them are done it is blocked - it cannot be marked done, in progress or sent to a queue.',
+      'Laying out work: the steps of one piece of work are tasks of one group, in order - a new sequence gets its own group in the flow it belongs to. A task that can start only after others are done waits for them - like checking later, once new data comes in, that a task really worked (give it a due if the time is known).',
       "Tracker projects and flows are the user's: put cards into the ones that fit. If no flow fits, suggest a new one and make it only after the user agrees; suggest a new tracker project only for a very weighty reason - the user makes those.",
       'A card may be bound to a scenario: sent to a queue (tracker_send_to_queue) it runs that scenario with the card text and is marked done when its queue item is done (a repeating card moves to its next due instead - do not mark it done again).',
-      'A group with a day stands for that day (a flow of a week with a column per day): a card moved into it from another group gets that day as its due (its time stays), and the follow-ups that ride with it shift by as many days. Give the day to every group you make for one day.',
+      'A group with a day stands for that day (a flow of a week with a column per day): a card moved into it from another group gets that day as its due (its time stays), and the tasks waiting for it stay where they are. Give the day to every group you make for one day.',
       'Ids here are what the other tracker_* tools take; number is the card number the user sees before its title (#412), one count across all projects. Empty fields are left out; priority 1 is most urgent, 4 none; in_progress and done show only when true; due is local time; run is the queue item of the card on this computer.',
       'locked: run - the scenario of the card is queued or running, locked: done - it has done the card; a locked card takes only title, subtitle, description, in_progress and done. A new text of a card still waiting in its queue reaches its run.',
     ].join(' '),
@@ -107,7 +145,7 @@ export const TRACKER_TOOLS: NativeTool<WorkstationPorts>[] = [
     name: 'tracker_card',
     description: [
       'One tracker card by its link aw://tracker/card/<id>, its id or its number (#412 - the user sees it before the card title and names cards by it): the user puts such links and numbers into the chat to point at a card (to implement it, to discuss it).',
-      'Gives the card (a task with its follow-ups, a follow-up with the task it follows), its link and where it lies: project_path, tracker project, flow and group.',
+      'Gives the card (with the cards it waits for and waited_by - the cards waiting for it), its link and where it lies: project_path, tracker project, flow and group.',
       'The card is looked for on every board this conversation may see, its own project first; project narrows it to one board.',
       'To change the card, pass its id and its project_path as project to the other tracker_* tools.',
     ].join(' '),
@@ -124,32 +162,41 @@ export const TRACKER_TOOLS: NativeTool<WorkstationPorts>[] = [
       required: ['card'],
     },
     run: async (args, ports, call) => {
-      const reference = stringArg(args, 'card', true)
-      const number = cardNumberIn(reference)
       // Номер - один счёт на все проекты (ADR 0229): по нему находится id, дальше - как по ссылке.
-      const id = number === null ? cardIdOf(reference) : ports.tracker.cardByNumber(number)
+      const id = cardIdArg(stringArg(args, 'card', true), ports)
+      const view = await foundOn(args, call, ports, id, cardPlaceView)
 
-      if (id === null)
-        throw new ArgumentError(`card: no card #${number} on the boards this conversation may see.`)
-
-      const own = call.launch?.projectPath
-      // Без проекта - только доски, где карточка правда лежит: board завёл бы доску каждому.
-      const places =
-        args['project'] === undefined
-          ? ports.tracker
-              .pathsOf(id)
-              .sort((a, b) => Number(b === own) - Number(a === own))
-              .map((path) => placeOfPath(path, ports))
-          : [trackerPlaceOf(args, call, ports)]
-
-      for (const place of places) {
-        const view = cardPlaceView(await ports.tracker.board(place), id)
-
-        if (view) return view
-      }
+      if (view) return view
 
       throw new ArgumentError(
         'card: no such card on the boards this conversation may see - it was deleted, or its project is closed to this conversation.',
+      )
+    },
+  },
+  {
+    name: 'tracker_group',
+    description: [
+      'One tracker group by its link aw://tracker/group/<id> or its id: the user drags a group header into the chat to point at all of its tasks at once - the whole column, not one task of it.',
+      'Gives the group, its tasks in board order (each with its link, the cards it waits for and whether it is blocked) and where it lies: project_path, tracker project and flow.',
+      'The group is looked for on every board this conversation may see, its own project first; project narrows it to one board.',
+    ].join(' '),
+    access: 'read',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        group: { type: 'string', description: 'The link aw://tracker/group/<id> or the group id.' },
+        project: PROJECT_ARG,
+      },
+      required: ['group'],
+    },
+    run: async (args, ports, call) => {
+      const id = groupIdOf(stringArg(args, 'group', true))
+      const view = await foundOn(args, call, ports, id, groupPlaceView)
+
+      if (view) return view
+
+      throw new ArgumentError(
+        'group: no such group on the boards this conversation may see - it was deleted, or its project is closed to this conversation.',
       )
     },
   },

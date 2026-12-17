@@ -4434,7 +4434,7 @@
     "help": {
       "label": "About the tracker",
       "title": "Tracker",
-      "text": "Your own task board for this project. Projects are tabs; inside a project, flows hold groups of tasks in the order you do them, and a task can have follow-ups to its right.\n\nDrag tabs, flows, groups and cards to reorder them, or use Alt and the arrow keys on a card. Done cards stay where they are.\n\nBind a scenario to a card, then send a whole group to a scenario queue from the group's menu: its open cards go in, in board order. A card without a scenario stands in the queue greyed out, and the queue passes it. When a card's run is done, the card is marked done.\n\nThe board scrolls sideways with the bar at the bottom of the window, and opens at the first column with something left to do.\n\nA group can stand for a day, like a column of a week. Set its day in the group: a card moved into it gets that day as its due date.\n\nAI in this IDE can read and edit the board through the Agentic Workstation connector. It puts the steps of one piece of work into a group, keeps follow-ups for what comes after a task is done, like checking later that it worked, and asks you before adding a flow or a tracker project.\n\nImplement in a card's menu starts a new chat with the AI you pick and puts the card into it; you send it when you are ready. Copy link gives a link to the card: paste it into any chat in the IDE, and the AI there reads the card by it.\n\nThe board syncs to your cloud encrypted with your account key."
+      "text": "Your own task board for this project. Projects are tabs; inside a project, flows hold groups of tasks in the order you do them. A task can wait for other tasks, from any group or flow: until they are done it is blocked, with a Waits for strip on top, and the tasks it holds show Unblocks. Set it in the task's window.\n\nDrag tabs, flows, groups and cards to reorder them, or use Alt and the arrow keys on a card. Done cards stay where they are.\n\nBind a scenario to a card, then send a whole group to a scenario queue from the group's menu: its open cards go in, in board order, a task it waits for going first. A task waiting for something the queue will not do before it stays on the board. A card without a scenario stands in the queue greyed out, and the queue passes it. When a card's run is done, the card is marked done.\n\nThe board scrolls sideways with the bar at the bottom of the window, and opens at the first column with something left to do.\n\nA group can stand for a day, like a column of a week. Set its day in the group: a card moved into it gets that day as its due date.\n\nAI in this IDE can read and edit the board through the Agentic Workstation connector. It puts the steps of one piece of work into a group, makes a task wait for the ones it needs first, like checking later that a task worked, and asks you before adding a flow or a tracker project.\n\nImplement in a card's menu starts a new chat with the AI you pick and puts the card into it; you send it when you are ready. Copy link gives a link to the card: paste it into any chat in the IDE, and the AI there reads the card by it. Drag a card, or a group by its header, into a chat field: a group goes in as a link to all of its tasks at once.\n\nThe board syncs to your cloud encrypted with your account key."
     },
     "empty": {
       "noProject": "Open a project to see its board",
@@ -4484,21 +4484,22 @@
       "edit": "Open",
       "implement": "Implement",
       "implementWith": "Implement with",
-      "addFollowUp": "Add follow-up",
       "send": "Send to queue",
       "copyLink": "Copy link",
       "linkCopied": "Card link copied. Paste it into any chat in the IDE.",
       "linkNotCopied": "Could not copy the card link.",
       "moveUp": "Move up",
       "moveDown": "Move down",
-      "moveLeft": "Move left",
-      "moveRight": "Move right",
       "delete": "Delete",
       "markDone": "Mark done",
       "markUndone": "Mark not done",
       "markDoing": "Mark in progress",
       "markNotDoing": "Mark not in progress",
       "doing": "In progress",
+      "waitsFor": "Waits for",
+      "unblocks": "Unblocks",
+      "waitsLock": "Waits for {{cards}}. It can be done once they are.",
+      "openRef": "Open {{card}}",
       "links": "{{host}} +{{count}}",
       "taskPlaceholder": "Task name, Enter to add"
     },
@@ -4582,7 +4583,6 @@
     },
     "cardModal": {
       "newTask": "New task",
-      "newFollowUp": "New follow-up",
       "edit": "Task",
       "editing": "Edit task",
       "editAction": "Edit",
@@ -4603,7 +4603,8 @@
         "label": "Status",
         "todo": "To do",
         "doing": "In progress",
-        "done": "Done"
+        "done": "Done",
+        "waiting": "Waiting"
       },
       "doneRepeat": "Done for this time",
       "scenario": "Scenario",
@@ -4613,7 +4614,7 @@
       "provider": "Runs on",
       "providerDefault": "Scenario's choice ({{name}})",
       "questions": "Questions of {{name}}",
-      "inputsHelp": "A task card: title, subtitle, description, due date, priority and status. In progress marks a card someone is working on now, you or the AI; Done clears it. Done cards stay where they are on the board.\n\nA repeating card works like in Todoist: marking it done moves its due date to the next time and reopens its done follow-ups. Repeat counts from the schedule, or from the day it is done.\n\nBind a scenario to send the card to a scenario queue, alone or with its whole group. In the scenario's fields {{card}} is the whole card, {{title}}, {{subtitle}} and {{description}} its parts. They are filled in when the card is sent, and again when its text changes while it waits in the queue. When the run is done, the card is marked done.\n\nWhile the card waits in its queue or its scenario runs (paused too), and after the scenario has done it, only its text and the status can change: the scenario, its fields and the due date already went to the run. A run that has started took the card as it was, so a new text only renames the card. A failed or stopped run opens the card again, and so does moving a card its scenario has done out of Done.\n\nRun at the due time sends the card to a new queue by itself when its due time comes. It is kept on this computer only, so other computers do not run it too; a time missed while the IDE was closed runs when it opens.",
+      "inputsHelp": "A task card: title, subtitle, description, due date, priority and status. In progress marks a card someone is working on now, you or the AI; Done clears it. Done cards stay where they are on the board.\n\nA card can wait for other tasks of the board, from any group or flow: Waits for. Until all of them are done it is blocked - it cannot be marked done or in progress, sent to a queue, or run at its due time; its run waits for them and starts on its own once they are done.\n\nA repeating card works like in Todoist: marking it done moves its due date to the next time and lets the tasks waiting for it go for that time; the done ones reopen. Repeat counts from the schedule, or from the day it is done.\n\nBind a scenario to send the card to a scenario queue, alone or with its whole group. In the scenario's fields {{card}} is the whole card, {{title}}, {{subtitle}} and {{description}} its parts. They are filled in when the card is sent, and again when its text changes while it waits in the queue. When the run is done, the card is marked done.\n\nWhile the card waits in its queue or its scenario runs (paused too), and after the scenario has done it, only its text and the status can change: the scenario, its fields and the due date already went to the run. A run that has started took the card as it was, so a new text only renames the card. A failed or stopped run opens the card again, and so does moving a card its scenario has done out of Done.\n\nRun at the due time sends the card to a new queue by itself when its due time comes. It is kept on this computer only, so other computers do not run it too; a time missed while the IDE was closed runs when it opens.",
       "inputsHelpLabel": "About this window",
       "save": "Save",
       "create": "Add",
@@ -4626,7 +4627,16 @@
       "locked": {
         "run": "The scenario of this card is queued or running: only the text and the status can change.",
         "done": "The scenario has done this card: only the text and the status can change. Set another status to edit the rest."
-      }
+      },
+      "waitsFor": "Waits for",
+      "waitsForDone": "Waits for · {{done}}/{{count}} done",
+      "unblocks": "Unblocks",
+      "waitLine_one": "Waits for {{cards}}. It can be marked done, in progress or sent to a queue once it is done.",
+      "waitLine_other": "Waits for {{cards}}. It can be marked done, in progress or sent to a queue once they are done.",
+      "waitsForPlaceholder": "Add a task: #number or words of its title",
+      "waitsForHint": "Any task of this board, from any flow. A task that waits for this one, directly or through others, can't be picked: both would wait forever.",
+      "waitsForEmpty": "No such task on this board.",
+      "removeWait": "Stop waiting for {{card}}"
     },
     "entity": {
       "newProject": "New project",
@@ -4642,7 +4652,7 @@
       "addDay": "Set a day",
       "clearDay": "Remove day",
       "dayHelpLabel": "About the day",
-      "dayHelp": "Give a group a day when it stands for one day, like a column of a week.\n\nA card you move into it from another group gets that day as its due date and keeps its time. Follow-ups that move with the card shift by as many days, so a check two days later stays two days later.\n\nMoving cards within the group, or into a group without a day, leaves due dates as they are.",
+      "dayHelp": "Give a group a day when it stands for one day, like a column of a week.\n\nA card you move into it from another group gets that day as its due date and keeps its time. Tasks waiting for the card stay where they are.\n\nMoving cards within the group, or into a group without a day, leaves due dates as they are.",
       "save": "Save",
       "create": "Create",
       "cancel": "Cancel"
@@ -4652,7 +4662,7 @@
       "group": "Cards of {{title}}",
       "card": "Card",
       "none": "No open cards with a scenario in this group.",
-      "skipped": "Cards without a scenario go in greyed out, and the queue passes them. Done cards and cards already in a queue stay out.",
+      "skipped": "Cards without a scenario go in greyed out, and the queue passes them. Done cards, cards already in a queue and cards waiting for something the queue will not do before them stay out.",
       "passed": "Skipped",
       "target": "Queue",
       "newQueue": "New queue",
@@ -4666,7 +4676,8 @@
       "sharedFolder": "{{name}} already works in the project folder: both queues would change the same files.",
       "send_one": "Send {{count}} card",
       "send_other": "Send {{count}} cards",
-      "cancel": "Cancel"
+      "cancel": "Cancel",
+      "waits": "Waits for {{cards}}"
     },
     "sent": {
       "title_one": "{{count}} card sent to the queue",
@@ -4707,7 +4718,8 @@
       "badTitle": "Give it a name.",
       "badDue": "That due date is not a real date.",
       "badDay": "That day is not a real date.",
-      "badFollowUp": "A task cannot follow itself.",
+      "badBlocker": "A task cannot wait for itself or for a task that waits for it.",
+      "blocked": "It waits for tasks that are not done yet.",
       "badScenario": "The scenario binding is not valid.",
       "tooLong": "That text is too long.",
       "archived": "The project is archived. Restore it first.",

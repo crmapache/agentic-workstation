@@ -84,7 +84,7 @@ export class RunTexts {
       if (link.settled || (state !== 'waiting' && state !== 'refused')) continue
       if (!record || !queue || !item || !isSameRound(record, link)) continue
 
-      const card = cardOf(record, local)
+      const card = cardOf(record, local, tree)
       const print = textPrint(card)
 
       waiting.add(item.id)

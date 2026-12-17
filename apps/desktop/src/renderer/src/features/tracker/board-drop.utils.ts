@@ -1,4 +1,3 @@
-import { CHAIN_EDGE_SHARE } from './tracker.constants'
 import type { BoardNeighbours } from './tracker.utils'
 import type { Rect, DropHit, DropMark, DropPlace, DragSource } from './Board/Board.types'
 
@@ -19,65 +18,18 @@ const below = (rect: Rect, gap: number): DropMark => ({
   y: rect.top + rect.height + gap / 2,
   length: rect.width,
 })
-const leftOf = (rect: Rect, gap: number): DropMark => ({
-  axis: 'v',
-  x: rect.left - gap / 2,
-  y: rect.top,
-  length: rect.height,
-})
-const rightOf = (rect: Rect, gap: number): DropMark => ({
-  axis: 'v',
-  x: rect.left + rect.width + gap / 2,
-  y: rect.top,
-  length: rect.height,
-})
-
 /**
- * Место карточки под рукой. Над задачей - выше или ниже её в группе, у её правого края - первой
- * в её цепочке; над продолжением - левее или правее в цепочке; над колонкой мимо карточек -
- * задачей в конец группы. Задачу не кладут в её же цепочку - такого места нет.
+ * Место карточки под рукой: выше или ниже карточки в её группе, над колонкой мимо карточек - в
+ * конец группы. Над самой собой места нет.
  */
 const cardPlace = (
   hit: DropHit,
-  x: number,
   y: number,
   source: DragSource,
   near: BoardNeighbours,
 ): Placed | null => {
-  const own = new Set([source.id, ...(near.followUpsOf.get(source.id) ?? [])])
-
   if (hit.kind === 'card') {
-    if (own.has(hit.id)) return null
-
-    if (hit.followUp) {
-      const rootId = near.rootOf.get(hit.id) ?? null
-
-      if (!rootId || own.has(rootId)) return null
-
-      const before = x < hit.rect.left + hit.rect.width / 2
-
-      return {
-        place: {
-          kind: 'card',
-          groupId: hit.groupId,
-          followUpOf: rootId,
-          beforeId: before ? hit.id : (near.nextFollowUp.get(hit.id) ?? null),
-        },
-        mark: before ? leftOf(hit.rect, hit.chainGap) : rightOf(hit.rect, hit.chainGap),
-      }
-    }
-
-    if (x > hit.rect.left + hit.rect.width * (1 - CHAIN_EDGE_SHARE)) {
-      return {
-        place: {
-          kind: 'card',
-          groupId: hit.groupId,
-          followUpOf: hit.id,
-          beforeId: near.followUpsOf.get(hit.id)?.[0] ?? null,
-        },
-        mark: rightOf(hit.rect, hit.chainGap),
-      }
-    }
+    if (hit.id === source.id) return null
 
     const before = y < hit.rect.top + hit.rect.height / 2
 
@@ -85,7 +37,6 @@ const cardPlace = (
       place: {
         kind: 'card',
         groupId: hit.groupId,
-        followUpOf: null,
         beforeId: before ? hit.id : (near.nextTask.get(hit.id) ?? null),
       },
       mark: before ? above(hit.rect, hit.gap) : below(hit.rect, hit.gap),
@@ -94,7 +45,7 @@ const cardPlace = (
 
   if (hit.kind === 'group' && hit.end) {
     return {
-      place: { kind: 'card', groupId: hit.id, followUpOf: null, beforeId: null },
+      place: { kind: 'card', groupId: hit.id, beforeId: null },
       mark: above(hit.end, hit.gap),
     }
   }
@@ -104,8 +55,7 @@ const cardPlace = (
 
 /**
  * Место группы - по всему ряду, а не по колонке под рукой: перед первой колонкой, середина
- * шапки которой правее руки (колонка с длинными цепочками шире своей шапки), иначе в конец
- * потока. Линия - посреди зазора между колонками, во всю высоту ряда.
+ * шапки которой правее руки, иначе в конец потока. Линия - посреди зазора между колонками, во всю высоту ряда.
  */
 const groupPlace = (hit: DropHit, x: number): Placed | null => {
   if (hit.kind !== 'row') return null
@@ -147,7 +97,7 @@ export const placeOf = (
   near: BoardNeighbours,
 ): Placed | null =>
   source.kind === 'card'
-    ? cardPlace(hit, x, y, source, near)
+    ? cardPlace(hit, y, source, near)
     : source.kind === 'group'
       ? groupPlace(hit, x)
       : flowPlace(hit, y, near)

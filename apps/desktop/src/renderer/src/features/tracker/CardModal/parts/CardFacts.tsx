@@ -1,5 +1,6 @@
 import {
   Flag,
+  Lock,
   Workflow,
   AlarmClock,
   CirclePlay,
@@ -16,11 +17,12 @@ import type { CardFactsProps } from '../CardModal.types'
 import { statusOf } from '../CardModal.utils'
 import { useDueLabel, useRunBadge, useRepeatLabel, useScenarioName } from '../../tracker.hooks'
 import { dueTone, dueDayOf, priorityTone } from '../../tracker.utils'
+import { CardRefList } from '../../CardRefList/CardRefList'
 import { fullDayLabel, weekdayDayLabel } from '../../../../lib/dates.utils'
 
 /**
  * Свойства карточки на чтение - колонкой справа, подпись над значением: статус и приоритет
- * всегда, срок, повтор и сценарий - если есть. Метки те же, что на плитке (сценарий - имя и
+ * всегда, кого она ждёт и кто ждёт её (ADR 0230), срок, повтор и сценарий - если есть. Метки те же, что на плитке (сценарий - имя и
  * отдельно состояние прогона), а ближний срок ещё и полной датой: на плитке «Fri» понятно рядом
  * с соседями, в окне - нет.
  */
@@ -43,7 +45,11 @@ export const CardFacts = ({ card, today }: CardFactsProps) => {
       <div className={styles.fact}>
         <dt className={styles.factLabel}>{t('tracker.cardModal.status.label')}</dt>
         <dd className={styles.factValue}>
-          {status === 'todo' ? (
+          {card.blocked ? (
+            <Badge variant="soft" icon={Lock}>
+              {t('tracker.cardModal.status.waiting')}
+            </Badge>
+          ) : status === 'todo' ? (
             <span className={styles.factText}>{t('tracker.cardModal.status.todo')}</span>
           ) : (
             <Badge
@@ -55,6 +61,27 @@ export const CardFacts = ({ card, today }: CardFactsProps) => {
           )}
         </dd>
       </div>
+      {card.blockers.length > 0 && (
+        <div className={styles.fact}>
+          <dt className={styles.factLabel}>
+            {t('tracker.cardModal.waitsForDone', {
+              done: card.blockers.filter((one) => one.done).length,
+              count: card.blockers.length,
+            })}
+          </dt>
+          <dd className={styles.factValue}>
+            <CardRefList refs={card.blockers} />
+          </dd>
+        </div>
+      )}
+      {card.unblocks.length > 0 && (
+        <div className={styles.fact}>
+          <dt className={styles.factLabel}>{t('tracker.cardModal.unblocks')}</dt>
+          <dd className={styles.factValue}>
+            <CardRefList refs={card.unblocks} />
+          </dd>
+        </div>
+      )}
       {card.due && (
         <div className={styles.fact}>
           <dt className={styles.factLabel}>{t('tracker.cardModal.date')}</dt>

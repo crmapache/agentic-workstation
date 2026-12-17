@@ -1,4 +1,4 @@
-import { Flag, Link, Repeat, CirclePlay, CalendarDays, AlarmClockOff } from 'lucide-react'
+import { Flag, Link, Repeat, LockOpen, CirclePlay, CalendarDays, AlarmClockOff } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
 import { Badge } from '@agentic-workstation/ui/Badge'
@@ -7,11 +7,13 @@ import styles from '../CardTile.module.scss'
 import type { CardMetaProps } from '../CardTile.types'
 import { useDueLabel, useRepeatLabel } from '../../tracker.hooks'
 import { dueTone, priorityTone } from '../../tracker.utils'
+import { CardRefButton } from './CardRefButton'
 
 /**
- * Метки карточки мягкими плашками под описанием: «в работе» первым (ADR 0158), срок (со знаком
- * повтора), приоритет, ссылка из описания хостом и «запуск в срок не ушёл». Сценарий с прогоном
- * сюда не входит - он подвалом (CardScenario, ADR 0183).
+ * Метки карточки мягкими плашками под описанием: «в работе» первым (ADR 0158), «Unblocks» с
+ * номерами тех, кто её ждёт (ADR 0230: пока она не сделана, они стоят), срок (со знаком повтора),
+ * приоритет, ссылка из описания хостом и «запуск в срок не ушёл». Сценарий с прогоном сюда не
+ * входит - он подвалом (CardScenario, ADR 0183).
  */
 export const CardMeta = ({ card, today, preview }: CardMetaProps) => {
   const { t } = useTranslation()
@@ -19,19 +21,29 @@ export const CardMeta = ({ card, today, preview }: CardMetaProps) => {
   const repeatLabel = useRepeatLabel()
   const priority = priorityTone(card.priority)
   const didNotStart = Boolean(card.scenario && card.autoRun && card.autoRunFailure)
+  const holds = card.done ? [] : card.unblocks.filter((one) => !one.done)
   const link =
     preview.host &&
     (preview.more > 0
       ? t('tracker.card.links', { host: preview.host, count: preview.more })
       : preview.host)
 
-  if (!card.doing && !card.due && !priority && !link && !didNotStart) return null
+  if (!card.doing && holds.length === 0 && !card.due && !priority && !link && !didNotStart)
+    return null
 
   return (
     <div className={styles.meta}>
       {card.doing && (
         <Badge tone="info" variant="soft" icon={CirclePlay}>
           {t('tracker.card.doing')}
+        </Badge>
+      )}
+      {holds.length > 0 && (
+        <Badge tone="accent" variant="soft" icon={LockOpen}>
+          {t('tracker.card.unblocks')}
+          {holds.map((one) => (
+            <CardRefButton key={one.id} target={one} />
+          ))}
         </Badge>
       )}
       {card.due && (
