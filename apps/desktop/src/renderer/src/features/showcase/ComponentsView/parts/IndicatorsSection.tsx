@@ -13,6 +13,7 @@ import { Tabs } from '@agentic-workstation/ui/Tabs'
 
 import {
   KBD_SAMPLES,
+  OWNER_AVATAR,
   PLAQUE_TONES,
   BADGE_SAMPLES,
   AVATAR_SAMPLES,
@@ -70,6 +71,11 @@ export const IndicatorsSection = () => {
         ))}
         {/* Знак вместо букв - значок дома. */}
         <Avatar tone={3} icon={House} />
+        {/* xs - у строки мелкого текста (чьё уведомление), lg - на месте плашки окна (ADR 0238). */}
+        <Avatar {...OWNER_AVATAR} size="xs" />
+        <Avatar tone={3} icon={House} size="xs" />
+        <Avatar {...OWNER_AVATAR} size="lg" />
+        <Avatar tone={3} icon={House} size="lg" />
       </Specimen>
 
       <Specimen wide label={t('specimens.fileIcons')}>

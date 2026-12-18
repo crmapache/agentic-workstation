@@ -104,7 +104,16 @@ export type CardFooterProps = {
 export type DescriptionBlock =
   | { kind: 'paragraph'; text: string }
   | { kind: 'heading'; text: string }
+  | { kind: 'quote'; text: string }
   | { kind: 'list'; ordered: boolean; start: number; items: string[] }
 
-/** Кусок строки описания на чтение: текст, адрес сайта, код в обратных кавычках или жирное. */
-export type DescriptionPiece = { kind: 'text' | 'link' | 'code' | 'strong'; text: string }
+/**
+ * Кусок строки описания на чтение: текст, адрес сайта, код в обратных кавычках или жирное. У
+ * ссылки с подписью (`[сообщение](https://...)`) href - адрес, text - подпись; у голого адреса
+ * href нет - адрес и есть текст.
+ */
+export type DescriptionPiece = {
+  kind: 'text' | 'link' | 'code' | 'strong'
+  text: string
+  href?: string | undefined
+}

@@ -5,9 +5,10 @@ import type { DraftToken } from '@shared/message-draft'
 import { pastedCaption } from '@shared/message-draft'
 import type { CommandEntry } from '@shared/slash-catalog'
 
+import { base64Of } from '../../lib/base64.utils'
 import type { ClipboardPicture } from '../../lib/draft-clipboard'
 import { invoke, pathForFile } from '../../lib/ipc'
-import { readProjectPaths } from '../../lib/project-drag'
+import { carriesFiles, readProjectPaths } from '../../lib/project-drag'
 import { collapsesPaste } from './chips.utils'
 import {
   clipboardHtml,
@@ -18,13 +19,7 @@ import {
 import { tokensText, countImages } from './draft.utils'
 import { headText, splitTokens, wrappedLineCount } from './field-caret'
 import { notePastedPath } from './field-chips'
-import {
-  base64Of,
-  chipOfPath,
-  carriesFiles,
-  missesPictures,
-  chipOfProjectPath,
-} from './field-clipboard.utils'
+import { chipOfPath, missesPictures, chipOfProjectPath } from './field-clipboard.utils'
 import { placeCaretAtEnd, placeCaretBefore } from './field-dom'
 import type { Field, ChipSpot, FieldInsert } from './field.types'
 import { prepareImage } from './images.utils'

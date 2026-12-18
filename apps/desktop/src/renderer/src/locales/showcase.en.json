@@ -514,6 +514,17 @@
     "tileSecondDescription": "Takes open findings from the audit log and fixes the confirmed ones.",
     "tileSecondMeta": "Only by command",
     "menuChevronOpen": "Open the list",
-    "foldAgents": "Agents"
+    "foldAgents": "Agents",
+    "ownerName": "roas-radar",
+    "toastOwnerTitle": "Budget hold: is there enough data",
+    "toastOwnerText": "61 of 100 evaluations so far. Campaigns and customers are past their limits, only evaluations are missing.",
+    "toastShowRun": "Show run",
+    "toastOwnerSource": "Nightly release",
+    "toastOwnerDangerTitle": "The run stopped",
+    "toastOwnerDangerText": "The run was interrupted when the IDE closed.",
+    "openOwnedModal": "Open a window of a project",
+    "ownedModalFacts": "By hand · Today 11:31 AM · 3 min · $1.00",
+    "cardOwnerDescription": "Budget hold · Today 11:31 AM",
+    "done": "Done"
   }
 }

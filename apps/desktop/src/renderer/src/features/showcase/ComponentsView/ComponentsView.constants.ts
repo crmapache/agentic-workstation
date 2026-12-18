@@ -29,6 +29,9 @@ export const AVATAR_SAMPLES: readonly AvatarSample[] = [
   { tone: 5, initials: 'NS' },
 ]
 
+/** Чей образец (ADR 0238): значок проекта - данные, имя - текст витрины (samples.ownerName). */
+export const OWNER_AVATAR: AvatarSample = { tone: 1, initials: 'RR' }
+
 // Имена файлов и папок - данные, а не текст интерфейса. Подобраны так, чтобы были видны
 // все пути выбора иконки: точное имя, длинное расширение, папка над файлом, общая иконка.
 export const FILE_ICON_SAMPLES: readonly FileIconSample[] = [

@@ -17,6 +17,7 @@ import { expandedByDefault } from '../inbox.utils'
 import { momentLabel } from '../../../lib/dates.utils'
 import { useNow } from '../../../lib/now.hooks'
 import { useClockFormat } from '../../../state/ide-prefs.queries'
+import { useProjectOwner } from '../../../state/project-owner.hooks'
 import styles from './InboxCard.module.scss'
 import type { InboxCardProps } from './InboxCard.types'
 import { buttonsOf, outcomeOf, subjectOf } from './InboxCard.utils'
@@ -25,7 +26,8 @@ import { ItemButtons } from './parts/ItemButtons'
 import { QuestionAnswer } from './parts/QuestionAnswer'
 
 /**
- * Уведомление карточкой: вид (вопрос, отчёт, напоминание) с иконкой, от кого и когда, суть и
+ * Уведомление карточкой: вид (вопрос, отчёт, напоминание) с иконкой, а у уведомления проекта - с
+ * его значком на месте иконки и именем первым в строке (ADR 0238); от кого и когда, суть и
  * кнопки ответа. Ждущее ответа - тоном внимания, непрочитанное в ленте - меткой «New». Закрытое
  * говорит, чем закрыто, без кнопок.
  * На виде уведомлений свёрнута до шапки, кроме ждущей ответа (collapsible). Та же карточка стоит в окне прогона задания
@@ -45,6 +47,8 @@ export const InboxCard = ({
   // «Today 09:00» стареет: полночь делает его «Yesterday».
   const now = useNow(true, CLOCK_TICK_MS)
   const clockFormat = useClockFormat()
+  // В окне прогона проект уже в шапке окна - карточке там хватает своей иконки.
+  const owner = useProjectOwner(item.projectPath)
   const isOpen = item.doneAt === 0
   const isExpanded = chosen ?? expandedByDefault(item)
   // Непрочитанное в ленте - меткой «New» у крестика: в окне прогона карточка и так то, что читают.
@@ -82,6 +86,7 @@ export const InboxCard = ({
       <Card
         tone={isOpen && (isInboxAsking(item) || item.tone === 'attention') ? 'accent' : 'neutral'}
         icon={KIND_ICONS[item.kind]}
+        owner={inRun ? undefined : owner}
         title={t(`inbox.kinds.${item.kind}`)}
         description={meta}
         collapse={

@@ -46,10 +46,11 @@ export const accountsPort = (claude: ClaudeService): AccountsPort => ({
 
 /**
  * Календарь и трекер для телефона (ADR 0232): те же действия, что у каналов calendar:viewed,
- * calendar:sync и доски окна, но доска без заведения - телефон смотрит все проекты машины.
+ * calendar:sync и доски окна, но доска без заведения - телефон смотрит все проекты машины. Лог
+ * карточки - как у окна (ADR 0236), картинки - миниатюрами уже лежащих здесь файлов.
  */
 export const planningSources = (
-  tracker: Pick<TrackerRuntime, 'tracker'>,
+  tracker: Pick<TrackerRuntime, 'tracker' | 'files'>,
   calendar: Pick<CalendarRuntime, 'service' | 'sync' | 'revision'>,
 ): PlanningSources => ({
   calendar: {
@@ -62,6 +63,8 @@ export const planningSources = (
   },
   tracker: {
     boardIfAny: (place) => tracker.tracker.boardIfAny(place),
+    comments: (place, cardId) => tracker.tracker.comments(place, cardId),
+    thumbnail: (place, fileId) => tracker.files.thumbnail(place, fileId),
     revision: () => tracker.tracker.revision,
   },
 })

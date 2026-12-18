@@ -3,7 +3,7 @@ import type { TrackerSendCode } from '@shared/tracker'
 
 import type { SyncEntry } from '../cloud/sync-book'
 import { fieldsOf } from '../cloud/sync-records'
-import type { RunLink, AutoRunLink } from './tracker-book'
+import type { RunLink, UploadLink, AutoRunLink } from './tracker-book'
 import type { RecordKind } from './tracker-records'
 import { isTrackerKind } from './tracker-records'
 
@@ -78,4 +78,18 @@ export const autoRunsOf = (value: unknown): Record<string, AutoRunLink> => {
   }
 
   return links
+}
+
+export const uploadsOf = (value: unknown): Record<string, UploadLink> => {
+  const uploads: Record<string, UploadLink> = {}
+
+  if (!isRecord(value)) return uploads
+
+  for (const [fileId, raw] of Object.entries(value)) {
+    if (!isRecord(raw) || typeof raw.account !== 'string' || typeof raw.sent !== 'number') continue
+
+    uploads[fileId] = { account: raw.account, sent: Math.max(0, Math.floor(raw.sent)) }
+  }
+
+  return uploads
 }

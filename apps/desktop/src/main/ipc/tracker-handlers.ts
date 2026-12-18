@@ -1,7 +1,10 @@
-import type { TrackerInvokeContract } from '@shared/ipc/tracker.contract'
+import type { BrowserWindow } from 'electron'
 
-import type { TrackerRuns } from '../tracker/tracker-runs'
-import type { TrackerService } from '../tracker/tracker-service'
+import { COMMENT_LIMITS } from '@shared/tracker-comments'
+import type { TrackerStaged, TrackerInvokeContract } from '@shared/ipc/tracker.contract'
+
+import type { StagedPaths } from '../tracker/tracker-file-desk'
+import type { TrackerRuntime } from '../tracker/tracker-setup'
 import type { TrackerPlace } from '../tracker/tracker-spaces'
 import type { WorkspaceService } from '../workspace/workspace-service'
 import type { InvokeHandlers } from './handle'
@@ -9,6 +12,13 @@ import { parseTrackerOp, parseSendRequest } from './tracker-validate'
 import { assertString } from './validate'
 
 type TrackerChannels = keyof TrackerInvokeContract
+
+/** Потолки того, что окно присылает комментарию: пути и имена - не файлы. */
+const MAX_PATHS = COMMENT_LIMITS.files
+const MAX_PATH_CHARS = 4_096
+const MAX_NAME_CHARS = 500
+/** base64 вставленного файла: 50 МБ байтов - это 4/3 от них символами. */
+const MAX_PASTED_CHARS = 70_000_000
 
 /** Открытый проект окна как место доски: путь, имя и отметка дома. */
 export const trackerPlaceOf = (workspace: WorkspaceService, projectId: unknown): TrackerPlace => {
@@ -21,17 +31,70 @@ export const trackerPlaceOf = (workspace: WorkspaceService, projectId: unknown):
   return { rootPath: project.rootPath, name: project.name, home: project.home === true }
 }
 
-/** Каналы трекера (ADR 0101): проверить запрос и позвать сервис. */
+const paths = (value: unknown): string[] => {
+  if (!Array.isArray(value) || value.length > MAX_PATHS)
+    throw new Error('Недопустимый список путей')
+
+  return value.map((path) => {
+    assertString(path, 'path')
+
+    if (path.length > MAX_PATH_CHARS || path.includes('\0')) throw new Error('Недопустимый путь')
+
+    return path
+  })
+}
+
+/** id файлов из окна: список строк не длиннее потолка комментария. */
+const ids = (value: unknown): string[] => {
+  if (!Array.isArray(value) || value.length > MAX_PATHS) throw new Error('Недопустимый список id')
+
+  return value.map((id) => {
+    assertString(id, 'id')
+
+    return id
+  })
+}
+
+const staged = (result: StagedPaths): TrackerStaged => ({
+  files: result.files,
+  refused: result.refused.length,
+})
+
+/** Каналы трекера (ADR 0101, 0236): проверить запрос и позвать сервис. */
 export const createTrackerHandlers = (
   workspace: WorkspaceService,
-  tracker: TrackerService,
-  runs: TrackerRuns,
+  { tracker, runs, files }: TrackerRuntime,
+  getWindow: () => BrowserWindow | null,
 ): Pick<InvokeHandlers, TrackerChannels> => {
   const place = (projectId: unknown) => trackerPlaceOf(workspace, projectId)
+  const id = (value: unknown, name: string): string => {
+    assertString(value, name)
+
+    return value
+  }
 
   return {
     'tracker:board': ({ projectId }) => tracker.board(place(projectId)),
     'tracker:apply': ({ projectId, op }) => tracker.apply(place(projectId), parseTrackerOp(op)),
     'tracker:send': (request) => runs.send(place(request.projectId), parseSendRequest(request)),
+    'tracker:comments': ({ projectId, cardId }) =>
+      tracker.comments(place(projectId), id(cardId, 'cardId')),
+    'tracker:pickFiles': async ({ max }) =>
+      staged(await files.pick(getWindow(), typeof max === 'number' ? max : COMMENT_LIMITS.files)),
+    'tracker:discardStaged': (request) => files.discard(ids(request.ids)),
+    'tracker:stagePaths': async (request) => staged(await files.stagePaths(paths(request.paths))),
+    'tracker:stagePasted': ({ name, data }) => {
+      assertString(name, 'name')
+      assertString(data, 'data')
+
+      if (name.length > MAX_NAME_CHARS || data.length > MAX_PASTED_CHARS)
+        throw new Error('Недопустимый файл')
+
+      return files.stagePasted(name, Buffer.from(data, 'base64'))
+    },
+    'tracker:filePreview': ({ projectId, fileId, whole }) =>
+      files.preview(place(projectId), id(fileId, 'fileId'), whole === true),
+    'tracker:openFile': ({ projectId, fileId, reveal }) =>
+      files.open(place(projectId), id(fileId, 'fileId'), reveal === true),
   }
 }

@@ -1,5 +1,7 @@
 import type { ReactNode, RefObject } from 'react'
 
+import type { AvatarOwner } from '../Avatar/Avatar.types'
+
 export type ToastTone = 'neutral' | 'danger'
 
 /** Крестик карточки: подпись, закрытие и, по желанию, самозакрытие с отсчётом. */
@@ -44,6 +46,11 @@ export type ToastProps = {
    * остаётся сутью, а не склейкой «Источник: тема».
    */
   eyebrow?: string | undefined
+  /**
+   * Чьё уведомление (проект, ADR 0238): значок встаёт на место точки тона, имя - первым словом
+   * строки над заголовком, перед eyebrow. У ошибки на углу значка - красная точка.
+   */
+  owner?: AvatarOwner | undefined
   description?: string | undefined
   /**
    * Сворачивать длинное пояснение (ответ git, сообщение коммита, ошибка): без этого оно растёт

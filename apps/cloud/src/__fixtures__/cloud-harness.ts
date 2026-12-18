@@ -1,8 +1,9 @@
-import { rmSync, mkdtempSync } from 'node:fs'
+import { rmSync, existsSync, mkdtempSync, readdirSync } from 'node:fs'
 import type { IncomingHttpHeaders } from 'node:http'
 import { request as httpRequest } from 'node:http'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { join, relative } from 'node:path'
+import type { SQLInputValue } from 'node:sqlite'
 import { DatabaseSync } from 'node:sqlite'
 
 import { afterEach } from 'vitest'
@@ -11,12 +12,16 @@ import type {
   PushRecord,
   PullResponse,
   PushResponse,
+  PutPartResponse,
+  DeletePartsResponse,
 } from '@agentic-workstation/cloud-protocol/api'
 import {
+  MAX_PART_BYTES,
   MAX_PUSH_BYTES,
   PULL_PAGE_BYTES,
   MAX_ACCOUNT_BYTES,
   MAX_ACCOUNT_RECORDS,
+  MAX_ACCOUNT_PART_BYTES,
 } from '@agentic-workstation/cloud-protocol/api'
 import type { CloudAccount } from '@agentic-workstation/cloud-protocol/node-account'
 import { accountOf } from '@agentic-workstation/cloud-protocol/node-account'
@@ -25,6 +30,7 @@ import { signedHeaders } from '@agentic-workstation/cloud-protocol/node-signer'
 
 import type { Config } from '../config.ts'
 import { DATABASE_FILE } from '../db.ts'
+import { PARTS_DIR, accountDirOf } from '../parts.ts'
 import type { Cloud } from '../server.ts'
 import { createCloud } from '../server.ts'
 
@@ -45,6 +51,8 @@ export const TEST_CONFIG: Omit<Config, 'dataDir'> = {
   maxAccountRecords: MAX_ACCOUNT_RECORDS,
   maxAccountBytes: MAX_ACCOUNT_BYTES,
   pullPageBytes: PULL_PAGE_BYTES,
+  maxPartBytes: MAX_PART_BYTES,
+  maxAccountPartBytes: MAX_ACCOUNT_PART_BYTES,
   minFreeDiskBytes: 0,
   maxWaitsPerAccount: 8,
   maxWaitsPerCaller: 16,
@@ -88,6 +96,17 @@ export type CallOptions = {
 /** Ответ сырого запроса node:http. */
 export type RawReply = { status: number; json: unknown; headers: IncomingHttpHeaders }
 
+/** Ответ с байтами (GET /v1/part): тело как есть; JSON - только у отказа. */
+export type BytesReply = {
+  status: number
+  bytes: Buffer
+  json: { error?: string; message?: string } | null
+  headers: Headers
+}
+
+/** Адрес части: id в запросе, ровно так же уходит в подпись. */
+export const partPath = (id: string) => `/v1/part?id=${encodeURIComponent(id)}`
+
 /**
  * Облако на тест: start поднимает, после теста гасится само. call - запрос fetch с подписью
  * аккаунта (null - без подписи), raw - запрос node:http, у которого заголовки уходят сразу, а
@@ -109,8 +128,13 @@ export const useCloud = () => {
     state.host = new URL(state.base).host
   }
 
-  const sign = (account: CloudAccount, method: string, path: string, body: string, host = '') =>
-    signedHeaders(account, { method, host: host || state.host, path, body })
+  const sign = (
+    account: CloudAccount,
+    method: string,
+    path: string,
+    body: string | Buffer,
+    host = '',
+  ) => signedHeaders(account, { method, host: host || state.host, path, body })
 
   const call = async <T = Record<string, unknown>>(
     account: CloudAccount | null,
@@ -167,15 +191,75 @@ export const useCloud = () => {
     return { request, reply }
   }
 
-  /** Сколько аккаунтов лежит в базе - прямо из файла, мимо сервера. */
-  const accountCount = (): number => {
+  /** Число из базы - прямо из файла, мимо сервера; нет строки - -1. */
+  const fromDb = (sql: string, ...params: SQLInputValue[]): number => {
     const db = new DatabaseSync(join(state.dataDir, DATABASE_FILE))
 
     try {
-      return Number(db.prepare('SELECT COUNT(*) AS n FROM accounts').get()?.['n'] ?? -1)
+      return Number(db.prepare(sql).get(...params)?.['n'] ?? -1)
     } finally {
       db.close()
     }
+  }
+
+  /** Положить часть: тело - байты как есть, подпись - по ним же. */
+  const putPart = async (
+    account: CloudAccount | null,
+    id: string,
+    bytes: Buffer,
+    options: CallOptions = {},
+  ): Promise<Reply<PutPartResponse>> => {
+    const path = partPath(id)
+    const response = await fetch(`${state.base}${path}`, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/octet-stream',
+        ...options.headers,
+        ...(account ? sign(account, 'POST', path, bytes, options.host) : {}),
+      },
+      body: new Uint8Array(bytes),
+    })
+
+    return {
+      status: response.status,
+      json: (await response.json()) as PutPartResponse & { error?: string },
+      headers: response.headers,
+    }
+  }
+
+  const getPart = async (
+    account: CloudAccount | null,
+    id: string,
+    options: CallOptions = {},
+  ): Promise<BytesReply> => {
+    const path = partPath(id)
+    const response = await fetch(`${state.base}${path}`, {
+      headers: {
+        ...options.headers,
+        ...(account ? sign(account, 'GET', path, '', options.host) : {}),
+      },
+    })
+    const bytes = Buffer.from(await response.arrayBuffer())
+    const isJson = response.headers.get('content-type')?.startsWith('application/json') ?? false
+
+    return {
+      status: response.status,
+      bytes,
+      json: isJson ? (JSON.parse(bytes.toString('utf8')) as BytesReply['json']) : null,
+      headers: response.headers,
+    }
+  }
+
+  /** Файлы в папке частей (и временные) путями от неё, по порядку; папки нет - пусто. */
+  const partFiles = (): string[] => {
+    const root = join(state.dataDir, PARTS_DIR)
+
+    if (!existsSync(root)) return []
+
+    return readdirSync(root, { recursive: true, withFileTypes: true })
+      .filter((entry) => entry.isFile())
+      .map((entry) => relative(root, join(entry.parentPath, entry.name)))
+      .sort()
   }
 
   return {
@@ -183,7 +267,17 @@ export const useCloud = () => {
     call,
     raw,
     sign,
-    accountCount,
+    putPart,
+    getPart,
+    partFiles,
+    accountCount: () => fromDb('SELECT COUNT(*) AS n FROM accounts'),
+    /** Сколько места частей числится за аккаунтом в базе. */
+    partBytesOf: (account: CloudAccount) =>
+      fromDb('SELECT part_bytes AS n FROM accounts WHERE key = ?', account.publicKey),
+    /** Путь файла части аккаунта от папки частей - как его вернёт partFiles. */
+    partFileOf: (account: CloudAccount, id: string) => join(accountDirOf(account.publicKey), id),
+    deleteParts: (account: CloudAccount, ids: string[], options?: CallOptions) =>
+      call<DeletePartsResponse>(account, 'POST', '/v1/parts/delete', { ids }, options),
     push: (account: CloudAccount, records: PushRecord[], options?: CallOptions) =>
       call<PushResponse>(account, 'POST', '/v1/push', { records }, options),
     pull: (account: CloudAccount, query: string, options?: CallOptions) =>

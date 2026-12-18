@@ -57,9 +57,17 @@ export abstract class SyncBook<
     return () => this.listeners.delete(listener)
   }
 
-  /** Новая запись вида kind; возвращает её id. */
-  protected add(kind: K, values: Record<string, unknown>, silent = false): string {
-    const id = randomUUID()
+  /**
+   * Новая запись вида kind; возвращает её id. id - свой, когда запись называет то, что уже лежит
+   * под этим id (файл комментария трекера в своей папке, ADR 0236); занятый id - ошибка.
+   */
+  protected add(
+    kind: K,
+    values: Record<string, unknown>,
+    silent = false,
+    id: string = randomUUID(),
+  ): string {
+    if (this.entries.has(id)) throw new Error(`запись ${id} уже есть`)
 
     this.entries.set(id, { record: { id, kind, fields: {} }, rev: 0, dirty: true })
     this.write(id, values, silent)

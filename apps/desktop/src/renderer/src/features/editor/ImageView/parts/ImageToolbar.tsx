@@ -1,11 +1,11 @@
 import { Expand, Shrink } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
+import { formatBytes } from '@agentic-workstation/feed-rules/file-size'
 import { IconButton } from '@agentic-workstation/ui/IconButton'
 
 import { IMAGE_ZOOM } from '../ImageView.constants'
 import type { ImageToolbarProps } from '../ImageView.types'
-import { formatBytes } from '../../editor.utils'
 import { ViewToolbar } from '../../ViewToolbar/ViewToolbar'
 
 /**

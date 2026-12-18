@@ -39,18 +39,30 @@ export const numberedTitle = (card: { title: string; number: number | null }): s
 type CardSource = Pick<TrackerCardFields, 'title' | 'subtitle' | 'description'> & {
   id: string
   number: number | null
+  /** Сколько комментариев (ADR 0236): сам лог в чип не едет - его дочитывает tracker_card. */
+  comments?: number | undefined
 }
+
+/** Что модель узнаёт о логе карточки из чипа: он есть, и где его прочесть. */
+const logNote = (count: number): string =>
+  `This card has ${count} ${count === 1 ? 'comment' : 'comments'} after the description - the log of the work on it: read them with tracker_card before you continue, and add news as a new comment (tracker_comment), not into the description.`
 
 /**
  * Чип карточки для поля ввода: на чипе - номер и заголовок, модели - ссылка и текст карточки,
  * каким он был, когда чип положили. Текст едет сразу, чтобы «Implement» начинал работу без похода
  * за карточкой; ссылка - чтобы модель могла перечитать её и отметить сделанной. Номер - первым
- * словом заголовка (ADR 0229): человек потом пишет модели «#412», и модель знает, о чём речь.
+ * словом заголовка (ADR 0229): человек потом пишет модели «#412», и модель знает, о чём речь. Лог
+ * (ADR 0236) не едет - бывает длинным и с файлами; чип говорит, что он есть.
  */
 export const cardChip = (card: CardSource): DraftChip => ({
   kind: 'card',
   value: card.id,
-  text: cardText({ ...card, title: numberedTitle(card) }),
+  text: [
+    cardText({ ...card, title: numberedTitle(card) }),
+    card.comments ? logNote(card.comments) : '',
+  ]
+    .filter(Boolean)
+    .join('\n\n'),
 })
 
 /** Начало ссылки на группу (ADR 0230); за ним - id группы. Путь повторяет имя tracker_group. */

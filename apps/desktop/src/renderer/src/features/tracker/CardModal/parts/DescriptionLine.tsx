@@ -5,8 +5,8 @@ import type { DescriptionLineProps } from '../CardModal.types'
 import { descriptionPieces } from '../CardModal.utils'
 
 /**
- * Строка описания на чтение: адрес сайта - живая ссылка (окно отдаёт её браузеру человека, а
- * не уводит IDE по ней), `код` - моноширинной плашкой, **жирное** - жирным.
+ * Строка описания на чтение: адрес сайта и ссылка с подписью - живая ссылка (окно отдаёт её
+ * браузеру человека, а не уводит IDE по ней), `код` - моноширинной плашкой, **жирное** - жирным.
  */
 export const DescriptionLine = ({ text }: DescriptionLineProps) => {
   const pieces = useMemo(() => descriptionPieces(text), [text])
@@ -15,7 +15,12 @@ export const DescriptionLine = ({ text }: DescriptionLineProps) => {
     switch (piece.kind) {
       case 'link':
         return (
-          <a key={index} className={styles.link} href={piece.text} target="_blank" rel="noreferrer">
+          <a
+            key={index}
+            className={styles.link}
+            href={piece.href ?? piece.text}
+            target="_blank"
+            rel="noreferrer">
             {piece.text}
           </a>
         )

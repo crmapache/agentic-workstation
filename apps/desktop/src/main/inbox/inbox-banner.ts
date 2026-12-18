@@ -1,7 +1,7 @@
 import type { InboxItem } from '@shared/inbox'
 
 /**
- * Баннер ОС для уведомления IDE, когда окно не в фокусе: заголовок, от кого и строка сути.
+ * Баннер ОС для уведомления IDE, когда окно не в фокусе: заголовок, чьё и от кого, строка сути.
  * Свой текст в баннере - только у сбоя (у окна он из i18n, у ОС его нет); остальное - слова
  * самого уведомления.
  */
@@ -39,7 +39,14 @@ const plain = (text: string) =>
 const short = (text: string) =>
   text.length > BANNER_MAX ? `${text.slice(0, BANNER_MAX - 1)}…` : text
 
-export const bannerOf = (item: InboxItem): { title: string; subtitle: string; body: string } => {
+/**
+ * project - имя проекта уведомления (ADR 0238): первым в строке «от кого», как в углу окна;
+ * пусто - ничьё (напоминание календаря).
+ */
+export const bannerOf = (
+  item: InboxItem,
+  project = '',
+): { title: string; subtitle: string; body: string } => {
   const said =
     item.kind === 'question'
       ? (item.questions[0]?.question ?? '')
@@ -51,7 +58,7 @@ export const bannerOf = (item: InboxItem): { title: string; subtitle: string; bo
 
   return {
     title: item.title,
-    subtitle: item.source && item.source !== item.title ? item.source : '',
+    subtitle: [project, item.source !== item.title ? item.source : ''].filter(Boolean).join(' · '),
     body: short(plain(said)),
   }
 }

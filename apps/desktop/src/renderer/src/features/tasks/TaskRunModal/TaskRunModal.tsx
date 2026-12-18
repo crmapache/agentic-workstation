@@ -12,6 +12,7 @@ import { STATE_TONES, CLOCK_TICK_MS } from '../tasks.constants'
 import { useTaskWords } from '../tasks.hooks'
 import { durationOf } from '../TasksView/TasksView.utils'
 import { useNow } from '../../../lib/now.hooks'
+import { useProjectOwner } from '../../../state/project-owner.hooks'
 import { useTaskRunStore } from '../../../state/task-run.store'
 import { useTaskRun, useTaskGoal } from '../../../state/tasks.queries'
 import { RUN_SECTIONS, GOAL_SECTIONS } from './TaskRunModal.constants'
@@ -24,7 +25,8 @@ import { RunLog } from './parts/RunLog'
 import { RunReport } from './parts/RunReport'
 
 /**
- * Прогон задания окном по центру: состояние, чем поднят и когда, сколько шёл и стоил; вопросы,
+ * Прогон задания окном по центру: чей он (значок и имя проекта, ADR 0238), состояние, чем поднят
+ * и когда, сколько шёл и стоил; вопросы,
  * на которых стоит, - сверху; отчёт и разговор целиком - разделами, у поручения первым - оно
  * само (чего ждёт, журнал, история); подвал - сказать прогону, разбудить, остановить, открыть
  * разговор вкладкой панели.
@@ -37,6 +39,7 @@ export const TaskRunModal = ({ runId }: TaskRunModalProps) => {
   const words = useTaskWords()
   const now = useNow(true, CLOCK_TICK_MS)
   const [picked, setPicked] = useState<RunSection | null>(null)
+  const owner = useProjectOwner(run?.projectPath ?? '')
 
   if (!run) return null
 
@@ -58,6 +61,7 @@ export const TaskRunModal = ({ runId }: TaskRunModalProps) => {
       size="lg"
       tall
       icon={CalendarClock}
+      owner={owner}
       title={run.taskName}
       description={facts}
       headerActions={<Badge tone={STATE_TONES[run.state]}>{t(`tasks.states.${run.state}`)}</Badge>}

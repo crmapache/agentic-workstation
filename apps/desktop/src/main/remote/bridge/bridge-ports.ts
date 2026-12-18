@@ -36,6 +36,7 @@ import type {
 import type { Scenario, ScenarioCode, ScenarioScope } from '@shared/scenarios'
 import type { TaskRunSummary } from '@shared/tasks'
 import type { TrackerBoard } from '@shared/tracker'
+import type { TrackerComment } from '@shared/tracker-comments'
 import type { VoiceOutgoing } from '@shared/voice'
 import type { WorkspaceState } from '@shared/workspace'
 
@@ -313,6 +314,13 @@ export type PlanningSources = {
   tracker: {
     /** Доска проекта, если она есть; ничего не заводит (TrackerService.boardIfAny). */
     boardIfAny: (place: TrackerPlace) => Promise<TrackerBoard | null>
+    /** Лог карточки (ADR 0236) по времени; null - на доске проекта её нет. Ничего не заводит. */
+    comments: (place: TrackerPlace, cardId: string) => Promise<TrackerComment[] | null>
+    /**
+     * Миниатюра картинки комментария (data URL) - только из байтов, что уже на этом компьютере:
+     * облако ради телефона не качается. null - не картинка этой доски или её байтов здесь нет.
+     */
+    thumbnail: (place: TrackerPlace, fileId: string) => Promise<string | null>
     revision: () => number
   }
 }

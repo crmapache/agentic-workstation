@@ -1,3 +1,7 @@
+import { mkdtemp, readdir, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+
 import { it, vi, expect, describe, afterEach } from 'vitest'
 
 import type {
@@ -11,6 +15,7 @@ import type { Scenario } from '@shared/scenarios'
 import type { WorkspaceState } from '@shared/workspace'
 
 import type { SourceLaunch } from '../../connector-source'
+import { TrackerFileStore } from '../../../tracker/tracker-files'
 import { TrackerRuns } from '../../../tracker/tracker-runs'
 import { trackerKit } from '../../../tracker/tracker-test-kit'
 import { WorkstationLink } from '../../../workstation/workstation-link'
@@ -75,7 +80,9 @@ type Json = Record<string, unknown> & { id: string }
  * памяти: очередь растёт от start, refuseAt - номер постановки, на которой очередь откажет.
  */
 const ideOf = async (allowed?: (path: string) => boolean) => {
-  const kit = await trackerKit()
+  const filesRoot = await mkdtemp(join(tmpdir(), 'aw-tool-files-'))
+  const store = new TrackerFileStore(filesRoot)
+  const kit = await trackerKit({ files: store })
   const shelf = [scenario('plan', ['card']), scenario('review', ['card', 'focus'])]
   const queues: ScenarioQueue[] = []
   const started: ScenarioStartRequest[] = []
@@ -132,11 +139,45 @@ const ideOf = async (allowed?: (path: string) => boolean) => {
   })
   const ports: WorkstationPorts = {
     projects: { state: () => WORKSPACE, open: vi.fn(() => Promise.resolve(WORKSPACE)) },
-    scenarios: { fetch, queuesView: () => ({ queues, live: [] }) } as unknown as ScenariosPort,
-    tasks: {} as TasksPort,
+    scenarios: {
+      fetch,
+      queuesView: () => ({ queues, live: [], folders: [] }),
+    } as unknown as ScenariosPort,
+    tasks: {
+      view: () => ({
+        tasks: [],
+        goals: [],
+        runs: [
+          { sessionId: 'task-run', taskId: 't1', taskName: 'Daily summary', provider: 'codex' },
+        ],
+      }),
+    } as unknown as TasksPort,
     tracker: {
       board: (place) => kit.service.board(place),
-      apply: (place, op) => kit.service.apply(place, op),
+      apply: (place, op, author) => kit.service.apply(place, op, author),
+      comments: (place, cardId) => kit.service.comments(place, cardId),
+      stagePaths: async (paths) => {
+        const files = []
+        const refused: string[] = []
+
+        for (const path of paths) {
+          try {
+            files.push(await store.stageFrom(path))
+          } catch {
+            refused.push(path)
+          }
+        }
+
+        return { files, refused }
+      },
+      discardStaged: (ids) => store.discard(ids),
+      localPath: (place, fileId) => {
+        const name = kit.book.get(fileId)?.fields.name?.[0]
+
+        return Promise.resolve(
+          store.has(fileId) && typeof name === 'string' ? store.pathOf(fileId, name) : null,
+        )
+      },
       send: (place, request) => runs.send(place, request),
       pathsOf: (id) => kit.service.pathsOf(id),
       cardByNumber: (number) => kit.service.cardByNumber(number),
@@ -194,7 +235,7 @@ const ideOf = async (allowed?: (path: string) => boolean) => {
     )
   }
 
-  return { call, columns, card, tasks, started, refuse, service: kit.service }
+  return { call, columns, card, tasks, started, refuse, filesRoot, service: kit.service }
 }
 
 describe('трекер в инструментах самой IDE', () => {
@@ -600,6 +641,189 @@ describe('трекер в инструментах самой IDE', () => {
     expect((await call('tracker_save_card', { id: check, done: true })).text).toContain(
       'The card waits for cards that are not done yet',
     )
+  })
+
+  it('лог карточки (ADR 0236): комментарий с файлом пишет ИИ, tracker_card читает его с путём', async () => {
+    const { call, columns, card } = await ideOf()
+    const { groupId } = await columns()
+    const task = await card({ group_id: groupId, title: 'Fix', description: 'The task' })
+    const dir = await mkdtemp(join(tmpdir(), 'aw-tool-shot-'))
+    const shot = join(dir, 'before.png')
+
+    await writeFile(shot, 'png')
+
+    expect((await call('tracker_comment', { card: task, text: '  ' })).text).toContain(
+      'A comment needs text or at least one file',
+    )
+    expect((await call('tracker_comment', { card: task, files: ['relative.png'] })).error).toBe(
+      true,
+    )
+
+    const added = (
+      await call('tracker_comment', { card: '#1', text: 'Found the cause', files: [shot] })
+    ).json
+
+    expect(added).toMatchObject({ card: task, files: ['before.png'] })
+
+    const read = (await call('tracker_card', { card: task })).json as unknown as {
+      description: string
+      comments: Record<string, unknown>[]
+    }
+
+    expect(read.description).toBe('The task')
+    expect(read).toMatchObject({ comment_total: 1 })
+    expect(read.comments).toEqual([
+      {
+        id: added.comment_id,
+        author: { provider: 'ai' },
+        at: expect.any(String) as string,
+        text: 'Found the cause',
+        files: [
+          {
+            name: 'before.png',
+            type: 'image/png',
+            size: 3,
+            path: expect.stringMatching(/before\.png$/) as string,
+          },
+        ],
+      },
+    ])
+    expect((await call('tracker_board', {})).text).toContain('"comment_count": 1')
+  })
+
+  it('открытые комментарии (ADR 0237): срок, перенос, решение с источником, сводка дня', async () => {
+    const { call, columns, card } = await ideOf()
+    const { groupId } = await columns()
+    const task = await card({ group_id: groupId, title: 'Bank case', due: '2026-12-31' })
+    const fromTask = { ...IN_WEB, conversationId: 'task-run' }
+    const wait = (
+      await call(
+        'tracker_comment',
+        {
+          card: task,
+          text: 'Ждём Машу: окружение с новым BIC',
+          open: true,
+          due: '2020-01-01 12:00',
+        },
+        fromTask,
+      )
+    ).json
+    const promise = (
+      await call('tracker_comment', { card: task, text: 'Сообщить банку о релизе', open: true })
+    ).json
+
+    expect(wait).toMatchObject({ status: 'open', due: '2020-01-01 12:00' })
+    expect(
+      (await call('tracker_comment', { card: task, text: 'x', due: '2026-12-20' })).text,
+    ).toContain('only an open comment has a check date')
+
+    for (let index = 0; index < 22; index += 1)
+      await call('tracker_comment', { card: task, text: `log ${index}` })
+
+    const read = (await call('tracker_card', { card: task })).json as unknown as {
+      due: string
+      comment_total: number
+      earlier_comments: number
+      open_comments: Record<string, unknown>[]
+      comments: unknown[]
+    }
+
+    expect(read.due).toBe('2026-12-31')
+    expect(read.comment_total).toBe(24)
+    expect(read.comments).toHaveLength(20)
+    expect(read.earlier_comments).toBe(2)
+    expect(read.open_comments).toHaveLength(2)
+    expect(read.open_comments).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          id: wait.comment_id,
+          status: 'open',
+          due: '2020-01-01 12:00',
+          overdue: true,
+          author: { provider: 'codex', via: 'task: Daily summary' },
+        }),
+        expect.objectContaining({ id: promise.comment_id, status: 'open' }),
+      ]),
+    )
+
+    const board = (await call('tracker_board', {})).text
+
+    expect(board).toContain('"checks": {')
+    expect(board).toContain('"next": "2020-01-01 12:00"')
+
+    const checks = (await call('tracker_checks', {})).json as unknown as {
+      checks: { comment_id: string; overdue?: boolean }[]
+    }
+
+    expect(checks.checks.map((one) => [one.comment_id, one.overdue ?? false])).toEqual([
+      [wait.comment_id, true],
+      [promise.comment_id, false],
+    ])
+
+    await call('tracker_update_comment', { comment: promise.comment_id, due: '2099-01-02' })
+    await call('tracker_resolve_comment', {
+      comment: wait.comment_id,
+      text: '> Готово\nhttps://chat.example/m/1',
+    })
+
+    const after = (await call('tracker_card', { card: task })).json as unknown as {
+      open_comments: { id: string; due?: string }[]
+      comments: { id: string; status?: string; resolution?: { text: string } }[]
+    }
+
+    expect(after.open_comments.map((one) => [one.id, one.due])).toEqual([
+      [promise.comment_id, '2099-01-02'],
+    ])
+    expect(
+      (await call('tracker_resolve_comment', { comment: wait.comment_id, text: 'again' })).text,
+    ).toContain('Only an open comment can be resolved')
+    expect((await call('tracker_reopen_comment', { comment: wait.comment_id })).error).toBe(false)
+    expect(
+      ((await call('tracker_checks', {})).json as unknown as { checks: unknown[] }).checks,
+    ).toHaveLength(2)
+  })
+
+  it('решённый комментарий в tracker_card - со строкой решения: кто, когда и как (ADR 0237)', async () => {
+    const { call, columns, card } = await ideOf()
+    const { groupId } = await columns()
+    const task = await card({ group_id: groupId, title: 'Case' })
+    const wait = (await call('tracker_comment', { card: task, text: 'Ждём ответа', open: true }))
+      .json
+
+    await call(
+      'tracker_resolve_comment',
+      { comment: wait.comment_id, text: 'Ответили: https://chat.example/m/2' },
+      { ...IN_WEB, conversationId: 'task-run' },
+    )
+
+    const read = (await call('tracker_card', { card: task })).json as unknown as {
+      open_comments?: unknown[]
+      comments: { status: string; resolution: Record<string, unknown> }[]
+    }
+
+    expect(read.open_comments).toBeUndefined()
+    expect(read.comments[0]).toMatchObject({
+      status: 'resolved',
+      resolution: {
+        by: { provider: 'codex', via: 'task: Daily summary' },
+        text: 'Ответили: https://chat.example/m/2',
+      },
+    })
+  })
+
+  it('отказ комментария не оставляет копий файлов в папке трекера (ADR 0236)', async () => {
+    const { call, columns, card, filesRoot } = await ideOf()
+    const { groupId } = await columns()
+    const task = await card({ group_id: groupId, title: 'Fix' })
+    const dir = await mkdtemp(join(tmpdir(), 'aw-tool-shot-'))
+    const shot = join(dir, 'shot.png')
+
+    await writeFile(shot, 'png')
+
+    const refused = await call('tracker_comment', { card: task, text: 'x', files: [shot, dir] })
+
+    expect(refused.error).toBe(true)
+    expect(await readdir(filesRoot)).toEqual([])
   })
 
   it('группа по ссылке из чата (ADR 0230): задачи со ссылками, место на доске', async () => {

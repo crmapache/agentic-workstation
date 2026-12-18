@@ -9,11 +9,9 @@ import type {
 } from '@agentic-workstation/cloud-protocol/api'
 import { PULL_PAGE } from '@agentic-workstation/cloud-protocol/api'
 
+import type { Row } from './db.ts'
+import { num } from './db.ts'
 import { Refusal } from './replies.ts'
-
-type Row = Record<string, unknown>
-
-const num = (row: Row | undefined, column: string): number => Number(row?.[column] ?? 0)
 
 const str = (row: Row, column: string): string => {
   const value = row[column]

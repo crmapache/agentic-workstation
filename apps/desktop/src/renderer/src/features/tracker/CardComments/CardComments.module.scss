@@ -1,0 +1,304 @@
+@use '@agentic-workstation/ui/mixins' as *;
+
+// Лог карточки под описанием (ADR 0236): за чертой, чтобы было видно, где кончилась задача и
+// начинается история работы.
+.log {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding-top: var(--space-4);
+  border-top: var(--border-width) solid var(--color-border);
+}
+
+// Строка раздела: подпись слева, «Open only» справа - по середине строки.
+.headingRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+// Подпись раздела капсом, как у разделов окна; число комментариев - тише, в той же строке.
+.heading {
+  @include caps-label;
+
+  display: flex;
+  gap: var(--space-1-5);
+  margin: 0;
+  color: var(--color-fg-muted);
+}
+
+// Значок в плашке-переключателе: величины значка мелкой плашки, цветом её текста.
+.chipIcon {
+  display: block;
+  flex: none;
+  width: var(--size-icon-xs);
+  height: var(--size-icon-xs);
+}
+
+.count {
+  color: var(--color-fg-subtle);
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+// Комментарии друг от друга - чертой: лог читается записями, а не сплошным текстом.
+.entry + .entry {
+  padding-top: var(--space-4);
+  border-top: var(--border-width) solid var(--color-border);
+}
+
+.comment {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.commentBody {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+// Решённый пункт (ADR 0237) - на своём месте, но тише: текст и файлы гаснут, строка решения - нет.
+.resolved .commentBody {
+  opacity: var(--opacity-muted);
+}
+
+// Строка решения: кто и когда - значком «решено» у первой строки, как решено - текстом ниже.
+.resolution {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1-5);
+  padding-left: var(--space-3);
+  border-left: var(--border-width) solid var(--color-border);
+}
+
+.resolutionHead {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-1-5);
+  margin: 0;
+  color: var(--color-fg-muted);
+  font-size: var(--font-size-sm);
+}
+
+.resolutionIcon {
+  @include mark-on-first-line(var(--size-icon-sm));
+
+  display: block;
+  flex: none;
+  width: var(--size-icon-sm);
+  height: var(--size-icon-sm);
+  color: var(--color-success);
+}
+
+.resolutionWho {
+  @include first-line-cap-centered;
+}
+
+// Кто и когда - одной строкой одного кегля: подписи на одной базовой линии, значок автора и
+// меню «⋯» - по середине заглавных.
+.commentHead {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  font-size: var(--font-size-sm);
+}
+
+.authorIcon {
+  display: block;
+  flex: none;
+  width: var(--size-icon-sm);
+  height: var(--size-icon-sm);
+  color: var(--color-fg-muted);
+}
+
+.author {
+  @include cap-centered;
+
+  color: var(--color-fg-strong);
+  font-weight: var(--font-weight-semibold);
+}
+
+.when {
+  @include cap-centered;
+
+  color: var(--color-fg-subtle);
+  white-space: nowrap;
+}
+
+.spacer {
+  flex: 1;
+}
+
+.files {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.pictures {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.picture {
+  position: relative;
+  display: flex;
+  max-width: 100%;
+}
+
+// Превью - высотой строки лога, шириной по картинке: скриншот узнаётся, не открывая.
+.pictureOpen {
+  @include button-reset;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--size-image-preview);
+  max-width: 100%;
+  height: var(--size-image-preview);
+  overflow: hidden;
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-md);
+  background-color: var(--color-surface-sunken);
+
+  &:disabled {
+    cursor: default;
+  }
+}
+
+.pictureImage {
+  display: block;
+  max-width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.pictureMark {
+  display: block;
+  width: var(--size-icon-md);
+  height: var(--size-icon-md);
+  color: var(--color-fg-subtle);
+}
+
+// Крестик убрать картинку - в её углу, поверх превью, на своей подложке: на светлом скриншоте
+// голый знак не виден.
+.pictureRemove {
+  position: absolute;
+  top: var(--space-1);
+  right: var(--space-1);
+  display: flex;
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background-color: var(--color-surface-raised);
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1-5);
+}
+
+// Файл плашкой: значок по типу цветом текста плашки (ADR 0221), имя и размер тише.
+.fileChip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-0-5);
+  max-width: 100%;
+  padding-inline: var(--space-2) var(--space-0-5);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-md);
+  background-color: var(--color-surface-sunken);
+  color: var(--color-fg);
+
+  &[data-pending] {
+    opacity: var(--opacity-muted);
+  }
+}
+
+.fileOpen {
+  @include button-reset;
+
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  min-width: 0;
+  height: var(--size-control-sm);
+  padding-right: var(--space-1-5);
+  font-size: var(--font-size-sm);
+}
+
+.fileName {
+  @include cap-centered;
+  @include truncate;
+
+  min-width: 0;
+}
+
+.fileSize {
+  @include cap-centered;
+
+  flex: none;
+  color: var(--color-fg-subtle);
+}
+
+// Поле нового комментария; файл, который тащат над ним, подсвечивает его подложкой.
+.composer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  border-radius: var(--radius-md);
+  transition: background-color var(--duration-fast) var(--easing-standard);
+
+  &[data-dropping] {
+    background-color: var(--color-bg-hover);
+  }
+}
+
+.composerBar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.editor {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+// Почему свой файл не уходит в облако: состояние, а не справка, - значок внимания у первой строки.
+.fileProblem {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-1-5);
+  margin: 0;
+  color: var(--color-fg-muted);
+  font-size: var(--font-size-sm);
+}
+
+.fileProblemIcon {
+  @include mark-on-first-line(var(--size-icon-sm));
+
+  display: block;
+  flex: none;
+  width: var(--size-icon-sm);
+  height: var(--size-icon-sm);
+  color: var(--color-warning);
+}
+
+.fileProblemText {
+  @include first-line-cap-centered;
+}

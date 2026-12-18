@@ -4,6 +4,7 @@ import type { CalendarMeeting } from '@shared/calendar-overlaps'
 import { meetingsOf, overlapsOf } from '@shared/calendar-overlaps'
 import { DEFAULT_CALENDAR_SETTINGS } from '@shared/calendar-settings'
 import type { TrackerCard, TrackerBoard } from '@shared/tracker'
+import type { TrackerFile, TrackerComment } from '@shared/tracker-comments'
 
 import type { PlanningSources } from '../bridge/bridge-ports'
 import type { TrackerPlace } from '../../tracker/tracker-spaces'
@@ -99,6 +100,8 @@ export const cardOf = (over: Partial<TrackerCard> & { id: string }): TrackerCard
   blockers: [],
   blocked: false,
   unblocks: [],
+  comments: 0,
+  checks: { open: 0, next: null },
   ...over,
 })
 
@@ -123,6 +126,30 @@ export const boardOf = (projectPath: string, cards: TrackerCard[], day: string |
     ],
   }) satisfies TrackerBoard
 
+export const fileOf = (over: Partial<TrackerFile> & { id: string }): TrackerFile => ({
+  name: `${over.id}.png`,
+  size: 2048,
+  type: 'image/png',
+  state: 'local',
+  uploading: false,
+  problem: null,
+  ...over,
+})
+
+export const commentOf = (
+  over: Partial<TrackerComment> & { id: string; cardId: string },
+): TrackerComment => ({
+  text: over.id,
+  author: { kind: 'person' },
+  createdAt: FRIDAY,
+  editedAt: null,
+  files: [],
+  status: null,
+  due: null,
+  resolution: null,
+  ...over,
+})
+
 export type FakePlanning = {
   sources: PlanningSources
   calls: string[]
@@ -130,6 +157,10 @@ export type FakePlanning = {
   state: CalendarState
   /** Доски по пути проекта; нет пути - доски у проекта нет. */
   boards: Map<string, TrackerBoard>
+  /** Лог по id карточки (ADR 0236). */
+  comments: Map<string, TrackerComment[]>
+  /** Миниатюры по id файла - байты на этом компьютере; нет - файла здесь нет. */
+  thumbnails: Map<string, string>
   revisions: { calendar: number; tracker: number }
 }
 
@@ -138,6 +169,8 @@ export const fakePlanning = (): FakePlanning => {
   const events: CalendarEvent[] = []
   const state = calendarStateOf()
   const boards = new Map<string, TrackerBoard>()
+  const comments = new Map<string, TrackerComment[]>()
+  const thumbnails = new Map<string, string>()
   const revisions = { calendar: 1, tracker: 1 }
   const meetingsIn = (from: number, to: number) => {
     const meetings: CalendarMeeting[] = meetingsOf(
@@ -153,6 +186,8 @@ export const fakePlanning = (): FakePlanning => {
     events,
     state,
     boards,
+    comments,
+    thumbnails,
     revisions,
     sources: {
       calendar: {
@@ -172,6 +207,13 @@ export const fakePlanning = (): FakePlanning => {
           calls.push(`board ${place.rootPath}`)
 
           return Promise.resolve(boards.get(place.rootPath) ?? null)
+        },
+        comments: (_place: TrackerPlace, cardId: string) =>
+          Promise.resolve(comments.get(cardId) ?? []),
+        thumbnail: (_place: TrackerPlace, fileId: string) => {
+          calls.push(`thumbnail ${fileId}`)
+
+          return Promise.resolve(thumbnails.get(fileId) ?? null)
         },
         revision: () => revisions.tracker,
       },

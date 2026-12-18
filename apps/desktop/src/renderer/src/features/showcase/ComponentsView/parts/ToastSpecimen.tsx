@@ -4,13 +4,14 @@ import { useTranslation } from 'react-i18next'
 import { Button } from '@agentic-workstation/ui/Button'
 import { Toast } from '@agentic-workstation/ui/Toast'
 
-import { TOAST_SAMPLE_CLOSE_MS } from '../ComponentsView.constants'
+import { OWNER_AVATAR, TOAST_SAMPLE_CLOSE_MS } from '../ComponentsView.constants'
 import styles from '../ComponentsView.module.scss'
 import { Specimen } from '../../Specimen/Specimen'
 
 /**
  * Уведомления: с действием и крестиком «позже», с «от кого», значком «открыть целиком» и рядом
- * кнопок (напоминание о звонке), ошибка с крестиком, итог с кольцом отсчёта, длинное сообщение
+ * кнопок (напоминание о звонке), ошибка с крестиком, чьё (проект, ADR 0238) - значком на месте
+ * точки, и ошибка проекта - красной точкой на углу значка, итог с кольцом отсчёта, длинное сообщение
  * коммита, свёрнутое до шести строк, и скачивание без крестика. Отсчёт живой: мышь над карточкой
  * держит его, раскрытая карточка не уходит вовсе, а ушедшая сразу встаёт снова - кольцо видно с
  * начала.
@@ -21,6 +22,8 @@ export const ToastSpecimen = () => {
   // Свой счёт у длинного: соседний образец с отсчётом встаёт заново каждые шесть секунд и иначе
   // сворачивал бы раскрытое вместе с собой.
   const [longRound, setLongRound] = useState(0)
+
+  const owner = { avatar: OWNER_AVATAR, name: t('samples.ownerName') }
 
   const handleAgain = () => setRound((current) => current + 1)
   const handleLongAgain = () => setLongRound((current) => current + 1)
@@ -62,6 +65,25 @@ export const ToastSpecimen = () => {
           tone="danger"
           title={t('samples.toastDangerTitle')}
           description={t('samples.toastDangerText')}
+          close={{ label: t('samples.close'), onClose: () => undefined }}
+        />
+        <Toast
+          owner={owner}
+          title={t('samples.toastOwnerTitle')}
+          description={t('samples.toastOwnerText')}
+          close={{ label: t('samples.close'), onClose: () => undefined }}
+          actions={
+            <Button variant="secondary" size="sm">
+              {t('samples.toastShowRun')}
+            </Button>
+          }
+        />
+        <Toast
+          tone="danger"
+          owner={owner}
+          eyebrow={t('samples.toastOwnerSource')}
+          title={t('samples.toastOwnerDangerTitle')}
+          description={t('samples.toastOwnerDangerText')}
           close={{ label: t('samples.close'), onClose: () => undefined }}
         />
         <Toast

@@ -26,7 +26,7 @@ import { MenuSection } from '@agentic-workstation/ui/MenuSection'
 import { MenuSeparator } from '@agentic-workstation/ui/MenuSeparator'
 import { Tile } from '@agentic-workstation/ui/Tile'
 
-import { KBD_SAMPLES } from '../ComponentsView.constants'
+import { KBD_SAMPLES, OWNER_AVATAR } from '../ComponentsView.constants'
 import styles from '../ComponentsView.module.scss'
 import { ShowcaseSection } from '../../ShowcaseSection/ShowcaseSection'
 import { Specimen } from '../../Specimen/Specimen'
@@ -86,6 +86,13 @@ export const SurfacesSection = () => {
             </>
           }>
           {t('samples.cardDockBody')}
+        </Card>
+        {/* Чья (проект уведомления, ADR 0238): значок на месте иконки, имя - первым в строке. */}
+        <Card
+          owner={{ avatar: OWNER_AVATAR, name: t('samples.ownerName') }}
+          title={t('samples.cardCollapseTitle')}
+          description={t('samples.cardOwnerDescription')}>
+          {t('samples.toastOwnerText')}
         </Card>
         {/* Сворачивается до шапки (collapse): стрелка и щелчок по шапке. */}
         <Card

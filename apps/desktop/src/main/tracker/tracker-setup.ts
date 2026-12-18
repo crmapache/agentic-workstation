@@ -1,5 +1,6 @@
 import { join } from 'node:path'
 
+import type { CloudFiles } from '../cloud/cloud-parts'
 import type { CloudWatcher } from '../cloud/cloud-setup'
 import { broadcast } from '../ipc/broadcast'
 import type { ScenarioService } from '../scenarios/scenario-service'
@@ -7,6 +8,9 @@ import { JsonFile } from '../storage/json-file'
 import { TrackerAutoRuns } from './tracker-auto-runs'
 import type { StoredTracker } from './tracker-book'
 import { TrackerBook } from './tracker-book'
+import { TrackerFileDesk } from './tracker-file-desk'
+import { TrackerFileSync } from './tracker-file-sync'
+import { TrackerFileStore } from './tracker-files'
 import { TrackerRuns } from './tracker-runs'
 import { TrackerService } from './tracker-service'
 
@@ -17,6 +21,10 @@ export type TrackerRuntime = {
   book: TrackerBook
   /** Сверка с облаком: срок архива и запуск в срок ждут её (ADR 0102, 0103). */
   watcher: CloudWatcher
+  /** Файлы комментариев (ADR 0236): окну и модели - положить, скачать, показать, открыть. */
+  files: TrackerFileDesk
+  /** Части файлов в облаке: проводка IDE подключает облако, когда оно поднялось. */
+  connectFiles: (cloud: () => CloudFiles | null) => void
   /**
    * Слушатель любой перемены трекера (TrackerService.revision растёт) - один, его ставит
    * проводка IDE: телефон перечитывает доску и задачи (ADR 0232).
@@ -27,6 +35,9 @@ export type TrackerRuntime = {
   /** Выход из IDE, шаг второй - после облака: его последний заход ещё пишет в книгу. */
   shutdown: () => Promise<void>
 }
+
+/** Как часто убираются удалённые файлы комментариев, пролежавшие срок (ADR 0236). */
+const FILE_PURGE_EVERY_MS = 6 * 60 * 60 * 1000
 
 /**
  * Трекер задач (ADR 0101) со связкой со сценариями и запуском карточек в срок (ADR 0103).
@@ -41,6 +52,10 @@ export const startTracker = async (setup: {
     new JsonFile<StoredTracker>(join(setup.dataDir, 'tracker.json'), { mode: 0o600 }),
   )
   let changed: (() => void) | null = null
+  const store = new TrackerFileStore(join(setup.dataDir, 'tracker-files'))
+
+  await store.scan()
+
   const tracker = new TrackerService({
     book,
     events: {
@@ -50,7 +65,32 @@ export const startTracker = async (setup: {
     // Срок архива и запуск в срок - после сверки с облаком: по устаревшей копии машина удалила бы
     // проект, который на другой машине уже вернули, или запустила бы уже сделанное там.
     waitForSync: true,
+    files: store,
   })
+  const fileSync = new TrackerFileSync(
+    book,
+    store,
+    () => tracker.refresh(),
+    () => tracker.isSynced,
+  )
+
+  tracker.setFileFacts(() => fileSync.facts())
+  // Удалённые файлы уходят только по сверенной копии: старая не знает, что файл вернули.
+  const purgeFiles = () => {
+    if (!tracker.isSynced) return
+
+    fileSync.purge().catch((error: unknown) => console.warn('[tracker] файлы не убрались:', error))
+    // Положенные, но не приложенные файлы - и не только на старте: IDE живёт неделями.
+    fileSync.sweep().catch((error: unknown) => console.warn('[tracker] папка файлов:', error))
+  }
+  const purging = setInterval(purgeFiles, FILE_PURGE_EVERY_MS)
+
+  purging.unref()
+  // Своя правка (новый файл) - сразу в облако; заход один, лишние сливаются.
+  book.onChange((change) => {
+    if (change === 'local') void fileSync.kick()
+  })
+  void fileSync.sweep().catch((error: unknown) => console.warn('[tracker] папка файлов:', error))
   const runs = new TrackerRuns(tracker, {
     fetch: (projectPath, id, scope) => setup.scenarios.shelves.fetch(projectPath, id, scope),
     start: (request) => setup.scenarios.start(request),
@@ -71,6 +111,8 @@ export const startTracker = async (setup: {
       synced: (startedAt) => {
         tracker.markSynced(startedAt)
         void autoRuns.tick()
+        void fileSync.kick()
+        purgeFiles()
       },
       // Копия устарела - срок архива и запуск в срок ждут захода.
       stale: () => tracker.markStale(),
@@ -79,12 +121,20 @@ export const startTracker = async (setup: {
       local: () => {
         tracker.markSynced()
         void autoRuns.tick()
+        purgeFiles()
       },
     },
+    files: new TrackerFileDesk(tracker, store, fileSync),
+    connectFiles: (cloud) => fileSync.connect(cloud),
     onChanged: (listener) => {
       changed = listener
     },
     stopAutoRuns: () => autoRuns.stop(),
-    shutdown: () => tracker.close(),
+    shutdown: () => {
+      clearInterval(purging)
+      fileSync.stop()
+
+      return tracker.close()
+    },
   }
 }

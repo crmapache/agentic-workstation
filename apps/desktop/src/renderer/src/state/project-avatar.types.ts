@@ -13,3 +13,9 @@ export type ProjectTone = 0 | 1 | 2 | 3 | 4 | 5
 export type ProjectAvatar = { tone: ProjectTone } & (
   { initials: string; icon?: undefined } | { icon: LucideIcon; initials?: undefined }
 )
+
+/**
+ * Чей предмет по папке проекта (уведомление, прогон задания, ADR 0238): значок и имя. Та же форма,
+ * что AvatarOwner дизайн-системы, - передаётся в Toast, Modal и Card как есть.
+ */
+export type ProjectOwner = { avatar: ProjectAvatar; name: string }

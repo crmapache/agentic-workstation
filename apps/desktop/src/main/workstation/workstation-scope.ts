@@ -166,7 +166,12 @@ const scopedTracker = (tracker: TrackerPort, allowed: (path: string) => boolean)
 
   return {
     board: (place) => (check(place), tracker.board(place)),
-    apply: (place, op) => (check(place), tracker.apply(place, op)),
+    apply: (place, op, author) => (check(place), tracker.apply(place, op, author)),
+    comments: (place, cardId) => (check(place), tracker.comments(place, cardId)),
+    // Файлы с диска разговор и так читает сам; в чужую доску комментарий не ляжет - apply.
+    stagePaths: (paths) => tracker.stagePaths(paths),
+    discardStaged: (ids) => tracker.discardStaged(ids),
+    localPath: (place, fileId) => (check(place), tracker.localPath(place, fileId)),
     send: (place, request) => (check(place), tracker.send(place, request)),
     // Доска чужого проекта разговору не видна - и путь к ней тоже.
     pathsOf: (id) => tracker.pathsOf(id).filter(allowed),

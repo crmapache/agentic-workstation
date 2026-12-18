@@ -162,10 +162,12 @@ export const cardModalTitleKey = (state: {
 const BULLET = /^\s*[-*•]\s+(.*)$/
 const NUMBERED = /^\s*(\d+)[.)]\s+(.*)$/
 const HEADING = /^\s*#{1,6}\s+(.*)$/
+const QUOTE = /^\s*>\s?(.*)$/
 
 /**
  * Описание на чтение блоками: абзацы через пустую строку (переносы внутри остаются), пункты
- * «- », «* », «• » и «1. » - списками, «# » - заголовком. Строка с отступом под пунктом - его
+ * «- », «* », «• » и «1. » - списками, «# » - заголовком, «> » - цитатой (строки подряд - одной;
+ * так решение пункта цитирует ответ, ADR 0237). Строка с отступом под пунктом - его
  * продолжение. Описание пишут и человек, и ИИ: это не Markdown целиком, а то, чем такие заметки
  * пишут на деле.
  */
@@ -180,6 +182,7 @@ export const descriptionBlocks = (text: string): DescriptionBlock[] => {
 
   for (const line of text.split('\n')) {
     const heading = HEADING.exec(line)
+    const quote = QUOTE.exec(line)
     const bullet = BULLET.exec(line)
     const numbered = bullet ? null : NUMBERED.exec(line)
     const last = blocks.at(-1)
@@ -189,6 +192,11 @@ export const descriptionBlocks = (text: string): DescriptionBlock[] => {
     } else if (heading) {
       flush()
       blocks.push({ kind: 'heading', text: heading[1] ?? '' })
+    } else if (quote) {
+      flush()
+
+      if (last?.kind === 'quote') last.text = `${last.text}\n${quote[1] ?? ''}`
+      else blocks.push({ kind: 'quote', text: quote[1] ?? '' })
     } else if (bullet || numbered) {
       const ordered = numbered !== null
       const item = (bullet ? bullet[1] : numbered?.[2]) ?? ''
@@ -211,7 +219,8 @@ export const descriptionBlocks = (text: string): DescriptionBlock[] => {
   return blocks
 }
 
-const INLINE = /(https?:\/\/[^\s<>"'`]+)|`([^`\n]+)`|\*\*([^*\n]+?)\*\*/g
+const INLINE =
+  /\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)|(https?:\/\/[^\s<>"'`]+)|`([^`\n]+)`|\*\*([^*\n]+?)\*\*/g
 
 /** Знаки, которыми кончается фраза, а не адрес: «(см. https://site.com).» */
 const URL_TAIL = /[.,;:!?»"'\]]$/
@@ -233,7 +242,10 @@ const trimUrl = (url: string): string => {
   return url.slice(0, end)
 }
 
-/** Строка описания кусками: живые адреса сайтов, `код` и **жирное**; остальное - как есть. */
+/**
+ * Строка описания кусками: живые адреса сайтов и ссылки с подписью `[текст](адрес)`, `код` и
+ * **жирное**; остальное - как есть.
+ */
 export const descriptionPieces = (text: string): DescriptionPiece[] => {
   const pieces: DescriptionPiece[] = []
   let at = 0
@@ -242,11 +254,14 @@ export const descriptionPieces = (text: string): DescriptionPiece[] => {
   }
 
   for (const match of text.matchAll(INLINE)) {
-    const [whole, url, code, strong] = match
+    const [whole, label, href, url, code, strong] = match
 
     plain(match.index)
 
-    if (url) {
+    if (label && href) {
+      pieces.push({ kind: 'link', text: label, href })
+      at = match.index + whole.length
+    } else if (url) {
       const link = trimUrl(url)
 
       pieces.push({ kind: 'link', text: link })

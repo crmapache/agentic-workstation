@@ -35,12 +35,22 @@ const failureOf = (code: CloudErrorCode | undefined, status: number): CloudFailu
   return 'server'
 }
 
+/** Запрос к облаку: метод, путь с запросом, тело (текст JSON или байты части) и сроки. */
+export type SignedRequest = {
+  method: 'GET' | 'POST'
+  path: string
+  body: string | Buffer
+  contentType?: string
+  timeoutMs: number
+  signal?: AbortSignal | undefined
+}
+
 /**
- * Облако по HTTPS: каждый запрос подписан ключом аккаунта вместе с хостом облака (ADR 0102).
- * Ответы не проверяются схемой целиком - движок синхронизации сам пропускает запись, которая не
- * открылась шифром.
+ * Подписанный запрос к облаку по HTTPS: каждый запрос подписан ключом аккаунта вместе с хостом
+ * облака (ADR 0102). Ответ с ошибкой - CloudFault с кодом для окна; 404 отдаётся как есть: части
+ * файла (ADR 0236) отвечают им «такой нет», и это не сбой.
  */
-export const httpTransport = (baseUrl: string, account: CloudAccount): CloudTransport => {
+export const signedFetch = (baseUrl: string, account: CloudAccount) => {
   const base = new URL(baseUrl)
   const local = base.hostname === 'localhost' || base.hostname === '127.0.0.1'
 
@@ -49,14 +59,10 @@ export const httpTransport = (baseUrl: string, account: CloudAccount): CloudTran
   if (base.protocol !== 'https:' && !(local && base.protocol === 'http:'))
     throw new Error(`Облако только по https: ${base.origin}`)
 
-  const request = async <T>(
-    method: 'GET' | 'POST',
-    path: string,
-    body: string,
-    timeoutMs: number,
-    signal?: AbortSignal,
-  ): Promise<T> => {
+  return async (request: SignedRequest): Promise<Response> => {
+    const { method, path, body, timeoutMs, signal } = request
     const timeout = AbortSignal.timeout(timeoutMs)
+    const hasBody = body.length > 0
     let response: Response
 
     try {
@@ -66,9 +72,9 @@ export const httpTransport = (baseUrl: string, account: CloudAccount): CloudTran
         redirect: 'error',
         headers: {
           ...signedHeaders(account, { method, host: base.host, path, body }),
-          ...(body ? { 'content-type': 'application/json' } : {}),
+          ...(hasBody ? { 'content-type': request.contentType ?? 'application/json' } : {}),
         },
-        ...(body ? { body } : {}),
+        ...(hasBody ? { body: typeof body === 'string' ? body : new Uint8Array(body) } : {}),
         signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
       })
     } catch (error) {
@@ -77,44 +83,62 @@ export const httpTransport = (baseUrl: string, account: CloudAccount): CloudTran
       throw new CloudFault('offline')
     }
 
+    if (response.ok || response.status === 404) return response
+
     const text = await response.text().catch(() => '')
-
-    if (!response.ok) {
-      let code: CloudErrorCode | undefined
-
-      try {
-        code = (JSON.parse(text) as { error?: CloudErrorCode }).error
-      } catch {
-        code = undefined
-      }
-
-      console.warn('[cloud] отказ сервера', response.status, code ?? '')
-      throw new CloudFault(failureOf(code, response.status))
-    }
+    let code: CloudErrorCode | undefined
 
     try {
-      return JSON.parse(text) as T
+      code = (JSON.parse(text) as { error?: CloudErrorCode }).error
     } catch {
-      throw new CloudFault('badReply')
+      code = undefined
     }
+
+    console.warn('[cloud] отказ сервера', response.status, code ?? '')
+    throw new CloudFault(failureOf(code, response.status))
   }
+}
+
+/** Ответ JSON; 404 у записей - отказ сервера, а не «нет». */
+const jsonOf = async <T>(response: Response): Promise<T> => {
+  if (response.status === 404) throw new CloudFault('server')
+
+  const text = await response.text().catch(() => '')
+
+  try {
+    return JSON.parse(text) as T
+  } catch {
+    throw new CloudFault('badReply')
+  }
+}
+
+/**
+ * Облако по HTTPS. Ответы не проверяются схемой целиком - движок синхронизации сам пропускает
+ * запись, которая не открылась шифром.
+ */
+export const httpTransport = (baseUrl: string, account: CloudAccount): CloudTransport => {
+  const send = signedFetch(baseUrl, account)
 
   return {
-    push: (records, signal) =>
-      request<PushResponse>(
-        'POST',
-        '/v1/push',
-        JSON.stringify({ records }),
-        PUSH_TIMEOUT_MS,
-        signal,
+    push: async (records, signal) =>
+      jsonOf<PushResponse>(
+        await send({
+          method: 'POST',
+          path: '/v1/push',
+          body: JSON.stringify({ records }),
+          timeoutMs: PUSH_TIMEOUT_MS,
+          signal,
+        }),
       ),
-    pull: (since, wait, signal) =>
-      request<PullResponse>(
-        'GET',
-        `/v1/pull?since=${since}&wait=${wait}`,
-        '',
-        wait * 1000 + PULL_EXTRA_MS,
-        signal,
+    pull: async (since, wait, signal) =>
+      jsonOf<PullResponse>(
+        await send({
+          method: 'GET',
+          path: `/v1/pull?since=${since}&wait=${wait}`,
+          body: '',
+          timeoutMs: wait * 1000 + PULL_EXTRA_MS,
+          signal,
+        }),
       ),
   }
 }

@@ -158,7 +158,7 @@ export const createInvokeHandlers = (services: Services): InvokeHandlers => {
     ...createCommitPushHandlers(workspace, services.commitPush),
     ...createTasksHandlers(services.tasks, services.taskWritings),
     ...createInboxHandlers(services.inbox),
-    ...createTrackerHandlers(workspace, services.tracker.tracker, services.tracker.runs),
+    ...createTrackerHandlers(workspace, services.tracker, services.getWindow),
     ...createCloudHandlers(services.cloud.cloud),
     ...createCalendarHandlers(services.calendar),
     ...createSecretsHandlers(workspace, services.secrets.service),

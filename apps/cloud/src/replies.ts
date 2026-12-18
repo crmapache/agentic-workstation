@@ -3,12 +3,19 @@ import type {
   PullResponse,
   PushResponse,
   CloudErrorCode,
+  PutPartResponse,
+  DeletePartsResponse,
 } from '@agentic-workstation/cloud-protocol/api'
 
 import type { Take } from './rate-limit.ts'
 
-/** Ответ сервера: статус, тело JSON и, если нужно, свои заголовки. */
-export type CloudResponse = { status: number; json: unknown; headers?: Record<string, string> }
+/**
+ * Ответ сервера: статус, тело и, если нужно, свои заголовки. Тело - JSON или байты как есть:
+ * часть файла (ADR 0236) уходит шифром без обёртки, base64 в JSON раздул бы её на треть.
+ */
+export type CloudResponse = { status: number; headers?: Record<string, string> } & (
+  { json: unknown } | { bytes: Buffer }
+)
 
 const STATUS: Record<CloudErrorCode, number> = {
   'bad-request': 400,
@@ -35,7 +42,12 @@ export const failure = (
   status: number = STATUS[error],
 ): CloudResponse => ({ status, json: { error, message } satisfies CloudError })
 
-export const ok = (json: PushResponse | PullResponse): CloudResponse => ({ status: 200, json })
+export const ok = (
+  json: PushResponse | PullResponse | PutPartResponse | DeletePartsResponse,
+): CloudResponse => ({ status: 200, json })
+
+/** Байты части файла: 200 с телом как есть. */
+export const octets = (bytes: Buffer): CloudResponse => ({ status: 200, bytes })
 
 /** Сервер перегружен (память, таблицы пределов): 503 с кодом server. */
 export const busy = (): CloudResponse => failure('server', 'The server is busy, try later.', BUSY)

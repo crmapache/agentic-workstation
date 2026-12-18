@@ -1,4 +1,14 @@
-import { Flag, Link, Repeat, LockOpen, CirclePlay, CalendarDays, AlarmClockOff } from 'lucide-react'
+import {
+  Flag,
+  Link,
+  Repeat,
+  LockOpen,
+  CircleDot,
+  CirclePlay,
+  CalendarDays,
+  AlarmClockOff,
+  MessageSquare,
+} from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
 import { Badge } from '@agentic-workstation/ui/Badge'
@@ -12,12 +22,15 @@ import { CardRefButton } from './CardRefButton'
 /**
  * Метки карточки мягкими плашками под описанием: «в работе» первым (ADR 0158), «Unblocks» с
  * номерами тех, кто её ждёт (ADR 0230: пока она не сделана, они стоят), срок (со знаком повтора),
- * приоритет, ссылка из описания хостом и «запуск в срок не ушёл». Сценарий с прогоном сюда не
+ * приоритет, ссылка из описания хостом, открытые пункты с ближайшим сроком проверки тем же тоном,
+ * что срок карточки (ADR 0237: свой срок, срок карточки он не трогает), сколько комментариев (ADR
+ * 0236) и «запуск в срок не ушёл». Сценарий с прогоном сюда не
  * входит - он подвалом (CardScenario, ADR 0183).
  */
 export const CardMeta = ({ card, today, preview }: CardMetaProps) => {
   const { t } = useTranslation()
   const dueLabel = useDueLabel(card.due, today)
+  const checkLabel = useDueLabel(card.checks.next, today)
   const repeatLabel = useRepeatLabel()
   const priority = priorityTone(card.priority)
   const didNotStart = Boolean(card.scenario && card.autoRun && card.autoRunFailure)
@@ -28,7 +41,16 @@ export const CardMeta = ({ card, today, preview }: CardMetaProps) => {
       ? t('tracker.card.links', { host: preview.host, count: preview.more })
       : preview.host)
 
-  if (!card.doing && holds.length === 0 && !card.due && !priority && !link && !didNotStart)
+  if (
+    !card.doing &&
+    holds.length === 0 &&
+    !card.due &&
+    !priority &&
+    !link &&
+    !didNotStart &&
+    card.comments === 0 &&
+    card.checks.open === 0
+  )
     return null
 
   return (
@@ -66,6 +88,23 @@ export const CardMeta = ({ card, today, preview }: CardMetaProps) => {
       {link && (
         <Badge variant="soft" icon={Link}>
           {link}
+        </Badge>
+      )}
+      {card.checks.open > 0 && (
+        <Badge
+          tone={card.checks.next ? dueTone(card.checks.next, today, false) : 'info'}
+          variant="soft"
+          icon={CircleDot}
+          iconLabel={t('tracker.card.checks', { count: card.checks.open })}>
+          {card.checks.next ? `${card.checks.open} · ${checkLabel}` : card.checks.open}
+        </Badge>
+      )}
+      {card.comments > 0 && (
+        <Badge
+          variant="soft"
+          icon={MessageSquare}
+          iconLabel={t('tracker.card.comments', { count: card.comments })}>
+          {card.comments}
         </Badge>
       )}
       {didNotStart && (

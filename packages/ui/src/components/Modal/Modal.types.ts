@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import type { LucideIcon } from 'lucide-react'
 
+import type { AvatarOwner } from '../Avatar/Avatar.types'
 import type { BadgeTone } from '../Badge/Badge.types'
 import type { IconButtonSize } from '../IconButton/IconButton.types'
 
@@ -20,6 +21,11 @@ export type ModalProps = {
   description?: string | undefined
   icon?: LucideIcon | undefined
   iconTone?: BadgeTone | undefined
+  /**
+   * Чьё это (проект прогона, ADR 0238): значок проекта на месте плашки иконки, имя - первым
+   * словом строки под заголовком.
+   */
+  owner?: AvatarOwner | undefined
   size?: ModalSize | undefined
   backdrop?: ModalBackdrop | undefined
   /**

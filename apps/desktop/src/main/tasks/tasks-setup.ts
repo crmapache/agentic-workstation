@@ -1,4 +1,4 @@
-import { join } from 'node:path'
+import { join, basename } from 'node:path'
 
 import type { BrowserWindow } from 'electron'
 import { Notification, powerMonitor } from 'electron'
@@ -72,16 +72,28 @@ export type Tasks = {
   shutdown: () => Promise<void>
 }
 
+/** Имя проекта уведомления, как во вкладке; закрытый - по папке, ничьё - пусто (ADR 0238). */
+const projectName = (rootPath: string, workspace: WorkspaceService): string =>
+  rootPath
+    ? (workspace.getState().projects.find((project) => project.rootPath === rootPath)?.name ??
+      basename(rootPath))
+    : ''
+
 /**
  * Окно на виду - баннер ОС не нужен: карточка уже в углу окна. Все звуки IDE выключены -
  * баннер приходит молча.
  */
-const showBanner = (item: InboxItem, getWindow: () => BrowserWindow | null, silent: boolean) => {
+const showBanner = (
+  item: InboxItem,
+  getWindow: () => BrowserWindow | null,
+  silent: boolean,
+  workspace: WorkspaceService,
+) => {
   const window = getWindow()
 
   if (!Notification.isSupported() || window?.isFocused()) return
 
-  const { title, subtitle, body } = bannerOf(item)
+  const { title, subtitle, body } = bannerOf(item, projectName(item.projectPath, workspace))
   const note = new Notification({ title, subtitle, body, silent })
 
   note.on('click', () => {
@@ -171,7 +183,7 @@ export const startTasks = async (setup: TasksSetup): Promise<Tasks> => {
       onState: (state) => broadcast('inbox:changed', state),
       onArrived: (item) => {
         broadcast('inbox:arrived', item)
-        showBanner(item, getWindow, setup.silent())
+        showBanner(item, getWindow, setup.silent(), workspace)
       },
     },
   )

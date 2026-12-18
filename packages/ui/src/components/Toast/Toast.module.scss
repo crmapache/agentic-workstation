@@ -1,8 +1,10 @@
 @use '../../styles/mixins' as *;
 
-// Полоса слева под точку тона: точка висит у первой строки, а заголовок, пояснение, полоса
-// прогресса и кнопки стоят по одной линии - перенос заголовка не уезжает под точку.
-$dot-lane: calc(var(--size-status-dot) + var(--space-2));
+// Полоса слева под точку тона или значок владельца (ADR 0238): они висят у первой строки, а
+// заголовок, пояснение, полоса прогресса и кнопки стоят по одной линии - перенос заголовка не
+// уезжает под точку. Ширина - по значку у всех карточек: в стопке текст уведомлений с проектом и
+// без него начинается с одной линии, точка стоит посередине полосы.
+$mark-lane: calc(var(--size-avatar-xs) + var(--space-2));
 
 .toast {
   @include glass-overlay;
@@ -12,7 +14,7 @@ $dot-lane: calc(var(--size-status-dot) + var(--space-2));
   flex-direction: column;
   gap: var(--space-1);
   width: var(--size-toast);
-  padding: var(--space-3) var(--space-4) var(--space-3) calc(var(--space-4) + #{$dot-lane});
+  padding: var(--space-3) var(--space-4) var(--space-3) calc(var(--space-4) + #{$mark-lane});
   border-radius: var(--radius-lg);
 
   // Длинная ссылка или путь без пробелов переносится, а не вылезает за край карточки.
@@ -34,12 +36,30 @@ $dot-lane: calc(var(--size-status-dot) + var(--space-2));
     content: '';
     position: absolute;
     top: calc((1lh - var(--size-status-dot)) / 2);
-    right: calc(100% + var(--space-2));
+    right: calc(100% + var(--space-2) + (var(--size-avatar-xs) - var(--size-status-dot)) / 2);
     width: var(--size-status-dot);
     height: var(--size-status-dot);
     border-radius: var(--radius-full);
     background-color: var(--color-accent);
   }
+}
+
+// Значок владельца (проект) на месте точки тона: по середине первой строки, у края полосы.
+.mark {
+  position: absolute;
+  top: calc((1lh - var(--size-avatar-xs)) / 2);
+  right: calc(100% + var(--space-2));
+  display: flex;
+}
+
+.owned .header::before {
+  display: none;
+}
+
+// Имя владельца - на ступень ярче остальной строки «от кого».
+.owner {
+  color: var(--color-fg-muted);
+  font-weight: var(--font-weight-medium);
 }
 
 // Первая строка - серединой заглавных (из одних строчных - строчных) на середине своей строки, где
@@ -75,6 +95,19 @@ $dot-lane: calc(var(--size-status-dot) + var(--space-2));
   .header::before {
     background-color: var(--color-danger-strong);
   }
+}
+
+// Ошибка с владельцем: точка тона - на углу его значка, в вырезе цвета карточки.
+.alarm {
+  position: absolute;
+  top: calc(var(--size-status-dot) / -2);
+  right: calc(var(--size-status-dot) / -2);
+  box-sizing: content-box;
+  width: var(--size-status-dot);
+  height: var(--size-status-dot);
+  border: var(--border-width) solid var(--color-surface-overlay);
+  border-radius: var(--radius-full);
+  background-color: var(--color-danger-strong);
 }
 
 .description {

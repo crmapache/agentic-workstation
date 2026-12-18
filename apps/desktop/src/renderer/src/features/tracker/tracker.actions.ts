@@ -15,11 +15,13 @@ const undoKindOf = (op: TrackerOp): Exclude<NonNullable<TrackerUndo>['kind'], 'r
       ? 'group'
       : op.kind === 'flow.delete'
         ? 'flow'
-        : null
+        : op.kind === 'comment.delete'
+          ? 'comment'
+          : null
 
 /**
  * Правки доски открытого проекта. Ответ главного процесса - новая доска, она сразу в кэш; отказ
- * - уведомлением в углу. Удаление карточки, группы или потока и отметка «сделано» у
+ * - уведомлением в углу. Удаление карточки, группы, потока или комментария и отметка «сделано» у
  * повторяющейся карточки предлагают «Undo».
  */
 export const useTrackerActions = () => {

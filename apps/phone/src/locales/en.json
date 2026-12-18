@@ -1379,6 +1379,7 @@
     "waitsCount_one": "Waits for {{count}} task",
     "waitsCount_other": "Waits for {{count}} tasks",
     "priority": "P{{level}}",
+    "checks": "{{count}} open",
     "runState": {
       "waiting": "In queue",
       "running": "Running",
@@ -1417,6 +1418,18 @@
     "unblocksTitle": "Unblocks",
     "doneOf": "{{done}} of {{total}} done",
     "description": "Description",
-    "cardGone": "This task is not on the board anymore"
+    "cardGone": "This task is not on the board anymore",
+    "comments": {
+      "title": "Comments",
+      "you": "You",
+      "ai": "AI",
+      "edited": "{{when}} · edited",
+      "earlier_one": "{{count}} earlier comment, in the IDE",
+      "earlier_other": "{{count}} earlier comments, in the IDE",
+      "openPicture": "Show {{name}}",
+      "open": "Open",
+      "resolved": "Resolved",
+      "resolvedBy": "Resolved by {{who}} · {{when}}"
+    }
   }
 }

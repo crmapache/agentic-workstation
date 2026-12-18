@@ -11,12 +11,30 @@
   flex-shrink: 0;
   align-items: center;
   justify-content: center;
-  width: var(--size-avatar-sm);
-  height: var(--size-avatar-sm);
   border-radius: var(--radius-xs);
-  font-size: var(--font-size-2xs);
   font-weight: var(--font-weight-semibold);
   line-height: var(--line-height-tight);
+}
+
+// Ростом со строку мелкого текста (xs): буквы на ступень мельче, иначе две упираются в рамку.
+.xs {
+  width: var(--size-avatar-xs);
+  height: var(--size-avatar-xs);
+  font-size: var(--font-size-3xs);
+}
+
+.sm {
+  width: var(--size-avatar-sm);
+  height: var(--size-avatar-sm);
+  font-size: var(--font-size-2xs);
+}
+
+// На месте крупной плашки иконки в шапке окна: её размер и скругление, буквы - основным кеглем.
+.lg {
+  width: var(--size-plaque-lg);
+  height: var(--size-plaque-lg);
+  border-radius: var(--radius-lg);
+  font-size: var(--font-size-md);
 }
 
 .tone0 {

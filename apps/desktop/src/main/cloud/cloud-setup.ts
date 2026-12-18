@@ -13,6 +13,7 @@ import { CloudBooks } from './cloud-books'
 import type { CloudBook } from './cloud-books'
 import { httpTransport } from './cloud-client'
 import { revealAccountKey, confirmAccountSwitch } from './cloud-dialogs'
+import { httpParts } from './cloud-parts'
 import type { StoredCloud } from './cloud-service'
 import { CloudService } from './cloud-service'
 
@@ -58,6 +59,7 @@ export const startCloud = async (setup: {
     file: new JsonFile<StoredCloud>(join(setup.dataDir, 'cloud.json')),
     book: new CloudBooks(setup.books),
     transportFor: (account) => httpTransport(cloudUrl(), account),
+    partsFor: (account) => httpParts(cloudUrl(), account),
     onState: (state) => broadcast('cloud:changed', state),
     revealKey: (key) => revealAccountKey(setup.getWindow, key),
     confirmSwitch: (from, to) => confirmAccountSwitch(setup.getWindow, from, to),

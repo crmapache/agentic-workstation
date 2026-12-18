@@ -2,6 +2,7 @@ import type { TrackerOp, TrackerRepeated } from '@shared/tracker'
 import { TRACKER_LIMITS } from '@shared/tracker'
 
 import { moveCard, createCard, updateCard } from './tracker-card-ops'
+import { commentOp } from './tracker-comment-ops'
 import { dayOf, textOf, titleOf, TrackerError } from './tracker-fields'
 import type { OpContext } from './tracker-guards'
 import { own, openBranch, slotBefore, openProject, openProjects } from './tracker-guards'
@@ -200,8 +201,13 @@ const cardOps = (ctx: OpContext, tree: TrackerTree, op: TrackerOp): OpDone | nul
  */
 export const applyOp = (ctx: OpContext, op: TrackerOp): OpDone => {
   const tree = new TrackerTree(ctx.book.records())
+  const comment = commentOp(ctx, tree, op, (id) => remove(ctx, tree, id))
   const result =
-    projectOps(ctx, tree, op) ?? branchOps(ctx, tree, op) ?? cardOps(ctx, tree, op) ?? done()
+    (comment && done(comment.created, comment.removed)) ??
+    projectOps(ctx, tree, op) ??
+    branchOps(ctx, tree, op) ??
+    cardOps(ctx, tree, op) ??
+    done()
 
   ctx.book.commit()
 

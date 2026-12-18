@@ -26,6 +26,8 @@ const card = (id: string, done: boolean): TrackerCard => ({
   blockers: [],
   blocked: false,
   unblocks: [],
+  comments: 0,
+  checks: { open: 0, next: null },
 })
 
 const group = (id: string, tasks: TrackerGroup['tasks']): TrackerGroup => ({
@@ -174,6 +176,47 @@ describe('срок впереди ряд не держит', () => {
         TODAY,
       ),
     ).toEqual({ kind: 'group', id: 'later' })
+  })
+})
+
+describe('открытые пункты со сроком держат ряд (ADR 0237)', () => {
+  const checked = (date: string) => ({ checks: { open: 1, next: { date, time: '12:00' } } })
+
+  it('пункт к проверке сегодня или просроченный - работа сейчас, даже у карточки со сроком впереди', () => {
+    expect(
+      rowStartOf(
+        flow([
+          group('later', [dated('a', '2026-12-20')]),
+          group('bank', [dated('b', '2026-12-31', checked('2026-12-07'))]),
+          group('now', [card('c', false)]),
+        ]),
+        TODAY,
+      ),
+    ).toEqual({ kind: 'group', id: 'bank' })
+  })
+
+  it('и у сделанной карточки: дело закрыто, а ожидание осталось', () => {
+    expect(
+      rowStartOf(
+        flow([
+          group('done', [{ ...card('a', true), ...checked('2026-12-08') }]),
+          group('later', [dated('b', '2026-12-10')]),
+        ]),
+        TODAY,
+      ),
+    ).toEqual({ kind: 'group', id: 'done' })
+  })
+
+  it('пункт впереди - карточка ждёт ближайшего из своего срока и срока пункта', () => {
+    expect(
+      rowStartOf(
+        flow([
+          group('own', [dated('a', '2026-12-12')]),
+          group('check', [dated('b', '2026-12-31', checked('2026-12-10'))]),
+        ]),
+        TODAY,
+      ),
+    ).toEqual({ kind: 'group', id: 'check' })
   })
 })
 

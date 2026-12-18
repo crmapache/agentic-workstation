@@ -1,11 +1,11 @@
 import { Maximize, MoveHorizontal } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
+import { formatBytes } from '@agentic-workstation/feed-rules/file-size'
 import { IconButton } from '@agentic-workstation/ui/IconButton'
 
 import { PDF_ZOOM } from '../PdfView.constants'
 import type { PdfToolbarProps } from '../PdfView.types'
-import { formatBytes } from '../../editor.utils'
 import { ViewToolbar } from '../../ViewToolbar/ViewToolbar'
 
 /**

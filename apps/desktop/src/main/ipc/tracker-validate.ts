@@ -8,40 +8,51 @@ import { assertString } from './validate'
  * сценарий) проверяет сама правка (tracker-fields.ts) - там же, где правки от модели.
  */
 
-const OP_KINDS: readonly TrackerOpKind[] = [
-  'project.create',
-  'project.update',
-  'project.move',
-  'project.archive',
-  'project.restore',
-  'project.purge',
-  'flow.create',
-  'flow.update',
-  'flow.move',
-  'flow.delete',
-  'group.create',
-  'group.update',
-  'group.move',
-  'group.delete',
-  'card.create',
-  'card.update',
-  'card.move',
-  'card.delete',
-  'undelete',
-]
+/**
+ * Виды правок, которые окно может прислать: таблица по всем видам TrackerOp - новый вид не
+ * соберётся, пока его не впишут сюда (так уже терялись «решить» и «открыть снова»).
+ */
+const OP_KINDS = {
+  'project.create': true,
+  'project.update': true,
+  'project.move': true,
+  'project.archive': true,
+  'project.restore': true,
+  'project.purge': true,
+  'flow.create': true,
+  'flow.update': true,
+  'flow.move': true,
+  'flow.delete': true,
+  'group.create': true,
+  'group.update': true,
+  'group.move': true,
+  'group.delete': true,
+  'card.create': true,
+  'card.update': true,
+  'card.move': true,
+  'card.delete': true,
+  'comment.create': true,
+  'comment.update': true,
+  'comment.delete': true,
+  'comment.resolve': true,
+  'comment.reopen': true,
+  undelete: true,
+} satisfies Record<TrackerOpKind, true>
 
 /** Поля со строкой-id: должны быть строкой, если есть. */
-const ID_FIELDS = ['id', 'projectId', 'flowId', 'groupId'] as const
+const ID_FIELDS = ['id', 'projectId', 'flowId', 'groupId', 'cardId'] as const
 /** Поля «место»: строка или null. */
 const PLACE_FIELDS = ['beforeId'] as const
 /** Поля текста: строка, если есть. */
-const TEXT_FIELDS = ['title', 'subtitle', 'description'] as const
+const TEXT_FIELDS = ['title', 'subtitle', 'description', 'text'] as const
+/** Поля со списком id: список строк, если есть. */
+const ID_LISTS = ['ids', 'fileIds', 'removeFileIds'] as const
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
 
 export const parseTrackerOp = (value: unknown): TrackerOp => {
-  if (!isObject(value) || !(OP_KINDS as readonly unknown[]).includes(value.kind))
+  if (!isObject(value) || !(typeof value.kind === 'string' && Object.hasOwn(OP_KINDS, value.kind)))
     throw new Error('Недопустимая правка трекера')
 
   for (const name of ID_FIELDS) {
@@ -59,9 +70,16 @@ export const parseTrackerOp = (value: unknown): TrackerOp => {
   if (value.fields !== undefined && !isObject(value.fields))
     throw new Error('Поля карточки - не объект')
 
-  if (value.kind === 'undelete') {
-    if (!Array.isArray(value.ids) || value.ids.some((id) => typeof id !== 'string'))
-      throw new Error('ids - не список строк')
+  // Пункт комментария (ADR 0237): open - да или нет; срок проверяет сама правка (dueOf).
+  if (value.open !== undefined && typeof value.open !== 'boolean')
+    throw new Error('open - не да/нет')
+
+  for (const name of ID_LISTS) {
+    const list = value[name]
+
+    if (list === undefined && !(name === 'ids' && value.kind === 'undelete')) continue
+    if (!Array.isArray(list) || list.some((id) => typeof id !== 'string'))
+      throw new Error(`${name} - не список строк`)
   }
 
   return value as TrackerOp

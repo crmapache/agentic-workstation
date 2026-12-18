@@ -1,6 +1,8 @@
 import type { ReactNode } from 'react'
 import type { LucideIcon } from 'lucide-react'
 
+import type { AvatarOwner } from '../Avatar/Avatar.types'
+
 /**
  * neutral - сводка, блок настроек; accent - ход ждёт человека (вопрос, разрешение) и план в ленте:
  * как в ACC, всегда, и у плана из истории (решение владельца 2026-12-13).
@@ -38,6 +40,11 @@ export type CardProps = {
   help?: ReactNode | undefined
   /** Иконка перед заголовком. */
   icon?: LucideIcon | undefined
+  /**
+   * Чья карточка (проект уведомления, ADR 0238): значок проекта на месте иконки, имя - первым
+   * словом строки под заголовком.
+   */
+  owner?: AvatarOwner | undefined
   tone?: CardTone | undefined
   size?: CardSize | undefined
   /** Справа в шапке: кнопка, метка. */

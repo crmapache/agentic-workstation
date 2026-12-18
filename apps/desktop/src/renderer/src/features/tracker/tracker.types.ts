@@ -39,7 +39,7 @@ export type TrackerNotice =
  * правили: «Undo» после перехода в другой проект возвращает туда, а не в открытый.
  */
 export type TrackerUndo =
-  | { kind: 'card' | 'group' | 'flow'; ids: string[]; projectId: string }
+  | { kind: 'card' | 'group' | 'flow' | 'comment'; ids: string[]; projectId: string }
   | { kind: 'repeat'; due: TrackerDue; ops: TrackerOp[]; projectId: string }
   | null
 

@@ -104,6 +104,8 @@ describe('CloudBooks', () => {
       'flow',
       'group',
       'card',
+      'comment',
+      'file',
       'secret',
       'secret-folder',
     ])

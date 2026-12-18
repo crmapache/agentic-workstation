@@ -82,3 +82,178 @@
   background-color: var(--color-surface-panel);
   user-select: text;
 }
+
+// Лог карточки (ADR 0236) - листом, как описание: записи через черту, как в окне, текст
+// выделяется и копируется.
+.log {
+  display: flex;
+  flex-direction: column;
+  padding-inline: var(--space-3);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background-color: var(--color-surface-panel);
+  user-select: text;
+}
+
+// Старшие комментарии, что остались в IDE, - тихой строкой над логом.
+.earlier {
+  margin: 0;
+  padding-block: var(--space-3);
+  color: var(--color-fg-subtle);
+  font-size: var(--font-size-sm);
+}
+
+.comment {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+  padding-block: var(--space-3);
+}
+
+.earlier + .comment,
+.comment + .comment {
+  border-top: var(--border-width) solid var(--color-border);
+}
+
+// Решённый пункт (ADR 0237) - тише, но на своём месте в логе: текст и файлы гаснут, шапка и
+// строка решения - нет.
+.resolved .commentBody {
+  opacity: var(--opacity-muted);
+}
+
+.commentBody {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+// Кто и когда - одной строкой одного кегля, метка пункта рядом: подписи и метка - серединой
+// заглавных по середине строки (ADR 0184). Узкий экран переносит время и метку.
+.commentHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  min-width: 0;
+  font-size: var(--font-size-sm);
+}
+
+.author {
+  @include cap-centered;
+
+  min-width: 0;
+  color: var(--color-fg-strong);
+  font-weight: var(--font-weight-semibold);
+}
+
+.when {
+  @include cap-centered;
+
+  color: var(--color-fg-subtle);
+  white-space: nowrap;
+}
+
+// Строка решения: кто и когда - значком «решено» у первой строки, как решено - разметкой ниже.
+// Черта слева связывает её с пунктом над ней, как в окне.
+.resolution {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1-5);
+  padding-left: var(--space-3);
+  border-left: var(--border-width) solid var(--color-border);
+}
+
+.resolutionHead {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-1-5);
+  margin: 0;
+  color: var(--color-fg-muted);
+  font-size: var(--font-size-sm);
+}
+
+.resolutionIcon {
+  @include mark-on-first-line(var(--size-icon-sm));
+
+  display: block;
+  flex: none;
+  width: var(--size-icon-sm);
+  height: var(--size-icon-sm);
+  color: var(--color-success);
+}
+
+.resolutionWho {
+  @include first-line-cap-centered;
+
+  min-width: 0;
+}
+
+.files {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.pictures {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+// Превью - высотой с плитку картинки, шириной по ней: скриншот узнаётся, не открывая.
+.picture {
+  @include button-reset;
+
+  display: flex;
+  max-width: 100%;
+  height: var(--size-image-preview);
+  overflow: hidden;
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-md);
+  background-color: var(--color-surface-sunken);
+}
+
+.pictureImage {
+  display: block;
+  max-width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1-5);
+}
+
+// Файл плашкой: значок по типу цветом текста плашки (ADR 0221), имя и размер тише. Не
+// нажимается: файл открывается в IDE.
+.fileChip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  max-width: 100%;
+  height: var(--size-control-sm);
+  padding-inline: var(--space-2);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-md);
+  background-color: var(--color-surface-sunken);
+  color: var(--color-fg);
+  font-size: var(--font-size-sm);
+}
+
+.fileName {
+  @include cap-centered;
+  @include truncate;
+
+  min-width: 0;
+}
+
+.fileSize {
+  @include cap-centered;
+
+  flex: none;
+  color: var(--color-fg-subtle);
+}

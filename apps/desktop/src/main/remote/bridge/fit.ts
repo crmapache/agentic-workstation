@@ -46,11 +46,11 @@ const walk = (value: unknown, fn: (text: string) => string, keys: boolean): unkn
  * Начало строки и пометка. Строка, которая с пометкой не стала бы короче (201-266 знаков при
  * пределе 200), остаётся как есть: обрезка не должна удлинять.
  */
-const cut = (text: string, limit: number): string =>
+export const cutText = (text: string, limit: number): string =>
   text.length > limit + PHONE_NOTE.length ? `${text.slice(0, limit)}${PHONE_NOTE}` : text
 
 export const cutStrings = (value: unknown, limit: number): unknown =>
-  walk(value, (text) => cut(text, limit), false)
+  walk(value, (text) => cutText(text, limit), false)
 
 export const redactStrings = (value: unknown, redact: Redact): unknown =>
   redact === asIs ? value : walk(value, redact, true)

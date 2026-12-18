@@ -11,6 +11,7 @@ import type {
 } from '@shared/tracker'
 import { cardLink, groupLink } from '@shared/tracker-link'
 
+import { checksView } from './tracker-comment-views'
 import { repeatView, autoRunView } from './tracker-repeat-args'
 import { timeOf } from './workstation-args'
 
@@ -57,6 +58,10 @@ export const cardView = (card: TrackerCard) => ({
     run: { state: card.run.state, queue_id: card.run.queueId, item_id: card.run.itemId },
   }),
   ...(card.lock && { locked: card.lock }),
+  // Лог карточки (ADR 0236) читает tracker_card; на доске - только сколько его и открытые пункты
+  // со сроком (ADR 0237): сводка дня видит просроченное, не открывая карточки.
+  ...(card.comments > 0 && { comment_count: card.comments }),
+  ...checksView(card.checks),
 })
 
 const groupView = (group: TrackerGroup) => ({

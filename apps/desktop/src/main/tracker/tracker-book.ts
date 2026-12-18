@@ -6,7 +6,7 @@ import { SyncBook } from '../cloud/sync-book'
 import type { SyncEntry } from '../cloud/sync-book'
 import type { RecordField } from '../cloud/sync-records'
 import type { JsonFile } from '../storage/json-file'
-import { runsOf, entriesOf, stringsOf, autoRunsOf } from './tracker-book-parse'
+import { runsOf, entriesOf, stringsOf, uploadsOf, autoRunsOf } from './tracker-book-parse'
 import type { RecordKind, TrackerRecord } from './tracker-records'
 import { RECORD_KINDS } from './tracker-records'
 
@@ -35,6 +35,12 @@ export type AutoRunLink = {
   failure: TrackerSendCode | null
 }
 
+/**
+ * Отправка файла комментария в облако с этого компьютера (ADR 0236): в какой аккаунт и сколько
+ * частей уже принято. Оборванная отправка продолжается со следующей части; другой аккаунт - заново.
+ */
+export type UploadLink = { account: string; sent: number }
+
 export type StoredEntry = {
   k: RecordKind
   f: Record<string, RecordField>
@@ -44,8 +50,8 @@ export type StoredEntry = {
 
 /**
  * Файл трекера в userData: записи с версией облака и отметкой «не отправлено», курсор забора,
- * метка компьютера для часов. Привязки проектов IDE, прогоны карточек и запуск в срок - только
- * этого компьютера: пути и очереди на другом свои.
+ * метка компьютера для часов. Привязки проектов IDE, прогоны карточек, запуск в срок и отправка
+ * файлов комментариев - только этого компьютера: пути, очереди и файлы на другом свои.
  */
 export type StoredTracker = {
   version: 1
@@ -57,6 +63,7 @@ export type StoredTracker = {
   bindings: Record<string, string>
   runs: Record<string, RunLink>
   autoRuns: Record<string, AutoRunLink>
+  uploads: Record<string, UploadLink>
 }
 
 type TrackerState = Omit<StoredTracker, 'version' | 'node' | 'records'>
@@ -92,6 +99,7 @@ export class TrackerBook extends SyncBook<RecordKind, TrackerState> {
         bindings: stringsOf(stored.bindings),
         runs: runsOf(stored.runs),
         autoRuns: autoRunsOf(stored.autoRuns),
+        uploads: uploadsOf(stored.uploads),
       },
       now,
     )
@@ -109,9 +117,9 @@ export class TrackerBook extends SyncBook<RecordKind, TrackerState> {
     return this.entries.get(id)?.record
   }
 
-  /** Новая запись; возвращает её id. */
-  create(kind: RecordKind, values: Record<string, unknown>): string {
-    return this.add(kind, values)
+  /** Новая запись; возвращает её id. id - свой у файла комментария: под ним лежат его байты. */
+  create(kind: RecordKind, values: Record<string, unknown>, id?: string): string {
+    return this.add(kind, values, false, id)
   }
 
   /** Сообщить о пачке тихих правок разом: одна перерисовка вместо десятка. */
@@ -158,6 +166,29 @@ export class TrackerBook extends SyncBook<RecordKind, TrackerState> {
     else delete this.state.autoRuns[cardId]
 
     this.save()
+  }
+
+  /** Сколько частей файла и в какой аккаунт уже ушло отсюда; null - не отправлялся. */
+  upload(fileId: string): UploadLink | null {
+    return this.state.uploads[fileId] ?? null
+  }
+
+  /** Отметить принятую часть (или убрать отметку - null). Только на диск, без перерисовки. */
+  setUpload(fileId: string, link: UploadLink | null) {
+    if (link) this.state.uploads[fileId] = link
+    else delete this.state.uploads[fileId]
+
+    this.save()
+  }
+
+  /**
+   * Всё заново - и файлы тоже: другой аккаунт или облако, поднятое из бэкапа, не знает частей,
+   * отправленных до того, и файлы этого компьютера уходят туда снова (повтор части места не
+   * добавляет).
+   */
+  override restart() {
+    this.state.uploads = {}
+    super.restart()
   }
 
   protected snapshot() {

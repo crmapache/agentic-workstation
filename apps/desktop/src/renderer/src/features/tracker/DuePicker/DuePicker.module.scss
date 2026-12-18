@@ -1,0 +1,7 @@
+// День, время и их крестики - в ряд, с переносом в узком окне; поля - низом по одной линии.
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-3);
+}

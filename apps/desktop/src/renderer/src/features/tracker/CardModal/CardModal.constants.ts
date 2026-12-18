@@ -15,6 +15,7 @@ export const PLACEHOLDER_WORDS = {
   title: '{{title}}',
   subtitle: '{{subtitle}}',
   description: '{{description}}',
+  comments: '{{comments}}',
 }
 
 /** Статусы карточки в поле статуса - по ходу работы (ADR 0158). */

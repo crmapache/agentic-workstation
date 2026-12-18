@@ -1,7 +1,19 @@
-import { stampsOf } from '../cloud/sync-records'
 import type { TrackerBook } from './tracker-book'
+import type { TrackerRecord } from './tracker-records'
 import { flagOf, isAlive } from './tracker-records'
 import { TrackerTree } from './tracker-tree'
+
+/**
+ * Служебные отметки, которые ставит сама IDE, а не человек или ИИ: файл комментария доехал до
+ * облака или убран (ADR 0236). Они не работа - иначе отправка файла, дошедшая после удаления
+ * карточки на другом компьютере, вернула бы карточку.
+ */
+const SERVICE_FIELDS: ReadonlySet<string> = new Set(['uploadedTo', 'purged'])
+
+const workStamps = (record: TrackerRecord): string[] =>
+  Object.entries(record.fields)
+    .filter(([name]) => !SERVICE_FIELDS.has(name))
+    .map(([, field]) => field[1])
 
 /**
  * Сироты после встречных правок двух машин: одна удалила группу (задачу, поток), другая в это
@@ -22,7 +34,7 @@ export const healOrphans = (book: TrackerBook): boolean => {
 
     if (!nearest) continue
 
-    const touched = stampsOf(record).reduce((last, stamp) => (stamp > last ? stamp : last), '')
+    const touched = workStamps(record).reduce((last, stamp) => (stamp > last ? stamp : last), '')
     const removed = nearest.fields.deleted?.[1] ?? ''
 
     if (touched > removed) {

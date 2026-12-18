@@ -27,6 +27,8 @@ const card = (id: string): TrackerCard => ({
   blockers: [],
   blocked: false,
   unblocks: [],
+  comments: 0,
+  checks: { open: 0, next: null },
 })
 
 /** Доска: два потока, в первом две группы; в группе g1 задачи a, a1, a2 и b, в g2 - c. */

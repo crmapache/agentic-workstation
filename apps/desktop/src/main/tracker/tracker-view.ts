@@ -15,6 +15,7 @@ import { isInQueue, TRACKER_PRIORITIES, TRACKER_ARCHIVE_DAYS } from '@shared/tra
 import { dueKey } from '@shared/tracker-repeat'
 
 import type { RunLink, AutoRunLink } from './tracker-book'
+import { checksOf } from './tracker-comments-view'
 import { dayOf, dueOf, repeatOf, scenarioOf } from './tracker-fields'
 import { cardNumberOf } from './tracker-numbers'
 import type { TrackerRecord } from './tracker-records'
@@ -195,6 +196,8 @@ export const cardOf = (record: TrackerRecord, local: CardLocal, tree: TrackerTre
     blockers,
     blocked: !done && blockers.some((one) => !one.done),
     unblocks: tree.waitingFor(record.id).map((one) => cardRef(one, flagOf(one, 'done'))),
+    comments: tree.children(record.id, 'comment').length,
+    checks: checksOf(tree, record.id),
   }
 }
 

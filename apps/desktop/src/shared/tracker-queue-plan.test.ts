@@ -45,6 +45,8 @@ const card = (
   })),
   blocked: Object.values(waits).some((done) => !done),
   unblocks: [],
+  comments: 0,
+  checks: { open: 0, next: null },
 })
 
 const ids = (cards: TrackerCard[]) => cards.map((one) => one.id)

@@ -9,11 +9,13 @@ import type { ModalSize } from '@agentic-workstation/ui/Modal.types'
 import { Switch } from '@agentic-workstation/ui/Switch'
 import { Tabs } from '@agentic-workstation/ui/Tabs'
 
+import { OWNER_AVATAR } from '../ComponentsView.constants'
 import { Specimen } from '../../Specimen/Specimen'
 
 /**
  * Окно с содержимым двух ширин: шапка с иконкой, состоянием и переключателем без подписи,
- * подвал с удалением; и окно с разделами - во всю высоту, меню слева (как настройки IDE).
+ * подвал с удалением; окно чьё-то (прогон задания проекта, ADR 0238) - значок проекта на месте
+ * иконки и имя первым в строке под заголовком; и окно с разделами - во всю высоту, меню слева (как настройки IDE).
  * Живое - закрывается крестиком, Esc и щелчком мимо.
  */
 export const ModalSpecimen = () => {
@@ -21,6 +23,7 @@ export const ModalSpecimen = () => {
   const [modalSize, setModalSize] = useState<ModalSize | null>(null)
   const [isModalOn, setIsModalOn] = useState(true)
   const [section, setSection] = useState<string | null>(null)
+  const [isOwnedOpen, setIsOwnedOpen] = useState(false)
 
   const closeModal = () => setModalSize(null)
   const sections = [
@@ -40,6 +43,22 @@ export const ModalSpecimen = () => {
       <Button variant="secondary" onClick={() => setSection('overview')}>
         {t('samples.openSectionsModal')}
       </Button>
+      <Button variant="secondary" onClick={() => setIsOwnedOpen(true)}>
+        {t('samples.openOwnedModal')}
+      </Button>
+      {isOwnedOpen && (
+        <Modal
+          open
+          size="lg"
+          owner={{ avatar: OWNER_AVATAR, name: t('samples.ownerName') }}
+          title={t('samples.toastOwnerTitle')}
+          description={t('samples.ownedModalFacts')}
+          headerActions={<Badge tone="success">{t('samples.done')}</Badge>}
+          closeLabel={t('samples.close')}
+          onClose={() => setIsOwnedOpen(false)}>
+          {t('samples.toastOwnerText')}
+        </Modal>
+      )}
       {section && (
         <Modal
           open

@@ -198,6 +198,9 @@ export const startIdeFeatures = async (setup: {
     books: [tracker.book, secrets.book],
     watcher: tracker.watcher,
   })
+
+  // Файлы комментариев трекера идут через тот же аккаунт облака частями (ADR 0236).
+  tracker.connectFiles(() => cloud.cloud.files())
   // Задания и уведомления - после статистики: прогон заданий в ней - сессия IDE, а не человек.
   const automation = await startTasks({
     claude,

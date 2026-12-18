@@ -1,12 +1,17 @@
 import type { TrackerOp, TrackerBoard, TrackerOutcome } from '@shared/tracker'
+import type { TrackerAuthor, TrackerComment } from '@shared/tracker-comments'
 
 import { readRemote } from '../git/git-origin'
 import type { TrackerBook } from './tracker-book'
+import { logText, commentsOf } from './tracker-comments-view'
 import { TrackerError } from './tracker-fields'
+import type { FileFacts } from './tracker-file-sync'
+import type { TrackerFileStore } from './tracker-files'
 import { healFollowUps } from './tracker-follow-ups'
 import { healOrphans } from './tracker-heal'
 import { healNumbers, cardWithNumber } from './tracker-numbers'
 import { applyOp } from './tracker-ops'
+import type { RecordKind, TrackerRecord } from './tracker-records'
 import type { TrackerPlace } from './tracker-spaces'
 import { findSpace, resolveSpace, mergeTwinSpaces } from './tracker-spaces'
 import { TrackerTree } from './tracker-tree'
@@ -34,7 +39,12 @@ export type TrackerOptions = {
    * не со старта.
    */
   waitForSync?: boolean
+  /** Папка файлов комментариев (ADR 0236); без неё комментарий с файлами не создаётся. */
+  files?: TrackerFileStore
 }
+
+/** Человек в окне IDE: автор правки по умолчанию. */
+const PERSON: TrackerAuthor = { kind: 'person' }
 
 /** Как часто трекер сам удаляет проекты, пролежавшие в архиве свой срок. */
 const PURGE_EVERY_MS = 6 * 60 * 60 * 1000
@@ -51,6 +61,11 @@ export class TrackerService {
   private readonly watched = new Map<string, TrackerPlace>()
   private readonly remotes = new Map<string, Promise<string | null>>()
   private runStateOf: RunStateOf = () => 'gone'
+  private fileFacts: () => FileFacts = () => ({
+    present: (id) => this.options.files?.has(id) ?? false,
+    account: this.book.account,
+    problem: () => null,
+  })
   private redraw: ReturnType<typeof setTimeout> | null = null
   private readonly purging: ReturnType<typeof setInterval>
   /**
@@ -94,6 +109,14 @@ export class TrackerService {
 
   get book(): TrackerBook {
     return this.options.book
+  }
+
+  /**
+   * Откуда брать сведения о файлах комментариев (ADR 0236): подключает движок отправки файлов
+   * (`TrackerFileSync.facts`). Без него - только где лежат байты.
+   */
+  setFileFacts(facts: () => FileFacts) {
+    this.fileFacts = facts
   }
 
   /** Откуда брать состояние очереди по карточке: подключает связка со сценариями. */
@@ -155,9 +178,52 @@ export class TrackerService {
     return cardWithNumber(this.book.records(), number)
   }
 
-  /** Правка доски; отказ - кодом. */
-  async apply(place: TrackerPlace, op: TrackerOp): Promise<TrackerOutcome> {
+  /**
+   * Лог карточки (ADR 0236) по времени; null - на доске проекта такой карточки нет. Доску не
+   * заводит: смотрят комментарии карточки, которую уже видели.
+   */
+  async comments(place: TrackerPlace, cardId: string): Promise<TrackerComment[] | null> {
+    const spaceId = findSpace(this.book, place, await this.remoteFor(place.rootPath))
+    const tree = new TrackerTree(this.book.records())
+
+    if (!spaceId || !tree.alive(cardId, 'card') || tree.spaceOf(cardId) !== spaceId) return null
+
+    return commentsOf(tree, cardId, this.fileFacts())
+  }
+
+  /**
+   * Лог карточки текстом для сценария (ADR 0236): то же, что видит окно, с путями файлов на этом
+   * компьютере. Пустая строка - комментариев нет.
+   */
+  logOf(cardId: string): string {
+    const store = this.options.files
+    const comments = commentsOf(new TrackerTree(this.book.records()), cardId, this.fileFacts())
+
+    return logText(comments, (file) =>
+      store && file.state === 'local' ? store.pathOf(file.id, file.name) : null,
+    )
+  }
+
+  /**
+   * Живая запись нужного вида на доске проекта (файл комментария окну и модели, ADR 0236); null -
+   * нет или чужая доска. Доску не заводит.
+   */
+  async record(place: TrackerPlace, id: string, kind: RecordKind): Promise<TrackerRecord | null> {
+    const spaceId = findSpace(this.book, place, await this.remoteFor(place.rootPath))
+    const tree = new TrackerTree(this.book.records())
+    const record = tree.alive(id, kind)
+
+    return spaceId && record && tree.spaceOf(id) === spaceId ? record : null
+  }
+
+  /** Правка доски; отказ - кодом. author - кто правит: человек в окне или ИИ инструментом MCP. */
+  async apply(
+    place: TrackerPlace,
+    op: TrackerOp,
+    author: TrackerAuthor = PERSON,
+  ): Promise<TrackerOutcome> {
     const spaceId = await this.spaceOf(place)
+    const store = this.options.files
 
     try {
       const done = applyOp(
@@ -167,6 +233,10 @@ export class TrackerService {
           projectPath: place.rootPath,
           now: this.now(),
           local: this.local(),
+          author,
+          files: store
+            ? { take: (id) => store.take(id), giveBack: (file) => store.giveBack(file) }
+            : null,
         },
         op,
       )

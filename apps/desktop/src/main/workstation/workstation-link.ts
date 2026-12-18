@@ -7,10 +7,12 @@ import type {
   TrackerSendOutcome,
   TrackerSendRequest,
 } from '@shared/tracker'
+import type { TrackerAuthor, TrackerComment } from '@shared/tracker-comments'
 import type { WorkspaceState } from '@shared/workspace'
 
 import type { HarnessService } from '../harness/harness-service'
 import type { TaskService } from '../tasks/task-service'
+import type { StagedPaths } from '../tracker/tracker-file-desk'
 import type { TrackerPlace } from '../tracker/tracker-spaces'
 import type { UpdateService } from '../updates/update-service'
 import { ArgumentError } from '../connectors/kinds/native-tools'
@@ -44,7 +46,16 @@ export type TasksPort = Pick<
  */
 export type TrackerPort = {
   board: (place: TrackerPlace) => Promise<TrackerBoard>
-  apply: (place: TrackerPlace, op: TrackerOp) => Promise<TrackerOutcome>
+  /** author - ИИ, чей разговор позвал инструмент: им подписан комментарий (ADR 0236). */
+  apply: (place: TrackerPlace, op: TrackerOp, author?: TrackerAuthor) => Promise<TrackerOutcome>
+  /** Лог карточки (ADR 0236); null - на доске такой карточки нет. */
+  comments: (place: TrackerPlace, cardId: string) => Promise<TrackerComment[] | null>
+  /** Положить файлы с диска в папку трекера: их id уходят в comment.create. */
+  stagePaths: (paths: readonly string[]) => Promise<StagedPaths>
+  /** Убрать положенные, но не приложенные файлы: правка отказала. */
+  discardStaged: (ids: readonly string[]) => Promise<void>
+  /** Путь файла комментария на этом компьютере (скачанного из облака); null - не достать. */
+  localPath: (place: TrackerPlace, fileId: string) => Promise<string | null>
   send: (place: TrackerPlace, request: TrackerSendRequest) => Promise<TrackerSendOutcome>
   /** Пути проектов, на чьей доске лежит запись; доски никому не заводит. */
   pathsOf: (id: string) => string[]

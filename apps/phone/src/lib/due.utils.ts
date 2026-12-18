@@ -3,6 +3,7 @@ import type { TFunction } from 'i18next'
 import type {
   TrackerDueWire,
   ClockFormatWire,
+  TrackerChecksWire,
 } from '@agentic-workstation/remote-protocol/planning-wire-types'
 import type { BadgeTone } from '@agentic-workstation/ui/Badge.types'
 
@@ -50,6 +51,25 @@ export const dueToneOf = (due: TrackerDueWire, today: string, done: boolean): Ba
 
   return days < 0 ? 'danger' : days === 0 ? 'accent' : 'neutral'
 }
+
+/**
+ * Тон открытого пункта лога (ADR 0237) по сроку его проверки - как у срока карточки, но и у
+ * сделанной карточки: пункт ещё открыт. Без срока - тон справки, как метка «Open» в окне.
+ */
+export const checkToneOf = (due: TrackerDueWire | null, today: string): BadgeTone =>
+  due ? dueToneOf(due, today, false) : 'info'
+
+/**
+ * Открытые пункты карточки меткой, как на плитке окна: «2 · Today» - сколько и ближайший срок
+ * проверки; ни у одного нет срока - только число.
+ */
+export const checksText = (
+  t: TFunction,
+  checks: TrackerChecksWire,
+  today: string,
+  clock: ClockFormatWire,
+): string =>
+  checks.next ? `${checks.open} · ${dueText(t, checks.next, today, clock)}` : String(checks.open)
 
 /** Тон приоритета как в Todoist: P1 - красный, P2 - жёлтый, P3 - мятный, P4 - не показывается. */
 export const priorityToneOf = (priority: number): BadgeTone | null =>

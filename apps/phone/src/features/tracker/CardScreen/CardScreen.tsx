@@ -16,16 +16,18 @@ import { TaskMark } from '../../../shell/TaskRow/parts/TaskMark'
 import { TaskMeta } from '../../../shell/TaskRow/parts/TaskMeta'
 import { useCardScreen } from './CardScreen.hooks'
 import styles from './CardScreen.module.scss'
+import { CardComments } from './parts/CardComments'
 import { CardFacts } from './parts/CardFacts'
 import { CardRefs } from './parts/CardRefs'
 
 /**
  * Карточка трекера целиком (ADR 0232): состояние, номер и заголовок, метки, где лежит, повтор и
- * сценарий, кого ждёт и кого держит, описание разметкой. Только чтение: отметки и правка - за Mac.
+ * сценарий, кого ждёт и кого держит, описание разметкой и лог комментариев (ADR 0236). Только
+ * чтение: отметки, правка и комментарии - за Mac.
  */
 export const CardScreen = ({ route }: { route: RouteOf<'card'> }) => {
   const { t } = useTranslation()
-  const { card: query, today, handleOpen } = useCardScreen(route)
+  const { card: query, providers, today, handleOpen } = useCardScreen(route)
   const card = query.data
   const gone = query.error instanceof CommandError && query.error.code === 'notFound'
 
@@ -83,6 +85,7 @@ export const CardScreen = ({ route }: { route: RouteOf<'card'> }) => {
               </div>
             </Section>
           )}
+          <CardComments card={card} providers={providers} today={today} />
         </>
       )}
     </Screen>

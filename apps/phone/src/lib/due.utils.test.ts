@@ -1,7 +1,7 @@
 import type { TFunction } from 'i18next'
 import { it, expect, describe } from 'vitest'
 
-import { dueText, dueToneOf, priorityToneOf } from './due.utils'
+import { dueText, dueToneOf, checksText, checkToneOf, priorityToneOf } from './due.utils'
 
 const t = ((key: string) => key) as unknown as TFunction
 
@@ -28,5 +28,16 @@ describe('срок задачи на телефоне', () => {
     expect(dueToneOf({ date: '2026-12-17', time: null }, TODAY, true)).toBe('neutral')
     expect(priorityToneOf(1)).toBe('danger')
     expect(priorityToneOf(4)).toBe(null)
+  })
+
+  it('открытые пункты (ADR 0237): число и ближайший срок; тон - по сроку и у сделанной', () => {
+    const next = { date: '2026-12-17', time: '09:30' }
+
+    expect(checksText(t, { open: 2, next }, TODAY, '24h')).toBe('2 · due.yesterday 09:30')
+    expect(checksText(t, { open: 3, next: null }, TODAY, '12h')).toBe('3')
+    expect(checkToneOf(next, TODAY)).toBe('danger')
+    expect(checkToneOf({ date: TODAY, time: null }, TODAY)).toBe('accent')
+    expect(checkToneOf({ date: '2026-12-20', time: null }, TODAY)).toBe('neutral')
+    expect(checkToneOf(null, TODAY)).toBe('info')
   })
 })

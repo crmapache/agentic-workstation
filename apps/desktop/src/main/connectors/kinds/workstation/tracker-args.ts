@@ -138,7 +138,7 @@ const DUE = /^(\d{4}-\d{2}-\d{2})(?:[ T](\d{1,2}):(\d{2}))?$/
  * Срок одной строкой - так же, как его показывает tracker_board: модель пишет то, что прочла.
  * null или '' - снять срок.
  */
-const dueArg = (value: unknown): TrackerDue | null => {
+export const dueArg = (value: unknown): TrackerDue | null => {
   if (value === null || value === '') return null
 
   const match = typeof value === 'string' ? DUE.exec(value.trim()) : null
@@ -275,7 +275,11 @@ export const checkBindings = async (
 export const CARD_FIELDS_SCHEMA = {
   title: { type: 'string' },
   subtitle: { type: 'string', description: 'One line under the title.' },
-  description: { type: 'string', description: 'Notes, up to 20000 characters.' },
+  description: {
+    type: 'string',
+    description:
+      'The task itself, up to 20000 characters. Set it when the card is made or the task itself changes; news on the work (progress, findings, results) goes to tracker_comment, not here.',
+  },
   due: {
     type: 'string',
     description:

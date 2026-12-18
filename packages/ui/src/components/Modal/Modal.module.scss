@@ -87,6 +87,12 @@
   font-size: var(--font-size-sm);
 }
 
+// Имя владельца - на ступень ярче остальной строки под заголовком.
+.owner {
+  color: var(--color-fg);
+  font-weight: var(--font-weight-medium);
+}
+
 .headerActions {
   display: flex;
   flex-shrink: 0;

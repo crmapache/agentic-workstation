@@ -1,6 +1,7 @@
 import clsx from 'clsx'
 import { X } from 'lucide-react'
 
+import { Avatar } from '../Avatar/Avatar'
 import { useModalDialog } from '../Dialog/Dialog.hooks'
 import { IconButton } from '../IconButton/IconButton'
 import { IconPlaque } from '../IconPlaque/IconPlaque'
@@ -11,7 +12,8 @@ import type { ModalProps } from './Modal.types'
 
 /**
  * Окно с содержимым по центру поверх IDE: подробности предмета или форма нового. Шапка -
- * иконка, заголовок, строка под ним, свои элементы и крестик; тело прокручивается, подвал
+ * иконка (или значок владельца), заголовок, строка под ним (имя владельца первым), свои элементы
+ * и крестик; тело прокручивается, подвал
  * прибит к низу. Нативный <dialog>: Esc и щелчок мимо закрывают; IDE под ним темнеет, а у
  * настройки, которую смотрят на самой IDE, - нет (backdrop clear). С разделами - колонка меню
  * слева (aside) и высота окна на всё место (tall). Один вопрос с ответом
@@ -23,6 +25,7 @@ export const Modal = ({
   description,
   icon,
   iconTone,
+  owner,
   size = 'md',
   backdrop: backdropLook = 'dim',
   tall = false,
@@ -53,12 +56,23 @@ export const Modal = ({
       onClose={ownClose(onClose)}
       {...backdrop}>
       <header className={styles.head}>
-        {icon && <IconPlaque icon={icon} tone={iconTone} size="lg" />}
+        {owner ? (
+          <Avatar {...owner.avatar} size="lg" />
+        ) : (
+          icon && <IconPlaque icon={icon} tone={iconTone} size="lg" />
+        )}
         <div
           className={styles.titles}
-          data-align-ignore={description ? TWO_ROW_ALIGN_IGNORE : undefined}>
+          data-align-ignore={description || owner ? TWO_ROW_ALIGN_IGNORE : undefined}>
           <h2 className={styles.title}>{title}</h2>
-          {description && <p className={styles.description}>{description}</p>}
+          {owner ? (
+            <p className={styles.description}>
+              <span className={styles.owner}>{owner.name}</span>
+              {description && ` · ${description}`}
+            </p>
+          ) : (
+            description && <p className={styles.description}>{description}</p>
+          )}
         </div>
         {headerActions && <div className={styles.headerActions}>{headerActions}</div>}
         <IconButton icon={X} size={closeSize} label={closeLabel} onClick={onClose} />

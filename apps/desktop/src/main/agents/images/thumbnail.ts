@@ -5,13 +5,13 @@ import type { ImageAttachment } from '@shared/conversation'
 import { THUMBNAIL_EDGE, THUMBNAIL_QUALITY } from './images.constants'
 
 /**
- * Миниатюра картинки сообщения для ленты: JPEG по длинной стороне THUMBNAIL_EDGE. В
- * ленту едет только она - картинка целиком весит мегабайты и нужна, лишь когда её
- * открыли. Формат, который Electron не читает, - пустая строка: окно рисует значок.
+ * Миниатюра картинки из её байтов: JPEG по длинной стороне THUMBNAIL_EDGE. Формат, который
+ * Electron не читает, - пустая строка: окно рисует значок. Байтами её берёт и файл комментария
+ * трекера для телефона (ADR 0236) - круг через base64 ему не нужен.
  */
-export const makeThumbnail = (image: ImageAttachment): string => {
+export const thumbnailOfBytes = (bytes: Buffer): string => {
   try {
-    const picture = nativeImage.createFromBuffer(Buffer.from(image.data, 'base64'))
+    const picture = nativeImage.createFromBuffer(bytes)
 
     if (picture.isEmpty()) return ''
 
@@ -30,3 +30,10 @@ export const makeThumbnail = (image: ImageAttachment): string => {
     return ''
   }
 }
+
+/**
+ * Миниатюра картинки сообщения для ленты. В ленту едет только она - картинка целиком весит
+ * мегабайты и нужна, лишь когда её открыли.
+ */
+export const makeThumbnail = (image: ImageAttachment): string =>
+  thumbnailOfBytes(Buffer.from(image.data, 'base64'))

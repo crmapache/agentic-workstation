@@ -1,7 +1,9 @@
 import type { TrackerCardFields } from '@shared/tracker'
 import { isLockedWith, TRACKER_LOCK_OPEN } from '@shared/tracker'
+import type { TrackerAuthor } from '@shared/tracker-comments'
 
 import type { TrackerBook } from './tracker-book'
+import type { StagedFiles } from './tracker-comment-ops'
 import { TrackerError } from './tracker-fields'
 import { rankBefore, rankBetween } from './tracker-rank'
 import type { RecordKind, TrackerRecord } from './tracker-records'
@@ -17,7 +19,9 @@ import { cardOf } from './tracker-view'
 
 /**
  * Где идёт правка: книга, пространство доски, папка проекта IDE, из которой правят (запуск в
- * срок помнит её), время правки и то, что о карточках знает только этот компьютер (очереди).
+ * срок помнит её), время правки и то, что о карточках знает только этот компьютер (очереди). Кто
+ * правит и где лежат положенные файлы - для комментариев (ADR 0236); без папки файлов
+ * комментарий с файлами не создаётся.
  */
 export type OpContext = {
   book: TrackerBook
@@ -25,6 +29,8 @@ export type OpContext = {
   projectPath: string
   now: number
   local: CardLocal
+  author: TrackerAuthor
+  files: StagedFiles | null
 }
 
 /** Живая запись своей доски или отказ: чужая доска - wrongBoard, нет такой - notFound. */

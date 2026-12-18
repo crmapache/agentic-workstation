@@ -8,8 +8,8 @@ import type { TrackerPlace } from '../../tracker/tracker-spaces'
 import type { BridgePorts, PlanningSources } from './bridge-ports'
 import { fitCalendar, calendarWire } from './calendar-wire'
 import type { Outcome } from './command-ledger'
+import { fitCard, commentLog, withThumbnails } from './comments-wire'
 import type { Redact } from './fit'
-import { fitValue } from './fit'
 import { done, fail } from './outcomes'
 import type { ProjectKeys } from './project-keys'
 import { READ_BUDGET } from './reads-fit'
@@ -109,6 +109,10 @@ export class PlanningCommands {
     return fitted ? done(fitted) : fail('failed', 'tooBig')
   }
 
+  /**
+   * Карточка целиком с логом (ADR 0236): текст - в кадр первым, миниатюры картинок, что уже лежат
+   * на этом компьютере, - после него, сколько влезет целиком.
+   */
   private async card(sources: PlanningSources, projectKey: string, cardId: string) {
     const place = this.placeOf(projectKey)
 
@@ -129,13 +133,19 @@ export class PlanningCommands {
           )
         )?.name ?? null)
       : undefined
-    const fitted = fitValue(
-      cardWire(card, found.place, scenario, sources.calendar.clockFormat()),
+    const comments = (await sources.tracker.comments(place, cardId)) ?? []
+    const fitted = fitCard(
+      {
+        ...cardWire(card, found.place, scenario, sources.calendar.clockFormat()),
+        ...commentLog(comments),
+      },
       READ_BUDGET,
       this.redact(),
     )
 
-    return fitted ? done(fitted) : fail('failed', 'tooBig')
+    if (!fitted) return fail('failed', 'tooBig')
+
+    return done(await withThumbnails(fitted, (fileId) => sources.tracker.thumbnail(place, fileId)))
   }
 
   /**

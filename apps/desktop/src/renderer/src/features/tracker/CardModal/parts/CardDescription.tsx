@@ -7,8 +7,8 @@ import { descriptionBlocks } from '../CardModal.utils'
 import { DescriptionLine } from './DescriptionLine'
 
 /**
- * Описание карточки на чтение: абзацы, заголовки и списки ровным текстом для чтения, ссылки
- * живые. Пустое - тихой строкой, чтобы было видно, что описания нет, а не что оно не загрузилось.
+ * Описание карточки на чтение: абзацы, заголовки, цитаты и списки ровным текстом для чтения,
+ * ссылки живые. Пустое - тихой строкой, чтобы было видно, что описания нет, а не что оно не загрузилось.
  */
 export const CardDescription = ({ text }: CardDescriptionProps) => {
   const { t } = useTranslation()
@@ -26,6 +26,14 @@ export const CardDescription = ({ text }: CardDescriptionProps) => {
             <h4 key={index} className={styles.proseHeading}>
               <DescriptionLine text={block.text} />
             </h4>
+          )
+        }
+
+        if (block.kind === 'quote') {
+          return (
+            <blockquote key={index} className={styles.quote}>
+              <DescriptionLine text={block.text} />
+            </blockquote>
           )
         }
 

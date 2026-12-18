@@ -14,6 +14,8 @@ import type { JsonFile } from '../storage/json-file'
 import type { Vault } from '../storage/vault'
 import type { CloudBook } from './cloud-books'
 import type { CloudTransport } from './cloud-client'
+import type { CloudFiles, PartTransport } from './cloud-parts'
+import { cloudFilesOf } from './cloud-parts'
 import type { SyncReport } from './cloud-sync'
 import { CloudSync } from './cloud-sync'
 
@@ -26,6 +28,8 @@ export type CloudServiceOptions = {
   /** Книги одним аккаунтом: трекер и хранилище секретов (CloudBooks). */
   book: CloudBook
   transportFor: (account: CloudAccount) => CloudTransport
+  /** Части файлов комментариев (ADR 0236); без них файлы остаются на этом компьютере. */
+  partsFor?: (account: CloudAccount) => PartTransport
   onState: (state: CloudState) => void
   /** Показать ключ человеку окном главного процесса; true - он его скопировал. */
   revealKey: (key: string) => Promise<boolean>
@@ -188,6 +192,17 @@ export class CloudService {
 
     this.options.onStale?.()
     this.sync.kick()
+  }
+
+  /**
+   * Части файлов текущего аккаунта (ADR 0236); null - облако выключено или без ключа: файлы ждут
+   * на этом компьютере. Берётся на каждый заход: смена ключа меняет и шифр частей.
+   */
+  files(): CloudFiles | null {
+    const { account, sync } = this
+    const parts = account && sync ? this.options.partsFor?.(account) : undefined
+
+    return account && parts ? cloudFilesOf(account, parts) : null
   }
 
   /** Погасить синхронизацию и дождаться конца её захода. */

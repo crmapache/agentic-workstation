@@ -26,6 +26,8 @@ const card = (id: string, number: number, blockedBy: string[] = []): TrackerCard
   blockers: [],
   blocked: false,
   unblocks: [],
+  comments: 0,
+  checks: { open: 0, next: null },
 })
 
 /** Доска: b ждёт a, c ждёт b - кругом не дать замкнуть. Группа g1 - a, b; g2 - c, d. */

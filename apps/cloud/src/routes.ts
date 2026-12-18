@@ -1,53 +1,44 @@
-import type { IncomingHttpHeaders } from 'node:http'
-
 import { MAX_WAIT_SECONDS, pushRequestSchema } from '@agentic-workstation/cloud-protocol/api'
 
-import type { Signer, SignatureDesk, SignatureRefusal } from './auth.ts'
+import type { SignatureDesk, SignatureRefusal } from './auth.ts'
+import { createPartRoutes, DELETE_BODY_BYTES } from './part-routes.ts'
+import type { Parts } from './parts.ts'
 import type { Take } from './rate-limit.ts'
 import type { Records } from './records.ts'
 import type { CloudResponse } from './replies.ts'
 import { ok, busy, failure, Refusal, limitRefusal } from './replies.ts'
+import type { Reply, Handler, CloudHead } from './request.ts'
+import { bodyOf } from './request.ts'
 import type { Waiters } from './waiters.ts'
 
-/** Голова запроса - всё, что известно до чтения тела. */
-export type CloudHead = {
-  method: string
-  /** Путь с запросом ровно как пришёл: его подписывает IDE. */
-  url: string
-  path: string
-  query: URLSearchParams
-  /** Заголовок Host: его подписывает IDE (cloud-protocol/signing). */
-  host: string
-  headers: IncomingHttpHeaders
-  /** Корзина адреса звонящего (callers.ts); ANONYMOUS - честно не сказать. */
-  caller: string
-  /** Сколько тела обещают заголовки (body.ts). */
-  body: number | 'unknown'
-  /** Отмена: клиент ушёл или сервер гаснет - ответ отдавать уже некому. */
-  signal: AbortSignal
-}
-
-/** Ответ или null - клиента уже нет, отвечать некому. */
-type Reply = CloudResponse | null
-
 /**
- * Решение до чтения тела: отказ сразу или «читай тело» - сколько места под него занять в памяти
- * и что сделать с прочитанным.
+ * Решение до чтения тела: отказ сразу или «читай тело» - сколько места под него занять в памяти,
+ * сколько тела этот маршрут принимает и что сделать с прочитанным.
  */
 export type Admission =
   | { kind: 'refuse'; reply: CloudResponse }
-  | { kind: 'read'; reserve: number; run: (body: Buffer) => Promise<Reply> }
+  | { kind: 'read'; reserve: number; limit: number; run: (body: Buffer) => Promise<Reply> }
 
-type Handler = (head: CloudHead, body: Buffer, signer: Signer) => Reply | Promise<Reply>
-
-/** Маршрут: метод, обработчик и пишет ли он в базу (тогда нужен запас диска). */
-type Route = { method: 'GET' | 'POST'; handler: Handler; writes: boolean }
+/** Маршрут одного метода адреса. */
+type Route = {
+  handler: Handler
+  /** Пишет ли он на диск (тогда нужен запас места). */
+  writes: boolean
+  /** Потолок тела: у каждого свой - пачка записей, часть файла, список id. */
+  maxBody: number
+  /** Своя проверка по голове до чтения тела (id части в адресе). */
+  check?: (head: CloudHead) => CloudResponse | null
+}
 
 export type RouteDeps = {
   records: Records
+  parts: Parts
   signatures: SignatureDesk
   waiters: Waiters
+  /** Потолок тела пачки записей. */
   maxBodyBytes: number
+  /** Потолок тела части файла. */
+  maxPartBytes: number
   /** Предел частоты с адреса звонящего: чтение и запись отдельно. */
   fromCaller: (caller: string, method: string) => Take
   /** Предел частоты на аккаунт со всех его компьютеров. */
@@ -80,14 +71,6 @@ const intParam = (
   return parsed <= max ? parsed : null
 }
 
-const jsonOf = (body: Buffer): unknown => {
-  try {
-    return JSON.parse(body.toString('utf8')) as unknown
-  } catch {
-    throw new Refusal('bad-request', 'The body must be JSON.')
-  }
-}
-
 const signatureFailure = (refusal: SignatureRefusal): CloudResponse =>
   refusal.error === 'overloaded'
     ? busy()
@@ -95,25 +78,19 @@ const signatureFailure = (refusal: SignatureRefusal): CloudResponse =>
 
 /**
  * Маршруты облака: только подписанные. Подпись и есть аккаунт - отдельного входа нет, и чужие
- * записи не адресовать: ключ аккаунта в запросе - всегда ключ подписавшего.
+ * записи и части не адресовать: ключ аккаунта в запросе - всегда ключ подписавшего.
  *
  * Всё, что видно по заголовкам, решается до чтения тела: адрес и метод, тело у GET, заявленная
- * длина, форма и свежесть подписи, повтор разового числа, место на диске. Тело читает и держит
- * в памяти только запрос, у которого есть шанс пройти.
+ * длина (потолок у каждого маршрута свой), форма и свежесть подписи, повтор разового числа, id
+ * части в адресе, место на диске. Тело читает и держит в памяти только запрос, у которого есть
+ * шанс пройти.
  */
 export const createRoutes = (deps: RouteDeps): ((head: CloudHead) => Admission) => {
   const push: Handler = (head, body, signer) => {
-    const parsed = pushRequestSchema.safeParse(jsonOf(body))
-
-    if (!parsed.success) {
-      const issue = parsed.error.issues[0]
-      const where = issue?.path.map(String).join('.') || 'body'
-
-      return failure('bad-request', `${where}: ${issue?.message ?? 'invalid'}`)
-    }
+    const { records } = bodyOf(pushRequestSchema, body)
 
     try {
-      const { response, created } = deps.records.push(signer.key, parsed.data.records, () => {
+      const { response, created } = deps.records.push(signer.key, records, () => {
         const take = deps.newAccount(head.caller)
 
         if (take !== 'ok')
@@ -159,9 +136,26 @@ export const createRoutes = (deps: RouteDeps): ((head: CloudHead) => Admission) 
     return head.signal.aborted ? null : ok(deps.records.pull(signer.key, since))
   }
 
-  const routes = new Map<string, Route>([
-    ['/v1/push', { method: 'POST', handler: push, writes: true }],
-    ['/v1/pull', { method: 'GET', handler: pull, writes: false }],
+  const parts = createPartRoutes(deps)
+  /** Адрес → его методы: у /v1/part два - отдать часть и положить её. */
+  const routes = new Map<string, Map<string, Route>>([
+    ['/v1/push', new Map([['POST', { handler: push, writes: true, maxBody: deps.maxBodyBytes }]])],
+    ['/v1/pull', new Map([['GET', { handler: pull, writes: false, maxBody: 0 }]])],
+    [
+      '/v1/part',
+      new Map<string, Route>([
+        ['GET', { handler: parts.get, writes: false, maxBody: 0, check: parts.checkId }],
+        [
+          'POST',
+          { handler: parts.put, writes: true, maxBody: deps.maxPartBytes, check: parts.checkId },
+        ],
+      ]),
+    ],
+    // Удаление освобождает место: на полном диске отказывать ему - держать диск полным.
+    [
+      '/v1/parts/delete',
+      new Map([['POST', { handler: parts.remove, writes: false, maxBody: DELETE_BODY_BYTES }]]),
+    ],
   ])
 
   /** С прочитанным телом: подпись целиком, предел аккаунта, обработчик. */
@@ -196,34 +190,43 @@ export const createRoutes = (deps: RouteDeps): ((head: CloudHead) => Admission) 
 
     if (take !== 'ok') return refuse(limitRefusal(take, 'Too many requests, try later.').reply)
 
-    const route = routes.get(head.path)
+    const methods = routes.get(head.path)
 
-    if (!route) return refuse(failure('not-found', 'No such address.'))
+    if (!methods) return refuse(failure('not-found', 'No such address.'))
 
-    if (route.method !== head.method) {
+    const route = methods.get(head.method)
+
+    if (!route) {
+      const allowed = [...methods.keys()]
+
       return refuse({
-        ...failure('method-not-allowed', `${head.path} takes ${route.method} only.`),
-        headers: { allow: route.method },
+        ...failure('method-not-allowed', `${head.path} takes ${allowed.join(' or ')} only.`),
+        headers: { allow: allowed.join(', ') },
       })
     }
 
-    if (route.method === 'GET' && head.body !== 0)
+    if (head.method === 'GET' && head.body !== 0)
       return refuse(failure('bad-request', 'A GET request carries no body.'))
 
-    if (head.body !== 'unknown' && head.body > deps.maxBodyBytes)
-      return refuse(failure('too-large', `The body is over ${deps.maxBodyBytes} bytes.`))
+    if (head.body !== 'unknown' && head.body > route.maxBody)
+      return refuse(failure('too-large', `The body is over ${route.maxBody} bytes.`))
 
     const signed = deps.signatures.precheck(head)
 
     if (!signed.ok) return refuse(signatureFailure(signed))
+
+    const refused = route.check?.(head)
+
+    if (refused) return refuse(refused)
 
     if (route.writes && !deps.hasRoom())
       return refuse(failure('server-full', 'The server is out of disk space, try later.'))
 
     return {
       kind: 'read',
-      // Без заявленной длины место занимается под самое большое тело.
-      reserve: head.body === 'unknown' ? deps.maxBodyBytes : head.body,
+      // Без заявленной длины место занимается под самое большое тело маршрута.
+      reserve: head.body === 'unknown' ? route.maxBody : head.body,
+      limit: route.maxBody,
       run: run(route, head),
     }
   }

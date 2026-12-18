@@ -8,6 +8,7 @@ import type { TrackerOp, TrackerBoard, TrackerOutcome, TrackerScenario } from '@
 import { JsonFile } from '../storage/json-file'
 import type { StoredTracker } from './tracker-book'
 import { TrackerBook } from './tracker-book'
+import type { TrackerFileStore } from './tracker-files'
 import { TrackerRuns } from './tracker-runs'
 import { scenariosFake } from './tracker-scenarios-fake'
 import { TrackerService } from './tracker-service'
@@ -34,6 +35,8 @@ export const trackerKit = async (
     book?: TrackerBook
     /** true - срок архива и запуск в срок ждут markSynced, как у машины с облаком. */
     waitForSync?: boolean
+    /** Папка файлов комментариев (ADR 0236). */
+    files?: TrackerFileStore
   } = {},
 ) => {
   const book = options.book ?? (await bookIn(options.now))
@@ -44,6 +47,7 @@ export const trackerKit = async (
     ...(options.now ? { now: options.now } : {}),
     remoteOf: () => Promise.resolve(options.remote ?? null),
     waitForSync: options.waitForSync === true,
+    ...(options.files ? { files: options.files } : {}),
   })
   const apply = async (op: TrackerOp, place: TrackerPlace = PLACE) => {
     const outcome: TrackerOutcome = await service.apply(place, op)

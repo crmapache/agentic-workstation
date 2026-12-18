@@ -9,6 +9,7 @@ import { readBody, TooLarge, BodyBudget, declaredBody } from './body.ts'
 import { clientIp, ANONYMOUS } from './callers.ts'
 import type { Config } from './config.ts'
 import { openDatabase } from './db.ts'
+import { Parts } from './parts.ts'
 import type { Take } from './rate-limit.ts'
 import { RateLimit } from './rate-limit.ts'
 import { Records } from './records.ts'
@@ -19,8 +20,9 @@ import { Waiters } from './waiters.ts'
 
 /**
  * Облако Agentic Workstation (ADR 0102): хранит записи аккаунта шифром и раздаёт их IDE на всех
- * компьютерах с тем же ключом аккаунта. Ключа шифра у сервера нет: он видит открытый ключ
- * подписи, случайные id и непрозрачные blob - ни имён, ни почты, ни текста карточек.
+ * компьютерах с тем же ключом аккаунта, а рядом - части файлов комментариев (ADR 0236). Ключа
+ * шифра у сервера нет: он видит открытый ключ подписи, случайные id, размеры и непрозрачные
+ * байты - ни имён, ни почты, ни текста карточек, ни картинок.
  */
 export type Cloud = {
   /** Слушать порт и ответить, какой занят на деле: 0 - любой свободный (тесты). */
@@ -48,13 +50,20 @@ const send = (response: ServerResponse, reply: CloudResponse, close = false) => 
   // Соединения уже нет (клиент ушёл, тело оборвано) - писать некуда.
   if (response.writableEnded || !response.socket || response.socket.destroyed) return
 
+  // Байты части файла - как есть и с длиной: IDE сверяет, что часть пришла целиком.
+  const body = 'bytes' in reply ? reply.bytes : JSON.stringify(reply.json)
+  const type =
+    'bytes' in reply
+      ? { 'content-type': 'application/octet-stream', 'content-length': String(body.length) }
+      : { 'content-type': 'application/json; charset=utf-8' }
+
   response.writeHead(reply.status, {
     ...BASE_HEADERS,
     ...reply.headers,
-    'content-type': 'application/json; charset=utf-8',
+    ...type,
     ...(close ? { connection: 'close' } : {}),
   })
-  response.end(JSON.stringify(reply.json))
+  response.end(body)
 }
 
 /** Свободное место на диске папки данных - то, что доступно процессу без root. */
@@ -83,6 +92,7 @@ export const createCloud = (
   const budget = new BodyBudget(config.maxBodyMemoryBytes)
   const admit = createRoutes({
     records: new Records(db, config, now),
+    parts: new Parts(db, config.dataDir, config, now),
     signatures: new SignatureDesk({ maxNonces: config.maxNonces }, now),
     waiters: new Waiters({
       perAccount: config.maxWaitsPerAccount,
@@ -90,6 +100,7 @@ export const createCloud = (
       total: config.maxWaits,
     }),
     maxBodyBytes: config.maxBodyBytes,
+    maxPartBytes: config.maxPartBytes,
     fromCaller: (caller, method) => perCaller(method === 'GET' ? reads : writes, caller),
     forAccount: (key) => accounts.take(key),
     newAccount: (caller) => perCaller(newAccounts, caller),
@@ -144,12 +155,12 @@ export const createCloud = (
       let body: Buffer
 
       try {
-        body = await readBody(request, config.maxBodyBytes)
+        body = await readBody(request, admission.limit)
       } catch (error) {
         if (error instanceof TooLarge)
           return send(
             response,
-            failure('too-large', `The body is over ${config.maxBodyBytes} bytes.`),
+            failure('too-large', `The body is over ${admission.limit} bytes.`),
             true,
           )
         // Клиент оборвал отправку тела или не успел за requestTimeout - не ошибка сервера.

@@ -1,5 +1,6 @@
 import type { QueueHours, QueueTarget, QueueItemState } from './scenario-queues'
 import type { ScenarioCode, ScenarioScope } from './scenarios'
+import type { TrackerChecks, TrackerCommentOp } from './tracker-comments'
 
 /**
  * Трекер задач (ADR 0101): у каждого проекта IDE своя доска - проекты трекера вкладками, в них
@@ -56,9 +57,9 @@ export const TRACKER_LIMITS = {
 
 /**
  * Сценарий карточки: какой сценарий и чем заполнить его поля. В значениях полей - подстановки
- * `{{card}}` (заголовок, подзаголовок и описание вместе), `{{title}}`, `{{subtitle}}`,
- * `{{description}}`: они раскрываются при отправке, так что правка карточки после привязки не
- * теряется. provider null - исполнитель, которого выбрал сам сценарий.
+ * `{{card}}` (заголовок, подзаголовок, описание и лог вместе), `{{title}}`, `{{subtitle}}`,
+ * `{{description}}`, `{{comments}}` (лог, ADR 0236): они раскрываются при отправке, так что правка
+ * карточки после привязки не теряется. provider null - исполнитель, которого выбрал сам сценарий.
  */
 export type TrackerScenario = {
   scenarioId: string
@@ -68,7 +69,13 @@ export type TrackerScenario = {
 }
 
 /** Подстановки полей карточки в значениях полей сценария. */
-export const TRACKER_PLACEHOLDERS = ['card', 'title', 'subtitle', 'description'] as const
+export const TRACKER_PLACEHOLDERS = [
+  'card',
+  'title',
+  'subtitle',
+  'description',
+  'comments',
+] as const
 
 /**
  * Карточка в очереди сценариев на этом компьютере: состояние элемента очереди; refused - очередь
@@ -165,6 +172,16 @@ export type TrackerCard = TrackerCardFields & {
   blocked: boolean
   /** Кто ждёт её - живые карточки, у которых она в blockedBy. */
   unblocks: TrackerCardRef[]
+  /**
+   * Сколько у неё комментариев (ADR 0236). Сами комментарии в доску не входят - их бывают сотни,
+   * а доска уходит в окно целиком на каждую правку; окно и модель читают их по карточке.
+   */
+  comments: number
+  /**
+   * Открытые комментарии-пункты (ADR 0237): сколько и ближайший срок проверки. Срок карточки -
+   * свой (срок всего дела), его пункты не трогают.
+   */
+  checks: TrackerChecks
 }
 
 /**
@@ -235,6 +252,7 @@ export type TrackerOp =
   | { kind: 'card.update'; id: string; fields: Partial<TrackerCardFields> }
   | { kind: 'card.move'; id: string; groupId: string; beforeId: string | null }
   | { kind: 'card.delete'; id: string }
+  | TrackerCommentOp
   | { kind: 'undelete'; ids: string[] }
 
 export type TrackerOpKind = TrackerOp['kind']
@@ -254,6 +272,9 @@ export type TrackerCode =
   | 'archived'
   | 'notArchived'
   | 'locked'
+  | 'emptyComment'
+  | 'badFile'
+  | 'notOpen'
 
 /**
  * Повторяющаяся карточка отмечена сделанной: срок ушёл на следующий день правила (due), undo -

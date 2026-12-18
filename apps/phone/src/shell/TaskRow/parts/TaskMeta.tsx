@@ -1,4 +1,4 @@
-import { Flag, Lock, Play, Repeat, CirclePlay, CalendarDays } from 'lucide-react'
+import { Flag, Lock, Play, Repeat, CircleDot, CirclePlay, CalendarDays } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
 import type {
@@ -9,14 +9,15 @@ import { Badge } from '@agentic-workstation/ui/Badge'
 
 import styles from '../TaskRow.module.scss'
 import { waitsText } from '../TaskRow.utils'
-import { dueText, dueToneOf, priorityToneOf } from '../../../lib/due.utils'
+import { dueText, dueToneOf, checksText, checkToneOf, priorityToneOf } from '../../../lib/due.utils'
 
 /** Прогоны, о которых стоит сказать в строке: стоит в очереди или идёт. */
 const RUN_SHOWN = new Set(['waiting', 'running'])
 
 /**
  * Метки задачи в одну строку, как на карточке окна: в работе, кого ждёт, срок (знак повтора у
- * повторяющейся), приоритет, прогон сценария; дальше - тихий текст.
+ * повторяющейся), открытые пункты лога с ближайшим сроком проверки (ADR 0237: свой срок, тоном и у
+ * сделанной), приоритет, прогон сценария; дальше - тихий текст.
  */
 export const TaskMeta = ({
   task,
@@ -31,6 +32,7 @@ export const TaskMeta = ({
 }) => {
   const { t } = useTranslation()
   const priority = priorityToneOf(task.priority)
+  const checks = task.checks && task.checks.open > 0 ? task.checks : null
 
   return (
     <>
@@ -50,6 +52,15 @@ export const TaskMeta = ({
           variant="status"
           icon={task.repeat ? Repeat : CalendarDays}>
           {dueText(t, task.due, today, clock)}
+        </Badge>
+      )}
+      {checks && (
+        <Badge
+          tone={checkToneOf(checks.next, today)}
+          variant="status"
+          icon={CircleDot}
+          iconLabel={t('tracker.checks', { count: checks.open })}>
+          {checksText(t, checks, today, clock)}
         </Badge>
       )}
       {priority && (

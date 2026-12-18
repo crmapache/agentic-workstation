@@ -19,7 +19,7 @@ export const workstationPorts = (setup: {
   scenarios: ScenarioService
   tasks: TaskService
   /** Трекер задач (ADR 0101): поднят раньше портов, вместе со сценариями. */
-  tracker: Pick<TrackerRuntime, 'tracker' | 'runs'>
+  tracker: Pick<TrackerRuntime, 'tracker' | 'runs' | 'files'>
   claude: ClaudeService
   panels: PanelRegistry
   /** Календарь звонков (ADR 0114). */
@@ -40,7 +40,11 @@ export const workstationPorts = (setup: {
     tasks: setup.tasks,
     tracker: {
       board: (place) => setup.tracker.tracker.board(place),
-      apply: (place, op) => setup.tracker.tracker.apply(place, op),
+      apply: (place, op, author) => setup.tracker.tracker.apply(place, op, author),
+      comments: (place, cardId) => setup.tracker.tracker.comments(place, cardId),
+      stagePaths: (paths) => setup.tracker.files.stagePaths(paths),
+      discardStaged: (ids) => setup.tracker.files.discard(ids),
+      localPath: (place, fileId) => setup.tracker.files.localPath(place, fileId),
       send: (place, request) => setup.tracker.runs.send(place, request),
       pathsOf: (id) => setup.tracker.tracker.pathsOf(id),
       cardByNumber: (number) => setup.tracker.tracker.cardByNumber(number),

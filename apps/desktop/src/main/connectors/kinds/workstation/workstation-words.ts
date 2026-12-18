@@ -2,6 +2,9 @@ import type { ScenarioCode } from '@shared/scenarios'
 import type { TaskCode } from '@shared/tasks'
 import type { TrackerCode, TrackerSendCode } from '@shared/tracker'
 import { TRACKER_LIMITS, TRACKER_REPEAT_MAX } from '@shared/tracker'
+import { COMMENT_LIMITS } from '@shared/tracker-comments'
+
+import { MAX_FILE_BYTES } from '@agentic-workstation/cloud-protocol/api'
 
 import { ArgumentError } from '../native-tools'
 
@@ -86,6 +89,10 @@ const TRACKER_WORDS: Record<TrackerCode, string> = {
   notArchived: 'The tracker project is not archived.',
   locked:
     'The card is locked: its scenario is queued or running for it (locked: run), or has done it (locked: done). Only title, subtitle, description, in_progress and done can change. A card done by its scenario opens again with done false or in_progress true (in the same call is fine); a queued one has to leave its queue first.',
+  emptyComment: 'A comment needs text or at least one file.',
+  badFile: `A file is not there or too big: give absolute paths of existing files, each up to ${MAX_FILE_BYTES / 1024 / 1024} MB, up to ${COMMENT_LIMITS.files} files a comment.`,
+  notOpen:
+    'Only an open comment can be resolved or have a check date, only a resolved one can be reopened, and a resolved comment has to be reopened before it turns back into a plain one.',
 }
 
 /** Отказы отправки в очередь: трекера, сценариев и два своих - пусто и нет сценария. */

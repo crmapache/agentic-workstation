@@ -162,6 +162,9 @@ export class TrackerRuns {
       projectPath: place.rootPath,
       now: this.now(),
       local: this.tracker.local(),
+      // Отправка в очередь комментариев не пишет: автор и папка файлов ей не нужны.
+      author: { kind: 'person' } as const,
+      files: null,
     }
     const tree = new TrackerTree(this.tracker.book.records())
     const queueId = request.target.kind === 'queue' ? request.target.queueId : null
@@ -242,7 +245,7 @@ export class TrackerRuns {
       if (!scenario) return fail('scenarioGone')
       if (!isRunnable(scenario)) return fail('scenarioBroken')
 
-      const inputs = inputsOf(scenario, card)
+      const inputs = inputsOf(scenario, { ...card, log: this.tracker.logOf(card.id) })
       const provider = binding.provider ?? scenario.head.provider
 
       if (missingInputs(scenario, inputs).length > 0) return fail('scenarioMissingInput')

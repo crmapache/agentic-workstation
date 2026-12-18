@@ -1,7 +1,8 @@
 import type { Project } from '@shared/workspace'
 
+import { baseName } from '../lib/path.utils'
 import { HOME_ICON, AVATAR_TONES, HOME_AVATAR_TONE } from './project-avatar.constants'
-import type { ProjectTone, ProjectAvatar } from './project-avatar.types'
+import type { ProjectTone, ProjectOwner, ProjectAvatar } from './project-avatar.types'
 
 /**
  * Инициалы проекта, как в WebStorm: первые буквы двух первых слов имени
@@ -33,3 +34,21 @@ export const projectAvatar = (project: Pick<Project, 'name' | 'home'>): ProjectA
   project.home
     ? { icon: HOME_ICON, tone: HOME_AVATAR_TONE }
     : { initials: projectInitials(project.name), tone: projectTone(project.name) }
+
+/**
+ * Чей предмет по папке проекта (ADR 0238): открытый проект - своим именем и значком, дом - словом
+ * дома и его знаком, закрытый - последней частью пути и значком по ней (тем же, что был у вкладки).
+ * Пустая папка - ничьё: напоминание календаря, сообщение без разговора.
+ */
+export const projectOwner = (
+  rootPath: string,
+  projects: readonly Project[],
+  homeLabel: string,
+): ProjectOwner | undefined => {
+  if (!rootPath) return undefined
+
+  const project = projects.find((one) => one.rootPath === rootPath)
+  const name = project?.home ? homeLabel : (project?.name ?? baseName(rootPath))
+
+  return { avatar: projectAvatar(project?.home ? { name, home: true } : { name }), name }
+}

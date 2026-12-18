@@ -11,6 +11,11 @@ import type {
   TrackerTasksWire,
   TrackerCardSummaryWire,
 } from '@agentic-workstation/remote-protocol/planning-wire-types'
+import {
+  compareDue,
+  hasOpenWork,
+  attentionDue,
+} from '@agentic-workstation/remote-protocol/tracker-attention'
 
 import type { Redact } from './fit'
 import { asIs, sizeOf, fitValue, redactStrings } from './fit'
@@ -21,7 +26,10 @@ import { READ_BUDGET } from './reads-fit'
  * сценария карточки (ответы на его вопросы) и отметка запуска в срок остаются в IDE.
  */
 
-/** Карточка строкой списка: номер, заголовок, метки; кого ждёт - номерами несделанных. */
+/**
+ * Карточка строкой списка: номер, заголовок, метки; кого ждёт - номерами несделанных; открытые
+ * пункты лога - числом и ближайшим сроком (ADR 0237).
+ */
 export const cardSummary = (card: TrackerCard): TrackerCardSummaryWire => ({
   id: card.id,
   number: card.number,
@@ -35,6 +43,7 @@ export const cardSummary = (card: TrackerCard): TrackerCardSummaryWire => ({
   blocked: card.blocked,
   waits: card.blockers.filter((one) => !one.done).map((one) => one.number),
   run: card.run?.state ?? null,
+  checks: { open: card.checks.open, next: card.checks.next ? { ...card.checks.next } : null },
 })
 
 /** Доска проекта IDE: проекты трекера, потоки, колонки и карточки сверху вниз, как в окне. */
@@ -164,23 +173,10 @@ export const cardWire = (
 export type KeyedBoard = { projectKey: string; board: TrackerBoard }
 
 /**
- * Порядок по сроку: без срока - после любого, день без времени - раньше того же дня со временем
- * (ключ дня - начало ключа дня со временем). Строки сравниваются кодами, а не по языку: так
- * «YYYY-MM-DD HH:MM» идёт по времени.
- */
-const byDue = (a: TrackerTaskWire, b: TrackerTaskWire): number => {
-  if (!a.due || !b.due) return Number(!a.due) - Number(!b.due)
-
-  const one = `${a.due.date} ${a.due.time ?? ''}`
-  const two = `${b.due.date} ${b.due.time ?? ''}`
-
-  return one < two ? -1 : one > two ? 1 : 0
-}
-
-/**
- * Открытые задачи всех досок: в работе - первыми, дальше по сроку, без срока - в конце; равные
- * - по порядку досок. Два пути одного пространства (клон, worktree) дают одни карточки - они
- * идут один раз, с первым проектом.
+ * Открытая работа всех досок: несделанные карточки и сделанные с открытыми пунктами лога (ADR
+ * 0237). В работе - первыми, дальше по сроку внимания (свой срок или ближайший пункт, что раньше),
+ * без него - в конце; равные - по порядку досок. Два пути одного пространства (клон, worktree)
+ * дают одни карточки - они идут один раз, с первым проектом.
  */
 export const openTasks = (boards: readonly KeyedBoard[]): TrackerTaskWire[] => {
   const seen = new Set<string>()
@@ -191,11 +187,13 @@ export const openTasks = (boards: readonly KeyedBoard[]): TrackerTaskWire[] => {
       for (const flow of project.flows) {
         for (const group of flow.groups) {
           for (const card of group.tasks) {
-            if (card.done || seen.has(card.id)) continue
+            const summary = cardSummary(card)
+
+            if (!hasOpenWork(summary) || seen.has(card.id)) continue
 
             seen.add(card.id)
             tasks.push({
-              ...cardSummary(card),
+              ...summary,
               projectKey,
               place: { project: project.title, flow: flow.title, group: group.title },
             })
@@ -209,7 +207,9 @@ export const openTasks = (boards: readonly KeyedBoard[]): TrackerTaskWire[] => {
     .map((task, index) => ({ task, index }))
     .sort(
       (a, b) =>
-        Number(b.task.doing) - Number(a.task.doing) || byDue(a.task, b.task) || a.index - b.index,
+        Number(b.task.doing) - Number(a.task.doing) ||
+        compareDue(attentionDue(a.task), attentionDue(b.task)) ||
+        a.index - b.index,
     )
     .map(({ task }) => task)
 }

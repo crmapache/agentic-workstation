@@ -85,6 +85,12 @@ export type CalendarWire = {
 export type TrackerDueWire = { date: string; time: string | null }
 
 /**
+ * Открытые пункты лога карточки (ADR 0237): сколько их и ближайший срок проверки среди них (null -
+ * ни у одного нет срока). Свой срок у пунктов отдельный: срок карточки они не трогают.
+ */
+export type TrackerChecksWire = { open: number; next: TrackerDueWire | null }
+
+/**
  * Карточка в списке: номер (null - ещё не выдан), заголовок, срок, повторяется ли, приоритет
  * (1 - самый срочный, 4 - без), в работе, сделана, ждёт ли (blocked) и номера тех несделанных, кого
  * ждёт (waits; null - у той карточки нет номера). run - состояние её прогона в очереди сценариев
@@ -103,6 +109,8 @@ export type TrackerCardSummaryWire = {
   blocked: boolean
   waits: (number | null)[]
   run: string | null
+  /** Открытые пункты лога (ADR 0237). Нет поля - IDE старше. */
+  checks?: TrackerChecksWire | undefined
 }
 
 /**
@@ -148,6 +156,58 @@ export type TrackerRepeatWire = {
 }
 
 /**
+ * Файл комментария карточки (ADR 0236): имя, размер и картинка ли он. thumbnail - миниатюра
+ * картинки (data URL JPEG), только если байты уже лежат на машине и она влезла в кадр; null -
+ * картинка плашкой, как файл. Сам файл телефону не едет: целиком он в IDE.
+ */
+export type TrackerFileWire = {
+  id: string
+  name: string
+  size: number
+  picture: boolean
+  thumbnail: string | null
+}
+
+/**
+ * Как решён пункт лога (ADR 0237): кто решил (как автор комментария: 'person' или провайдер, via -
+ * откуда агент), когда (мс по часам IDE) и как - Markdown, длинный урезан с пометкой.
+ */
+export type TrackerResolutionWire = {
+  author: string
+  via: string | null
+  at: number
+  text: string
+}
+
+/**
+ * Комментарий карточки (ADR 0236). author - 'person' (человек в окне IDE) или провайдер ИИ, чей
+ * разговор его написал (claude, codex, ...; 'ai' - провайдер неизвестен). Время - мс по часам
+ * IDE; editedAt null - текст не правили. text - Markdown, длинный урезан с пометкой.
+ */
+export type TrackerCommentWire = {
+  id: string
+  author: string
+  createdAt: number
+  editedAt: number | null
+  text: string
+  files: TrackerFileWire[]
+  /**
+   * Откуда агент (ADR 0237): название вкладки, задания по расписанию или сценария на момент
+   * записи; null - человек или ИИ неизвестно откуда. Нет поля - IDE старше.
+   */
+  via?: string | null | undefined
+  /**
+   * Пункт лога (ADR 0237): open - ещё не решён (ждём ответа, обещание, проверка), resolved -
+   * решён; null - обычная запись лога. Нет поля - IDE старше.
+   */
+  status?: 'open' | 'resolved' | null | undefined
+  /** Когда проверить открытый пункт; null - без срока. Нет поля - IDE старше. */
+  due?: TrackerDueWire | null | undefined
+  /** Как решён пункт; null - не решён. Нет поля - IDE старше. */
+  resolution?: TrackerResolutionWire | null | undefined
+}
+
+/**
  * Карточка целиком. description - заметка как есть (Markdown), урезанная с пометкой, если не
  * влезла. scenario - сценарий карточки названием; name null - сценария больше нет на полках.
  */
@@ -160,6 +220,10 @@ export type TrackerCardWire = TrackerCardSummaryWire & {
   unblocks: TrackerRefWire[]
   scenario: { name: string | null } | null
   clock: ClockFormatWire
+  /** Лог карточки (ADR 0236), старые сверху, последние сколько влезло. Нет поля - IDE старше. */
+  comments?: TrackerCommentWire[] | undefined
+  /** Сколько комментариев постарше не уехало: их телефон отсылает к IDE. Нет поля - IDE старше. */
+  earlierComments?: number | undefined
 }
 
 /** Открытая задача доски какого-то проекта машины: чей проект (ключ) и где на доске. */
@@ -168,7 +232,11 @@ export type TrackerTaskWire = TrackerCardSummaryWire & {
   place: TrackerPlaceWire
 }
 
-/** Открытые задачи всех досок; cut - не все влезли в кадр (ушли без срока и поздние). */
+/**
+ * Открытая работа всех досок: несделанные карточки и сделанные с открытыми пунктами лога (ADR
+ * 0237), по сроку внимания (tracker-attention.ts); cut - не все влезли в кадр (ушли без срока и
+ * поздние).
+ */
 export type TrackerTasksWire = { tasks: TrackerTaskWire[]; cut: boolean; clock: ClockFormatWire }
 
 /**

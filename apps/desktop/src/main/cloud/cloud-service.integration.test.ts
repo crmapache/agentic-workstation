@@ -1,4 +1,4 @@
-import { mkdtemp } from 'node:fs/promises'
+import { mkdtemp, readFile, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -13,8 +13,11 @@ import { createCloud } from '@agentic-workstation/cloud/server'
 import { JsonFile } from '../storage/json-file'
 import type { VaultCipher } from '../storage/vault'
 import { Vault } from '../storage/vault'
+import { TrackerFileSync } from '../tracker/tracker-file-sync'
+import { TrackerFileStore } from '../tracker/tracker-files'
 import { PLACE, trackerKit } from '../tracker/tracker-test-kit'
 import { httpTransport } from './cloud-client'
+import { httpParts } from './cloud-parts'
 import type { StoredCloud } from './cloud-service'
 import { CloudService } from './cloud-service'
 
@@ -64,7 +67,8 @@ const serverAt = async (): Promise<string> => {
 /** Компьютер: трекер и облако на своих папках, общий сервер. */
 const machine = async (url: string, answer = true, dir?: string) => {
   const home = dir ?? (await mkdtemp(join(tmpdir(), 'aw-machine-')))
-  const kit = await trackerKit({ remote: 'github.com/me/app' })
+  const store = new TrackerFileStore(join(home, 'tracker-files'))
+  const kit = await trackerKit({ remote: 'github.com/me/app', files: store })
   const states: CloudState[] = []
   const signals: string[] = []
   let clipboard = ''
@@ -73,6 +77,7 @@ const machine = async (url: string, answer = true, dir?: string) => {
     file: new JsonFile<StoredCloud>(join(home, 'cloud.json')),
     book: kit.book,
     transportFor: (account) => httpTransport(url, account),
+    partsFor: (account) => httpParts(url, account),
     onState: (state) => states.push(state),
     revealKey: (key) => {
       clipboard = key
@@ -86,10 +91,14 @@ const machine = async (url: string, answer = true, dir?: string) => {
     onSynced: (startedAt) => signals.push(`synced ${startedAt}`),
   })
 
+  const files = new TrackerFileSync(kit.book, store, () => undefined)
+
+  files.connect(() => cloud.files())
   closers.push(() => kit.service.close())
   closers.push(() => cloud.close())
+  closers.push(() => files.stop())
 
-  return { ...kit, home, cloud, states, signals, clipboard: () => clipboard }
+  return { ...kit, home, cloud, store, files, states, signals, clipboard: () => clipboard }
 }
 
 /** Ждать, пока условие станет правдой: синхронизация идёт сама, своим циклом. */
@@ -168,6 +177,38 @@ describe('облако на настоящем сервере', () => {
     await mac.apply({ kind: 'project.update', id: first.id, title: 'Переименовал на маке' })
     await until(async () => (await titles(windows)).includes('Переименовал на маке'))
     await until(() => mac.cloud.state().pending === 0 && windows.cloud.state().pending === 0)
+  })
+
+  it('файл комментария доезжает до второго компьютера шифром частей (ADR 0236)', async () => {
+    const url = await serverAt()
+    const mac = await machine(url)
+    const projectId = await mac.make({ kind: 'project.create', title: 'P' })
+    const flowId = await mac.make({ kind: 'flow.create', projectId, title: 'F' })
+    const groupId = await mac.make({ kind: 'group.create', flowId, title: 'G' })
+    const cardId = await mac.make({ kind: 'card.create', groupId, fields: { title: 'T' } })
+    const path = join(mac.home, 'shot.png')
+
+    await writeFile(path, Buffer.alloc(5000, 9))
+
+    const staged = await mac.store.stageFrom(path)
+
+    await mac.make({ kind: 'comment.create', cardId, text: 'Скрин', fileIds: [staged.id] })
+    await until(() => mac.cloud.state().status === 'synced')
+    await mac.files.kick()
+    await mac.cloud.copyKey()
+
+    const windows = await machine(url)
+
+    expect((await windows.cloud.useKey(mac.clipboard())).ok).toBe(true)
+    await until(async () => {
+      const comments = await windows.service.comments(PLACE, cardId)
+
+      return comments?.[0]?.files[0]?.state === 'cloud'
+    })
+    expect(await windows.files.ensureLocal(staged.id)).toBe(true)
+    expect(
+      (await readFile(windows.store.pathOf(staged.id, 'shot.png'))).equals(Buffer.alloc(5000, 9)),
+    ).toBe(true)
   })
 
   it('чужой текст вместо ключа и «нет» в окне подтверждения - ключ не меняется', async () => {

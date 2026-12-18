@@ -4,7 +4,8 @@ import { refOf, textOf, isAlive, valueOf } from './tracker-records'
 
 /**
  * Дерево доски поверх записей: кто чей ребёнок и в каком пространстве запись. Родитель - поле
- * записи (проект → space, поток → project, группа → flow, карточка → group), поэтому перенос -
+ * записи (проект → space, поток → project, группа → flow, карточка → group, комментарий → card,
+ * файл → comment), поэтому перенос -
  * правка одного поля, а дерево строится заново на каждый взгляд. Кто кого ждёт (ADR 0230) - не
  * родство: поле blockedBy карточки, его читают waitsFor и waitingFor.
  */
@@ -15,6 +16,8 @@ const PARENT_FIELD: Record<Exclude<RecordKind, 'space'>, string> = {
   flow: 'project',
   group: 'flow',
   card: 'group',
+  comment: 'card',
+  file: 'comment',
 }
 
 /** Насколько глубоко идёт цепочка родителей: битые записи не дадут зациклить. */

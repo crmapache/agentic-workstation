@@ -5,18 +5,40 @@ import type { TrackerCardFields } from './tracker'
  * привязке, - правка карточки после привязки доезжает до сценария.
  */
 
-type CardText = Pick<TrackerCardFields, 'title' | 'subtitle' | 'description'>
+/**
+ * Текст карточки: заголовок, подзаголовок и описание, а у главного процесса ещё и лог - комментарии
+ * текстом (ADR 0236): что было по задаче после описания, тоже часть задачи для сценария.
+ */
+type CardText = Pick<TrackerCardFields, 'title' | 'subtitle' | 'description'> & {
+  log?: string | undefined
+}
 
-/** Вся карточка одним текстом: заголовок, подзаголовок строкой ниже, описание абзацем. */
+/** Заголовок лога в тексте карточки: модель видит, что дальше - история работы, а не задача. */
+const LOG_HEAD = 'Comments (the log of the work on this card, oldest first):'
+
+/** Вся карточка одним текстом: заголовок, подзаголовок строкой ниже, описание абзацем, лог. */
 export const cardText = (card: CardText): string =>
-  [card.subtitle ? `${card.title}\n${card.subtitle}` : card.title, card.description]
+  [
+    card.subtitle ? `${card.title}\n${card.subtitle}` : card.title,
+    card.description,
+    card.log ? `${LOG_HEAD}\n${card.log}` : '',
+  ]
     .filter(Boolean)
     .join('\n\n')
 
-/** Значение поля сценария с раскрытыми `{{card}}`, `{{title}}`, `{{subtitle}}`, `{{description}}`. */
+/**
+ * Значение поля сценария с раскрытыми `{{card}}`, `{{title}}`, `{{subtitle}}`, `{{description}}` и
+ * `{{comments}}` (лог карточки, ADR 0236).
+ */
 export const expandCardText = (template: string, card: CardText): string =>
-  template.replace(/\{\{\s*(card|title|subtitle|description)\s*\}\}/g, (_, name: string) =>
-    name === 'card' ? cardText(card) : card[name as keyof CardText],
+  template.replace(
+    /\{\{\s*(card|title|subtitle|description|comments)\s*\}\}/g,
+    (_, name: string) => {
+      if (name === 'card') return cardText(card)
+      if (name === 'comments') return card.log ?? ''
+
+      return card[name as 'title' | 'subtitle' | 'description']
+    },
   )
 
 /** Чем заполняется поле сценария, которое карточка не задала: первое - всей карточкой. */

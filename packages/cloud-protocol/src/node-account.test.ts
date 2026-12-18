@@ -3,7 +3,7 @@ import { createHash, createPublicKey } from 'node:crypto'
 
 import { it, expect, describe } from 'vitest'
 
-import { MAX_BLOB_LENGTH } from './api.ts'
+import { MAX_PART_BYTES, MAX_PUSH_BYTES, FILE_PART_BYTES, MAX_BLOB_LENGTH } from './api.ts'
 import {
   accountOf,
   accountIdOf,
@@ -11,7 +11,7 @@ import {
   formatAccountKey,
   newAccountSecret,
 } from './node-account.ts'
-import { openRecord, sealRecord, MAX_SEALED_TEXT_BYTES } from './node-seal.ts'
+import { openBytes, sealBytes, openRecord, sealRecord, MAX_SEALED_TEXT_BYTES } from './node-seal.ts'
 import { signedHeaders } from './node-signer.ts'
 import { TIME, NONCE, SIGNATURE, signingText, CLOUD_HEADERS } from './signing.ts'
 
@@ -89,6 +89,34 @@ describe('шифр записи', () => {
     expect(Buffer.byteLength(fits)).toBe(MAX_SEALED_TEXT_BYTES)
     expect(sealRecord(key, 'a-record', fits).length).toBeLessThanOrEqual(MAX_BLOB_LENGTH)
     expect(sealRecord(key, 'a-record', `${fits}x`).length).toBeGreaterThan(MAX_BLOB_LENGTH)
+  })
+})
+
+describe('шифр части файла', () => {
+  const key = accountOf(Buffer.alloc(32, 3)).sealKey
+  const bytes = Buffer.from([0, 1, 2, 255, 254, 10, 13])
+
+  it('открывается своим ключом под своим id байт в байт и на 29 байт длиннее файла', () => {
+    const sealed = sealBytes(key, 'file-0001.0', bytes)
+
+    expect(sealed.length).toBe(bytes.length + MAX_PART_BYTES - FILE_PART_BYTES)
+    expect(openBytes(key, 'file-0001.0', sealed)?.equals(bytes)).toBe(true)
+  })
+
+  it('не открывается чужим ключом, под другим номером части и после порчи', () => {
+    const sealed = sealBytes(key, 'file-0001.0', bytes)
+    const broken = Buffer.from(sealed)
+
+    broken[15] = (broken[15] ?? 0) ^ 1
+
+    expect(openBytes(accountOf(Buffer.alloc(32, 4)).sealKey, 'file-0001.0', sealed)).toBeNull()
+    expect(openBytes(key, 'file-0001.1', sealed)).toBeNull()
+    expect(openBytes(key, 'file-0001.0', broken)).toBeNull()
+    expect(openBytes(key, 'file-0001.0', Buffer.alloc(3))).toBeNull()
+  })
+
+  it('полная часть шифром влезает в тело запроса', () => {
+    expect(MAX_PART_BYTES).toBeLessThanOrEqual(MAX_PUSH_BYTES)
   })
 })
 

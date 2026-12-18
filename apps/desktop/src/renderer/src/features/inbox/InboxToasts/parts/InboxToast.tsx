@@ -14,10 +14,11 @@ import { ItemButton } from '../../InboxCard/parts/ItemButton'
 import { useToastMore } from '../../../../lib/toast-more.hooks'
 import { useInboxUiStore } from '../../../../state/inbox-ui.store'
 import { useLayoutStore } from '../../../../state/layout.store'
+import { useProjectOwner } from '../../../../state/project-owner.hooks'
 import { QuickOptions } from './QuickOptions'
 
 /**
- * Одно уведомление в углу окна: от кого, заголовок, суть и кнопки, на которые можно ответить
+ * Одно уведомление в углу окна: чьё (значок и имя проекта, ADR 0238), от кого, заголовок, суть и кнопки, на которые можно ответить
  * сразу; у вопроса с одним ответом - его варианты. Несколько вопросов, своё слово и замечание к
  * плану - на виде уведомлений: туда ведёт значок у крестика, а если ответить здесь нечем - кнопка
  * в ряду. Крестик только убирает уведомление из угла, а «Got it» - прочитано и закрыто совсем:
@@ -30,6 +31,7 @@ export const InboxToast = ({ item }: InboxToastProps) => {
   const reveal = useInboxUiStore((state) => state.reveal)
   const inbox = useInboxActions()
   const more = useToastMore()
+  const owner = useProjectOwner(item.projectPath)
 
   const quick = item.kind === 'question' && answersAtOnce(item.questions)
   // Вопрос отвечают вариантами выше; «доработать план» просит замечания - это на виде.
@@ -57,6 +59,7 @@ export const InboxToast = ({ item }: InboxToastProps) => {
     <Toast
       tone={item.kind === 'failure' ? 'danger' : 'neutral'}
       eyebrow={eyebrow}
+      owner={owner}
       title={item.title}
       description={previewOf(item) || undefined}
       more={more}

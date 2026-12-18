@@ -14,6 +14,8 @@ import {
   trackerPlaceOf,
 } from './tracker-args'
 import { TRACKER_CARD_TOOLS } from './tracker-card-tools'
+import { TRACKER_COMMENT_TOOLS } from './tracker-comment-tools'
+import { logView } from './tracker-comment-views'
 import { TRACKER_MOVE_TOOLS } from './tracker-move-tools'
 import { boardView, cardPlaceView, groupPlaceView } from './tracker-views'
 import { PROJECT_ARG } from './workstation-args'
@@ -145,7 +147,7 @@ export const TRACKER_TOOLS: NativeTool<WorkstationPorts>[] = [
     name: 'tracker_card',
     description: [
       'One tracker card by its link aw://tracker/card/<id>, its id or its number (#412 - the user sees it before the card title and names cards by it): the user puts such links and numbers into the chat to point at a card (to implement it, to discuss it).',
-      'Gives the card (with the cards it waits for and waited_by - the cards waiting for it), its link and where it lies: project_path, tracker project, flow and group.',
+      'Gives the card (with the cards it waits for and waited_by - the cards waiting for it), its link, where it lies (project_path, tracker project, flow and group) and its comments - the log of the work after the description, oldest first, with paths of attached files on this computer: open_comments (items still to check, each with its due) always in full, then the latest of the rest, comment_total and earlier_comments.',
       'The card is looked for on every board this conversation may see, its own project first; project narrows it to one board.',
       'To change the card, pass its id and its project_path as project to the other tracker_* tools.',
     ].join(' '),
@@ -166,7 +168,14 @@ export const TRACKER_TOOLS: NativeTool<WorkstationPorts>[] = [
       const id = cardIdArg(stringArg(args, 'card', true), ports)
       const view = await foundOn(args, call, ports, id, cardPlaceView)
 
-      if (view) return view
+      if (view) {
+        const place = placeOfPath(view.project_path, ports)
+        const comments = (await ports.tracker.comments(place, id)) ?? []
+
+        // Лог - после карточки (ADR 0236): открытые пункты целиком, из остальных - последние (ADR 0237).
+        // Пустой не пишется, как всё пустое в видах доски.
+        return comments.length > 0 ? { ...view, ...(await logView(ports, place, comments)) } : view
+      }
 
       throw new ArgumentError(
         'card: no such card on the boards this conversation may see - it was deleted, or its project is closed to this conversation.',
@@ -247,5 +256,6 @@ export const TRACKER_TOOLS: NativeTool<WorkstationPorts>[] = [
     ].join(' '),
   ),
   ...TRACKER_CARD_TOOLS,
+  ...TRACKER_COMMENT_TOOLS,
   ...TRACKER_MOVE_TOOLS,
 ]

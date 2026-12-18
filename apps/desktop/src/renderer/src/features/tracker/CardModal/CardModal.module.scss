@@ -227,6 +227,16 @@
   user-select: text;
 }
 
+// Цитата (ответ, на который опирается решение пункта, ADR 0237) - тише текста, чертой слева, как
+// цитата в ответе панели; переносы строк - как написаны.
+.quote {
+  margin: 0;
+  padding-left: var(--space-3);
+  border-left: var(--border-width) solid var(--color-border-strong);
+  color: var(--color-fg-muted);
+  white-space: pre-wrap;
+}
+
 // Переносы строк внутри абзаца - как написаны.
 .paragraph {
   margin: 0;

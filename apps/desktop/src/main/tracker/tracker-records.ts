@@ -2,12 +2,22 @@ import type { SyncRecord } from '../cloud/sync-records'
 
 /**
  * Запись трекера - запись книги облака (cloud/sync-records.ts) с видами доски: пространство,
- * проект, поток, группа, карточка. Слияние, отметки и шифр - общие с хранилищем секретов.
+ * проект, поток, группа, карточка, комментарий карточки и файл комментария (ADR 0236). Слияние,
+ * отметки и шифр - общие с хранилищем секретов. Прежняя версия IDE комментариев и файлов не знает
+ * и пропускает их при заборе, как чужой вид.
  */
 
-export type RecordKind = 'space' | 'project' | 'flow' | 'group' | 'card'
+export type RecordKind = 'space' | 'project' | 'flow' | 'group' | 'card' | 'comment' | 'file'
 
-export const RECORD_KINDS: readonly RecordKind[] = ['space', 'project', 'flow', 'group', 'card']
+export const RECORD_KINDS: readonly RecordKind[] = [
+  'space',
+  'project',
+  'flow',
+  'group',
+  'card',
+  'comment',
+  'file',
+]
 
 export type TrackerRecord = SyncRecord<RecordKind>
 

@@ -1,14 +1,17 @@
 import {
+  MAX_PART_BYTES,
   MAX_PUSH_BYTES,
   PULL_PAGE_BYTES,
   MAX_ACCOUNT_BYTES,
   MAX_ACCOUNT_RECORDS,
+  MAX_ACCOUNT_PART_BYTES,
 } from '@agentic-workstation/cloud-protocol/api'
 
 /**
- * Всё, что крутится без правки кода. Пределы протокола (тело записи, записей и места на аккаунт,
- * страница забора) берутся из пакета протокола: IDE режет пачки по тем же числам, и сервер строже
- * них отказывал бы исправной IDE. В Config они лежат, чтобы проверки могли их сузить.
+ * Всё, что крутится без правки кода. Пределы протокола (тело записи и части файла, записей и места
+ * на аккаунт, страница забора) берутся из пакета протокола: IDE режет пачки и файлы по тем же
+ * числам, и сервер строже них отказывал бы исправной IDE. В Config они лежат, чтобы проверки
+ * могли их сузить.
  */
 
 /** Порт облака локально и в контейнере (записан в ~/.claude/ports.md). */
@@ -29,8 +32,10 @@ export type Config = {
   accountRequestsPerMinute: number
   /** Новых аккаунтов в сутки с одного адреса: ключи бесплатны, место на диске - нет. */
   newAccountsPerDay: number
-  /** Потолок тела запроса. */
+  /** Потолок тела записи (POST /v1/push) и самого большого тела вообще. */
   maxBodyBytes: number
+  /** Потолок тела части файла (POST /v1/part, ADR 0236): часть шифром целиком. */
+  maxPartBytes: number
   /** Потолок тел запросов в памяти разом: сверх него запрос с телом получает 503 до чтения. */
   maxBodyMemoryBytes: number
   /** Потолок записей одного аккаунта. */
@@ -39,6 +44,8 @@ export type Config = {
   maxAccountBytes: number
   /** Сколько знаков шифра в одной странице забора. */
   pullPageBytes: number
+  /** Потолок суммы длин частей файлов одного аккаунта - свой, отдельный от записей. */
+  maxAccountPartBytes: number
   /** Сколько места должно остаться на диске базы, чтобы принять запись; меньше - 507. */
   minFreeDiskBytes: number
   /** Сколько заборов одного аккаунта может ждать перемен разом; лишние отвечают сразу. */
@@ -85,6 +92,8 @@ export const configFromEnv = (env: NodeJS.ProcessEnv): Config => ({
   maxAccountRecords: MAX_ACCOUNT_RECORDS,
   maxAccountBytes: MAX_ACCOUNT_BYTES,
   pullPageBytes: PULL_PAGE_BYTES,
+  maxPartBytes: MAX_PART_BYTES,
+  maxAccountPartBytes: MAX_ACCOUNT_PART_BYTES,
   // SQLite на полном диске падает посреди записи (WAL, контрольные точки) - отказываем раньше.
   minFreeDiskBytes: numberFrom(env['CLOUD_MIN_FREE_DISK_BYTES'], 2 * 1024 * MIB),
   maxWaitsPerAccount: 8,

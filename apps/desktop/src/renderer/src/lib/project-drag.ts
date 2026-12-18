@@ -21,3 +21,7 @@ export const readProjectPaths = (transfer: DataTransfer | null): string[] =>
     .split('\n')
     .map((line) => line.trim())
     .filter(Boolean)
+
+/** Тащат файлы (Finder или дерево IDE), а не кусок текста: поле чата и комментарий карточки. */
+export const carriesFiles = (transfer: DataTransfer | null): boolean =>
+  Array.from(transfer?.types ?? []).some((type) => type === 'Files' || type === PROJECT_PATHS_MIME)

@@ -55,3 +55,38 @@ export const openRecord = (key: Buffer, id: string, blob: string): string | null
     return null
   }
 }
+
+/**
+ * Часть файла шифром (ADR 0236): тот же AES-256-GCM ключом аккаунта, id части - в доп. данных, и
+ * формат - [версия][nonce 12][шифр][метка 16], только байтами, а не base64url: часть едет телом
+ * запроса как есть. Часть, переложенная сервером под другой id или номер, не откроется.
+ */
+export const sealBytes = (key: Buffer, id: string, bytes: Buffer): Buffer => {
+  const nonce = randomBytes(NONCE_BYTES)
+  const cipher = createCipheriv('aes-256-gcm', key, nonce)
+
+  cipher.setAAD(Buffer.from(id))
+
+  const body = Buffer.concat([cipher.update(bytes), cipher.final()])
+
+  return Buffer.concat([Buffer.from([VERSION]), nonce, body, cipher.getAuthTag()])
+}
+
+/** Байты части из шифра; null - чужой ключ, чужой id или испорченная часть. */
+export const openBytes = (key: Buffer, id: string, sealed: Buffer): Buffer | null => {
+  if (sealed.length < 1 + NONCE_BYTES + TAG_BYTES || sealed[0] !== VERSION) return null
+
+  try {
+    const decipher = createDecipheriv('aes-256-gcm', key, sealed.subarray(1, 1 + NONCE_BYTES))
+
+    decipher.setAAD(Buffer.from(id))
+    decipher.setAuthTag(sealed.subarray(sealed.length - TAG_BYTES))
+
+    return Buffer.concat([
+      decipher.update(sealed.subarray(1 + NONCE_BYTES, sealed.length - TAG_BYTES)),
+      decipher.final(),
+    ])
+  } catch {
+    return null
+  }
+}

@@ -199,6 +199,7 @@ export const FONT_SIZES = [
   '--font-size-sm',
   '--font-size-xs',
   '--font-size-2xs',
+  '--font-size-3xs',
 ] as const
 
 export const FONT_WEIGHTS = [

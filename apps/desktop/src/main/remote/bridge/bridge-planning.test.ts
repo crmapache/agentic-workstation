@@ -12,8 +12,20 @@ import type {
 
 import { settle, bridgeSetup, stopBridges } from '../__fixtures__/fake-bridge'
 import { RECENT_PATH, PROJECT_PATH } from '../__fixtures__/fake-ide'
-import { HOUR, cardOf, FRIDAY, boardOf, eventOf, fakePlanning } from '../__fixtures__/fake-planning'
+import {
+  HOUR,
+  cardOf,
+  fileOf,
+  FRIDAY,
+  boardOf,
+  eventOf,
+  commentOf,
+  fakePlanning,
+} from '../__fixtures__/fake-planning'
+import { COMMENTS_ON_PHONE, THUMBNAILS_BUDGET } from './comments-wire'
+import { sizeOf } from './fit'
 import { projectKey } from './project-keys'
+import { READ_BUDGET } from './reads-fit'
 
 afterEach(stopBridges)
 
@@ -244,6 +256,164 @@ describe('трекер с телефона (ADR 0232)', () => {
     expect(tasks.every((task) => task.projectKey === KEY)).toBe(true)
     expect(tasks[0]?.place).toEqual({ project: 'Main', flow: 'This week', group: 'Friday' })
     expect(cut).toBe(false)
+  })
+  it('сделанная с открытым пунктом - в списке; пункт на сегодня поднимает карточку вперёд', async () => {
+    const { command, planning } = planningSetup()
+    const today = { date: '2026-12-18', time: null }
+
+    planning.boards.set(
+      PROJECT_PATH,
+      boardOf(PROJECT_PATH, [
+        cardOf({ id: 'own', due: { date: '2026-12-19', time: null } }),
+        cardOf({
+          id: 'later',
+          due: { date: '2027-01-10', time: null },
+          checks: { open: 1, next: today },
+        }),
+        cardOf({ id: 'closed', done: true, checks: { open: 2, next: today } }),
+        cardOf({ id: 'finished', done: true }),
+      ]),
+    )
+
+    const { tasks } = dataOf<TrackerTasksWire>(await command('tracker.tasks', {}))
+
+    expect(tasks.map((task) => task.id)).toEqual(['later', 'closed', 'own'])
+    expect(tasks[1]).toMatchObject({ done: true, checks: { open: 2, next: today } })
+  })
+})
+
+describe('лог карточки с телефона (ADR 0236)', () => {
+  const cardWith = (planning: ReturnType<typeof fakePlanning>) =>
+    planning.boards.set(PROJECT_PATH, boardOf(PROJECT_PATH, [cardOf({ id: 'card-1' })]))
+
+  const readCard = async (command: ReturnType<typeof planningSetup>['command']) =>
+    dataOf<TrackerCardWire>(await command('tracker.card', { projectKey: KEY, cardId: 'card-1' }))
+
+  it('комментарии по времени, автор, правка, файлы; миниатюра - только у картинки, что здесь', async () => {
+    const { command, planning } = planningSetup()
+
+    cardWith(planning)
+    planning.comments.set('card-1', [
+      commentOf({
+        id: 'c1',
+        cardId: 'card-1',
+        text: '**Found** it',
+        files: [fileOf({ id: 'shot' }), fileOf({ id: 'far', state: 'cloud' })],
+      }),
+      commentOf({
+        id: 'c2',
+        cardId: 'card-1',
+        author: { kind: 'ai', provider: 'codex' },
+        createdAt: FRIDAY + HOUR,
+        editedAt: FRIDAY + 2 * HOUR,
+        files: [fileOf({ id: 'log', name: 'trace.log', type: 'text/plain', size: 900 })],
+      }),
+    ])
+    planning.thumbnails.set('shot', 'data:image/jpeg;base64,AAAA')
+
+    const card = await readCard(command)
+
+    expect(card.earlierComments).toBe(0)
+    expect(card.comments?.map((one) => [one.id, one.author, one.editedAt])).toEqual([
+      ['c1', 'person', null],
+      ['c2', 'codex', FRIDAY + 2 * HOUR],
+    ])
+    expect(card.comments?.[0]?.files).toEqual([
+      {
+        id: 'shot',
+        name: 'shot.png',
+        size: 2048,
+        picture: true,
+        thumbnail: 'data:image/jpeg;base64,AAAA',
+      },
+      { id: 'far', name: 'far.png', size: 2048, picture: true, thumbnail: null },
+    ])
+    expect(card.comments?.[1]?.files[0]).toMatchObject({ picture: false, thumbnail: null })
+    expect(planning.calls.filter((call) => call.startsWith('thumbnail'))).toEqual([
+      'thumbnail shot',
+      'thumbnail far',
+    ])
+  })
+
+  it('пункты лога: статус, срок проверки, решение и откуда агент', async () => {
+    const { command, planning } = planningSetup()
+
+    cardWith(planning)
+    planning.comments.set('card-1', [
+      commentOf({
+        id: 'ask',
+        cardId: 'card-1',
+        author: {
+          kind: 'ai',
+          provider: 'claude',
+          via: { kind: 'task', id: 'task-1', title: 'Daily summary' },
+        },
+        status: 'open',
+        due: { date: '2026-12-18', time: '15:00' },
+      }),
+      commentOf({
+        id: 'got',
+        cardId: 'card-1',
+        status: 'resolved',
+        resolution: { by: { kind: 'person' }, at: FRIDAY + HOUR, text: '> Yes, ship it' },
+      }),
+    ])
+
+    const card = await readCard(command)
+
+    expect(card.comments?.[0]).toMatchObject({
+      author: 'claude',
+      via: 'Daily summary',
+      status: 'open',
+      due: { date: '2026-12-18', time: '15:00' },
+      resolution: null,
+    })
+    expect(card.comments?.[1]).toMatchObject({
+      status: 'resolved',
+      resolution: { author: 'person', via: null, at: FRIDAY + HOUR, text: '> Yes, ship it' },
+    })
+  })
+
+  it('длинный лог - последние, старшие счётом в earlierComments', async () => {
+    const { command, planning } = planningSetup()
+
+    cardWith(planning)
+    planning.comments.set(
+      'card-1',
+      Array.from({ length: COMMENTS_ON_PHONE + 5 }, (_, index) =>
+        commentOf({ id: `c${index}`, cardId: 'card-1', createdAt: FRIDAY + index }),
+      ),
+    )
+
+    const card = await readCard(command)
+
+    expect(card.earlierComments).toBe(5)
+    expect(card.comments?.length).toBe(COMMENTS_ON_PHONE)
+    expect(card.comments?.[0]?.id).toBe('c5')
+    expect(card.comments?.at(-1)?.id).toBe(`c${COMMENTS_ON_PHONE + 4}`)
+  })
+
+  it('миниатюры не влезли - свежие целиком, старые плашкой; кадр не переполнен', async () => {
+    const { command, planning } = planningSetup()
+    const big = `data:image/jpeg;base64,${'Q'.repeat(40_000)}`
+
+    cardWith(planning)
+    planning.comments.set(
+      'card-1',
+      Array.from({ length: 8 }, (_, index) =>
+        commentOf({ id: `c${index}`, cardId: 'card-1', files: [fileOf({ id: `p${index}` })] }),
+      ),
+    )
+    for (let index = 0; index < 8; index += 1) planning.thumbnails.set(`p${index}`, big)
+
+    const card = await readCard(command)
+    const thumbs = card.comments?.map((one) => one.files[0]?.thumbnail ?? null) ?? []
+    const shown = Math.floor(THUMBNAILS_BUDGET / big.length)
+
+    expect(thumbs.filter((one) => one !== null)).toHaveLength(shown)
+    expect(thumbs.slice(-shown).every((one) => one === big)).toBe(true)
+    expect(thumbs.slice(0, -shown).every((one) => one === null)).toBe(true)
+    expect(sizeOf(card)).toBeLessThanOrEqual(READ_BUDGET)
   })
 })
 

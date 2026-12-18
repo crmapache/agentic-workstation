@@ -9,14 +9,15 @@ import { ChoiceMark } from '@agentic-workstation/ui/ChoiceMark'
 
 import styles from '../CardModal.module.scss'
 import type { CardViewProps } from '../CardModal.types'
+import { CardComments } from '../../CardComments/CardComments'
 import { CardNumber } from '../../CardNumber/CardNumber'
 import { CardDescription } from './CardDescription'
 import { CardFacts } from './CardFacts'
 
 /**
  * Карточка на чтение (окно открывается так): слева галочка «сделано» с номером (ADR 0229),
- * заголовком и подзаголовком и под ними описание ровным текстом шириной для чтения, справа -
- * свойства. Галочка работает и здесь, как на плитке, и у закрытой карточки тоже: «сделано» ей
+ * заголовком и подзаголовком, под ними описание ровным текстом шириной для чтения и лог
+ * комментариев с полем нового (ADR 0236), справа - свойства. Галочка работает и здесь, как на плитке, и у закрытой карточки тоже: «сделано» ей
  * можно (ADR 0110). У ждущей (ADR 0230) на её месте замок, а над заголовком - кого она ждёт и что
  * ей пока нельзя. Остальное правится кнопкой Edit.
  */
@@ -64,6 +65,7 @@ export const CardView = ({ card, today, onToggleDone }: CardViewProps) => {
           </div>
         </div>
         <CardDescription text={card.description} />
+        <CardComments card={card} />
       </div>
       <CardFacts card={card} today={today} />
     </div>

@@ -4509,7 +4509,10 @@
       "waitsLock": "Waits for {{cards}}. It can be done once they are.",
       "openRef": "Open {{card}}",
       "links": "{{host}} +{{count}}",
-      "taskPlaceholder": "Task name, Enter to add"
+      "taskPlaceholder": "Task name, Enter to add",
+      "comments_one": "{{count}} comment",
+      "comments_other": "{{count}} comments",
+      "checks": "{{count}} open"
     },
     "quickAdd": {
       "label": "New card name",
@@ -4622,7 +4625,7 @@
       "provider": "Runs on",
       "providerDefault": "Scenario's choice ({{name}})",
       "questions": "Questions of {{name}}",
-      "inputsHelp": "A task card: title, subtitle, description, due date, priority and status. In progress marks a card someone is working on now, you or the AI; Done clears it. Done cards stay where they are on the board.\n\nA card can wait for other tasks of the board, from any group or flow: Waits for. Until all of them are done it is blocked - it cannot be marked done or in progress, sent to a queue, or run at its due time; its run waits for them and starts on its own once they are done.\n\nA repeating card works like in Todoist: marking it done moves its due date to the next time and lets the tasks waiting for it go for that time; the done ones reopen. Repeat counts from the schedule, or from the day it is done.\n\nBind a scenario to send the card to a scenario queue, alone or with its whole group. In the scenario's fields {{card}} is the whole card, {{title}}, {{subtitle}} and {{description}} its parts. They are filled in when the card is sent, and again when its text changes while it waits in the queue. When the run is done, the card is marked done.\n\nWhile the card waits in its queue or its scenario runs (paused too), and after the scenario has done it, only its text and the status can change: the scenario, its fields and the due date already went to the run. A run that has started took the card as it was, so a new text only renames the card. A failed or stopped run opens the card again, and so does moving a card its scenario has done out of Done.\n\nRun at the due time sends the card to a new queue by itself when its due time comes. It is kept on this computer only, so other computers do not run it too; a time missed while the IDE was closed runs when it opens.",
+      "inputsHelp": "A task card: title, subtitle, description, due date, priority and status. The description is the task itself; what happens next goes into comments under it - text, screenshots and files - so the card keeps a log of the work. The AI adds its news there too instead of rewriting the description. A comment can be an open item - something still to check by its own date: waiting for an answer, a promise, a check. Resolve it with how it was resolved (quote the answer, link the message); it stays in the log, quieter, and Reopen opens it again. The tile shows how many items are open and the nearest check date, red when it is overdue; the card's own due date stays as it is. Files of comments sync to your other computers through the cloud, encrypted with your account key. In progress marks a card someone is working on now, you or the AI; Done clears it. Done cards stay where they are on the board.\n\nA card can wait for other tasks of the board, from any group or flow: Waits for. Until all of them are done it is blocked - it cannot be marked done or in progress, sent to a queue, or run at its due time; its run waits for them and starts on its own once they are done.\n\nA repeating card works like in Todoist: marking it done moves its due date to the next time and lets the tasks waiting for it go for that time; the done ones reopen. Repeat counts from the schedule, or from the day it is done.\n\nBind a scenario to send the card to a scenario queue, alone or with its whole group. In the scenario's fields {{card}} is the whole card with its comments, {{title}}, {{subtitle}}, {{description}} and {{comments}} its parts. They are filled in when the card is sent, and again when its text changes while it waits in the queue. When the run is done, the card is marked done.\n\nWhile the card waits in its queue or its scenario runs (paused too), and after the scenario has done it, only its text and the status can change: the scenario, its fields and the due date already went to the run. A run that has started took the card as it was, so a new text only renames the card. A failed or stopped run opens the card again, and so does moving a card its scenario has done out of Done.\n\nRun at the due time sends the card to a new queue by itself when its due time comes. It is kept on this computer only, so other computers do not run it too; a time missed while the IDE was closed runs when it opens.",
       "inputsHelpLabel": "About this window",
       "save": "Save",
       "create": "Add",
@@ -4718,7 +4721,8 @@
       "group": "Group deleted",
       "flow": "Flow deleted",
       "action": "Undo",
-      "repeat": "Done. Next time: {{when}}"
+      "repeat": "Done. Next time: {{when}}",
+      "comment": "Comment deleted"
     },
     "codes": {
       "notFound": "It is no longer on the board.",
@@ -4737,7 +4741,47 @@
       "alreadyQueued": "This card is already in a queue.",
       "unknown": "Something went wrong.",
       "badRepeat": "The repeat is not valid.",
-      "locked": "Only the text and the status can change while its scenario is queued or running, or after it has done the card."
+      "locked": "Only the text and the status can change while its scenario is queued or running, or after it has done the card.",
+      "emptyComment": "Write something or attach a file.",
+      "badFile": "A file was not attached: it is gone, a folder, or over 50 MB. Up to 20 files a comment.",
+      "notOpen": "Only an open item can be resolved or get a check date, and only a resolved one can be reopened."
+    },
+    "comments": {
+      "title": "Comments",
+      "label": "New comment",
+      "placeholder": "Add a comment: progress, findings, a screenshot",
+      "send": "Comment",
+      "attach": "Attach files",
+      "you": "You",
+      "ai": "AI",
+      "edited": "{{when}} · edited",
+      "menu": "Comment actions",
+      "edit": "Edit",
+      "delete": "Delete",
+      "editLabel": "Comment text",
+      "save": "Save",
+      "cancel": "Cancel",
+      "openFile": "Open {{name}}",
+      "openPicture": "Show {{name}}",
+      "removeFile": "Remove {{name}}",
+      "pending": "Still uploading from another computer",
+      "pictureLoading": "Loading the picture",
+      "pictureMissing": "The picture is not here yet: it is still uploading from another computer, or the cloud is off.",
+      "problem": {
+        "accountFull": "Not in the cloud yet: the account has no room left (2 GB). Files of deleted comments free it 30 days later.",
+        "unreadable": "Not in the cloud yet: the file can no longer be read on this computer."
+      },
+      "open": "Open",
+      "resolved": "Resolved",
+      "resolve": "Resolve",
+      "reopen": "Reopen",
+      "resolveLabel": "How it was resolved",
+      "resolvePlaceholder": "How it was resolved: quote the answer, link the message",
+      "resolvedBy": "Resolved by {{who}} · {{when}}",
+      "makeOpen": "Make it an open item",
+      "makeLog": "Make it a log entry",
+      "openItem": "Open item",
+      "openOnly": "Open only · {{count}}"
     }
   },
   "voice": {

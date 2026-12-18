@@ -7,8 +7,11 @@ import type { TrackerService } from './tracker-service'
 import { TrackerTree } from './tracker-tree'
 import { cardOf, isSameRound } from './tracker-view'
 
+/** Карточка с логом текстом (ADR 0236): лог раскрывается в `{{card}}` и `{{comments}}`. */
+type LoggedCard = TrackerCard & { log?: string }
+
 /** Значения полей сценария из карточки: каждое объявленное поле, подстановки раскрыты. */
-export const inputsOf = (scenario: Scenario, card: TrackerCard): Record<string, string> =>
+export const inputsOf = (scenario: Scenario, card: LoggedCard): Record<string, string> =>
   Object.fromEntries(
     scenario.inputs
       .filter((input) => input.name.trim())
@@ -27,12 +30,18 @@ const followedInputs = (sent: Record<string, string>, fresh: Record<string, stri
   Object.fromEntries(Object.entries(sent).map(([name, value]) => [name, fresh[name] ?? value]))
 
 /** Что из карточки раскрывается в ответы: тот же отпечаток - сверять нечего. */
-const textPrint = (card: TrackerCard): string =>
-  JSON.stringify([card.title, card.subtitle, card.description, card.scenario?.inputs ?? null])
+const textPrint = (card: LoggedCard): string =>
+  JSON.stringify([
+    card.title,
+    card.subtitle,
+    card.description,
+    card.log ?? '',
+    card.scenario?.inputs ?? null,
+  ])
 
 /**
  * Текст карточки доезжает до её ждущего прогона (ADR 0215). Карточке в очереди правят заголовок,
- * подзаголовок и описание - элемент очереди берёт ответы сценария, раскрытые заново, а пометка -
+ * подзаголовок и описание и дописывают лог (ADR 0236) - элемент очереди берёт ответы сценария, раскрытые заново, а пометка -
  * новый заголовок. Начатый прогон уже взял карточку прежней, его не трогают. Сверка идёт после
  * каждой перемены книги (окно, ИИ, облако с другой машины, где о закрытии не знают); заходы не
  * накладываются, лишние сливаются в один.
@@ -84,7 +93,7 @@ export class RunTexts {
       if (link.settled || (state !== 'waiting' && state !== 'refused')) continue
       if (!record || !queue || !item || !isSameRound(record, link)) continue
 
-      const card = cardOf(record, local, tree)
+      const card = { ...cardOf(record, local, tree), log: this.tracker.logOf(cardId) }
       const print = textPrint(card)
 
       waiting.add(item.id)

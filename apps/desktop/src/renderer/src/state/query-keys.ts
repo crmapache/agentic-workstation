@@ -13,6 +13,19 @@ export const QUERY_KEYS = {
   /** Доска трекера проекта IDE (ADR 0101) - по пути: id проекта меняется с каждым открытием. */
   trackerBoard: (projectPath: string) => ['tracker', 'board', projectPath],
   /**
+   * Комментарии карточки (ADR 0236) - в доску не входят: перечитываются на каждую перемену доски
+   * проекта (trackerCommentsOf - все карточки проекта разом).
+   */
+  trackerComments: (projectPath: string, cardId: string) => [
+    'tracker',
+    'comments',
+    projectPath,
+    cardId,
+  ],
+  trackerCommentsOf: (projectPath: string) => ['tracker', 'comments', projectPath],
+  /** Картинка файла комментария: превью или целиком - байты не меняются, id файла один навсегда. */
+  trackerFilePreview: (fileId: string, whole: boolean) => ['tracker', 'file', fileId, whole],
+  /**
    * Записи хранилища секретов проекта и общие (ADR 0168) - по пути, как доска трекера. Значений
    * секретов здесь нет: открытое «глазом» живёт только в состоянии окна записи.
    */
