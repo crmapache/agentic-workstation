@@ -3,6 +3,7 @@ import type { SessionSummary } from '@agentic-workstation/browser-protocol/proto
 import type { ConsoleEntry } from './console-log'
 import type { ElementRef } from './frame-refs'
 import type { Point } from './human-motion'
+import type { PageLines, AttachedFile } from './page-send'
 import type { SiteCare } from './site-pace'
 
 /** Вкладка, которую держит сессия агента. */
@@ -50,6 +51,12 @@ export type HeldTab = {
   care?: SiteCare | undefined
   /** Мир скриптов IDE в документе вкладки (page-settle.ts); документ сменился - создаётся заново. */
   world?: number | undefined
+  /** Текст страницы, какой модель видела на последнем снимке или картинке (ADR 0240). */
+  seen?: PageLines | undefined
+  /** Черновик сообщения людям: переписка, какой модель её прочла до набора (ADR 0240). */
+  draft?: PageLines | undefined
+  /** Файлы, положенные в поле загрузки с начала черновика, - путь и версия (ADR 0240). */
+  attachedFiles?: AttachedFile[] | undefined
 }
 
 /**

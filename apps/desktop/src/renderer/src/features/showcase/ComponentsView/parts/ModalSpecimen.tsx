@@ -15,7 +15,8 @@ import { Specimen } from '../../Specimen/Specimen'
 /**
  * Окно с содержимым двух ширин: шапка с иконкой, состоянием и переключателем без подписи,
  * подвал с удалением; окно чьё-то (прогон задания проекта, ADR 0238) - значок проекта на месте
- * иконки и имя первым в строке под заголовком; и окно с разделами - во всю высоту, меню слева (как настройки IDE).
+ * иконки и имя первым в строке под заголовком; и окно с разделами - во всю высоту, меню слева (как настройки IDE),
+ * у пунктов - точки тех разделов, где что-то ждёт.
  * Живое - закрывается крестиком, Esc и щелчком мимо.
  */
 export const ModalSpecimen = () => {
@@ -26,11 +27,20 @@ export const ModalSpecimen = () => {
   const [isOwnedOpen, setIsOwnedOpen] = useState(false)
 
   const closeModal = () => setModalSize(null)
+  // Точка пункта - в разделе что-то ждёт без числа (новая версия IDE в настройках), обоих тонов.
   const sections = [
     { id: 'overview', label: t('samples.overview') },
-    { id: 'changes', label: t('samples.changes') },
-    { id: 'history', label: t('samples.history') },
-  ]
+    {
+      id: 'changes',
+      label: t('samples.changes'),
+      mark: { tone: 'accent', label: t('samples.sectionWaiting') },
+    },
+    {
+      id: 'history',
+      label: t('samples.history'),
+      mark: { tone: 'danger', label: t('samples.sectionFailed') },
+    },
+  ] as const
 
   return (
     <Specimen label={t('specimens.modal')}>

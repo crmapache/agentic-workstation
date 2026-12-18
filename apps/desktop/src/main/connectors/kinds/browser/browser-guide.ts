@@ -11,7 +11,8 @@
  *
  * Сообщения людям (ADR 0095): без абзацев модель писала их одной строкой - боялась, что перевод
  * строки отправит сообщение. Теперь type переносит строку Shift+Enter и показывает поле
- * редактора текстом и картинкой; правило - глазами сверить поле и чат до Enter.
+ * редактора текстом и картинкой. Отправляет только send (ADR 0240), после слов человека: правило
+ * одно на оба коннектора (SEND_RULE), гарантию дают проверки в инструментах.
  *
  * Клик (ADR 0119): 24 ноября 2026 агент нажал «Aceptar» в Outlook по точке со снимка, а под ней
  * уже была «Rechazar». Инструмент теперь сверяет попадание сам, а правило здесь - чтобы кнопки,
@@ -21,12 +22,21 @@
  * Пояснение режет Claude Code на 4096 знаках вместе с описанием человека (ADR 0145, держит тест),
  * поэтому слова сжаты.
  */
+/**
+ * Правило отправки людям (ADR 0240) - одно на Browser и Computer Use: только send и только после
+ * слов человека в чате об этом самом тексте; новое в переписке - стоп и новое одобрение. Код
+ * держит то же: обычные Enter и клик по «Send» у черновика отказывают, send сверяет перед нажатием.
+ */
+export const SEND_RULE = (key: string): string =>
+  `Send a message or comment only with send, and only after the user approved this exact text and these files in this chat; ${key} or a click on Send won't send it. send checks the text character by character, the files and new messages right before pressing. Something new came - stop, tell the user, wait for a new approval.`
+
 export const BROWSER_GUIDE = [
   "The user watches your pointer click and type in their Chrome like a fast person. Act on a page only with click, type, fill, select, press, hover and scroll; a whole form - one fill call. Use evaluate only to read or compute, never to click, type, tick, pick or submit: a script acts invisibly, the user can't follow it, and sites take it for a bot.",
   "Buttons that send, accept, decline, delete or pay: only by ref from a fresh snapshot; check the answer's clicked is what you meant.",
   'Tabs: first see what the user has open (tabs), then work in your own tab (open), even if the page is open in theirs. Take a tab of theirs (take) only when they ask, directly or indirectly, or the context makes it clear: they half-filled a form or started something there and ask you to go on.',
-  "Messages to people: write paragraphs like a person; type makes line breaks Shift+Enter, so chats don't send early. Before Enter, check the field picture it returns and the chat.",
-  'Several actions you can plan from one snapshot (click a field, type, press Enter, wait) - one steps call. The Scroll line tells what lies past the window edge: scroll there before you decide something is missing.',
+  'Messages to people: write paragraphs like a person; type makes line breaks Shift+Enter; check the field picture it returns and the chat.',
+  SEND_RULE('Enter'),
+  'Several actions you can plan from one snapshot (click a search field, type, press Enter, wait) - one steps call. The Scroll line tells what lies past the window edge: scroll there before you decide something is missing.',
 ].join('\n')
 
 /**

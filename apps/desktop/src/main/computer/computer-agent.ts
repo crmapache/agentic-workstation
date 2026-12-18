@@ -33,8 +33,10 @@ import {
 import type { Seen, Glance } from './computer-seen'
 import type { Point, MouseButton } from './computer.types'
 import { clickedText } from './screen-element'
+import { sendTargets, ScreenSender } from './screen-send'
+import type { ScreenSendRequest } from './screen-send'
 import { waitPlan, AFTER_OPEN, AFTER_ACTION } from './screen-settle'
-import { typeSecretAt } from './secret-typing'
+import { secretHands, typeSecretAt } from './secret-typing'
 import type { SecretDecide } from './secret-typing'
 import { ShotMemory } from './shot-memory'
 
@@ -58,12 +60,15 @@ export class ComputerAgent {
   private readonly memory = new ShotMemory()
   /** Снимки: сразу и когда экран успокоился (ADR 0216). */
   private readonly camera: ComputerCamera
+  /** Сообщения людям: черновики разговоров и сверка перед нажатием (ADR 0240). */
+  private readonly sender: ScreenSender
 
   constructor(private readonly port: ComputerPort) {
     this.camera = new ComputerCamera({
       hiddenFromShot: (shoot) => port.hiddenFromShot(shoot),
       mark: () => ({ ...this.glance(), pauses: port.desk.pauses, letGos: port.desk.letGos }),
     })
+    this.sender = new ScreenSender(port.hand)
   }
 
   screenshot(
@@ -141,12 +146,9 @@ export class ComputerAgent {
     ]
 
     return this.act(call, ends, async (frame, signal) => {
-      await this.port.hand.drag(
-        toScreen(frame, from.x, from.y),
-        toScreen(frame, to.x, to.y),
-        frame.display.bounds,
-        signal,
-      )
+      const [start, end] = ends(frame) as [Point, Point]
+
+      await this.port.hand.drag(start, end, frame.display.bounds, signal)
 
       return `Dragged from (${from.x}, ${from.y}) to (${to.x}, ${to.y}).`
     })
@@ -163,10 +165,9 @@ export class ComputerAgent {
       call,
       target,
       async (frame, signal) => {
-        const { bounds } = frame.display
-        const point = toScreen(frame, at.x, at.y)
+        const [point] = target(frame) as [Point]
 
-        await this.port.hand.scroll(point, bounds, by.down, by.right, signal)
+        await this.port.hand.scroll(point, frame.display.bounds, by.down, by.right, signal)
 
         return `Scrolled at (${at.x}, ${at.y}).`
       },
@@ -180,13 +181,14 @@ export class ComputerAgent {
    */
   type(call: DeskCall, text: string, submit: boolean): Promise<ComputerAnswer> {
     return this.act(call, NOWHERE, async (_frame, signal) => {
+      this.sender.beforeTyping(call.key)
       await this.port.hand.type(text, signal, submit)
 
       if (submit) return `Typed ${text.length} characters and pressed Return.`
 
       const lines = isMultiline(text) ? '; line breaks went in as Shift+Return' : ''
 
-      return `Typed ${text.length} characters${lines}. Before you send a message with Return, check the field in this screenshot: the text, the lines, the right chat.`
+      return `Typed ${text.length} characters${lines}. Check the field in this screenshot: the text, the lines, the right chat. A message to people goes only with send, after the user approves this text.`
     })
   }
 
@@ -197,17 +199,21 @@ export class ComputerAgent {
    */
   typeSecret(call: DeskCall, decide: SecretDecide, submit: boolean): Promise<ComputerAnswer> {
     return this.act(call, NOWHERE, async (_frame, signal, seen) => {
-      const hands = {
-        keys: this.port.keys,
-        selfPid: process.pid,
-        glance: () => this.glance(),
-        still: (waiting: AbortSignal) => this.port.hand.waitForStill(waiting),
-        type: (text: string, typing: AbortSignal) => this.port.hand.type(text, typing, submit),
-      }
+      const hands = secretHands(this.port.keys, this.port.hand, () => this.glance(), submit)
       const what = await typeSecretAt(seen, hands, decide, signal)
 
       return submit ? `Typed the ${what} and pressed Return.` : `Typed the ${what}.`
     })
+  }
+
+  /**
+   * Отправка сообщения людям (ADR 0240): прямо перед нажатием кнопки или клавиши - сверка поля с
+   * одобренным текстом, вложений и переписки с той, что была в начале набора.
+   */
+  send(call: DeskCall, request: ScreenSendRequest): Promise<ComputerAnswer> {
+    return this.act(call, sendTargets(request), (frame, signal) =>
+      this.sender.send(call.key, frame, request, signal),
+    )
   }
 
   key(call: DeskCall, chord: KeyChord, label: string, repeat: number): Promise<ComputerAnswer> {
@@ -297,6 +303,7 @@ export class ComputerAgent {
   /** Разговор закрыт: его снимок больше не нужен, компьютер - свободен. */
   endConversation(key: string): void {
     this.memory.forget(key)
+    this.sender.forget(key)
     this.port.desk.endConversation(key)
   }
 

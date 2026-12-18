@@ -12,8 +12,9 @@ import { nextTabIndex } from './Tabs.utils'
  * Ряд вкладок-разделов: переключает содержимое одной зоны (разделы витрины); столбцом
  * (vertical) - меню разделов сбоку окна настроек. Стрелки ходят по кругу и сразу выбирают, в ряд по Tab
  * попадает только выбранная. Вкладки проектов в шапке - своя фича, не эта.
- * Со счётчиком - разделы найденного (окно поиска по разговорам). Вкладки делят ряд
- * поровну, растянут ли он раскладкой или fill (режим на всю ширину над тем, что он меняет).
+ * Со счётчиком - разделы найденного (окно поиска по разговорам), с точкой - раздел, где что-то
+ * ждёт (новая версия в настройках). Вкладки делят ряд поровну, растянут ли он раскладкой или
+ * fill (режим на всю ширину над тем, что он меняет).
  */
 export const Tabs = <TabId extends string>({
   label,
@@ -42,7 +43,7 @@ export const Tabs = <TabId extends string>({
       aria-orientation={orientation}
       className={clsx(styles.tabs, fill && styles.fill, styles[orientation])}
       onKeyDown={handleKeyDown}>
-      {items.map(({ id, label: itemLabel, icon: Icon, count, flash, hint }) => {
+      {items.map(({ id, label: itemLabel, icon: Icon, count, flash, hint, mark }) => {
         const isActive = id === value
         const tab = (
           <button
@@ -57,6 +58,13 @@ export const Tabs = <TabId extends string>({
             <span className={styles.label} data-case={letterCase(itemLabel)}>
               {itemLabel}
             </span>
+            {mark && (
+              <span
+                role="img"
+                aria-label={mark.label}
+                className={clsx(styles.mark, styles[mark.tone])}
+              />
+            )}
             {count !== undefined && (
               // Ключ - номер вспышки: новый рост посреди вспышки начинает её заново.
               <span

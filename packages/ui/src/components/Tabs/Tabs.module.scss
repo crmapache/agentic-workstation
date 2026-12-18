@@ -64,6 +64,10 @@
     height: var(--size-menu-item);
     padding: 0 var(--space-2);
   }
+
+  .mark {
+    margin-left: auto;
+  }
 }
 
 // На всю ширину родителя, даже там, где раскладка ряд не растягивает (строка с соседями).
@@ -76,6 +80,24 @@
 .active:hover {
   background-color: var(--color-surface-raised-hover);
   color: var(--color-fg-strong);
+}
+
+// Точка раздела, где что-то ждёт, а числа нет (новая версия IDE в настройках). Цвет - как точка
+// тона уведомления в углу: оранжевая ждёт решения, красная - сбой. Стоит в ряду вкладки и
+// ровняется по её середине, как значок.
+.mark {
+  flex: none;
+  width: var(--size-status-dot);
+  height: var(--size-status-dot);
+  border-radius: var(--radius-full);
+}
+
+.accent {
+  background-color: var(--color-accent);
+}
+
+.danger {
+  background-color: var(--color-danger-strong);
 }
 
 // Счётчик раздела: с нуля и тусклый, с находкой - ярче. Ширина цифр ровная - число

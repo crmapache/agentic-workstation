@@ -3,6 +3,7 @@ import { createRequire } from 'node:module'
 import type * as Koffi from 'koffi'
 
 import { macElementAt } from './ax-element'
+import { macFocusedText, macConversation } from './ax-text'
 import { createBorrow } from './cg-borrow'
 import { macCursor } from './cg-cursor'
 import {
@@ -153,6 +154,8 @@ export const macInput: InputDriver = {
   },
   // Что под точкой - доступность macOS (ADR 0119): рука спрашивает перед каждым нажатием.
   elementAt: macElementAt,
+  // Поле с фокусом и переписка - сверка перед отправкой сообщения людям (ADR 0240).
+  screenText: { focused: macFocusedText, conversation: macConversation },
   // Своя стрелка ИИ (ADR 0139): курсор человека одалживается только на миг нажатия. Перенос
   // курсора без событий macOS отмечает паузой ввода в 250 мс - привязка мыши к курсору её снимает,
   // иначе после каждого клика ИИ мышь человека на четверть секунды «залипала» бы.

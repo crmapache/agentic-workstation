@@ -8,6 +8,7 @@ import { SecretError } from '../../../secrets/secret-access'
 import type { SecretsLink } from '../../../secrets/secrets-link'
 import { BUTTONS, DIRECTIONS, COMPUTER_ACTIONS } from './computer-actions'
 import { schema, stepOf, deskCall, pointArg, POINT_PROPERTIES } from './computer-args'
+import { computerSendTool } from './computer-send-tool'
 import {
   runSteps,
   stepsArg,
@@ -31,8 +32,8 @@ const AFTER = 'Returns a screenshot once the screen settles.'
 
 /**
  * Инструменты Computer Use (ADR 0057): снимок и его область - чтение, действия мышью и
- * клавиатурой - запись. Отправки людям у них нет своей: что уйдёт наружу, решает приложение,
- * в котором ИИ нажимает, - об этом пояснение сервера.
+ * клавиатурой - запись, отправка сообщения людям - send, ступень `outbound` (ADR 0240): обычные
+ * клик и Return набранное в поле сообщения не отправляют.
  */
 export const COMPUTER_TOOLS: NativeTool<ComputerAgent>[] = [
   {
@@ -161,7 +162,7 @@ export const COMPUTER_TOOLS: NativeTool<ComputerAgent>[] = [
     // Перевод строки - Shift+Return, многострочный текст с submit - отказ (ADR 0095): сообщение
     // людям не уходит вслепую, модель сверяет его по снимку до Return.
     name: 'type',
-    description: `Type text into whatever has the keyboard focus (a vault secret: secret instead of text - it goes into a password field). A line break in text is Shift+Return (a blank line is two), never a bare Return, so a chat does not send early. Before you send a message with Return (key), check the field in the screenshot - the text, the lines, the right chat. submit presses Return after one-line text only. ${AFTER}`,
+    description: `Type text into whatever has the keyboard focus (a vault secret: secret instead of text - it goes into a password field). A line break in text is Shift+Return (a blank line is two), never a bare Return, so a chat does not send early. Check the field in the screenshot - the text, the lines, the right chat; a message to people goes only with send, after the user approves the text. submit presses Return after one-line text, not in a message field. ${AFTER}`,
     access: 'write',
     inputSchema: schema(
       {
@@ -207,6 +208,7 @@ export const COMPUTER_TOOLS: NativeTool<ComputerAgent>[] = [
       return answer(await agent.openApp(deskCall(call, stepOf(args, 'open_app', name)), name))
     },
   },
+  computerSendTool(answer, AFTER),
 ]
 
 /**

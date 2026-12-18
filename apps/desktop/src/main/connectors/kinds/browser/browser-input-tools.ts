@@ -1,7 +1,6 @@
 import { numberArg, stringArg, booleanArg, ArgumentError, stringListArg } from '../native-tools'
 import type { NativeTool } from '../native-tools'
 import type { BrowserAgent } from '../../../browser/browser-agent'
-import type { Page } from '../../../browser/page'
 import {
   click,
   hover,
@@ -9,49 +8,29 @@ import {
   scroll,
   typeText,
   fillField,
-  uploadFiles,
   selectOptions,
 } from '../../../browser/page-actions'
 import type { FieldCheck, MouseButton } from '../../../browser/page-actions'
 import { scrollLine } from '../../../browser/page-scroll-info'
-import { PageWatch, PAGE_AFTER_ACTION } from '../../../browser/page-settle'
+import { markDraft } from '../../../browser/page-send'
+import { act } from './browser-act'
 import {
   refArg,
   schema,
   tabArg,
-  filesArg,
   pointArg,
   agentCall,
   expectArg,
   targetArg,
-  referenceOf,
   REF_PROPERTY,
   TAB_PROPERTY,
   POINT_PROPERTIES,
 } from './browser-args'
 import { secretArg, typeSecret, SECRET_PROPERTY } from './browser-secret'
+import { refuseSendKeys, refuseSendClick, refuseSendSubmit } from './browser-send-guards'
 import { typedAnswer } from './browser-typed'
 
 const BUTTONS: readonly MouseButton[] = ['left', 'right', 'middle']
-
-/**
- * Действие во вкладке (ADR 0216): темп руки - по сайту; после действия - дождаться, пока страница
- * затихнет (подгрузка, перерисовка) или перейдёт на другой адрес, и сказать, где вкладка теперь.
- */
-const act = async (page: Page, run: () => Promise<unknown>) => {
-  const before = (await page.info())?.url ?? ''
-
-  await page.choosePace()
-
-  const watch = await PageWatch.start(page)
-
-  await run()
-
-  const quiet = await watch.settle(PAGE_AFTER_ACTION)
-  const { url, title } = await page.settle(before, undefined, Math.max(0, 150 - quiet.ms))
-
-  return { tab: referenceOf(page), url, title, ...(url !== before ? { navigated: true } : {}) }
-}
 
 /** Поля формы: [{ ref, value }] или [{ ref, secret }] - ссылка на секрет хранилища. */
 const fieldsArg = (args: Record<string, unknown>) => {
@@ -134,6 +113,8 @@ export const BROWSER_INPUT_TOOLS: NativeTool<BrowserAgent>[] = [
           button,
           double: booleanArg(args, 'double', false),
           expect,
+          // «Send» у набранного черновика жмёт только send (ADR 0240).
+          beforePress: refuseSendClick(page),
         })
       })
 
@@ -145,7 +126,7 @@ export const BROWSER_INPUT_TOOLS: NativeTool<BrowserAgent>[] = [
     // текст по строкам и картинка (ADR 0095): сообщение людям не уходит вслепую.
     name: 'type',
     description:
-      'Type text into an element (ref): clicks it, replaces its content (append keeps it), types. Without ref types into the focused element. A vault secret: secret instead of text, with ref. A line break in text is Shift+Enter (a blank line is two), never Enter, so a chat does not send early. Into a rich editor (a chat composer) without submit it answers with what the field reads, line by line (trust it over innerText, which doubles line breaks in chat editors), and a picture of the field: before you send a message with Enter (press), check them - the lines, the blank lines, the right chat. submit presses Enter after one-line text only. slowly types key by key - for fields that react to each key (suggestions).',
+      'Type text into an element (ref): clicks it, replaces its content (append keeps it), types. Without ref types into the focused element. A vault secret: secret instead of text, with ref. A line break in text is Shift+Enter (a blank line is two), never Enter, so a chat does not send early. Into a rich editor (a chat composer) without submit it answers with what the field reads, line by line (trust it over innerText, which doubles line breaks in chat editors), and a picture of the field: check them - the lines, the blank lines, the right chat. A message to people goes only with send, after the user approves the text. submit presses Enter after one-line text, not in a message field. slowly types key by key - for fields that react to each key (suggestions).',
     access: 'write',
     inputSchema: schema(
       {
@@ -184,16 +165,23 @@ export const BROWSER_INPUT_TOOLS: NativeTool<BrowserAgent>[] = [
         return { ...result, typed }
       }
 
+      const submit = booleanArg(args, 'submit', false)
+
+      // Сообщение людям одним слепым вызовом не уходит: отправляет только send (ADR 0240).
+      if (submit) await refuseSendSubmit(page, ref)
+
       const result = await act(page, async () => {
         check = await typeText(page, {
           text,
           ...(ref ? { ref } : {}),
-          submit: booleanArg(args, 'submit', false),
+          submit,
           slowly: booleanArg(args, 'slowly', false),
           append: booleanArg(args, 'append', false),
           picture: true,
         })
       })
+
+      if (!submit) await markDraft(page, ref)
 
       return check ? typedAnswer(result, check) : result
     },
@@ -233,6 +221,8 @@ export const BROWSER_INPUT_TOOLS: NativeTool<BrowserAgent>[] = [
           const check = await fillField(page, field.ref, field.value)
 
           if (check) fieldText[field.ref] = check.text
+
+          await markDraft(page, field.ref)
         }
       })
 
@@ -254,6 +244,8 @@ export const BROWSER_INPUT_TOOLS: NativeTool<BrowserAgent>[] = [
         )
 
       const page = await agent.page(agentCall(call), tabArg(args))
+
+      await refuseSendKeys(page, keys)
 
       return act(page, () => press(page, keys))
     },
@@ -323,26 +315,6 @@ export const BROWSER_INPUT_TOOLS: NativeTool<BrowserAgent>[] = [
       })
 
       return { ...result, selected }
-    },
-  },
-  {
-    // Ступень отправки (выключена, пока её не включит человек): загрузка уносит файл с этой
-    // машины на сайт, и страница может об этом попросить сама.
-    name: 'upload',
-    description:
-      "Put files into a file input element (ref) - no system file dialog. Only files inside this conversation's project folder (absolute paths).",
-    access: 'outbound',
-    inputSchema: schema(
-      { ...TAB_PROPERTY, ...REF_PROPERTY, files: { type: 'array', items: { type: 'string' } } },
-      ['ref', 'files'],
-    ),
-    run: async (args, agent, call) => {
-      const at = agentCall(call)
-      const ref = refArg(args, true)
-      const files = await filesArg(args, at.workDir)
-      const page = await agent.page(at, tabArg(args))
-
-      return act(page, () => uploadFiles(page, ref, files))
     },
   },
 ]

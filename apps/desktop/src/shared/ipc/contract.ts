@@ -13,7 +13,7 @@ import type {
   GitActionResult,
 } from '../git'
 import type { ProjectFileList, TextSearchResult } from '../search'
-import type { UpdateStatus } from '../updates'
+import type { UpdateCheck, UpdateStatus } from '../updates'
 import type { WorkspaceState } from '../workspace'
 import type { AreaEventContract, AreaInvokeContract } from './areas.contract'
 import { AREA_EVENTS, AREA_CHANNELS } from './areas.contract'
@@ -131,9 +131,17 @@ export type InvokeContract = {
   }
 
   'updates:getStatus': { request: void; response: UpdateStatus }
+  /**
+   * Проверить выпуск сейчас (кнопка Check now в Settings → Updates, ADR 0239). Новая версия
+   * приходит событием updates:status, ответ - итог для строки под кнопкой.
+   */
+  'updates:check': { request: void; response: UpdateCheck }
   /** Скачать, проверить и поставить. Приложение после этого перезапустится само. */
   'updates:install': { request: void; response: void }
-  /** Отложить до следующего запуска. */
+  /**
+   * Закрыть уведомление в углу. Версия остаётся в Settings → Updates и точкой на шестерёнке
+   * (ADR 0239), в угол до перезапуска не возвращается.
+   */
   'updates:dismiss': { request: void; response: UpdateStatus }
   'updates:openReleasePage': { request: void; response: void }
 } & AreaInvokeContract
@@ -189,6 +197,7 @@ export const INVOKE_CHANNELS = Object.keys({
   'plugins:removeMarketplace': true,
   'claude:readFleetAgent': true,
   'updates:getStatus': true,
+  'updates:check': true,
   'updates:install': true,
   'updates:dismiss': true,
   'updates:openReleasePage': true,

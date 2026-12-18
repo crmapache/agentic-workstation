@@ -10,7 +10,7 @@ export const UPDATE_TOOLS: NativeTool<WorkstationPorts>[] = [
   {
     name: 'check_updates',
     description:
-      "Check right now whether a newer Agentic Workstation release is out, without waiting for the periodic check. A newer one shows the update notice in the IDE window; installing it is the person's click. kind: offered - the notice is shown; current - no newer release; dismissed - the person put this version off until a restart; busy - it is already downloading or installing; unreachable - the release feed did not answer.",
+      "Check right now whether a newer Agentic Workstation release is out, without waiting for the periodic check. A newer one shows the update notice in the IDE window; installing it is the person's click. kind: offered - the notice is shown; current - no newer release; dismissed - the person closed the notice, the version waits in Settings > Updates and as a dot on the settings gear; busy - it is already downloading or installing; unreachable - the release feed did not answer.",
     access: 'read',
     inputSchema: { type: 'object', properties: {} },
     run: async (_args, ports) => ({

@@ -12,6 +12,7 @@ import { agentCall } from './browser-args'
 import { BROWSER_INPUT_TOOLS } from './browser-input-tools'
 import { BROWSER_PAGE_TOOLS } from './browser-page-tools'
 import { BROWSER_READ_TOOLS } from './browser-read-tools'
+import { BROWSER_SEND_TOOLS } from './browser-send-tools'
 import { BROWSER_STEPS_TOOL } from './browser-steps'
 
 /**
@@ -50,13 +51,14 @@ const withNotes = (tool: NativeTool<BrowserAgent>): NativeTool<BrowserAgent> => 
 /**
  * Инструменты сервера browser-chrome (ADR 0040): чтение - профили, вкладки, снимок,
  * картинка, консоль; запись - вкладки, переходы, мышь и клавиатура, ожидание, выражение,
- * конец работы; отправка (выключена, пока не включит человек) - загрузка файла на сайт.
- * Отдельного «отправить» для клика нет: клик по «Отправить» не отличить от любого клика.
+ * конец работы; отправка (выключена, пока не включит человек) - загрузка файла на сайт и send:
+ * сообщение людям уходит только им, со сверкой текста, вложений и переписки (ADR 0240).
  */
 export const BROWSER_TOOLS: readonly NativeTool<BrowserAgent>[] = [
   ...BROWSER_READ_TOOLS,
   ...BROWSER_PAGE_TOOLS,
   ...BROWSER_INPUT_TOOLS,
+  ...BROWSER_SEND_TOOLS,
   BROWSER_STEPS_TOOL,
 ].map(withNotes)
 

@@ -445,6 +445,8 @@
     "openReducedImage": "Open a reduced image (phone)",
     "imageReduced": "Reduced to fit the phone. The original is in the IDE.",
     "openSectionsModal": "Open with sections",
+    "sectionWaiting": "Something new waits here",
+    "sectionFailed": "Something here went wrong",
     "callDone": "Claude Code - a chat finished",
     "callAsks": "Codex - a chat asks",
     "callFailed": "Kimi Code - a chat failed",

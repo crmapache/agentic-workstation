@@ -79,7 +79,7 @@ export const typeArgs = (args: Record<string, unknown>): { text: string; submit:
   const submit = booleanArg(args, 'submit', false)
 
   if (submit && isMultiline(text)) {
-    throw new ArgumentError(multilineSubmitRefused('press Return with key'))
+    throw new ArgumentError(multilineSubmitRefused('send it with send once the user approves it'))
   }
 
   return { text, submit }

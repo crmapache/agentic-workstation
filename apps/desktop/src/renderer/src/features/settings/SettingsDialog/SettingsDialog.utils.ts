@@ -4,6 +4,7 @@ import type { AiChoice } from '@shared/ide-prefs'
 import { PASTE_COLLAPSE_MAX, PASTE_COLLAPSE_MIN } from '@shared/ide-prefs'
 import type { ProviderInfo } from '@shared/providers'
 import { providerEfforts } from '@shared/providers'
+import type { UpdateCheck } from '@shared/updates'
 
 import type { ChoiceOption } from '@agentic-workstation/ui/ChoiceField.types'
 
@@ -87,4 +88,21 @@ export const reminderAmount = (text: string): number | null => {
   const amount = Number(text.trim())
 
   return text.trim() !== '' && Number.isInteger(amount) && amount >= 0 ? amount : null
+}
+
+/**
+ * Строка под установленной версией в Settings → Updates: итог последнего нажатия Check now, пока
+ * раздел открыт, а до него - как IDE проверяет сама. Новая версия встаёт своей строкой ниже, тут
+ * о ней не повторяем. failed - запрос не дошёл до главного процесса: для человека то же «не
+ * достучались».
+ */
+export const updateCheckNote = (
+  t: TFunction,
+  check: UpdateCheck | undefined,
+  failed: boolean,
+): string => {
+  if (failed || check?.kind === 'unreachable') return t('settings.updates.unreachable')
+  if (check?.kind === 'current') return t('settings.updates.current')
+
+  return t('settings.updates.auto')
 }

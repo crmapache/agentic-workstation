@@ -128,6 +128,19 @@ export const connectorTitle = (connector: StoredConnector, name: string | null):
   [name, connector.label].filter(Boolean).join(' · ') || connector.serverName
 
 /**
+ * Инструмент отправки сообщений людям у видов, где есть и другая отправка (ADR 0240): у Browser
+ * загрузка файла - тоже ступень `outbound`, но выключенная загрузка не значит «сообщения пишет
+ * человек». Строка о выключенной отправке у них - только про send.
+ */
+const MESSAGE_TOOL: Partial<Record<StoredConnector['kind'], string>> = {
+  browser: 'send',
+  computer: 'send',
+}
+
+const sendsMessages = (kind: StoredConnector['kind'], tool: string): boolean =>
+  (MESSAGE_TOOL[kind] ?? tool) === tool
+
+/**
  * Что это за коннектор и в каком он состоянии - первая часть пояснения для модели. name -
  * имя своего типа (Playwright), у встроенных - null.
  */
@@ -149,7 +162,9 @@ const stateFor = (
     return `${head} It is not signed in, so it has no tools. Ask the user to sign in: ${where}.`
   }
 
-  const sends = connector.tools.filter((tool) => tool.access === 'outbound')
+  const sends = connector.tools.filter(
+    (tool) => tool.access === 'outbound' && sendsMessages(connector.kind, tool.name),
+  )
   const outboundOff = sends.some(
     (tool) => !toolOpenFor(tool.access, connector.toolOverrides[tool.name], outbound),
   )

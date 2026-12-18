@@ -2,11 +2,12 @@ import { it, expect, describe } from 'vitest'
 
 import { CONNECTOR_ALIAS_MAX, CONNECTOR_ALIASES_MAX } from '@shared/connector-aliases'
 import { EVERYWHERE } from '@shared/connector-availability'
-import { CONNECTOR_DESCRIPTION_MAX } from '@shared/connectors'
+import { CONNECTOR_DESCRIPTION_MAX, CONNECTOR_INSTRUCTIONS_MAX } from '@shared/connectors'
 
 import type { StoredConnector } from './connector-store'
 import { statusOf, connectorView, instructionsFor } from './connector-view'
 import { toolOpenFor } from './outbound-gate'
+import { SEND_RULE } from './kinds/browser/browser-guide'
 import { computerGuide, COMPUTER_GUIDE } from './kinds/computer/computer-guide'
 
 const connector: StoredConnector = {
@@ -96,6 +97,23 @@ describe('instructionsFor', () => {
 
     expect(text).toContain('me@work.com')
     expect(text).toContain('prepare drafts')
+  })
+
+  // ADR 0240: у Browser выключенная загрузка - не «сообщения пишет человек»; строка - только про send.
+  it('Browser: строка о выключенной отправке - по send, а не по загрузке', () => {
+    const browser = {
+      ...connector,
+      kind: 'browser' as const,
+      tools: [
+        { name: 'upload', description: '', access: 'outbound' as const },
+        { name: 'send', description: '', access: 'outbound' as const },
+      ],
+    }
+
+    expect(instructionsFor(browser, live, null)).toContain('prepare drafts')
+    expect(
+      instructionsFor({ ...browser, toolOverrides: { send: true } }, live, null),
+    ).not.toContain('prepare drafts')
   })
 
   it('инструкции проекта и профиль Chrome - только в разговорах этого проекта', () => {
@@ -251,6 +269,45 @@ describe('instructionsFor', () => {
     ).replace(COMPUTER_GUIDE, computerGuide(true))
 
     expect(onWindows.length).toBeLessThanOrEqual(CLAUDE_INSTRUCTIONS_MAX)
+  })
+
+  // Правило отправки людям (ADR 0240) стоит в правилах вида - раньше слов человека, заметок о
+  // соседях и инструкций проекта: при любой их длине Claude Code его не обрежет.
+  it('правило отправки Browser и Computer Use целиком в пределе Claude Code при любых словах человека', () => {
+    const description = 'x'.repeat(CONNECTOR_DESCRIPTION_MAX)
+    const aliases = Array.from({ length: CONNECTOR_ALIASES_MAX }, (_, index) =>
+      `${index}`.padEnd(CONNECTOR_ALIAS_MAX, 'y'),
+    )
+    const inProjects = {
+      '/p': { browserProfile: 'Work', instructions: 'z'.repeat(CONNECTOR_INSTRUCTIONS_MAX) },
+    }
+
+    for (const [kind, key] of [
+      ['browser', 'Enter'],
+      ['computer', 'Return'],
+    ] as const) {
+      const text = instructionsFor(
+        {
+          ...connector,
+          kind,
+          label: '',
+          account: null,
+          tools: [],
+          description,
+          aliases,
+          inProjects,
+        },
+        live,
+        null,
+        '/p',
+        ['computer', 'browser'],
+      )
+      const rule = SEND_RULE(key)
+      const at = text.indexOf(rule)
+
+      expect(at).toBeGreaterThan(-1)
+      expect(at + rule.length).toBeLessThanOrEqual(CLAUDE_INSTRUCTIONS_MAX)
+    }
   })
 
   // Пояснение самой IDE растёт с каждой её областью (трекер - строкой): описание человека всё равно

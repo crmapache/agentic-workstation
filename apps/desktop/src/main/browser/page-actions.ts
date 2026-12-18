@@ -106,7 +106,10 @@ export const typeText = async (page: Page, options: TypeOptions): Promise<FieldC
   const multiline = isMultiline(text)
 
   if (multiline && options.submit) {
-    throw new BrowserError('bad-request', multilineSubmitRefused('press Enter with press'))
+    throw new BrowserError(
+      'bad-request',
+      multilineSubmitRefused('send it with send once the user approves it'),
+    )
   }
 
   const field = options.ref ? await callOn<FieldInfo>(page, options.ref, DESCRIBE) : null

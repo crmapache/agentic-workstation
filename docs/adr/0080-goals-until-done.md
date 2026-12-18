@@ -1,6 +1,6 @@
 # 0080. Поручения «до результата»: сон до события, сторожа без модели, задания принадлежат проекту
 
-- **Статус:** Частично заменено [0081](0081-move-task-to-another-project.md) (перенос задания в другой проект), [0126](0126-always-trust-project-folders.md) (сбоя «Trust folder and run» нет), [0204](0204-service-ask-per-provider.md) (проверки - разовым вопросом исполнителя провайдера)
+- **Статус:** Частично заменено [0081](0081-move-task-to-another-project.md) (перенос задания в другой проект), [0126](0126-always-trust-project-folders.md) (сбоя «Trust folder and run» нет), [0204](0204-service-ask-per-provider.md) (проверки - разовым вопросом исполнителя провайдера), дополнено [0240](0240-send-only-through-send-with-checks.md) (режимы отправки держат и Browser с Computer Use)
 - **Дата:** 2026-11-17
 
 ## Контекст

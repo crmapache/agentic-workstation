@@ -80,3 +80,13 @@
 .conflict {
   background-color: var(--color-vcs-conflict);
 }
+
+// Новая версия IDE на шестерёнке (ADR 0239) - цветом точки уведомления в углу: оранжевая ждёт
+// установки, красная - установка не удалась.
+.accent {
+  background-color: var(--color-accent);
+}
+
+.danger {
+  background-color: var(--color-danger-strong);
+}

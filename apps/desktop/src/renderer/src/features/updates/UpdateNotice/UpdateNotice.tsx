@@ -5,88 +5,51 @@ import { Toast } from '@agentic-workstation/ui/Toast'
 
 import { useToastMore } from '../../../lib/toast-more.hooks'
 import { useUpdateStatus, useUpdateActions } from '../../../state/updates.queries'
-import { RETRYABLE_FAILURES } from './UpdateNotice.constants'
+import { updateView, updateOfferOf } from '../../../state/updates.utils'
 
 /**
- * Уведомление о новой версии IDE в углу окна. Само ничего не решает: состояние
- * ведёт главный процесс, отсюда уходят только «обновить», «скачать» и «позже» (крестик).
- * Если поставить из приложения нельзя, вместо «обновить» - «скачать» и причина.
+ * Уведомление о новой версии IDE в углу окна. Само ничего не решает: состояние ведёт главный
+ * процесс, слова и кнопки - общие с Settings → Updates (updateView). Крестик убирает только
+ * карточку: версия ждёт в настройках и точкой на шестерёнке, пока её не поставят (ADR 0239).
  */
 export const UpdateNotice = () => {
   const { t } = useTranslation()
   const { data: status } = useUpdateStatus()
-  const { install, dismiss, openReleasePage } = useUpdateActions()
+  const { run, dismiss } = useUpdateActions()
   const more = useToastMore()
 
   if (!status || status.kind === 'idle') return null
 
-  const laterClose = { label: t('updates.later'), onClose: dismiss }
+  const offer = updateOfferOf(status)
 
-  if (status.kind === 'available') {
-    const isManual = status.install.mode === 'manual'
-    const description =
-      status.install.mode === 'manual'
-        ? t(`updates.manualReason.${status.install.reason}`)
-        : t('updates.availableText')
+  if (offer?.dismissed) return null
 
-    return (
-      <Toast
-        title={t('updates.availableTitle', { version: status.version })}
-        description={description}
-        more={more}
-        close={laterClose}
-        actions={
-          <Button
-            variant="primary"
-            size="sm"
-            data-action="update-install"
-            onClick={isManual ? openReleasePage : install}>
-            {isManual ? t('updates.download') : t('updates.install')}
-          </Button>
-        }
-      />
-    )
-  }
-
-  if (status.kind === 'downloading') {
-    return (
-      <Toast
-        title={t('updates.downloadingTitle', { version: status.version })}
-        description={t('updates.downloadingText', { percent: Math.round(status.progress * 100) })}
-        more={more}
-        progress={status.progress}
-      />
-    )
-  }
-
-  if (status.kind === 'installing') {
-    return (
-      <Toast
-        title={t('updates.installingTitle', { version: status.version })}
-        description={t('updates.installingText')}
-        more={more}
-      />
-    )
-  }
+  const view = updateView(t, status)
 
   return (
     <Toast
-      tone="danger"
-      title={t('updates.failedTitle', { version: status.version })}
-      description={t(`updates.failureReason.${status.reason}`)}
+      tone={view.tone}
+      title={view.title}
+      description={view.description}
       more={more}
-      close={laterClose}
+      progress={view.progress}
+      // Пока качается и ставится, закрывать нечего: решение уже принято.
+      close={offer ? { label: t('updates.later'), onClose: dismiss } : undefined}
       actions={
-        <>
-          {RETRYABLE_FAILURES.has(status.reason) && (
-            <Button variant="primary" size="sm" onClick={install}>
-              {t('updates.retry')}
-            </Button>
-          )}
-          <Button variant="secondary" size="sm" onClick={openReleasePage}>
-            {t('updates.download')}
-          </Button>
-        </>
+        view.actions.length > 0 ? (
+          <>
+            {view.actions.map((action, index) => (
+              <Button
+                key={action.id}
+                variant={index === 0 ? 'primary' : 'secondary'}
+                size="sm"
+                data-action={`update-${action.id}`}
+                onClick={() => run(action.id)}>
+                {action.label}
+              </Button>
+            ))}
+          </>
+        ) : undefined
       }
     />
   )

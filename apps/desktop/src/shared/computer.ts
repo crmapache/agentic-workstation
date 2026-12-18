@@ -22,7 +22,16 @@ export type ComputerState = {
 
 /** Действие руки ИИ - инструмент сервера Computer. */
 export type ComputerActionKind =
-  'screenshot' | 'zoom' | 'click' | 'move' | 'drag' | 'scroll' | 'type' | 'key' | 'open_app'
+  | 'screenshot'
+  | 'zoom'
+  | 'click'
+  | 'move'
+  | 'drag'
+  | 'scroll'
+  | 'type'
+  | 'key'
+  | 'open_app'
+  | 'send'
 
 /**
  * Что ИИ делает или говорит сейчас - строка капсулы. intent - его слова о шаге, который идёт

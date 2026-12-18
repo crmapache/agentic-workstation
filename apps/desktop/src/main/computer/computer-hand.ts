@@ -23,6 +23,8 @@ import type {
   ElementLookup,
 } from './computer.types'
 import { clickRefusal, elementUnder, pressedSoFar } from './screen-element'
+import { refuseSendClick } from './screen-send-guards'
+import type { ScreenText } from './screen-text'
 
 const INTERRUPTED =
   'The user moved the mouse or clicked while you were acting, so the action stopped partway. ' +
@@ -245,6 +247,10 @@ export class ComputerHand {
             throw new ComputerError('mismatch', `${refusal} ${pressedSoFar(first, click - 1)}`)
           }
 
+          // Кнопку отправки у набранного обычный клик не жмёт; send сверяет здесь же (ADR 0240).
+          if (click === 1)
+            (options.beforePress ?? ((look) => refuseSendClick(look, this.input)))(seen)
+
           first ??= seen
           this.input.mouse('down', at, options.button, click, flags)
           // Кнопку отпускают всегда: обрыв посреди нажатия не должен оставить её зажатой.
@@ -320,6 +326,16 @@ export class ComputerHand {
   /** Сочетание клавиш repeat раз, как его жмёт человек. */
   press(chord: KeyChord, repeat: number, signal: AbortSignal): Promise<void> {
     return this.keyboard.press(chord, repeat, signal)
+  }
+
+  /** Клавиша отправки сообщения - только из send, после его сверки (ADR 0240). */
+  pressToSend(chord: KeyChord, signal: AbortSignal): Promise<void> {
+    return this.keyboard.press(chord, 1, signal, true)
+  }
+
+  /** Поле с фокусом и переписка текстом; система не умеет - null. */
+  screenText(): ScreenText | null {
+    return this.input.screenText ?? null
   }
 
   /**

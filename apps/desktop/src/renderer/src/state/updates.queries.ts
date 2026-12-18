@@ -4,6 +4,7 @@ import { invoke } from '../lib/ipc'
 import { useIpcEvent } from '../lib/ipc.hooks'
 import { heldPaths, guardDiscard } from './discard-guard.store'
 import { QUERY_KEYS } from './query-keys'
+import type { UpdateActionId } from './updates.types'
 
 /** Состояние обновления приложения. Ведёт его главный процесс. */
 export const useUpdateStatus = () =>
@@ -34,14 +35,23 @@ export const useUpdateActions = () => {
     onSuccess: (status) => queryClient.setQueryData(QUERY_KEYS.updateStatus, status),
   })
 
+  // Установка перезапускает IDE: несохранённое пропадёт - сначала вопрос, а согласие
+  // заранее разрешает выход, иначе он спросил бы ещё раз посреди установки.
+  const install = () =>
+    guardDiscard('update', heldPaths(), () => {
+      void invoke('editor:allowQuit', { quit: false }).then(() => invoke('updates:install'))
+    })
+
   return {
-    // Установка перезапускает IDE: несохранённое пропадёт - сначала вопрос, а согласие
-    // заранее разрешает выход, иначе он спросил бы ещё раз посреди установки.
-    install: () =>
-      guardDiscard('update', heldPaths(), () => {
-        void invoke('editor:allowQuit', { quit: false }).then(() => invoke('updates:install'))
-      }),
+    /** Кнопка новой версии (updates.utils.ts): повтор после сбоя - та же установка. */
+    run: (action: UpdateActionId) =>
+      action === 'download' ? void invoke('updates:openReleasePage') : install(),
     dismiss: () => dismiss.mutate(),
-    openReleasePage: () => void invoke('updates:openReleasePage'),
   }
 }
+
+/**
+ * Проверить выпуск сейчас (Check now в Settings → Updates). Новая версия приходит событием
+ * updates:status, как от таймера; data - итог для строки под кнопкой, пока раздел открыт.
+ */
+export const useUpdateCheck = () => useMutation({ mutationFn: () => invoke('updates:check') })

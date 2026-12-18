@@ -6,6 +6,7 @@ import { isProfileNamed } from '../../../browser/browser-hub'
 import { formatConsole } from '../../../browser/console-log'
 import { snapshot, pageHeader, screenshot } from '../../../browser/page-read'
 import { scrollLine } from '../../../browser/page-scroll-info'
+import { rememberSeen } from '../../../browser/page-send'
 import { schema, tabArg, agentCall, TAB_PROPERTY } from './browser-args'
 import { tabLines } from './browser-tab-list'
 
@@ -80,8 +81,12 @@ export const BROWSER_READ_TOOLS: NativeTool<BrowserAgent>[] = [
     inputSchema: schema({ ...TAB_PROPERTY }),
     run: async (args, agent, call) => {
       const page = await agent.page(agentCall(call), tabArg(args))
+      const text = await snapshot(page)
 
-      return new ToolOutput({ content: [{ type: 'text', text: await snapshot(page) }] })
+      // Так модель прочла переписку: send сравнит с этим, что пришло после (ADR 0240).
+      await rememberSeen(page)
+
+      return new ToolOutput({ content: [{ type: 'text', text }] })
     },
   },
   {
@@ -102,6 +107,8 @@ export const BROWSER_READ_TOOLS: NativeTool<BrowserAgent>[] = [
 
       try {
         const shot = await screenshot(page, booleanArg(args, 'fullPage', false))
+
+        await rememberSeen(page)
         const lines = [header, shot.note, await scrollLine(page)].filter(Boolean)
 
         return new ToolOutput({

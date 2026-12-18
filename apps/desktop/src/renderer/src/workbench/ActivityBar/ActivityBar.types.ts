@@ -11,14 +11,17 @@ import type { TabDragView } from '../../lib/tab-drag.types'
 import type { BarGroup } from '../../state/bar-buttons.types'
 
 /**
- * Точка на углу иконки - у вида есть что-то, о чём стоит знать, но ничего не ждёт человека
- * (изменения в проекте). tone - цвет точки, label - имя вида вместе со смыслом точки:
- * подсказка и то, что слышит читалка экрана.
+ * Точка на углу иконки - у вида или действия есть что-то, о чём стоит знать, а числа нет
+ * (изменения в проекте, новая версия IDE в настройках). tone - цвет точки, label - имя кнопки
+ * вместе со смыслом точки: подсказка и то, что слышит читалка экрана.
  */
 export type ActivityMark = { tone: ActivityMarkTone; label: string }
 
-/** Тон точки - язык цветов git в дереве (ADR 0017): изменено или конфликт. */
-export type ActivityMarkTone = 'modified' | 'conflict'
+/**
+ * Тон точки. Изменения - язык цветов git в дереве (ADR 0017): изменено или конфликт. Новая версия
+ * IDE на шестерёнке (ADR 0239) - как точка уведомления в углу: accent - ждёт, danger - не встала.
+ */
+export type ActivityMarkTone = 'modified' | 'conflict' | 'accent' | 'danger'
 
 /**
  * Свет на иконке вида: там кто-то позвал человека (разговор провайдера закончил ход, спросил,
@@ -29,20 +32,22 @@ export type ActivityCall = { tone: CallLightTone; at: number; label: string }
 
 /**
  * Кнопка низа полосы - не вид, а действие со своим состоянием: статистика и настройки, терминал.
- * name - имя в меню с галочками, hint - подсказка, если в ней больше имени (сочетание клавиш).
+ * name - имя в меню с галочками, hint - подсказка, если в ней больше имени (сочетание клавиш),
+ * mark - точка на углу (новая версия IDE на шестерёнке), её label заменяет подсказку.
  */
 export type BarAction = {
   id: string
   icon: LucideIcon
   name: string
   hint?: string | undefined
+  mark?: ActivityMark | undefined
   active: boolean
   onClick: () => void
 }
 
 /**
  * Кнопка полосы, как её рисует BarButton: вид сверху и действие снизу - одной формой. label -
- * подсказка и имя для читалки, name - имя в меню; count, mark и call - только у видов.
+ * подсказка и имя для читалки, name - имя в меню; count и call - только у видов.
  */
 export type BarButtonModel = {
   id: string

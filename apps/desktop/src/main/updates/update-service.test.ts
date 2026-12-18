@@ -73,19 +73,63 @@ describe('проверка обновления', () => {
     expect(await service.check()).toEqual({ kind: 'current', latest: '0.1.71' })
   })
 
-  it('отложенная версия не всплывает снова, следующая - всплывает', async () => {
+  it('закрытое уведомление не возвращается в угол, а версия остаётся и ставится', async () => {
+    fetchManifest.mockResolvedValue(manifest('0.1.71'))
+    const { service, statuses } = serviceOf()
+
+    await service.check()
+
+    expect(service.dismiss()).toMatchObject({
+      kind: 'available',
+      version: '0.1.71',
+      dismissed: true,
+    })
+    expect(await service.check()).toEqual({ kind: 'dismissed', version: '0.1.71' })
+    // Повторное закрытие и проверка по таймеру ничего заново не рассылают.
+    service.dismiss()
+    expect(statuses.map((status) => status.kind)).toEqual(['available', 'available'])
+
+    // Кнопка в Settings → Updates ставит закрытую версию так же, как кнопка уведомления.
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+
+    await service.install()
+    expect(statuses.map((status) => status.kind)).toContain('downloading')
+    warn.mockRestore()
+  })
+
+  it('версия новее закрытой встаёт новым уведомлением', async () => {
     fetchManifest.mockResolvedValue(manifest('0.1.71'))
     const { service } = serviceOf()
 
     await service.check()
     service.dismiss()
-
-    expect(await service.check()).toEqual({ kind: 'dismissed', version: '0.1.71' })
-
     fetchManifest.mockResolvedValue(manifest('0.1.72'))
 
     expect(await service.check()).toEqual({ kind: 'offered', version: '0.1.72' })
-    expect(service.getStatus()).toMatchObject({ kind: 'available', version: '0.1.72' })
+    expect(service.getStatus()).toMatchObject({
+      kind: 'available',
+      version: '0.1.72',
+      dismissed: false,
+    })
+  })
+
+  it('закрытый сбой установки остаётся сбоем с причиной', async () => {
+    fetchManifest.mockResolvedValue(manifest('0.1.71'))
+    const { service } = serviceOf()
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+
+    await service.check()
+    await service.install()
+    service.dismiss()
+
+    expect(service.getStatus()).toEqual({
+      kind: 'failed',
+      version: '0.1.71',
+      reason: 'signature',
+      dismissed: true,
+    })
+    expect(await service.check()).toEqual({ kind: 'dismissed', version: '0.1.71' })
+    warn.mockRestore()
   })
 
   it('проверки, совпавшие по времени, ждут одну и ту же', async () => {

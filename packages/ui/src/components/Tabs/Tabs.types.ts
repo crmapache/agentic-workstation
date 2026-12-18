@@ -16,7 +16,20 @@ export type TabsItem<TabId extends string> = {
   flash?: number | undefined
   /** Подсказка над вкладкой - клавиша раздела: имя и так на ней. */
   hint?: string | undefined
+  /**
+   * Точка за подписью: в разделе ждёт что-то, о чём стоит знать, но числа нет (вышла новая
+   * версия IDE). В столбце - у правого края пункта.
+   */
+  mark?: TabsMark | undefined
 }
+
+/**
+ * Точка вкладки. tone - цвет, как точка тона уведомления в углу: accent - ждёт решения, danger -
+ * сбой. label - смысл точки для скринридера: глазами его видно по разделу.
+ */
+export type TabsMark = { tone: TabsMarkTone; label: string }
+
+export type TabsMarkTone = 'accent' | 'danger'
 
 export type TabsProps<TabId extends string> = {
   /** Подпись ряда для скринридера: что переключают вкладки. */

@@ -21,6 +21,12 @@ export type ClickOptions = {
   double?: boolean
   /** Подпись того, что модель хочет нажать: под точкой должно быть так названное. */
   expect?: string | undefined
+  /**
+   * Последнее слово перед нажатием (ADR 0240): попадание уже сверено, кнопка сейчас пойдёт вниз.
+   * Отказ (исключение) - нажатия нет. Так отправка сверяет поле и переписку без паузы до клика, а
+   * обычный клик не жмёт «Send» у набранного черновика.
+   */
+  beforePress?: ((hit: Hit | null) => Promise<void>) | undefined
 }
 
 const pause = (page: Page, ms: number) => page.motion.sleep(ms, page.signal)
@@ -59,7 +65,7 @@ const refused = (verdict: { reason: string; next: string }, firstPress: Hit | nu
 export const click = async (
   page: Page,
   target: Target,
-  { button = 'left', double = false, expect }: ClickOptions = {},
+  { button = 'left', double = false, expect, beforePress }: ClickOptions = {},
 ): Promise<string> => {
   const aim: ClickAim =
     'ref' in target
@@ -89,6 +95,8 @@ export const click = async (
     }
 
     if (!verdict.ok) throw refused(verdict, firstPress)
+
+    if (count === 1) await beforePress?.(hit)
 
     await mouse(page, 'mousePressed', point, button, count)
 

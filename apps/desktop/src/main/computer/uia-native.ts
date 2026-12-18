@@ -18,23 +18,35 @@ const CLSID_CUI_AUTOMATION_8 = 'e22ad333-b25f-460c-83d0-0581107395c9'
 const CLSID_CUI_AUTOMATION = 'ff48dba4-60ef-4201-aa87-54103eef594e'
 const IID_IUI_AUTOMATION = '30cbe57d-d9d0-452a-ab13-7ac5ac4825ee'
 const IID_IUI_AUTOMATION_2 = '34723aff-0c9d-49d0-9896-7ab52df8cd8a'
+const IID_IUI_AUTOMATION_VALUE_PATTERN = 'a94cd8b1-0844-4cd6-9d2d-640537ab39e9'
+
+/** UIA_ValuePatternId: текст поля (ADR 0240). */
+const VALUE_PATTERN_ID = 10002
 
 /** Места методов: у каждого интерфейса сначала три метода IUnknown, дальше - по объявлению. */
 const VTABLE = {
   queryInterface: 0,
   release: 2,
   /** IUIAutomation. */
+  compareElements: 3,
   elementFromPoint: 7,
+  focusedElement: 8,
   controlViewWalker: 14,
   /** IUIAutomation2 продолжает IUIAutomation (его последний метод - 57). */
   putConnectionTimeout: 61,
   putTransactionTimeout: 63,
   /** IUIAutomationTreeWalker. */
   parentElement: 3,
+  firstChildElement: 4,
+  nextSiblingElement: 6,
   /** IUIAutomationElement. */
+  patternAs: 14,
   processId: 20,
   controlType: 21,
   name: 23,
+  boundingRectangle: 43,
+  /** IUIAutomationValuePattern. */
+  currentValue: 4,
 } as const
 
 const CLSCTX_INPROC_SERVER = 0x1
@@ -67,6 +79,7 @@ export const comCall = (koffi: typeof Koffi) => {
  */
 export const loadUiaPort = (win: () => WinNative): UiaPort => {
   const { koffi, POINT } = winStructs()
+  const RECT = koffi.struct({ left: 'int32', top: 'int32', right: 'int32', bottom: 'int32' })
   const GUID = koffi.struct({
     Data1: 'uint32',
     Data2: 'uint16',
@@ -100,6 +113,14 @@ export const loadUiaPort = (win: () => WinNative): UiaPort => {
     getInt: koffi.proto('int32', ['void *', koffi.out(koffi.pointer('int32'))]),
     putInt: koffi.proto('int32', ['void *', 'uint32']),
     parent: koffi.proto('int32', ['void *', 'void *', outPointer]),
+    compare: koffi.proto('int32', [
+      'void *',
+      'void *',
+      'void *',
+      koffi.out(koffi.pointer('int32')),
+    ]),
+    patternAs: koffi.proto('int32', ['void *', 'int32', koffi.pointer(GUID), outPointer]),
+    rect: koffi.proto('int32', ['void *', koffi.out(koffi.pointer(RECT))]),
   }
   const call = comCall(koffi)
   const release = (self: unknown) => call(self, VTABLE.release, protos.release)
@@ -153,8 +174,39 @@ export const loadUiaPort = (win: () => WinNative): UiaPort => {
   if (walkerResult < 0 || !walked[0]) throw failed('ControlViewWalker', walkerResult)
 
   const walker = walked[0]
+  /** Объект COM за обёрткой: CompareElements сравнивает сами объекты. */
+  const raws = new WeakMap<UiaElementRef, unknown>()
 
-  const wrap = (element: unknown): UiaElementRef => ({
+  /** Строка BSTR из вызова; освобождается здесь. */
+  const bstr = (self: unknown, index: number): string | null => {
+    const out: unknown[] = [null]
+
+    if (call(self, index, protos.getPointer, out) < 0) return null
+    if (!out[0]) return ''
+
+    try {
+      return koffi.decode.string16(out[0])
+    } finally {
+      freeString(out[0])
+    }
+  }
+
+  /** Сосед по дереву элементов управления: первый ребёнок, следующий; нет - null. */
+  const step = (index: number, element: unknown) => {
+    const out: unknown[] = [null]
+
+    return call(walker, index, protos.parent, element, out) >= 0 && out[0] ? wrap(out[0]) : null
+  }
+
+  const wrap = (element: unknown): UiaElementRef => {
+    const ref = wrapped(element)
+
+    raws.set(ref, element)
+
+    return ref
+  }
+
+  const wrapped = (element: unknown): UiaElementRef => ({
     controlType: () => {
       const out = [0]
 
@@ -186,9 +238,49 @@ export const loadUiaPort = (win: () => WinNative): UiaPort => {
     release: () => {
       release(element)
     },
+    value: () => {
+      const out: unknown[] = [null]
+      const iid = parseGuid(IID_IUI_AUTOMATION_VALUE_PATTERN)
+
+      if (call(element, VTABLE.patternAs, protos.patternAs, VALUE_PATTERN_ID, iid, out) < 0) {
+        return null
+      }
+
+      if (!out[0]) return null
+
+      try {
+        return bstr(out[0], VTABLE.currentValue)
+      } finally {
+        release(out[0])
+      }
+    },
+    height: () => {
+      const rect = { left: 0, top: 0, right: 0, bottom: 0 }
+
+      return call(element, VTABLE.boundingRectangle, protos.rect, rect) >= 0
+        ? rect.bottom - rect.top
+        : null
+    },
+    firstChild: () => step(VTABLE.firstChildElement, element),
+    nextSibling: () => step(VTABLE.nextSiblingElement, element),
   })
 
   return {
+    focused: () => {
+      const out: unknown[] = [null]
+
+      return call(automation, VTABLE.focusedElement, protos.getPointer, out) >= 0 && out[0]
+        ? wrap(out[0])
+        : null
+    },
+    same: (a, b) => {
+      const same = [0]
+
+      return (
+        call(automation, VTABLE.compareElements, protos.compare, raws.get(a), raws.get(b), same) >=
+          0 && same[0] !== 0
+      )
+    },
     windowPid: (at: Point) => {
       const native = win()
       const window = native.windowFromPoint(at)

@@ -1,3 +1,5 @@
+import type { ScreenText } from './screen-text'
+
 /** Точка экрана в точках macOS: начало - левый верхний угол главного дисплея (как у Electron). */
 export type Point = { x: number; y: number }
 
@@ -54,6 +56,11 @@ export type InputDriver = {
   /** Где теперь стрелка ИИ - только её картинка, курсор человека не трогается. */
   aim?: (at: Point) => void
   /**
+   * Поле с фокусом и переписка вокруг него текстом (ADR 0240): доступность macOS, UI Automation
+   * Windows. Нет - отправка сообщения на экране не сверяется и потому не идёт.
+   */
+  screenText?: ScreenText
+  /**
    * Буфер обмена для текста: есть у Windows, там текст вставляется, а не печатается знаками
    * (ADR 0058). У мака нет - знаки CoreGraphics доходят верно.
    */
@@ -69,6 +76,11 @@ export type HandClick = {
   count: number
   modifiers: readonly Modifier[]
   expect?: string | undefined
+  /**
+   * Последнее слово перед первым нажатием (ADR 0240): попадание уже сверено. Отказ - исключение,
+   * нажатия нет. Нет - обычный клик: кнопку отправки у набранного текста он не жмёт.
+   */
+  beforePress?: ((seen: ElementLookup) => void) | undefined
 }
 
 /** Элемент под точкой экрана: роль и имя словами, приложение, действует ли он по нажатию. */

@@ -626,8 +626,8 @@ describe.skipIf(!ready)(
       expect(after.groups.some((item) => item.groupId === group?.groupId)).toBe(false)
     }, 120_000)
 
-    it('сообщение в чат: строки - Shift+Enter, ничего не ушло, поле видно текстом и картинкой, Enter - одно сообщение', async () => {
-      json(await call('open', { url: `${base}/chat` }))
+    it('сообщение в чат: строки - Shift+Enter, ничего не ушло, поле видно текстом и картинкой, уходит только send', async () => {
+      const opened = json<{ tab: string }>(await call('open', { url: `${base}/chat` }))
 
       const chat = text(await call('snapshot'))
       const sentNow = async () =>
@@ -667,7 +667,33 @@ describe.skipIf(!ready)(
       expect(shot.width).toBeLessThan(700)
       expect(shot.height).toBeLessThan(250)
 
-      json(await call('press', { keys: 'Enter' }))
+      // Enter в поле сообщения с текстом не отправляет (ADR 0240): только send после слов человека.
+      const enter = await call('press', { keys: 'Enter' })
+
+      expect(enter.isError).toBe(true)
+      expect(text(enter)).toContain('Use the send tool')
+      expect(await sentNow()).toEqual([])
+
+      const plainRef = refOf(chat, '- textbox "Plain composer"')
+      const wrong = await call('send', {
+        field: plainRef,
+        text: 'Hi Ana,\nSee you at 5.\nBye!',
+        key: 'Enter',
+        approval: 'да, отправляй',
+      })
+
+      expect(wrong.isError).toBe(true)
+      expect(text(wrong)).toContain('they differ from line 2')
+      expect(await sentNow()).toEqual([])
+
+      json(
+        await call('send', {
+          field: plainRef,
+          text: short,
+          key: 'Enter',
+          approval: 'да, отправляй',
+        }),
+      )
       expect(await sentNow()).toEqual([['plain', short]])
 
       // Длинный текст - каждая строка вставкой; редактор вроде Lexical держит строки абзацами <p>,
@@ -701,8 +727,27 @@ describe.skipIf(!ready)(
       ).toBe(true)
       expect(await sentNow()).toHaveLength(1)
 
-      json(await call('press', { keys: 'Enter' }))
+      // Пока ответ ждал одобрения, Ана написала ещё: send не отправляет и показывает новое.
+      await cdp(tabIdOf(opened.tab), 'Runtime.evaluate', {
+        expression: "document.body.insertAdjacentHTML('beforeend', '<p>Ana: mejor el jueves</p>')",
+      })
+
+      const lexicalArgs = {
+        field: refOf(chat, '- textbox "Lexical composer"'),
+        text: message,
+        key: 'Enter',
+        approval: 'отправь',
+      }
+      const news = await call('send', lexicalArgs)
+
+      expect(news.isError).toBe(true)
+      expect(text(news)).toContain('> Ana: mejor el jueves')
+      expect(await sentNow()).toHaveLength(1)
+
+      // Человек одобрил снова - уходит, а то же сообщение вторым send без набора уже не уйдёт.
+      json(await call('send', lexicalArgs))
       expect((await sentNow())[1]).toEqual(['lexical', message])
+      expect((await call('send', lexicalArgs)).isError).toBe(true)
 
       // Многострочный текст с submit не уходит одним вызовом - и ничего не набирается.
       const blind = await call('type', {

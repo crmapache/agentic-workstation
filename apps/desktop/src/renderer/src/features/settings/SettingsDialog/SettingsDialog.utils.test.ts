@@ -1,3 +1,4 @@
+import type { TFunction } from 'i18next'
 import { it, expect, describe } from 'vitest'
 
 import type { ProviderInfo } from '@shared/providers'
@@ -7,6 +8,7 @@ import {
   nextFallback,
   reminderParts,
   reminderAmount,
+  updateCheckNote,
   clampPasteCollapse,
 } from './SettingsDialog.utils'
 
@@ -97,5 +99,32 @@ describe('напоминания о звонке', () => {
     expect(reminderAmount('')).toBeNull()
     expect(reminderAmount('1.5')).toBeNull()
     expect(reminderAmount('-3')).toBeNull()
+  })
+})
+
+describe('updateCheckNote', () => {
+  const t = ((key: string) => key) as unknown as TFunction
+
+  it('до нажатия - как IDE проверяет сама', () => {
+    expect(updateCheckNote(t, undefined, false)).toBe('settings.updates.auto')
+  })
+
+  it('новее нет - так и пишем', () => {
+    expect(updateCheckNote(t, { kind: 'current', latest: '0.1.81' }, false)).toBe(
+      'settings.updates.current',
+    )
+  })
+
+  it('выпуск не ответил или запрос не дошёл - не достучались', () => {
+    expect(updateCheckNote(t, { kind: 'unreachable', error: 'offline' }, false)).toBe(
+      'settings.updates.unreachable',
+    )
+    expect(updateCheckNote(t, undefined, true)).toBe('settings.updates.unreachable')
+  })
+
+  it('новая версия нашлась - о ней говорит своя строка ниже', () => {
+    expect(updateCheckNote(t, { kind: 'offered', version: '0.1.82' }, false)).toBe(
+      'settings.updates.auto',
+    )
   })
 })

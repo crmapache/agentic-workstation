@@ -18,6 +18,13 @@ export type UiaElementRef = {
   /** Родитель в дереве элементов управления; нет - null. */
   parent: () => UiaElementRef | null
   release: () => void
+  /** Текст поля (ValuePattern); шаблона нет - null (ADR 0240). */
+  value?: () => string | null
+  /** Высота в пикселях экрана (CurrentBoundingRectangle); не узнать - null. */
+  height?: () => number | null
+  /** Первый ребёнок и следующий сосед в дереве элементов управления; нет - null. */
+  firstChild?: () => UiaElementRef | null
+  nextSibling?: () => UiaElementRef | null
 }
 
 /** Что нужно от Windows: точки - пиксели экрана. */
@@ -28,6 +35,10 @@ export type UiaPort = {
   elementAt: (at: Point) => UiaElementRef | null
   /** Имя приложения процесса: имя его exe без расширения. */
   appName: (pid: number) => string
+  /** Элемент с фокусом клавиатуры (GetFocusedElement); нет - null (ADR 0240). */
+  focused?: () => UiaElementRef | null
+  /** Один ли это элемент (CompareElements). */
+  same?: (a: UiaElementRef, b: UiaElementRef) => boolean
 }
 
 /** Выше по дереву не идём: действующий предок кнопки - в паре шагов. */

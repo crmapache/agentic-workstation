@@ -5,6 +5,7 @@ import {
   Palette,
   Volume2,
   CalendarDays,
+  CircleArrowUp,
   MessageSquare,
   GitCommitHorizontal,
 } from 'lucide-react'
@@ -17,6 +18,7 @@ import { ChatPane } from './parts/ChatPane'
 import { GitPane } from './parts/GitPane'
 import { ServiceAiPane } from './parts/ServiceAiPane'
 import { SoundsPane } from './parts/SoundsPane'
+import { UpdatesPane } from './parts/UpdatesPane'
 import { VoicePane } from './parts/VoicePane'
 
 /**
@@ -31,4 +33,5 @@ export const SECTIONS: Record<SettingsSection, { icon: LucideIcon; Pane: Compone
   voice: { icon: Mic, Pane: VoicePane },
   git: { icon: GitCommitHorizontal, Pane: GitPane },
   calendar: { icon: CalendarDays, Pane: CalendarPane },
+  updates: { icon: CircleArrowUp, Pane: UpdatesPane },
 }

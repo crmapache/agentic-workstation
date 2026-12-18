@@ -188,6 +188,7 @@ export const createInvokeHandlers = (services: Services): InvokeHandlers => {
     ...createRemoteHandlers(services.remote),
 
     'updates:getStatus': () => updates.getStatus(),
+    'updates:check': () => updates.check(),
     'updates:install': () => updates.install(),
     'updates:dismiss': () => updates.dismiss(),
     'updates:openReleasePage': () => shell.openExternal(RELEASE_PAGE_URL),

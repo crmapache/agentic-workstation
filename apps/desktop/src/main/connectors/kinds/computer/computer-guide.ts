@@ -1,3 +1,4 @@
+import { SEND_RULE } from '../browser/browser-guide'
 import { IS_WINDOWS } from '../../../platform'
 
 /**
@@ -5,7 +6,7 @@ import { IS_WINDOWS } from '../../../platform'
  * настоящими мышью и клавиатурой (на маке - своей стрелкой ИИ, курсор человека остаётся у него), и где граница с коннектором Browser: страницы сайтов - его, всё вокруг них
  * и всё на странице, чего не могут его инструменты (ADR 0162), - здесь, потом обратно. На Windows - строка о том, что приложения от имени администратора ввод не принимают
  * (cmd - это Ctrl, говорят описания key и click). Сообщения людям (ADR 0095): абзацами, перевод
- * строки - Shift+Return, до Return - глазами по снимку. Клик по кнопке и пункту меню - с expect
+ * строки - Shift+Return, поле - глазами по снимку; отправляет только send (ADR 0240, SEND_RULE). Клик по кнопке и пункту меню - с expect
  * (ADR 0119): инструмент не нажмёт, если под точкой другое. Цепочка по одному снимку - одним
  * вызовом steps, и за краем окна список продолжается (ADR 0216). Длина - в пределе 4096 знаков пояснения
  * Claude Code вместе с описанием человека (ADR 0145, держит тест), поэтому повторы описаний
@@ -19,8 +20,9 @@ export const computerGuide = (isWindows: boolean): string =>
     'Click buttons, menu items, links and fields with expect (their label); check the answer is what you meant.',
     "Web pages: the Browser connector (server browser-chrome) if you have it, it works in the background. Here: Chrome itself (chrome:// pages, extensions menu, dialogs, file pickers), whatever Browser can't do on a page, and other apps; then back to Browser.",
     `If the user ${isWindows ? 'moves the mouse' : 'clicks or types'}, your action stops: screenshot and go on. Pause and Stop are theirs. Leave private things alone; ask in chat before anything that sends, buys or deletes.`,
-    'Messages to people: write paragraphs (type makes line breaks Shift+Return); before Return, check text, breaks and chat on the screenshot.',
-    'Several actions you can plan from one screenshot (click a field, type, press Return) - one steps call. Lists and pages go on past the window edge: scroll before you decide something is missing.',
+    'Messages to people: write paragraphs (type makes line breaks Shift+Return); check text, breaks and chat on the screenshot.',
+    SEND_RULE('Return'),
+    'Several actions you can plan from one screenshot (click a field, type, press Tab) - one steps call. Lists and pages go on past the window edge: scroll before you decide something is missing.',
     isWindows ? 'Windows: apps run as admin ignore your input, leave those steps to the user.' : '',
   ]
     .filter(Boolean)

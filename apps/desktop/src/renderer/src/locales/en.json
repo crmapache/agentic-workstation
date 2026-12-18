@@ -24,7 +24,19 @@
       "ai": "AI",
       "git": "Git",
       "voice": "Voice",
-      "calendar": "Calendar"
+      "calendar": "Calendar",
+      "updates": "Updates"
+    },
+    "updates": {
+      "description": "New versions of Agentic Workstation",
+      "helpLabel": "About updates",
+      "help": "The IDE looks for a new version every 10 minutes, after the computer wakes up and when you press Check now. A new version shows a notice in the corner of the window.\n\nClosing the notice doesn't lose the update: it waits here with its Update button, and the settings gear keeps a dot until you install it. The notice comes back after a restart, or right away when an even newer version comes out.\n\nUpdate downloads the new version, checks that it's signed like this one and restarts the IDE. When it can't be installed from the app (it doesn't run from Applications, the folder isn't writable, the build isn't signed), Download opens the releases page instead.",
+      "installed": "Version {{version}}",
+      "auto": "Checked every 10 minutes and after sleep",
+      "current": "This is the latest version",
+      "unreachable": "Could not reach the releases page. Check the connection and try again.",
+      "check": "Check now",
+      "checking": "Checking…"
     },
     "calendar": {
       "description": "Working time, call reminders and the morning sync of the call calendar",
@@ -902,7 +914,8 @@
         "scroll": "Scrolling {{detail}}",
         "type": "Typing",
         "key": "Pressing {{detail}}",
-        "open_app": "Opening {{detail}}"
+        "open_app": "Opening {{detail}}",
+        "send": "Sending the message"
       }
     }
   },
@@ -3847,6 +3860,10 @@
     "changes": {
       "modified": "Changes - uncommitted changes",
       "conflict": "Changes - merge conflict"
+    },
+    "settings": {
+      "available": "Settings - version {{version}} is available",
+      "failed": "Settings - update to {{version}} failed"
     }
   },
   "remote": {

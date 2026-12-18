@@ -53,7 +53,7 @@ const source = (fail?: Error) => {
 }
 
 describe('computer tools', () => {
-  it('reads with screenshot and zoom, and everything that touches the mouse or keys writes', () => {
+  it('reads with screenshot and zoom, everything that touches the mouse or keys writes, send is outbound', () => {
     const access = Object.fromEntries(COMPUTER_TOOLS.map((tool) => [tool.name, tool.access]))
 
     expect(access).toEqual({
@@ -67,6 +67,8 @@ describe('computer tools', () => {
       key: 'write',
       steps: 'write',
       open_app: 'write',
+      // Сообщение людям - только send, ступень отправки (ADR 0240).
+      send: 'outbound',
     })
   })
 
@@ -194,7 +196,7 @@ describe('computer tools', () => {
     expect(refused.content).toEqual([
       {
         type: 'text',
-        text: expect.stringMatching(/without submit.*press Return with key/) as unknown,
+        text: expect.stringMatching(/without submit.*send it with send/) as unknown,
       },
     ])
     expect(calls).toHaveLength(0)
@@ -208,7 +210,8 @@ describe('computer tools', () => {
     const type = COMPUTER_TOOLS.find((tool) => tool.name === 'type')
 
     expect(type?.description).toMatch(/Shift\+Return.*never a bare Return/)
-    expect(type?.description).toMatch(/check the field in the screenshot/)
+    expect(type?.description).toMatch(/Check the field in the screenshot/)
+    expect(type?.description).toMatch(/a message to people goes only with send/)
     expect(type?.inputSchema.properties).toHaveProperty('submit')
   })
 

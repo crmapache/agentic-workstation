@@ -15,7 +15,7 @@ export const typedAnswer = (result: Record<string, unknown>, check: FieldCheck):
       ...toolJson(result).content,
       {
         type: 'text',
-        text: `The field now reads ${JSON.stringify(check.text)} (\\n is a line break, \\n\\n a blank line). Before you send a message with Enter, check it${look}: the lines, the blank lines, the right chat.`,
+        text: `The field now reads ${JSON.stringify(check.text)} (\\n is a line break, \\n\\n a blank line). Check it${look}: the lines, the blank lines, the right chat. A message to people goes only with send, after the user approves this text.`,
       },
       ...(check.picture
         ? [{ type: 'image' as const, data: check.picture.data, mimeType: check.picture.mimeType }]

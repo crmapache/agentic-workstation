@@ -6,9 +6,9 @@ import type { BarButtonModel, BarButtonGroups, ActivityBarProps } from './Activi
 
 /**
  * Кнопки полосы одной формой: виды - с числом того, что ждёт человека, или, когда его нет,
- * точкой и светом зова; действия низа - как есть. Виды стоят в своей группе (редкие прижаты к
- * низу), действия - в самом низу, под ними. Горит показанный вид, а показанный не светит зовом:
- * свет тогда на его собственных вкладках.
+ * точкой и светом зова; действия низа - как есть, с точкой, если она у них есть (шестерёнка).
+ * Виды стоят в своей группе (редкие прижаты к низу), действия - в самом низу, под ними. Горит
+ * показанный вид, а показанный не светит зовом: свет тогда на его собственных вкладках.
  */
 export const barButtons = <ViewId extends string>(
   {
@@ -56,9 +56,10 @@ export const barButtons = <ViewId extends string>(
         id: action.id,
         icon: action.icon,
         name: action.name,
-        label: action.hint ?? action.name,
+        label: action.mark?.label ?? action.hint ?? action.name,
         active: action.active,
         count: 0,
+        mark: action.mark,
         onClick: action.onClick,
       })),
     ],

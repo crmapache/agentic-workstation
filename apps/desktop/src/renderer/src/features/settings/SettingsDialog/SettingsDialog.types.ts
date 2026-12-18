@@ -9,6 +9,7 @@ import type { VoiceSettings } from '@shared/voice'
 import type { ChoiceOption } from '@agentic-workstation/ui/ChoiceField.types'
 
 import type { VoicePreview } from '../settings.types'
+import type { UpdateNews } from '../../../state/updates.types'
 
 export type SettingRowProps = {
   label: string
@@ -83,4 +84,9 @@ export type ReminderRowProps = {
   minutes: number
   onChange: (minutes: number) => void
   onRemove: () => void
+}
+
+/** Строка новой версии в Settings → Updates: найдена, качается, ставится или не встала. */
+export type UpdateOfferRowProps = {
+  status: UpdateNews
 }

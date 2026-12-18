@@ -11,6 +11,7 @@ export const SETTINGS_SECTION_IDS = [
   'voice',
   'git',
   'calendar',
+  'updates',
 ] as const
 
 /** Минут в единице напоминания: в календаре оно хранится минутами. */

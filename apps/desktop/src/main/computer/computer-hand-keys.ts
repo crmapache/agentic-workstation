@@ -7,6 +7,7 @@ import type { KeyChord } from './computer-keys'
 import { pieces } from './computer-text'
 import { TYPE_RHYTHM_MAX, MODIFIER_LEAD_MS } from './computer.constants'
 import type { Keymap, Modifier, InputDriver, PasteSession } from './computer.types'
+import { refuseSendKey, refuseSendSubmit } from './screen-send-guards'
 
 const KEYS_TAKEN =
   'The user pressed a key or the mouse button while you were typing, so typing stopped partway: ' +
@@ -44,8 +45,14 @@ export class HandKeys {
     const typed = normalizeBreaks(text)
     const isRhythm = typed.length <= TYPE_RHYTHM_MAX
 
+    // submit в поле сообщения - отправка вслепую: её делает только send (ADR 0240).
+    if (submit) refuseSendSubmit(this.input)
+
     if (submit && isMultiline(typed)) {
-      throw new ComputerError('failed', multilineSubmitRefused('press Return with key'))
+      throw new ComputerError(
+        'failed',
+        multilineSubmitRefused('send it with send once the user approves it'),
+      )
     }
 
     this.hooks.reach()
@@ -88,8 +95,16 @@ export class HandKeys {
    * Сочетание клавиш repeat раз, как его жмёт человек: модификаторы - своими клавишами, клавиша
    * между ними держится как у руки. Один модификатор без клавиши - он сам нажат и отпущен.
    */
-  async press(chord: KeyChord, repeat: number, signal: AbortSignal): Promise<void> {
+  async press(
+    chord: KeyChord,
+    repeat: number,
+    signal: AbortSignal,
+    isSending = false,
+  ): Promise<void> {
     const { sleep, random } = this.motion
+
+    // Return при набранном в поле сообщения отправил бы его - только через send (ADR 0240).
+    if (!isSending) refuseSendKey(chord, this.keys, this.input)
 
     this.hooks.reach()
 

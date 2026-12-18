@@ -6,6 +6,7 @@ import type { Point, InputDriver } from './computer.types'
 import { createUiaFinder } from './uia-element'
 import type { UiaPort } from './uia-element'
 import { loadUiaPort } from './uia-native'
+import { uiaFocusedText, uiaConversation } from './uia-text'
 import { createWindowsClipboard } from './win-clipboard'
 import {
   GA_ROOT,
@@ -143,6 +144,8 @@ export const createWindowsInput = (lib: () => WinNative, points: WinScreen): Inp
 let native: WinNative | null = null
 let uia: UiaPort | null = null
 
+const uiaPort = () => (uia ??= loadUiaPort(winNative))
+
 const winNative = () => (native ??= loadWinNative())
 
 const toPixels = (at: Point) =>
@@ -156,5 +159,10 @@ const toPixels = (at: Point) =>
 export const windowsInput: InputDriver = {
   ...createWindowsInput(winNative, { toPixels, toDip: (at) => screen.screenToDipPoint(at) }),
   clipboard: createWindowsClipboard(LIVE_MOTION),
-  elementAt: createUiaFinder(() => (uia ??= loadUiaPort(winNative)), toPixels, process.pid),
+  elementAt: createUiaFinder(uiaPort, toPixels, process.pid),
+  // Поле с фокусом и переписка - сверка перед отправкой сообщения людям (ADR 0240).
+  screenText: {
+    focused: () => uiaFocusedText(uiaPort()),
+    conversation: () => uiaConversation(uiaPort()),
+  },
 }

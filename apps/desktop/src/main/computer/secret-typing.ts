@@ -1,5 +1,6 @@
 import { ComputerError } from './computer-error'
 import { LIVE_MOTION } from './computer-hand'
+import type { ComputerHand } from './computer-hand'
 import { isActedSince, windowsChangedAt } from './computer-seen'
 import type { Seen, Glance } from './computer-seen'
 import { REFOCUS_MS, REFOCUS_STEP_MS } from './computer.constants'
@@ -25,6 +26,20 @@ export type SecretHands = {
   still: (signal: AbortSignal) => Promise<void>
   type: (text: string, signal: AbortSignal) => Promise<void>
 }
+
+/** Руки секрета из клавиатуры системы и руки Computer Use; submit - Return после набора. */
+export const secretHands = (
+  keys: KeyPort,
+  hand: Pick<ComputerHand, 'waitForStill' | 'type'>,
+  glance: () => Glance,
+  submit: boolean,
+): SecretHands => ({
+  keys,
+  selfPid: process.pid,
+  glance,
+  still: (signal) => hand.waitForStill(signal),
+  type: (text, signal) => hand.type(text, signal, submit),
+})
 
 const TOUCHED_AFTER =
   'The user clicked, typed or scrolled after answering the vault question, so the secret was not typed.'

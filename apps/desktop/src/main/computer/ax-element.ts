@@ -36,6 +36,8 @@ export type AxNative = {
   /** Элемент CFArray по номеру (не свой объект: не освобождать) и длина массива. */
   item: (array: Ref, index: number) => Ref
   count: (array: Ref) => number
+  /** Один ли это объект системы (CFEqual): так узнаётся поле с фокусом в обходе окна. */
+  equal: (a: Ref, b: Ref) => boolean
 }
 
 const UTF8 = 0x08000100
@@ -113,6 +115,7 @@ const loadAx = (): AxNative => {
     axValue: ax.func('bool AXValueGetValue(void *value, int kind, _Out_ double *out)'),
     item: cf.func('void *CFArrayGetValueAtIndex(void *array, long index)'),
     count: (array) => Number(arrayCount(array)),
+    equal: cf.func('bool CFEqual(void *a, void *b)'),
   }
 }
 
@@ -176,7 +179,7 @@ const nodeOf = (lib: AxNative, element: Ref): MacAxNode => {
 }
 
 /** Имя приложения элемента: заголовок его AXApplication. */
-const appOf = (lib: AxNative, element: Ref): string => {
+export const appOf = (lib: AxNative, element: Ref): string => {
   const pid = [0]
 
   if (lib.pidOf(element, pid) !== AX_SUCCESS || !pid[0]) return ''

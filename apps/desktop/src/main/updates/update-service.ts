@@ -4,7 +4,7 @@ import { join, dirname } from 'node:path'
 import { powerMonitor } from 'electron'
 import { gt } from 'semver'
 
-import type { UpdateStatus, ManualUpdateReason } from '@shared/updates'
+import type { UpdateCheck, UpdateStatus, ManualUpdateReason } from '@shared/updates'
 
 import { IS_WINDOWS } from '../platform'
 import { findAppBundle, getManualUpdateReason, readDesignatedRequirement } from './app-bundle'
@@ -55,37 +55,24 @@ type Offer = {
   manualReason: ManualUpdateReason | null
 }
 
-/**
- * Итог проверки - тому, кто о ней попросил (коннектор IDE, ADR 0182): показано ли уведомление, а
- * если нет - почему.
- */
-export type UpdateCheck =
-  /** Новая версия есть, уведомление о ней - в окне IDE. */
-  | { kind: 'offered'; version: string }
-  /** Новее нет, или у новой нет сборки для этой платформы. */
-  | { kind: 'current'; latest: string }
-  /** Новая есть, но человек отложил её до перезапуска IDE. */
-  | { kind: 'dismissed'; version: string }
-  /** Новая уже качается или ставится. */
-  | { kind: 'busy'; version: string }
-  /** Манифест не прочитался: нет сети, GitHub не ответил. */
-  | { kind: 'unreachable'; error: string }
-
 const describeError = (error: unknown) => (error instanceof Error ? error.message : String(error))
 
 /**
- * Обновление приложения. Раз в 10 минут, после сна и по просьбе /build через коннектор IDE
- * смотрит манифест последнего релиза (ADR 0182); нашлась версия новее - сообщает окну. По
- * команде из окна качает zip, проверяет подпись, подменяет себя и перезапускается. Почему так, а не через
- * electron-updater, - docs/adr/0004-self-update.md. На Windows - установщик целиком с подписью
- * ключа выпуска, он ставит себя сам (ADR 0048).
+ * Обновление приложения. Раз в 10 минут, после сна, по просьбе /build через коннектор IDE
+ * (ADR 0182) и по кнопке в Settings → Updates (ADR 0239) смотрит манифест последнего релиза;
+ * нашлась версия новее - сообщает окну. По команде из окна качает zip, проверяет подпись,
+ * подменяет себя и перезапускается. Почему так, а не через electron-updater, -
+ * docs/adr/0004-self-update.md. На Windows - установщик целиком с подписью ключа выпуска, он
+ * ставит себя сам (ADR 0048).
  */
 export class UpdateService {
   private status: UpdateStatus = { kind: 'idle' }
   private offer: Offer | null = null
-  private dismissedVersion: string | null = null
   private lastProgressPercent = -1
-  /** Проверка, которая идёт сейчас: таймер, сон и коннектор, совпавшие по времени, ждут её. */
+  /**
+   * Проверка, которая идёт сейчас: таймер, сон, коннектор и кнопка, совпавшие по времени, ждут
+   * её.
+   */
   private pending: Promise<UpdateCheck> | null = null
 
   constructor(private readonly options: UpdateServiceOptions) {}
@@ -110,7 +97,7 @@ export class UpdateService {
 
   /**
    * Тихая проверка: нет сети или релизов - не повод тревожить человека, только
-   * строка в журнале. Итог - для того, кто попросил проверить (коннектор IDE).
+   * строка в журнале. Итог - для того, кто попросил проверить (коннектор IDE, кнопка Check now).
    */
   check(): Promise<UpdateCheck> {
     this.pending ??= this.lookup().finally(() => {
@@ -134,11 +121,13 @@ export class UpdateService {
         return { kind: 'current', latest: version }
       }
 
-      if (version === this.dismissedVersion) return { kind: 'dismissed', version }
-      // Уведомление о ней уже в окне (или сбой установки с повтором): проверка каждые 10 минут
-      // не должна заново рассылать то же самое и стирать причину сбоя.
-      if (this.offer?.manifest.version === version && this.isOfferShown()) {
-        return { kind: 'offered', version }
+      // Предложение о ней уже в окне (или сбой установки с повтором): проверка каждые 10 минут
+      // не должна заново рассылать то же самое, стирать причину сбоя и возвращать в угол
+      // уведомление, которое человек закрыл (ADR 0239).
+      const shown = this.shownOffer()
+
+      if (shown?.version === version) {
+        return shown.dismissed ? { kind: 'dismissed', version } : { kind: 'offered', version }
       }
 
       const manualReason = await getManualUpdateReason(
@@ -156,6 +145,7 @@ export class UpdateService {
         version,
         notes: manifest.notes,
         install: manualReason ? { mode: 'manual', reason: manualReason } : { mode: 'automatic' },
+        dismissed: false,
       })
 
       return { kind: 'offered', version }
@@ -174,15 +164,18 @@ export class UpdateService {
       : null
   }
 
-  private isOfferShown(): boolean {
-    return this.status.kind === 'available' || this.status.kind === 'failed'
+  /** Предложение, которое видит человек: новая версия или сбой её установки с повтором. */
+  private shownOffer(): Extract<UpdateStatus, { kind: 'available' | 'failed' }> | null {
+    const { status } = this
+
+    return status.kind === 'available' || status.kind === 'failed' ? status : null
   }
 
   /** Поставить найденную версию. Повторный вызов во время загрузки ничего не делает. */
   async install(): Promise<void> {
     const offer = this.offer
 
-    if (offer === null || !this.isOfferShown() || offer.manualReason !== null) return
+    if (offer === null || this.shownOffer() === null || offer.manualReason !== null) return
     if (IS_WINDOWS) return this.installOnWindows(offer)
 
     const { version } = offer.manifest
@@ -230,6 +223,7 @@ export class UpdateService {
         kind: 'failed',
         version,
         reason: error instanceof UpdateError ? error.reason : 'install',
+        dismissed: false,
       })
     }
   }
@@ -276,16 +270,20 @@ export class UpdateService {
         kind: 'failed',
         version,
         reason: error instanceof UpdateError ? error.reason : 'install',
+        dismissed: false,
       })
     }
   }
 
-  /** Отложить: до следующего запуска про эту версию не напоминаем. */
+  /**
+   * Закрыть уведомление в углу (ADR 0239). Версия не забывается: она ждёт в Settings → Updates
+   * и точкой на шестерёнке, кнопка там ставит её как прежде. До перезапуска в угол она не
+   * возвращается; вышла версия новее - встаёт новым уведомлением.
+   */
   dismiss(): UpdateStatus {
-    if (this.status.kind === 'available' || this.status.kind === 'failed') {
-      this.dismissedVersion = this.status.version
-      this.setStatus({ kind: 'idle' })
-    }
+    const shown = this.shownOffer()
+
+    if (shown && !shown.dismissed) this.setStatus({ ...shown, dismissed: true })
 
     return this.status
   }
