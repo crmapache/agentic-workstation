@@ -125,6 +125,26 @@ export const resolveSpace = (
 }
 
 /**
+ * Пространство проекта без записи в книгу: живая привязка, иначе пространство с ключом проекта
+ * (origin, дом, имя папки), которое resolveSpace отдал бы ему; null - доски у проекта нет.
+ * Для чтения со стороны (телефон, ADR 0232): resolveSpace завёл бы доску каждому проекту, на
+ * который просто посмотрели, и новое пространство ушло бы в облако.
+ */
+export const findSpace = (
+  book: TrackerBook,
+  place: TrackerPlace,
+  remote: string | null,
+  exists: (path: string) => boolean = existsSync,
+): string | null => {
+  const bound = book.binding(place.rootPath)
+  const boundRecord = bound ? book.get(bound) : undefined
+
+  if (isAlive(boundRecord) && boundRecord.kind === 'space') return boundRecord.id
+
+  return matchingSpace(book, keyOf(remote, place.home, basename(place.rootPath)), exists) ?? null
+}
+
+/**
  * Два компьютера завели пространство одного проекта, пока не видели друг друга (первый запуск
  * до первой синхронизации): проекты трекера переезжают в главное (живое с меньшим id), лишние
  * удаляются, привязки переставляются. Проекты подбираются и из уже удалённого двойника: другая

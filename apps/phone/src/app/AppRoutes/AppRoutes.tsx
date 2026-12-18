@@ -3,6 +3,8 @@ import type { ReactElement } from 'react'
 import { useRouter } from '../../lib/router.store'
 import { AccountsScreen } from '../../features/accounts/AccountsScreen/AccountsScreen'
 import { BoardScreen } from '../../features/board/BoardScreen/BoardScreen'
+import { CalendarScreen } from '../../features/calendar/CalendarScreen/CalendarScreen'
+import { EventScreen } from '../../features/calendar/EventScreen/EventScreen'
 import { ConnectorsScreen } from '../../features/connectors/ConnectorsScreen/ConnectorsScreen'
 import { ConversationScreen } from '../../features/conversation/ConversationScreen/ConversationScreen'
 import { HistoryScreen } from '../../features/history/HistoryScreen/HistoryScreen'
@@ -19,6 +21,9 @@ import { ScenariosScreen } from '../../features/scenarios/ScenariosScreen/Scenar
 import { ScheduleScreen } from '../../features/scenarios/ScheduleScreen/ScheduleScreen'
 import { SearchScreen } from '../../features/search/SearchScreen/SearchScreen'
 import { StartScenarioScreen } from '../../features/start-scenario/StartScenarioScreen/StartScenarioScreen'
+import { TasksScreen } from '../../features/tasks/TasksScreen/TasksScreen'
+import { CardScreen } from '../../features/tracker/CardScreen/CardScreen'
+import { TrackerScreen } from '../../features/tracker/TrackerScreen/TrackerScreen'
 
 /**
  * Экран по адресу. Ключ - сам адрес: другой разговор - новый экран, без остатков прежнего. Тип
@@ -62,6 +67,16 @@ export const AppRoutes = (): ReactElement => {
       return <RunScreen key={route.runId} route={route} />
     case 'stepLog':
       return <StepLogScreen key={`${route.runId}|${route.stepKey}`} route={route} />
+    case 'calendar':
+      return <CalendarScreen key={route.agentId} route={route} />
+    case 'event':
+      return <EventScreen key={`${route.day}|${route.eventKey}`} route={route} />
+    case 'tasks':
+      return <TasksScreen key={route.agentId} route={route} />
+    case 'tracker':
+      return <TrackerScreen key={route.projectKey} route={route} />
+    case 'card':
+      return <CardScreen key={route.cardId} route={route} />
     case 'machines':
     case 'notFound':
       return <MachinesScreen />

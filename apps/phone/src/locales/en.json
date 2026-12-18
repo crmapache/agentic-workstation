@@ -251,7 +251,7 @@
       "worktreeDirty": "The worktree has changes that are not committed.",
       "providerMissing": "This provider is not available on the computer.",
       "chatOnly": "This AI works only in its own chat: Google does not allow Antigravity to run unattended.",
-      "notSupported": "The provider of this conversation cannot do this.",
+      "notSupported": "The IDE has not started its calendar and tracker yet. Try again in a moment.",
       "effortUnavailable": "The provider of this conversation does not offer this effort.",
       "noClaude": "Claude Code is not found on the computer.",
       "runBusy": "The run is busy. Try again in a moment.",
@@ -276,7 +276,10 @@
     },
     "questionGone": "This question was already answered.",
     "runMoved": "The run changed since this screen was drawn. Check it and try again.",
-    "partsRefused": "The IDE could not put the message together. Send it again."
+    "partsRefused": "The IDE could not put the message together. Send it again.",
+    "failedBecause": {
+      "tooBig": "This is too big to show on the phone. Open it in the IDE."
+    }
   },
   "pairing": {
     "title": "Pair with your IDE",
@@ -1244,5 +1247,176 @@
       "missing": "This reply is no longer in the chat",
       "other": "The reply was not read aloud"
     }
+  },
+  "tabs": {
+    "label": "Sections",
+    "projects": "Projects",
+    "calendar": "Calendar",
+    "tasks": "Tasks",
+    "withDue_one": "{{tab}}, {{count}} due",
+    "withDue_other": "{{tab}}, {{count}} due"
+  },
+  "planning": {
+    "oldIde": {
+      "title": "Update the IDE",
+      "description": "This version of Agentic Workstation does not send the calendar and tracker to the phone yet."
+    }
+  },
+  "due": {
+    "today": "Today",
+    "tomorrow": "Tomorrow",
+    "yesterday": "Yesterday"
+  },
+  "calendar": {
+    "loading": "Getting the calendar",
+    "today": "Today",
+    "sync": "Sync calendars",
+    "syncing": "Syncing…",
+    "synced": "Synced {{when}}",
+    "neverSynced": "Not synced yet",
+    "failed_one": "{{count}} failed",
+    "failed_other": "{{count}} failed",
+    "cut": "Not every meeting of this week fit. The rest is in the IDE.",
+    "week": "Week",
+    "previousWeek": "Previous week",
+    "nextWeek": "Next week",
+    "hours": "Meetings by the hour",
+    "allDay": "All day",
+    "noTitle": "(No title)",
+    "block": "{{title}}, {{time}}",
+    "blockClash": "{{title}}, {{time}}, overlaps another call",
+    "tags": {
+      "tentative": "Maybe",
+      "declined": "Declined",
+      "cancelled": "Cancelled"
+    },
+    "formats": {
+      "call": "Call",
+      "in-person": "In person",
+      "unknown": "Meeting"
+    },
+    "gone": "This meeting is not in the calendar anymore",
+    "now": "Now",
+    "startsIn": "in {{time}}",
+    "minutes_one": "{{count}} min",
+    "minutes_other": "{{count}} min",
+    "hours_one": "{{count}} h",
+    "hours_other": "{{count}} h",
+    "hoursMinutes": "{{hours}} h {{minutes}} min",
+    "overlap": "Overlap",
+    "facts": "About the meeting",
+    "calendars_one": "Calendar",
+    "calendars_other": "Calendars",
+    "unknownCalendar": "Unknown calendar",
+    "myAnswer": "My answer",
+    "response": {
+      "accepted": "Accepted",
+      "tentative": "Maybe",
+      "declined": "Declined",
+      "pending": "Not answered",
+      "organizer": "You organize it",
+      "unknown": "Unknown"
+    },
+    "where": "Where",
+    "organizer": "Organizer",
+    "guests": "Guests",
+    "showAll_one": "Show all {{count}}",
+    "showAll_other": "Show all {{count}}",
+    "links": "Links",
+    "openInCalendar": "Open in calendar",
+    "join": "Join"
+  },
+  "tasks": {
+    "title": "Tasks",
+    "loading": "Getting the tasks",
+    "open_one": "{{count}} open in all projects",
+    "open_other": "{{count}} open in all projects",
+    "filter": "Projects",
+    "all": "All",
+    "chip": "{{name}} {{count}}",
+    "buckets": {
+      "doing": "In progress",
+      "overdue": "Overdue",
+      "today": "Today",
+      "tomorrow": "Tomorrow",
+      "week": "This week",
+      "later": "Later",
+      "none": "No date"
+    },
+    "showMore_one": "Show {{count}} more",
+    "showMore_other": "Show {{count}} more",
+    "cut": "Not every task fit. Tasks with later dates are in the IDE.",
+    "empty": {
+      "title": "Nothing open",
+      "description": "Tasks of the tracker boards of this IDE show up here."
+    }
+  },
+  "tracker": {
+    "title": "Tracker",
+    "loading": "Getting the board",
+    "card": "Task",
+    "noTitle": "(No title)",
+    "projects": "Tracker projects",
+    "flows": "Flows",
+    "flowChip": "{{title}} {{count}}",
+    "todayGroup": "Today · {{title}}",
+    "openOf": "{{open}} of {{total}}",
+    "noTasks": "No tasks",
+    "doneCount_one": "{{count}} done",
+    "doneCount_other": "{{count}} done",
+    "hiddenDone_one": "{{count}} more done, in the IDE",
+    "hiddenDone_other": "{{count}} more done, in the IDE",
+    "empty": {
+      "title": "No board yet",
+      "description": "This project has no tracker board. Make one in the IDE."
+    },
+    "emptyFlow": "This flow has no groups",
+    "open": "Open",
+    "done": "Done",
+    "doing": "In progress",
+    "waits": "Waits for other tasks",
+    "waitsFor": "Waits {{numbers}}",
+    "waitsCount_one": "Waits for {{count}} task",
+    "waitsCount_other": "Waits for {{count}} tasks",
+    "priority": "P{{level}}",
+    "runState": {
+      "waiting": "In queue",
+      "running": "Running",
+      "done": "Done by scenario",
+      "failed": "Scenario failed",
+      "stopped": "Scenario stopped",
+      "skipped": "Skipped",
+      "refused": "Queue needs you",
+      "gone": "Out of queue"
+    },
+    "facts": "About the task",
+    "repeats": "Repeats",
+    "repeat": {
+      "every": {
+        "day": "Every day",
+        "week": "Every week",
+        "month": "Every month",
+        "year": "Every year"
+      },
+      "everyN": {
+        "day_one": "Every {{count}} day",
+        "day_other": "Every {{count}} days",
+        "week_one": "Every {{count}} week",
+        "week_other": "Every {{count}} weeks",
+        "month_one": "Every {{count}} month",
+        "month_other": "Every {{count}} months",
+        "year_one": "Every {{count}} year",
+        "year_other": "Every {{count}} years"
+      },
+      "on": "on {{days}}",
+      "fromDone": "after it is done"
+    },
+    "scenario": "Scenario",
+    "scenarioGone": "Scenario not on the shelves",
+    "waitsTitle": "Waits for",
+    "unblocksTitle": "Unblocks",
+    "doneOf": "{{done}} of {{total}} done",
+    "description": "Description",
+    "cardGone": "This task is not on the board anymore"
   }
 }

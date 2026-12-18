@@ -1,0 +1,40 @@
+@use '@agentic-workstation/ui/mixins' as *;
+
+// Номер первым словом заголовка (ADR 0229): тише и моноширинно, цифры одной ширины - номера
+// списка стоят ровно друг под другом. Кегль - заголовка: в одной строке подписи на одной базовой
+// линии.
+.number {
+  @include code-font;
+
+  margin-right: var(--space-1-5);
+  color: var(--color-fg-subtle);
+  font-variant-numeric: tabular-nums;
+}
+
+// Сделанная - зачёркнута и тише, номер не зачёркнут: он остаётся именем карточки.
+.done {
+  text-decoration: line-through;
+  text-decoration-color: var(--color-fg-faint);
+}
+
+.mark {
+  display: block;
+  flex: none;
+  width: var(--size-icon-md);
+  height: var(--size-icon-md);
+  color: var(--color-fg-subtle);
+}
+
+.doing {
+  color: var(--color-info);
+}
+
+.check {
+  display: flex;
+}
+
+.text {
+  @include truncate;
+
+  min-width: 0;
+}

@@ -30,6 +30,11 @@ export type ScreenProps = {
   dock?: ReactNode | undefined
   /** Прибито к низу над полосой «домой»: решение, поле ввода, главные кнопки экрана. */
   footer?: ReactNode | undefined
+  /**
+   * Нижние вкладки верхних экранов (TabBar, ADR 0232): под низом, над полосой «домой» - они
+   * занимают её поле сами. Уведомления встают над ними.
+   */
+  tabs?: ReactNode | undefined
   bodyRef?: Ref<HTMLDivElement> | undefined
   children: ReactNode
 }

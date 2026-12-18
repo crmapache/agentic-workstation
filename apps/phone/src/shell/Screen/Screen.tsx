@@ -12,9 +12,9 @@ import type { ScreenProps } from './Screen.types'
 /**
  * Экран телефона: шапка (назад, заголовок, настройки предмета), полоса связи с IDE экрана,
  * прокручиваемое тело, полоса над низом и низ над полосой «домой» - главные действия под большим
- * пальцем. Уведомления встают сразу над низом и не закрывают его кнопки. Высота - по видимой части
- * экрана (dvh): клавиатура и панели браузера её не перекрывают; у приложения с экрана «Домой» -
- * весь экран (vh).
+ * пальцем, а у верхних экранов - вкладки. Уведомления встают сразу над низом (или вкладками) и не
+ * закрывают его кнопки. Высота - по видимой части экрана (dvh): клавиатура и панели браузера её не
+ * перекрывают; у приложения с экрана «Домой» - весь экран (vh).
  */
 export const Screen = ({
   title,
@@ -26,6 +26,7 @@ export const Screen = ({
   overlay,
   dock,
   footer,
+  tabs,
   bodyRef,
   children,
 }: ScreenProps) => {
@@ -63,12 +64,19 @@ export const Screen = ({
         {overlay}
       </div>
       {dock}
-      {footer ? (
+      {footer && (
         <footer className={styles.footer}>
           <Toasts />
           {footer}
         </footer>
-      ) : (
+      )}
+      {tabs && (
+        <div className={styles.tabs}>
+          {!footer && <Toasts />}
+          {tabs}
+        </div>
+      )}
+      {!footer && !tabs && (
         <div className={styles.toastsAnchor}>
           <Toasts />
         </div>

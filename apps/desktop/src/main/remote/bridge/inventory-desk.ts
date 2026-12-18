@@ -1,4 +1,5 @@
 import type { AgentMessage } from '@agentic-workstation/remote-protocol/agent-messages'
+import type { PlanningRevisions } from '@agentic-workstation/remote-protocol/planning-wire-types'
 
 import type { BridgePorts } from './bridge-ports'
 import type { StatusClock } from './conversation-wire'
@@ -7,6 +8,18 @@ import { fitValue } from './fit'
 import { inventoryOf, inventoryPrint } from './inventory'
 import type { ModeGate } from './mode-gate'
 import type { ProjectKeys } from './project-keys'
+
+/**
+ * Версии календаря и трекера (ADR 0232): номер сменился - список уходит заново, и телефон
+ * перечитывает открытый экран. Пока они не поднялись - null, поля в списке нет.
+ */
+const planningRevisions = (ports: BridgePorts): PlanningRevisions | null => {
+  const sources = ports.planning?.sources
+
+  return sources
+    ? { calendar: sources.calendar.revision(), tracker: sources.tracker.revision() }
+    : null
+}
 
 /** Начало хода, вопрос и ответ приходят за миллисекунды - список шлётся один раз. */
 const DEBOUNCE_MS = 300
@@ -116,6 +129,7 @@ export class InventoryDesk {
       epoch: this.host.epoch,
       now: Date.now(),
       voice: ports.voice?.capability,
+      planning: planningRevisions(ports),
     })
     const fitted = fitValue(inventory, undefined, this.host.redact())
 

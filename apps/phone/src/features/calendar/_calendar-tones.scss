@@ -1,0 +1,37 @@
+// Цвет календаря (ADR 0114): .toneN ставит --tone, плашки и точки красятся им - как миксин окна IDE.
+// Цвет источнику выбирает человек; номер приходит от IDE.
+@mixin calendar-tones {
+  .tone0 {
+    --tone: var(--color-calendar-0);
+  }
+
+  .tone1 {
+    --tone: var(--color-calendar-1);
+  }
+
+  .tone2 {
+    --tone: var(--color-calendar-2);
+  }
+
+  .tone3 {
+    --tone: var(--color-calendar-3);
+  }
+
+  .tone4 {
+    --tone: var(--color-calendar-4);
+  }
+
+  .tone5 {
+    --tone: var(--color-calendar-5);
+  }
+
+  // Точка цвета календаря: под днём недели, у дубля на плашке, в карточке встречи.
+  .dot {
+    display: block;
+    flex: none;
+    width: var(--size-status-dot);
+    height: var(--size-status-dot);
+    border-radius: var(--radius-full);
+    background: var(--tone, var(--color-calendar-0));
+  }
+}

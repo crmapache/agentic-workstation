@@ -165,6 +165,11 @@ export class RemoteService {
     this.line?.tasksChanged()
   }
 
+  /** Календарь или трекер поменялись: телефону - их новые версии (ADR 0232). */
+  planningChanged(): void {
+    this.line?.planningChanged()
+  }
+
   workspaceChanged(): void {
     this.line?.workspaceChanged()
   }

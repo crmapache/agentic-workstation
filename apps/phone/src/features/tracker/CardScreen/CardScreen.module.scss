@@ -1,0 +1,84 @@
+@use '@agentic-workstation/ui/mixins' as *;
+
+.head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1-5);
+}
+
+// Знак состояния - у первой строки заголовка, а не по середине длинного заголовка.
+.titleRow {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  font-size: var(--font-size-lg);
+  line-height: var(--line-height-snug);
+}
+
+.mark {
+  @include mark-on-first-line(var(--size-icon-md));
+
+  display: flex;
+}
+
+.title {
+  @include first-line-cap-centered;
+
+  margin: 0;
+  color: var(--color-fg-strong);
+  font-size: inherit;
+  font-weight: var(--font-weight-semibold);
+  line-height: inherit;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+.done {
+  color: var(--color-fg-muted);
+  text-decoration: line-through;
+  text-decoration-color: var(--color-fg-faint);
+}
+
+.subtitle {
+  margin: 0;
+  color: var(--color-fg-muted);
+  font-size: var(--font-size-sm);
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--color-fg-muted);
+  font-size: var(--font-size-xs);
+}
+
+.factIcon {
+  display: block;
+  flex: none;
+  width: var(--size-icon-md);
+  height: var(--size-icon-md);
+  color: var(--color-fg-subtle);
+}
+
+.number {
+  @include code-font;
+
+  margin-right: var(--space-1-5);
+  color: var(--color-fg-subtle);
+  font-variant-numeric: tabular-nums;
+}
+
+.check {
+  display: flex;
+}
+
+// Описание - листом, как ответ в ленте: текст выделяется и копируется.
+.description {
+  padding: var(--space-3);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background-color: var(--color-surface-panel);
+  user-select: text;
+}

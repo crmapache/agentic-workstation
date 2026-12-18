@@ -10,6 +10,7 @@ import {
   COMMAND_PATIENCE_MS,
   MAY_ARRIVE_IN_PARTS,
 } from './commands'
+import { CALENDAR_SPAN_MAX_MS } from './planning-commands'
 
 const CONVERSATION = '6f1c2b8e-1d2a-4c3b-9e8f-0a1b2c3d4e5f'
 
@@ -187,6 +188,28 @@ describe('команды телефона уровня ACC', () => {
     for (const [name, ms] of Object.entries(COMMAND_PATIENCE_MS)) {
       expect(COMMAND_NAMES).toContain(name)
       expect(ms).toBeGreaterThan(60_000)
+    }
+  })
+
+  it('календарь и трекер - только чтение: период не пустой и не длиннее месяца, id без путей', () => {
+    const day = 24 * 60 * 60 * 1000
+    const from = Date.UTC(2026, 11, 14)
+
+    expect(ok('calendar.events', { from, to: from + 7 * day })).toBe(true)
+    expect(ok('calendar.events', { from, to: from + CALENDAR_SPAN_MAX_MS })).toBe(true)
+    expect(ok('calendar.events', { from, to: from + CALENDAR_SPAN_MAX_MS + 1 })).toBe(false)
+    expect(ok('calendar.events', { from, to: from })).toBe(false)
+    expect(ok('calendar.events', { from: from + day, to: from })).toBe(false)
+    expect(ok('calendar.events', { from: 1.5, to: day })).toBe(false)
+    expect(ok('calendar.sync', {})).toBe(true)
+    expect(ok('tracker.board', { projectKey: PROJECT })).toBe(true)
+    expect(ok('tracker.board', { projectKey: '/Users/max/p' })).toBe(false)
+    expect(ok('tracker.card', { projectKey: PROJECT, cardId: CONVERSATION })).toBe(true)
+    expect(ok('tracker.card', { projectKey: PROJECT, cardId: '../card' })).toBe(false)
+    expect(ok('tracker.tasks', {})).toBe(true)
+
+    for (const name of ['tracker.apply', 'tracker.send', 'calendar.respond']) {
+      expect(REFUSED_COMMANDS).toContain(name)
     }
   })
 })

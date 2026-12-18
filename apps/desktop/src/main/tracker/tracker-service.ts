@@ -8,7 +8,7 @@ import { healOrphans } from './tracker-heal'
 import { healNumbers, cardWithNumber } from './tracker-numbers'
 import { applyOp } from './tracker-ops'
 import type { TrackerPlace } from './tracker-spaces'
-import { resolveSpace, mergeTwinSpaces } from './tracker-spaces'
+import { findSpace, resolveSpace, mergeTwinSpaces } from './tracker-spaces'
 import { TrackerTree } from './tracker-tree'
 import type { CardLocal, RunStateOf } from './tracker-view'
 import { boardOf, expiredArchives } from './tracker-view'
@@ -16,6 +16,11 @@ import { boardOf, expiredArchives } from './tracker-view'
 export type TrackerEvents = {
   /** Доска проекта поменялась (своя правка, облако, очередь сценариев). */
   onBoard: (board: TrackerBoard) => void
+  /**
+   * Что-то в трекере поменялось - на любой доске, смотрят её в окне или нет. Телефон (ADR 0232)
+   * читает доски сам и по этому знаку перечитывает открытый экран.
+   */
+  onChange?: (() => void) | undefined
 }
 
 export type TrackerOptions = {
@@ -55,6 +60,8 @@ export class TrackerService {
    */
   private synced: boolean
   private staleSince = 0
+  /** Номер перемены трекера: растёт с каждой перерисовкой (ADR 0232). */
+  private changes = 0
 
   constructor(private readonly options: TrackerOptions) {
     this.now = options.now ?? Date.now
@@ -102,14 +109,7 @@ export class TrackerService {
 
   /** Пространство проекта IDE на этом компьютере (новое, если доски ещё не было). */
   async spaceOf(place: TrackerPlace): Promise<string> {
-    let remote = this.remotes.get(place.rootPath)
-
-    if (!remote) {
-      remote = this.remoteOf(place.rootPath)
-      this.remotes.set(place.rootPath, remote)
-    }
-
-    const spaceId = resolveSpace(this.book, place, await remote)
+    const spaceId = resolveSpace(this.book, place, await this.remoteFor(place.rootPath))
 
     this.watched.set(place.rootPath, place)
 
@@ -118,6 +118,21 @@ export class TrackerService {
 
   async board(place: TrackerPlace): Promise<TrackerBoard> {
     return this.boardIn(place.rootPath, await this.spaceOf(place))
+  }
+
+  /**
+   * Доска проекта, если она у него есть, - без заведения и без привязки (ADR 0232): телефон
+   * смотрит доски всех проектов машины, и board завёл бы пустую каждому. null - доски нет.
+   */
+  async boardIfAny(place: TrackerPlace): Promise<TrackerBoard | null> {
+    const spaceId = findSpace(this.book, place, await this.remoteFor(place.rootPath))
+
+    return spaceId ? this.boardIn(place.rootPath, spaceId) : null
+  }
+
+  /** Номер перемены трекера: телефон сверяет его, чтобы перечитать доску или задачи. */
+  get revision(): number {
+    return this.changes
   }
 
   /**
@@ -202,6 +217,18 @@ export class TrackerService {
     await this.book.flush()
   }
 
+  /** Origin проекта - один раз на путь: git читается с диска. */
+  private remoteFor(rootPath: string): Promise<string | null> {
+    let remote = this.remotes.get(rootPath)
+
+    if (!remote) {
+      remote = this.remoteOf(rootPath)
+      this.remotes.set(rootPath, remote)
+    }
+
+    return remote
+  }
+
   private boardIn(rootPath: string, spaceId: string): TrackerBoard {
     return boardOf(new TrackerTree(this.book.records()), spaceId, rootPath, this.local())
   }
@@ -212,6 +239,8 @@ export class TrackerService {
 
     this.redraw = setTimeout(() => {
       this.redraw = null
+      this.changes += 1
+      this.options.events.onChange?.()
 
       for (const [rootPath] of this.watched) {
         const spaceId = this.book.binding(rootPath)

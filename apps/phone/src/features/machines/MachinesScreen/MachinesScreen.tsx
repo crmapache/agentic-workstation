@@ -11,6 +11,7 @@ import { Banner } from '../../../shell/Banner/Banner'
 import { ListGroup } from '../../../shell/ListGroup/ListGroup'
 import { ListRow } from '../../../shell/ListRow/ListRow'
 import { Screen } from '../../../shell/Screen/Screen'
+import { TabBar } from '../../../shell/TabBar/TabBar'
 import styles from './MachinesScreen.module.scss'
 import { MachineSection } from './parts/MachineSection'
 import { NotificationsSection } from './parts/NotificationsSection'
@@ -20,7 +21,8 @@ import { NotificationsSection } from './parts/NotificationsSection'
  * ключом IDE, путь на диске сюда не приходит. Под ними - уведомления: сюда телефон приходит
  * сразу после пары, здесь их и предлагают. Пара вставленным адресом (приложение с экрана «Домой»
  * адрес из камеры не получает) - главная кнопка, пока пусто, а потом строкой в самом конце
- * списка: вторую IDE парят редко, и место под пальцем ей не нужно.
+ * списка: вторую IDE парят редко, и место под пальцем ей не нужно. Внизу - вкладки к календарю и
+ * задачам машины (ADR 0232).
  */
 export const MachinesScreen = () => {
   const { t } = useTranslation()
@@ -34,7 +36,8 @@ export const MachinesScreen = () => {
     <Screen
       title={t('machines.title')}
       back={false}
-      banner={!client.persistent && <Banner tone="warning" text={t('machines.notPersistent')} />}>
+      banner={!client.persistent && <Banner tone="warning" text={t('machines.notPersistent')} />}
+      tabs={<TabBar current="projects" />}>
       {machines.length === 0 ? (
         <EmptyState
           icon={Smartphone}

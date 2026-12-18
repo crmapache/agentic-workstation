@@ -1,3 +1,4 @@
+import type { PlanningRevisions } from './planning-wire-types'
 import type {
   Machine,
   RunWire,
@@ -74,6 +75,11 @@ export type InventoryMessage = Versioned & {
   voice?: { available: boolean; reason?: 'off' | 'noKey' | undefined } | undefined
   providers: ProviderCaps[]
   projects: InventoryProject[]
+  /**
+   * Календарь и трекер (ADR 0232): номера их версий. Сменился номер - телефон перечитывает
+   * открытый экран календаря, доски или задач. Нет поля - IDE старше: их телефону она не даёт.
+   */
+  planning?: PlanningRevisions | undefined
 }
 
 /**

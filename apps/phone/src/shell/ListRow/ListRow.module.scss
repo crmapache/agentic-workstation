@@ -60,6 +60,33 @@
   line-height: var(--line-height-snug);
 }
 
+// Две строки заголовка, дальше многоточие: имя задачи узнают по словам, а не по началу.
+.wrap {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+// Знак - у первой строки заголовка (отметка дела): строка ровняется по верху, знак встаёт на
+// середину первой строки, а её текст - серединой заглавных туда же (ADR 0184). Кегль и межстрочный
+// знак берёт у заголовка: 1lh у них один.
+.firstLine {
+  align-items: flex-start;
+
+  .leading {
+    @include mark-on-first-line(var(--size-icon-md));
+
+    font-size: var(--font-size-md);
+    line-height: var(--line-height-snug);
+  }
+
+  .title {
+    @include first-line-cap-centered;
+  }
+}
+
 // Заголовок без описания стоит в строке один - серединой заглавных по середине строки, на одной
 // линии с меткой сбоку (ADR 0184). С описанием это блок из двух строк, его не трогаем.
 .title:only-child {

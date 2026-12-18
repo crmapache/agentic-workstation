@@ -54,6 +54,28 @@ const EXAMPLES: { [N in Route['name']]: Extract<Route, { name: N }>[] } = {
     },
     { name: 'stepLog', agentId: AGENT, projectKey: PROJECT, runId: 'r-1', stepKey: 'head' },
   ],
+  calendar: [
+    { name: 'calendar', agentId: AGENT },
+    { name: 'calendar', agentId: AGENT, day: '2026-12-18' },
+  ],
+  event: [
+    {
+      name: 'event',
+      agentId: AGENT,
+      day: '2026-12-18',
+      eventKey: '040000008200E00074C5B7101A82E008@outlook.com/2026-12-18T15:30:00Z',
+    },
+  ],
+  tasks: [{ name: 'tasks', agentId: AGENT }],
+  tracker: [{ name: 'tracker', agentId: AGENT, projectKey: PROJECT }],
+  card: [
+    {
+      name: 'card',
+      agentId: AGENT,
+      projectKey: PROJECT,
+      cardId: '9dedfc1e-b2aa-40b3-85f5-1d7a6079a4a7',
+    },
+  ],
   notFound: [],
 }
 
@@ -86,6 +108,36 @@ describe('адреса экранов', () => {
     })
 
     expect(path).toBe(`/m/${AGENT}/p/${PROJECT}/r/r-1/log/build%3Acard%3A1`)
+  })
+
+  it('календарь и задачи - вкладки машины; встреча - к своему дню, карточка - к доске', () => {
+    expect(parentOf({ name: 'calendar', agentId: AGENT, day: '2026-12-18' })).toEqual({
+      name: 'machines',
+    })
+    expect(parentOf({ name: 'tasks', agentId: AGENT })).toEqual({ name: 'machines' })
+    expect(parentOf(EXAMPLES.event[0] as Route)).toEqual({
+      name: 'calendar',
+      agentId: AGENT,
+      day: '2026-12-18',
+    })
+    expect(parentOf(EXAMPLES.card[0] as Route)).toEqual({
+      name: 'tracker',
+      agentId: AGENT,
+      projectKey: PROJECT,
+    })
+    expect(parentOf(EXAMPLES.tracker[0] as Route)).toEqual({
+      name: 'project',
+      agentId: AGENT,
+      projectKey: PROJECT,
+    })
+  })
+
+  it('ключ встречи закодирован; кривой или пустой день - не экран календаря', () => {
+    const path = routePath(EXAMPLES.event[0] as Route)
+
+    expect(path).toContain('/e/040000008200E00074C5B7101A82E008%40outlook.com%2F2026')
+    expect(parseRoute(`/m/${AGENT}/calendar/2026-1-18`)).toEqual({ name: 'notFound' })
+    expect(parseRoute(`/m/${AGENT}/calendar/2026-12-18/e/%E0%A4%A`)).toEqual({ name: 'notFound' })
   })
 
   it('назад с открытого по ссылке экрана - к проекту, с проекта - к машинам', () => {

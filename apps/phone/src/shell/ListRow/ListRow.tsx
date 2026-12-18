@@ -21,12 +21,14 @@ export const ListRow = ({
   aside,
   onClick,
   muted,
+  wrap,
+  markFirstLine,
 }: ListRowProps) => {
   const content = (
     <>
       {leading && <span className={styles.leading}>{leading}</span>}
       <span className={styles.texts}>
-        <span className={styles.title} data-case={letterCase(title)}>
+        <span className={clsx(styles.title, wrap && styles.wrap)} data-case={letterCase(title)}>
           {title}
         </span>
         {description && <span className={styles.description}>{description}</span>}
@@ -39,7 +41,9 @@ export const ListRow = ({
 
   if (!onClick) {
     return (
-      <div role="listitem" className={clsx(styles.row, muted && styles.muted)}>
+      <div
+        role="listitem"
+        className={clsx(styles.row, muted && styles.muted, markFirstLine && styles.firstLine)}>
         {content}
         {side}
       </div>
@@ -50,7 +54,12 @@ export const ListRow = ({
     <div role="listitem" className={styles.item}>
       <button
         type="button"
-        className={clsx(styles.row, styles.pressable, muted && styles.muted)}
+        className={clsx(
+          styles.row,
+          styles.pressable,
+          muted && styles.muted,
+          markFirstLine && styles.firstLine,
+        )}
         onClick={onClick}>
         {content}
         <ChevronRight className={styles.chevron} size={ROW_CHEVRON_SIZE} aria-hidden />

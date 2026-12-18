@@ -333,8 +333,9 @@ describe('телефон в мобильном Chromium против насто�
     await page.getByRole('button', { name: 'Stop', exact: true }).click()
     await page.getByText('Something went wrong in the IDE.').waitFor()
 
-    const toasts = await boxOf(page, 'footer [role="status"]')
-    const footer = await boxOf(page, 'footer')
+    // Низ экрана, а не низ закрытого окна «Delete chat» в теле разговора: у Modal свой footer.
+    const toasts = await boxOf(page, 'footer:not(dialog footer) > [role="status"]')
+    const footer = await boxOf(page, 'footer:not(dialog footer)')
 
     expect(footer.top - toasts.bottom).toBeGreaterThanOrEqual(4)
     expect(footer.top - toasts.bottom).toBeLessThanOrEqual(12)

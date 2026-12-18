@@ -10,6 +10,12 @@ import type {
 } from './conversation-wire-types'
 import type { AccountsWire, ConnectorsWire } from './machine-wire-types'
 import type {
+  CalendarWire,
+  TrackerCardWire,
+  TrackerBoardWire,
+  TrackerTasksWire,
+} from './planning-wire-types'
+import type {
   DraftWire,
   ShelvesWire,
   StepLogWire,
@@ -47,6 +53,12 @@ type Results = {
   'accounts.logout': AccountsWire
   'connectors.list': ConnectorsWire
   'connectors.reconnect': ConnectorsWire
+  // Календарь и трекер (ADR 0232).
+  'calendar.events': CalendarWire
+  'calendar.sync': unknown
+  'tracker.board': TrackerBoardWire
+  'tracker.card': TrackerCardWire
+  'tracker.tasks': TrackerTasksWire
   // Сценарии.
   'scenarios.shelves': ShelvesWire
   'scenarios.fetch': ScenarioWire

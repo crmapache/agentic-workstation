@@ -15,6 +15,7 @@ import {
   CAP_DELETE,
 } from '@agentic-workstation/remote-protocol/agent-messages'
 import { PROTOCOL_VERSION } from '@agentic-workstation/remote-protocol/phone-messages'
+import type { PlanningRevisions } from '@agentic-workstation/remote-protocol/planning-wire-types'
 import type {
   ProviderCaps,
   TasksSummary,
@@ -47,6 +48,8 @@ export type InventoryInput = {
   now: number
   /** Голосовой звонок (ADR 0104); нет - IDE без голоса, поля в списке нет. */
   voice?: VoiceCapability | undefined
+  /** Версии календаря и трекера (ADR 0232); нет - они ещё не поднялись, поля в списке нет. */
+  planning?: PlanningRevisions | null | undefined
 }
 
 /**
@@ -147,6 +150,7 @@ export const inventoryOf = (input: InventoryInput): InventoryMessage => {
     }),
     providers: panels.flatMap(({ info, state }) => (info ? [capsOf(info, state)] : [])),
     projects: [...open, ...recent],
+    ...(input.planning && { planning: { ...input.planning } }),
   }
 }
 

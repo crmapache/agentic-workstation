@@ -34,6 +34,13 @@ export type CalendarRuntime = {
   googleCalendars: (connectorId: string) => Promise<GoogleCalendarsOutcome>
   /** Общие записи входа хранилища - для формы источника (ADR 0177). */
   signIns: () => CalendarSignIns
+  /**
+   * Номер перемены календаря - растёт с каждым новым состоянием (события, синк, накладки).
+   * Телефон (ADR 0232) по нему перечитывает открытый календарь.
+   */
+  revision: () => number
+  /** Слушатель перемены состояния - один, его ставит проводка IDE (телефон). */
+  onChanged: (listener: () => void) => void
   shutdown: () => void
 }
 
@@ -106,10 +113,16 @@ export const startCalendar = async (setup: {
   clockFormat: () => ClockFormat
 }): Promise<CalendarRuntime> => {
   const vault = await Vault.load(join(setup.dataDir, 'calendar.vault'), ELECTRON_CIPHER)
+  let revision = 0
+  let changed: (() => void) | null = null
   const service = await CalendarService.load({
     store: CalendarStore.inDir(setup.dataDir, vault),
     now: () => Date.now(),
-    onState: (state) => broadcast('calendar:changed', state),
+    onState: (state) => {
+      revision += 1
+      broadcast('calendar:changed', state)
+      changed?.()
+    },
     post: (item) => setup.inbox.post(item),
     zone: machineZone,
     clockFormat: setup.clockFormat,
@@ -170,6 +183,10 @@ export const startCalendar = async (setup: {
         : listGoogleCalendars((url, request) => session.request(url, request))
     },
     signIns: () => signInOptions(setup.secrets),
+    revision: () => revision,
+    onChanged: (listener) => {
+      changed = listener
+    },
     shutdown: () => {
       unsubscribe()
       powerMonitor.off('resume', resumed)

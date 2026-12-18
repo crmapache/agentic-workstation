@@ -28,7 +28,7 @@ import { ProviderWatch } from './providers/provider-registry'
 import type { ScenarioProvider } from './providers/scenario-provider'
 import { panelsPort } from './remote/panel-ports'
 import type { RemoteService } from './remote/remote-service'
-import { startRemote } from './remote/remote-setup'
+import { startRemote, planningSources } from './remote/remote-setup'
 import type { ScenarioService } from './scenarios/scenario-service'
 import type { ScenarioTaps } from './scenarios/scenarios-setup'
 import { startScenarios } from './scenarios/scenarios-setup'
@@ -53,7 +53,7 @@ import type { PanelRegistry } from './agents/panel/panel-registry'
 import { latestSaying } from './claude/feed/latest-saying'
 import type { SearchDesk } from './claude/search/search-desk'
 import type { CommitPushDesk } from './git/commit-push/commit-push'
-import type { TasksPort } from './remote/bridge/bridge-ports'
+import type { TasksPort, PlanningPort } from './remote/bridge/bridge-ports'
 
 /** Сколько выход из IDE ждёт возможности IDE поверх провайдеров. */
 const FEATURES_SHUTDOWN_MAX_MS = 10 * SECOND_MS
@@ -179,7 +179,15 @@ export const startIdeFeatures = async (setup: {
     chatIdOf: (provider, sessionId) =>
       runners.get(provider)?.chatIdOf(sessionId) ?? Promise.resolve(sessionId),
   })
-  const remote = await startRemote({ ...setup, scenarios, tasks: taskRuns, voice: voice.service })
+  // Календарь и трекер поднимаются позже: ручку для телефона заполняет проводка ниже (ADR 0232).
+  const planning: PlanningPort = { sources: null }
+  const remote = await startRemote({
+    ...setup,
+    scenarios,
+    tasks: taskRuns,
+    voice: voice.service,
+    planning,
+  })
 
   voice.changed = () => remote.voiceChanged()
   const secrets = await startSecrets({ ...setup, link: setup.connectors.secrets })
@@ -240,6 +248,11 @@ export const startIdeFeatures = async (setup: {
   // Прогоны, поднятые до этой строки (наверстывание при старте), телефон узнаёт сразу.
   taskRuns.runs = () => automation.tasks.view().runs
   remote.tasksChanged()
+  // Телефон читает календарь и трекер (ADR 0232): каждая их перемена - новые версии в списке.
+  planning.sources = planningSources(tracker, calendar)
+  tracker.onChanged(() => remote.planningChanged())
+  calendar.onChanged(() => remote.planningChanged())
+  remote.planningChanged()
   taps.onQueues = () => {
     remote.queuesChanged()
     tracker.runs.queuesChanged()

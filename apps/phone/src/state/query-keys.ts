@@ -2,7 +2,9 @@
  * Ключи кэша React Query. Всё под ключами - зеркало того, что держит IDE (она владеет
  * состоянием, телефон только показывает), плюс список пар из хранилища телефона и то, что
  * телефон читает командой по просьбе экрана (полки, сценарий, журнал шага, история, каталог «/»,
- * картинка сообщения, откат, аккаунты и коннекторы машины).
+ * картинка сообщения, откат, аккаунты и коннекторы машины, календарь, доска, карточка и задачи
+ * трекера). У календаря и трекера в ключе - номер их версии из инвентаря: сменился номер - экран
+ * перечитывает сам (ADR 0232).
  */
 export const queryKeys = {
   machines: ['machines'] as const,
@@ -29,4 +31,11 @@ export const queryKeys = {
     ['fleetAgent', agentId, conversationId, fleetAgentId, state] as const,
   accounts: (agentId: string) => ['accounts', agentId] as const,
   connectors: (agentId: string) => ['connectors', agentId] as const,
+  calendar: (agentId: string, from: number, to: number, revision: number) =>
+    ['calendar', agentId, from, to, revision] as const,
+  trackerBoard: (agentId: string, projectKey: string, revision: number) =>
+    ['trackerBoard', agentId, projectKey, revision] as const,
+  trackerCard: (agentId: string, projectKey: string, cardId: string, revision: number) =>
+    ['trackerCard', agentId, projectKey, cardId, revision] as const,
+  trackerTasks: (agentId: string, revision: number) => ['trackerTasks', agentId, revision] as const,
 }

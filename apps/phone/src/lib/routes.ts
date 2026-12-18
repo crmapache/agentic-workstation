@@ -26,6 +26,13 @@ export type Route =
   | { name: 'queue'; agentId: string; projectKey: string; queueId: string }
   | { name: 'run'; agentId: string; projectKey: string; runId: string }
   | { name: 'stepLog'; agentId: string; projectKey: string; runId: string; stepKey: string }
+  /** day - «YYYY-MM-DD» по часам телефона; нет - сегодня. */
+  | { name: 'calendar'; agentId: string; day?: string }
+  /** eventKey - ключ встречи, каким его назвала IDE; day - день недели, где её искать. */
+  | { name: 'event'; agentId: string; day: string; eventKey: string }
+  | { name: 'tasks'; agentId: string }
+  | { name: 'tracker'; agentId: string; projectKey: string }
+  | { name: 'card'; agentId: string; projectKey: string; cardId: string }
   | { name: 'notFound' }
 
 const SEGMENT = '([A-Za-z0-9_*-]{1,80})'
@@ -40,14 +47,20 @@ const STEP_SEGMENT = '([A-Za-z0-9_*%.~-]{1,600})'
 
 const STEP_KEY_MAX = 200
 
+/** День календаря в адресе. */
+const DAY = '(\\d{4}-\\d{2}-\\d{2})'
+
+/** Ключ встречи: uid и начало повтора бывают длинными, раскодированный - не длиннее этого. */
+const EVENT_KEY_MAX = 400
+
 const PROJECT = `^/m/${SEGMENT}/p/${SEGMENT}`
 
 /** Ключ шага из адреса; кривой код или слишком длинный - null, экран не найден. */
-const decodeStepKey = (raw: string): string | null => {
+const decodeStepKey = (raw: string, max = STEP_KEY_MAX): string | null => {
   try {
     const key = decodeURIComponent(raw)
 
-    return key.length > 0 && key.length <= STEP_KEY_MAX ? key : null
+    return key.length > 0 && key.length <= max ? key : null
   } catch {
     return null
   }
@@ -61,6 +74,33 @@ const PATTERNS: [RegExp, (parts: string[]) => Route][] = [
   [new RegExp(`^/m/${SEGMENT}/queues$`), ([agentId = '']) => ({ name: 'board', agentId })],
   [new RegExp(`^/m/${SEGMENT}/accounts$`), ([agentId = '']) => ({ name: 'accounts', agentId })],
   [new RegExp(`^/m/${SEGMENT}/connectors$`), ([agentId = '']) => ({ name: 'connectors', agentId })],
+  [new RegExp(`^/m/${SEGMENT}/tasks$`), ([agentId = '']) => ({ name: 'tasks', agentId })],
+  [new RegExp(`^/m/${SEGMENT}/calendar$`), ([agentId = '']) => ({ name: 'calendar', agentId })],
+  [
+    new RegExp(`^/m/${SEGMENT}/calendar/${DAY}$`),
+    ([agentId = '', day = '']) => ({ name: 'calendar', agentId, day }),
+  ],
+  [
+    new RegExp(`^/m/${SEGMENT}/calendar/${DAY}/e/${STEP_SEGMENT}$`),
+    ([agentId = '', day = '', raw = '']) => {
+      const eventKey = decodeStepKey(raw, EVENT_KEY_MAX)
+
+      return eventKey === null ? { name: 'notFound' } : { name: 'event', agentId, day, eventKey }
+    },
+  ],
+  [
+    new RegExp(`${PROJECT}/tracker$`),
+    ([agentId = '', projectKey = '']) => ({ name: 'tracker', agentId, projectKey }),
+  ],
+  [
+    new RegExp(`${PROJECT}/tracker/${SEGMENT}$`),
+    ([agentId = '', projectKey = '', cardId = '']) => ({
+      name: 'card',
+      agentId,
+      projectKey,
+      cardId,
+    }),
+  ],
   [
     new RegExp(`${PROJECT}/search$`),
     ([agentId = '', projectKey = '']) => ({ name: 'search', agentId, projectKey }),
@@ -205,13 +245,23 @@ export const routePath = (route: Route): string => {
       return `/m/${route.agentId}/p/${route.projectKey}/r/${route.runId}`
     case 'stepLog':
       return `/m/${route.agentId}/p/${route.projectKey}/r/${route.runId}/log/${encodeURIComponent(route.stepKey)}`
+    case 'calendar':
+      return `/m/${route.agentId}/calendar${route.day ? `/${route.day}` : ''}`
+    case 'event':
+      return `/m/${route.agentId}/calendar/${route.day}/e/${encodeURIComponent(route.eventKey)}`
+    case 'tasks':
+      return `/m/${route.agentId}/tasks`
+    case 'tracker':
+      return `/m/${route.agentId}/p/${route.projectKey}/tracker`
+    case 'card':
+      return `/m/${route.agentId}/p/${route.projectKey}/tracker/${route.cardId}`
   }
 }
 
 /**
  * Куда ведёт «назад», если пришли не изнутри приложения (открыли адрес из закладки): экран
- * машины - к машинам, сценарий - к полкам, расписание - к сценарию, журнал шага - к прогону,
- * остальное - к проекту.
+ * машины (и вкладки календаря и задач) - к машинам, сценарий - к полкам, расписание - к сценарию,
+ * журнал шага - к прогону, встреча - к её дню, карточка - к доске, остальное - к проекту.
  */
 export const parentOf = (route: Route): Route => {
   switch (route.name) {
@@ -222,7 +272,13 @@ export const parentOf = (route: Route): Route => {
     case 'board':
     case 'accounts':
     case 'connectors':
+    case 'calendar':
+    case 'tasks':
       return { name: 'machines' }
+    case 'event':
+      return { name: 'calendar', agentId: route.agentId, day: route.day }
+    case 'card':
+      return { name: 'tracker', agentId: route.agentId, projectKey: route.projectKey }
     case 'scenario':
       return { name: 'scenarios', agentId: route.agentId, projectKey: route.projectKey }
     case 'schedule':

@@ -6,6 +6,7 @@ import {
   CONVERSATION_IN_PARTS,
 } from './conversation-commands'
 import { MACHINE_ARGS, MACHINE_LIMITS } from './machine-commands'
+import { PLANNING_ARGS, PLANNING_LIMITS } from './planning-commands'
 import { SCENARIO_ARGS, SCENARIO_LIMITS, SCENARIO_IN_PARTS } from './scenario-commands'
 
 export { EFFORTS, IMAGE_TYPES, SEEN_RUN_STATES, PERMISSION_MODES } from './command-fields'
@@ -18,14 +19,20 @@ export { EFFORTS, IMAGE_TYPES, SEEN_RUN_STATES, PERMISSION_MODES } from './comma
  * Нельзя с телефона (решение владельца): терминал и `!`, правка файлов, плагины, настройки IDE
  * и провайдеров (режим по умолчанию, модель по умолчанию), режим dontAsk (его нет и у окна),
  * «разрешать всегда», пара и сам удалённый доступ, вход, которому нужен браузер на Mac
- * (аккаунт, коннектор), добавить и убрать коннектор, закрыть очередь, удалить worktree.
+ * (аккаунт, коннектор), добавить и убрать коннектор, закрыть очередь, удалить worktree, правка
+ * доски трекера и ответ на приглашение календаря (ADR 0232: календарь и трекер - только чтение).
  */
 
 /**
  * Аргументы каждой команды по областям. Лишние поля отбрасываются, кривые - отказ всей
  * команды. Ответ каждой влезает в один кадр - IDE урезает его сама (wire-types.ts).
  */
-export const COMMAND_ARGS = { ...CONVERSATION_ARGS, ...SCENARIO_ARGS, ...MACHINE_ARGS } as const
+export const COMMAND_ARGS = {
+  ...CONVERSATION_ARGS,
+  ...SCENARIO_ARGS,
+  ...MACHINE_ARGS,
+  ...PLANNING_ARGS,
+} as const
 
 export type CommandName = keyof typeof COMMAND_ARGS
 
@@ -44,6 +51,7 @@ export const COMMAND_LIMITS: Readonly<Record<CommandName, number>> = {
   ...CONVERSATION_LIMITS,
   ...SCENARIO_LIMITS,
   ...MACHINE_LIMITS,
+  ...PLANNING_LIMITS,
 }
 
 /**
@@ -78,6 +86,9 @@ export const REFUSED_COMMANDS: readonly string[] = [
   'remote.approve',
   'remote.revoke',
   'voice.token',
+  'tracker.apply',
+  'tracker.send',
+  'calendar.respond',
 ]
 
 /** Сообщение с картинками может прийти частями (см. parts.ts); всё прочее влезает в кадр. */

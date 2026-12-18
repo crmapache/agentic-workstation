@@ -17,6 +17,11 @@ export type TrackerRuntime = {
   book: TrackerBook
   /** Сверка с облаком: срок архива и запуск в срок ждут её (ADR 0102, 0103). */
   watcher: CloudWatcher
+  /**
+   * Слушатель любой перемены трекера (TrackerService.revision растёт) - один, его ставит
+   * проводка IDE: телефон перечитывает доску и задачи (ADR 0232).
+   */
+  onChanged: (listener: () => void) => void
   /** Выход из IDE, шаг первый - до облака: запуск в срок гаснет и больше ничего не поднимет. */
   stopAutoRuns: () => Promise<void>
   /** Выход из IDE, шаг второй - после облака: его последний заход ещё пишет в книгу. */
@@ -35,9 +40,13 @@ export const startTracker = async (setup: {
   const book = await TrackerBook.load(
     new JsonFile<StoredTracker>(join(setup.dataDir, 'tracker.json'), { mode: 0o600 }),
   )
+  let changed: (() => void) | null = null
   const tracker = new TrackerService({
     book,
-    events: { onBoard: (board) => broadcast('tracker:changed', board) },
+    events: {
+      onBoard: (board) => broadcast('tracker:changed', board),
+      onChange: () => changed?.(),
+    },
     // Срок архива и запуск в срок - после сверки с облаком: по устаревшей копии машина удалила бы
     // проект, который на другой машине уже вернули, или запустила бы уже сделанное там.
     waitForSync: true,
@@ -71,6 +80,9 @@ export const startTracker = async (setup: {
         tracker.markSynced()
         void autoRuns.tick()
       },
+    },
+    onChanged: (listener) => {
+      changed = listener
     },
     stopAutoRuns: () => autoRuns.stop(),
     shutdown: () => tracker.close(),

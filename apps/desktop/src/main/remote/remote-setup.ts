@@ -3,11 +3,13 @@ import { join } from 'node:path'
 
 import { app } from 'electron'
 
+import type { CalendarRuntime } from '../calendar/calendar-setup'
 import type { ClaudeService } from '../claude/claude-service'
 import type { ConnectorsService } from '../connectors/connectors-service'
 import { broadcast } from '../ipc/broadcast'
 import type { ScenarioService } from '../scenarios/scenario-service'
 import { JsonFile } from '../storage/json-file'
+import type { TrackerRuntime } from '../tracker/tracker-setup'
 import type { WorkspaceService } from '../workspace/workspace-service'
 import { shrinkPicture } from '../agents/images/shrink-picture'
 import type { PanelRegistry } from '../agents/panel/panel-registry'
@@ -21,9 +23,11 @@ import type {
   VoicePort,
   SearchPort,
   AccountsPort,
+  PlanningPort,
   ScenariosPort,
   WorkspacePort,
   ConnectorsPort,
+  PlanningSources,
 } from './bridge/bridge-ports'
 import type { StoredRemote } from './store/remote-state'
 import { safeVault } from './store/safe-vault'
@@ -38,6 +42,28 @@ export const accountsPort = (claude: ClaudeService): AccountsPort => ({
   rename: (accountId, alias) => claude.accounts.rename(accountId, alias),
   forget: (accountId) => claude.accounts.forget(accountId),
   logout: () => claude.panel.logout(),
+})
+
+/**
+ * Календарь и трекер для телефона (ADR 0232): те же действия, что у каналов calendar:viewed,
+ * calendar:sync и доски окна, но доска без заведения - телефон смотрит все проекты машины.
+ */
+export const planningSources = (
+  tracker: Pick<TrackerRuntime, 'tracker'>,
+  calendar: Pick<CalendarRuntime, 'service' | 'sync' | 'revision'>,
+): PlanningSources => ({
+  calendar: {
+    state: () => calendar.service.state(),
+    meetingsIn: (from, to) => calendar.service.meetingsIn(from, to),
+    clockFormat: () => calendar.service.clockFormat,
+    viewed: () => calendar.sync.viewed(),
+    sync: () => calendar.sync.sync(null, true),
+    revision: () => calendar.revision(),
+  },
+  tracker: {
+    boardIfAny: (place) => tracker.tracker.boardIfAny(place),
+    revision: () => tracker.tracker.revision,
+  },
 })
 
 /** Поиск по разговорам: набранный - по всему проекту, без переключателей поля окна. */
@@ -109,6 +135,11 @@ export type RemoteSetup = {
   version: string
   /** Голосовой режим (ADR 0104): звонок с телефона. */
   voice?: VoicePort | undefined
+  /**
+   * Календарь и трекер (ADR 0232). Они поднимаются после Remote Control - ручка, которую
+   * проводка заполняет позже, как прогоны заданий.
+   */
+  planning: PlanningPort
 }
 
 /**
@@ -134,6 +165,7 @@ export const startRemote = (setup: RemoteSetup): Promise<RemoteService> => {
       accounts: accountsPort(setup.claude),
       connectors: connectorsPort(setup.connectors),
       voice: setup.voice,
+      planning: setup.planning,
     },
     relayUrl: relayUrlFor(process.env, app.isPackaged),
     machine: () => machine,

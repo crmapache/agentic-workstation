@@ -194,6 +194,10 @@ export class RemoteLine {
     this.bridge.tasksChanged()
   }
 
+  planningChanged(): void {
+    this.bridge.planningChanged()
+  }
+
   workspaceChanged(): void {
     this.bridge.workspaceChanged()
     this.pushes.soon()

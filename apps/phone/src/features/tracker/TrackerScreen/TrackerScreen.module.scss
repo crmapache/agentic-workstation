@@ -1,0 +1,11 @@
+.empty {
+  margin: 0;
+  color: var(--color-fg-subtle);
+  font-size: var(--font-size-sm);
+}
+
+// Колонка - обёртка раздела: по ней доска находит сегодняшнюю колонку и открывается на ней.
+.group {
+  display: flex;
+  flex-direction: column;
+}

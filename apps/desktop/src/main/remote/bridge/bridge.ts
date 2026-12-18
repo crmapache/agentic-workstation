@@ -198,6 +198,11 @@ export class Bridge {
     this.inventory.schedule()
   }
 
+  /** Календарь или трекер поменялись (ADR 0232): новые версии - в список, телефон перечитает. */
+  planningChanged(): void {
+    this.inventory.schedule()
+  }
+
   /** Открыли или закрыли проект: ключи другие, разговоры закрытого телефону больше не видны. */
   workspaceChanged(): void {
     this.lensCache = null

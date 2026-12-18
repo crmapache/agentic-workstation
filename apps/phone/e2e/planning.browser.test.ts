@@ -1,0 +1,159 @@
+import { mkdirSync } from 'node:fs'
+import { join } from 'node:path'
+
+import type { Page, Browser } from 'playwright-core'
+import { chromium } from 'playwright-core'
+import { it, expect, afterAll, describe, beforeAll } from 'vitest'
+
+import { PROJECT_PATH } from '../../desktop/src/main/remote/__fixtures__/fake-ide'
+import {
+  cardOf,
+  boardOf,
+  eventOf,
+  fakePlanning,
+} from '../../desktop/src/main/remote/__fixtures__/fake-planning'
+import type { Harness } from './ide-harness'
+import { startHarness } from './ide-harness'
+import { SHOTS, IPHONE, shotOf, VIEWPORT } from './phone-page'
+
+/**
+ * Календарь и трекер на телефоне насквозь (ADR 0232): вкладки внизу, сетка дня с накладкой,
+ * карточка встречи с Join, задачи всех досок по срокам, доска проекта и карточка целиком - через
+ * настоящий релей и мост IDE с подделкой календаря и трекера. Встречи и сроки - от сегодняшнего
+ * дня прогона: экраны открываются на сегодня.
+ */
+
+const DIST = join(import.meta.dirname, '..', 'dist')
+
+let ide: Harness
+
+let browser: Browser
+
+let page: Page
+
+const pad = (part: number) => String(part).padStart(2, '0')
+
+const dayOf = (date: Date) =>
+  `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
+
+const today = new Date()
+
+/** Сегодня в hh:mm по часам прогона. */
+const at = (hours: number, minutes = 0) =>
+  new Date(today.getFullYear(), today.getMonth(), today.getDate(), hours, minutes).getTime()
+
+beforeAll(async () => {
+  mkdirSync(SHOTS, { recursive: true })
+  ide = await startHarness({ staticDir: DIST })
+
+  const planning = fakePlanning()
+  const yesterday = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1)
+
+  planning.events.push(
+    eventOf({
+      key: 'standup',
+      title: 'Platform standup',
+      start: at(10),
+      end: at(11),
+      joinUrl: 'https://meet.example/standup',
+    }),
+    eventOf({ key: 'review', title: 'Incident review', start: at(10, 30), end: at(11, 15) }),
+  )
+  planning.boards.set(
+    PROJECT_PATH,
+    boardOf(PROJECT_PATH, [
+      cardOf({
+        id: 'c-timesheet',
+        number: 412,
+        title: 'Send the timesheet',
+        due: { date: dayOf(today), time: null },
+        priority: 1,
+        description: 'Copy the **Huron** hours into the Improving timesheet.',
+        blockers: [{ id: 'c-hours', number: 411, title: 'Enter the hours', done: false }],
+        blocked: true,
+      }),
+      cardOf({
+        id: 'c-hours',
+        number: 411,
+        title: 'Enter the hours',
+        due: { date: dayOf(yesterday), time: null },
+        unblocks: [{ id: 'c-timesheet', number: 412, title: 'Send the timesheet', done: false }],
+      }),
+      cardOf({ id: 'c-done', number: 410, title: 'Ask Bill for the code', done: true }),
+    ]),
+  )
+  ide.ide.ports.planning = { sources: planning.sources }
+  browser = await chromium.launch({ headless: true })
+
+  const context = await browser.newContext({
+    viewport: VIEWPORT,
+    deviceScaleFactor: 3,
+    isMobile: true,
+    hasTouch: true,
+    userAgent: IPHONE,
+  })
+
+  page = await context.newPage()
+})
+
+afterAll(async () => {
+  await browser?.close()
+  await ide?.close()
+})
+
+describe('календарь и трекер на телефоне', () => {
+  it('вкладки, день по часам, встреча, задачи по срокам, доска и карточка', async () => {
+    const shot = shotOf(page)
+
+    await page.goto(ide.pairingUrl())
+    await page.getByRole('button', { name: 'Pair' }).click()
+    await ide.approve()
+    await page.getByRole('button', { name: /secret-client/ }).waitFor()
+
+    // Вкладки внизу: у Tasks - сколько на сегодня и просрочено (две задачи).
+    await expect.poll(() => page.getByRole('button', { name: 'Tasks, 2 due' }).count()).toBe(1)
+    await shot('planning-tabs')
+
+    await page.getByRole('button', { name: 'Calendar' }).click()
+
+    const hours = page.getByRole('list', { name: 'Meetings by the hour' })
+    const standup = hours.getByRole('listitem', { name: /^Platform standup/ })
+
+    await standup.waitFor()
+    await expect.poll(() => standup.getAttribute('aria-label')).toContain('overlaps another call')
+    await shot('planning-calendar')
+
+    await standup.click()
+    await page.getByRole('list', { name: 'About the meeting' }).waitFor()
+    await expect.poll(() => page.getByText('Incident review').count()).toBe(1)
+    await expect.poll(() => page.getByRole('button', { name: 'Join' }).count()).toBe(1)
+    await shot('planning-event')
+    await page.getByRole('button', { name: 'Back' }).click()
+
+    await page.getByRole('button', { name: /^Tasks/ }).click()
+    await page.getByRole('heading', { name: /Overdue/ }).waitFor()
+    await expect.poll(() => page.getByRole('heading', { name: /Today/ }).count()).toBe(1)
+    await expect.poll(() => page.getByText('Waits #411').count()).toBe(1)
+    await shot('planning-tasks')
+
+    await page.getByRole('button', { name: /Send the timesheet/ }).click()
+    await page.getByRole('list', { name: 'About the task' }).waitFor()
+    await expect
+      .poll(() => page.getByRole('heading', { name: 'Send the timesheet' }).count())
+      .toBe(1)
+    await expect.poll(() => page.locator('strong', { hasText: 'Huron' }).count()).toBe(1)
+    await page.getByRole('list', { name: 'Waits for' }).getByRole('button').click()
+    await page.getByRole('heading', { name: 'Enter the hours' }).waitFor()
+    await shot('planning-card')
+
+    // Вкладки - только у верхних экранов: из карточки назад к задачам.
+    await page.getByRole('button', { name: 'Back' }).click()
+    await page.getByRole('button', { name: 'Back' }).click()
+    await page.getByRole('button', { name: 'Projects' }).click()
+    await page.getByRole('button', { name: /secret-client/ }).click()
+    await page.getByRole('button', { name: 'Tracker' }).click()
+    await page.getByRole('heading', { name: /Friday/ }).waitFor()
+    await expect.poll(() => page.getByRole('button', { name: '1 done' }).count()).toBe(1)
+    await shot('planning-board')
+  }, 120_000)
+})

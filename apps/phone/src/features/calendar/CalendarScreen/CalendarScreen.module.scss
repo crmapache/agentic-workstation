@@ -1,0 +1,240 @@
+@use '@agentic-workstation/ui/mixins' as *;
+@use '../calendar-tones' as *;
+@include calendar-tones;
+
+// Неделя под шапкой - полосой, как шапка: стоит на месте, листаются часы под ней.
+.strip {
+  display: flex;
+  align-items: center;
+  gap: var(--space-0-5);
+  padding: var(--space-1) max(var(--space-1), var(--offset-safe-right)) var(--space-1)
+    max(var(--space-1), var(--offset-safe-left));
+  border-bottom: var(--border-width) solid var(--color-border);
+  background-color: var(--color-surface-panel);
+}
+
+.week {
+  display: grid;
+  flex: 1;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: var(--space-0-5);
+  min-width: 0;
+}
+
+// День - кнопка во всю свою седьмую: день недели, число и точки календарей столбцом.
+.day {
+  @include button-reset;
+  @include interactive-surface;
+
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-0-5);
+  min-height: var(--size-touch-target);
+  padding: var(--space-1) 0;
+  border-radius: var(--radius-md);
+  color: var(--color-fg-muted);
+}
+
+.picked,
+.picked:hover {
+  background-color: var(--color-bg-selected);
+  color: var(--color-fg-strong);
+}
+
+.weekday {
+  @include caps-label;
+}
+
+.number {
+  color: var(--color-fg);
+  font-size: var(--font-size-md);
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--font-weight-medium);
+  line-height: var(--line-height-tight);
+}
+
+.today .number,
+.today .weekday {
+  color: var(--color-fg-accent);
+}
+
+.dots {
+  display: flex;
+  gap: var(--space-0-5);
+  height: var(--size-status-dot);
+}
+
+// События на весь день - плашками над часами.
+.allDay {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.chip {
+  @include button-reset;
+  @include truncate;
+  @include tinted-plaque(var(--tone, var(--color-calendar-0)));
+  @include cap-centered;
+
+  max-width: 100%;
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-sm);
+  font-size: var(--font-size-xs);
+  text-align: left;
+}
+
+// Сутки: подписи часов слева, колонка дня справа; высота - 24 часа токеном сетки.
+.grid {
+  display: grid;
+  flex: none;
+  grid-template-columns: var(--size-calendar-gutter) minmax(0, 1fr);
+  height: calc(var(--size-calendar-hour) * 24);
+}
+
+.hours {
+  position: relative;
+}
+
+// Подпись часа - по центру своей линии: сдвиг на половину строки текста.
+.hour {
+  position: absolute;
+  top: var(--top, 0);
+  right: var(--space-1-5);
+  color: var(--color-fg-subtle);
+  font-size: var(--font-size-xs);
+  font-variant-numeric: tabular-nums;
+  line-height: var(--line-height-tight);
+  translate: 0 -50%;
+}
+
+.lane {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  border-left: var(--border-width) solid var(--color-border);
+}
+
+.line {
+  flex: 1;
+  border-top: var(--border-width) solid var(--color-border);
+
+  &:first-child {
+    border-top: none;
+  }
+}
+
+// Рабочее время рабочего дня: подложка светлее, линии часов - сквозь неё.
+.work {
+  position: absolute;
+  top: var(--top, 0);
+  right: 0;
+  left: 0;
+  height: var(--height, 0);
+  background: var(--color-calendar-work-time);
+  pointer-events: none;
+}
+
+.now {
+  position: absolute;
+  top: var(--top, 0);
+  right: 0;
+  left: 0;
+  border-top: var(--border-width) solid var(--color-danger);
+  pointer-events: none;
+}
+
+// Встреча: плашка цвета календаря, место - доля суток и колонка среди пересекающихся.
+.block {
+  @include button-reset;
+  @include tinted-plaque(var(--tone, var(--color-calendar-0)));
+
+  position: absolute;
+  top: var(--top, 0);
+  left: calc(100% / var(--columns, 1) * var(--column, 0));
+  display: flex;
+  flex-direction: column;
+
+  // Подложка непрозрачная: линии часов не просвечивают сквозь название.
+  background-color: color-mix(
+    in srgb,
+    var(--tone, var(--color-calendar-0)) var(--tint-soft),
+    var(--color-bg-app)
+  );
+  width: calc(100% / var(--columns, 1) - var(--space-0-5));
+  height: var(--height, 0);
+  padding: var(--space-0-5) var(--space-1-5);
+  overflow: hidden;
+  border-radius: var(--radius-sm);
+  font-size: var(--font-size-xs);
+  line-height: var(--line-height-tight);
+  text-align: left;
+}
+
+.clash {
+  border-color: var(--color-danger);
+}
+
+.softClash {
+  border-color: var(--color-warning);
+}
+
+.faded {
+  opacity: var(--opacity-muted);
+
+  .blockName {
+    text-decoration: line-through;
+  }
+}
+
+.doubtful {
+  border-style: dashed;
+}
+
+.past {
+  opacity: var(--opacity-faint);
+}
+
+// Короткая встреча: название и время одной строкой.
+.compact {
+  flex-direction: row;
+  gap: var(--space-1);
+  align-items: baseline;
+}
+
+.blockTitle {
+  display: flex;
+  align-items: center;
+  gap: var(--space-0-5);
+  min-width: 0;
+  color: var(--color-fg);
+  font-weight: var(--font-weight-medium);
+}
+
+.blockName {
+  @include truncate;
+}
+
+.tagIcon {
+  display: block;
+  flex: none;
+  width: var(--size-icon-xs);
+  height: var(--size-icon-xs);
+  color: var(--color-fg-muted);
+}
+
+.blockTime {
+  @include truncate;
+
+  color: var(--color-fg-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.twins {
+  position: absolute;
+  top: var(--space-1);
+  right: var(--space-1);
+  display: flex;
+  gap: var(--space-0-5);
+}

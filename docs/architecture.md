@@ -960,8 +960,12 @@ AES-GCM, окно повторов - из протокола), линия до �
 догоняет) и команды через публичные методы `ClaudeService` и его панели, `ScenarioService`,
 поиска по разговорам, аккаунтов и коннекторов (узкие порты `bridge-ports.ts`; по областям -
 `conversation-commands.ts`, `conversation-tools.ts`, `scenario-commands.ts`, `shelf-commands.ts`,
-`machine-commands.ts`; очередь на телефон с отменой при отзыве, итог по id без повторного
-выполнения). Режим разговора телефон меняет на любой, что даёт меню MODE окна, а погашенное окном
+`machine-commands.ts`, `planning-commands.ts`; очередь на телефон с отменой при отзыве, итог по id
+без повторного выполнения). Календарь и трекер телефон только читает (ADR 0232): командами
+`calendar.events`, `calendar.sync`, `tracker.board`, `tracker.card`, `tracker.tasks` через поздно
+заполняемый порт `PlanningPort` (Remote Control поднимается раньше них), ответы - `calendar-wire.ts`
+и `tracker-wire.ts` с подгонкой в кадр; доска ищется без заведения (`TrackerService.boardIfAny`),
+а в инвентаре - номера версий `planning`, по смене номера телефон перечитывает экран сам. Режим разговора телефон меняет на любой, что даёт меню MODE окна, а погашенное окном
 гасится и у него тем же правилом `modeAvailability` (`bridge/mode-gate.ts`,
 [ADR 0076](adr/0076-phone-permission-modes.md)). Папки машины в тексте для
 телефона - метки `{project}`, `{worktree}`, `~` (`bridge/redact.ts`). Снимок ленты, страница выше
@@ -992,6 +996,12 @@ getUserMedia и jsQR, ADR 0067) или адресом из QR, который о
 в Zustand; общее экранов - `src/shell/`
 (экран с полосой связи и уведомлениями над низом, карточка решения над полем `Dock`, ожидание
 IDE `LinkWait`); токены и примитивы - `packages/ui` (размер `touch` у кнопок, полей и строк).
+Верхние экраны - с нижними вкладками Projects / Calendar / Tasks (`src/shell/TabBar`, ADR 0232):
+календарь машины днём по часам с неделей сверху и встречей отдельным экраном
+(`src/features/calendar`), открытые задачи всех досок по срокам (`src/features/tasks`), доска
+проекта колонками-разделами и карточка (`src/features/tracker`, строка Tracker в проекте); строка
+задачи - `src/shell/TaskRow`, дни по часам телефона - `src/lib/days.utils.ts`, час - в формате IDE
+из ответа (`src/lib/clock.utils.ts`).
 Экран, который по итогу команды ведёт дальше (сохранить, запустить, открыть), ведёт только через
 `navigateFromHere` (`src/lib/router.store.ts`): ответ идёт через релей сотни миллисекунд, и если
 человек за это время ушёл с экрана, переход не делается.

@@ -1,0 +1,280 @@
+import { it, expect, describe, afterEach } from 'vitest'
+
+import { dateOfDay, todayNumber } from '@shared/tracker-repeat'
+
+import type { InventoryMessage } from '@agentic-workstation/remote-protocol/agent-messages'
+import type {
+  CalendarWire,
+  TrackerCardWire,
+  TrackerBoardWire,
+  TrackerTasksWire,
+} from '@agentic-workstation/remote-protocol/planning-wire-types'
+
+import { settle, bridgeSetup, stopBridges } from '../__fixtures__/fake-bridge'
+import { RECENT_PATH, PROJECT_PATH } from '../__fixtures__/fake-ide'
+import { HOUR, cardOf, FRIDAY, boardOf, eventOf, fakePlanning } from '../__fixtures__/fake-planning'
+import { projectKey } from './project-keys'
+
+afterEach(stopBridges)
+
+const KEY = projectKey(PROJECT_PATH)
+
+const RECENT = projectKey(RECENT_PATH)
+
+const WEEK = { from: FRIDAY, to: FRIDAY + 7 * 24 * HOUR }
+
+const planningSetup = () => {
+  const setup = bridgeSetup()
+  const planning = fakePlanning()
+
+  setup.ide.ports.planning = { sources: planning.sources }
+
+  return { ...setup, planning }
+}
+
+const dataOf = <T>(outcome: unknown): T => (outcome as { data: T }).data
+
+describe('календарь с телефона (ADR 0232)', () => {
+  it('встречи периода с накладкой и видимые источники - без адреса страницы и указаний ИИ', async () => {
+    const { command, planning } = planningSetup()
+
+    planning.events.push(
+      eventOf({ key: 'standup', joinUrl: 'https://meet.example/a' }),
+      eventOf({ key: 'review', start: FRIDAY + 9.5 * HOUR, end: FRIDAY + 11 * HOUR }),
+      eventOf({ key: 'later', start: FRIDAY + 30 * 24 * HOUR, end: FRIDAY + 31 * 24 * HOUR }),
+    )
+    planning.state.seenOverlaps = ['nothing']
+
+    const calendar = dataOf<CalendarWire>(await command('calendar.events', WEEK))
+
+    expect(calendar.meetings.map((meeting) => meeting.key)).toEqual(['standup', 'review'])
+    expect(calendar.meetings[0]).toMatchObject({
+      joinUrl: 'https://meet.example/a',
+      organizer: { name: 'Devika', email: 'devika@x.io' },
+    })
+    expect(calendar.overlaps).toEqual([
+      expect.objectContaining({ a: 'standup', b: 'review', seen: false }),
+    ])
+    expect(calendar.sources.map((source) => [source.id, source.color, source.phase])).toEqual([
+      ['work', 2, 'idle'],
+    ])
+    expect(calendar).toMatchObject({ clock: '24h', workDays: [1, 2, 3, 4, 5], cut: false })
+    expect(JSON.stringify(calendar)).not.toContain('secret-page')
+    expect(JSON.stringify(calendar)).not.toContain('Open the week view')
+    // Открыть календарь на телефоне - как открыть вид окна: давние прямые источники освежаются.
+    expect(planning.calls).toEqual(['viewed'])
+  })
+
+  it('перечитывание по новой версии вид заново не открывает: неудачный синк не идёт по кругу', async () => {
+    const { command, planning } = planningSetup()
+
+    await command('calendar.events', WEEK)
+    await command('calendar.events', WEEK)
+    await command('calendar.events', { from: WEEK.to, to: WEEK.to + 7 * 24 * HOUR })
+
+    expect(planning.calls).toEqual(['viewed'])
+  })
+
+  it('не влез в кадр: сначала гости, потом поздние встречи - и cut', async () => {
+    const { command, planning } = planningSetup()
+    const guests = Array.from({ length: 50 }, (_, index) => ({
+      name: `Guest ${index} ${'x'.repeat(60)}`,
+      email: `guest${index}@example.com`,
+      url: null,
+    }))
+
+    for (let index = 0; index < 200; index += 1) {
+      planning.events.push(
+        eventOf({
+          key: `m${String(index).padStart(3, '0')}`,
+          title: `Meeting ${index} ${'y'.repeat(2000)}`,
+          start: FRIDAY + index * HOUR,
+          end: FRIDAY + index * HOUR + HOUR / 2,
+          attendees: guests,
+        }),
+      )
+    }
+
+    const calendar = dataOf<CalendarWire>(await command('calendar.events', WEEK))
+
+    expect(calendar.cut).toBe(true)
+    expect(calendar.meetings.every((meeting) => meeting.attendees.length === 0)).toBe(true)
+    expect(calendar.meetings[0]?.key).toBe('m000')
+    expect(calendar.meetings.length).toBeLessThan(168)
+  })
+
+  it('Sync - как кнопка в шапке вида; без календаря в IDE - отказ, а не пустота', async () => {
+    const { command, planning, ide } = planningSetup()
+
+    expect(await command('calendar.sync', {})).toEqual(expect.objectContaining({ ok: true }))
+    expect(planning.calls).toEqual(['sync'])
+
+    ide.ports.planning = { sources: null }
+
+    expect(await command('calendar.events', WEEK)).toMatchObject({
+      ok: false,
+      code: 'refused',
+      detail: 'notSupported',
+    })
+  })
+})
+
+describe('трекер с телефона (ADR 0232)', () => {
+  it('доска проекта сводкой: кого ждёт номерами, прогон, повтор; пути проекта нет', async () => {
+    const { command, planning } = planningSetup()
+
+    planning.boards.set(
+      PROJECT_PATH,
+      boardOf(PROJECT_PATH, [
+        cardOf({ id: 'a', number: 7, title: 'Ship it', done: true }),
+        cardOf({
+          id: 'b',
+          number: 8,
+          blocked: true,
+          blockers: [
+            { id: 'a', number: 7, title: 'Ship it', done: true },
+            { id: 'c', number: null, title: 'Fix', done: false },
+          ],
+          run: { queueId: 'q', itemId: 'i', state: 'running', sentAt: 1 },
+          repeat: { every: 1, unit: 'week', weekdays: [5], start: '2026-12-18', fromDone: false },
+          description: `Logs in ${PROJECT_PATH}/logs`,
+        }),
+      ]),
+    )
+
+    const board = dataOf<TrackerBoardWire>(await command('tracker.board', { projectKey: KEY }))
+    const cards = board.projects[0]?.flows[0]?.groups[0]?.cards ?? []
+
+    expect(cards.map((card) => [card.id, card.number, card.done])).toEqual([
+      ['a', 7, true],
+      ['b', 8, false],
+    ])
+    expect(cards[1]).toMatchObject({ blocked: true, waits: [null], run: 'running', repeat: true })
+    expect(JSON.stringify(board)).not.toContain('/Users/')
+  })
+
+  it('у проекта нет доски - пусто; чужой ключ - notFound', async () => {
+    const { command } = planningSetup()
+
+    expect(dataOf(await command('tracker.board', { projectKey: RECENT }))).toEqual({
+      projects: [],
+      clock: '24h',
+    })
+    expect(await command('tracker.board', { projectKey: `p-${'Z'.repeat(22)}` })).toMatchObject({
+      ok: false,
+      code: 'notFound',
+    })
+  })
+
+  it('доска не влезла: уходят сделанные - сначала из потоков без сегодняшней колонки', async () => {
+    const { command, planning } = planningSetup()
+    const today = dateOfDay(todayNumber(Date.now()))
+    const many = (prefix: string) =>
+      Array.from({ length: 400 }, (_, index) =>
+        cardOf({ id: `${prefix}${index}`, title: `${prefix} ${'z'.repeat(300)}`, done: true }),
+      )
+    const board = boardOf(
+      PROJECT_PATH,
+      [...many('now'), cardOf({ id: 'open', title: 'Open' })],
+      today,
+    )
+    const past = boardOf(PROJECT_PATH, many('old'))
+
+    board.projects[0]?.flows.unshift({ ...past.projects[0]!.flows[0]!, id: 'flow-0' })
+    planning.boards.set(PROJECT_PATH, board)
+
+    const wire = dataOf<TrackerBoardWire>(await command('tracker.board', { projectKey: KEY }))
+    const [old, current] = wire.projects[0]?.flows ?? []
+
+    expect(old?.groups[0]).toMatchObject({ cards: [], hiddenDone: 400 })
+    expect(current?.groups[0]?.cards.some((card) => card.id === 'open')).toBe(true)
+  })
+
+  it('карточка целиком: место, описание, связи, сценарий по имени; нет - notFound', async () => {
+    const { command, planning } = planningSetup()
+
+    planning.boards.set(
+      PROJECT_PATH,
+      boardOf(PROJECT_PATH, [
+        cardOf({
+          id: 'card-1',
+          number: 12,
+          description: '## Steps\n1. Run',
+          unblocks: [{ id: 'x', number: 13, title: 'Next', done: false }],
+          scenario: { scenarioId: 'nope', scope: 'project', provider: null, inputs: {} },
+        }),
+      ]),
+    )
+
+    const card = dataOf<TrackerCardWire>(
+      await command('tracker.card', { projectKey: KEY, cardId: 'card-1' }),
+    )
+
+    expect(card).toMatchObject({
+      number: 12,
+      place: { project: 'Main', flow: 'This week', group: 'Friday' },
+      description: '## Steps\n1. Run',
+      unblocks: [{ id: 'x', number: 13, title: 'Next', done: false }],
+      scenario: { name: null },
+      rule: null,
+    })
+    expect(await command('tracker.card', { projectKey: KEY, cardId: 'gone' })).toMatchObject({
+      ok: false,
+      code: 'notFound',
+    })
+  })
+
+  it('задачи всех досок: открытые, в работе первыми, по сроку; клон той же доски - один раз', async () => {
+    const { command, planning } = planningSetup()
+    const shared = boardOf(PROJECT_PATH, [
+      cardOf({ id: 'late', due: { date: '2026-12-25', time: null } }),
+      cardOf({ id: 'none' }),
+      cardOf({ id: 'timed', due: { date: '2026-12-18', time: '09:00' } }),
+      cardOf({ id: 'day', due: { date: '2026-12-18', time: null } }),
+      cardOf({ id: 'doing', doing: true }),
+      cardOf({ id: 'closed', done: true }),
+    ])
+
+    planning.boards.set(PROJECT_PATH, shared)
+    planning.boards.set(RECENT_PATH, { ...shared, projectPath: RECENT_PATH })
+
+    const { tasks, cut } = dataOf<TrackerTasksWire>(await command('tracker.tasks', {}))
+
+    expect(tasks.map((task) => task.id)).toEqual(['doing', 'day', 'timed', 'late', 'none'])
+    expect(tasks.every((task) => task.projectKey === KEY)).toBe(true)
+    expect(tasks[0]?.place).toEqual({ project: 'Main', flow: 'This week', group: 'Friday' })
+    expect(cut).toBe(false)
+  })
+})
+
+describe('версии календаря и трекера в списке машины', () => {
+  it('есть, когда они поднялись; перемена - новый список телефону', async () => {
+    const { bridge, say, next, sentTo, planning, ide } = planningSetup()
+
+    say({ k: 'inventory' })
+
+    const first = await next('inventory')
+
+    expect(first.planning).toEqual({ calendar: 1, tracker: 1 })
+
+    planning.revisions.tracker = 5
+    bridge.planningChanged()
+    await settle(400)
+
+    const inventories = sentTo().filter(
+      (message): message is InventoryMessage => message.k === 'inventory',
+    )
+
+    expect(inventories.at(-1)?.planning).toEqual({ calendar: 1, tracker: 5 })
+
+    ide.ports.planning = { sources: null }
+    bridge.planningChanged()
+    await settle(400)
+
+    expect(
+      sentTo()
+        .filter((message): message is InventoryMessage => message.k === 'inventory')
+        .at(-1)?.planning,
+    ).toBeUndefined()
+  })
+})

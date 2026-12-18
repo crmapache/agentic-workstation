@@ -1,0 +1,16 @@
+.strip {
+  display: flex;
+  flex: none;
+  gap: var(--space-2);
+  padding: var(--space-2) max(var(--size-panel-gutter), var(--offset-safe-right)) var(--space-2)
+    max(var(--size-panel-gutter), var(--offset-safe-left));
+  overflow-x: auto;
+  border-bottom: var(--border-width) solid var(--color-border);
+  background-color: var(--color-surface-panel);
+  scrollbar-width: none;
+
+  // Плашка не сжимается: длинное имя листается вместе с полосой, а не ломает соседей.
+  > * {
+    flex: none;
+  }
+}

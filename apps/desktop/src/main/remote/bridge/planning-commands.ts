@@ -1,0 +1,183 @@
+import { basename } from 'node:path'
+
+import { dateOfDay, todayNumber } from '@shared/tracker-repeat'
+
+import type { Command } from '@agentic-workstation/remote-protocol/commands'
+
+import type { TrackerPlace } from '../../tracker/tracker-spaces'
+import type { BridgePorts, PlanningSources } from './bridge-ports'
+import { fitCalendar, calendarWire } from './calendar-wire'
+import type { Outcome } from './command-ledger'
+import type { Redact } from './fit'
+import { fitValue } from './fit'
+import { done, fail } from './outcomes'
+import type { ProjectKeys } from './project-keys'
+import { READ_BUDGET } from './reads-fit'
+import type { KeyedBoard } from './tracker-wire'
+import { cardWire, findCard, fitBoard, fitTasks, boardWire, openTasks } from './tracker-wire'
+
+export type PlanningCommand = Extract<Command, { name: `calendar.${string}` | `tracker.${string}` }>
+
+/** Отказ IDE, у которой календаря и трекера ещё нет (или они не поднялись). */
+const UNSUPPORTED = 'notSupported'
+
+/**
+ * Как часто чтение календаря с телефона считается «вид открыли» - тем же сроком, что давность
+ * прямого источника для окна (STALE_ON_VIEW_MS). Телефон перечитывает период на каждую перемену
+ * календаря, а синк - сам перемена: звать viewed на каждое чтение значило бы читать неудачный
+ * источник по кругу, пока экран открыт.
+ */
+export const VIEWED_EVERY_MS = 5 * 60 * 1000
+
+/**
+ * Календарь и трекер с телефона (ADR 0232) - только чтение: встречи периода, Sync, доска проекта,
+ * карточка и открытые задачи всех досок. Проект - по ключу из тех, что IDE назвала сама; доска,
+ * которой у проекта нет, не заводится. Формат часов в ответах - настройка IDE (у календаря он и
+ * живёт): срок задачи со временем телефон пишет так же, как окно.
+ */
+export class PlanningCommands {
+  private viewedAt = Number.NEGATIVE_INFINITY
+
+  constructor(
+    private readonly ports: BridgePorts,
+    private readonly keys: () => ProjectKeys,
+    private readonly redact: () => Redact,
+    private readonly now: () => number = Date.now,
+  ) {}
+
+  async run(command: PlanningCommand): Promise<Outcome> {
+    const sources = this.ports.planning?.sources
+
+    if (!sources) return fail('refused', UNSUPPORTED)
+
+    switch (command.name) {
+      case 'calendar.events':
+        return this.events(sources, command.args.from, command.args.to)
+      case 'calendar.sync':
+        sources.calendar.sync()
+
+        return done()
+      case 'tracker.board':
+        return this.board(sources, command.args.projectKey)
+      case 'tracker.card':
+        return this.card(sources, command.args.projectKey, command.args.cardId)
+      case 'tracker.tasks':
+        return this.tasks(sources)
+    }
+  }
+
+  /**
+   * Встречи периода, как сетка окна. Телефон открыл календарь - как открытый вид окна: давно
+   * прочитанные прямые источники освежаются (их новое придёт следующей версией), но не чаще
+   * VIEWED_EVERY_MS - перечитывание по новой версии вид заново не открывает.
+   */
+  private events(sources: PlanningSources, from: number, to: number): Outcome {
+    const { calendar } = sources
+    const now = this.now()
+
+    if (now - this.viewedAt >= VIEWED_EVERY_MS) {
+      this.viewedAt = now
+      calendar.viewed()
+    }
+
+    const { meetings, overlaps } = calendar.meetingsIn(from, to)
+    const wire = calendarWire({
+      state: calendar.state(),
+      meetings,
+      overlaps,
+      clock: calendar.clockFormat(),
+    })
+    const fitted = fitCalendar(wire, READ_BUDGET, this.redact())
+
+    return fitted ? done(fitted) : fail('failed', 'tooBig')
+  }
+
+  private async board(sources: PlanningSources, projectKey: string): Promise<Outcome> {
+    const place = this.placeOf(projectKey)
+
+    if (!place) return fail('notFound')
+
+    const board = await sources.tracker.boardIfAny(place)
+
+    const clock = sources.calendar.clockFormat()
+
+    if (!board) return done({ projects: [], clock })
+
+    const today = dateOfDay(todayNumber(this.now()))
+    const fitted = fitBoard(boardWire(board, clock), today, READ_BUDGET, this.redact())
+
+    return fitted ? done(fitted) : fail('failed', 'tooBig')
+  }
+
+  private async card(sources: PlanningSources, projectKey: string, cardId: string) {
+    const place = this.placeOf(projectKey)
+
+    if (!place) return fail('notFound')
+
+    const board = await sources.tracker.boardIfAny(place)
+    const found = board && findCard(board, cardId)
+
+    if (!found) return fail('notFound')
+
+    const { card } = found
+    const scenario = card.scenario
+      ? ((
+          await this.ports.scenarios.fetch(
+            place.rootPath,
+            card.scenario.scenarioId,
+            card.scenario.scope,
+          )
+        )?.name ?? null)
+      : undefined
+    const fitted = fitValue(
+      cardWire(card, found.place, scenario, sources.calendar.clockFormat()),
+      READ_BUDGET,
+      this.redact(),
+    )
+
+    return fitted ? done(fitted) : fail('failed', 'tooBig')
+  }
+
+  /**
+   * Открытые задачи досок всех проектов, которые телефон видит в списке машины: открытых и
+   * недавних. Проект без доски пропускается - доска ему не заводится.
+   */
+  private async tasks(sources: PlanningSources): Promise<Outcome> {
+    const keys = this.keys()
+    const { recentProjects, projects } = this.ports.workspace.getState()
+    const paths = [
+      ...new Set([
+        ...projects.map((project) => project.rootPath),
+        ...recentProjects.map((project) => project.rootPath),
+      ]),
+    ]
+    const boards: KeyedBoard[] = []
+
+    for (const path of paths) {
+      const place = this.placeOf(keys.keyOf(path))
+      const board = place ? await sources.tracker.boardIfAny(place) : null
+
+      if (board) boards.push({ projectKey: keys.keyOf(path), board })
+    }
+
+    return done(
+      fitTasks(openTasks(boards), sources.calendar.clockFormat(), READ_BUDGET, this.redact()),
+    )
+  }
+
+  /**
+   * Доска проекта по ключу: путь, имя и отметка дома - у открытого или недавнего, как у окна
+   * (trackerPlaceOf каналов). Ключа, которого IDE не называла, нет.
+   */
+  private placeOf(projectKey: string): TrackerPlace | null {
+    const rootPath = this.keys().pathOf(projectKey)
+
+    if (!rootPath) return null
+
+    const state = this.ports.workspace.getState()
+    const open = state.projects.find((project) => project.rootPath === rootPath)
+    const ref = open ?? state.recentProjects.find((project) => project.rootPath === rootPath)
+
+    return { rootPath, name: ref?.name ?? basename(rootPath), home: open?.home === true }
+  }
+}

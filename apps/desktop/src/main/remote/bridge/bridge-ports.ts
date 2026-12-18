@@ -1,5 +1,8 @@
 import type { AccountsState } from '@shared/accounts'
+import type { CalendarState } from '@shared/calendar'
+import type { CalendarMeeting, CalendarOverlap } from '@shared/calendar-overlaps'
 import type { SearchAnswer, AiSearchOutcome } from '@shared/claude-search'
+import type { ClockFormat } from '@shared/clock'
 import type { Connector } from '@shared/connectors'
 import type {
   HistoryEntry,
@@ -32,9 +35,11 @@ import type {
 } from '@shared/scenario-view'
 import type { Scenario, ScenarioCode, ScenarioScope } from '@shared/scenarios'
 import type { TaskRunSummary } from '@shared/tasks'
+import type { TrackerBoard } from '@shared/tracker'
 import type { VoiceOutgoing } from '@shared/voice'
 import type { WorkspaceState } from '@shared/workspace'
 
+import type { TrackerPlace } from '../../tracker/tracker-spaces'
 import type { VoiceService } from '../../voice/voice-service'
 
 /**
@@ -286,6 +291,39 @@ export type VoicePort = Pick<
   'capability' | 'startHome' | 'call' | 'end' | 'read' | 'stopReading'
 >
 
+/**
+ * Календарь и трекер IDE для чтения с телефона (ADR 0232): те же сервисы, что у видов Calendar и
+ * Tracker окна. revision - номер перемены, растёт с каждой: по нему телефон перечитывает экран.
+ */
+export type PlanningSources = {
+  calendar: {
+    state: () => CalendarState
+    /** Встречи и накладки периода по видимым источникам - как сетка окна. */
+    meetingsIn: (
+      from: number,
+      to: number,
+    ) => { meetings: CalendarMeeting[]; overlaps: CalendarOverlap[] }
+    clockFormat: () => ClockFormat
+    /** Вид открыли: давно прочитанные прямые источники освежаются (calendar:viewed). */
+    viewed: () => void
+    /** Sync всех источников, с ИИ - как кнопка в шапке вида (calendar:sync). */
+    sync: () => void
+    revision: () => number
+  }
+  tracker: {
+    /** Доска проекта, если она есть; ничего не заводит (TrackerService.boardIfAny). */
+    boardIfAny: (place: TrackerPlace) => Promise<TrackerBoard | null>
+    revision: () => number
+  }
+}
+
+/**
+ * Ручка календаря и трекера: Remote Control поднимается раньше них, и проводка IDE заполняет её
+ * позже, как прогоны заданий. Пока sources нет - команды отказывают notSupported, а в инвентаре
+ * нет номеров версий.
+ */
+export type PlanningPort = { sources: PlanningSources | null }
+
 export type BridgePorts = {
   panels: PanelsPort
   scenarios: ScenariosPort
@@ -296,4 +334,6 @@ export type BridgePorts = {
   accounts: AccountsPort
   connectors: ConnectorsPort
   voice?: VoicePort | undefined
+  /** Календарь и трекер (ADR 0232); нет - IDE без них (тест моста). */
+  planning?: PlanningPort | undefined
 }

@@ -1,7 +1,7 @@
 import { it, expect, describe } from 'vitest'
 
 import { encodeRecord } from '../cloud/sync-records'
-import { resolveSpace, mergeTwinSpaces } from './tracker-spaces'
+import { findSpace, resolveSpace, mergeTwinSpaces } from './tracker-spaces'
 import { bookIn } from './tracker-test-kit'
 
 const place = (rootPath: string, home = false) => ({
@@ -67,5 +67,26 @@ describe('пространство проекта на этом компьюте
     resolveSpace(book, place('/work/app'), 'github.com/me/app')
 
     expect(book.get(space)?.fields.key?.[0]).toBe('remote:github.com/me/app')
+  })
+
+  it('поиск без записи: привязка, тот же origin или имя папки - а нового пространства нет', async () => {
+    const book = await bookIn()
+    const exists = () => true
+
+    expect(findSpace(book, place('/work/app'), 'github.com/me/app', exists)).toBeNull()
+    expect(book.records()).toEqual([])
+    expect(book.binding('/work/app')).toBeNull()
+
+    const app = resolveSpace(book, place('/work/app'), 'github.com/me/app', exists)
+    const notes = resolveSpace(book, place('/work/notes'), null, () => false)
+
+    expect(findSpace(book, place('/work/app'), null, exists)).toBe(app)
+    // Клон того же origin видит доску, но привязки не получает: чтение ничего не пишет.
+    expect(findSpace(book, place('/clone/app'), 'github.com/me/app', exists)).toBe(app)
+    expect(book.binding('/clone/app')).toBeNull()
+    // Папку без git перенесли: старой нет - доска её по имени.
+    expect(findSpace(book, place('/moved/notes'), null, () => false)).toBe(notes)
+    expect(findSpace(book, place('/work/other'), null, exists)).toBeNull()
+    expect(book.records().filter((record) => record.kind === 'space')).toHaveLength(2)
   })
 })

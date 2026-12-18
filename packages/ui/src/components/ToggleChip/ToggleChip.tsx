@@ -1,5 +1,6 @@
 import clsx from 'clsx'
 
+import { letterCase } from '../Badge/Badge.utils'
 import { Tooltip } from '../Tooltip/Tooltip'
 import styles from './ToggleChip.module.scss'
 import type { ToggleChipProps } from './ToggleChip.types'
@@ -34,7 +35,9 @@ export const ToggleChip = ({
       )}
       onClick={() => onChange(!pressed)}>
       {leading && <span className={styles.leading}>{leading}</span>}
-      <span className={styles.label}>{label}</span>
+      <span className={styles.label} data-case={letterCase(label)}>
+        {label}
+      </span>
     </button>
   )
 
