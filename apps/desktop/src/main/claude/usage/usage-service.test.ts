@@ -43,7 +43,7 @@ describe('лимиты аккаунтов', () => {
   it('без живого разговора - свой процесс, и не чаще своего шага', async () => {
     vi.mocked(probeUsage).mockResolvedValue({
       parsed: {
-        windows: [{ group: 'session', model: '', percent: 40, resetsAt: null, severity: '' }],
+        windows: [{ group: 'session', model: '', percent: 40, resetsAt: null }],
         extra: null,
         fromServer: true,
       },
@@ -100,7 +100,7 @@ describe('лимиты аккаунтов', () => {
     vi.setSystemTime(Date.now() + 3 * 60 * 1000)
     vi.mocked(probeUsage).mockResolvedValue({
       parsed: {
-        windows: [{ group: 'session', model: '', percent: 10, resetsAt: null, severity: '' }],
+        windows: [{ group: 'session', model: '', percent: 10, resetsAt: null }],
         extra: null,
         fromServer: false,
       },
@@ -177,7 +177,7 @@ describe('лимиты аккаунтов', () => {
     service.noteLimitEvent('', refusal('rejected'))
 
     expect(service.view['']?.windows).toEqual([
-      { group: 'weekly', model: '', percent: 100, resetsAt: resetsAt * 1000, severity: 'critical' },
+      { group: 'weekly', model: '', percent: 100, resetsAt: resetsAt * 1000 },
     ])
     expect(changes.count).toBe(1)
 

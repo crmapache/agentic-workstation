@@ -28,6 +28,7 @@ import { Specimen } from '../../Specimen/Specimen'
 import { ButtonPlacesSpecimen } from './ButtonPlacesSpecimen'
 import { CallLightSpecimen } from './CallLightSpecimen'
 import { CounterSpecimen } from './CounterSpecimen'
+import { MenuChevronSpecimen } from './MenuChevronSpecimen'
 import { PeriodNavigatorSpecimens } from './PeriodNavigatorSpecimens'
 import { TintedButtonsSpecimen } from './TintedButtonsSpecimen'
 import { TooltipSpecimens } from './TooltipSpecimens'
@@ -95,6 +96,8 @@ export const ActionsSection = () => {
         </Button>
         <Button menu>{t('samples.setUpWithAi')}</Button>
       </Specimen>
+
+      <MenuChevronSpecimen />
 
       <Specimen label={t('specimens.iconButtons')}>
         <IconButton icon={Search} label={t('samples.search')} />

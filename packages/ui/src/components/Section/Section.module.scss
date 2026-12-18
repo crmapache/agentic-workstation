@@ -19,20 +19,39 @@
   min-width: 0;
 }
 
+// Заголовок: значок вида (если есть) и строка подписи с числом.
 .title {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: var(--space-2);
+  min-width: 0;
   margin: 0;
 }
 
+// Подпись и число в ряд: обе - серединой заглавных по середине ряда (ADR 0184, 0235). Число
+// мельче и моноширинное: на общей базовой линии середина его плашки стояла на 0,8-0,9 px ниже
+// середины заглавных подписи, по центру рамок строк - выше её букв.
+.line {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+// Подпись - серединой заглавных (из одних строчных - строчных, data-case ставит SectionTitle).
+.label {
+  @include cap-centered;
+}
+
 // Число - плашкой моноширинным: не прыгает, когда растёт. Капс подписи раздела sm его не
-// касается: «8 of 9 on» читается словами. Стоит на одной строке с заголовком (по базовой
-// линии), а не по центру: мельче и моноширинное, по центру оно висело выше букв заголовка.
+// касается: «8 of 9 on» читается словами. Цифры - серединой заглавных по середине плашки, плашка -
+// по середине ряда, на одной линии с заглавными подписи.
 .count {
   @include code-font;
+  @include cap-centered;
 
-  padding: 0 var(--space-1-5);
+  padding-inline: var(--space-1-5);
   border-radius: var(--radius-xs);
   background-color: var(--color-bg-hover);
   color: var(--color-fg-muted);
@@ -56,6 +75,45 @@
   flex-shrink: 0;
   align-items: center;
   gap: var(--space-2);
+}
+
+// Свёртка (ADR 0235): вся строка заголовка - кнопка-раскрывашка, как строка дерева. Подложка по
+// наведению выходит в поле на свой отступ - стрелка стоит ровно над левым краем содержимого.
+// Цвет и кегль подписи - от заголовка своего размера, а не тихий цвет раскрывашки.
+.toggle {
+  @include button-reset;
+  @include interactive-surface;
+  @include disclosure-row;
+
+  width: calc(100% + 2 * var(--space-1-5));
+  margin-inline: calc(-1 * var(--space-1-5));
+  padding-inline: var(--space-1-5);
+  border-radius: var(--radius-sm);
+  color: inherit;
+  text-align: left;
+
+  @media (hover: hover) {
+    &:hover .chevron {
+      color: var(--color-fg-muted);
+    }
+  }
+}
+
+.chevron {
+  @include disclosure-chevron;
+
+  display: block;
+
+  .expanded > .head & {
+    transform: rotate(90deg);
+  }
+}
+
+// Подпись в строке со стрелкой или значком - в одну строку: длинная режется многоточием, а не
+// переносит строку-кнопку на две.
+.collapsible > .head .label,
+.md > .head .label {
+  @include truncate;
 }
 
 // Размер правит только свою шапку (> .head): раздел внутри раздела (sm в lg) берёт свой
@@ -83,6 +141,54 @@
     .description {
       font-size: var(--font-size-sm);
     }
+
+    .toggle {
+      min-height: var(--size-control-md);
+    }
+  }
+
+  // Шапка со свёрткой - ростом с кнопку, поэтому поле до линии меньше: строка заголовка уже
+  // стоит в своём поле.
+  &.collapsible {
+    gap: var(--space-2);
+
+    > .head {
+      padding-bottom: var(--space-1-5);
+    }
+  }
+
+  // Раскрытый отходит от следующего воздухом: видно, где кончается его содержимое.
+  &.expanded {
+    padding-bottom: var(--space-6);
+  }
+}
+
+// Группа внутри раздела вида строкой: значок вида, заголовок обычным регистром, число. Шапка -
+// ростом с кнопку md, есть в ней свёртка или нет.
+.md {
+  gap: var(--space-2);
+
+  > .head {
+    min-height: var(--size-control-md);
+
+    .title {
+      color: var(--color-fg);
+      font-size: var(--font-size-md);
+      font-weight: var(--font-weight-medium);
+    }
+
+    .description {
+      font-size: var(--font-size-xs);
+    }
+
+    .toggle {
+      gap: var(--space-2);
+      min-height: var(--size-control-md);
+    }
+  }
+
+  &.expanded {
+    padding-bottom: var(--space-4);
   }
 }
 
@@ -109,5 +215,13 @@
     .description {
       font-size: var(--font-size-xs);
     }
+
+    .toggle {
+      min-height: var(--size-control-sm);
+    }
+  }
+
+  &.expanded {
+    padding-bottom: var(--space-4);
   }
 }

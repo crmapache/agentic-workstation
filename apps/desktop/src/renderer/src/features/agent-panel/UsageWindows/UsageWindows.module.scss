@@ -37,6 +37,10 @@
     color: var(--color-gauge-2);
   }
 
+  &.high {
+    color: var(--color-gauge-3);
+  }
+
   &.danger {
     color: var(--color-gauge-4);
   }

@@ -35,7 +35,7 @@ import { acpDriver } from './conversation/acp-driver'
 import { forkAcpSession } from './conversation/acp-fork'
 import { optionOf } from './conversation/acp-options'
 import { rewindAcp, previewAcpRewind } from './conversation/acp-rewind'
-import { withoutPromptTitles } from './conversation/acp-title'
+import { listedName, withoutPromptTitles } from './conversation/acp-title'
 import type { AcpConfigOption } from './protocol/acp-types'
 
 export type AcpPanelEvents = {
@@ -332,7 +332,7 @@ export class AcpPanel extends AgentPanel {
 
       if (!entry) return undefined
 
-      return entry.title ? { title: entry.title, source: 'llm' } : null
+      return entry.title ? listedName(entry.title) : null
     },
     listHistory: (projectPath, open) =>
       withoutRuns(

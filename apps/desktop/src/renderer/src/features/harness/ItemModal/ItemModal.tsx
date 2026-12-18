@@ -7,7 +7,7 @@ import { Section } from '@agentic-workstation/ui/Section'
 
 import { KIND_ICONS, KIND_TONES } from '../harness.constants'
 import { useHarnessStore } from '../harness.store'
-import { titleOf, summaryOf } from '../harness.utils'
+import { nameOf, titleOf, summaryOf } from '../harness.utils'
 import { useItemActions } from './ItemModal.hooks'
 import styles from './ItemModal.module.scss'
 import type { ItemModalProps } from './ItemModal.types'
@@ -33,7 +33,7 @@ export const ItemModal = ({ items, project }: ItemModalProps) => {
     <Modal
       open
       title={titleOf(item)}
-      description={item.card ? item.name : undefined}
+      description={item.card ? nameOf(item) : undefined}
       icon={KIND_ICONS[item.kind]}
       iconTone={KIND_TONES[item.kind]}
       closeLabel={t('common.close')}

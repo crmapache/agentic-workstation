@@ -21,21 +21,18 @@ describe('лимиты из ответа CLI', () => {
         model: '',
         percent: 75,
         resetsAt: Date.parse('2026-10-18T01:20:00.049754+00:00'),
-        severity: 'warning',
       },
       {
         group: 'weekly',
         model: '',
         percent: 70,
         resetsAt: Date.parse('2026-10-19T00:00:00.049777+00:00'),
-        severity: 'normal',
       },
       {
         group: 'weekly',
         model: 'Fable',
         percent: 0,
         resetsAt: Date.parse('2026-10-19T00:00:00+00:00'),
-        severity: 'normal',
       },
     ])
   })

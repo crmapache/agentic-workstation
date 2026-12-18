@@ -6,7 +6,7 @@ import type { JsonFile } from '../storage/json-file'
 import { AcpUsage, parseUsage } from './acp-usage'
 
 const USAGE: AccountUsage = {
-  windows: [{ group: 'session', model: '', percent: 86, resetsAt: 1_000, severity: 'normal' }],
+  windows: [{ group: 'session', model: '', percent: 86, resetsAt: 1_000 }],
   extra: null,
   fetchedAt: 500,
 }

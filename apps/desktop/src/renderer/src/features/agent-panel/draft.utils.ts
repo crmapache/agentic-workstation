@@ -1,9 +1,13 @@
-import { OVERLAP_TAG } from '@shared/calendar-review'
 import type { ImageMediaType, ImageAttachment } from '@shared/conversation'
 import { IMAGE_MEDIA_TYPES } from '@shared/conversation'
 import type { DraftChip, DraftQuote, DraftToken, MessageDraft } from '@shared/message-draft'
+import {
+  referenceText,
+  cardReferenceText,
+  groupReferenceText,
+  overlapReferenceText,
+} from '@shared/message-markup'
 import type { ProviderId } from '@shared/providers'
-import { cardLink, groupLink, GROUP_REFERENCE_NOTE } from '@shared/tracker-link'
 
 import type { ComposerDraft } from './draft.types'
 
@@ -21,51 +25,6 @@ const hasBytes = (token: DraftToken): boolean =>
 
 /** Склеится ли дописанное с этим текстом: в конце не пробел. */
 export const endsOpen = (text: string): boolean => text.length > 0 && !/\s$/.test(text)
-
-/**
- * Ограда блока кода - длиннее любой серии обратных кавычек в тексте: иначе кусок Markdown с
- * блоком внутри закрыл бы её сам.
- */
-export const fenceFor = (text: string): string =>
-  '`'.repeat(Math.max(3, ...[...text.matchAll(/`+/g)].map((run) => run[0].length + 1)))
-
-/**
- * Кусок файла: путь через «@», как в терминале, и строки в скобках. С текстом («Send to Chat»
- * из редактора) - за ними сам выделенный кусок блоком кода: модели едет ровно он, а не строки
- * целиком. Блок кончается переводом строки - слова после чипа идут уже под ним.
- */
-export const referenceText = (chip: DraftChip): string => {
-  const place = chip.range ? `@${chip.value} (${chip.range})` : `@${chip.value}`
-
-  if (chip.text === undefined || !chip.range) return place
-
-  const fence = fenceFor(chip.text)
-
-  return `${place}:\n${fence}\n${chip.text}\n${fence}\n`
-}
-
-/**
- * Карточка трекера (ADR 0113): ссылка - чтобы модель перечитала и отметила её (tracker_card), и
- * текст карточки внутри тега - Markdown описания остаётся Markdown, а не блоком кода. Тег
- * кончается переводом строки - слова после чипа идут уже под ним.
- */
-export const cardReferenceText = (chip: DraftChip): string =>
-  `<tracker-card link="${cardLink(chip.value)}">\n${chip.text ?? ''}\n</tracker-card>\n`
-
-/**
- * Группа трекера целиком (ADR 0230): ссылка на группу, первой строкой - что это ссылка на все её
- * задачи сразу, а не на одну, дальше - задачи строками со ссылками (groupChip). Слова в самом
- * сообщении: их видит любой провайдер, и с выключенным коннектором IDE тоже.
- */
-export const groupReferenceText = (chip: DraftChip): string =>
-  `<tracker-group link="${groupLink(chip.value)}">\n${GROUP_REFERENCE_NOTE}\n${chip.text ?? ''}\n</tracker-group>\n`
-
-/**
- * Накладка звонков на разбор (ADR 0116): весь разбор - внутри тега с ключом накладки, по тегу
- * окно узнаёт чип при повторе сообщения. Ключ - в кодировке адреса: в нём бывают кавычки.
- */
-export const overlapReferenceText = (chip: DraftChip): string =>
-  `<${OVERLAP_TAG} key="${encodeURIComponent(chip.value)}">\n${chip.text ?? ''}\n</${OVERLAP_TAG}>\n`
 
 /** Вложение внутри строки - ровно то, что модель увидит на его месте. */
 export const tokenText = (token: DraftToken): string => {

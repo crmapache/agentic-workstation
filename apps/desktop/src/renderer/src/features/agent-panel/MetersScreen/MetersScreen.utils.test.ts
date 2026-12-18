@@ -13,7 +13,6 @@ const window = (group: string, model = ''): UsageWindow => ({
   model,
   percent: 10,
   resetsAt: null,
-  severity: '',
 })
 
 const usage = (windows: UsageWindow[]): AccountUsage => ({ windows, extra: null, fetchedAt: 0 })

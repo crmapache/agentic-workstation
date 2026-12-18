@@ -1,6 +1,6 @@
 import { it, expect, describe } from 'vitest'
 
-import { fillTone, overTone, paceTone, levelTone } from './RingMeter.utils'
+import { fillTone, overTone, paceTone } from './RingMeter.utils'
 
 const HOUR = 60 * 60 * 1000
 const WEEK = 7 * 24 * HOUR
@@ -37,13 +37,5 @@ describe('шкала ступеней', () => {
     expect(fillTone(55)).toBe('warning')
     expect(fillTone(75)).toBe('high')
     expect(fillTone(93)).toBe('danger')
-  })
-
-  it('полоса лимита - уровень сервера, а без него - процент', () => {
-    expect(levelTone(20, 'normal')).toBe('success')
-    expect(levelTone(20, 'warning')).toBe('warning')
-    expect(levelTone(20, 'critical')).toBe('danger')
-    expect(levelTone(75, '')).toBe('warning')
-    expect(levelTone(95, 'normal')).toBe('danger')
   })
 })

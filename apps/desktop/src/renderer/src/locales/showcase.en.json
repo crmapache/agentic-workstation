@@ -138,7 +138,9 @@
     "buttonsTinted": "Tinted buttons inside a notice take its tone: danger, warning, neutral; menu open",
     "confirmDialog": "Confirm dialog",
     "periodNavigator": "Period navigator: Today, arrows in a pair and the period with a calendar. Today is grey while today is on screen, an arrow is grey where there is nothing to page to",
-    "periodToolbar": "Page header row in two parts: panel toggle, separator and period on the left, overlaps and view on the right"
+    "periodToolbar": "Page header row in two parts: panel toggle, separator and period on the left, overlaps and view on the right",
+    "foldSections": "Sections that fold: a level and kind rows",
+    "menuChevron": "Arrow of a list button: closed and open"
   },
   "samples": {
     "think": "Think",
@@ -379,7 +381,7 @@
     "tileOff": "Off",
     "tileWrapTitle": "Decision log for the project",
     "tileWrapDescription": "Writes down a decision you do not want to revisit, with the options and why.",
-    "tileWrapMeta": "/adr or by the model",
+    "tileWrapMeta": "By command or the model",
     "tileAddTitle": "Add connector",
     "tileAddDescription": "Any service, or let the AI build one",
     "remove": "Remove",
@@ -501,6 +503,17 @@
     "placesCloud": "Cloud sync: synced",
     "placesCard": "Intake: weekly pacing",
     "placesCardHelp": "The menu of a card, a group or a row is an sm button: as big as the other buttons on the sheet.",
-    "placesCardBody": "The ⋯ menu here is the same size as the ? next to it."
+    "placesCardBody": "The ⋯ menu here is the same size as the ? next to it.",
+    "tileName": "adr",
+    "foldLevel": "Yours, for all projects",
+    "foldLevelCount": "122 · ≈ 16.9k tokens at start",
+    "foldSkills": "Skills",
+    "foldRules": "Rules",
+    "tileNameSecond": "arch-fix",
+    "tileSecondTitle": "Refactor by the audit log",
+    "tileSecondDescription": "Takes open findings from the audit log and fixes the confirmed ones.",
+    "tileSecondMeta": "Only by command",
+    "menuChevronOpen": "Open the list",
+    "foldAgents": "Agents"
   }
 }

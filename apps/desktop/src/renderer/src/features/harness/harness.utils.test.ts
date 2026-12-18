@@ -3,7 +3,15 @@ import { it, expect, describe } from 'vitest'
 
 import type { HarnessItem } from '@shared/harness'
 
-import { statusOf, sectionsOf, tokensLabel, triggerLabel, visibleItems } from './harness.utils'
+import {
+  nameOf,
+  statusOf,
+  foldKeyOf,
+  sectionsOf,
+  tokensLabel,
+  triggerLabel,
+  visibleItems,
+} from './harness.utils'
 
 const t = ((key: string, options?: Record<string, unknown>) =>
   options ? `${key} ${JSON.stringify(options)}` : key) as unknown as TFunction
@@ -52,14 +60,36 @@ describe('sectionsOf', () => {
     const sections = sectionsOf(items, 'level', t)
 
     expect(sections.map((section) => [section.key, section.tokens])).toEqual([
-      ['user', 100],
-      ['project', 50],
+      ['level:user', 100],
+      ['level:project', 50],
     ])
-    expect(sections[0]?.groups.map((group) => group.key)).toEqual(['instructions', 'skill'])
-    expect(sectionsOf(items, 'kind', t).map((section) => section.key)).toEqual([
-      'instructions',
-      'skill',
+    expect(sections[0]?.groups.map((group) => [group.key, group.kind])).toEqual([
+      ['level:user/kind:instructions', 'instructions'],
+      ['level:user/kind:skill', 'skill'],
     ])
+    expect(
+      sectionsOf(items, 'kind', t).map((section) => [
+        section.key,
+        section.groups.map((group) => [group.key, group.kind]),
+      ]),
+    ).toEqual([
+      ['kind:instructions', [['kind:instructions/level:user', null]]],
+      [
+        'kind:skill',
+        [
+          ['kind:skill/level:user', null],
+          ['kind:skill/level:project', null],
+        ],
+      ],
+    ])
+  })
+
+  it('keeps a plugin level and the plugin kind apart in fold keys', () => {
+    const items = [item({ name: 'p', level: 'plugin', kind: 'plugin' })]
+
+    expect(sectionsOf(items, 'level', t)[0]?.groups[0]?.key).toBe('level:plugin/kind:plugin')
+    expect(sectionsOf(items, 'kind', t)[0]?.groups[0]?.key).toBe('kind:plugin/level:plugin')
+    expect(foldKeyOf('codex', 'level:plugin')).toBe('codex|level:plugin')
   })
 })
 
@@ -81,5 +111,23 @@ describe('labels', () => {
     expect(triggerLabel({ type: 'invoke', command: null, model: false }, t)).toBe(
       'harness.trigger.manual',
     )
+  })
+
+  it('names an item by its command once, and the trigger does not repeat it', () => {
+    const adr = item({ name: 'adr', trigger: { type: 'invoke', command: '/adr', model: true } })
+
+    expect(nameOf(adr)).toBe('adr')
+    expect(triggerLabel(adr.trigger, t)).toBe('harness.trigger.commandOrModel')
+    expect(triggerLabel({ type: 'invoke', command: '/arch-fix', model: false }, t)).toBe(
+      'harness.trigger.command',
+    )
+    expect(
+      nameOf(
+        item({ name: 'reviewer', trigger: { type: 'invoke', command: '@reviewer', model: true } }),
+      ),
+    ).toBe('@reviewer')
+    expect(
+      nameOf(item({ name: 'ai-tells.py', trigger: { type: 'event', event: 'Stop', matcher: '' } })),
+    ).toBe('ai-tells.py')
   })
 })

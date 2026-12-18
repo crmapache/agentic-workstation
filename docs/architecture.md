@@ -729,7 +729,10 @@ IDE не работает - `HarnessInactive`), общие разборщики 
 окну - состояние целиком событием `harness:changed`; слежение за папками харнесса
 (`harness-watch.ts`) - только пока вид открыт (`harness:watch`). Каналы - `harness:*`
 (`shared/ipc/harness.contract.ts`); ИИ в разговорах читает то же инструментом `list_harness`
-коннектора IDE (`kinds/workstation/harness-tools.ts`).
+коннектора IDE (`kinds/workstation/harness-tools.ts`). В окне уровни и виды внутри них - разделы
+со свёрткой (`Section collapse`, виды - `size="md"` со значком), по умолчанию свёрнуты, раскрытое
+помнит `harness-fold.store.ts` по провайдеру и пути раздела, поиск раскрывает найденное; у плитки
+над заголовком - имя, которым элемент зовут (`nameOf`, [ADR 0235](adr/0235-harness-fold-tile-name-toolbar-chevron.md)).
 
 **Хранилище секретов** ([ADR 0168](adr/0168-vault-secrets-by-reference.md)) - вид середины окна
 `features/vault` под колокольчиком, главный процесс - `main/secrets/`. Записи (логин, заметка, ключи

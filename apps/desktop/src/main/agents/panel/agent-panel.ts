@@ -15,6 +15,7 @@ import type { PanelPrefs, ConversationCall } from '@shared/panel-prefs'
 import { ConversationCalls } from '../calls/conversation-calls'
 import type { AgentHost } from '../conversation/agent-parts'
 import { ConversationRuntime } from '../conversation/conversation-runtime'
+import { renameMarkupTitle } from '../tabs/markup-title'
 import { ProcessGroup } from '../../process/process-group'
 import { forgetLoginShellEnv } from '../../process/shell-env'
 import type { JsonFile } from '../../storage/json-file'
@@ -211,12 +212,18 @@ export abstract class AgentPanel {
     }
   }
 
-  /** Лента разговора; прочитанный журнал отдаёт вкладке то, что знает о ней. */
+  /**
+   * Лента разговора; прочитанный журнал отдаёт вкладке то, что знает о ней. Имя, записанное
+   * тегом вложения, вкладка берёт заново из журнала (renameMarkupTitle).
+   */
   async getFeed(conversationId: string): Promise<ConversationFeed> {
     const runtime = this.runtime(conversationId)
     const feed = await runtime.getFeed()
 
     this.driver.feedLoaded(runtime)
+    void renameMarkupTitle(runtime, (projectPath, sessionId) =>
+      this.driver.journalName(projectPath, sessionId),
+    )
 
     return feed
   }

@@ -1,13 +1,10 @@
 import type { DraftChip, DraftToken, MessageDraft } from '@shared/message-draft'
+import { CARD_MARKUP, GROUP_MARKUP, OVERLAP_MARKUP, SNIPPET_MARKUP } from '@shared/message-markup'
 
 import {
-  REPLAY_CARD,
-  REPLAY_GROUP,
   REPLAY_RANGE,
   QUOTATION_MIN,
   REPLAY_COMMAND,
-  REPLAY_OVERLAP,
-  REPLAY_SNIPPET,
   REPLAY_TRAILING,
   REPLAY_QUOTATION,
   REPLAY_ATTACHMENT,
@@ -170,7 +167,7 @@ const snippetTokens = (text: string, said: string, quoted: { count: number }): D
   const tokens: DraftToken[] = []
   let at = 0
 
-  for (const match of text.matchAll(REPLAY_SNIPPET)) {
+  for (const match of text.matchAll(SNIPPET_MARKUP)) {
     const [whole, path = '', range = '', , snippet = ''] = match
 
     tokens.push(...plainTokens(text.slice(at, match.index), said, quoted))
@@ -198,17 +195,17 @@ const keyOf = (encoded: string): string => {
  */
 const attachedIn = (text: string): { index: number; length: number; chip: DraftChip }[] =>
   [
-    ...[...text.matchAll(REPLAY_CARD)].map((match) => ({
+    ...[...text.matchAll(CARD_MARKUP)].map((match) => ({
       index: match.index,
       length: match[0].length,
       chip: { kind: 'card' as const, value: match[1] ?? '', text: match[2] ?? '' },
     })),
-    ...[...text.matchAll(REPLAY_GROUP)].map((match) => ({
+    ...[...text.matchAll(GROUP_MARKUP)].map((match) => ({
       index: match.index,
       length: match[0].length,
       chip: { kind: 'group' as const, value: match[1] ?? '', text: match[2] ?? '' },
     })),
-    ...[...text.matchAll(REPLAY_OVERLAP)].map((match) => ({
+    ...[...text.matchAll(OVERLAP_MARKUP)].map((match) => ({
       index: match.index,
       length: match[0].length,
       chip: {

@@ -214,6 +214,10 @@ export type ConversationWire = ConversationSummary & {
   activeModel: string | null
   pending: PendingWire | null
   pendingCount: number
+  /**
+   * Сообщения в очереди. text - словами человека: вложения поля (карточка трекера, кусок файла)
+   * подписью чипа, а не тегом для модели (ADR 0234); действия над ними - по id.
+   */
   queue: { id: string; text: string; imageCount: number }[]
   turnStartedAt: number | null
   workStartedAt: number | null
@@ -269,8 +273,9 @@ export type ToolActionWire =
 /**
  * Элемент ленты - тот, что собирает IDE для своей панели (сообщение, ответ, вызов
  * инструмента, итог хода…): `kind` говорит вид, остальные поля - по виду. У вызова
- * инструмента - и `action` (ToolActionWire; нет - IDE старше). Длинные строки дорога до
- * телефона режет и говорит об этом в самом тексте.
+ * инструмента - и `action` (ToolActionWire; нет - IDE старше). У сообщения человека `text` -
+ * словами, как он видел его в поле: вложения подписью чипа, а не тегом для модели (ADR 0234).
+ * Длинные строки дорога до телефона режет и говорит об этом в самом тексте.
  */
 export type FeedItemWire = { id: string; kind: string } & Record<string, unknown>
 

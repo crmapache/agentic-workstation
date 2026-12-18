@@ -5374,8 +5374,8 @@
       "folder": "Working in {{folder}}",
       "event": "On {{event}}",
       "eventMatcher": "On {{event}} · {{matcher}}",
-      "commandOrModel": "{{command}} or by the model",
-      "command": "{{command}}",
+      "commandOrModel": "By command or the model",
+      "command": "Only by command",
       "model": "Picked by the model",
       "manual": "Only by hand"
     },

@@ -33,8 +33,3 @@ export const FILL_WARNING_PERCENT = 50
 export const FILL_HIGH_PERCENT = 70
 
 export const FILL_DANGER_PERCENT = 85
-
-/** Полоса лимита по уровню сервера: с какого процента предупреждать и тревожить, если он молчит. */
-export const LEVEL_WARNING_PERCENT = 70
-
-export const LEVEL_DANGER_PERCENT = 90

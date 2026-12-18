@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 
-import { foldedOf } from './queue-fold.utils'
+import { foldMemoryOf } from '../../lib/fold-memory.utils'
 import { QUEUE_FOLD_STORAGE_KEY } from './scenarios.constants'
 
 type QueueFoldStore = {
@@ -34,7 +34,7 @@ export const useQueueFoldStore = create<QueueFoldStore>()(
       name: QUEUE_FOLD_STORAGE_KEY,
       merge: (saved, current) => ({
         ...current,
-        folded: foldedOf((saved as { folded?: unknown } | null)?.folded),
+        folded: foldMemoryOf((saved as { folded?: unknown } | null)?.folded),
       }),
     },
   ),

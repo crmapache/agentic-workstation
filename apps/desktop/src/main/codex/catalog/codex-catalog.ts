@@ -79,10 +79,11 @@ export class CodexCatalog {
   }
 
   /**
-   * Поток по id - без ходов: папка и имя. null - такого потока у Codex нет. Ищется напрямую, а
-   * не в первой странице истории: прогон задания недельной давности там уже не стоит.
+   * Поток по id - без ходов: папка, имя и первое сообщение. null - такого потока у Codex нет.
+   * Ищется напрямую, а не в первой странице истории: прогон задания недельной давности там уже
+   * не стоит. Имя даёт Codex или человек; первое сообщение - сырой текст, с тегами вложений.
    */
-  async thread(threadId: string): Promise<{ cwd: string; title: string } | null> {
+  async thread(threadId: string): Promise<{ cwd: string; name: string; preview: string } | null> {
     const result = await this.ask('thread/read', { threadId, includeTurns: false }).catch(
       () => null,
     )
@@ -97,7 +98,7 @@ export class CodexCatalog {
       return typeof value === 'string' ? value : ''
     }
 
-    return { cwd: field('cwd'), title: field('name') || field('preview') }
+    return { cwd: field('cwd'), name: field('name'), preview: field('preview') }
   }
 
   /**

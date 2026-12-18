@@ -17,8 +17,7 @@ const isWindow = (value: unknown): value is UsageWindow =>
   typeof value['group'] === 'string' &&
   typeof value['model'] === 'string' &&
   typeof value['percent'] === 'number' &&
-  (value['resetsAt'] === null || typeof value['resetsAt'] === 'number') &&
-  typeof value['severity'] === 'string'
+  (value['resetsAt'] === null || typeof value['resetsAt'] === 'number')
 
 /** Цифры с диска; чужое или битое - null. */
 export const parseUsage = (value: unknown): AccountUsage | null => {

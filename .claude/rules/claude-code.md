@@ -6,6 +6,7 @@ paths:
   - 'apps/desktop/src/shared/claude*.ts'
   - 'apps/desktop/src/shared/conversation*.ts'
   - 'apps/desktop/src/shared/message-draft.ts'
+  - 'apps/desktop/src/shared/message-markup.ts'
   - 'apps/desktop/src/shared/panel-*.ts'
   - 'apps/desktop/src/shared/rewind.ts'
   - 'apps/desktop/src/shared/accounts.ts'
@@ -299,7 +300,11 @@ paths:
 - **Сообщение для CLI собирает окно** (`draft.utils.ts`): цитаты «> » сверху, `[Image #N]` - счётом
   через весь разговор, байты - вложением в том же порядке. Куски (`draft`) и открытый файл
   (`editor`) едут рядом: заметка о файле - отдельный блок `<system-reminder>`
-  (`conversation/editor-note.ts`), у команды «/» её нет.
+  (`conversation/editor-note.ts`), у команды «/» её нет. Разметка вложений (карточка и группа
+  трекера, накладка, кусок файла) - запись, выражения для повтора и `spokenText` в одном месте,
+  `shared/message-markup.ts` (ADR 0234). Всё, что показывает сообщение строкой (имя вкладки и
+  истории, поиск, провод телефона), - через `spokenText`, а не сырым текстом: иначе вкладка звалась
+  `<tracker-card link=…` (Codex своего имени не даёт). Своих выражений разметки не заводить.
 - **Клавиши панели** (Esc - Stop, Shift+Tab, цифры и Enter карточек) - только внутри панели
   разговора (`pane-keys.*`), а не на окне: в дереве и редакторе они не её. Исключения два.
   «Открыть панель» ⌘Esc (`OPEN_PANEL_KEY`): её слушает workbench (`actions/claude-panel.ts`) в

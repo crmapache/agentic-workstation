@@ -22,8 +22,8 @@ const STATE: AccountsState = {
   usage: {
     '': {
       windows: [
-        { group: 'weekly', model: '', percent: 20, resetsAt: 2_000, severity: 'normal' },
-        { group: 'weekly', model: 'Fable', percent: 0, resetsAt: 2_000, severity: 'normal' },
+        { group: 'weekly', model: '', percent: 20, resetsAt: 2_000 },
+        { group: 'weekly', model: 'Fable', percent: 0, resetsAt: 2_000 },
       ],
       extra: null,
       fetchedAt: 500,

@@ -10,6 +10,15 @@ import type { ItemGroup, ItemStatus, ItemSection, HarnessGrouping } from './harn
 /** Что показать на плитке: заголовок карточки ИИ или исходное имя, пока карточки нет. */
 export const titleOf = (item: HarnessItem): string => item.card?.title ?? item.name
 
+/**
+ * Имя, которым элемент зовут, над заголовком плитки и под ним в окне (ADR 0235): команда вызова
+ * без слэша («adr», «skill:adr», «@reviewer»), иначе исходное имя (файл хука, раздел инструкций).
+ */
+export const nameOf = (item: HarnessItem): string =>
+  item.trigger.type === 'invoke' && item.trigger.command
+    ? item.trigger.command.replace(/^\//, '')
+    : item.name
+
 /** Суть: карточка ИИ или описание из самого файла. */
 export const summaryOf = (item: HarnessItem): string => item.card?.summary ?? item.rawDescription
 
@@ -51,20 +60,23 @@ export const countsByProvider = (
 const tokensOf = (items: readonly HarnessItem[]): number =>
   items.reduce((sum, item) => sum + (item.inactive ? 0 : item.startTokens), 0)
 
-/** Ось раскладки: какие ключи по порядку, ключ элемента и подпись ключа. */
+/** Ось раскладки: имя, какие ключи по порядку, ключ элемента и подпись ключа. */
 type Axis<Key extends string> = {
+  name: HarnessGrouping
   keys: readonly Key[]
   of: (item: HarnessItem) => Key
   title: (key: Key) => string
 }
 
 const LEVEL_AXIS = (t: TFunction): Axis<HarnessLevel> => ({
+  name: 'level',
   keys: HARNESS_LEVELS,
   of: (item) => item.level,
   title: (key) => t(`harness.levels.${key}`),
 })
 
 const KIND_AXIS = (t: TFunction): Axis<HarnessKind> => ({
+  name: 'kind',
   keys: HARNESS_KINDS,
   of: (item) => item.kind,
   title: (key) => t(`harness.kinds.${key}`),
@@ -76,10 +88,12 @@ const sectionsBy = <Outer extends string, Inner extends string>(
   inner: Axis<Inner>,
 ): ItemSection[] =>
   outer.keys.flatMap((key) => {
+    const sectionKey = `${outer.name}:${key}`
     const inSection = items.filter((item) => outer.of(item) === key)
     const groups: ItemGroup[] = inner.keys
       .map((innerKey) => ({
-        key: innerKey,
+        key: `${sectionKey}/${inner.name}:${innerKey}`,
+        kind: inner.name === 'kind' ? (innerKey as HarnessKind) : null,
         title: inner.title(innerKey),
         items: inSection.filter((item) => inner.of(item) === innerKey),
       }))
@@ -88,7 +102,7 @@ const sectionsBy = <Outer extends string, Inner extends string>(
     return inSection.length
       ? [
           {
-            key,
+            key: sectionKey,
             title: outer.title(key),
             count: inSection.length,
             tokens: tokensOf(inSection),
@@ -112,6 +126,12 @@ export const sectionsOf = (
     : sectionsBy(items, KIND_AXIS(t), LEVEL_AXIS(t))
 
 /**
+ * Ключ памяти свёртки (ADR 0235): провайдер и путь раздела или группы. У каждого провайдера своё
+ * дерево: раскрытые скиллы Claude Code не раскрывают скиллы Codex.
+ */
+export const foldKeyOf = (provider: ProviderId, key: string): string => `${provider}|${key}`
+
+/**
  * Метка плитки - одна, самая важная: не работает в IDE, замечание, новое или изменилось.
  * Свежая карточка без замечаний - без метки.
  */
@@ -130,7 +150,10 @@ export const statusOf = (item: HarnessItem, t: TFunction): ItemStatus | null => 
 export const tokensLabel = (tokens: number): string =>
   tokens < TOKENS_THOUSAND ? `≈ ${tokens}` : `≈ ${(tokens / TOKENS_THOUSAND).toFixed(1)}k`
 
-/** Когда срабатывает - коротко, для плитки и окна. */
+/**
+ * Когда срабатывает - коротко, для плитки и окна. Команду не повторяет: она уже стоит именем над
+ * заголовком («/adr or by the model · adr» читалось одним именем дважды).
+ */
 export const triggerLabel = (trigger: HarnessTrigger, t: TFunction): string => {
   switch (trigger.type) {
     case 'always':
@@ -152,9 +175,8 @@ export const triggerLabel = (trigger: HarnessTrigger, t: TFunction): string => {
         ? t('harness.trigger.eventMatcher', { event: trigger.event, matcher: trigger.matcher })
         : t('harness.trigger.event', { event: trigger.event })
     case 'invoke':
-      if (trigger.command && trigger.model)
-        return t('harness.trigger.commandOrModel', { command: trigger.command })
-      if (trigger.command) return t('harness.trigger.command', { command: trigger.command })
+      if (trigger.command && trigger.model) return t('harness.trigger.commandOrModel')
+      if (trigger.command) return t('harness.trigger.command')
 
       return t(trigger.model ? 'harness.trigger.model' : 'harness.trigger.manual')
   }

@@ -1,4 +1,5 @@
 import type { ToolAction } from '@shared/conversation-feed'
+import { spokenText } from '@shared/message-markup'
 
 import type { FeedItemWire, ToolActionWire } from '@agentic-workstation/remote-protocol/wire-types'
 
@@ -23,10 +24,16 @@ export const actionWire = (action: ToolAction): ToolActionWire => {
 }
 
 /**
- * Элемент ленты с видом действия для телефона. Вид есть только у вызова инструмента; лента
- * собрана IDE, так что поле - её ToolAction.
+ * Элемент ленты для телефона. У вызова инструмента - вид действия (поле - ToolAction ленты IDE).
+ * Сообщение человека - словами, как он видел его в поле (spokenText, ADR 0234): чипов телефон не
+ * рисует, и карточка трекера шла бы тегом со ссылкой и описанием на весь экран.
  */
-export const itemForPhone = (item: FeedItemWire): FeedItemWire =>
-  item.kind === 'tool' && typeof item['action'] === 'object' && item['action'] !== null
+export const itemForPhone = (item: FeedItemWire): FeedItemWire => {
+  if (item.kind === 'user' && typeof item['text'] === 'string') {
+    return { ...item, text: spokenText(item['text']) }
+  }
+
+  return item.kind === 'tool' && typeof item['action'] === 'object' && item['action'] !== null
     ? { ...item, action: actionWire(item['action'] as ToolAction) }
     : item
+}

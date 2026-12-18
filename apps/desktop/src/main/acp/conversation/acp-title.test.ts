@@ -2,7 +2,7 @@ import { it, expect, describe } from 'vitest'
 
 import { titleOf, chatContent } from '../../kimi/kimi-title'
 import type { StoredPanel } from '../../agents/panel/panel-state'
-import { titlePrompts, withoutPromptTitles } from './acp-title'
+import { listedName, titlePrompts, withoutPromptTitles } from './acp-title'
 
 const LONG =
   'Я хочу, чтобы ты разработал совершенно новые модели персонажей, оружия, выстрелов и турелей с текстурами, плюс красивые анимации для них (все нужные варианты, и те, которых не хватало), и чтобы всё бы'
@@ -19,6 +19,23 @@ describe('имя разговора у агента ACP', () => {
       LONG,
       'Продолжай, но только винтовку',
     ])
+  })
+
+  it('сообщение с карточкой трекера - агенту словами человека, и догадка совпадает с его началом', () => {
+    const text =
+      '<tracker-card link="aw://tracker/card/4604ce08">\n#412 Ревью дизайна\nОписание\n</tracker-card>\nСделай по ней'
+
+    expect(titlePrompts('#412 Ревью дизайна Сделай по ней', text)).toEqual([
+      '#412 Ревью дизайна Сделай по ней',
+    ])
+  })
+
+  it('имя из списка агента с тегом вложения - начало сообщения: словами человека и догадкой', () => {
+    const prompt =
+      '<tracker-card link="aw://tracker/card/4604ce08">\n#412 Ревью дизайна\nОписание, обрезанное на двухсотом зна'
+
+    expect(listedName(prompt)).toEqual({ title: '#412 Ревью дизайна', source: 'heuristic' })
+    expect(listedName('Rifle model')).toEqual({ title: 'Rifle model', source: 'llm' })
   })
 
   it('команда «/» и короткое - не называют', () => {

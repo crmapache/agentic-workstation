@@ -5,7 +5,7 @@ import { WEEK_MS, windowSpan } from '@shared/account-usage'
 import type { ClockFormat } from '@shared/clock'
 import { DAY_MS, HOUR_MS, MINUTE_MS } from '@shared/time-units'
 
-import type { RingMeterTone } from '@agentic-workstation/ui/RingMeter.types'
+import type { GaugeStep, RingMeterTone } from '@agentic-workstation/ui/RingMeter.types'
 import { overTone, paceTone } from '@agentic-workstation/ui/RingMeter.utils'
 import type { TooltipRow, TooltipTone, TooltipDetails } from '@agentic-workstation/ui/Tooltip.types'
 
@@ -16,6 +16,14 @@ import { USAGE_STALE_MS, WEEK_DAILY_BUDGET, USAGE_FULL_PERCENT } from './usage.c
 /** Процент окна сейчас: сброс уже прошёл - окно новое и пустое, а не вчерашнее. */
 export const windowPercent = (window: UsageWindow, now: number): number =>
   window.resetsAt !== null && window.resetsAt <= now ? 0 : window.percent
+
+/**
+ * Ступень окна лимита - по темпу до сброса: одна у кольца под полем и полосы на экране аккаунтов
+ * (ADR 0233). Полоса по голому проценту красила зелёным 58% пяти часов за полчаса, а кольцо того
+ * же окна рядом стояло красным.
+ */
+export const windowTone = (window: UsageWindow, now: number): GaugeStep =>
+  paceTone(windowPercent(window, now), window.resetsAt, windowSpan(window.group), now)
 
 /**
  * Ключ показания окна под полем ввода - по нему окно прячут в настройках (hiddenMeters):
@@ -220,7 +228,7 @@ export const usageRings = (
       label,
       value,
       pace,
-      tone: paceTone(value, window.resetsAt, windowSpan(window.group), now),
+      tone: windowTone(window, now),
       burning: usage.extra !== null && value >= USAGE_FULL_PERCENT,
       hint: lines.filter(Boolean).join(' · '),
     }

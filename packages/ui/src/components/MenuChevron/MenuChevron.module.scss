@@ -1,0 +1,36 @@
+// Две стрелки в одной клетке сетки: видна одна, другая - прозрачная и сжатая. Клетка ростом с
+// глиф, поэтому в ряду кнопки стрелка стоит там же и так же, как одиночный значок раньше.
+.chevron {
+  display: grid;
+  flex: none;
+  color: var(--color-fg-subtle);
+}
+
+// Стрелка меню в цветной плашке - тише подписи, но в её тоне.
+.tinted {
+  color: color-mix(in srgb, currentcolor var(--tint-mark), transparent);
+}
+
+// Смена - одновременно: старая гаснет и сжимается вдвое, новая проступает и вырастает до своего
+// размера за то же время. С выключенной анимацией (prefers-reduced-motion) длительность - ноль.
+.down,
+.up {
+  display: block;
+  grid-area: 1 / 1;
+  transition:
+    opacity var(--duration-normal) var(--easing-standard),
+    scale var(--duration-normal) var(--easing-standard);
+}
+
+.up,
+.open .down {
+  opacity: 0;
+  scale: 0.5;
+}
+
+// Видимая стрелка - без масштаба (none, а не 1): переход к none идёт как к 1, а стоящая стрелка
+// не считается трансформированной.
+.open .up {
+  opacity: 1;
+  scale: none;
+}

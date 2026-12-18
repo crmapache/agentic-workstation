@@ -6,6 +6,7 @@ import { CODEX_CAPABILITIES } from '@shared/panel-capabilities'
 import type { PanelPrefs, ConversationCall } from '@shared/panel-prefs'
 
 import type { JsonFile } from '../storage/json-file'
+import { draftTitle } from '../agents/conversation/conversation.utils'
 import { makeThumbnail } from '../agents/images/thumbnail'
 import { AccountFollowers } from '../agents/panel/account-followers'
 import type { PanelDriver } from '../agents/panel/agent-panel'
@@ -330,7 +331,11 @@ export class CodexService extends AgentPanel {
 
       if (!thread || thread.cwd !== projectPath) return undefined
 
-      return thread.title ? { title: thread.title, source: 'llm' } : null
+      // Без имени - первое сообщение словами человека, как вкладка назвала бы себя сама: сырое
+      // несло бы тег карточки трекера, и имени от модели оно не ровня.
+      if (thread.name) return { title: thread.name, source: 'llm' }
+
+      return thread.preview ? { title: draftTitle(thread.preview), source: 'heuristic' } : null
     },
     listHistory: (projectPath, open) =>
       withoutRuns('codex', projectPath, this.catalog.history(projectPath, open)),

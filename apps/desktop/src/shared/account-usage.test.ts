@@ -5,9 +5,9 @@ import { shownUsage, isModelWindow } from './account-usage'
 
 const USAGE: AccountUsage = {
   windows: [
-    { group: 'session', model: '', percent: 3, resetsAt: 1_000, severity: 'normal' },
-    { group: 'weekly', model: '', percent: 20, resetsAt: 2_000, severity: 'normal' },
-    { group: 'weekly', model: 'Fable', percent: 0, resetsAt: 2_000, severity: 'normal' },
+    { group: 'session', model: '', percent: 3, resetsAt: 1_000 },
+    { group: 'weekly', model: '', percent: 20, resetsAt: 2_000 },
+    { group: 'weekly', model: 'Fable', percent: 0, resetsAt: 2_000 },
   ],
   extra: null,
   fetchedAt: 500,

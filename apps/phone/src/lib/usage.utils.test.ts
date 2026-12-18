@@ -3,7 +3,14 @@ import { it, expect, describe } from 'vitest'
 
 import type { ConversationWire } from '@agentic-workstation/remote-protocol/wire-types'
 
-import { windowNow, usageShare, percentText, windowLabel, conversationMeters } from './usage.utils'
+import {
+  windowNow,
+  usageShare,
+  windowTone,
+  percentText,
+  windowLabel,
+  conversationMeters,
+} from './usage.utils'
 
 const HOUR = 60 * 60 * 1000
 const WEEK = 7 * 24 * HOUR
@@ -60,6 +67,28 @@ describe('лимиты на телефоне', () => {
     expect(tones(52, now + 5 * 24 * HOUR + 22 * HOUR)).toEqual(['danger'])
     // Та же половина в последний день недели - в запасе.
     expect(tones(48, now + 6 * HOUR)).toEqual(['success'])
+  })
+
+  it('полоса экрана аккаунтов - того же тона, что показание под полем, по часам телефона', () => {
+    // 58% пяти часов за первые полчаса - тревога, хоть процент и не велик. Часы IDE на минуту впереди.
+    const now = Date.parse('2026-12-18T10:00:00Z')
+    const offset = 60_000
+    const session = {
+      group: 'session',
+      model: '',
+      percent: 58,
+      resetsAt: now + offset + 4.5 * HOUR,
+      span: 5 * HOUR,
+    }
+    const meters = conversationMeters(
+      t,
+      conversation({ usage: { windows: [session], extra: null, fetchedAt: 0 } }),
+      now,
+      offset,
+    )
+
+    expect(windowTone(session, now, offset)).toBe('danger')
+    expect(meters.map((meter) => meter.tone)).toEqual(['danger'])
   })
 
   it('под полем разговора: контекст, затем окна его аккаунта по часам телефона', () => {

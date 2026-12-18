@@ -57,13 +57,3 @@
 .placeholder {
   color: var(--color-fg-subtle);
 }
-
-.chevron {
-  flex-shrink: 0;
-  color: var(--color-fg-subtle);
-  transition: rotate var(--duration-normal) var(--easing-standard);
-
-  .box[aria-expanded='true'] & {
-    rotate: 180deg;
-  }
-}

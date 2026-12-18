@@ -13,6 +13,16 @@
   justify-content: center;
 }
 
+// Без плашки: глиф цветом тона, коробка - ростом с глиф. Блок, а не инлайн: в ряду подписи он
+// встаёт по центру ряда без хвоста под выносные элементы букв.
+.bare {
+  --tone: var(--color-fg-muted);
+
+  display: flex;
+  flex: none;
+  color: var(--tone);
+}
+
 .md {
   width: var(--size-menu-tile);
   height: var(--size-menu-tile);

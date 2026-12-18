@@ -8,6 +8,7 @@ import { forkIn } from '../client/acp-fork-in'
 import { isAcpSessionHeld } from '../client/acp-held-sessions'
 import { AcpProcess, isAuthError } from '../client/acp-process'
 import { ACP_SESSION_TIMEOUT_MS, ACP_CLIENT_CAPABILITIES } from '../client/acp.constants'
+import { listedName } from '../conversation/acp-title'
 import { AcpFeedBuilder } from '../feed/acp-feed-builder'
 import type {
   AcpListResult,
@@ -53,8 +54,18 @@ export class AcpCatalog {
 
   constructor(private readonly options: AcpCatalogOptions) {}
 
-  /** Прошлые разговоры папки проекта, новые сверху; агент не умеет список - пусто. */
-  history(projectPath: string, open: ReadonlySet<string>): Promise<HistoryEntry[]> {
+  /**
+   * Прошлые разговоры папки проекта, новые сверху; агент не умеет список - пусто. Имя - словами
+   * человека (listedName): Kimi называет сессию началом первого сообщения, с тегами вложений.
+   */
+  async history(projectPath: string, open: ReadonlySet<string>): Promise<HistoryEntry[]> {
+    const entries = await this.listed(projectPath, open)
+
+    return entries.map((entry) => ({ ...entry, title: listedName(entry.title).title }))
+  }
+
+  /** Список агента как есть: имя сессии - то, что он назвал. */
+  private listed(projectPath: string, open: ReadonlySet<string>): Promise<HistoryEntry[]> {
     return this.run(async (process) => {
       const init = await process.initialized
 
@@ -87,9 +98,9 @@ export class AcpCatalog {
     }, [])
   }
 
-  /** Имя и папка прошлого разговора; null - такого нет. */
+  /** Прошлый разговор с именем, как его назвал агент; null - такого нет. */
   async find(projectPath: string, sessionId: string): Promise<HistoryEntry | null> {
-    const entries = await this.history(projectPath, new Set())
+    const entries = await this.listed(projectPath, new Set())
 
     return entries.find((entry) => entry.sessionId === sessionId) ?? null
   }

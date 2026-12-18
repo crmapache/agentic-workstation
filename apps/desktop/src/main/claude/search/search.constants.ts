@@ -61,8 +61,9 @@ export const SEARCH_DIR_NAME = 'claude-search'
 /**
  * Форма копии на диске; смена - перестройка копий всех проектов из транскриптов.
  * 1 - сообщения с местом в ленте (anchor) и номера блоков в манифесте.
+ * 2 - слова человека со вложениями поля подписями чипов, а не тегами (ADR 0234).
  */
-export const COPY_FORMAT = 1
+export const COPY_FORMAT = 2
 export const MANIFEST_FILE = 'manifest.json'
 export const CORPUS_DIR = 'corpus'
 export const SESSIONS_FILE = 'sessions.txt'

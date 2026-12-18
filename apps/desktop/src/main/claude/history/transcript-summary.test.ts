@@ -25,4 +25,20 @@ describe('заголовок прошлого разговора', () => {
       source: 'heuristic',
     })
   })
+
+  it('догадка по сообщению с карточкой трекера - её номером и заголовком, а не тегом', () => {
+    const card = line({
+      type: 'user',
+      message: {
+        role: 'user',
+        content:
+          '<tracker-card link="aw://tracker/card/4604ce08">\n#412 Ревью дизайна\nОписание\n</tracker-card>\nСделай',
+      },
+    })
+
+    expect(summarizeTranscript(card, '')).toEqual({
+      title: '#412 Ревью дизайна Сделай',
+      source: 'heuristic',
+    })
+  })
 })

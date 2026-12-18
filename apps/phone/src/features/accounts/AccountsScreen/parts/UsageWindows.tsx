@@ -2,12 +2,17 @@ import { useTranslation } from 'react-i18next'
 
 import type { AccountWire } from '@agentic-workstation/remote-protocol/machine-wire-types'
 import { ProgressBar } from '@agentic-workstation/ui/ProgressBar'
-import { levelTone } from '@agentic-workstation/ui/RingMeter.utils'
 
 import styles from '../AccountsScreen.module.scss'
 import { useNow } from '../../../../lib/now.hooks'
 import { momentText, remainingText } from '../../../../lib/time.utils'
-import { windowNow, usageShare, percentText, windowLabel } from '../../../../lib/usage.utils'
+import {
+  windowNow,
+  usageShare,
+  windowTone,
+  percentText,
+  windowLabel,
+} from '../../../../lib/usage.utils'
 
 /**
  * Лимиты аккаунта: окно за окном - сколько израсходовано и через сколько сбросится, доплата сверх
@@ -15,7 +20,7 @@ import { windowNow, usageShare, percentText, windowLabel } from '../../../../lib
  * отсчётом, как в окне IDE, а не датой: выбирая аккаунт, важно, сколько ждать, а не какого
  * числа. Строкой под полосой: рядом с процентом в ширину телефона он не влезал, и подпись окна
  * ломалась надвое.
- * Тон полосы - той же шкалой, что у экрана аккаунтов окна IDE: уровень сервера или процент.
+ * Тон полосы - темп до сброса, как у показания под полем разговора и полосы в окне IDE.
  */
 export const UsageWindows = ({ account, offset }: { account: AccountWire; offset: number }) => {
   const { t } = useTranslation()
@@ -36,7 +41,7 @@ export const UsageWindows = ({ account, offset }: { account: AccountWire; offset
             <ProgressBar
               label={windowLabel(t, window)}
               value={usageShare(percent)}
-              tone={levelTone(percent, window.severity ?? '')}
+              tone={windowTone(window, now, offset)}
             />
             {resetsAt !== null && (
               <span className={styles.windowReset}>

@@ -30,13 +30,15 @@ import { KBD_SAMPLES } from '../ComponentsView.constants'
 import styles from '../ComponentsView.module.scss'
 import { ShowcaseSection } from '../../ShowcaseSection/ShowcaseSection'
 import { Specimen } from '../../Specimen/Specimen'
+import { FoldSectionsSpecimen } from './FoldSectionsSpecimen'
 import { PageSpecimen } from './PageSpecimen'
 import { PageToolbarSpecimen } from './PageToolbarSpecimen'
 import { PanelHeaderSpecimen } from './PanelHeaderSpecimen'
 
 /**
- * Раздел «Поверхности»: вид с шапкой и разделами, шапка с нижним рядом вкладок, карточка (и
- * свёрнутая до шапки), плитки сеткой, пустое состояние и меню вне всплывающей панели.
+ * Раздел «Поверхности»: вид с шапкой и разделами, шапка с нижним рядом вкладок, разделы со
+ * свёрткой, карточка (и свёрнутая до шапки), плитки сеткой, пустое состояние и меню вне
+ * всплывающей панели.
  */
 export const SurfacesSection = () => {
   const { t } = useTranslation('showcase')
@@ -46,6 +48,7 @@ export const SurfacesSection = () => {
     <ShowcaseSection title={t('sections.surfaces')}>
       <PageSpecimen />
       <PageToolbarSpecimen />
+      <FoldSectionsSpecimen />
       <PanelHeaderSpecimen />
 
       <Specimen label={t('specimens.card')} layout="column">

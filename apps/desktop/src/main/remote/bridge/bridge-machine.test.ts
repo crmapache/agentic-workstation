@@ -28,7 +28,7 @@ describe('аккаунты с телефона', () => {
       [ACCOUNT_ID, 'max@company.example', false],
       ['fedcba9876543210', 'old@x.io', false],
     ])
-    // Длина окна и уровень сервера - чтобы телефон красил окна той же шкалой, что окно IDE.
+    // Длина окна - чтобы телефон красил окна по темпу до сброса, как окно IDE.
     expect(accounts[0]?.usage?.windows).toEqual([
       {
         group: 'session',
@@ -36,7 +36,6 @@ describe('аккаунты с телефона', () => {
         percent: 64,
         resetsAt: 5_000,
         span: 5 * HOUR_MS,
-        severity: 'warning',
       },
       {
         group: 'weekly',
@@ -44,7 +43,6 @@ describe('аккаунты с телефона', () => {
         percent: 20,
         resetsAt: 90_000,
         span: 7 * DAY_MS,
-        severity: 'normal',
       },
     ])
     expect(accounts[1]).toMatchObject({ refusedUntil: 7_000, usage: null })

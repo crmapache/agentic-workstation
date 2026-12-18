@@ -1,8 +1,8 @@
 import { useId } from 'react'
 import clsx from 'clsx'
-import { ChevronDown } from 'lucide-react'
 
-import { CHEVRON_SIZE, CHEVRON_STROKE_WIDTH } from './SelectField.constants'
+import { MenuChevron } from '../MenuChevron/MenuChevron'
+import { CHEVRON_SIZE } from './SelectField.constants'
 import { useLabelPress } from './SelectField.hooks'
 import styles from './SelectField.module.scss'
 import type { SelectFieldProps } from './SelectField.types'
@@ -21,6 +21,7 @@ export const SelectField = ({
   leading,
   fit = false,
   type = 'button',
+  'aria-expanded': expanded,
   ...rest
 }: SelectFieldProps) => {
   const id = useId()
@@ -40,16 +41,12 @@ export const SelectField = ({
         type={type}
         aria-haspopup="menu"
         aria-label={`${label}: ${shown}`}
+        aria-expanded={expanded}
         className={styles.box}
         {...rest}>
         {leading}
         <span className={clsx(styles.value, value === null && styles.placeholder)}>{shown}</span>
-        <ChevronDown
-          className={styles.chevron}
-          size={CHEVRON_SIZE}
-          strokeWidth={CHEVRON_STROKE_WIDTH}
-          aria-hidden
-        />
+        <MenuChevron expanded={expanded} size={CHEVRON_SIZE} />
       </button>
     </div>
   )

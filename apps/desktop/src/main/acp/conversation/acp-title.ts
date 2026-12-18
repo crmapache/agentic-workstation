@@ -1,7 +1,10 @@
 import { OWN_TITLE_MAX } from '@shared/conversation'
+import { hasMarkup, spokenText } from '@shared/message-markup'
 import { isSlashCommand } from '@shared/slash-catalog'
 
 import type { ConversationRuntime } from '../../agents/conversation/conversation-runtime'
+import { draftTitle } from '../../agents/conversation/conversation.utils'
+import type { HistoryName } from '../../agents/panel/new-tab'
 import type { StoredPanel } from '../../agents/panel/panel-state'
 import { rankOf, outranks } from '../../agents/tabs/tab-names'
 import { acpOf } from './acp-conversation'
@@ -14,11 +17,12 @@ const flat = (text: string) => text.replace(/\s+/g, ' ').trim()
 
 /**
  * Что отдать агенту за именем: имя-догадку вкладки (это начало первого сообщения разговора), если
- * оно не начало этого же сообщения, и само сообщение. Команда «/» и короткое разговор не называют
- * - ждём следующего. null - по этому сообщению не назвать.
+ * оно не начало этого же сообщения, и само сообщение. Сообщение - словами человека, как и догадка
+ * (spokenText): карточка трекера своим заголовком, а не тегом с описанием. Команда «/» и короткое
+ * разговор не называют - ждём следующего. null - по этому сообщению не назвать.
  */
 export const titlePrompts = (guess: string, text: string): string[] | null => {
-  const said = flat(text)
+  const said = flat(spokenText(text))
 
   if (isSlashCommand(said) || said.length < TITLE_MIN_CHARS) return null
 
@@ -73,3 +77,10 @@ export const withoutPromptTitles = (stored: StoredPanel): StoredPanel => ({
       : conversation,
   ),
 })
+
+/**
+ * Имя прошлой сессии из списка агента. Kimi шлёт там начало первого сообщения, а не имя: с тегом
+ * вложения это точно сообщение - словами человека и догадкой (ADR 0234), иначе - как назвал агент.
+ */
+export const listedName = (title: string): NonNullable<HistoryName> =>
+  hasMarkup(title) ? { title: draftTitle(title), source: 'heuristic' } : { title, source: 'llm' }

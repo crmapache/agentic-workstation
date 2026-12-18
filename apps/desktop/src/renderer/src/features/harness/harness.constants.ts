@@ -4,7 +4,6 @@ import {
   Plug,
   Brain,
   Puzzle,
-  Webhook,
   FileText,
   Sparkles,
   ScrollText,
@@ -16,7 +15,9 @@ import type { HarnessKind } from '@shared/harness'
 
 import type { BadgeTone } from '@agentic-workstation/ui/Badge.types'
 
-/** Иконка вида: скилл узнаётся с одного взгляда, а не по подписи. */
+import { HookIcon } from './HookIcon/HookIcon'
+
+/** Иконка вида: скилл узнаётся с одного взгляда, а не по подписи. Хук - с рамкой по рисунку. */
 export const KIND_ICONS: Record<HarnessKind, LucideIcon> = {
   instructions: FileText,
   rule: ScrollText,
@@ -24,7 +25,7 @@ export const KIND_ICONS: Record<HarnessKind, LucideIcon> = {
   skill: Sparkles,
   command: SquareSlash,
   agent: Bot,
-  hook: Webhook,
+  hook: HookIcon,
   mcp: Plug,
   plugin: Puzzle,
   permissions: ShieldCheck,
@@ -46,3 +47,6 @@ export const KIND_TONES: Record<HarnessKind, BadgeTone> = {
 
 /** Знаков на тысячу токенов в подписи веса: «≈ 12.4k». */
 export const TOKENS_THOUSAND = 1000
+
+/** Ключ в localStorage: какие уровни и группы харнесса раскрыты (ADR 0235). */
+export const HARNESS_FOLD_STORAGE_KEY = 'agentic-workstation.harness.fold.v1'

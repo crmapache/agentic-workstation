@@ -6,28 +6,29 @@ import { Tile } from '@agentic-workstation/ui/Tile'
 import type { HarnessTileProps } from '../HarnessView.types'
 import { KIND_ICONS, KIND_TONES } from '../../harness.constants'
 import { useHarnessStore } from '../../harness.store'
-import { titleOf, statusOf, summaryOf, triggerLabel } from '../../harness.utils'
+import { nameOf, titleOf, statusOf, summaryOf, triggerLabel } from '../../harness.utils'
 
 /**
- * Элемент харнесса плиткой: заголовок и суть из карточки ИИ (пока её нет - имя и описание из
- * файла), ниже - когда срабатывает и исходное имя. Не работающий в IDE - тише и с причиной.
+ * Элемент харнесса плиткой: над заголовком - настоящее имя (команда вызова), заголовок и суть из
+ * карточки ИИ, внизу - когда срабатывает (ADR 0235). Пока карточки нет, заголовок - само имя, и
+ * над ним ничего. Не работающий в IDE - тише и с причиной.
  */
 export const HarnessTile = ({ item }: HarnessTileProps) => {
   const { t } = useTranslation()
   const openId = useHarnessStore((store) => store.openId)
   const open = useHarnessStore((store) => store.open)
   const status = statusOf(item, t)
-  const meta = [triggerLabel(item.trigger, t), item.card ? item.name : null]
 
   return (
     <Tile
       icon={KIND_ICONS[item.kind]}
       iconTone={KIND_TONES[item.kind]}
+      name={item.card ? nameOf(item) : undefined}
       title={titleOf(item)}
       description={summaryOf(item)}
       wrapTitle
       wrapDescription={item.card !== null}
-      meta={meta.filter(Boolean).join(' · ')}
+      meta={triggerLabel(item.trigger, t)}
       status={
         status && (
           <Badge variant="soft" tone={status.tone}>

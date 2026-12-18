@@ -1,13 +1,16 @@
 @use '../../styles/mixins' as *;
 
-// Плитка - кнопка размером с карточку: подложка и рамка как у Card, наведение светлее.
+// Плитка - кнопка размером с карточку: подложка и рамка как у Card, наведение светлее. Колонкой:
+// имя (если есть), под ним ряд плашки и текста на всю оставшуюся высоту. Сетка тянет плитки ряда
+// до самой высокой, и лишняя высота уходит под текст, а не в зазоры между строками: у соседних
+// плиток имя, заголовок и суть начинаются на одной высоте.
 .tile {
   @include button-reset;
   @include interactive-surface(var(--color-surface-raised-hover));
 
   display: flex;
-  align-items: flex-start;
-  gap: var(--space-3);
+  flex-direction: column;
+  gap: var(--space-0-5);
   width: 100%;
   min-width: 0;
   padding: var(--space-3);
@@ -45,10 +48,31 @@
   }
 }
 
+// Имя над заголовком: мелко моноширинным, тише заголовка, над колонкой текста - плашка иконки
+// остаётся у строки заголовка, как без имени.
+.name {
+  @include code-font;
+  @include truncate;
+
+  margin-left: calc(var(--size-menu-tile) + var(--space-3));
+  color: var(--color-fg-muted);
+  font-size: var(--font-size-xs);
+}
+
+// Ряд плашки и текста забирает всю высоту под именем, текст - тоже: нижняя строка встаёт к низу.
+.body {
+  display: flex;
+  flex: 1;
+  align-items: flex-start;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
 .text {
   display: flex;
   flex: 1;
   flex-direction: column;
+  align-self: stretch;
   gap: var(--space-0-5);
   min-width: 0;
 }
@@ -71,6 +95,13 @@
   min-width: 50%;
   font-size: var(--font-size-md);
   font-weight: var(--font-weight-medium);
+}
+
+// Заголовок в одну строку - серединой заглавных по середине плашки (из одних строчных, как
+// «playwright», - строчных): по рамке строки строчное имя стояло на 1,5 px выше середины своих
+// букв (ADR 0184, 0235). Переносимый заголовок ровняет first-line-cap-centered ниже.
+.head:not(.headWrap) > .title {
+  @include cap-centered;
 }
 
 .status {
@@ -103,7 +134,8 @@
 // плашкой наложила бы метку на вторую строку названия. Название переносится в своей колонке,
 // метка стоит справа от первой строки. Значок - у первой строки, а не у середины блока: верх
 // заглавных первой строки отступает на (плашка - cap) / 2, и середина заглавных встаёт на
-// середину плашки при одной строке и при трёх.
+// середину плашки при одной строке и при трёх. Метка - на той же середине (ADR 0235): у верха
+// плашки её буквы висели на 8 px выше первой строки названия.
 .headWrap {
   flex-wrap: nowrap;
   align-items: flex-start;
@@ -113,6 +145,14 @@
 
     min-width: 0;
   }
+
+  // Ячейка метки - ростом с плашку, метка по её середине: любая метка (мягкая выше обычной)
+  // встаёт серединой на середину первой строки.
+  .status {
+    align-items: center;
+    height: var(--size-menu-tile);
+    margin-top: 0;
+  }
 }
 
 // Объяснение читают целиком: переносится по словам.
@@ -121,9 +161,11 @@
   white-space: normal;
 }
 
+// Нижняя строка - у низа плитки: в ряду плиток разной высоты она стоит на одной линии.
 .meta {
   @include truncate;
 
+  margin-top: auto;
   color: var(--color-fg-subtle);
   font-size: var(--font-size-xs);
 }

@@ -16,8 +16,6 @@ export type UsageWindowWire = {
    * IDE длины не знает, тон только по пределу; нет поля - IDE старше.
    */
   span?: number | null | undefined
-  /** Уровень сервера словами (normal, warning, critical): тон полосы на экране аккаунтов. */
-  severity?: string | undefined
 }
 
 /** Лимиты аккаунта: окна, доплата сверх тарифа и когда цифры сняты с сервера. */

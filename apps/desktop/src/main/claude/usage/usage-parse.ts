@@ -26,7 +26,6 @@ const fromLimits = (limits: Record<string, unknown>[]): UsageWindow[] =>
       model: stringField(recordField(recordField(limit, 'scope'), 'model'), 'display_name'),
       percent: numberOf(limit, 'percent') ?? -1,
       resetsAt: time(stringField(limit, 'resets_at')),
-      severity: stringField(limit, 'severity'),
     }))
     .filter((window) => window.percent >= 0)
 
@@ -35,7 +34,7 @@ const window = (record: Record<string, unknown>, group: string, model = ''): Usa
 
   return percent === null
     ? []
-    : [{ group, model, percent, resetsAt: time(stringField(record, 'resets_at')), severity: '' }]
+    : [{ group, model, percent, resetsAt: time(stringField(record, 'resets_at')) }]
 }
 
 /**

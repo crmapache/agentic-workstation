@@ -30,7 +30,7 @@ const weeklyRefusal = {
 
 /** Подставленный ответ живого процесса - одна неделя из заголовков. */
 const fromHeaders: AccountUsage = {
-  windows: [{ group: 'weekly', model: '', percent: 93, resetsAt: RESET, severity: '' }],
+  windows: [{ group: 'weekly', model: '', percent: 93, resetsAt: RESET }],
   extra: null,
   fetchedAt: NOW - 60_000,
 }
@@ -82,7 +82,7 @@ describe('расход с упёршимися окнами', () => {
 
   it('отставшие 93% при отказе - полные 100%, как на claude.ai', () => {
     expect(withHits(fromHeaders, hits, NOW)?.windows).toEqual([
-      { group: 'weekly', model: '', percent: 100, resetsAt: RESET, severity: 'critical' },
+      { group: 'weekly', model: '', percent: 100, resetsAt: RESET },
     ])
   })
 
@@ -98,9 +98,7 @@ describe('расход с упёршимися окнами', () => {
       'weekly',
     ])
     expect(withHits(undefined, hits, NOW)).toEqual({
-      windows: [
-        { group: 'weekly', model: '', percent: 100, resetsAt: RESET, severity: 'critical' },
-      ],
+      windows: [{ group: 'weekly', model: '', percent: 100, resetsAt: RESET }],
       extra: null,
       fetchedAt: NOW,
     })
@@ -115,7 +113,7 @@ describe('расход с упёршимися окнами', () => {
     const scoped: AccountUsage = {
       ...fromHeaders,
       windows: [
-        { group: 'weekly', model: 'Fable', percent: 0, resetsAt: RESET, severity: 'normal' },
+        { group: 'weekly', model: 'Fable', percent: 0, resetsAt: RESET },
         ...fromHeaders.windows,
       ],
     }

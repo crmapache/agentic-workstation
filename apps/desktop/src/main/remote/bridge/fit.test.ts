@@ -139,6 +139,16 @@ describe('кадр', () => {
     expect(fitted.action).toEqual({ kind: 'write', path: '/p/big.ts', lines: 6000 })
   })
 
+  it('сообщение человека - словами, как в поле: карточка трекера подписью, а не тегом', () => {
+    const said = fitItem({
+      id: 'u1',
+      kind: 'user',
+      text: '<tracker-card link="aw://tracker/card/4604ce08">\n#412 Ревью дизайна\nОписание\n</tracker-card>\nСделай',
+    })
+
+    expect(said['text']).toBe('#412 Ревью дизайна\nСделай')
+  })
+
   it('элемент, не влезающий и урезанным, становится карточкой, а не пропадает', () => {
     const huge = wire({
       ...itemOf('t1', 'short text'),

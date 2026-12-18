@@ -6,6 +6,7 @@ import { DAY_MS, HOUR_MS, MINUTE_MS } from '@shared/time-units'
 
 import {
   usageRings,
+  windowTone,
   busiestWindow,
   windowPercent,
   formatRemaining,
@@ -19,7 +20,6 @@ const window = (change: Partial<UsageWindow>): UsageWindow => ({
   model: '',
   percent: 0,
   resetsAt: NOW + HOUR_MS,
-  severity: 'normal',
   ...change,
 })
 
@@ -35,6 +35,16 @@ describe('лимиты на экране', () => {
   it('окно, чей сброс прошёл, - пустое, а не вчерашнее', () => {
     expect(windowPercent(window({ percent: 80 }), NOW)).toBe(80)
     expect(windowPercent(window({ percent: 80, resetsAt: NOW - 1 }), NOW)).toBe(0)
+  })
+
+  it('полоса экрана аккаунтов и кольцо под полем - одного тона, по темпу до сброса', () => {
+    // Случай со скриншота: 58% пяти часов за первые полчаса и 66% недели в её середине.
+    const session = window({ percent: 58, resetsAt: NOW + 4 * HOUR_MS + 30 * MINUTE_MS })
+    const week = window({ group: 'weekly', percent: 66, resetsAt: NOW + 3 * DAY_MS + 11 * HOUR_MS })
+    const rings = usageRings(usage([session, week]), NOW, t, '12h')
+
+    expect([windowTone(session, NOW), windowTone(week, NOW)]).toEqual(['danger', 'high'])
+    expect(rings.map((ring) => ring.tone)).toEqual(['danger', 'high'])
   })
 
   it('сколько до сброса - днями, часами, минутами', () => {

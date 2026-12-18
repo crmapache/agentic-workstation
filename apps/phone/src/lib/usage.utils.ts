@@ -3,6 +3,7 @@ import type { TFunction } from 'i18next'
 import type { UsageWindowWire } from '@agentic-workstation/remote-protocol/machine-wire-types'
 import type { ConversationWire } from '@agentic-workstation/remote-protocol/wire-types'
 import type { ProgressBarTone } from '@agentic-workstation/ui/ProgressBar.types'
+import type { GaugeStep } from '@agentic-workstation/ui/RingMeter.types'
 import { fillTone, paceTone } from '@agentic-workstation/ui/RingMeter.utils'
 
 /**
@@ -37,6 +38,16 @@ export const windowNow = (
   return resetsAt !== null && resetsAt <= now
     ? { percent: 0, resetsAt: null }
     : { percent: window.percent, resetsAt }
+}
+
+/**
+ * Ступень окна лимита по часам телефона - темп до сброса, как у колец окна IDE: одна у показания
+ * под полем разговора и полосы на экране аккаунтов (ADR 0233). Длину окна называет IDE.
+ */
+export const windowTone = (window: UsageWindowWire, now: number, offset: number): GaugeStep => {
+  const { percent, resetsAt } = windowNow(window, now, offset)
+
+  return paceTone(percent, resetsAt, window.span ?? null, now)
 }
 
 /** Показание под полем разговора: заполненность контекста или окно лимита аккаунта. */
@@ -87,7 +98,7 @@ export const conversationMeters = (
       key: `${window.group}|${window.model}`,
       label: windowLabel(t, window),
       percent,
-      tone: burning ? 'accent' : paceTone(percent, resetsAt, window.span ?? null, now),
+      tone: burning ? 'accent' : windowTone(window, now, offset),
       burning,
       resetsAt,
     }

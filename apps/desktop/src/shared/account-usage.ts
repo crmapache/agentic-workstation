@@ -15,8 +15,6 @@ export type UsageWindow = {
   percent: number
   /** Когда окно сбросится (мс); null - сервер не сказал. */
   resetsAt: number | null
-  /** Насколько близко к пределу словами сервера: normal, warning, critical. */
-  severity: string
 }
 
 /** Расход аккаунта: окна, доплата (если включена) и когда цифры сняты с сервера (мс). */

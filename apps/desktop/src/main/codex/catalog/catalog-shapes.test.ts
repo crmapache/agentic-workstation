@@ -95,14 +95,14 @@ describe('каталог Codex в формы панели', () => {
 
     expect(usage).toEqual({
       windows: [
-        { group: 'session', model: '', percent: 42, resetsAt: 1_000_000, severity: 'normal' },
-        { group: 'weekly', model: '', percent: 90, resetsAt: 2_000_000, severity: 'warning' },
+        { group: 'session', model: '', percent: 42, resetsAt: 1_000_000 },
+        { group: 'weekly', model: '', percent: 90, resetsAt: 2_000_000 },
       ],
       extra: null,
       fetchedAt: 5,
     })
     expect(usageFromLimits({ rateLimits: { primary: { usedPercent: 100 } } }, 0).windows).toEqual([
-      { group: 'primary', model: '', percent: 100, resetsAt: null, severity: 'error' },
+      { group: 'primary', model: '', percent: 100, resetsAt: null },
     ])
   })
 
@@ -123,6 +123,14 @@ describe('каталог Codex в формы панели', () => {
       { sessionId: 't1', title: 'Fix login', updatedAt: 10_000, isOpen: false },
       { sessionId: 't2', title: 'Add tests', updatedAt: 20_000, isOpen: true },
     ])
+  })
+
+  it('история: первое сообщение с карточкой трекера - её номером и заголовком, а не тегом', () => {
+    const preview =
+      '<tracker-card link="aw://tracker/card/4604ce08">\n#412 Ревью дизайна\nОписание\n</tracker-card>\nСделай'
+    const [entry] = historyFromList({ data: [{ id: 't1', preview, updatedAt: 1 }] }, new Set())
+
+    expect(entry?.title).toBe('#412 Ревью дизайна Сделай')
   })
 
   it('подагенты потока: только его дети, курсор следующей страницы', () => {

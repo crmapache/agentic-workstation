@@ -50,13 +50,3 @@
   @include truncate;
   @include cap-centered;
 }
-
-.chevron {
-  flex-shrink: 0;
-  color: var(--color-fg-subtle);
-  transition: rotate var(--duration-normal) var(--easing-standard);
-
-  .dropdownButton[aria-expanded='true'] & {
-    rotate: 180deg;
-  }
-}

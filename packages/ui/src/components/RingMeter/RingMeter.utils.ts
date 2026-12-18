@@ -7,8 +7,6 @@ import {
   PACE_WARNING_OVER,
   FILL_DANGER_PERCENT,
   FILL_WARNING_PERCENT,
-  LEVEL_DANGER_PERCENT,
-  LEVEL_WARNING_PERCENT,
 } from './RingMeter.constants'
 import type { GaugeStep } from './RingMeter.types'
 
@@ -52,17 +50,6 @@ export const fillTone = (percent: number): GaugeStep => {
   if (percent >= FILL_DANGER_PERCENT) return 'danger'
   if (percent >= FILL_HIGH_PERCENT) return 'high'
   if (percent >= FILL_WARNING_PERCENT) return 'warning'
-
-  return 'success'
-}
-
-/**
- * Ступень полосы лимита на экране аккаунтов: уровень от сервера (warning, critical), а если он
- * молчит - по проценту. Темпа здесь нет: полоса рядом со сроком сброса говорит сама.
- */
-export const levelTone = (percent: number, level: string): GaugeStep => {
-  if (level === 'critical' || percent >= LEVEL_DANGER_PERCENT) return 'danger'
-  if (level === 'warning' || percent >= LEVEL_WARNING_PERCENT) return 'warning'
 
   return 'success'
 }

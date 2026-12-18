@@ -16,8 +16,8 @@ import type {
  */
 
 /**
- * Лимиты аккаунта числами: окна (проценты, срок, длина и уровень сервера - чтобы телефон красил
- * их той же шкалой, что окно IDE) и доплата; не узнали - null. Окна одной модели, выключенные в
+ * Лимиты аккаунта числами: окна (проценты, срок и длина - чтобы телефон красил их по темпу, как
+ * окно IDE) и доплата; не узнали - null. Окна одной модели, выключенные в
  * настройках панели (modelLimits), телефону не идут: он рисует то, что видит окно IDE (ADR 0178).
  */
 export const usageWire = (
@@ -27,13 +27,12 @@ export const usageWire = (
   usage
     ? {
         windows: shownUsage(usage, modelLimits).windows.map(
-          ({ group, model, percent, resetsAt, severity }) => ({
+          ({ group, model, percent, resetsAt }) => ({
             group,
             model,
             percent,
             resetsAt,
             span: windowSpan(group),
-            severity,
           }),
         ),
         extra: usage.extra?.percent ?? null,

@@ -4,6 +4,7 @@ import { X } from 'lucide-react'
 import { useModalDialog } from '../Dialog/Dialog.hooks'
 import { IconButton } from '../IconButton/IconButton'
 import { IconPlaque } from '../IconPlaque/IconPlaque'
+import { TWO_ROW_ALIGN_IGNORE } from './Modal.constants'
 import { ownClose, useInitialFocus, useBackdropClose } from './Modal.hooks'
 import styles from './Modal.module.scss'
 import type { ModalProps } from './Modal.types'
@@ -53,7 +54,9 @@ export const Modal = ({
       {...backdrop}>
       <header className={styles.head}>
         {icon && <IconPlaque icon={icon} tone={iconTone} size="lg" />}
-        <div className={styles.titles}>
+        <div
+          className={styles.titles}
+          data-align-ignore={description ? TWO_ROW_ALIGN_IGNORE : undefined}>
           <h2 className={styles.title}>{title}</h2>
           {description && <p className={styles.description}>{description}</p>}
         </div>

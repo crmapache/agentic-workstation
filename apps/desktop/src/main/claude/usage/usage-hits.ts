@@ -108,7 +108,6 @@ export const withHits = (
       model: '',
       percent: Math.max(known?.percent ?? 0, FULL_PERCENT),
       resetsAt: hit.resetsAt,
-      severity: 'critical',
     }
 
     if (known) windows[at] = full

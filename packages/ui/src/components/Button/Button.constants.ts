@@ -1,4 +1,4 @@
-import { ICON_SCALE, ICON_STROKE, ICON_STROKE_BOLD } from '../Icon/Icon.constants'
+import { ICON_SCALE, ICON_STROKE } from '../Icon/Icon.constants'
 import type { ButtonSize } from './Button.types'
 
 // Размер глифа - ступенью шкалы иконок (Icon.constants.ts, она же --size-icon-* в tokens.css).
@@ -16,5 +16,3 @@ export const BUTTON_CHEVRON_SIZE: Record<ButtonSize, number> = {
   md: ICON_SCALE.xs,
   touch: ICON_SCALE.xs,
 }
-
-export const BUTTON_CHEVRON_STROKE_WIDTH = ICON_STROKE_BOLD

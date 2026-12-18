@@ -12,4 +12,9 @@ export type IconPlaqueProps = {
   size?: IconPlaqueSize | undefined
   /** Выключенное: тон гаснет до тихого серого, форма та же. */
   muted?: boolean | undefined
+  /**
+   * Без плашки - один глиф цветом тона: значок в строке, которая сама не кнопка-плитка (вид в
+   * шапке группы Section md, ADR 0235). Плашка рядом с подписью читалась кнопкой.
+   */
+  bare?: boolean | undefined
 }

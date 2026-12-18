@@ -1,3 +1,4 @@
+import { spokenText } from '@shared/message-markup'
 import { isRecord } from '@shared/records'
 
 import type { CliMessage } from '../cli/cli-messages'
@@ -52,6 +53,8 @@ const textBlocks = (content: unknown): string[] => {
  * Слова человека без обёрток CLI. Команда «/» остаётся командой («/deploy staging» вполне
  * ищут), команда «!» - своей строкой без вывода (вывод - машины, и `git status` сотней
  * копий отвечал бы на любое имя файла), напоминания и уведомления CLI уходят целиком.
+ * Вложения поля - словами человека (spokenText, ADR 0234): карточка трекера своим номером и
+ * заголовком, как на чипе, - иначе находка и имя разговора показывали бы тег со ссылкой.
  * shellOnly - кроме команд «!» слов нет: в ленте это карточка команды, а не сообщение.
  */
 const personWords = (raw: string): { text: string; shellOnly: boolean } | null => {
@@ -68,7 +71,7 @@ const personWords = (raw: string): { text: string; shellOnly: boolean } | null =
   if (text.startsWith('<local-command-') || text.startsWith('<task-notification>')) return null
   if (text.startsWith(INTERRUPTED)) return null
 
-  const bare = text.replace(REMINDER, '')
+  const bare = spokenText(text.replace(REMINDER, ''))
   const words = bare
     .replace(SHELL_INPUT, (_match, command: string) => `! ${command.trim()}`)
     .replace(SHELL_REST, '')

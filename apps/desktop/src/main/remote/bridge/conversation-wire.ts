@@ -1,4 +1,5 @@
 import type { Conversation, PendingRequest } from '@shared/conversation'
+import { spokenText } from '@shared/message-markup'
 import type { ProviderId } from '@shared/providers'
 
 import type { UsageWire } from '@agentic-workstation/remote-protocol/machine-wire-types'
@@ -141,7 +142,12 @@ export const conversationWire = (
   activeModel: conversation.activeModel,
   pending: pendingOf(conversation.pending),
   pendingCount: conversation.pendingCount,
-  queue: conversation.queue.map(({ id, text, imageCount }) => ({ id, text, imageCount })),
+  // Очередь - словами человека (spokenText): строкой телефон её только показывает.
+  queue: conversation.queue.map(({ id, text, imageCount }) => ({
+    id,
+    text: spokenText(text),
+    imageCount,
+  })),
   turnStartedAt: conversation.turnStartedAt,
   workStartedAt: conversation.workStartedAt,
   workPausedMs: conversation.workPausedMs,

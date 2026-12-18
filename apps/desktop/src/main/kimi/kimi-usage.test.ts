@@ -79,9 +79,7 @@ describe('лимиты подписки Kimi', () => {
       NOW,
     )
 
-    expect(usage.windows).toEqual([
-      { group: 'weekly', model: '', percent: 100, resetsAt: null, severity: 'normal' },
-    ])
+    expect(usage.windows).toEqual([{ group: 'weekly', model: '', percent: 100, resetsAt: null }])
     expect(usage.extra).toEqual({ percent: null })
   })
 

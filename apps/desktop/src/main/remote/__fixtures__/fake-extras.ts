@@ -50,8 +50,8 @@ export const accountsOf = (): AccountsState => ({
   usage: {
     '': {
       windows: [
-        { group: 'session', model: '', percent: 64, resetsAt: 5_000, severity: 'warning' },
-        { group: 'weekly', model: '', percent: 20, resetsAt: 90_000, severity: 'normal' },
+        { group: 'session', model: '', percent: 64, resetsAt: 5_000 },
+        { group: 'weekly', model: '', percent: 20, resetsAt: 90_000 },
       ],
       extra: null,
       fetchedAt: 1000,

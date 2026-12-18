@@ -3,6 +3,7 @@ import type { ModelInfo, EffortLevel, HistoryEntry } from '@shared/conversation'
 import { CODEX_EFFORT_LEVELS } from '@shared/conversation'
 
 import type { CodexItem } from '../feed/codex-tools'
+import { draftTitle } from '../../agents/conversation/conversation.utils'
 import { lineupFirst } from './model-lineup'
 
 /**
@@ -113,13 +114,7 @@ const windowOf = (value: unknown, fallback: string, model: string): UsageWindow 
   const resetsAt = typeof value['resetsAt'] === 'number' ? value['resetsAt'] * 1000 : null
   const percent = value['usedPercent']
 
-  return {
-    group: groupOf(minutes, fallback),
-    model,
-    percent,
-    resetsAt,
-    severity: percent >= 100 ? 'error' : percent >= 80 ? 'warning' : 'normal',
-  }
+  return { group: groupOf(minutes, fallback), model, percent, resetsAt }
 }
 
 /**
@@ -148,7 +143,10 @@ export const usageFromLimits = (result: unknown, now: number): AccountUsage => {
   return { windows, extra: null, fetchedAt: now }
 }
 
-/** Прошлые разговоры проекта из thread/list: имя, иначе первое сообщение; субагенты - мимо. */
+/**
+ * Прошлые разговоры проекта из thread/list: имя, иначе первое сообщение - словами человека, как
+ * вкладка (draftTitle), а не сырым текстом с тегами вложений; субагенты - мимо.
+ */
 export const historyFromList = (result: unknown, open: ReadonlySet<string>): HistoryEntry[] =>
   records(isRecord(result) ? result['data'] : null)
     .filter((thread) => !thread['parentThreadId'] && thread['ephemeral'] !== true)
@@ -158,7 +156,7 @@ export const historyFromList = (result: unknown, open: ReadonlySet<string>): His
 
       return {
         sessionId,
-        title: text(thread, 'name') || text(thread, 'preview'),
+        title: text(thread, 'name') || draftTitle(text(thread, 'preview')),
         updatedAt: updated * 1000,
         isOpen: open.has(sessionId),
       }

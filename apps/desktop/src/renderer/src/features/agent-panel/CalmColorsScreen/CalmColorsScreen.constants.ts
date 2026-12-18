@@ -1,4 +1,4 @@
-import type { RingMeterTone } from '@agentic-workstation/ui/RingMeter.types'
+import type { GaugeStep, RingMeterTone } from '@agentic-workstation/ui/RingMeter.types'
 
 /**
  * По показанию на каждую ступень лестницы - с тех процентов, где ступени и начинаются:
@@ -13,7 +13,7 @@ export const CALM_LADDER: readonly { value: number; tone: RingMeterTone }[] = [
 ]
 
 /**
- * Сколько израсходовано в образце полосы окна лимита (экран аккаунтов): ради такой полосы
- * режим и просят - на полном цвете она красная.
+ * Образец полосы окна лимита (экран аккаунтов): почти выбранное окно, ради такой полосы режим и
+ * просят - на полном цвете она красная.
  */
-export const CALM_BAR_PERCENT = 94
+export const CALM_BAR: { value: number; tone: GaugeStep } = { value: 94, tone: 'danger' }

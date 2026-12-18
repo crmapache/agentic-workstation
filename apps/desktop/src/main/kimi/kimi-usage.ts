@@ -41,8 +41,6 @@ const windowOf = (value: unknown, group: string): UsageWindow | null => {
     model: '',
     percent: ratio * 100,
     resetsAt: Number.isNaN(reset) ? null : reset,
-    // Уровень Kimi не называет: ступень окно считает само по проценту и темпу.
-    severity: 'normal',
   }
 }
 

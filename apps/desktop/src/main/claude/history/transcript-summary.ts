@@ -1,4 +1,5 @@
 import type { TitleSource } from '@shared/conversation'
+import { spokenText } from '@shared/message-markup'
 
 import { recordField, stringField, parseCliLine } from '../cli/cli-messages'
 import { userTextOf } from '../feed/user-text'
@@ -55,9 +56,10 @@ const lastTitle = (lines: string[], type: string, field: string) => {
 
 /**
  * Заголовок из начала и конца транскрипта: свой заголовок человека, потом заголовок,
- * который придумал CLI, потом первое сообщение. Нет ничего - в транскрипте не было
- * разговора. Первая строка хвоста может быть обрезана посередине - она просто не
- * разберётся.
+ * который придумал CLI, потом первое сообщение - словами человека (spokenText): карточка
+ * трекера своим номером и заголовком, а не тегом со ссылкой (ADR 0234). Нет ничего - в
+ * транскрипте не было разговора. Первая строка хвоста может быть обрезана посередине - она
+ * просто не разберётся.
  */
 export const summarizeTranscript = (head: string, tail: string): TranscriptSummary => {
   const headLines = head.split('\n')
@@ -69,7 +71,7 @@ export const summarizeTranscript = (head: string, tail: string): TranscriptSumma
   if (own) return { title: own, source: 'user' }
 
   const model = lastTitle(lines, 'ai-title', 'aiTitle')
-  const title = model ?? firstUserText(headLines)
+  const title = shortenTitle(model ?? spokenText(firstUserText(headLines) ?? ''))
 
-  return title ? { title: shortenTitle(title), source: model ? 'llm' : 'heuristic' } : null
+  return title ? { title, source: model ? 'llm' : 'heuristic' } : null
 }
