@@ -72,10 +72,12 @@ export type BrowserMethods = {
   'tabs.get': { params: { tabId: number }; result: TabInfo | null }
   /**
    * Новая неактивная вкладка: в группу groupId, если она жива, иначе - новая оранжевая группа
-   * groupTitle в окне, где человек был последним.
+   * groupTitle в окне, где человек был последним. keep - Chrome не выгружает её из памяти
+   * (постоянная вкладка проверки задания, ADR 0241); прежняя сборка расширения поле не знает и
+   * открывает обычную.
    */
   'tabs.open': {
-    params: { url: string; groupId: number | null; groupTitle: string }
+    params: { url: string; groupId: number | null; groupTitle: string; keep?: boolean }
     result: { tab: TabInfo; groupId: number }
   }
   'tabs.close': { params: { tabIds: number[] }; result: null }

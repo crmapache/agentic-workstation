@@ -1,0 +1,90 @@
+import { BellOff, BellRing } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
+
+import { EmptyState } from '@agentic-workstation/ui/EmptyState'
+import { Notice } from '@agentic-workstation/ui/Notice'
+
+import { CLOSED_ROWS } from '../notices.constants'
+import type { RouteOf } from '../../../lib/route.types'
+import { useRouter } from '../../../lib/router.store'
+import { LinkWait } from '../../../shell/LinkWait/LinkWait'
+import { LoadFailed } from '../../../shell/LoadFailed/LoadFailed'
+import { MachinePicker } from '../../../shell/MachinePicker/MachinePicker'
+import { Screen } from '../../../shell/Screen/Screen'
+import { TabBar } from '../../../shell/TabBar/TabBar'
+import { useNoticesScreen } from './NoticesScreen.hooks'
+import { NoticeSection } from './parts/NoticeSection'
+
+/**
+ * Уведомления IDE - вкладка телефона (ADR 0245): что ждёт человека в ленте машины, новые первыми,
+ * и недавно закрытые ниже. Уведомление открывается своим экраном - там его суть и кнопки.
+ */
+export const NoticesScreen = ({ route }: { route: RouteOf<'notices'> }) => {
+  const { t } = useTranslation()
+  const navigate = useRouter((state) => state.navigate)
+  const screen = useNoticesScreen(route)
+  const { inbox, agentId, sections } = screen
+  const data = inbox.data
+
+  return (
+    <Screen
+      title={t('notices.title')}
+      subtitle={
+        data
+          ? screen.waiting > 0
+            ? t('notices.waiting', { count: screen.waiting })
+            : t('notices.none')
+          : screen.machine
+      }
+      back={false}
+      agentId={agentId}
+      banner={
+        <MachinePicker
+          agentId={agentId}
+          onPick={(other) => navigate({ name: 'notices', agentId: other }, { replace: true })}
+        />
+      }
+      tabs={<TabBar current="notices" agentId={agentId} />}>
+      {!screen.supported && (
+        <EmptyState
+          icon={BellOff}
+          title={t('notices.oldIde.title')}
+          description={t('notices.oldIde.description')}
+        />
+      )}
+      {screen.supported && !data && !inbox.isError && (
+        <LinkWait agentId={agentId} label={t('notices.loading')} />
+      )}
+      {inbox.isError && !data && (
+        <LoadFailed error={inbox.error} onRetry={() => void inbox.refetch()} />
+      )}
+      {data?.cut && <Notice tone="warning">{t('notices.cut')}</Notice>}
+      {data && data.items.length === 0 && (
+        <EmptyState
+          icon={BellRing}
+          title={t('notices.empty.title')}
+          description={t('notices.empty.description')}
+        />
+      )}
+      {data && (
+        <>
+          <NoticeSection
+            title={t('notices.open')}
+            items={sections.open}
+            now={screen.now}
+            offset={screen.offset}
+            onOpen={screen.handleOpen}
+          />
+          <NoticeSection
+            title={t('notices.closed')}
+            items={sections.closed}
+            folded={CLOSED_ROWS}
+            now={screen.now}
+            offset={screen.offset}
+            onOpen={screen.handleOpen}
+          />
+        </>
+      )}
+    </Screen>
+  )
+}

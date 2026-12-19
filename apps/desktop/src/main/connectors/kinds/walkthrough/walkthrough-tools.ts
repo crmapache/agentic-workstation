@@ -92,7 +92,7 @@ export const WALKTHROUGH_TOOLS: NativeTool<WalkthroughApi>[] = [
   {
     name: 'highlight',
     description:
-      'Show the user where to look: the screen dims everywhere but this box, and your say is spoken while it is lit. Give the box tight around the thing; the cutout adds its own margin. One highlight per thing: the next one waits until this say has been spoken. It appears when your earlier words have been spoken.',
+      'Show the user where to look: the screen dims everywhere but this box, and your say is spoken while it is lit. Box the thing you mean: the IDE fits the cutout to what is mostly inside your box and gives it an even margin. One highlight per thing: the next one waits until this say has been spoken. It appears when your earlier words have been spoken.',
     access: 'read',
     inputSchema: {
       type: 'object',

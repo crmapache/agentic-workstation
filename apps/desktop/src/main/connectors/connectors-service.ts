@@ -14,6 +14,7 @@ import type {
 } from '@shared/connectors'
 import { walkthroughMissing } from '@shared/walkthrough'
 
+import type { BrowserChecksLink } from '../browser/browser-checks'
 import type { DebugBarControl } from '../browser/debug-bar-control'
 import type { ComputerRuntime } from '../computer/computer-runtime'
 import type { SecretsLink } from '../secrets/secrets-link'
@@ -73,6 +74,11 @@ export class ConnectorsService {
   readonly signIns: ConnectorSignIns
   /** Что человек говорит модели о коннекторе: описание, алиасы, инструкции по проектам. */
   readonly words: ConnectorWords
+
+  /** Чтение вкладок Chrome проверками заданий (ADR 0241) - через коннектор Browser. */
+  get browserChecks(): BrowserChecksLink {
+    return this.places.browser.checks
+  }
 
   private constructor(
     private readonly registry: ConnectorRegistry,

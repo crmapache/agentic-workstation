@@ -1,7 +1,12 @@
+import { createHash } from 'node:crypto'
+
+import type { InboxItem } from '@shared/inbox'
+import { isInboxOpen } from '@shared/inbox'
 import type { ScenarioQueuesView } from '@shared/scenario-queues'
 import type { ScenarioRun } from '@shared/scenario-runs'
 import { isRunFinished } from '@shared/scenario-runs'
 
+import { ID_PATTERN } from '@agentic-workstation/remote-protocol/id-patterns'
 import type { PushNotice, PushReason } from '@agentic-workstation/remote-protocol/push'
 import { PUSH_TEXT_MAX } from '@agentic-workstation/remote-protocol/push'
 
@@ -11,7 +16,8 @@ import type { OwnedConversation } from '../bridge/panels'
 import type { ProjectKeys } from '../bridge/project-keys'
 
 /**
- * Что в IDE сейчас ждёт человека - поводы пуша по разговорам, прогонам и очередям. Чистая
+ * Что в IDE сейчас ждёт человека - поводы пуша по разговорам, прогонам, очередям и уведомлениям
+ * IDE тоном внимания (ADR 0245). Чистая
  * функция от состояния: когда будить и кого, решает PushDesk. Тексты - данными, по-английски
  * их соберёт воркер телефона; имена - с метками вместо папок машины (redact) и короткие.
  */
@@ -46,6 +52,8 @@ export type AttentionInput = {
   runs: ReadonlyMap<string, ScenarioRun>
   keys: ProjectKeys
   redact: Redact
+  /** Лента уведомлений IDE (ADR 0245); нет - IDE без неё. */
+  notices?: readonly InboxItem[] | undefined
 }
 
 /** Почему очередь встала - будят только эти: interrupted - IDE закрыли, человек и так знает. */
@@ -208,11 +216,61 @@ const queueAttention = (input: AttentionInput): Attention[] => {
   })
 }
 
+/**
+ * Тег уведомления IDE: один на ключ замены в проекте (ADR 0243) - новое с тем же ключом заменяет
+ * прежнее и на экране телефона, - иначе на само уведомление. Ключ - свободный текст модели, поэтому
+ * в тег идёт его хеш, а не он сам.
+ */
+export const noticeTag = (item: Pick<InboxItem, 'id' | 'key' | 'projectPath'>): string =>
+  item.key || !ID_PATTERN.test(item.id)
+    ? `n-${createHash('sha256')
+        .update(item.key ? `${item.projectPath}\n${item.key}` : item.id, 'utf8')
+        .digest('base64url')
+        .slice(0, 22)}`
+    : `n-${item.id}`
+
+/**
+ * Уведомление IDE тоном внимания, которое видно и не закрыто (ADR 0245). Тихое не будит никогда.
+ * Повод - от момента показа: показанное заново (ключ заменил прежнее, пришёл срок) - новый повод,
+ * а то, что стояло до начала линии, по общему правилу стола не будит.
+ */
+const noticeAttention = (input: AttentionInput): Attention[] => {
+  const { keys, redact } = input
+
+  return (input.notices ?? []).flatMap((item): Attention[] => {
+    if (!isInboxOpen(item) || item.quiet || item.tone !== 'attention') return []
+    if (!ID_PATTERN.test(item.id)) return []
+
+    const tag = noticeTag(item)
+
+    return [
+      {
+        tag,
+        reason: 'notice',
+        key: `${item.id}:${item.arrivedAt}`,
+        since: item.arrivedAt,
+        notice: {
+          reason: 'notice',
+          detail: '',
+          provider: item.origin.kind === 'chat' ? item.origin.provider : '',
+          project: item.projectPath ? short(keys.nameOf(item.projectPath), redact) : '',
+          title: short(item.title, redact),
+          tool: '',
+          until: 0,
+          tag,
+          route: { screen: 'notice', itemId: item.id },
+        },
+      },
+    ]
+  })
+}
+
 /** Все поводы IDE сейчас. */
 export const attentionOf = (input: AttentionInput): Attention[] => [
   ...conversationAttention(input),
   ...runAttention(input),
   ...queueAttention(input),
+  ...noticeAttention(input),
 ]
 
 /** Опознание повода целиком: тег, повод и какой именно. */

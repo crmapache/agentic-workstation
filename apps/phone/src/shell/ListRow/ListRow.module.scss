@@ -85,6 +85,14 @@
   .title {
     @include first-line-cap-centered;
   }
+
+  // Метка справа (New, ход запуска) - тоже на середине первой строки: ряд высотой в строку
+  // заголовка, метка по его центру. Прижатая к верху, она стояла на полтора пикселя ниже букв.
+  .trailing {
+    height: 1lh;
+    font-size: var(--font-size-md);
+    line-height: var(--line-height-snug);
+  }
 }
 
 // Заголовок без описания стоит в строке один - серединой заглавных по середине строки, на одной
@@ -102,6 +110,12 @@
   color: var(--color-fg-muted);
   font-size: var(--font-size-xs);
   line-height: var(--line-height-snug);
+}
+
+.descriptionText {
+  @include truncate;
+
+  min-width: 0;
 }
 
 .detail {

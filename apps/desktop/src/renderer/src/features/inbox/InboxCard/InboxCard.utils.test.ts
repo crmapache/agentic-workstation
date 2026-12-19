@@ -25,6 +25,9 @@ const item = (patch: Partial<InboxItem>): InboxItem => ({
   readAt: 0,
   doneAt: 0,
   outcome: '',
+  key: '',
+  quiet: false,
+  progress: null,
   ...patch,
 })
 
@@ -44,6 +47,7 @@ describe('карточка уведомления на виде', () => {
         kind,
         label: '',
         value: '',
+        run: null,
         primary: false,
       })),
     })

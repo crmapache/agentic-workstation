@@ -5,9 +5,33 @@ import { MODEL_NAME_PATTERN } from '@shared/panel-prefs'
 import { isProviderId, worksUnattended } from '@shared/providers'
 import { isRecord } from '@shared/records'
 import { nextDue } from '@shared/task-clock'
-import type { Task, TaskRun, TaskCode, TaskSkip, TaskDraft, TaskRunSummary } from '@shared/tasks'
-import { TASK_KINDS, TASK_MODES, TASK_SKIPS } from '@shared/tasks'
+import type {
+  Task,
+  TaskRun,
+  TaskCode,
+  TaskSkip,
+  TaskDraft,
+  TaskTrigger,
+  TaskRunSummary,
+} from '@shared/tasks'
+import {
+  NO_SPEND,
+  TASK_KINDS,
+  TASK_MODES,
+  TASK_SKIPS,
+  NO_CHECK_STATE,
+  instructionLevelsOf,
+} from '@shared/tasks'
 
+import {
+  checkOf,
+  spendOf,
+  sameCheck,
+  checkProblem,
+  checkStateOf,
+  dailyBudgetOf,
+  instructionsOf,
+} from './task-check-parse'
 import { text, clamp, number } from './task-parse-values'
 import { scheduleOf } from './task-schedule-parse'
 
@@ -57,6 +81,11 @@ export const taskOf = (raw: unknown): Task | null => {
     effort: effortOf(raw['effort']),
     permissionMode: TASK_MODES.find((mode) => mode === raw['permissionMode']) ?? 'default',
     goal: goalOf(raw['goal']),
+    check: checkOf(raw['check']),
+    checkState: checkStateOf(raw['checkState']),
+    instructions: instructionsOf(raw['instructions']),
+    dailyBudgetUsd: dailyBudgetOf(raw['dailyBudgetUsd']),
+    spend: spendOf(raw['spend']),
     createdAt: number(raw['createdAt']),
     updatedAt: number(raw['updatedAt']),
     nextAt: number(raw['nextAt']),
@@ -116,6 +145,7 @@ export const runOf = (raw: unknown): TaskRun | null => {
     costUsd: number(raw['costUsd']),
     asking: 0,
     notified: raw['notified'] === true,
+    folded: Math.max(1, Math.round(number(raw['folded'], 1))),
   }
 }
 
@@ -140,13 +170,27 @@ export const draftToTask = (
   folderKnown: (path: string) => boolean,
   now: number,
 ): Task | TaskCode => {
-  const task = taskOf({
+  const parsed = taskOf({
     ...draft,
     id: previous?.id ?? 'new',
     createdAt: previous?.createdAt ?? now,
   })
 
-  if (!task) return 'taskGone'
+  if (!parsed) return 'taskGone'
+  if (checkProblem(draft.check)) return 'badCheck'
+
+  // Итог проверки и трата дня - главного процесса: окно их не пишет. Другая проверка - и итог
+  // прежней (сбой, «снова работает») к ней уже не относится.
+  const task: Task = {
+    ...parsed,
+    // Уровень, которого провайдер не держит (сменили провайдера), - полные (ADR 0242).
+    instructions: instructionLevelsOf(parsed.provider).includes(parsed.instructions)
+      ? parsed.instructions
+      : 'full',
+    checkState:
+      previous && sameCheck(previous.check, parsed.check) ? previous.checkState : NO_CHECK_STATE,
+    spend: previous?.spend ?? NO_SPEND,
+  }
 
   const name = task.name.trim()
   const prompt = task.prompt.trim()
@@ -191,13 +235,18 @@ export const draftToTask = (
   }
 }
 
-/** Срок пришёл, а прогона не было: запись пропуска без разговора. */
+/**
+ * Срок пришёл, а прогона не было: запись пропуска без разговора. detail - почему словами
+ * (сбой проверки); одинаковые подряд книга сворачивает в одну запись (`foldSkip`).
+ */
 export const skippedRun = (
   task: Task,
   id: string,
   dueAt: number,
   skip: TaskSkip,
   now: number,
+  detail = '',
+  trigger: TaskTrigger = 'schedule',
 ): TaskRun => ({
   id,
   taskId: task.id,
@@ -205,7 +254,7 @@ export const skippedRun = (
   provider: task.provider,
   projectPath: task.projectPath,
   sessionId: '',
-  trigger: 'schedule',
+  trigger,
   state: 'skipped',
   dueAt,
   startedAt: now,
@@ -214,8 +263,9 @@ export const skippedRun = (
   report: '',
   failure: null,
   skip,
-  detail: '',
+  detail: detail.slice(0, 2000),
   costUsd: 0,
   asking: 0,
   notified: false,
+  folded: 1,
 })

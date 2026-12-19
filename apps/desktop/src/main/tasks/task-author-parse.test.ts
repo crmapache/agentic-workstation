@@ -95,8 +95,10 @@ describe('authoredTask', () => {
     )
   })
 
-  it('отправку людям без кнопки человека модель выбрать не может', () => {
-    expect(authoredTask(answer({ outbound: 'free' }), NOW)?.goal.outbound).toBe('confirm')
+  // ADR 0247: «само» модель ставит по прямым словам человека; слово не из набора - confirm.
+  it('правило отправки - только из набора автора', () => {
+    expect(authoredTask(answer({ outbound: 'free' }), NOW)?.goal.outbound).toBe('free')
+    expect(authoredTask(answer({ outbound: 'always' }), NOW)?.goal.outbound).toBe('confirm')
     expect(authoredTask(answer({ outbound: 'drafts' }), NOW)?.goal.outbound).toBe('drafts')
   })
 })

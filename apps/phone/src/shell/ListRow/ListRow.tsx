@@ -31,7 +31,17 @@ export const ListRow = ({
         <span className={clsx(styles.title, wrap && styles.wrap)} data-case={letterCase(title)}>
           {title}
         </span>
-        {description && <span className={styles.description}>{description}</span>}
+        {description && (
+          <span className={styles.description}>
+            {/* Строка - своим элементом: текст прямо во flex-ряду обрезается посреди буквы без
+                многоточия. Описание с меткой или значком - ряд как есть. */}
+            {typeof description === 'string' ? (
+              <span className={styles.descriptionText}>{description}</span>
+            ) : (
+              description
+            )}
+          </span>
+        )}
         {detail && <span className={styles.detail}>{detail}</span>}
       </span>
       {trailing && <span className={styles.trailing}>{trailing}</span>}

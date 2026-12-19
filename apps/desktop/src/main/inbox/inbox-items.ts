@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 
 import type { Question } from '@shared/conversation'
-import type { InboxItem, InboxAction, InboxActionKind } from '@shared/inbox'
+import type { InboxItem, InboxAction, InboxRunTarget, InboxActionKind } from '@shared/inbox'
 import type { Task, TaskRun, TaskFailure } from '@shared/tasks'
 
 import { ASK_TOOL, askTitle } from '../scenarios/engine/run-mail'
@@ -19,13 +19,20 @@ export const PLAN_TOOL = 'ExitPlanMode'
 
 export const action = (
   kind: InboxActionKind,
-  options: { label?: string; value?: string; primary?: boolean; id?: string } = {},
+  options: {
+    label?: string
+    value?: string
+    primary?: boolean
+    id?: string
+    run?: InboxRunTarget | null
+  } = {},
 ): InboxAction => ({
   id: options.id ?? kind,
   kind,
   label: options.label ?? '',
   value: options.value ?? '',
   primary: options.primary ?? false,
+  run: options.run ?? null,
 })
 
 /** Пустое уведомление: поля, которых у вида нет, - пустыми. */
@@ -53,6 +60,9 @@ export const blankItem = (
     readAt: 0,
     doneAt: 0,
     outcome: '',
+    key: '',
+    quiet: false,
+    progress: null,
     ...patch,
   }
 }
@@ -200,4 +210,53 @@ export const goalWaitsItem = (run: TaskRun): InboxItem =>
     projectPath: run.projectPath,
     origin: { kind: 'task', taskId: run.taskId, runId: run.id },
     actions: [action('showRun', { primary: true })],
+  })
+
+/** Ключ уведомлений проверки задания (ADR 0241): сбой и «снова работает» сменяют друг друга. */
+export const checkKey = (taskId: string): string => `task-check:${taskId}`
+
+/** Ключ уведомления о потолке трат задания (ADR 0244). */
+export const budgetKey = (taskId: string): string => `task-budget:${taskId}`
+
+const taskBase = (task: Task) => ({
+  title: task.name,
+  source: task.name,
+  projectPath: task.projectPath,
+  origin: { kind: 'task' as const, taskId: task.id, runId: '' },
+})
+
+/**
+ * Проверка перед запуском упала (ADR 0241): причина - stderr, кнопка - «запустить сейчас» без
+ * слов, то есть проверить ещё раз. Повтор той же ошибки сюда не приходит, другая - заменяет.
+ */
+export const checkFailedItem = (task: Task, detail: string): InboxItem =>
+  blankItem({
+    ...taskBase(task),
+    kind: 'failure',
+    tone: 'danger',
+    reason: 'checkFailed',
+    detail,
+    key: checkKey(task.id),
+    actions: [action('run', { primary: true, run: { kind: 'task', taskId: task.id, text: '' } })],
+  })
+
+/** Проверка снова работает - на месте уведомления о сбое. */
+export const checkRecoveredItem = (task: Task): InboxItem =>
+  blankItem({
+    ...taskBase(task),
+    kind: 'message',
+    tone: 'success',
+    reason: 'checkRecovered',
+    key: checkKey(task.id),
+  })
+
+/** Задание дошло до потолка трат за день (ADR 0244): detail - потолок в долларах числом. */
+export const budgetItem = (task: Task): InboxItem =>
+  blankItem({
+    ...taskBase(task),
+    kind: 'message',
+    tone: 'attention',
+    reason: 'budgetReached',
+    detail: String(task.dailyBudgetUsd),
+    key: budgetKey(task.id),
   })

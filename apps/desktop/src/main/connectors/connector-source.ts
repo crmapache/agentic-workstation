@@ -1,4 +1,5 @@
 import type { ToolAccess } from '@shared/connectors'
+import type { GoalOutbound } from '@shared/goals'
 import type { Tool, CallToolResult } from '@modelcontextprotocol/sdk/types.js'
 
 import type { LaunchPin } from './gateway/launches'
@@ -17,6 +18,11 @@ export type SourceLaunch = {
   conversationId: string | null
   /** Закрепление процесса с допуском (ADR 0114): профиль Chrome и сайты. */
   pin?: LaunchPin | null
+  /**
+   * Правило отправки людям, если процесс - поручение (ADR 0080); не поручение - null. По нему
+   * Browser и Computer Use решают, держать ли отправку кодом (ADR 0247, guardsSends).
+   */
+  outbound?: GoalOutbound | null
 }
 
 /** Инструмент источника - как его увидит модель, плюс ступень доступа. */

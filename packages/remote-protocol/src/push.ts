@@ -172,6 +172,8 @@ export const isPushSubscription = (value: PushSubscriptionWire): boolean =>
  * - extraUsage - аккаунт начал платить за работу сверх лимита;
  * - permission, question, plan - разговор ждёт ответа; question с экраном прогона - вопрос
  *   головы сценария;
+ * - notice - уведомление IDE тоном внимания стало видно (ADR 0245): заголовок пуша - его
+ *   собственный, нажатие ведёт на экран уведомления;
  * - held - очередь встала (detail: stopAfter, failed, refused);
  * - done - голосовой разговор доделал работу уже после звонка (ADR 0104).
  *
@@ -180,7 +182,15 @@ export const isPushSubscription = (value: PushSubscriptionWire): boolean =>
  * человек поручил голосом, кончилась без него.
  */
 export type PushReason =
-  'trouble' | 'limit' | 'extraUsage' | 'permission' | 'question' | 'plan' | 'held' | 'done'
+  | 'trouble'
+  | 'limit'
+  | 'extraUsage'
+  | 'permission'
+  | 'question'
+  | 'plan'
+  | 'notice'
+  | 'held'
+  | 'done'
 
 export const PUSH_REASONS: readonly PushReason[] = [
   'trouble',
@@ -189,21 +199,27 @@ export const PUSH_REASONS: readonly PushReason[] = [
   'permission',
   'question',
   'plan',
+  'notice',
   'held',
   'done',
 ]
 
-/** Куда ведёт нажатие: экран телефона по ключу проекта и id - путей здесь нет. */
+/**
+ * Куда ведёт нажатие: экран телефона по ключу проекта и id - путей здесь нет. Уведомление IDE
+ * (ADR 0245) - экран машины, а не проекта: лента одна на IDE.
+ */
 export type PushRoute =
   | { screen: 'conversation'; projectKey: string; conversationId: string }
   | { screen: 'queue'; projectKey: string; queueId: string }
   | { screen: 'run'; projectKey: string; runId: string }
+  | { screen: 'notice'; itemId: string }
 
 /**
  * Уведомление - данными, а не текстом: слова собирает воркер телефона по своим строкам (i18n
  * телефона), IDE не пишет интерфейс за него. Имена - короткие и с метками вместо папок
- * машины (bridge/redact.ts), как везде на дороге к телефону. tag - один на разговор или
- * очередь: новое уведомление того же тега заменяет прежнее на экране телефона.
+ * машины (bridge/redact.ts), как везде на дороге к телефону. tag - один на разговор, очередь или
+ * уведомление IDE (по его ключу замены, ADR 0243 и 0245): новое уведомление того же тега заменяет
+ * прежнее на экране телефона.
  */
 export type PushNotice = {
   p: 1
@@ -214,7 +230,7 @@ export type PushNotice = {
   provider: string
   /** Имя проекта (папки), не путь. */
   project: string
-  /** Заголовок разговора, имя сценария или имя очереди. */
+  /** Заголовок разговора, имя сценария, имя очереди или заголовок уведомления IDE. */
   title: string
   /** Инструмент вопроса разрешения: «Bash». */
   tool: string
@@ -228,7 +244,8 @@ export type PushNotice = {
 /** Сколько знаков у каждого имени в уведомлении: экран блокировки всё равно режет. */
 export const PUSH_TEXT_MAX = 80
 
-export const PUSH_TAG_PATTERN = /^[cqr]-[A-Za-z0-9_-]{1,80}$/
+/** Тег: c - разговор, q - очередь, r - прогон без очереди, n - уведомление IDE (ADR 0245). */
+export const PUSH_TAG_PATTERN = /^[cqrn]-[A-Za-z0-9_-]{1,80}$/
 
 const isText = (value: unknown, max = PUSH_TEXT_MAX): value is string =>
   typeof value === 'string' && value.length <= max
@@ -237,13 +254,15 @@ const isRoute = (value: unknown): value is PushRoute => {
   if (typeof value !== 'object' || value === null) return false
 
   const route = value as Record<string, unknown>
+  const id = (name: string, pattern = ID_PATTERN) =>
+    typeof route[name] === 'string' && pattern.test(route[name])
+
+  // Уведомление IDE - экран машины: ключа проекта у него нет.
+  if (route['screen'] === 'notice') return id('itemId')
 
   if (typeof route['projectKey'] !== 'string' || !PROJECT_KEY_PATTERN.test(route['projectKey'])) {
     return false
   }
-
-  const id = (name: string, pattern = ID_PATTERN) =>
-    typeof route[name] === 'string' && pattern.test(route[name])
 
   switch (route['screen']) {
     case 'conversation':

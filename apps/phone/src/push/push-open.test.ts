@@ -101,6 +101,28 @@ describe('уведомление словами телефона', () => {
     expect(run.tag).toBe(held.tag)
   })
 
+  it('уведомление IDE (ADR 0245): его заголовок, где оно - и экран уведомления', () => {
+    const itemId = '0e0b5a54-7a51-4f43-9d0e-6a1c2b3d4e01'
+    const notice = shown({
+      reason: 'notice',
+      provider: '',
+      tool: '',
+      title: 'Deploy is ready: approve?',
+      tag: 'n-abcdefghijklmnopqrstuv',
+      route: { screen: 'notice', itemId },
+    })
+
+    expect(notice).toEqual({
+      title: 'Deploy is ready: approve?',
+      body: 'A notification in demo',
+      tag: `${'A'.repeat(22)}:n-abcdefghijklmnopqrstuv`,
+      url: `/m/${'A'.repeat(22)}/notices/${itemId}`,
+    })
+    expect(shown({ reason: 'notice', project: '', route: { screen: 'notice', itemId } }).body).toBe(
+      'A notification from your IDE',
+    )
+  })
+
   it('не открылся - общее «IDE ждёт тебя» и главный экран', () => {
     expect(shownPush(null, strings)).toEqual({
       title: 'Agentic Workstation',

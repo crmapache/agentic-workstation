@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto'
 import { homedir } from 'node:os'
 
 import type { FeedPatch } from '@shared/conversation-feed'
+import type { InboxItem } from '@shared/inbox'
 import type { ConversationCall } from '@shared/panel-prefs'
 import type { ScenarioRun } from '@shared/scenario-runs'
 
@@ -101,6 +102,7 @@ export class RemoteLine {
     this.pushes = new PushDesk({
       conversations: () => ownedConversations(deps.ports.panels),
       queues: () => deps.ports.scenarios.queuesView(),
+      notices: () => deps.ports.inbox?.sources?.items() ?? [],
       lens: () => this.bridge.lens(),
       subscribers: () => deps.store.pushDevices(),
       heardAt: (deviceId) => this.agent.heardAt(deviceId),
@@ -196,6 +198,17 @@ export class RemoteLine {
 
   planningChanged(): void {
     this.bridge.planningChanged()
+  }
+
+  /** Лента уведомлений поменялась (ADR 0245): список машины, и важное может разбудить телефон. */
+  inboxChanged(): void {
+    this.bridge.inboxChanged()
+    this.pushes.soon()
+  }
+
+  /** Уведомление стало видно: тихое не будит, о прочем решает стол пушей по ленте. */
+  inboxArrived(item: InboxItem): void {
+    if (!item.quiet) this.pushes.soon()
   }
 
   workspaceChanged(): void {

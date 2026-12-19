@@ -3,8 +3,8 @@
  * состоянием, телефон только показывает), плюс список пар из хранилища телефона и то, что
  * телефон читает командой по просьбе экрана (полки, сценарий, журнал шага, история, каталог «/»,
  * картинка сообщения, откат, аккаунты и коннекторы машины, календарь, доска, карточка и задачи
- * трекера). У календаря и трекера в ключе - номер их версии из инвентаря: сменился номер - экран
- * перечитывает сам (ADR 0232).
+ * трекера, уведомления IDE). У календаря, трекера и уведомлений в ключе - номер их версии из
+ * инвентаря: сменился номер - экран перечитывает сам (ADR 0232, 0245).
  */
 export const queryKeys = {
   machines: ['machines'] as const,
@@ -38,4 +38,6 @@ export const queryKeys = {
   trackerCard: (agentId: string, projectKey: string, cardId: string, revision: number) =>
     ['trackerCard', agentId, projectKey, cardId, revision] as const,
   trackerTasks: (agentId: string, revision: number) => ['trackerTasks', agentId, revision] as const,
+  inbox: (agentId: string, epoch: string, revision: number) =>
+    ['inbox', agentId, epoch, revision] as const,
 }

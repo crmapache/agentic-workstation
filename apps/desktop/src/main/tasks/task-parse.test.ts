@@ -1,6 +1,7 @@
 import { it, expect, describe } from 'vitest'
 
 import { DEFAULT_GOAL } from '@shared/goals'
+import { NO_CHECK, NO_SPEND, NO_CHECK_STATE } from '@shared/tasks'
 import type { Task, TaskDraft } from '@shared/tasks'
 import { MINUTE_MS } from '@shared/time-units'
 
@@ -31,6 +32,11 @@ const task = (patch: Partial<Task> = {}): Task => ({
   effort: '',
   permissionMode: 'auto',
   goal: DEFAULT_GOAL,
+  check: NO_CHECK,
+  checkState: NO_CHECK_STATE,
+  instructions: 'full',
+  dailyBudgetUsd: 0,
+  spend: NO_SPEND,
   createdAt: 1,
   updatedAt: 1,
   nextAt: new Date(2026, 11, 1, 9, 0).getTime(),

@@ -7,16 +7,19 @@ import { CodeSnippet } from '@agentic-workstation/ui/CodeSnippet'
 import styles from '../InboxCard.module.scss'
 import type { ItemPartProps } from '../InboxCard.types'
 import { subjectOf } from '../InboxCard.utils'
+import { NOTICE_REASONS } from '../../inbox.constants'
 import { useConversationLog } from '../../../../state/conversation-log.context'
 
 /**
  * Суть уведомления: заголовок, текст в разметке (отчёт, план, сообщение ИИ) той же разметкой, что
- * лента разговора, у разрешения - что именно хотят сделать, у сбоя - почему.
+ * лента разговора, у разрешения - что именно хотят сделать, у сбоя - почему. Своё уведомление IDE
+ * без текста (проверка снова работает, потолок трат, ADR 0241, 0244) говорит причиной.
  */
 export const ItemBody = ({ item }: ItemPartProps) => {
   const { t } = useTranslation()
   const log = useConversationLog()
   const subject = subjectOf(item)
+  const reason = NOTICE_REASONS.find((one) => one === item.reason && item.kind !== 'failure')
   const plain = <div className={styles.text}>{item.body}</div>
 
   return (
@@ -50,6 +53,9 @@ export const ItemBody = ({ item }: ItemPartProps) => {
         ) : (
           plain
         ))}
+      {reason && (
+        <div className={styles.text}>{t(`inbox.reasons.${reason}`, { cap: item.detail })}</div>
+      )}
       {item.kind === 'failure' && item.detail && <div className={styles.text}>{item.detail}</div>}
     </>
   )

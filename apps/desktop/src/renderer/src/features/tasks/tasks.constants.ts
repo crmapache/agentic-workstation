@@ -1,6 +1,7 @@
-import type { TaskWindow, TaskRunState } from '@shared/tasks'
+import type { TaskWindow, TaskRunState, TaskCheckOutcome } from '@shared/tasks'
 
 import type { BadgeTone } from '@agentic-workstation/ui/Badge.types'
+import type { NoteLineTone } from '@agentic-workstation/ui/NoteLine.types'
 
 import type { TasksTab } from './tasks.types'
 
@@ -38,3 +39,16 @@ export const WINDOW_LENGTH = 2 * 60
 
 /** Последняя минута суток: новое окно не уходит за полночь само - это решает человек. */
 export const DAY_END = 24 * 60 - 1
+
+/** Таймауты проверки перед запуском в форме (ADR 0241), секунды: от быстрой до потолка. */
+export const CHECK_TIMEOUTS: readonly number[] = [15, 30, 60, 120, 300]
+
+/** Потолки трат в день в форме (ADR 0244), доллары; 0 - без потолка. */
+export const DAILY_BUDGETS: readonly number[] = [0, 0.5, 1, 2, 5, 10, 20]
+
+/** Тон строки последней проверки: нового нет - спокойно, работа - заметно, сбой - красным. */
+export const CHECK_TONES: Record<TaskCheckOutcome, NoteLineTone> = {
+  quiet: 'neutral',
+  work: 'accent',
+  failed: 'danger',
+}

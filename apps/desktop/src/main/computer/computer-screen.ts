@@ -207,3 +207,47 @@ export const shootRegion = async (display: Display, region: Rect): Promise<Pictu
 
   return encode(fit.width < size.width ? crop.resize({ ...fit, quality: 'best' }) : crop)
 }
+
+/** Пиксели области дисплея: кадр, где на экране его левый верхний угол и пикселей на точку. */
+export type RegionPixels = { frame: Frame; origin: { x: number; y: number }; scale: number }
+
+/**
+ * Пикселей в кадре области не больше этого: подгонка подсветки Walkthrough разбирает его целиком
+ * (ADR 0246). Мелкая область - в полной плотности экрана, крупная - реже.
+ */
+const REGION_MAX_PIXELS = 3_000_000
+
+/**
+ * Пиксели области дисплея (в точках экрана) - для подгонки подсветки к тому, что на экране на
+ * самом деле: в полной плотности, чтобы поле выреза было ровным до точки.
+ */
+export const grabRegion = async (display: Display, region: Rect): Promise<RegionPixels> => {
+  const { bounds, scaleFactor } = display
+  const density = Math.min(
+    scaleFactor,
+    Math.sqrt(REGION_MAX_PIXELS / Math.max(1, region.width * region.height)),
+  )
+  const image = await grab(display, {
+    width: Math.round(bounds.width * density),
+    height: Math.round(bounds.height * density),
+  })
+  const scale = image.getSize().width / bounds.width
+  const x = Math.max(0, Math.floor((region.x - bounds.x) * scale))
+  const y = Math.max(0, Math.floor((region.y - bounds.y) * scale))
+  const crop = image.crop({
+    x,
+    y,
+    width: Math.max(1, Math.round(region.width * scale)),
+    height: Math.max(1, Math.round(region.height * scale)),
+  })
+
+  if (crop.isEmpty()) {
+    throw new ComputerError('no-shot', 'That region is outside the display.')
+  }
+
+  return {
+    frame: frameOf(crop),
+    origin: { x: bounds.x + x / scale, y: bounds.y + y / scale },
+    scale,
+  }
+}

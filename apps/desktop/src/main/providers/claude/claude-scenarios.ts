@@ -37,7 +37,7 @@ export const claudeScenarioProvider = (
   /** Модель служебной работы из Settings → AI; пусто - Haiku на именах, новая вкладка на черновиках. */
   serviceModel: () => string = () => '',
 ): ScenarioProvider => {
-  const sessions = claudeSessions(claude)
+  const sessions = claudeSessions(claude, dataDir)
   const askOnce = claudeAskOnce(claude)
   const defaults = () => {
     const prefs = claude.panel.newTabPrefs(claude.settings.prefs)

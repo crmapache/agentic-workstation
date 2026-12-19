@@ -1,4 +1,5 @@
 import type { ImageAttachment } from '@shared/conversation'
+import type { TaskInstructions } from '@shared/tasks'
 
 import type { CliMessage, ControlRequest } from '../../claude/cli/cli-messages'
 import { numberField, recordField, stringField } from '../../claude/cli/cli-messages'
@@ -43,6 +44,11 @@ export type SessionSpec = {
   outputSchema?: Record<string, unknown> | undefined
   /** Веб (поиск, страница) при остальном только чтении - тому же разговору о коннекторе. */
   web?: boolean | undefined
+  /**
+   * Какие инструкции получает процесс (ADR 0242): полные (нет поля), только проектные или только
+   * задание. Провайдер, который уровень не держит, поднимает с полными - форма его не даст.
+   */
+  instructions?: TaskInstructions | undefined
 }
 
 export type SessionWires = {

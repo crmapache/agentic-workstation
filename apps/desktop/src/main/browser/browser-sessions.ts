@@ -86,6 +86,24 @@ export type SessionEnd = { owned: HeldTab[]; taken: HeldTab[] }
 export const tabKey = (profileKey: string, tabId: number): string => `${profileKey}/${tabId}`
 
 /**
+ * Вкладка сессии для действия: названная (номер и, если сказан, профиль) или текущая сессии;
+ * сессия её не держит - null.
+ */
+export const heldTabOf = (
+  session: BrowserSession,
+  wanted: { tabId: number; profileKey: string | null } | undefined,
+): HeldTab | null => {
+  if (!wanted) return session.current ? (session.tabs.get(session.current) ?? null) : null
+
+  return (
+    [...session.tabs.values()].find(
+      (tab) =>
+        tab.tabId === wanted.tabId && (!wanted.profileKey || tab.profileKey === wanted.profileKey),
+    ) ?? null
+  )
+}
+
+/**
  * Реестр сессий браузера: кто какую вкладку держит. Чистый - без связи с Chrome; связью
  * занимается BrowserAgent.
  */

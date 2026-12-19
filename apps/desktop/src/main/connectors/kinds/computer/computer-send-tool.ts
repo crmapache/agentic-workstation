@@ -25,7 +25,7 @@ export const computerSendTool = (
   after: string,
 ): NativeTool<ComputerAgent> => ({
   name: 'send',
-  description: `Send a message or comment the user approved - the only way to send one on screen: click its send button (x, y and expect) or press the field's send key (keys: "return", "cmd+return"). Type the message first with type. Right before the press it reads the focused field and the conversation around it and checks: the field holds exactly text, character for character; the approved files are shown and no other new ones; nothing new came into the conversation since you started typing. Anything off - nothing is sent and the answer says what. New messages - tell the user and send only after they approve again. An app that does not report its field text can't send this way: ask the user to send. ${after}`,
+  description: `Send a message or comment to people that the user approved - the way to send one on screen: click its send button (x, y and expect) or press the field's send key (keys: "return", "cmd+return"). Type the message first with type. Right before the press it reads the focused field and the conversation around it and checks: the field holds exactly text, character for character; the approved files are shown and no other new ones; nothing new came into the conversation since you started typing. Anything off - nothing is sent and the answer says what. New messages - tell the user and send only after they approve again. An app that does not report its field text can't send this way: ask the user to send. ${after}`,
   access: 'outbound',
   inputSchema: schema(
     {

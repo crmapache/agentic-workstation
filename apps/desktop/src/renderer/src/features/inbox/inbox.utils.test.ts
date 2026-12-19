@@ -36,6 +36,9 @@ const item = (patch: Partial<InboxItem>): InboxItem => ({
   readAt: 0,
   doneAt: 0,
   outcome: '',
+  key: '',
+  quiet: false,
+  progress: null,
   ...patch,
 })
 

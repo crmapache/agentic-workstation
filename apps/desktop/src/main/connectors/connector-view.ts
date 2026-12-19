@@ -10,9 +10,8 @@ import type { GoalOutbound } from '@shared/goals'
 import { maskArgs } from '../secrets/secret-mask'
 import type { ConnectorRegistry } from './connector-registry'
 import type { StoredTool, StoredType, StoredConnector } from './connector-store'
-import { toolOpenFor, CONFIRM_NOTE } from './outbound-gate'
+import { isOpenFor, CHECKED_SEND, CONFIRM_NOTE } from './outbound-gate'
 import type { ServiceAnswer } from './service-answer'
-import { isToolEnabled } from './tool-access'
 import { signsInWithBrowser } from './kinds/sources'
 import { BROWSER_GUIDE, BROWSER_COMPUTER_NOTE } from './kinds/browser/browser-guide'
 import { COMPUTER_GUIDE } from './kinds/computer/computer-guide'
@@ -51,7 +50,7 @@ export const statusOf = (connector: StoredConnector, live: LiveFacts): Connector
 const toolsView = (connector: StoredConnector): ConnectorTool[] =>
   connector.tools.map((tool) => ({
     ...tool,
-    enabled: isToolEnabled(tool.access, connector.toolOverrides[tool.name]),
+    enabled: isOpenFor(connector, tool, null),
   }))
 
 /** Команда для окна: ключи в аргументах замаскированы - экран видят на демонстрации. */
@@ -132,13 +131,8 @@ export const connectorTitle = (connector: StoredConnector, name: string | null):
  * загрузка файла - тоже ступень `outbound`, но выключенная загрузка не значит «сообщения пишет
  * человек». Строка о выключенной отправке у них - только про send.
  */
-const MESSAGE_TOOL: Partial<Record<StoredConnector['kind'], string>> = {
-  browser: 'send',
-  computer: 'send',
-}
-
 const sendsMessages = (kind: StoredConnector['kind'], tool: string): boolean =>
-  (MESSAGE_TOOL[kind] ?? tool) === tool
+  (CHECKED_SEND[kind] ?? tool) === tool
 
 /**
  * Что это за коннектор и в каком он состоянии - первая часть пояснения для модели. name -
@@ -165,9 +159,7 @@ const stateFor = (
   const sends = connector.tools.filter(
     (tool) => tool.access === 'outbound' && sendsMessages(connector.kind, tool.name),
   )
-  const outboundOff = sends.some(
-    (tool) => !toolOpenFor(tool.access, connector.toolOverrides[tool.name], outbound),
-  )
+  const outboundOff = sends.some((tool) => !isOpenFor(connector, tool, outbound))
 
   if (outboundOff) {
     return `${head} Tools that send anything to other people are turned off by the user: prepare drafts and let the user send them.`

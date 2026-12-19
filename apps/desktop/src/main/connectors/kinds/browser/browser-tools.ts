@@ -2,6 +2,8 @@ import { ToolOutput, NativeSource } from '../native-tools'
 import type { NativeTool } from '../native-tools'
 import { toolJson } from '../../connector-source'
 import { BrowserAgent } from '../../../browser/browser-agent'
+import { BrowserChecks } from '../../../browser/browser-checks'
+import type { BrowserChecksLink } from '../../../browser/browser-checks'
 import { BrowserError } from '../../../browser/browser-error'
 import type { HubPort } from '../../../browser/browser-hub'
 import type { ProfileOpening } from '../../../browser/chrome-profiles'
@@ -76,14 +78,23 @@ export const createBrowserSource = (
   projectProfile: (projectPath: string) => string | null = () => null,
   openProfile?: (name: string) => Promise<ProfileOpening>,
   secrets: SecretsLink | null = null,
+  checks: { link: BrowserChecksLink; usable: (projectPath: string) => boolean } | null = null,
 ): NativeSource<BrowserAgent> => {
   const agent = new BrowserAgent(hub, { projectProfile, openProfile })
+  // Проверки заданий читают вкладки тем же агентом (ADR 0241): его сессии и сводка расширению.
+  const reader = checks && new BrowserChecks(agent, checks.usable)
+
+  if (reader) checks.link.attach(reader)
 
   return new NativeSource(BROWSER_TOOLS, agent, BROWSER_EXPLAINABLE, {
     release: (launch) => agent.release(launch),
     idle: (conversationId) => agent.idle(conversationId),
     endConversation: (conversationId) => agent.endConversation(conversationId),
-    dispose: () => agent.dispose(),
+    dispose: () => {
+      if (reader) checks.link.detach(reader)
+
+      return agent.dispose()
+    },
     secrets,
   })
 }

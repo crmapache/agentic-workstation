@@ -1,5 +1,6 @@
 import { numberArg, stringArg, booleanArg, ArgumentError, stringListArg } from '../native-tools'
 import type { NativeTool } from '../native-tools'
+import { guardsSends } from '../../outbound-gate'
 import type { BrowserAgent } from '../../../browser/browser-agent'
 import {
   click,
@@ -113,8 +114,8 @@ export const BROWSER_INPUT_TOOLS: NativeTool<BrowserAgent>[] = [
           button,
           double: booleanArg(args, 'double', false),
           expect,
-          // «Send» у набранного черновика жмёт только send (ADR 0240).
-          beforePress: refuseSendClick(page),
+          // «Send» у набранного черновика жмёт только send - у поручения без человека (ADR 0247).
+          ...(guardsSends(call.launch?.outbound) && { beforePress: refuseSendClick(page) }),
         })
       })
 
@@ -167,8 +168,8 @@ export const BROWSER_INPUT_TOOLS: NativeTool<BrowserAgent>[] = [
 
       const submit = booleanArg(args, 'submit', false)
 
-      // Сообщение людям одним слепым вызовом не уходит: отправляет только send (ADR 0240).
-      if (submit) await refuseSendSubmit(page, ref)
+      // У поручения без человека сообщение одним слепым вызовом не уходит: только send (ADR 0247).
+      if (submit && guardsSends(call.launch?.outbound)) await refuseSendSubmit(page, ref)
 
       const result = await act(page, async () => {
         check = await typeText(page, {
@@ -245,7 +246,7 @@ export const BROWSER_INPUT_TOOLS: NativeTool<BrowserAgent>[] = [
 
       const page = await agent.page(agentCall(call), tabArg(args))
 
-      await refuseSendKeys(page, keys)
+      if (guardsSends(call.launch?.outbound)) await refuseSendKeys(page, keys)
 
       return act(page, () => press(page, keys))
     },

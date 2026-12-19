@@ -2,7 +2,7 @@ import type { ClockFormat } from '@shared/clock'
 import { DEFAULT_GOAL } from '@shared/goals'
 import { parseDay } from '@shared/task-clock'
 import type { Task, TaskDraft, TaskWindow, TaskSchedule } from '@shared/tasks'
-import { DEFAULT_STEP, LAST_MONTH_DAY } from '@shared/tasks'
+import { NO_CHECK, DEFAULT_STEP, LAST_MONTH_DAY } from '@shared/tasks'
 
 import { pad2, isoDay, clockOfMinutes, clockRangeLabel } from '../../lib/dates.utils'
 import { WORK_DAYS } from '../../lib/week-days.constants'
@@ -145,6 +145,9 @@ export const blankDraft = (projectPath: string): TaskDraft => ({
   effort: '',
   permissionMode: 'default',
   goal: DEFAULT_GOAL,
+  check: NO_CHECK,
+  instructions: 'full',
+  dailyBudgetUsd: 0,
 })
 
 export const draftOf = ({
@@ -152,5 +155,7 @@ export const draftOf = ({
   updatedAt: _u,
   nextAt: _n,
   skipAt: _s,
+  checkState: _k,
+  spend: _p,
   ...task
 }: Task): TaskDraft => task

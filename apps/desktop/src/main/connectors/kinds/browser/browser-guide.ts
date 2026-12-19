@@ -11,8 +11,8 @@
  *
  * Сообщения людям (ADR 0095): без абзацев модель писала их одной строкой - боялась, что перевод
  * строки отправит сообщение. Теперь type переносит строку Shift+Enter и показывает поле
- * редактора текстом и картинкой. Отправляет только send (ADR 0240), после слов человека: правило
- * одно на оба коннектора (SEND_RULE), гарантию дают проверки в инструментах.
+ * редактора текстом и картинкой. Людям отправляет только send (ADR 0240), после слов человека об
+ * этом тексте; подсказку модели ИИ - сама (ADR 0247). Правило одно на оба коннектора (SEND_RULE).
  *
  * Клик (ADR 0119): 24 ноября 2026 агент нажал «Aceptar» в Outlook по точке со снимка, а под ней
  * уже была «Rechazar». Инструмент теперь сверяет попадание сам, а правило здесь - чтобы кнопки,
@@ -23,19 +23,22 @@
  * поэтому слова сжаты.
  */
 /**
- * Правило отправки людям (ADR 0240) - одно на Browser и Computer Use: только send и только после
- * слов человека в чате об этом самом тексте; новое в переписке - стоп и новое одобрение. Код
- * держит то же: обычные Enter и клик по «Send» у черновика отказывают, send сверяет перед нажатием.
+ * Правило отправки (ADR 0240, 0247) - одно на Browser и Computer Use. Подсказка модели ИИ в её поле
+ * (ChatGPT, Codex) - не сообщение людям: модель отправляет её сама. Людям - только после слов
+ * человека в чате об этом самом тексте, на каждое сообщение свои (в прогоне без человека - только
+ * если так сказано в его инструкциях), и только send: он сверяет перед нажатием; новое в переписке -
+ * стоп и новое одобрение. Код держит это только у поручения без человека (guardsSends): там
+ * обычные Enter и клик по «Send» у черновика отказывают.
  */
-export const SEND_RULE = (key: string): string =>
-  `Send a message or comment only with send, and only after the user approved this exact text and these files in this chat; ${key} or a click on Send won't send it. send checks the text character by character, the files and new messages right before pressing. Something new came - stop, tell the user, wait for a new approval.`
+export const SEND_RULE =
+  'A prompt to an AI model (ChatGPT, Codex, Claude, Gemini and the like) is not a message to people: send it yourself. A message or comment to people goes only after the user approved this exact text and these files in this chat, every message on its own (in a run without the user - only if its instructions say so), and only with send: right before pressing it checks the text character by character, the files and new messages. Something new came - stop, tell the user, wait for a new approval.'
 
 export const BROWSER_GUIDE = [
   "The user watches your pointer click and type in their Chrome like a fast person. Act on a page only with click, type, fill, select, press, hover and scroll; a whole form - one fill call. Use evaluate only to read or compute, never to click, type, tick, pick or submit: a script acts invisibly, the user can't follow it, and sites take it for a bot.",
   "Buttons that send, accept, decline, delete or pay: only by ref from a fresh snapshot; check the answer's clicked is what you meant.",
   'Tabs: first see what the user has open (tabs), then work in your own tab (open), even if the page is open in theirs. Take a tab of theirs (take) only when they ask, directly or indirectly, or the context makes it clear: they half-filled a form or started something there and ask you to go on.',
   'Messages to people: write paragraphs like a person; type makes line breaks Shift+Enter; check the field picture it returns and the chat.',
-  SEND_RULE('Enter'),
+  SEND_RULE,
   'Several actions you can plan from one snapshot (click a search field, type, press Enter, wait) - one steps call. The Scroll line tells what lies past the window edge: scroll there before you decide something is missing.',
 ].join('\n')
 

@@ -81,6 +81,7 @@ export const openTab = async ({
   url,
   groupId,
   groupTitle,
+  keep = false,
 }: BrowserMethods['tabs.open']['params']): Promise<BrowserMethods['tabs.open']['result']> => {
   const target = url.trim() || BLANK
   const group = await liveGroup(groupId)
@@ -90,6 +91,10 @@ export const openTab = async ({
     (await chrome.tabs.create({ windowId: placed.windowId, url: target, active: false }))
 
   if (tab.id === undefined) throw new MethodError('failed', 'Chrome did not create the tab.')
+
+  // Вкладка проверки задания живёт неделями в фоне: Chrome в режиме экономии памяти выгрузил
+  // бы её, и следующая проверка перезагрузила бы страницу (ADR 0241).
+  if (keep) await chrome.tabs.update(tab.id, { autoDiscardable: false }).catch(() => undefined)
 
   const nextGroup = group
     ? await chrome.tabs.group({ groupId: group.id, tabIds: [tab.id] })

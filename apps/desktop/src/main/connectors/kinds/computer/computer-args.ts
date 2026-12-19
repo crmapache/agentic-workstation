@@ -5,6 +5,7 @@ import type { Tool } from '@modelcontextprotocol/sdk/types.js'
 
 import { numberArg, booleanArg, ArgumentError } from '../native-tools'
 import type { NativeCall } from '../native-tools'
+import { guardsSends } from '../../outbound-gate'
 import { isMultiline, multilineSubmitRefused } from '../../../browser/typed-lines'
 import type { DeskCall, DeskStep } from '../../../computer/computer-desk'
 import { parseChord, KeyNameError } from '../../../computer/computer-keys'
@@ -19,6 +20,7 @@ export const deskCall = (call: NativeCall, step: DeskStep): DeskCall => ({
   label: call.launch?.projectPath ? basename(call.launch.projectPath) : 'Agentic Workstation',
   step,
   signal: call.signal,
+  guardsSends: guardsSends(call.launch?.outbound),
 })
 
 /** Слова модели о шаге не длиннее этого: строка капсулы одна. */

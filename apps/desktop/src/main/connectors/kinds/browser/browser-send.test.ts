@@ -1,5 +1,6 @@
 import { it, expect, describe, afterEach } from 'vitest'
 
+import type { GoalOutbound } from '@shared/goals'
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js'
 
 import { SEND_STATE } from '../../../browser/send-scripts'
@@ -25,7 +26,7 @@ describe('send в Browser', () => {
    * Вкладка чата: поле сообщения e1 в фокусе, кнопка «Send». Что страница отвечает - по живому
    * состоянию: текст поля, переписка, ушло ли сообщение (Enter в поле).
    */
-  const chat = async () => {
+  const chat = async (outbound: GoalOutbound | null = null) => {
     const hub = new FakeHub()
     const page = { field: '', conversation: CHAT, sent: false }
 
@@ -85,7 +86,13 @@ describe('send в Browser', () => {
     })
 
     const source = createBrowserSource(hub)
-    const launch = { id: 'p1', projectPath: '/p', workDir: '/p', conversationId: 'tab-1' }
+    const launch = {
+      id: 'p1',
+      projectPath: '/p',
+      workDir: '/p',
+      conversationId: 'tab-1',
+      outbound,
+    }
 
     sources.push(source)
 
@@ -133,8 +140,9 @@ describe('send в Browser', () => {
     expect(text(noDraft)).toMatch(/Type it with type or fill first/)
   })
 
-  it('Enter в поле с набранным и type с submit в поле сообщения - отказ, ничего не нажато', async () => {
-    const { hub, page, call } = await chat()
+  // ADR 0247: отправку держит код только у поручения без человека - drafts и confirm.
+  it('у поручения: Enter в поле с набранным и type с submit в поле сообщения - отказ, ничего не нажато', async () => {
+    const { hub, page, call } = await chat('drafts')
 
     page.field = 'Mañana a las 11'
 
@@ -148,6 +156,18 @@ describe('send в Browser', () => {
     expect(submit.isError).toBe(true)
     expect(text(submit)).toMatch(/one blind step/)
     expect(enterSent(hub)).toBe(false)
+  })
+
+  // ADR 0247: в чате правило держит пояснение - подсказку модели ИИ модель отправляет сама.
+  it('в обычном разговоре Enter в поле с набранным нажимается', async () => {
+    const { hub, page, call } = await chat()
+
+    page.field = 'Continue'
+
+    const enter = await call('press', { keys: 'Enter' })
+
+    expect(enter.isError).toBeFalsy()
+    expect(enterSent(hub)).toBe(true)
   })
 
   it('текст поля не тот - не отправляет и показывает расхождение', async () => {

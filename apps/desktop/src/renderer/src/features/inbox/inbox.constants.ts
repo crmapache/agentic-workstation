@@ -42,3 +42,9 @@ export const PREVIEW_LINES = 3
 
 /** Как часто стареют подписи времени карточек («Today» → «Yesterday»). */
 export const CLOCK_TICK_MS = 60_000
+
+/**
+ * Причины своих уведомлений IDE без текста (ADR 0241, 0244): слова даёт окно. Чужая причина с
+ * диска строкой не встаёт.
+ */
+export const NOTICE_REASONS = ['checkRecovered', 'budgetReached'] as const

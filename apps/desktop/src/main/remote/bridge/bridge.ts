@@ -203,6 +203,11 @@ export class Bridge {
     this.inventory.schedule()
   }
 
+  /** Лента уведомлений поменялась (ADR 0245): новая версия и число ждущих - в список машины. */
+  inboxChanged(): void {
+    this.inventory.schedule()
+  }
+
   /** Открыли или закрыли проект: ключи другие, разговоры закрытого телефону больше не видны. */
   workspaceChanged(): void {
     this.lensCache = null

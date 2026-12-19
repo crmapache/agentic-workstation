@@ -1,21 +1,24 @@
 import { useTranslation } from 'react-i18next'
 
-import type { TaskMode } from '@shared/tasks'
+import { TASK_INSTRUCTIONS, instructionLevelsOf } from '@shared/tasks'
+import type { TaskMode, TaskInstructions } from '@shared/tasks'
 
 import { ChoiceField } from '@agentic-workstation/ui/ChoiceField'
 import { Switch } from '@agentic-workstation/ui/Switch'
 
 import type { RunOptionsProps } from '../TaskModal.types'
 import { switchedTo, taskModesOf, taskEffortsOf } from '../TaskModal.utils'
+import { DAILY_BUDGETS } from '../../tasks.constants'
 import { modelChoices, providerChoices } from '../../../../lib/provider-choices'
 import { providerI18n } from '../../../../lib/provider-i18n'
 import { useProviders } from '../../../../state/providers.queries'
 
 /**
  * Как задание идёт: провайдер, модель (каталог провайдера и свои модели человека; у поручения -
- * рабочая, проверки идут своей) и усилие (пусто - как у новой вкладки провайдера), режим
- * разрешений - списками выбранного провайдера; переключатели - по расписанию, наверстывать
- * пропуск, отчёт в уведомления.
+ * рабочая, проверки идут своей) и усилие (пусто - как у новой вкладки провайдера), какие
+ * инструкции получает прогон (ADR 0242), режим разрешений - списками выбранного провайдера;
+ * потолок трат в день (ADR 0244); переключатели - по расписанию, наверстывать пропуск, отчёт в
+ * уведомления.
  */
 export const RunOptions = ({ draft, onChange }: RunOptionsProps) => {
   const { t } = useTranslation()
@@ -37,8 +40,25 @@ export const RunOptions = ({ draft, onChange }: RunOptionsProps) => {
     value: mode,
     label: words(`tasks.form.modes.${mode}`),
   }))
+  // Уровни инструкций (ADR 0242): чего провайдер не держит - погашено с причиной, а не спрятано.
+  const levels = instructionLevelsOf(draft.provider)
+  const instructionChoices = TASK_INSTRUCTIONS.map((level) => ({
+    value: level,
+    label: t(`tasks.form.instructionLevels.${level}.label`),
+    description: levels.includes(level)
+      ? t(`tasks.form.instructionLevels.${level}.note`)
+      : t('tasks.form.instructionsUnsupported'),
+    disabled: !levels.includes(level),
+  }))
   // Ритм и наверстывание - только у задания по расписанию: поручение живёт до результата.
   const scheduled = draft.kind === 'schedule' && draft.schedule.repeat !== 'manual'
+  // Потолок дня (ADR 0244) держит плановые запуски; у поручения - свой бюджет на всю жизнь.
+  const budgets = [...new Set([...DAILY_BUDGETS, draft.dailyBudgetUsd])]
+    .sort((left, right) => left - right)
+    .map((amount) => ({
+      value: String(amount),
+      label: amount ? t('tasks.form.dailyBudgetValue', { amount }) : t('tasks.form.noDailyBudget'),
+    }))
 
   const handleProvider = (id: string) => {
     const picked = providers.find((one) => one.id === id)
@@ -75,11 +95,25 @@ export const RunOptions = ({ draft, onChange }: RunOptionsProps) => {
         onPick={(effort) => onChange({ effort })}
       />
       <ChoiceField
+        label={t('tasks.form.instructions')}
+        value={draft.instructions}
+        options={instructionChoices}
+        onPick={(level) => onChange({ instructions: level as TaskInstructions })}
+      />
+      <ChoiceField
         label={t('tasks.form.mode')}
         value={draft.permissionMode}
         options={modeChoices}
         onPick={(mode) => onChange({ permissionMode: mode as TaskMode })}
       />
+      {scheduled && (
+        <ChoiceField
+          label={t('tasks.form.dailyBudget')}
+          value={String(draft.dailyBudgetUsd)}
+          options={budgets}
+          onPick={(amount) => onChange({ dailyBudgetUsd: Number(amount) })}
+        />
+      )}
       {scheduled && (
         <Switch
           label={t('tasks.form.enabled')}

@@ -25,7 +25,7 @@ const AUTH = new Uint8Array(16).fill(7)
 
 const ENDPOINT = 'https://web.push.apple.com/QGuQyavXutnMH7j1g0kVHw'
 
-const NOTICE: PushNotice = {
+const NOTICE = {
   p: 1,
   reason: 'permission',
   detail: '',
@@ -41,7 +41,7 @@ const NOTICE: PushNotice = {
     conversationId: '6f1c2b8e-1d2a-4c3b-9e8f-0a1b2c3d4e5f',
   },
   at: 1000,
-}
+} satisfies PushNotice
 
 describe('payload пуша', () => {
   it('версия и адрес IDE открыто, дальше nonce и печать', () => {
@@ -182,5 +182,25 @@ describe('уведомление', () => {
     expect(
       parsePushNotice({ ...NOTICE, route: { ...NOTICE.route, conversationId: 'a_b' } }),
     ).toBeNull()
+  })
+
+  it('уведомление IDE (ADR 0245): свой повод, тег n- и экран машины без ключа проекта', () => {
+    const notice: PushNotice = {
+      ...NOTICE,
+      reason: 'notice',
+      provider: '',
+      tool: '',
+      tag: 'n-6f1c2b8e-1d2a-4c3b-9e8f-0a1b2c3d4e5f',
+      route: { screen: 'notice', itemId: '6f1c2b8e-1d2a-4c3b-9e8f-0a1b2c3d4e5f' },
+    }
+
+    expect(parsePushNotice(notice)).toEqual(notice)
+    expect(parsePushNotice({ ...notice, tag: `n-${'A'.repeat(22)}` })).toEqual({
+      ...notice,
+      tag: `n-${'A'.repeat(22)}`,
+    })
+    expect(parsePushNotice({ ...notice, route: { screen: 'notice', itemId: '../x' } })).toBeNull()
+    expect(parsePushNotice({ ...notice, route: { screen: 'notice' } })).toBeNull()
+    expect(parsePushNotice({ ...notice, tag: 'n-a/b' })).toBeNull()
   })
 })

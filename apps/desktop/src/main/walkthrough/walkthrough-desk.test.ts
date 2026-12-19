@@ -11,6 +11,7 @@ import type { ShowCue } from '../voice/call/call-show'
 import { SPEECH_WAIT_MAX_MS } from './walkthrough-call'
 import type { WalkthroughCall } from './walkthrough-call'
 import { NOT_RUNNING, USER_QUIET_MS, WalkthroughDesk } from './walkthrough-desk'
+import type { WalkthroughPorts } from './walkthrough-desk'
 import { ASK_SILENCE_MS, CRITICAL_SILENCE_MS } from './walkthrough-listen'
 import { ENDED_SHOWN_MS, WalkthroughRemote } from './walkthrough-remote'
 import type { StageDrawing } from './walkthrough-stage'
@@ -136,7 +137,14 @@ const CALL_VIEW = {
  * Звонок с экраном в разговоре c1. showing - показ уже идёт (по умолчанию: большинству проверок
  * нужен он); false - звонок только начался, показа ещё нет (ADR 0140).
  */
-const harness = (options: { aim?: Aim; showing?: boolean; away?: boolean } = {}) => {
+const harness = (
+  options: {
+    aim?: Aim
+    showing?: boolean
+    away?: boolean
+    sample?: WalkthroughPorts['sample']
+  } = {},
+) => {
   const line = voice()
   let scene = (): Scene => WINDOW
   let inputAt: number | null = 0
@@ -187,6 +195,7 @@ const harness = (options: { aim?: Aim; showing?: boolean; away?: boolean } = {})
     timer,
     now: () => Date.now(),
     isAway: () => options.away ?? false,
+    sample: options.sample,
   })
 
   desk.call = (id) => (id === 'c1' ? line.call() : null)
@@ -241,6 +250,29 @@ describe('WalkthroughDesk: highlights', () => {
     })
   })
 
+  // ADR 0246: рамку модели IDE подгоняет к тому, что на экране, - здесь слово на белом.
+  it('fits the box to what is on the screen under it', async () => {
+    const bitmap = Buffer.alloc(195 * 92 * 4, 255)
+
+    for (let y = 30; y <= 44; y += 1) bitmap.fill(40, (y * 195 + 40) * 4, (y * 195 + 81) * 4)
+
+    const sample = vi.fn(() =>
+      Promise.resolve({
+        frame: { bitmap, width: 195, height: 92 },
+        origin: { x: 0, y: 0 },
+        scale: 1,
+      }),
+    )
+    const h = harness({ sample })
+
+    await h.desk.highlight('c1', CORNERS, 'This is the word', false)
+    h.line.hear()
+    await settle()
+
+    expect(sample).toHaveBeenCalledWith(DISPLAY, { x: 0, y: 0, width: 195, height: 92 })
+    expect(h.lit()).toEqual([{ slot: 0, box: { x: 39, y: 29, width: 43, height: 17 }, pad: 10 }])
+  })
+
   // ADR 0135: фраза о подсветке встаёт в голос сразу, а сама подсветка - когда прозвучали слова до
   // неё, и держится, пока звучит её фраза.
   it('lights the box after the words before it and keeps it while its say is spoken', async () => {
@@ -255,7 +287,7 @@ describe('WalkthroughDesk: highlights', () => {
     h.line.hear()
     await settle()
 
-    expect(h.lit()).toEqual([{ slot: 0, box: { x: 20, y: 20, width: 100, height: 40 } }])
+    expect(h.lit()).toEqual([{ slot: 0, box: { x: 20, y: 20, width: 100, height: 40 }, pad: 10 }])
 
     // Вторая ждёт, пока прозвучит фраза первой.
     h.line.hear()
@@ -265,7 +297,7 @@ describe('WalkthroughDesk: highlights', () => {
 
     h.line.speak()
     await settle()
-    expect(h.lit()).toEqual([{ slot: 0, box: { x: 120, y: 60, width: 60, height: 120 } }])
+    expect(h.lit()).toEqual([{ slot: 0, box: { x: 120, y: 60, width: 60, height: 120 }, pad: 10 }])
   })
 
   it('does not wait for a stuck voice forever', async () => {

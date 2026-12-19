@@ -1,0 +1,17 @@
+// Значок вида уведомления в строке - тихим, у ждущего тоном внимания - цветом, как карточка окна.
+.kind {
+  display: block;
+  flex: none;
+  width: var(--size-icon-md);
+  height: var(--size-icon-md);
+  color: var(--color-fg-subtle);
+}
+
+.loud {
+  color: var(--color-fg-accent);
+}
+
+// Обёртка метки хода в строке ленты: метка - flex-элементом ряда, без строки текста вокруг.
+.progress {
+  display: flex;
+}

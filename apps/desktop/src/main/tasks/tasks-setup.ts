@@ -20,6 +20,7 @@ import { bannerOf } from '../inbox/inbox-banner'
 import { InboxService } from '../inbox/inbox-service'
 import type { StoredInbox } from '../inbox/inbox-service'
 import { broadcast } from '../ipc/broadcast'
+import { loginShellEnv } from '../process/shell-env'
 import type { ScenarioProvider } from '../providers/scenario-provider'
 import { serviceTaskAuthor } from '../providers/service-task-author'
 import { workModels, serviceGoalChecks } from '../providers/service-work'
@@ -29,6 +30,7 @@ import { JsonFile } from '../storage/json-file'
 import { openExternalWeb } from '../window/open-external'
 import type { WorkspaceService } from '../workspace/workspace-service'
 import type { PanelRegistry } from '../agents/panel/panel-registry'
+import { CheckBridge } from './check-bridge'
 import { TaskBook } from './task-book'
 import type { StoredTasks } from './task-book'
 import { taskChats } from './task-chats'
@@ -62,6 +64,10 @@ export type TasksSetup = {
   inboxLink: InboxLink
   /** Задания или прогоны поменялись - кроме окна, это видит телефон Remote Control. */
   onTasks: () => void
+  /** Уведомление стало видно (не тихое) - телефону: важное пушем (ADR 0243). */
+  onInboxArrived: (item: InboxItem) => void
+  /** Лента уведомлений поменялась - телефону новая версия в списке машины (ADR 0243). */
+  onInboxChanged: () => void
 }
 
 export type Tasks = {
@@ -134,6 +140,7 @@ export const startTasks = async (setup: TasksSetup): Promise<Tasks> => {
     models: workModels(claude),
     dataDir: setup.dataDir,
   }
+  const bridge = new CheckBridge(() => connectors.browserChecks.checks)
   const chats = taskChats({
     panels: setup.panels,
     provider: (id) => setup.providers.get(id) ?? null,
@@ -165,6 +172,8 @@ export const startTasks = async (setup: TasksSetup): Promise<Tasks> => {
         connectors.goals.probe({ projectPath, server, tool, args, signal }),
       checker: serviceGoalChecks(work, (projectPath) => connectors.goals.readTools(projectPath)),
     },
+    // Проверка перед запуском (ADR 0241): оболочка человека и его Chrome через коннектор Browser.
+    checks: { shellEnv: loginShellEnv, browser: () => bridge },
   })
   const goals = tasks.goals.desk
 
@@ -180,10 +189,17 @@ export const startTasks = async (setup: TasksSetup): Promise<Tasks> => {
   const inbox = await InboxService.load(
     new JsonFile<StoredInbox>(join(setup.dataDir, 'inbox.json')),
     {
-      onState: (state) => broadcast('inbox:changed', state),
+      onState: (state) => {
+        broadcast('inbox:changed', state)
+        setup.onInboxChanged()
+      },
       onArrived: (item) => {
+        // Тихое (ADR 0243) - только в ленте: ни карточки в углу, ни звука, ни баннера.
+        if (item.quiet) return
+
         broadcast('inbox:arrived', item)
         showBanner(item, getWindow, setup.silent(), workspace)
+        setup.onInboxArrived(item)
       },
     },
   )
@@ -194,9 +210,14 @@ export const startTasks = async (setup: TasksSetup): Promise<Tasks> => {
     openUrl: openExternalWeb,
   }
   tasks.inbox = inbox
-  setup.inboxLink.agent = new InboxAgent(inbox, chats.originOf, (origin) => {
-    if (origin.kind === 'task') tasks.noteNotified(origin.runId)
-  })
+  setup.inboxLink.agent = new InboxAgent(
+    inbox,
+    chats.originOf,
+    (origin) => {
+      if (origin.kind === 'task') tasks.noteNotified(origin.runId)
+    },
+    { task: (taskId) => tasks.task(taskId), cards: () => inbox.cards },
+  )
 
   // Прогоны, которые оборвала закрытая IDE, - уведомлением: продолжить ли. Поручения
   // продолжаются сами (ADR 0080).
@@ -228,6 +249,7 @@ export const startTasks = async (setup: TasksSetup): Promise<Tasks> => {
     writings,
     shutdown: () => {
       writings.stopAll()
+      bridge.close()
       clearInterval(clock)
       clearTimeout(first)
       powerMonitor.off('resume', tick)

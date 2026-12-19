@@ -61,3 +61,12 @@ export type FormPaneProps = {
   onChange: (patch: Partial<TaskDraft>) => void
   onChangeSchedule: (schedule: ScheduleForm) => void
 }
+
+/** Проверка перед запуском (ADR 0241); task - сохранённое задание: его последний итог. */
+export type CheckFieldsProps = {
+  task: Task | null
+  draft: TaskDraft
+  onChange: (patch: Partial<TaskDraft>) => void
+}
+
+export type CheckResultProps = { task: Task }

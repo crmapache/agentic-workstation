@@ -43,6 +43,7 @@ export class LiveConnectors {
         shellEnv: this.places.shellEnv,
         version: this.places.version,
         browser: this.places.browser.hub,
+        browserChecks: this.places.browser.checks,
         computer: this.places.computer,
         inbox: this.places.inbox,
         workstation: this.places.workstation,

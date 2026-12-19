@@ -36,6 +36,7 @@ const run = (patch: Partial<TaskRun>): TaskRun => ({
   costUsd: 0,
   asking: 0,
   notified: false,
+  folded: 1,
   ...patch,
 })
 

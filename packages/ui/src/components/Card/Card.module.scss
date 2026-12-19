@@ -203,12 +203,24 @@
     margin-top: 0;
   }
 
+  // Плотная (задачи над полем ввода): линии под шапкой нет, и полоса наведения кончалась вплотную
+  // к первой строке - она липла к шапке. Поэтому раскрытая держит шапку подкрашенной полосой
+  // всегда, под курсором - светлее, а тело отходит от полосы на то же поле, что снизу. Свёрнутая -
+  // одна шапка, отделять нечего: светлеет только под курсором, на ступень полосы.
   &.sm .header {
-    padding-bottom: var(--space-1-5);
+    @include interactive-surface;
+
+    padding-bottom: var(--space-2);
+  }
+
+  &.sm:not(.collapsed, .headerOnly) .header {
+    @include interactive-surface(var(--color-bg-active));
+
+    background-color: var(--color-bg-hover);
   }
 
   &.sm .body {
-    padding-top: 0;
+    padding-top: var(--space-3);
   }
 }
 
@@ -228,9 +240,5 @@
 .collapsed {
   .header {
     border-radius: var(--radius-lg);
-  }
-
-  &.sm .header {
-    padding-bottom: var(--space-2);
   }
 }

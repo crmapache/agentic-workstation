@@ -10,6 +10,7 @@ import {
   COMMAND_PATIENCE_MS,
   MAY_ARRIVE_IN_PARTS,
 } from './commands'
+import { INBOX_READ_MAX } from './inbox-commands'
 import { CALENDAR_SPAN_MAX_MS } from './planning-commands'
 
 const CONVERSATION = '6f1c2b8e-1d2a-4c3b-9e8f-0a1b2c3d4e5f'
@@ -210,6 +211,31 @@ describe('команды телефона уровня ACC', () => {
 
     for (const name of ['tracker.apply', 'tracker.send', 'calendar.respond']) {
       expect(REFUSED_COMMANDS).toContain(name)
+    }
+  })
+
+  it('уведомления IDE: лента, нажатие и закрытие по id из IDE, прочитано - пачкой с потолком', () => {
+    const itemId = CONVERSATION
+
+    expect(ok('inbox.list', {})).toBe(true)
+    expect(ok('inbox.act', { itemId, actionId: 'b0', text: 'ship it' })).toBe(true)
+    expect(ok('inbox.act', { itemId, actionId: 'b0' })).toBe(true)
+    expect(parseCommand('inbox.act', { itemId, actionId: 'b0' })).toEqual({
+      ok: true,
+      command: { name: 'inbox.act', args: { itemId, actionId: 'b0', text: '' } },
+    })
+    expect(ok('inbox.act', { itemId: '../x', actionId: 'b0' })).toBe(false)
+    expect(ok('inbox.act', { itemId, actionId: 'b 0' })).toBe(false)
+    expect(ok('inbox.dismiss', { itemId })).toBe(true)
+    expect(ok('inbox.dismiss', {})).toBe(false)
+    expect(ok('inbox.read', { itemIds: [itemId] })).toBe(true)
+    expect(ok('inbox.read', { itemIds: [] })).toBe(false)
+    expect(
+      ok('inbox.read', { itemIds: Array.from({ length: INBOX_READ_MAX + 1 }, () => itemId) }),
+    ).toBe(false)
+
+    for (const name of ['inbox.list', 'inbox.act', 'inbox.dismiss', 'inbox.read'] as const) {
+      expect(COMMAND_LIMITS[name]).toBeGreaterThan(0)
     }
   })
 })

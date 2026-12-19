@@ -6,7 +6,7 @@ import { CONNECTOR_DESCRIPTION_MAX, CONNECTOR_INSTRUCTIONS_MAX } from '@shared/c
 
 import type { StoredConnector } from './connector-store'
 import { statusOf, connectorView, instructionsFor } from './connector-view'
-import { toolOpenFor } from './outbound-gate'
+import { guardsSends, toolOpenFor, isCheckedSend } from './outbound-gate'
 import { SEND_RULE } from './kinds/browser/browser-guide'
 import { computerGuide, COMPUTER_GUIDE } from './kinds/computer/computer-guide'
 
@@ -69,6 +69,25 @@ describe('toolOpenFor', () => {
     expect(toolOpenFor('read', undefined, 'drafts')).toBe(true)
   })
 
+  // ADR 0247: send со сверкой в чате открыт сам, выключить его может только человек поштучно.
+  it('отправка со сверкой открыта в чате, у поручения - по его правилу', () => {
+    expect(toolOpenFor('outbound', undefined, null, true)).toBe(true)
+    expect(toolOpenFor('outbound', false, null, true)).toBe(false)
+    expect(toolOpenFor('outbound', undefined, 'drafts', true)).toBe(false)
+    expect(toolOpenFor('outbound', undefined, 'confirm', true)).toBe(true)
+    expect(isCheckedSend('browser', 'send')).toBe(true)
+    expect(isCheckedSend('browser', 'upload')).toBe(false)
+    expect(isCheckedSend('gmail', 'send')).toBe(false)
+  })
+
+  it('код держит отправку только у поручения без человека', () => {
+    expect(guardsSends(null)).toBe(false)
+    expect(guardsSends(undefined)).toBe(false)
+    expect(guardsSends('free')).toBe(false)
+    expect(guardsSends('drafts')).toBe(true)
+    expect(guardsSends('confirm')).toBe(true)
+  })
+
   it('пояснение поручения говорит о подтверждении, а не о выключенной отправке', () => {
     const text = instructionsFor(connector, live, null, null, [], 'confirm')
 
@@ -100,6 +119,7 @@ describe('instructionsFor', () => {
   })
 
   // ADR 0240: у Browser выключенная загрузка - не «сообщения пишет человек»; строка - только про send.
+  // ADR 0247: send со сверкой в чате открыт сам, выключенная загрузка - не «сообщения пишет человек».
   it('Browser: строка о выключенной отправке - по send, а не по загрузке', () => {
     const browser = {
       ...connector,
@@ -110,10 +130,12 @@ describe('instructionsFor', () => {
       ],
     }
 
-    expect(instructionsFor(browser, live, null)).toContain('prepare drafts')
-    expect(
-      instructionsFor({ ...browser, toolOverrides: { send: true } }, live, null),
-    ).not.toContain('prepare drafts')
+    expect(instructionsFor(browser, live, null)).not.toContain('prepare drafts')
+    expect(instructionsFor({ ...browser, toolOverrides: { send: false } }, live, null)).toContain(
+      'prepare drafts',
+    )
+    // Поручение «только черновики» send не видит - строка есть.
+    expect(instructionsFor(browser, live, null, null, [], 'drafts')).toContain('prepare drafts')
   })
 
   it('инструкции проекта и профиль Chrome - только в разговорах этого проекта', () => {
@@ -271,7 +293,7 @@ describe('instructionsFor', () => {
     expect(onWindows.length).toBeLessThanOrEqual(CLAUDE_INSTRUCTIONS_MAX)
   })
 
-  // Правило отправки людям (ADR 0240) стоит в правилах вида - раньше слов человека, заметок о
+  // Правило отправки (ADR 0240, 0247) стоит в правилах вида - раньше слов человека, заметок о
   // соседях и инструкций проекта: при любой их длине Claude Code его не обрежет.
   it('правило отправки Browser и Computer Use целиком в пределе Claude Code при любых словах человека', () => {
     const description = 'x'.repeat(CONNECTOR_DESCRIPTION_MAX)
@@ -282,10 +304,7 @@ describe('instructionsFor', () => {
       '/p': { browserProfile: 'Work', instructions: 'z'.repeat(CONNECTOR_INSTRUCTIONS_MAX) },
     }
 
-    for (const [kind, key] of [
-      ['browser', 'Enter'],
-      ['computer', 'Return'],
-    ] as const) {
+    for (const kind of ['browser', 'computer'] as const) {
       const text = instructionsFor(
         {
           ...connector,
@@ -302,11 +321,10 @@ describe('instructionsFor', () => {
         '/p',
         ['computer', 'browser'],
       )
-      const rule = SEND_RULE(key)
-      const at = text.indexOf(rule)
+      const at = text.indexOf(SEND_RULE)
 
       expect(at).toBeGreaterThan(-1)
-      expect(at + rule.length).toBeLessThanOrEqual(CLAUDE_INSTRUCTIONS_MAX)
+      expect(at + SEND_RULE.length).toBeLessThanOrEqual(CLAUDE_INSTRUCTIONS_MAX)
     }
   })
 

@@ -2,6 +2,7 @@ import { it, vi, expect, describe } from 'vitest'
 
 import { DEFAULT_GOAL } from '@shared/goals'
 import type { TaskAuthored, TaskAuthorOutcome } from '@shared/task-author'
+import { NO_CHECK } from '@shared/tasks'
 import type { TaskDraft, TaskSaved } from '@shared/tasks'
 
 import { taskWritings } from './task-writings'
@@ -30,6 +31,9 @@ const DRAFT: TaskDraft = {
   effort: 'high',
   permissionMode: 'acceptEdits',
   goal: DEFAULT_GOAL,
+  check: NO_CHECK,
+  instructions: 'full',
+  dailyBudgetUsd: 0,
 }
 
 const AUTHORED: TaskAuthored = {
@@ -50,7 +54,11 @@ const AUTHORED: TaskAuthored = {
   goal: DEFAULT_GOAL,
 }
 
-const SAVED: TaskSaved = { ok: true, state: { tasks: [], runs: [], goals: [] }, taskId: 't1' }
+const SAVED: TaskSaved = {
+  ok: true,
+  state: { tasks: [], runs: [], goals: [], checking: [], queued: {} },
+  taskId: 't1',
+}
 
 /** Ответ автора по требованию теста: resolve отдаёт итог, пока вопрос висит. */
 const pendingAuthor = () => {

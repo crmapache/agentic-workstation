@@ -139,15 +139,17 @@ describe('TaskService', () => {
         source: 'Invoice',
       }),
       () => tasks.noteNotified(run?.id ?? ''),
+      { task: (taskId) => tasks.task(taskId), cards: () => null },
     )
     const posted = agent.post(
       { projectPath: dir, conversationId: run?.sessionId ?? '' },
       {
         title: 'Invoice ready',
         body: '',
-        attention: false,
+        level: 'normal',
+        key: '',
         at: '',
-        buttons: [{ label: 'Draft email', type: 'reply', value: '' }],
+        buttons: [{ label: 'Draft email', type: 'reply', value: '', task: '', card: '' }],
       },
     )
 
@@ -179,11 +181,12 @@ describe('TaskService', () => {
         source: 'Invoice',
       }),
       () => tasks.noteNotified(run?.id ?? ''),
+      { task: (taskId) => tasks.task(taskId), cards: () => null },
     )
 
     agent.post(
       { projectPath: dir, conversationId: run?.sessionId ?? '' },
-      { title: 'Invoice ready', body: '', attention: false, at: '', buttons: [] },
+      { title: 'Invoice ready', body: '', level: 'normal', key: '', at: '', buttons: [] },
     )
 
     const asking = arrived.find((item) => item.kind === 'permission')
@@ -431,6 +434,7 @@ describe('TaskService', () => {
         source: 'Invoice',
       }),
       () => tasks.noteNotified(run?.id ?? ''),
+      { task: (taskId) => tasks.task(taskId), cards: () => null },
     )
 
     agent.post(
@@ -438,7 +442,8 @@ describe('TaskService', () => {
       {
         title: 'Check payment',
         body: '',
-        attention: false,
+        level: 'normal',
+        key: '',
         at: new Date(Date.now() + 60 * MINUTE_MS).toISOString(),
         buttons: [],
       },

@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import type { BrowserState, DebugBarState, BrowserSetupFailure } from '@shared/connectors'
 
 import { IS_WINDOWS } from '../platform'
+import { BrowserChecksLink } from './browser-checks'
 import { BrowserHub } from './browser-hub'
 import type { BrowserPlaces } from './browser-places'
 import type { ChromeLookup, ProfileOpening, ChromeProfileEntry } from './chrome-profiles'
@@ -65,6 +66,8 @@ const systemDebugBar = (places: BrowserPlaces, changed: () => void): DebugBarPor
  */
 export class BrowserRuntime {
   readonly hub: BrowserHub
+  /** Чтение вкладок проверками заданий (ADR 0241): ставит источник коннектора Browser. */
+  readonly checks = new BrowserChecksLink()
   /** Плашка «started debugging this browser» и перезапуск браузера без неё (ADR 0180). */
   readonly debugBar: DebugBarControl
   private installed = false

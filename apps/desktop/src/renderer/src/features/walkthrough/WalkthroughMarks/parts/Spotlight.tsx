@@ -15,17 +15,9 @@ export const Spotlight = ({ width, height, lit, leaving }: SpotlightProps) => {
 
   return (
     <g className={clsx(styles.spotlight, leaving && styles.leaving)}>
-      <path
-        className={styles.dim}
-        d={spotlightPath(
-          width,
-          height,
-          lit.map(({ box }) => box),
-        )}
-        fillRule="evenodd"
-      />
-      {lit.map(({ slot, box }) => {
-        const cutout = cutoutOf(box)
+      <path className={styles.dim} d={spotlightPath(width, height, lit)} fillRule="evenodd" />
+      {lit.map(({ slot, box, pad }) => {
+        const cutout = cutoutOf(box, pad)
 
         return (
           <rect

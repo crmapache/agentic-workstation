@@ -8,6 +8,7 @@ import type {
   SlashCommandsWire,
   FleetTranscriptWire,
 } from './conversation-wire-types'
+import type { InboxListWire } from './inbox-wire-types'
 import type { AccountsWire, ConnectorsWire } from './machine-wire-types'
 import type {
   CalendarWire,
@@ -59,6 +60,11 @@ type Results = {
   'tracker.board': TrackerBoardWire
   'tracker.card': TrackerCardWire
   'tracker.tasks': TrackerTasksWire
+  // Уведомления IDE (ADR 0245).
+  'inbox.list': InboxListWire
+  'inbox.act': unknown
+  'inbox.dismiss': unknown
+  'inbox.read': unknown
   // Сценарии.
   'scenarios.shelves': ShelvesWire
   'scenarios.fetch': ScenarioWire

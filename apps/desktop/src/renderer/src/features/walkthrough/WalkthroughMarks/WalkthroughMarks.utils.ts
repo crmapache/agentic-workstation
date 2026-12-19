@@ -1,6 +1,11 @@
-import type { MarkBox, MarkPoint } from '@shared/walkthrough'
+import type { MarkBox, MarkPoint, WalkthroughLit } from '@shared/walkthrough'
 
-import { CUTOUT_PAD, POINT_STEP, CUTOUT_RADIUS, SMOOTH_PASSES } from './WalkthroughMarks.constants'
+import {
+  POINT_STEP,
+  CUTOUT_RADIUS,
+  SMOOTH_PASSES,
+  CUTOUT_RADIUS_PER_PAD,
+} from './WalkthroughMarks.constants'
 
 /** Число с тремя знаками после точки: путь SVG короче, а глаз разницы не видит. */
 const fixed = (value: number): string => String(Math.round(value * 1000) / 1000)
@@ -56,9 +61,13 @@ export const smoothPath = (points: readonly MarkPoint[]): string => {
  * скруглённые вырезы, заливка по правилу evenodd. У одной подсветки путь всегда одной формы -
  * переход CSS по `d` ведёт вырез к новому месту плавно.
  */
-export const spotlightPath = (width: number, height: number, boxes: readonly MarkBox[]): string => {
-  const holes = boxes.map((box) => {
-    const { x, y, width: w, height: h, radius: r } = cutoutOf(box)
+export const spotlightPath = (
+  width: number,
+  height: number,
+  lits: readonly Pick<WalkthroughLit, 'box' | 'pad'>[],
+): string => {
+  const holes = lits.map(({ box, pad }) => {
+    const { x, y, width: w, height: h, radius: r } = cutoutOf(box, pad)
 
     return [
       `M${fixed(x + r)} ${fixed(y)}`,
@@ -77,17 +86,20 @@ export const spotlightPath = (width: number, height: number, boxes: readonly Mar
   return [`M0 0 H${fixed(width)} V${fixed(height)} H0 Z`, ...holes].join(' ')
 }
 
-/** Вырез вокруг области: с зазором, скругление не больше половины стороны. */
-export const cutoutOf = (box: MarkBox): MarkBox & { radius: number } => {
-  const width = box.width + CUTOUT_PAD * 2
-  const height = box.height + CUTOUT_PAD * 2
+/**
+ * Вырез вокруг области: с полем pad со всех сторон, скругление не больше половины стороны и не
+ * больше CUTOUT_RADIUS_PER_PAD полей.
+ */
+export const cutoutOf = (box: MarkBox, pad: number): MarkBox & { radius: number } => {
+  const width = box.width + pad * 2
+  const height = box.height + pad * 2
 
   return {
-    x: box.x - CUTOUT_PAD,
-    y: box.y - CUTOUT_PAD,
+    x: box.x - pad,
+    y: box.y - pad,
     width,
     height,
-    radius: Math.min(CUTOUT_RADIUS, width / 2, height / 2),
+    radius: Math.min(CUTOUT_RADIUS, pad * CUTOUT_RADIUS_PER_PAD, width / 2, height / 2),
   }
 }
 

@@ -27,7 +27,9 @@ export const ASKING_KINDS: readonly InboxKind[] = ['question', 'permission', 'pl
  * - showRun - открыть прогон в виде заданий; openChat - разговор прогона вкладкой панели;
  * - runAgain - тот же запуск заново; resume - продолжить прерванный разговор прогона;
  * - showCalendar - открыть календарь звонков (накладка, ADR 0114);
- * - syncCalendar - прочитать все календари и открыть календарь (утро без синка, ADR 0116).
+ * - syncCalendar - прочитать все календари и открыть календарь (утро без синка, ADR 0116);
+ * - run - действие, которое не зависит от приславшего разговора (ADR 0243): запустить задание
+ *   проекта с текстом или отправить карточку трекера в очередь её сценария (цель - `run`).
  */
 export type InboxActionKind =
   | 'reply'
@@ -44,15 +46,41 @@ export type InboxActionKind =
   | 'resume'
   | 'showCalendar'
   | 'syncCalendar'
+  | 'run'
 
-/** Кнопка; label пуст - подпись по виду кнопки даёт окно (i18n). */
+/**
+ * Цель кнопки run (ADR 0243): задание проекта уведомления (text - слова человека к заданию,
+ * дописанные к ним в поле ответа) или карточка трекера - в очередь её сценария.
+ */
+export type InboxRunTarget =
+  { kind: 'task'; taskId: string; text: string } | { kind: 'card'; cardId: string }
+
+/** Кнопка; label пуст - подпись по виду кнопки даёт окно (i18n). run - цель кнопки run. */
 export type InboxAction = {
   id: string
   kind: InboxActionKind
   label: string
   value: string
   primary: boolean
+  run: InboxRunTarget | null
 }
+
+/**
+ * Как громко (ADR 0243): attention - выделено, баннер ОС, звук и пуш на телефон; normal - карточка,
+ * баннер и звук; quiet - только в ленте уведомлений, без всплывающей карточки, баннера и звука.
+ */
+export type InboxLevel = 'attention' | 'normal' | 'quiet'
+
+export const INBOX_LEVELS: readonly InboxLevel[] = ['attention', 'normal', 'quiet']
+
+/**
+ * Что стало с запуском, который начала кнопка run (ADR 0243): ждёт конца идущего прогона,
+ * идёт, кончился (готово, сбой, остановлен), проверка не нашла нового, карточка ушла в очередь.
+ */
+export type InboxProgressState =
+  'queued' | 'running' | 'done' | 'failed' | 'stopped' | 'quiet' | 'sent'
+
+export type InboxProgress = { state: InboxProgressState; runId: string; at: number }
 
 /** Откуда уведомление: прогон задания, разговор панели или ни то ни другое. */
 export type InboxOrigin =
@@ -94,6 +122,15 @@ export type InboxItem = {
   doneAt: number
   /** Чем закрыто: подпись нажатой кнопки или слово (dismissed, answered, withdrawn). */
   outcome: string
+  /**
+   * Ключ замены (ADR 0243): новое уведомление с тем же ключом в том же проекте встаёт на место
+   * прежнего, а не рядом. Пусто - без ключа.
+   */
+  key: string
+  /** Тихое: только в ленте - без карточки в углу окна, баннера ОС, звука и пуша. */
+  quiet: boolean
+  /** Ход запуска, который начала кнопка run этого уведомления; null - не начинали. */
+  progress: InboxProgress | null
 }
 
 export type InboxState = {
@@ -115,8 +152,16 @@ export type InboxCode =
   | 'actionGone'
   | 'runGone'
   | 'runBusy'
+  /** Задания, которое запускает кнопка run, больше нет. */
+  | 'taskGone'
+  /** Прогон задания идёт, и его очередь полна (ADR 0243). */
+  | 'queueFull'
   | 'chatGone'
   | 'openFailed'
+  /** Карточки трекера, которую открывает кнопка, нет на доске. */
+  | 'cardGone'
+  /** Карточку не отправить в очередь: у неё нет сценария, очередь не встала. */
+  | 'sendFailed'
   | 'notWritten'
   | 'badTime'
   | 'noTitle'

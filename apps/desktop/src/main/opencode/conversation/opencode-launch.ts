@@ -1,4 +1,5 @@
 import type { ModelConnection } from '@shared/open-models'
+import type { TaskInstructions } from '@shared/tasks'
 
 import type { ModelProxy } from '../connections/model-proxy'
 import { openAiBaseUrl, providersConfig } from '../connections/opencode-config'
@@ -59,6 +60,8 @@ export type LaunchInput = {
   directory: string
   /** Окно модели, на которой процесс поднимается; 0 - неизвестно. */
   window: number
+  /** Уровень инструкций прогона задания (ADR 0242); нет - полные (по окну модели). */
+  instructions?: TaskInstructions | undefined
 }
 
 /**
@@ -77,7 +80,7 @@ export const openCodeLaunch = async (input: LaunchInput): Promise<OpenCodeLaunch
   )
   const { connectors } = input
   const compact = isCompactWindow(input.window)
-  const instructions = await instructionsSetup(input.directory, compact)
+  const instructions = await instructionsSetup(input.directory, compact, input.instructions)
 
   return {
     config: launchConfig({

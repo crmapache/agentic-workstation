@@ -2,6 +2,8 @@ import { useState } from 'react'
 import { PenLine, WandSparkles, CalendarClock } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
+import { CHECK_SLOT } from '@shared/tasks'
+
 import { Button } from '@agentic-workstation/ui/Button'
 import { HelpButton } from '@agentic-workstation/ui/HelpButton'
 import { Modal } from '@agentic-workstation/ui/Modal'
@@ -44,7 +46,7 @@ export const TaskModal = ({ taskId, seed }: TaskModalProps) => {
         <HelpButton
           label={t('tasks.form.help.label')}
           title={title}
-          text={t('tasks.form.help.text')}
+          text={t('tasks.form.help.text', { check: CHECK_SLOT })}
           closeLabel={t('common.close')}
         />
       }

@@ -5,6 +5,7 @@ import {
   CONVERSATION_LIMITS,
   CONVERSATION_IN_PARTS,
 } from './conversation-commands'
+import { INBOX_ARGS, INBOX_LIMITS } from './inbox-commands'
 import { MACHINE_ARGS, MACHINE_LIMITS } from './machine-commands'
 import { PLANNING_ARGS, PLANNING_LIMITS } from './planning-commands'
 import { SCENARIO_ARGS, SCENARIO_LIMITS, SCENARIO_IN_PARTS } from './scenario-commands'
@@ -21,6 +22,7 @@ export { EFFORTS, IMAGE_TYPES, SEEN_RUN_STATES, PERMISSION_MODES } from './comma
  * «разрешать всегда», пара и сам удалённый доступ, вход, которому нужен браузер на Mac
  * (аккаунт, коннектор), добавить и убрать коннектор, закрыть очередь, удалить worktree, правка
  * доски трекера и ответ на приглашение календаря (ADR 0232: календарь и трекер - только чтение).
+ * Из кнопок уведомлений IDE (ADR 0245) телефон нажимает только reply, run и dismiss.
  */
 
 /**
@@ -32,6 +34,7 @@ export const COMMAND_ARGS = {
   ...SCENARIO_ARGS,
   ...MACHINE_ARGS,
   ...PLANNING_ARGS,
+  ...INBOX_ARGS,
 } as const
 
 export type CommandName = keyof typeof COMMAND_ARGS
@@ -52,6 +55,7 @@ export const COMMAND_LIMITS: Readonly<Record<CommandName, number>> = {
   ...SCENARIO_LIMITS,
   ...MACHINE_LIMITS,
   ...PLANNING_LIMITS,
+  ...INBOX_LIMITS,
 }
 
 /**

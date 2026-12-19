@@ -2,7 +2,10 @@ import type { Task, TaskRun } from '@shared/tasks'
 import { isRunLive, isRunOpen } from '@shared/tasks'
 
 import type { JsonFile } from '../storage/json-file'
+import { failureKey } from './task-check-parse'
 import { runOf, taskOf } from './task-parse'
+import { queueOf } from './task-queue'
+import type { StartWish } from './task-queue'
 
 /** Сколько прогонов помнить на задание: история, а не архив. */
 export const RUNS_PER_TASK = 30
@@ -10,7 +13,12 @@ export const RUNS_PER_TASK = 30
 /** Пропусков помнить меньше и отдельно: ежечасный пропуск не должен вытеснять прогоны. */
 export const SKIPS_PER_TASK = 10
 
-export type StoredTasks = { tasks: Task[]; runs: TaskRun[] }
+export type StoredTasks = {
+  tasks: Task[]
+  runs: TaskRun[]
+  /** Запуски, ждущие конца идущего прогона, по заданиям (ADR 0243). */
+  queue?: Record<string, StartWish[]>
+}
 
 /**
  * Новейшие прогоны каждого задания, новые первыми: RUNS_PER_TASK настоящих и SKIPS_PER_TASK
@@ -33,6 +41,40 @@ export const keepRuns = (runs: readonly TaskRun[]): TaskRun[] => {
 
       return seen < (skipped ? SKIPS_PER_TASK : RUNS_PER_TASK)
     })
+}
+
+/**
+ * Пропуск в историю: тот же пропуск, что последняя запись задания (та же причина и подробность
+ * без чисел, `failureKey`),
+ * сворачивается в неё - «нового нет» каждые пять минут остаётся одной строкой с числом (ADR 0241).
+ * Свёрнутая запись помнит первый срок началом и последний - концом. null - сворачивать не во что.
+ */
+export const foldSkip = (runs: readonly TaskRun[], skip: TaskRun): TaskRun | null => {
+  const latest = runs
+    .filter((run) => run.taskId === skip.taskId)
+    .reduce<TaskRun | null>(
+      (newest, run) => (!newest || run.startedAt > newest.startedAt ? run : newest),
+      null,
+    )
+
+  if (
+    latest?.state !== 'skipped' ||
+    latest.skip !== skip.skip ||
+    failureKey(latest.detail) !== failureKey(skip.detail)
+  ) {
+    return null
+  }
+
+  return {
+    ...latest,
+    taskName: skip.taskName,
+    trigger: skip.trigger,
+    detail: skip.detail,
+    dueAt: skip.dueAt,
+    endedAt: skip.endedAt,
+    updatedAt: skip.updatedAt,
+    folded: latest.folded + 1,
+  }
 }
 
 /**
@@ -64,12 +106,15 @@ export class TaskBook {
     private readonly file: JsonFile<StoredTasks>,
     public tasks: Task[],
     public runs: TaskRun[],
+    /** Очередь запусков (ADR 0243): её держит TaskStarts, книга - пишет. */
+    public queue: Map<string, StartWish[]> = new Map(),
   ) {}
 
   static async load(
     file: JsonFile<StoredTasks>,
   ): Promise<{ book: TaskBook; interrupted: TaskRun[] }> {
     const raw = (await file.read()) as Partial<Record<keyof StoredTasks, unknown>> | null
+    const queue = queueOf(raw?.queue)
     const tasks = Array.isArray(raw?.tasks) ? raw.tasks.flatMap((one) => taskOf(one) ?? []) : []
     const stored = Array.isArray(raw?.runs) ? raw.runs.flatMap((one) => runOf(one) ?? []) : []
     const goals = new Set(tasks.filter((task) => task.kind === 'goal').map((task) => task.id))
@@ -78,7 +123,13 @@ export class TaskBook {
       .filter((run) => isRunLive(run.state) && !goals.has(run.taskId))
       .map(settle)
     const runs = keepRuns(stored.map(settle))
-    const book = new TaskBook(file, tasks, runs)
+    const known = new Set(tasks.map((task) => task.id))
+    const book = new TaskBook(
+      file,
+      tasks,
+      runs,
+      new Map([...queue].filter(([taskId]) => known.has(taskId))),
+    )
 
     if (stored.some((run) => isRunLive(run.state))) await book.save()
 
@@ -114,6 +165,18 @@ export class TaskBook {
     return this.save()
   }
 
+  /** Пропуск: такой же, как последняя запись задания, - в неё (`foldSkip`), иначе новой записью. */
+  putSkip(skip: TaskRun): Promise<boolean> {
+    return this.putRun(foldSkip(this.runs, skip) ?? skip)
+  }
+
+  /** Очередь запусков поменялась - на диск вместе с заданиями. */
+  putQueue(queue: Map<string, StartWish[]>): Promise<boolean> {
+    this.queue = new Map(queue)
+
+    return this.save()
+  }
+
   /** Все начатые записи дописаны: выход из IDE ждёт их, иначе последние правки потерялись бы. */
   settled(): Promise<boolean> {
     return this.writing
@@ -121,7 +184,11 @@ export class TaskBook {
 
   /** Записать как есть; false - запись не удалась (состояние в памяти уже новое). */
   save(): Promise<boolean> {
-    const snapshot: StoredTasks = { tasks: this.tasks, runs: this.runs }
+    const snapshot: StoredTasks = {
+      tasks: this.tasks,
+      runs: this.runs,
+      ...(this.queue.size > 0 && { queue: Object.fromEntries(this.queue) }),
+    }
 
     this.writing = this.writing.then(() =>
       this.file.write(snapshot).then(

@@ -17,7 +17,13 @@ const KEYS_TAKEN =
  * Что клавиатуре руки нужно от самой руки: достанет ли ввод до окна в фокусе (reach), запомнить,
  * где курсор перед набором (mark), и проверить, не взял ли мышь человек (guard).
  */
-export type HandKeysHooks = { reach: () => void; mark: () => void; guard: () => void }
+export type HandKeysHooks = {
+  reach: () => void
+  mark: () => void
+  guard: () => void
+  /** Return и submit в поле сообщения отказывают: отправку держит код (ADR 0240, 0247). */
+  guardsSends: () => boolean
+}
 
 /**
  * Клавиатура руки агента (ADR 0057): текст ритмом и темпом системы, вставки, сочетания и
@@ -45,8 +51,8 @@ export class HandKeys {
     const typed = normalizeBreaks(text)
     const isRhythm = typed.length <= TYPE_RHYTHM_MAX
 
-    // submit в поле сообщения - отправка вслепую: её делает только send (ADR 0240).
-    if (submit) refuseSendSubmit(this.input)
+    // submit в поле сообщения - отправка вслепую: там, где её держит код, - только send (ADR 0247).
+    if (submit && this.hooks.guardsSends()) refuseSendSubmit(this.input)
 
     if (submit && isMultiline(typed)) {
       throw new ComputerError(
@@ -103,8 +109,9 @@ export class HandKeys {
   ): Promise<void> {
     const { sleep, random } = this.motion
 
-    // Return при набранном в поле сообщения отправил бы его - только через send (ADR 0240).
-    if (!isSending) refuseSendKey(chord, this.keys, this.input)
+    // Return при набранном в поле сообщения отправил бы его - где отправку держит код, только через
+    // send (ADR 0247).
+    if (!isSending && this.hooks.guardsSends()) refuseSendKey(chord, this.keys, this.input)
 
     this.hooks.reach()
 

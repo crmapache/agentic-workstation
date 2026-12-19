@@ -4,7 +4,10 @@ import type {
   InboxTone,
   InboxAction,
   InboxOrigin,
+  InboxProgress,
+  InboxRunTarget,
   InboxActionKind,
+  InboxProgressState,
 } from '@shared/inbox'
 import { isInboxAsking } from '@shared/inbox'
 import type { ProviderId } from '@shared/providers'
@@ -48,6 +51,17 @@ const ACTION_KINDS: readonly InboxActionKind[] = [
   'resume',
   'showCalendar',
   'syncCalendar',
+  'run',
+]
+
+const PROGRESS_STATES: readonly InboxProgressState[] = [
+  'queued',
+  'running',
+  'done',
+  'failed',
+  'stopped',
+  'quiet',
+  'sent',
 ]
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -57,22 +71,45 @@ const text = (value: unknown, max = 8_000) => (typeof value === 'string' ? value
 
 const number = (value: unknown) => (typeof value === 'number' && Number.isFinite(value) ? value : 0)
 
+/** Цель кнопки run с диска; чужая и битая - null, и такая кнопка уже ничего не запустит. */
+const runOf = (raw: unknown): InboxRunTarget | null => {
+  if (!isRecord(raw)) return null
+  if (raw['kind'] === 'task' && typeof raw['taskId'] === 'string' && raw['taskId']) {
+    return { kind: 'task', taskId: text(raw['taskId'], 64), text: text(raw['text'], 4000) }
+  }
+  if (raw['kind'] === 'card' && typeof raw['cardId'] === 'string' && raw['cardId']) {
+    return { kind: 'card', cardId: text(raw['cardId'], 64) }
+  }
+
+  return null
+}
+
 const actionOf = (raw: unknown): InboxAction[] => {
   if (!isRecord(raw)) return []
 
   const kind = ACTION_KINDS.find((one) => one === raw['kind'])
+  const run = kind === 'run' ? runOf(raw['run']) : null
 
-  return kind
-    ? [
-        {
-          id: text(raw['id'], 40) || kind,
-          kind,
-          label: text(raw['label'], 80),
-          value: text(raw['value'], 4096),
-          primary: raw['primary'] === true,
-        },
-      ]
-    : []
+  if (!kind || (kind === 'run' && !run)) return []
+
+  return [
+    {
+      id: text(raw['id'], 40) || kind,
+      kind,
+      label: text(raw['label'], 80),
+      value: text(raw['value'], 4096),
+      primary: raw['primary'] === true,
+      run,
+    },
+  ]
+}
+
+const progressOf = (raw: unknown): InboxProgress | null => {
+  if (!isRecord(raw)) return null
+
+  const state = PROGRESS_STATES.find((one) => one === raw['state'])
+
+  return state ? { state, runId: text(raw['runId'], 64), at: number(raw['at']) } : null
 }
 
 const originOf = (raw: unknown): InboxOrigin => {
@@ -124,6 +161,9 @@ export const itemOf = (raw: unknown): InboxItem | null => {
     readAt: number(raw['readAt']),
     doneAt: number(raw['doneAt']),
     outcome: text(raw['outcome'], 120),
+    key: text(raw['key'], 200),
+    quiet: raw['quiet'] === true,
+    progress: progressOf(raw['progress']),
   })
 }
 
@@ -131,8 +171,18 @@ export const itemOf = (raw: unknown): InboxItem | null => {
  * Вопрос прогона, оставшийся с прошлого запуска IDE: процесса, который спрашивал, нет - ответ
  * некуда отдать. Он закрывается, а оборванный прогон приходит своим уведомлением.
  */
-export const settleStale = (item: InboxItem, now: number): InboxItem =>
-  item.doneAt === 0 && item.requestId ? { ...item, doneAt: now, outcome: 'withdrawn' } : item
+export const settleStale = (item: InboxItem, now: number): InboxItem => {
+  // Прогон, начатый кнопкой run, оборвала закрытая IDE (ADR 0243): «идёт» уже неправда. Ждущий в
+  // очереди остаётся ждущим - очередь живёт в книге заданий.
+  const settled =
+    item.progress?.state === 'running'
+      ? { ...item, progress: { ...item.progress, state: 'stopped' as const, at: now } }
+      : item
+
+  return settled.doneAt === 0 && settled.requestId
+    ? { ...settled, doneAt: now, outcome: 'withdrawn' }
+    : settled
+}
 
 /** Закрыть: чем (подпись кнопки или слово) и когда; закрытое не трогается. */
 export const closeItem = (item: InboxItem, outcome: string, now: number): InboxItem =>
@@ -181,4 +231,49 @@ export const isFromChat = (
     (chat.conversationIds.includes(origin.conversationId) ||
       (chat.sessionId !== '' && origin.sessionId === chat.sessionId))
   )
+}
+
+/** То же, что уже показано: заголовок, текст, причина, подробность и кнопки. */
+const sameContent = (left: InboxItem, right: InboxItem): boolean =>
+  left.title === right.title &&
+  left.body === right.body &&
+  left.reason === right.reason &&
+  left.detail === right.detail &&
+  left.tone === right.tone &&
+  JSON.stringify(left.actions) === JSON.stringify(right.actions)
+
+/**
+ * Новое уведомление с ключом (ADR 0243): то же ключа в том же проекте заменяется на своём месте -
+ * под прежним id и с прежним сроком в ленте, пока оно открыто, а время показа - новое. Закрытое
+ * открывается заново. То же самое, что уже на виду, - тихо (same: без звука, баннера и метки New).
+ * Вопросы прогонов ключом не заменяются. Без ключа и без прежнего - просто новое.
+ */
+export const keyedPost = (
+  items: readonly InboxItem[],
+  item: InboxItem,
+  now: number,
+): { posted: InboxItem; replaced: string | null; same: boolean } => {
+  const due = item.deliverAt <= now
+  const prior = item.key
+    ? items.find(
+        (one) =>
+          one.key === item.key && one.projectPath === item.projectPath && !isInboxAsking(one),
+      )
+    : undefined
+
+  if (!prior)
+    return { posted: due ? { ...item, arrivedAt: now } : item, replaced: null, same: false }
+
+  const shown = prior.doneAt === 0 && prior.arrivedAt > 0
+  const same = shown && due && sameContent(prior, item)
+  const posted: InboxItem = {
+    ...item,
+    id: prior.id,
+    createdAt: prior.createdAt,
+    deliverAt: due && shown ? prior.deliverAt : item.deliverAt,
+    arrivedAt: due ? (same ? prior.arrivedAt : now) : 0,
+    readAt: same ? prior.readAt : 0,
+  }
+
+  return { posted, replaced: prior.id, same }
 }

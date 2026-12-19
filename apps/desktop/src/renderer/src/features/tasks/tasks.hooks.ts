@@ -3,10 +3,17 @@ import { useTranslation } from 'react-i18next'
 import type { GoalSummary } from '@shared/goals'
 import type { TaskWritingFailure } from '@shared/task-author'
 import { nextDue } from '@shared/task-clock'
+import { spentToday } from '@shared/task-spend'
 import { isNextSkipped } from '@shared/tasks'
-import type { Task, TaskRunState, TaskSchedule } from '@shared/tasks'
+import type { Task, TaskRunState, TaskSchedule, TaskRunSummary } from '@shared/tasks'
 
-import { momentLabel, weekdayNames, dayHeadingLabel, weekdayDayLabel } from '../../lib/dates.utils'
+import {
+  clockLabel,
+  momentLabel,
+  weekdayNames,
+  dayHeadingLabel,
+  weekdayDayLabel,
+} from '../../lib/dates.utils'
 import { useClockFormat } from '../../state/ide-prefs.queries'
 import { scheduleWords } from './tasks.utils'
 
@@ -96,5 +103,48 @@ export const useTaskWords = () => {
           detail: failure.detail || t('tasks.form.author.noDetail'),
         })
 
-  return { schedule, moment, day, next, goal, writingFailure }
+  /**
+   * Фоновая работа задания по расписанию в строке (ADR 0241, 0243, 0244): идёт проверка, сколько
+   * запусков ждёт, сколько потрачено сегодня и из какого потолка.
+   */
+  const background = (task: Task, checking: boolean, queued: number, now: number): string[] => {
+    const spent = spentToday(task, now)
+
+    return [
+      checking ? t('tasks.row.checking') : '',
+      queued > 0 ? t('tasks.row.queued', { count: queued }) : '',
+      task.dailyBudgetUsd > 0
+        ? t('tasks.row.spentOf', { spent: usd(spent), cap: usd(task.dailyBudgetUsd) })
+        : spent > 0
+          ? t('tasks.row.spent', { spent: usd(spent) })
+          : '',
+    ]
+  }
+
+  /** Метка прогона: у пропуска - его причина коротко («No news»), иначе состояние. */
+  const state = (run: Pick<TaskRunSummary, 'state' | 'skip'>) =>
+    run.state === 'skipped' && run.skip
+      ? t(`tasks.skipStates.${run.skip}`)
+      : t(`tasks.states.${run.state}`)
+
+  /**
+   * Почему срок прошёл без прогона; свёрнутые подряд (ADR 0241) - сколько раз и до какого часа,
+   * сбой проверки - её заголовком.
+   */
+  const skip = (run: Pick<TaskRunSummary, 'skip' | 'folded' | 'endedAt' | 'detail'>) => {
+    const why = run.skip ? t(`tasks.skips.${run.skip}`) : ''
+    const times =
+      run.folded > 1
+        ? t('tasks.row.folded', { count: run.folded, last: clockLabel(run.endedAt, clockFormat) })
+        : ''
+
+    // Число повторов - первым: длинная причина сбоя режется в конце строки, а не оно.
+    return (times ? [times, run.detail] : [why, run.detail]).filter(Boolean).join(' · ')
+  }
+
+  return { schedule, moment, day, next, goal, writingFailure, background, state, skip }
 }
+
+/** Доллары строкой окна: центы, без лишних нулей у целых. */
+const usd = (amount: number): string =>
+  Number.isInteger(amount) ? String(amount) : amount.toFixed(2)

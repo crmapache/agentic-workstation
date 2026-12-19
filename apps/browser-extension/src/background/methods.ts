@@ -96,6 +96,7 @@ export const createMethods = (deps: MethodDeps) => {
           url: String(request.params.url ?? ''),
           groupId: typeof request.params.groupId === 'number' ? request.params.groupId : null,
           groupTitle,
+          keep: request.params.keep === true,
         })
 
         await deps.agentTabs.opened(channel, opened.tab, opened.groupId, groupTitle)

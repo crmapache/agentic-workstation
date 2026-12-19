@@ -127,10 +127,15 @@ export class ComputerHand {
   /** Клавиатура руки: у системы она одна, и проверки набора - свои (computer-hand-keys). */
   private readonly keyboard: HandKeys
 
+  /**
+   * guardsSends - держит ли отправку код у идущего вызова (ADR 0247): у поручения без человека
+   * обычные клик по «Send» и Return в поле сообщения отказывают. Без стола (проверки) - держит.
+   */
   constructor(
     private readonly input: InputDriver,
     private readonly motion: Motion = LIVE_MOTION,
     keys: Keymap = PLATFORM_KEYMAP,
+    private readonly guardsSends: () => boolean = () => true,
   ) {
     this.keyboard = new HandKeys(input, motion, keys, {
       reach: () => this.checkReach(null),
@@ -138,6 +143,7 @@ export class ComputerHand {
         if (!this.input.borrow) this.placed = this.input.cursor()
       },
       guard: () => this.guard(true),
+      guardsSends,
     })
   }
 
@@ -247,9 +253,12 @@ export class ComputerHand {
             throw new ComputerError('mismatch', `${refusal} ${pressedSoFar(first, click - 1)}`)
           }
 
-          // Кнопку отправки у набранного обычный клик не жмёт; send сверяет здесь же (ADR 0240).
-          if (click === 1)
-            (options.beforePress ?? ((look) => refuseSendClick(look, this.input)))(seen)
+          // Кнопку отправки у набранного обычный клик не жмёт там, где отправку держит код; send
+          // сверяет здесь же (ADR 0240, 0247).
+          if (click === 1) {
+            if (options.beforePress) options.beforePress(seen)
+            else if (this.guardsSends()) refuseSendClick(seen, this.input)
+          }
 
           first ??= seen
           this.input.mouse('down', at, options.button, click, flags)

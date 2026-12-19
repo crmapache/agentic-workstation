@@ -28,6 +28,7 @@ import { useGitHeadSync, useGitLineStatsSync } from '../../features/git/git.quer
 import { useHarnessSync } from '../../features/harness/harness.queries'
 import { useRemoteSync } from '../../features/remote/remote.queries'
 import { useTerminalSync } from '../../features/terminal/terminal.queries'
+import { useTrackerRevealSync } from '../../features/tracker/tracker-reveal.hooks'
 import { useSecretsSync } from '../../features/vault/vault.queries'
 
 /**
@@ -62,6 +63,7 @@ export const MainProcessSync = () => {
   useTasksSync()
   useInboxSync()
   useTrackerSync()
+  useTrackerRevealSync()
   useCloudSync()
   useCalendarSync()
   useHarnessSync()

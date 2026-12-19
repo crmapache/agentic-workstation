@@ -7,6 +7,7 @@ import type { FeedPatch } from '@shared/conversation-feed'
 import { REASONING_LEVELS, SMALL_CONTEXT_TOKENS } from '@shared/open-models'
 import { OPENCODE_CAPABILITIES } from '@shared/panel-capabilities'
 import type { PanelPrefs, ConversationCall } from '@shared/panel-prefs'
+import type { TaskInstructions } from '@shared/tasks'
 import type { OpenModelsConnections } from '@shared/ipc/open-models.contract'
 
 import type { JsonFile } from '../storage/json-file'
@@ -255,11 +256,12 @@ export class OpenModelsService extends AgentPanel {
     return {
       cli: () => locateOpenCodeCli(),
       dirs: () => this.dirs(),
-      launch: (projectPath, directory, model, ideServers, servers) =>
+      launch: (projectPath, directory, model, ideServers, servers, instructions) =>
         this.launchOn(
           model,
           onlyServers(this.connectors.configFor(projectPath, ideServers), servers),
           directory,
+          instructions,
         ),
       launchWith: (connectors, directory, model) => this.launchOn(model, connectors, directory),
       models: () => this.menuModels(),
@@ -283,6 +285,7 @@ export class OpenModelsService extends AgentPanel {
     model: string | null,
     connectors: GatewayLaunch | null,
     directory: string,
+    instructions?: TaskInstructions,
   ): Promise<OpenCodeLaunch> {
     const value = model || (this.defaultModel() ?? '')
     const ref = modelRefOf(value)
@@ -297,6 +300,7 @@ export class OpenModelsService extends AgentPanel {
       model: this.defaultModel(),
       directory,
       window: this.windowOf(value),
+      instructions,
     })
   }
 

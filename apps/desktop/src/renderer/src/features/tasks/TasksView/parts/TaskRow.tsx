@@ -22,7 +22,7 @@ import { useTaskRunStore } from '../../../../state/task-run.store'
  * пропуск ближайшего срока, запуск или «разбудить» и правка. Выключенное - тише. Сроки - под
  * именем, а не колонкой: в узкой середине колонка съедала бы ритм.
  */
-export const TaskRow = ({ task, lastRun, life, now }: TaskRowProps) => {
+export const TaskRow = ({ task, lastRun, life, checking, queued, now }: TaskRowProps) => {
   const { t } = useTranslation()
   const words = useTaskWords()
   const actions = useTaskActions()
@@ -37,7 +37,9 @@ export const TaskRow = ({ task, lastRun, life, now }: TaskRowProps) => {
   const skipped = isNextSkipped(task)
   const line = isGoal
     ? words.goal(life, lifeState, now)
-    : [words.schedule(task.schedule), next].filter(Boolean).join(' · ')
+    : [words.schedule(task.schedule), next, ...words.background(task, checking, queued, now)]
+        .filter(Boolean)
+        .join(' · ')
 
   return (
     <div className={clsx(styles.row, scheduled && !task.enabled && styles.paused)}>
@@ -46,7 +48,7 @@ export const TaskRow = ({ task, lastRun, life, now }: TaskRowProps) => {
         <span className={styles.schedule}>{line}</span>
         {lastRun ? (
           <button type="button" className={styles.lastRun} onClick={() => openRun(lastRun.id)}>
-            <Badge tone={STATE_TONES[lastRun.state]}>{t(`tasks.states.${lastRun.state}`)}</Badge>
+            <Badge tone={STATE_TONES[lastRun.state]}>{words.state(lastRun)}</Badge>
             <span className={styles.lastRunWhen}>
               {t('tasks.row.lastRun', { when: words.moment(lastRun.startedAt, now) })}
             </span>

@@ -53,6 +53,8 @@ const TASK_WORDS: Record<TaskCode, string> = {
   noPrompt: 'The task needs a prompt.',
   badFolder: 'The folder is not a project the IDE knows.',
   badSchedule: 'A one-time run must be in the future.',
+  badCheck: 'The check browser needs 1-10 http(s) addresses like https://teams.microsoft.com.',
+  queueFull: 'A run of this task is going and 10 more already wait for it: try later.',
   notWritten: 'The task was not written to disk.',
   noTranscript: 'The conversation of the run is gone.',
   noClaude: 'Claude Code CLI is not found on this computer.',

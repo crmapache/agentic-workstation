@@ -8,6 +8,10 @@ export type TaskListProps = {
   tasks: readonly Task[]
   runs: readonly TaskRunSummary[]
   goals: readonly GoalSummary[]
+  /** Задания, чья проверка идёт сейчас (ADR 0241). */
+  checking: readonly string[]
+  /** Запуски, ждущие конца идущего прогона, по заданиям (ADR 0243). */
+  queued: Readonly<Record<string, number>>
   now: number
 }
 
@@ -16,6 +20,10 @@ export type TaskRowProps = {
   lastRun: TaskRunSummary | null
   /** Живая жизнь поручения - сводкой; у задания по расписанию и без жизни - null. */
   life: GoalSummary | null
+  /** Проверка перед запуском идёт прямо сейчас. */
+  checking: boolean
+  /** Сколько запусков ждёт конца идущего прогона. */
+  queued: number
   now: number
 }
 

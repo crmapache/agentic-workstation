@@ -1,3 +1,7 @@
+import { createHash } from 'node:crypto'
+import { mkdir, writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
+
 import type { ScenarioCode } from '@shared/scenarios'
 
 import type { ClaudeService } from '../../claude/claude-service'
@@ -9,9 +13,24 @@ import type {
   SessionWires,
   SessionProcess,
 } from '../../scenarios/engine/scenario-session'
+import { instructionEnv, projectSettings } from './claude-instructions'
 import { scenarioEnv } from './claude-scenario-accounts'
 import { scenarioArgs } from './claude-scenario-args'
 import { DeferredProcess } from './deferred-process'
+
+/**
+ * Настройки уровня project (ADR 0242) файлом в данных IDE, один на папку: каждый подъём пишет его
+ * заново - папки выше проекта те же, а файл мог пропасть.
+ */
+const projectSettingsFile = async (dataDir: string, cwd: string): Promise<string> => {
+  const dir = join(dataDir, 'task-instructions')
+  const file = join(dir, `${createHash('sha1').update(cwd).digest('hex').slice(0, 16)}.json`)
+
+  await mkdir(dir, { recursive: true })
+  await writeFile(file, JSON.stringify(projectSettings(cwd)), 'utf8')
+
+  return file
+}
 
 /** Где идёт процесс: папка (у очереди - её worktree) и проект, по которому даны коннекторы. */
 export type SessionPlace = { cwd: string; projectPath: string }
@@ -28,7 +47,7 @@ export type ClaudeSessions = {
  * CLI ищется на каждом prepare - его могли поставить или обновить, пока IDE открыта; spawn
  * без prepare процесса не поднимет.
  */
-export const claudeSessions = (claude: ClaudeService): ClaudeSessions => {
+export const claudeSessions = (claude: ClaudeService, dataDir: string): ClaudeSessions => {
   let cli: ClaudeCli | null = null
 
   return {
@@ -52,6 +71,11 @@ export const claudeSessions = (claude: ClaudeService): ClaudeSessions => {
         // инструменты берут только из её папки (worktree очереди).
         connectors?.own({ conversationId: spec.sessionId, workDir: place.cwd })
 
+        const settingsFile =
+          spec.instructions === 'project'
+            ? await projectSettingsFile(dataDir, place.cwd).catch(() => null)
+            : null
+
         // Сессию остановили, пока писался конфиг шлюза: CLI с хуками проекта не нужен вовсе.
         if (!wanted()) {
           connectors?.release()
@@ -70,9 +94,10 @@ export const claudeSessions = (claude: ClaudeService): ClaudeSessions => {
                   allowedTools: connectors?.allowed,
                 },
                 located.features,
+                settingsFile,
               ),
               cwd: place.cwd,
-              env: { ...env, ...CLI_ENV_OVERRIDES },
+              env: { ...env, ...CLI_ENV_OVERRIDES, ...instructionEnv(spec.instructions) },
             },
             {
               onMessage: (message) => {

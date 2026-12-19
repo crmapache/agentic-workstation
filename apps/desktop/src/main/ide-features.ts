@@ -21,6 +21,7 @@ import { createEditorServices } from './definitions/definition-setup'
 import type { HarnessService } from './harness/harness-service'
 import { IdePrefsService } from './ide-prefs/ide-prefs-service'
 import type { InboxLink } from './inbox/inbox-agent'
+import { inboxCards } from './inbox/inbox-cards'
 import type { InboxService } from './inbox/inbox-service'
 import { broadcast } from './ipc/broadcast'
 import type { MemorySaverService } from './memory-saver/memory-saver-service'
@@ -28,7 +29,7 @@ import { ProviderWatch } from './providers/provider-registry'
 import type { ScenarioProvider } from './providers/scenario-provider'
 import { panelsPort } from './remote/panel-ports'
 import type { RemoteService } from './remote/remote-service'
-import { startRemote, planningSources } from './remote/remote-setup'
+import { startRemote, inboxSources, planningSources } from './remote/remote-setup'
 import type { ScenarioService } from './scenarios/scenario-service'
 import type { ScenarioTaps } from './scenarios/scenarios-setup'
 import { startScenarios } from './scenarios/scenarios-setup'
@@ -53,7 +54,7 @@ import type { PanelRegistry } from './agents/panel/panel-registry'
 import { latestSaying } from './claude/feed/latest-saying'
 import type { SearchDesk } from './claude/search/search-desk'
 import type { CommitPushDesk } from './git/commit-push/commit-push'
-import type { TasksPort, PlanningPort } from './remote/bridge/bridge-ports'
+import type { InboxPort, TasksPort, PlanningPort } from './remote/bridge/bridge-ports'
 
 /** Сколько выход из IDE ждёт возможности IDE поверх провайдеров. */
 const FEATURES_SHUTDOWN_MAX_MS = 10 * SECOND_MS
@@ -181,12 +182,15 @@ export const startIdeFeatures = async (setup: {
   })
   // Календарь и трекер поднимаются позже: ручку для телефона заполняет проводка ниже (ADR 0232).
   const planning: PlanningPort = { sources: null }
+  // Уведомления - тоже позже, с заданиями: ручку для телефона заполняет проводка ниже (ADR 0245).
+  const inbox: InboxPort = { sources: null, revision: 0 }
   const remote = await startRemote({
     ...setup,
     scenarios,
     tasks: taskRuns,
     voice: voice.service,
     planning,
+    inbox,
   })
 
   voice.changed = () => remote.voiceChanged()
@@ -215,6 +219,8 @@ export const startIdeFeatures = async (setup: {
     silent: setup.silent,
     inboxLink: setup.inboxLink,
     onTasks: () => remote.tasksChanged(),
+    onInboxArrived: (item) => remote.inboxArrived(item),
+    onInboxChanged: () => remote.inboxChanged(),
   })
 
   secrets.connectInbox(automation.inbox)
@@ -240,13 +246,24 @@ export const startIdeFeatures = async (setup: {
     clockFormat: () => idePrefs.value.clockFormat,
   })
   // Коннектор самой IDE оживает, когда поднялось всё, чем он управляет.
-  setup.connectors.workstation.ports = workstationPorts({
+  const ports = workstationPorts({
     ...setup,
     scenarios,
     tasks: automation.tasks,
     tracker,
     calendar,
     harness,
+  })
+
+  setup.connectors.workstation.ports = ports
+  // Кнопки уведомлений открывают карточку трекера и шлют её в очередь (ADR 0243).
+  automation.inbox.cards = inboxCards(ports, (card) => {
+    const window = setup.getWindow()
+
+    if (window?.isMinimized()) window.restore()
+    window?.show()
+    window?.focus()
+    broadcast('tracker:reveal', card)
   })
   // Прогоны, поднятые до этой строки (наверстывание при старте), телефон узнаёт сразу.
   taskRuns.runs = () => automation.tasks.view().runs
@@ -256,6 +273,9 @@ export const startIdeFeatures = async (setup: {
   tracker.onChanged(() => remote.planningChanged())
   calendar.onChanged(() => remote.planningChanged())
   remote.planningChanged()
+  // Телефон читает уведомления и жмёт их кнопки (ADR 0245); перемены ленты уже идут в remote.
+  inbox.sources = inboxSources(automation.inbox)
+  remote.inboxChanged()
   taps.onQueues = () => {
     remote.queuesChanged()
     tracker.runs.queuesChanged()

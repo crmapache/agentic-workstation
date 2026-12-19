@@ -1,7 +1,9 @@
+import type { TFunction } from 'i18next'
+
 import type { EffortLevel } from '@shared/conversation'
 import type { ProviderInfo } from '@shared/providers'
 import { providerEfforts } from '@shared/providers'
-import { isRunOpen, TASK_MODES } from '@shared/tasks'
+import { isRunOpen, TASK_MODES, instructionLevelsOf } from '@shared/tasks'
 import type { TaskMode, TaskDraft, TaskRunSummary } from '@shared/tasks'
 import type { ProjectRef } from '@shared/workspace'
 
@@ -46,11 +48,26 @@ export const taskEffortsOf = (
 
 /**
  * Смена провайдера задания: модель и усилие - его по умолчанию (имена моделей у провайдеров
- * свои), режим - прежний, если он у нового есть, иначе «спрашивать».
+ * свои), режим - прежний, если он у нового есть, иначе «спрашивать»; уровень инструкций, которого
+ * новый не держит (ADR 0242), - полные.
  */
 export const switchedTo = (draft: TaskDraft, provider: ProviderInfo): Partial<TaskDraft> => ({
   provider: provider.id,
   model: '',
   effort: '',
   ...(!taskModesOf(provider).includes(draft.permissionMode) && { permissionMode: 'default' }),
+  ...(!instructionLevelsOf(provider.id).includes(draft.instructions) && { instructions: 'full' }),
 })
+
+/** Адреса браузера проверки из поля: строка на адрес, пустые строки не в счёт. */
+export const originLines = (text: string): string[] =>
+  text
+    .split(/[\n,]/)
+    .map((line) => line.trim())
+    .filter(Boolean)
+
+/** Секунды словами списка таймаутов: «30 seconds», «2 minutes». */
+export const durationWords = (t: TFunction, seconds: number): string =>
+  seconds % 60 === 0
+    ? t('tasks.form.check.minutes', { count: seconds / 60 })
+    : t('tasks.form.check.seconds', { count: seconds })

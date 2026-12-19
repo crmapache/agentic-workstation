@@ -1,0 +1,71 @@
+@use '@agentic-workstation/ui/mixins' as *;
+
+.head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1-5);
+}
+
+.title {
+  margin: 0;
+  color: var(--color-fg-strong);
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--line-height-snug);
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+.where {
+  margin: 0;
+  color: var(--color-fg-muted);
+  font-size: var(--font-size-sm);
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--color-fg-muted);
+  font-size: var(--font-size-xs);
+}
+
+.tool {
+  margin: 0;
+  color: var(--color-fg);
+  font-size: var(--font-size-sm);
+}
+
+// Что именно просят (команда, вход вызова) или подробность сбоя - моноширинно, как в окне.
+.detail {
+  @include code-font;
+
+  margin: 0;
+  padding: var(--space-3);
+  overflow-x: auto;
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background-color: var(--color-surface-panel);
+  color: var(--color-fg);
+  font-size: var(--font-size-xs);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+// Суть - листом, как описание карточки: текст выделяется и копируется.
+.body {
+  padding: var(--space-3);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background-color: var(--color-surface-panel);
+  user-select: text;
+}
+
+// Кнопки низа - по две в ряд на всю ширину: их бывает до пяти с «закрыть».
+.actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+}

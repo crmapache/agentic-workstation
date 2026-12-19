@@ -1,13 +1,12 @@
 import { randomUUID } from 'node:crypto'
-import { join } from 'node:path'
 
 import type { GoalLife } from '@shared/goals'
+import type { InboxProgressState } from '@shared/inbox'
 import type { StepLogPage } from '@shared/scenario-view'
 import { afterDue } from '@shared/task-clock'
 import type {
   Task,
   TaskRun,
-  TaskSkip,
   TaskDraft,
   TaskSaved,
   TasksState,
@@ -18,16 +17,17 @@ import type {
 import { StepLogs } from '../scenarios/step-logs'
 import { setHiddenConversations } from '../agents/history/hidden-conversations'
 import type { CardAsk } from '../scenarios/engine/run-mail'
-import { HiddenBook } from '../scenarios/store/hidden-book'
-import { LockedFile, projectKey } from '../scenarios/store/locked-file'
 import type { TaskBook } from './task-book'
 import { RESUME_NOTE } from './task-briefing'
 import { TaskDesk } from './task-desk'
 import type { TaskAnswer, TaskDeskHost } from './task-desk'
-import { cameDue, withSkip } from './task-due'
+import { withSkip } from './task-due'
 import { TaskGoals } from './task-goals'
 import type { GoalParts } from './task-goals'
-import { summaryOf, skippedRun, draftToTask } from './task-parse'
+import { TaskHiddenBooks } from './task-hidden'
+import { TaskLaunch } from './task-launch'
+import type { RunWords, CheckParts } from './task-launch'
+import { summaryOf, draftToTask } from './task-parse'
 
 /** Что задания говорят уведомлениям: вопрос прогона, вопрос снят, прогон кончился. */
 export type TaskInboxPort = {
@@ -36,6 +36,13 @@ export type TaskInboxPort = {
   finished: (run: TaskRun, task: Task | undefined) => void
   /** Поручение встало без решения и ждёт слова человека (ADR 0080). */
   goalWaits: (run: TaskRun) => void
+  /** Проверка перед запуском упала (одно уведомление на ошибку) и снова работает (ADR 0241). */
+  checkFailed: (task: Task, detail: string) => void
+  checkRecovered: (task: Task) => void
+  /** Задание дошло до потолка трат за день (ADR 0244). */
+  budgetReached: (task: Task) => void
+  /** Ход запуска, начатого кнопкой run уведомления (ADR 0243). */
+  progress: (itemId: string, state: InboxProgressState, runId: string) => void
 }
 
 export type TaskServiceOptions = {
@@ -55,6 +62,8 @@ export type TaskServiceOptions = {
   onRunFinished: (run: TaskRun) => void
   /** Поручения (ADR 0080): книга жизней, вызов коннектора без модели, дешёвая модель. */
   goals: GoalParts
+  /** Проверки перед запуском (ADR 0241): окружение оболочки и браузер на время проверки. */
+  checks: CheckParts
 }
 
 /**
@@ -68,7 +77,8 @@ export class TaskService {
   /** Поручения «до результата» (ADR 0080): сон, сторожа, пробуждение. */
   readonly goals: TaskGoals
   private readonly desk: TaskDesk
-  private readonly hidden = new Map<string, HiddenBook>()
+  private readonly launch: TaskLaunch
+  private readonly hidden: TaskHiddenBooks
   private readonly logs = new StepLogs()
   private ticking = false
 
@@ -88,15 +98,27 @@ export class TaskService {
       },
       options.goals,
     )
+    this.hidden = new TaskHiddenBooks(options.dataDir, () => book.runs)
     this.desk = new TaskDesk(options.host, {
       changed: (run) => this.runChanged(run),
       asked: (run, ask) => this.inbox?.asked(run, ask),
       withdrawn: (run, requestId) => this.inbox?.withdrawn(run, requestId),
       finished: (run) => this.finished(run),
-      hide: (projectPath, sessionId) => void this.hiddenOf(projectPath).note(sessionId),
+      hide: (projectPath, sessionId) => void this.hidden.of(projectPath).note(sessionId),
       goal: this.goals.hooks,
     })
-    setHiddenConversations('tasks', (path) => this.hiddenOf(path).all())
+    this.launch = new TaskLaunch({
+      book,
+      desk: this.desk,
+      goals: this.goals,
+      dataDir: options.dataDir,
+      checks: options.checks,
+      inbox: () => this.inbox,
+      view: () => this.view(),
+      sendState: () => this.sendState(),
+      tell: (runId, text) => this.tell(runId, text),
+    })
+    setHiddenConversations('tasks', (path) => this.hidden.of(path).all())
   }
 
   view(): TasksState {
@@ -104,6 +126,8 @@ export class TaskService {
       tasks: this.book.tasks,
       runs: this.book.runs.map(summaryOf),
       goals: this.goals.desk.summaries(),
+      checking: this.launch.checks.ids(),
+      queued: this.launch.starts.queued(),
     }
   }
 
@@ -112,9 +136,13 @@ export class TaskService {
     return this.goals.desk.life(runId)
   }
 
-  /** После перезапуска IDE: решения посреди хода применяются, оборванное - продолжается. */
+  /**
+   * После перезапуска IDE: решения поручений посреди хода применяются, оборванное - продолжается,
+   * очередь запусков из книги уходит своим чередом (ADR 0243).
+   */
   restoreGoals(): void {
     this.goals.desk.restore()
+    this.launch.resumeQueued()
     this.sendState()
   }
 
@@ -161,6 +189,14 @@ export class TaskService {
 
     if (!(await this.book.putTask(task))) return { ok: false, code: 'notWritten' }
 
+    // Другая проверка - идущая прежняя гаснет, другой браузер - её вкладки закрываются (ADR 0241).
+    if (previous && JSON.stringify(previous.check) !== JSON.stringify(task.check)) {
+      this.launch.checks.cancel(task.id)
+    }
+    if (previous && JSON.stringify(previous.check.browser) !== JSON.stringify(task.check.browser)) {
+      void this.launch.checks.forgetBrowser(task.id)
+    }
+
     this.sendState()
 
     return { ok: true, state: this.view(), taskId: task.id }
@@ -170,6 +206,7 @@ export class TaskService {
     if (!this.book.task(taskId)) return { ok: false, code: 'taskGone' }
 
     this.desk.drop(taskId)
+    this.launch.drop(taskId)
 
     const sleeping = this.goals.openOf(taskId)
 
@@ -205,21 +242,9 @@ export class TaskService {
     return this.written(await this.book.putTask(skipped))
   }
 
-  async runNow(taskId: string): Promise<TaskStarted> {
-    const task = this.book.task(taskId)
-
-    if (!task) return { ok: false, code: 'taskGone' }
-
-    // У поручения одна жизнь: идёт или спит - её и показать, вторую не поднимать.
-    const open = task.kind === 'goal' ? this.goals.openOf(task.id) : null
-
-    if (open) return { ok: true, state: this.view(), runId: open.id }
-
-    const run = await this.desk.start(task, 'manual', 0)
-
-    if (run && task.kind === 'goal' && run.state !== 'failed') this.goals.desk.begin(run)
-
-    return run ? { ok: true, state: this.view(), runId: run.id } : { ok: false, code: 'runBusy' }
+  /** Запустить сейчас (TaskLaunch.runNow): со словами - без проверки, занято - в очередь. */
+  runNow(taskId: string, said?: RunWords): Promise<TaskStarted> {
+    return this.launch.runNow(taskId, said)
   }
 
   stop(runId: string): TaskOutcome {
@@ -273,14 +298,9 @@ export class TaskService {
     return this.tell(runId, RESUME_NOTE)
   }
 
-  /** Тот же запуск заново - новым прогоном задания. */
-  async again(runId: string): Promise<TaskOutcome> {
-    const run = this.book.run(runId)
-    const started = run && (await this.runNow(run.taskId))
-
-    if (!started) return { ok: false, code: 'runGone' }
-
-    return started.ok ? { ok: true, state: started.state } : started
+  /** Тот же запуск заново - новым прогоном задания, без проверки. */
+  again(runId: string): Promise<TaskOutcome> {
+    return this.launch.again(runId)
   }
 
   answer(runId: string, requestId: string, answer: TaskAnswer): boolean {
@@ -327,7 +347,7 @@ export class TaskService {
     // Спящее поручение проснётся само своим процессом - вкладка на том же разговоре мешала бы ему.
     if (this.desk.isLive(runId) || run.state === 'sleeping') return { ok: false, code: 'runBusy' }
 
-    await this.hiddenOf(run.projectPath).release(run.sessionId)
+    await this.hidden.of(run.projectPath).release(run.sessionId)
 
     return (await this.options.openChat(run))
       ? { ok: true, state: this.view() }
@@ -349,30 +369,7 @@ export class TaskService {
 
       this.desk.checkCeilings(now)
 
-      // Сначала - новые сроки всем пришедшим, без ожиданий между ними: подъём прогона длится
-      // секунды, и правка задания за это время не должна откатиться старым снимком.
-      const came = cameDue(this.book.tasks, now)
-
-      for (const { id } of came) {
-        const task = this.book.task(id)
-
-        if (task) void this.book.putTask({ ...task, nextAt: afterDue(task, now), skipAt: 0 })
-      }
-
-      for (const { id, verdict, due, skipped } of came) {
-        // Задание удалили или выключили, пока поднимался прогон соседнего, - его срок не нужен.
-        const task = this.book.task(id)
-
-        if (!task?.enabled) continue
-
-        // Пропущенный человеком срок - запись в истории, а не прогон и не наверстывание.
-        if (skipped) await this.skip(task, due, 'person')
-        else if (verdict === 'missed') await this.skip(task, due, 'missed')
-        else if (
-          !(await this.desk.start(task, verdict === 'catchUp' ? 'catchUp' : 'schedule', due))
-        )
-          await this.skip(task, due, 'busy')
-      }
+      await this.launch.due(now)
 
       this.goals.patrol.tick(now)
       this.sendState()
@@ -384,22 +381,21 @@ export class TaskService {
   /** Выход из IDE: сторожа и процессы гаснут, записи книг дописываются до конца. */
   async shutdown(): Promise<void> {
     this.goals.patrol.shutdown()
+    this.launch.checks.stopAll()
     this.desk.shutdown()
     setHiddenConversations('tasks', null)
     await Promise.all([this.book.settled(), this.options.goals.book.settled()])
-  }
-
-  private async skip(task: Task, dueAt: number, skip: TaskSkip) {
-    await this.book.putRun(skippedRun(task, randomUUID(), dueAt, skip, Date.now()))
   }
 
   private finished(run: TaskRun) {
     this.runChanged(run)
     this.options.onRunFinished(run)
     this.inbox?.finished(run, this.book.task(run.taskId))
+    this.launch.finished(run)
   }
 
   private runChanged(run: TaskRun) {
+    this.launch.noteCost(run, this.book.run(run.id)?.costUsd ?? 0)
     void this.book.putRun(run)
     this.sendState()
   }
@@ -412,31 +408,5 @@ export class TaskService {
 
   private sendState() {
     this.options.onState(this.view())
-  }
-
-  private hiddenOf(projectPath: string): HiddenBook {
-    let book = this.hidden.get(projectPath)
-
-    if (!book) {
-      const file = new LockedFile(
-        join(
-          this.options.dataDir,
-          'task-conversations',
-          projectKey(projectPath),
-          'conversations.json',
-        ),
-      )
-
-      book = new HiddenBook(file, () =>
-        Promise.resolve(
-          this.book.runs
-            .filter((run) => run.projectPath === projectPath && run.sessionId)
-            .map((run) => run.sessionId),
-        ),
-      )
-      this.hidden.set(projectPath, book)
-    }
-
-    return book
   }
 }

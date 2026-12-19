@@ -60,6 +60,11 @@ export type TrackerInvokeContract = {
 export type TrackerEventContract = {
   /** Доска проекта поменялась: своя правка, облако, ИИ или очередь сценариев. */
   'tracker:changed': TrackerBoard
+  /**
+   * Открыть окно карточки (кнопка уведомления, ADR 0243): проект уже вкладкой, окну - вид
+   * трекера, вкладка проекта трекера и сама карточка.
+   */
+  'tracker:reveal': { projectPath: string; trackerProjectId: string; cardId: string }
 }
 
 /** Каналы этой части в рантайме: их разворачивает INVOKE_CHANNELS. */
@@ -79,4 +84,5 @@ export const TRACKER_CHANNELS = {
 /** События этой части: их разворачивает EVENT_CHANNELS. */
 export const TRACKER_EVENTS = {
   'tracker:changed': true,
+  'tracker:reveal': true,
 } satisfies Record<keyof TrackerEventContract, true>

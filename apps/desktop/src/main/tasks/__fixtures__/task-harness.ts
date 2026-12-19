@@ -5,10 +5,12 @@ import { join } from 'node:path'
 import { DEFAULT_GOAL } from '@shared/goals'
 import type { InboxItem } from '@shared/inbox'
 import type { ScenarioCode } from '@shared/scenarios'
+import { NO_CHECK } from '@shared/tasks'
 import type { TaskDraft } from '@shared/tasks'
 
 import { TaskBook } from '../task-book'
 import type { StoredTasks } from '../task-book'
+import type { CheckBrowserPort } from '../task-checks'
 import { TaskService } from '../task-service'
 import { GoalBook } from '../../goals/goal-book'
 import type { StoredGoals } from '../../goals/goal-book'
@@ -26,6 +28,8 @@ export type HarnessOptions = {
   checker?: GoalChecker
   /** Ещё проекты, которые IDE знает, кроме временной папки: куда переносить задание. */
   folders?: readonly string[]
+  /** Браузер проверки перед запуском (ADR 0241); нет - проверке с браузером отказ. */
+  browser?: CheckBrowserPort
 }
 
 const NO_CHECKS: GoalChecker = {
@@ -77,6 +81,9 @@ export class TaskHarness {
       effort: '',
       permissionMode: 'default',
       goal: DEFAULT_GOAL,
+      check: NO_CHECK,
+      instructions: 'full',
+      dailyBudgetUsd: 0,
       ...patch,
     }
   }
@@ -125,6 +132,10 @@ export class TaskHarness {
         book: goalBook,
         probe: options.probe ?? (() => Promise.resolve({ error: 'no probe in this test' })),
         checker: options.checker ?? NO_CHECKS,
+      },
+      checks: {
+        shellEnv: () => Promise.resolve({ PATH: process.env['PATH'] ?? '', SHELL: '/bin/sh' }),
+        browser: () => options.browser ?? null,
       },
     })
     const inbox = await InboxService.load(new JsonFile<StoredInbox>(join(this.dir, 'inbox.json')), {

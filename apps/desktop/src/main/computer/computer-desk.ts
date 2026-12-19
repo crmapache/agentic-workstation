@@ -19,6 +19,12 @@ export type DeskCall = {
   label: string
   step: DeskStep
   signal: AbortSignal | undefined
+  /**
+   * Сообщение людям - только через send: обычные клик по «Send» и Return в поле с набранным
+   * отказывают. Так у поручения без человека в чате (ADR 0247, guardsSends); иначе правило держит
+   * пояснение.
+   */
+  guardsSends?: boolean | undefined
 }
 
 /**
@@ -27,7 +33,7 @@ export type DeskCall = {
  */
 export type DeskWork<T> = (signal: AbortSignal, pausedMs: number) => Promise<T>
 
-type Holder = { key: string; label: string }
+type Holder = { key: string; label: string; guardsSends: boolean }
 
 const PAUSED =
   'The user pressed Pause, so this action stopped partway. Your next computer call waits ' +
@@ -166,6 +172,11 @@ export class ComputerDesk {
     return this.holder?.key ?? null
   }
 
+  /** Держит ли отправку код у того, чей вызов сейчас идёт (ADR 0247); свободен - нет. */
+  get guardsSends(): boolean {
+    return this.holder?.guardsSends ?? false
+  }
+
   /** Сколько раз человек ставил паузу - по нему агент узнаёт снимки, сделанные до неё. */
   get pauses(): number {
     return this.pauseCount
@@ -297,7 +308,7 @@ export class ComputerDesk {
     if (signal.aborted) throw asComputerError(signal)
 
     this.admit(call)
-    this.holder = { key: call.key, label: call.label }
+    this.holder = { key: call.key, label: call.label, guardsSends: call.guardsSends === true }
     this.clock.clearTimeout(this.idleTimer)
     this.changed()
 

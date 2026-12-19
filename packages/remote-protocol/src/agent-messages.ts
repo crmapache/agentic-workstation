@@ -1,3 +1,4 @@
+import type { InboxSummaryWire } from './inbox-wire-types'
 import type { PlanningRevisions } from './planning-wire-types'
 import type {
   Machine,
@@ -80,6 +81,11 @@ export type InventoryMessage = Versioned & {
    * открытый экран календаря, доски или задач. Нет поля - IDE старше: их телефону она не даёт.
    */
   planning?: PlanningRevisions | undefined
+  /**
+   * Уведомления IDE (ADR 0245): номер версии ленты и сколько ждёт человека. Сменился номер -
+   * телефон перечитывает открытый экран уведомлений. Нет поля - IDE старше: ленты телефону нет.
+   */
+  inbox?: InboxSummaryWire | undefined
 }
 
 /**

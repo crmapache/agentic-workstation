@@ -82,6 +82,8 @@ export const TasksView = () => {
               tasks={tasks}
               runs={runs}
               goals={data?.goals ?? []}
+              checking={data?.checking ?? []}
+              queued={data?.queued ?? {}}
               now={now}
             />
           )}

@@ -67,11 +67,16 @@ export const useTaskActions = () => {
   const skipNext = async (taskId: string, skip: boolean) =>
     took(await invoke('tasks:skipNext', { taskId, skip }))
 
-  /** Запустить сейчас и сразу показать прогон. */
+  /**
+   * Запустить сейчас и сразу показать прогон. Сначала проверка или прогон уже идёт (ADR 0241,
+   * 0243) - окна нет: строка задания сама говорит «Checking…» или сколько ждёт.
+   */
   const runNow = async (taskId: string) => {
     const started = await invoke('tasks:runNow', { taskId })
 
-    if (took(started) && started.ok) useTaskRunStore.getState().open(started.runId)
+    if (took(started) && started.ok && started.way === 'started') {
+      useTaskRunStore.getState().open(started.runId)
+    }
   }
 
   const stop = async (runId: string) => took(await invoke('tasks:stop', { runId }))

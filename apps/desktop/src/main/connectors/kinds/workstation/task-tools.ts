@@ -3,6 +3,7 @@ import { TASK_KINDS, TASK_MODES, TASK_STEPS, WINDOWS_MAX, TASK_REPEATS } from '@
 import { stringArg } from '../native-tools'
 import type { NativeTool } from '../native-tools'
 import type { WorkstationPorts } from '../../../workstation/workstation-link'
+import { CHECK_ARG, BUDGET_ARG, INSTRUCTIONS_ARG } from './task-check-args'
 import { draftOf, taskView } from './task-drafts'
 import { timeOf, oneOfArg, projectOf, listScopeOf, PROJECT_ARG } from './workstation-args'
 import { taskError } from './workstation-words'
@@ -10,6 +11,13 @@ import { taskError } from './workstation-words'
 const TASK_ACTIONS = ['run_now', 'enable', 'disable', 'skip_next', 'unskip', 'remove'] as const
 
 const TASK_RUN_ACTIONS = ['stop', 'tell', 'wake'] as const
+
+/** Что сказать модели, когда прогон не поднялся сразу. */
+const RUN_WAYS = {
+  checking:
+    'The check runs first; the run starts only if it finds work. list_tasks shows how it went.',
+  queued: 'A run of this task is going: this one starts right after it ends.',
+}
 
 /** Задания по расписанию и поручения (ADR 0069, 0080): посмотреть, завести, вести прогоны. */
 export const TASK_TOOLS: NativeTool<WorkstationPorts>[] = [
@@ -32,7 +40,11 @@ export const TASK_TOOLS: NativeTool<WorkstationPorts>[] = [
       const ids = new Set(tasks.map((task) => task.id))
 
       return Promise.resolve({
-        tasks: tasks.map(taskView),
+        tasks: tasks.map((task) => ({
+          ...taskView(task),
+          ...(view.checking.includes(task.id) && { checkingNow: true }),
+          ...(view.queued[task.id] && { queuedRuns: view.queued[task.id] }),
+        })),
         latestRuns: view.runs
           .filter((run) => ids.has(run.taskId))
           .slice(0, 20)
@@ -46,6 +58,10 @@ export const TASK_TOOLS: NativeTool<WorkstationPorts>[] = [
             ended: timeOf(run.endedAt),
             preview: run.preview,
             ...(run.failure && { failure: run.failure }),
+            ...(run.skip && { skip: run.skip }),
+            ...(run.folded > 1 && { times: run.folded }),
+            ...(run.skip && run.detail && { detail: run.detail }),
+            ...(run.costUsd > 0 && { costUsd: run.costUsd }),
             ...(run.asking > 0 && { waitingOnPerson: run.asking }),
           })),
       })
@@ -125,6 +141,9 @@ export const TASK_TOOLS: NativeTool<WorkstationPorts>[] = [
           type: 'string',
           description: 'claude, codex, kimi or opencode (antigravity works only in its own chat).',
         },
+        check: CHECK_ARG,
+        instructions: INSTRUCTIONS_ARG,
+        daily_budget_usd: BUDGET_ARG,
         model: { type: 'string', description: 'Empty - the default of a new tab.' },
         effort: { type: 'string' },
         permission_mode: { type: 'string', enum: [...TASK_MODES] },
@@ -144,13 +163,14 @@ export const TASK_TOOLS: NativeTool<WorkstationPorts>[] = [
   {
     name: 'task_action',
     description:
-      'Act on a task: run_now (out of schedule), enable, disable, skip_next (skip only the next scheduled time), unskip, remove (its past runs stay).',
+      "Act on a task: run_now (out of schedule; without text a task with a check runs it first and starts only if it finds work; with text it starts right away and gets the text as your words, never as the person's; if a run of the task is going, this one waits for it to end), enable, disable, skip_next (skip only the next scheduled time), unskip, remove (its past runs stay).",
     access: 'write',
     inputSchema: {
       type: 'object',
       properties: {
         task_id: { type: 'string' },
         action: { type: 'string', enum: [...TASK_ACTIONS] },
+        text: { type: 'string', description: 'run_now: words for this run. Optional.' },
       },
       required: ['task_id', 'action'],
     },
@@ -159,11 +179,15 @@ export const TASK_TOOLS: NativeTool<WorkstationPorts>[] = [
       const action = oneOfArg(args, 'action', TASK_ACTIONS)
 
       if (action === 'run_now') {
-        const started = await ports.tasks.runNow(taskId)
+        const text = stringArg(args, 'text') ?? ''
+        // Слова от модели (или программы снаружи, ADR 0090) - не кнопка человека: не одобрение.
+        const started = await ports.tasks.runNow(taskId, { text, from: 'agent', itemId: '' })
 
         if (!started.ok) throw taskError(started.code)
 
-        return { runId: started.runId }
+        return started.way === 'started'
+          ? { runId: started.runId }
+          : { [started.way]: true, note: RUN_WAYS[started.way] }
       }
 
       const outcome =

@@ -67,4 +67,22 @@ describe('указания процесса OpenCode', () => {
       providers: {},
     })
   })
+
+  it('уровни задания (ADR 0242): только проектные - компактный набор и на большом окне', async () => {
+    await writeFile(join(dir, 'CLAUDE.md'), '# Rules')
+
+    expect(await instructionsSetup(dir, false, 'project')).toEqual({
+      env: { OPENCODE_DISABLE_CLAUDE_CODE: '1' },
+      config: { instructions: [join(dir, 'CLAUDE.md')], policies: NO_SKILLS },
+    })
+  })
+
+  it('уровни задания (ADR 0242): только задание - ни Claude Code, ни конфига проекта, ни скиллов', async () => {
+    await writeFile(join(dir, 'CLAUDE.md'), '# Rules')
+
+    expect(await instructionsSetup(dir, false, 'taskOnly')).toEqual({
+      env: { OPENCODE_DISABLE_CLAUDE_CODE: '1', OPENCODE_DISABLE_PROJECT_CONFIG: '1' },
+      config: { policies: NO_SKILLS },
+    })
+  })
 })

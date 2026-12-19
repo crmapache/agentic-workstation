@@ -259,6 +259,8 @@
     "cardCollapseBody": "Click the header or the arrow to fold the card down to its header.",
     "cardExpand": "Expand",
     "cardCollapse": "Collapse",
+    "cardFoldTitle": "Tasks",
+    "cardFoldHint": "1 / 3",
     "emptyTitle": "Nothing selected",
     "emptyText": "Pick a file in the tree to open it here.",
     "menuLabel": "Sample menu",

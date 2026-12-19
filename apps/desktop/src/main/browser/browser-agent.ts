@@ -2,13 +2,14 @@ import { basename } from 'node:path'
 
 import { sameTabTitle } from '@agentic-workstation/browser-protocol/tab-reference'
 
+import { NO_TAB, otherTitle, staleReference } from './browser-agent-words'
 import { TabControl } from './browser-control'
 import { BrowserError } from './browser-error'
 import { handleBrowserEvent } from './browser-events'
 import type { EventContext } from './browser-events'
 import type { HubPort, BrowserProfile } from './browser-hub'
 import { sessionIdOf, SessionLaunches, SESSION_GRACE_MS } from './browser-launches'
-import { BrowserSessions } from './browser-sessions'
+import { heldTabOf, BrowserSessions } from './browser-sessions'
 import type { HeldTab, BrowserSession } from './browser-sessions'
 import type { ProfileOpening } from './chrome-profiles'
 import type { Motion } from './human-motion'
@@ -31,6 +32,8 @@ export type AgentCall = {
   signal?: AbortSignal | undefined
   /** Профиль, закреплённый за процессом (ADR 0114): главнее названного моделью и проектного. */
   pinnedProfile?: string | null | undefined
+  /** Имя группы вкладок сессии; нет - «AW · проект». Проверки заданий - своя группа (ADR 0241). */
+  groupTitle?: string | undefined
 }
 
 /** Какую вкладку назвала модель: ссылка (профиль, метка запуска, заголовок) или номер. */
@@ -152,7 +155,7 @@ export class BrowserAgent {
 
     const project = call.projectPath ? basename(call.projectPath) : 'Agent'
 
-    return this.sessions.ensure(id, `AW · ${project}`)
+    return this.sessions.ensure(id, call.groupTitle ?? `AW · ${project}`)
   }
 
   /** Заметки для модели, накопленные сессией вызова: уходят с ответом один раз. */
@@ -208,14 +211,34 @@ export class BrowserAgent {
   async open(call: AgentCall, url: string, profile?: string): Promise<Page> {
     const session = this.session(call)
     const profileKey = await this.reachProfile(session, profile, call)
+    const tab = await this.openHeld(session, profileKey, url, call.signal)
+    const page = await this.control.attach(session, tab, call.signal)
+
+    if (url) await page.settle(url, 15_000)
+
+    return page
+  }
+
+  /**
+   * Новая неактивная вкладка в группе сессии - без отладчика, курсора и рамки. keep - Chrome её
+   * не выгружает из памяти (вкладка проверки задания, ADR 0241).
+   */
+  async openHeld(
+    session: BrowserSession,
+    profileKey: string,
+    url: string,
+    signal: AbortSignal | undefined,
+    keep = false,
+  ): Promise<HeldTab> {
     const group = session.group?.profileKey === profileKey ? session.group.groupId : null
     const opened = await this.hub.request(profileKey, 'tabs.open', {
       url,
       groupId: group,
       groupTitle: session.title,
+      ...(keep && { keep }),
     })
 
-    if (!this.isLive(session) || call.signal?.aborted) {
+    if (!this.isLive(session) || signal?.aborted) {
       await this.hub
         .request(profileKey, 'tabs.close', { tabIds: [opened.tab.tabId] })
         .catch(() => undefined)
@@ -233,11 +256,7 @@ export class BrowserAgent {
 
     this.pushSummaries(profileKey)
 
-    const page = await this.control.attach(session, tab, call.signal)
-
-    if (url) await page.settle(url, 15_000)
-
-    return page
+    return tab
   }
 
   /**
@@ -298,7 +317,7 @@ export class BrowserAgent {
    */
   async page(call: AgentCall, wanted?: WantedTab): Promise<Page> {
     const session = this.session(call)
-    const held = this.heldTab(session, wanted)
+    const held = heldTabOf(session, wanted)
 
     if (held) {
       session.current = held.key
@@ -319,7 +338,7 @@ export class BrowserAgent {
    */
   async closeTab(call: AgentCall, wanted?: WantedTab): Promise<HeldTab> {
     const session = this.session(call)
-    const tab = this.heldTab(session, wanted)
+    const tab = heldTabOf(session, wanted)
 
     if (!tab) {
       throw new BrowserError(
@@ -398,18 +417,6 @@ export class BrowserAgent {
     return this.sessions.get(session.id) === session
   }
 
-  private heldTab(session: BrowserSession, wanted: WantedTab | undefined): HeldTab | null {
-    if (!wanted) return session.current ? (session.tabs.get(session.current) ?? null) : null
-
-    return (
-      [...session.tabs.values()].find(
-        (tab) =>
-          tab.tabId === wanted.tabId &&
-          (!wanted.profileKey || tab.profileKey === wanted.profileKey),
-      ) ?? null
-    )
-  }
-
   private hold(
     session: BrowserSession,
     profileKey: string,
@@ -435,17 +442,10 @@ export class BrowserAgent {
     })
   }
 
-  private pushSummaries(profileKey: string): void {
+  /** Сводка сессий профиля - расширению: по ней оно знает, какие вкладки агента живы. */
+  pushSummaries(profileKey: string): void {
     void this.hub
       .request(profileKey, 'sessions.set', { sessions: this.sessions.summaries(profileKey) })
       .catch(() => undefined)
   }
 }
-
-const NO_TAB = 'No tab yet: open one with "open" or take a tab reference with "take".'
-
-const staleReference = (tabId: number) =>
-  `This tab reference is from an earlier Chrome session: Chrome restarted since, and tab ${tabId} may now be a different tab. Ask the user to copy a fresh reference (right-click the page, Copy tab reference for AI), or pick the tab from "tabs".`
-
-const otherTitle = (tabId: number, now: string, wanted: string) =>
-  `Tab ${tabId} is now "${now}", not "${wanted}": the reference looks stale. Check "tabs" or ask the user for a fresh reference.`

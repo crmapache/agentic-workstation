@@ -16,7 +16,7 @@ import type { MachineRecord } from '../../remote/keystore'
  * раскладке протокола, а не кодом IDE: сверку с настоящей IDE держит e2e/push-interop.test.ts.
  */
 
-export const NOTICE: PushNotice = {
+export const NOTICE = {
   p: 1,
   reason: 'permission',
   detail: '',
@@ -32,7 +32,7 @@ export const NOTICE: PushNotice = {
     conversationId: '6f1c2b8e-1d2a-4c3b-9e8f-0a1b2c3d4e5f',
   },
   at: 1000,
-}
+} satisfies PushNotice
 
 /** Пара: запись телефона (как в IndexedDB) и печать пуша ключами IDE. */
 export const pairedMachine = async () => {

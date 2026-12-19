@@ -1,12 +1,14 @@
 import { it, expect, describe, afterEach } from 'vitest'
 
 import type { Conversation, PendingRequest } from '@shared/conversation'
+import type { InboxItem } from '@shared/inbox'
 import type { ProviderId } from '@shared/providers'
 import type { ScenarioQueuesView } from '@shared/scenario-queues'
 
 import type { PushNotice } from '@agentic-workstation/remote-protocol/push'
 
 import { QUEUE, fakeIde, PERMISSION, conversationOf } from '../__fixtures__/fake-ide'
+import { noticeOf } from '../__fixtures__/fake-inbox'
 import { AWAKE_MS } from '../agent/remote-agent'
 import { ProjectKeys } from '../bridge/project-keys'
 import { machineRoots, pathRedactor } from '../bridge/redact'
@@ -33,11 +35,15 @@ const setup = (
   const heard = new Map<string, number>()
   const subscribers = new Set([PHONE])
   const sent: { deviceId: string; notice: PushNotice }[] = []
-  const state = { conversations }
+  const state: { conversations: Conversation[]; notices: InboxItem[] } = {
+    conversations,
+    notices: [],
+  }
   const queues: ScenarioQueuesView = { queues: [QUEUE], live: [], folders: [] }
   const desk = new PushDesk({
     conversations: () => state.conversations.map((conversation) => ({ provider, conversation })),
     queues: () => queues,
+    notices: () => state.notices,
     lens: () => ({
       keys: new ProjectKeys(ide.workspace),
       redact: pathRedactor(machineRoots(ide.workspace, queues, '/Users/someone')),
@@ -218,5 +224,43 @@ describe('когда будить телефон', () => {
     ask(permission('perm-4'))
     later(COALESCE_MS * 2)
     expect(sent).toHaveLength(2)
+  })
+
+  it('уведомление IDE (ADR 0245): тоном внимания будит, обычное и тихое - нет', () => {
+    const { state, sent, later, clock } = setup([])
+    const shown = (over: Partial<InboxItem>) =>
+      noticeOf({ arrivedAt: clock.now, deliverAt: clock.now, ...over })
+
+    state.notices = [
+      shown({ id: '0e0b5a54-7a51-4f43-9d0e-000000000001', tone: 'info' }),
+      shown({ id: '0e0b5a54-7a51-4f43-9d0e-000000000002', tone: 'attention', quiet: true }),
+      shown({ id: '0e0b5a54-7a51-4f43-9d0e-000000000003', tone: 'attention', title: 'Approve?' }),
+    ]
+    later(10)
+
+    expect(sent.map((one) => one.notice)).toEqual([
+      expect.objectContaining({
+        reason: 'notice',
+        title: 'Approve?',
+        project: 'secret-client',
+        provider: 'claude',
+        tag: 'n-0e0b5a54-7a51-4f43-9d0e-000000000003',
+        route: { screen: 'notice', itemId: '0e0b5a54-7a51-4f43-9d0e-000000000003' },
+      }),
+    ])
+  })
+
+  it('уведомление, показанное до линии или уже закрытое, не будит; показанное заново - будит', () => {
+    const { state, sent, later, clock } = setup([])
+    const old = noticeOf({ tone: 'attention', arrivedAt: clock.now - 1 })
+
+    state.notices = [old, noticeOf({ id: 'other', tone: 'attention', doneAt: clock.now })]
+    later(10)
+    expect(sent).toEqual([])
+
+    // Ключ замены поставил его на место прежнего с новым временем показа.
+    state.notices = [{ ...old, key: 'deploy', arrivedAt: clock.now }]
+    later(10)
+    expect(sent.map((one) => one.notice.tag)).toEqual([expect.stringMatching(/^n-[\w-]{22}$/)])
   })
 })

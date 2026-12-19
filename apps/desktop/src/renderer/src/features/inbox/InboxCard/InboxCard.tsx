@@ -132,6 +132,9 @@ export const InboxCard = ({
               {t('inbox.meta.outcome', { outcome: outcomeText })}
             </div>
           )}
+          {item.progress && (
+            <div className={styles.outcome}>{t(`inbox.progress.${item.progress.state}`)}</div>
+          )}
         </div>
       </Card>
     </div>

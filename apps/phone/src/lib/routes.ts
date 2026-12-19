@@ -33,6 +33,9 @@ export type Route =
   | { name: 'tasks'; agentId: string }
   | { name: 'tracker'; agentId: string; projectKey: string }
   | { name: 'card'; agentId: string; projectKey: string; cardId: string }
+  /** Уведомления IDE (ADR 0245): лента машины и одно уведомление по id, каким его назвала IDE. */
+  | { name: 'notices'; agentId: string }
+  | { name: 'notice'; agentId: string; itemId: string }
   | { name: 'notFound' }
 
 const SEGMENT = '([A-Za-z0-9_*-]{1,80})'
@@ -76,6 +79,11 @@ const PATTERNS: [RegExp, (parts: string[]) => Route][] = [
   [new RegExp(`^/m/${SEGMENT}/connectors$`), ([agentId = '']) => ({ name: 'connectors', agentId })],
   [new RegExp(`^/m/${SEGMENT}/tasks$`), ([agentId = '']) => ({ name: 'tasks', agentId })],
   [new RegExp(`^/m/${SEGMENT}/calendar$`), ([agentId = '']) => ({ name: 'calendar', agentId })],
+  [new RegExp(`^/m/${SEGMENT}/notices$`), ([agentId = '']) => ({ name: 'notices', agentId })],
+  [
+    new RegExp(`^/m/${SEGMENT}/notices/${SEGMENT}$`),
+    ([agentId = '', itemId = '']) => ({ name: 'notice', agentId, itemId }),
+  ],
   [
     new RegExp(`^/m/${SEGMENT}/calendar/${DAY}$`),
     ([agentId = '', day = '']) => ({ name: 'calendar', agentId, day }),
@@ -255,13 +263,18 @@ export const routePath = (route: Route): string => {
       return `/m/${route.agentId}/p/${route.projectKey}/tracker`
     case 'card':
       return `/m/${route.agentId}/p/${route.projectKey}/tracker/${route.cardId}`
+    case 'notices':
+      return `/m/${route.agentId}/notices`
+    case 'notice':
+      return `/m/${route.agentId}/notices/${route.itemId}`
   }
 }
 
 /**
  * Куда ведёт «назад», если пришли не изнутри приложения (открыли адрес из закладки): экран
- * машины (и вкладки календаря и задач) - к машинам, сценарий - к полкам, расписание - к сценарию,
- * журнал шага - к прогону, встреча - к её дню, карточка - к доске, остальное - к проекту.
+ * машины (и вкладки календаря, задач и уведомлений) - к машинам, сценарий - к полкам, расписание - к
+ * сценарию, журнал шага - к прогону, встреча - к её дню, карточка - к доске, уведомление - к ленте,
+ * остальное - к проекту.
  */
 export const parentOf = (route: Route): Route => {
   switch (route.name) {
@@ -274,7 +287,10 @@ export const parentOf = (route: Route): Route => {
     case 'connectors':
     case 'calendar':
     case 'tasks':
+    case 'notices':
       return { name: 'machines' }
+    case 'notice':
+      return { name: 'notices', agentId: route.agentId }
     case 'event':
       return { name: 'calendar', agentId: route.agentId, day: route.day }
     case 'card':

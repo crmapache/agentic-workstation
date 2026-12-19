@@ -1,4 +1,5 @@
 import type { ModelInfo } from '@shared/conversation'
+import type { TaskInstructions } from '@shared/tasks'
 
 import { schemaNote } from '../run-stream/ask-once'
 import type { EnginePrompt } from '../run-stream/claude-stream'
@@ -49,6 +50,8 @@ export type OpenCodeRunHost = {
     model: string | null,
     ideServers: readonly string[],
     servers?: readonly string[],
+    /** Уровень инструкций прогона задания (ADR 0242); нет - полные. */
+    instructions?: TaskInstructions,
   ) => Promise<OpenCodeLaunch>
   /** Запуск с готовым ключом шлюза (допуск, ADR 0114) вместо коннекторов проекта. */
   launchWith: (
@@ -185,6 +188,8 @@ export class OpenCodeRunProcess implements SessionProcess {
       place.cwd,
       spec.model,
       spec.ideServers ?? [],
+      undefined,
+      spec.instructions,
     )
 
     this.launched = launched

@@ -31,10 +31,11 @@ import { capsuleAskOf } from './computer-ask'
 import { capsuleOf, endsScreenWork } from './computer-call'
 import { ComputerCapsule } from './computer-capsule'
 import { ComputerDesk } from './computer-desk'
-import { ComputerHand } from './computer-hand'
+import { LIVE_MOTION, ComputerHand } from './computer-hand'
+import { PLATFORM_KEYMAP } from './computer-keys'
 import { withPointer, ComputerPointer } from './computer-pointer'
 import { ComputerPointerWindow } from './computer-pointer-window'
-import { listDisplays } from './computer-screen'
+import { grabRegion, listDisplays } from './computer-screen'
 import { CURSOR_MARK_FILE } from './computer.constants'
 import type { SystemCursor } from './computer.types'
 import { macKeys } from './mac-keys'
@@ -114,20 +115,28 @@ export class ComputerRuntime {
       this.showCapsule()
       this.pointer.setActive(view !== null && view.state !== 'paused')
     })
+    // Снимок без своих окон: капсулы, стрелки ИИ, меток показа и пульта звонка.
+    const hiddenFromShot = <T>(shoot: () => Promise<T>) =>
+      this.capsule.hiddenFromShot(() =>
+        this.pointerWindow.hiddenFromShot(() =>
+          this.marks.hiddenFromShot(() => this.panel.hiddenFromShot(shoot)),
+        ),
+      )
     this.agent = new ComputerAgent({
       desk: this.desk,
-      hand: new ComputerHand(withPointer(input, this.pointer)),
+      // Отправку людям код держит только у поручения без человека (ADR 0247): спрашивает стол.
+      hand: new ComputerHand(
+        withPointer(input, this.pointer),
+        LIVE_MOTION,
+        PLATFORM_KEYMAP,
+        () => this.desk.guardsSends,
+      ),
       // Каждый вызов - свежие разрешения: человек мог снять их посреди работы, а macOS тогда
       // молча выбрасывает события, и рука думала бы, что действует.
       access: () => this.recheck(),
       passThrough: (isOn) => this.capsule.passThrough(isOn),
       covers: (point) => this.capsule.covers(point),
-      hiddenFromShot: (shoot) =>
-        this.capsule.hiddenFromShot(() =>
-          this.pointerWindow.hiddenFromShot(() =>
-            this.marks.hiddenFromShot(() => this.panel.hiddenFromShot(shoot)),
-          ),
-        ),
+      hiddenFromShot,
       witness: IS_WINDOWS ? windowsWitness : macWitness,
       keys: IS_WINDOWS ? windowsKeys : macKeys,
       scrollAt: IS_WINDOWS ? undefined : macScrollAt,
@@ -178,6 +187,8 @@ export class ComputerRuntime {
       now: () => Date.now(),
       // Накладки фокус не берут: нет окна в фокусе - человек вне IDE.
       isAway: () => BrowserWindow.getFocusedWindow() === null,
+      // Подсветка прилегает к содержимому (ADR 0246): область вокруг рамки модели - в полной плотности.
+      sample: (display, region) => hiddenFromShot(() => grabRegion(display, region)),
     })
 
     // Окна-накладки фокус не берут: фокус и его потеря - это окно IDE. Пульт звонка виден, пока

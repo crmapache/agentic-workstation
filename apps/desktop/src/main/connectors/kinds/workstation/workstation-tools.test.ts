@@ -2,6 +2,7 @@ import { it, vi, expect, describe } from 'vitest'
 
 import type { Conversation, PermissionMode } from '@shared/conversation'
 import type { Scenario } from '@shared/scenarios'
+import { NO_CHECK, NO_SPEND, NO_CHECK_STATE } from '@shared/tasks'
 import type { Task } from '@shared/tasks'
 import type { WorkspaceState } from '@shared/workspace'
 
@@ -399,6 +400,8 @@ describe('инструменты самой IDE', () => {
       const task = {
         ...draft,
         id: draft.id ?? 't1',
+        checkState: NO_CHECK_STATE,
+        spend: NO_SPEND,
         createdAt: 1,
         updatedAt: 1,
         nextAt: 0,
@@ -578,6 +581,11 @@ describe('инструменты самой IDE', () => {
       effort: 'high',
       permissionMode: 'readOnly',
       goal: { outbound: 'confirm', budgetUsd: 5, lifeDays: 7 },
+      check: NO_CHECK,
+      checkState: NO_CHECK_STATE,
+      instructions: 'full',
+      dailyBudgetUsd: 0,
+      spend: NO_SPEND,
       createdAt: 1,
       updatedAt: 1,
       nextAt: 0,
@@ -650,6 +658,11 @@ describe('инструменты самой IDE', () => {
         every: 60,
         windows: [],
       },
+      check: NO_CHECK,
+      checkState: NO_CHECK_STATE,
+      instructions: 'full',
+      dailyBudgetUsd: 0,
+      spend: NO_SPEND,
     } as unknown as Task
     const { call } = ideOf({ scenarios: {}, tasks: { save, task: () => mine } })
 
@@ -735,12 +748,83 @@ describe('инструменты самой IDE', () => {
     expect(saveScenario).toHaveBeenCalledTimes(3)
   })
 
+  it('проверку перед запуском агент ставит, только если команды человека идут без вопроса (ADR 0241)', async () => {
+    const stored = new Map<string, Task>()
+    const save = vi.fn((draft: Task) => {
+      const task = {
+        ...draft,
+        id: draft.id ?? 't1',
+        checkState: NO_CHECK_STATE,
+        spend: NO_SPEND,
+        createdAt: 1,
+        updatedAt: 1,
+        nextAt: 0,
+        skipAt: 0,
+      }
+
+      stored.set(task.id, task)
+
+      return Promise.resolve({ ok: true as const, state: null as never, taskId: task.id })
+    })
+    const tasks = { save, task: (id: string) => stored.get(id) }
+    const careful = ideOf({ scenarios: {}, tasks, newTabMode: 'acceptEdits' })
+    const free = ideOf({ scenarios: {}, tasks, newTabMode: 'bypassPermissions' })
+    const watcher = {
+      name: 'Watch Teams',
+      prompt: 'Sort {{check}}',
+      check: {
+        command: 'node watch.js',
+        browser: { origins: ['teams.microsoft.com'] },
+      },
+      instructions: 'taskOnly',
+      daily_budget_usd: 2,
+    }
+
+    expect((await careful.call('save_task', watcher, IN_WEB)).text).toMatch(
+      /^Only the person sets a check command/,
+    )
+    expect(save).not.toHaveBeenCalled()
+
+    await free.call('save_task', watcher, IN_WEB)
+    expect(save).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        check: {
+          command: 'node watch.js',
+          timeoutSec: 60,
+          browser: { profile: '', origins: ['https://teams.microsoft.com'] },
+        },
+        instructions: 'taskOnly',
+        dailyBudgetUsd: 2,
+      }),
+    )
+
+    // Убрать проверку можно всегда; правка имени проверку не трогает.
+    await careful.call('save_task', { task_id: 't1', name: 'Renamed' }, IN_WEB)
+    expect(save).toHaveBeenLastCalledWith(expect.objectContaining({ name: 'Renamed' }))
+    expect(stored.get('t1')?.check.command).toBe('node watch.js')
+    await careful.call('save_task', { task_id: 't1', check: null }, IN_WEB)
+    expect(save).toHaveBeenLastCalledWith(expect.objectContaining({ check: NO_CHECK }))
+
+    // Уровень, которого провайдер не держит, - отказ словами.
+    expect(
+      (
+        await free.call(
+          'save_task',
+          { name: 'C', prompt: 'p', provider: 'codex', instructions: 'taskOnly' },
+          IN_WEB,
+        )
+      ).text,
+    ).toBe('codex runs a task only with full instructions.')
+  })
+
   it('новое задание агента берёт режим новых вкладок человека; выше агент не поднимает, ниже - можно', async () => {
     const stored = new Map<string, Task>()
     const save = vi.fn((draft: Task) => {
       const task = {
         ...draft,
         id: draft.id ?? 't1',
+        checkState: NO_CHECK_STATE,
+        spend: NO_SPEND,
         createdAt: 1,
         updatedAt: 1,
         nextAt: 0,

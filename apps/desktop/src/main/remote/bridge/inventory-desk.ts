@@ -5,6 +5,7 @@ import type { BridgePorts } from './bridge-ports'
 import type { StatusClock } from './conversation-wire'
 import type { Redact } from './fit'
 import { fitValue } from './fit'
+import { inboxSummary } from './inbox-wire'
 import { inventoryOf, inventoryPrint } from './inventory'
 import type { ModeGate } from './mode-gate'
 import type { ProjectKeys } from './project-keys'
@@ -130,6 +131,7 @@ export class InventoryDesk {
       now: Date.now(),
       voice: ports.voice?.capability,
       planning: planningRevisions(ports),
+      inbox: inboxSummary(ports.inbox),
     })
     const fitted = fitValue(inventory, undefined, this.host.redact())
 

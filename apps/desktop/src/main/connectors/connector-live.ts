@@ -1,6 +1,7 @@
 import { isAvailableIn } from '@shared/connector-availability'
 import { runsCommand } from '@shared/connectors'
 import type { ConnectorFailure } from '@shared/connectors'
+import type { GoalOutbound } from '@shared/goals'
 import type { Tool, CallToolResult } from '@modelcontextprotocol/sdk/types.js'
 
 import type { SecretsOf } from './connector-secrets'
@@ -10,7 +11,7 @@ import type { StoredTool, StoredConnector } from './connector-store'
 import { connectorTitle, instructionsFor, disabledToolText } from './connector-view'
 import type { LiveFacts } from './connector-view'
 import type { OutboundGate } from './outbound-gate'
-import { toolOpenFor, REFUSED_TEXT, DRAFTS_ONLY_TEXT } from './outbound-gate'
+import { isOpenFor, REFUSED_TEXT, DRAFTS_ONLY_TEXT } from './outbound-gate'
 import type { ServiceAnswer } from './service-answer'
 import { serviceAnswer } from './service-answer'
 import type { GatewayServer } from './gateway/gateway'
@@ -42,18 +43,16 @@ export type LiveHost = {
 const toMcpTool = ({ access: _access, ...tool }: SourceTool): Tool => tool
 
 /** Процесс разговора для источника: без служебной пометки шлюза. */
-const sourceLaunch = ({
-  id,
-  projectPath,
-  workDir,
-  conversationId,
-  grant,
-}: Launch): SourceLaunch => ({
+const sourceLaunch = (
+  { id, projectPath, workDir, conversationId, grant }: Launch,
+  outbound: GoalOutbound | null = null,
+): SourceLaunch => ({
   id,
   projectPath,
   workDir,
   conversationId,
   ...(grant && { pin: grant.pin }),
+  ...(outbound && { outbound }),
 })
 
 const SIGN_IN_TEXT =
@@ -117,6 +116,7 @@ export class LiveConnector {
 
         return stored ? isAvailableIn(stored.availability, path) : false
       },
+      enabled: () => host.stored()?.enabled === true,
     }
     this.source = createSource(connector, secrets, this.deps)
   }
@@ -333,9 +333,7 @@ export class LiveConnector {
 
     const outbound = this.outboundOf(launch)
 
-    return this.tools
-      .filter((tool) => toolOpenFor(tool.access, connector.toolOverrides[tool.name], outbound))
-      .map(toMcpTool)
+    return this.tools.filter((tool) => isOpenFor(connector, tool, outbound)).map(toMcpTool)
   }
 
   /** Правило отправки людям, если процесс - поручение (ADR 0080); иначе null. */
@@ -359,7 +357,7 @@ export class LiveConnector {
     const tool = connector.tools.find((candidate) => candidate.name === name)
     const outbound = this.outboundOf(launch)
 
-    if (!tool || !toolOpenFor(tool.access, connector.toolOverrides[name], outbound)) {
+    if (!tool || !isOpenFor(connector, tool, outbound)) {
       return toolError(
         tool?.access === 'outbound' && outbound === 'drafts'
           ? DRAFTS_ONLY_TEXT
@@ -388,7 +386,7 @@ export class LiveConnector {
     }
 
     try {
-      const result = await source.callTool(name, args, signal, sourceLaunch(launch))
+      const result = await source.callTool(name, args, signal, sourceLaunch(launch, outbound))
 
       // Вызов прошёл - клиент Google снова в порядке, пометка с карточки снимается.
       if (isGoogleAppFailure(this.failure)) {

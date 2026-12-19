@@ -63,6 +63,25 @@ describe('computer desk', () => {
     expect(desk.view()).toBeNull()
   })
 
+  // ADR 0247: рука спрашивает стол, держит ли отправку код у идущего вызова.
+  it('knows whether the holder is a goal whose sending the IDE guards', async () => {
+    const { desk } = setup()
+    const seen: boolean[] = []
+
+    await desk.run({ ...call('a'), guardsSends: true }, () => {
+      seen.push(desk.guardsSends)
+
+      return Promise.resolve(1)
+    })
+    await desk.run(call('a'), () => {
+      seen.push(desk.guardsSends)
+
+      return Promise.resolve(1)
+    })
+
+    expect(seen).toEqual([true, false])
+  })
+
   it('shows what the model said between steps, and drops it when the next step starts', async () => {
     const { desk } = setup()
     const step = held()

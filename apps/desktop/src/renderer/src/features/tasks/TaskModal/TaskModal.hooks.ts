@@ -1,9 +1,12 @@
 import { useRef, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 
 import type { TaskWriting } from '@shared/task-author'
-import type { TaskDraft } from '@shared/tasks'
+import { NO_CHECK } from '@shared/tasks'
+import type { TaskCheck, TaskDraft, TaskCheckBrowser } from '@shared/tasks'
 
 import { useTaskActions } from '../tasks.actions'
+import { CHECK_TIMEOUTS } from '../tasks.constants'
 import { useTasksStore } from '../tasks.store'
 import type { ScheduleForm } from '../tasks.types'
 import { formOf, draftOf, blankDraft, scheduleOf } from '../tasks.utils'
@@ -11,6 +14,7 @@ import { useProviders, effectiveProvider } from '../../../state/providers.querie
 import { useTaskRunStore } from '../../../state/task-run.store'
 import { useTasks } from '../../../state/tasks.queries'
 import { useWorkspace, useActiveProject } from '../../../state/workspace.queries'
+import { originLines, durationWords } from './TaskModal.utils'
 
 /**
  * Форма задания: черновик и ритм формы, сохранить и удалить. Задание принадлежит проекту, как
@@ -122,4 +126,36 @@ export const useTaskAuthor = (draft: TaskDraft, seed: TaskWriting | null) => {
     describe: setDescription,
     write: () => void write(),
   }
+}
+
+/**
+ * Поля проверки перед запуском (ADR 0241): включена ли (своим состоянием - пустая команда ещё не
+ * «выключено», пока человек её пишет), таймауты списком со своим значением, адреса браузера
+ * строкой на адрес - как их пишет человек, проверку адресов делает главный процесс при сохранении.
+ */
+export const useCheckFields = (draft: TaskDraft, onChange: (patch: Partial<TaskDraft>) => void) => {
+  const { t } = useTranslation()
+  const { check } = draft
+  const [on, setOn] = useState(Boolean(check.command))
+  const [origins, setOriginsText] = useState(() => check.browser?.origins.join('\n') ?? '')
+  const set = (patch: Partial<TaskCheck>) => onChange({ check: { ...check, ...patch } })
+  const timeouts = [...new Set([...CHECK_TIMEOUTS, check.timeoutSec])]
+    .sort((left, right) => left - right)
+    .map((seconds) => ({ value: String(seconds), label: durationWords(t, seconds) }))
+
+  const toggle = (next: boolean) => {
+    setOn(next)
+    if (!next) onChange({ check: NO_CHECK })
+  }
+
+  const setBrowser = (patch: Partial<TaskCheckBrowser>) => {
+    if (check.browser) set({ browser: { ...check.browser, ...patch } })
+  }
+
+  const setOrigins = (text: string) => {
+    setOriginsText(text)
+    setBrowser({ origins: originLines(text) })
+  }
+
+  return { on, toggle, set, setBrowser, timeouts, origins, setOrigins }
 }

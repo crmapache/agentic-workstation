@@ -10,6 +10,8 @@ import { ConversationScreen } from '../../features/conversation/ConversationScre
 import { HistoryScreen } from '../../features/history/HistoryScreen/HistoryScreen'
 import { MachinesScreen } from '../../features/machines/MachinesScreen/MachinesScreen'
 import { NewConversationScreen } from '../../features/new-conversation/NewConversationScreen/NewConversationScreen'
+import { NoticeScreen } from '../../features/notices/NoticeScreen/NoticeScreen'
+import { NoticesScreen } from '../../features/notices/NoticesScreen/NoticesScreen'
 import { PairingScreen } from '../../features/pairing/PairingScreen/PairingScreen'
 import { ProjectScreen } from '../../features/project/ProjectScreen/ProjectScreen'
 import { QueueScreen } from '../../features/queue/QueueScreen/QueueScreen'
@@ -77,6 +79,10 @@ export const AppRoutes = (): ReactElement => {
       return <TrackerScreen key={route.projectKey} route={route} />
     case 'card':
       return <CardScreen key={route.cardId} route={route} />
+    case 'notices':
+      return <NoticesScreen key={route.agentId} route={route} />
+    case 'notice':
+      return <NoticeScreen key={route.itemId} route={route} />
     case 'machines':
     case 'notFound':
       return <MachinesScreen />

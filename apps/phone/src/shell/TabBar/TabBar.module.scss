@@ -4,14 +4,14 @@
 .bar {
   display: grid;
   flex: none;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   padding: 0 max(var(--space-1), var(--offset-safe-right)) var(--offset-safe-bottom)
     max(var(--space-1), var(--offset-safe-left));
   border-top: var(--border-width) solid var(--color-border);
   background-color: var(--color-surface-panel);
 }
 
-// Вкладка - во всю свою треть и не ниже цели касания: палец попадает без прицеливания.
+// Вкладка - во всю свою четверть и не ниже цели касания: палец попадает без прицеливания.
 .tab {
   @include button-reset;
   @include interactive-surface;

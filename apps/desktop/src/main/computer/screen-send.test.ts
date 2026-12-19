@@ -20,7 +20,7 @@ const AREA = { x: 0, y: 0, width: 1000, height: 800 }
 const instant: Motion = { random: () => 0.5, now: () => 0, sleep: () => Promise.resolve() }
 
 /** Экран чата: поле с фокусом и переписка вокруг - живым состоянием; события ввода пишутся. */
-const screen = (kind: FieldKind = 'area') => {
+const screen = (kind: FieldKind = 'area', guardsSends = true) => {
   const events: string[] = []
   const pointer = { x: 10, y: 10 }
   const state = {
@@ -59,7 +59,7 @@ const screen = (kind: FieldKind = 'area') => {
       conversation: () => state.conversation,
     },
   }
-  const hand = new ComputerHand(input, instant)
+  const hand = new ComputerHand(input, instant, MAC_KEYMAP, () => guardsSends)
 
   return { hand, events, state, signal: new AbortController().signal }
 }
@@ -91,6 +91,23 @@ describe('обычные действия не отправляют набран
       signal,
     )
     expect(events).toEqual(['click'])
+  })
+
+  // ADR 0247: отправку держит код только у поручения без человека, в чате - правило пояснения.
+  it('в обычном разговоре клик по «Send» и Return при набранном идут', async () => {
+    const { hand, events, state, signal } = screen('area', false)
+
+    state.field = 'Continue'
+    await hand.click(
+      { x: 50, y: 50 },
+      AREA,
+      { button: 'left', count: 1, modifiers: [], expect: 'Send' },
+      signal,
+    )
+    state.field = 'Continue'
+    await hand.press(RETURN, 1, signal)
+
+    expect(events).toEqual(['click', `key:${MAC_KEYMAP.returnKey}`])
   })
 
   it('Return при набранном - отказ; Shift+Return - перевод строки; в однострочном поле Return идёт', async () => {

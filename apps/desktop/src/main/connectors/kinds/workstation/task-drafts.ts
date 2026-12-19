@@ -1,7 +1,9 @@
 import type { PermissionMode } from '@shared/conversation'
 import { DEFAULT_GOAL } from '@shared/goals'
 import { isRecord } from '@shared/records'
+import { spentToday } from '@shared/task-spend'
 import {
+  NO_CHECK,
   TASK_KINDS,
   TASK_MODES,
   TASK_STEPS,
@@ -14,6 +16,7 @@ import type { Task, TaskMode, TaskDraft, TaskWindow, TaskSchedule } from '@share
 import { numberArg, stringArg, booleanArg, ArgumentError } from '../native-tools'
 import type { WorkstationPorts } from '../../../workstation/workstation-link'
 import { isWithin } from './mode-freedom'
+import { backgroundOf } from './task-check-args'
 import {
   timeOf,
   clockOf,
@@ -43,13 +46,33 @@ const scheduleView = (schedule: TaskSchedule) =>
         ...(schedule.repeat === 'once' && { date: schedule.date }),
       }
 
-export const taskView = (task: Task) => ({
+/** Проверка перед запуском и её последний итог (ADR 0241) - теми же словами, что в save_task. */
+const checkView = (task: Task) =>
+  task.check.command
+    ? {
+        check: {
+          command: task.check.command,
+          timeout_sec: task.check.timeoutSec,
+          ...(task.check.browser && { browser: task.check.browser }),
+          ...(task.checkState.at > 0 && {
+            last: {
+              at: timeOf(task.checkState.at),
+              outcome: task.checkState.outcome,
+              ...(task.checkState.detail && { detail: task.checkState.detail.slice(0, 400) }),
+            },
+          }),
+        },
+      }
+    : {}
+
+export const taskView = (task: Task, now = Date.now()) => ({
   id: task.id,
   kind: task.kind,
   name: task.name,
   project: task.projectPath,
   prompt: task.prompt.length > PREVIEW_MAX ? `${task.prompt.slice(0, PREVIEW_MAX)}…` : task.prompt,
   ...(task.kind === 'schedule' && { schedule: scheduleView(task.schedule) }),
+  ...(task.kind === 'schedule' && checkView(task)),
   enabled: task.enabled,
   next: timeOf(task.nextAt),
   ...(task.skipAt > 0 && task.skipAt === task.nextAt && { nextSkipped: true }),
@@ -57,6 +80,9 @@ export const taskView = (task: Task) => ({
   model: task.model,
   effort: task.effort,
   permissionMode: task.permissionMode,
+  instructions: task.instructions,
+  ...(task.dailyBudgetUsd > 0 && { dailyBudgetUsd: task.dailyBudgetUsd }),
+  spentTodayUsd: spentToday(task, now),
 })
 
 /** Новое задание так же, как его открывает форма окна: каждый будний день в девять. */
@@ -83,6 +109,9 @@ const blankDraft = (projectPath: string): TaskDraft => ({
   effort: '',
   permissionMode: 'default',
   goal: DEFAULT_GOAL,
+  check: NO_CHECK,
+  instructions: 'full',
+  dailyBudgetUsd: 0,
 })
 
 /** Прежнее задание как черновик: сроки считает главный процесс заново. */
@@ -91,6 +120,8 @@ const keptOf = ({
   updatedAt: _u,
   nextAt: _n,
   skipAt: _s,
+  checkState: _k,
+  spend: _p,
   ...task
 }: Task): TaskDraft => task
 
@@ -202,10 +233,13 @@ const runnerOf = async (
   const kept = fresh || !fits(base.permissionMode) ? ceiling : base.permissionMode
 
   return {
-    provider,
-    model: textArg(args, 'model') ?? (switched ? '' : base.model),
-    effort: textArg(args, 'effort') ?? (switched ? '' : base.effort),
-    permissionMode: named ?? kept,
+    runner: {
+      provider,
+      model: textArg(args, 'model') ?? (switched ? '' : base.model),
+      effort: textArg(args, 'effort') ?? (switched ? '' : base.effort),
+      permissionMode: named ?? kept,
+    },
+    ceiling,
   }
 }
 
@@ -226,8 +260,11 @@ export const draftOf = async (
   const moved = typeof args['project'] === 'string' && args['project'].trim() !== ''
   const projectPath = moved ? ownProject() : base.projectPath
 
+  const { runner, ceiling } = await runnerOf(args, { ...base, projectPath }, !previous, ports)
+
   return {
     ...base,
+    ...backgroundOf(args, base, { provider: runner.provider, ceiling }),
     kind: args['kind'] === undefined ? base.kind : oneOfArg(args, 'kind', TASK_KINDS),
     name: pick(stringArg(args, 'name'), base.name),
     projectPath,
@@ -236,6 +273,6 @@ export const draftOf = async (
     enabled: booleanArg(args, 'enabled', base.enabled),
     catchUp: booleanArg(args, 'catch_up', base.catchUp),
     report: booleanArg(args, 'report', base.report),
-    ...(await runnerOf(args, { ...base, projectPath }, !previous, ports)),
+    ...runner,
   }
 }

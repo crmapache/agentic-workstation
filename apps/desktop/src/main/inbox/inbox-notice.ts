@@ -1,9 +1,11 @@
 import { homedir } from 'node:os'
 import { join, isAbsolute } from 'node:path'
 
-import type { InboxTone, InboxAction } from '@shared/inbox'
+import type { InboxTone, InboxLevel, InboxAction, InboxRunTarget } from '@shared/inbox'
 import { DAY_MS, MINUTE_MS } from '@shared/time-units'
+import { cardLink } from '@shared/tracker-link'
 
+import { isCardReference } from './inbox-cards'
 import { action } from './inbox-items'
 
 /**
@@ -25,7 +27,26 @@ const AHEAD_MAX_MS = 366 * DAY_MS
 /** Чуть в прошлом - это «сейчас»: модель считает минуты, пока пишет вызов. */
 const PAST_SLACK_MS = 2 * MINUTE_MS
 
-export type NoticeButton = { label: string; type: 'reply' | 'open' | 'dismiss'; value: string }
+/**
+ * Кнопка от модели. run (ADR 0243) - task (задание этого проекта, value - слова, которые нажатие
+ * понесёт к заданию) или card (карточка трекера: в очередь её сценария).
+ */
+export type NoticeButton = {
+  label: string
+  type: 'reply' | 'open' | 'dismiss' | 'run'
+  value: string
+  task: string
+  card: string
+}
+
+/**
+ * Чем проверить цели кнопок run и open у проекта уведомления: задание этого проекта есть, карточка
+ * на его доске есть (id по ссылке, номеру или id; null - нет).
+ */
+export type NoticeTargets = {
+  task: (taskId: string) => boolean
+  card: (reference: string) => string | null
+}
 
 export type Notice = {
   title: string
@@ -34,6 +55,8 @@ export type Notice = {
   /** 0 - сейчас. */
   deliverAt: number
   actions: InboxAction[]
+  key: string
+  quiet: boolean
 }
 
 const LOCAL_TIME = /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::(\d{2}))?$/
@@ -79,9 +102,20 @@ export const parseWhen = (value: string, now: number): number => {
   return moment <= now ? 0 : moment
 }
 
-/** Что открыть: адрес сайта или путь на машине (~ - домашняя папка). */
-const openTarget = (value: string): string => {
+/**
+ * Что открыть: адрес сайта, карточку трекера (ссылка `aw://tracker/card/<id>` или номер `#412` -
+ * окном карточки, ADR 0243) или путь на машине (~ - домашняя папка).
+ */
+const openTarget = (value: string, targets: NoticeTargets): string => {
   const said = value.trim()
+
+  if (isCardReference(said)) {
+    const cardId = targets.card(said)
+
+    if (!cardId) throw new NoticeError(`no tracker card ${said} on the board of this project`)
+
+    return cardLink(cardId)
+  }
 
   if (/^https?:\/\//i.test(said)) {
     try {
@@ -95,7 +129,9 @@ const openTarget = (value: string): string => {
     said === '~' ? homedir() : said.startsWith('~/') ? join(homedir(), said.slice(2)) : said
 
   if (!isAbsolute(path)) {
-    throw new NoticeError('an "open" button needs an http(s) link or an absolute path in "value"')
+    throw new NoticeError(
+      'an "open" button needs an http(s) link, a tracker card (aw://tracker/card/<id> or #412) or an absolute path in "value"',
+    )
   }
 
   return path
@@ -103,11 +139,40 @@ const openTarget = (value: string): string => {
 
 const oneLine = (value: string, max: number) => value.replace(/\s+/g, ' ').trim().slice(0, max)
 
+/** Цель кнопки run: задание этого проекта со словами или карточка его доски. */
+const runTarget = (button: NoticeButton, targets: NoticeTargets): InboxRunTarget => {
+  const task = button.task.trim()
+  const card = button.card.trim()
+
+  if (Boolean(task) === Boolean(card)) {
+    throw new NoticeError('a "run" button needs either "task_id" or "card", not both')
+  }
+
+  if (task) {
+    if (!targets.task(task)) {
+      throw new NoticeError(`no task ${task} in this project: list_tasks shows the tasks`)
+    }
+
+    return { kind: 'task', taskId: task, text: button.value.trim().slice(0, 4000) }
+  }
+
+  const cardId = targets.card(card)
+
+  if (!cardId) throw new NoticeError(`no tracker card ${card} on the board of this project`)
+
+  return { kind: 'card', cardId }
+}
+
 /**
  * Кнопки уведомления. reply доступен только разговору, которому есть куда вернуть нажатие
- * (прогон задания, вкладка панели): иначе модель ждала бы ответа, который не придёт.
+ * (прогон задания, вкладка панели): иначе модель ждала бы ответа, который не придёт. run от
+ * разговора не зависит (ADR 0243): его цель проверяется сразу - кнопка без цели не встаёт.
  */
-export const buttonsOf = (buttons: readonly NoticeButton[], canReply: boolean): InboxAction[] => {
+export const buttonsOf = (
+  buttons: readonly NoticeButton[],
+  canReply: boolean,
+  targets: NoticeTargets,
+): InboxAction[] => {
   if (buttons.length > ACTIONS_MAX) throw new NoticeError(`at most ${ACTIONS_MAX} buttons`)
 
   return buttons.map((button, index) => {
@@ -117,22 +182,37 @@ export const buttonsOf = (buttons: readonly NoticeButton[], canReply: boolean): 
 
     if (button.type === 'reply' && !canReply) {
       throw new NoticeError(
-        'reply buttons work only in chats and scheduled task runs of the IDE; use open or dismiss here',
+        'reply buttons work only in chats and scheduled task runs of the IDE; use run, open or dismiss here',
       )
     }
 
+    const base = { id: `b${index}`, label, primary: index === 0 }
+
+    if (button.type === 'run') return action('run', { ...base, run: runTarget(button, targets) })
+
     return action(button.type, {
-      id: `b${index}`,
-      label,
-      value: button.type === 'open' ? openTarget(button.value) : button.value.trim().slice(0, 2000),
-      primary: index === 0,
+      ...base,
+      value:
+        button.type === 'open'
+          ? openTarget(button.value, targets)
+          : button.value.trim().slice(0, 2000),
     })
   })
 }
 
+export const KEY_MAX = 200
+
 export const noticeOf = (
-  input: { title: string; body: string; attention: boolean; at: string; buttons: NoticeButton[] },
+  input: {
+    title: string
+    body: string
+    level: InboxLevel
+    at: string
+    buttons: NoticeButton[]
+    key: string
+  },
   canReply: boolean,
+  targets: NoticeTargets,
   now: number,
 ): Notice => {
   const title = oneLine(input.title, TITLE_MAX)
@@ -142,8 +222,10 @@ export const noticeOf = (
   return {
     title,
     body: input.body.trim().slice(0, BODY_MAX),
-    tone: input.attention ? 'attention' : 'info',
+    tone: input.level === 'attention' ? 'attention' : 'info',
     deliverAt: parseWhen(input.at, now),
-    actions: buttonsOf(input.buttons, canReply),
+    actions: buttonsOf(input.buttons, canReply, targets),
+    key: oneLine(input.key, KEY_MAX),
+    quiet: input.level === 'quiet',
   }
 }

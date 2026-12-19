@@ -522,7 +522,10 @@ Shift+Enter, многострочный текст с `submit` - отказ, а 
 нажатием кнопки (хук `beforePress` клика) или клавиши `send` сверяет поле с одобренным текстом знак
 в знак, вложения у поля и переписку с прочитанной (`page-send.ts`, `send-scripts.ts`, общие проверки -
 `main/send-gate/`). Клик по кнопке отправки у набранного, Enter в поле сообщения и `submit` туда
-отказывают (`browser-send-guards.ts`). Темп руки - по сайту ([ADR 0216](adr/0216-faster-hands-settle-steps-scroll.md),
+отказывают (`browser-send-guards.ts`) только у поручений «только черновики» и «с подтверждением»
+([ADR 0247](adr/0247-send-guard-only-for-unattended-goals.md), `guardsSends`, правило поручения - в
+`SourceLaunch.outbound`); в чате правило держит пояснение (`SEND_RULE`: подсказку ИИ модель
+отправляет сама, людям - одобренный текст через `send`), а `send` открыт сам (`CHECKED_SEND`). Темп руки - по сайту ([ADR 0216](adr/0216-faster-hands-settle-steps-scroll.md),
 `site-pace.ts`): прежний на соцсетях, рынках, в деньгах и под защитой от ботов, быстрый на
 остальных. После каждого действия и в `wait` с `seconds` страница ждётся по переменам DOM
 (`page-settle.ts`: MutationObserver в изолированном мире скриптов IDE, опрос из IDE), снимок,
@@ -557,7 +560,8 @@ Shift+Enter, многострочный текст с `submit` - отказ, а 
 `screen-send.ts`): поле с фокусом и переписку вокруг читает доступность (`ax-text.ts`, `uia-text.ts`,
 обход в пределах - `screen-text.ts`), черновик открывает первый набор, сверка - прямо перед нажатием;
 клик по кнопке отправки и Return при набранном в многострочном поле отказывают
-(`screen-send-guards.ts`). Рука
+(`screen-send-guards.ts`) только у поручения без человека - рука спрашивает стол
+(`ComputerDesk.guardsSends`, [ADR 0247](adr/0247-send-guard-only-for-unattended-goals.md)). Рука
 (`computer-hand.ts`) ведёт курсор путём руки браузера
 (ADR 0044), модификаторы жмёт своими клавишами и всегда отпускает, а курсор не на своём месте -
 мышь взял человек, действие обрывается. Перед каждым нажатием рука спрашивает, что под точкой
@@ -916,6 +920,29 @@ Interval ([ADR 0219](adr/0219-task-interval-rhythm.md)) - шаг из `TASK_STEP
 инструментов и чтения проекта, у Claude Code - модель новой вкладки не ниже Sonnet; ему названы проект, включённые в нём коннекторы и сейчас. Модель, усилие и разрешения ИИ
 не выбирает, отправку людям без кнопки (free) поручению - тоже.
 
+Фоновая работа заданий ([ADR 0241](adr/0241-task-check-before-run.md),
+[0242](adr/0242-task-instruction-levels.md), [0243](adr/0243-notification-actions.md),
+[0244](adr/0244-task-daily-spending-cap.md)). Срок, наверстывание и «Run now» идут не в
+`TaskDesk` напрямую, а через `task-launch.ts` и `task-starts.ts`: потолок трат дня (только
+плановым запускам, `shared/task-spend.ts`), проверка перед запуском и что делать, если прогон уже
+идёт. Проверка (`Task.check`) - команда оболочки человека в папке проекта без модели
+(`task-check-run.ts`: своя группа процессов, таймаут, предел вывода; `task-checks.ts`: окружение
+`AW_CHECK_STATE_DIR` и `AW_CHECK_SINCE`, итог в `checkState`, одно уведомление на одну ошибку и
+«снова работает»). Пусто - пропуск `quiet` (одинаковые пропуски подряд сворачиваются, `folded`,
+`TaskBook.putSkip`), вывод - прогон с ним на месте `{{check}}` или блоком в конце (`runPrompt`).
+Браузер проверки - `check-bridge.ts`: HTTP на 127.0.0.1 с одноразовым ключом на время проверки, читает
+`browser/browser-checks.ts` агентом коннектора Browser (связь `BrowserChecksLink` в
+`BrowserRuntime`) - постоянная фоновая вкладка на адрес в группе «AW · Checks», только
+`Runtime.evaluate` без фокуса, рамки и курсора. Запуск со словами (кнопка `run` уведомления - слова
+человека `<person-words>`, `run_now` с текстом - слова агента `<agent-words>`) идёт без проверки, а
+пока прогон задания идёт, встаёт в очередь (`TasksState.queued`) и поднимается по его концу; пустой -
+«занято». Уровень инструкций прогона (`Task.instructions`: full, project, taskOnly) едет в
+`SessionSpec.instructions`: у Claude Code - флаги и окружение `claude-instructions.ts`, у OpenCode -
+`opencode-instructions.ts`, Codex и Kimi - только полные (`instructionLevelsOf`). Трата дня -
+`Task.spend`, её пишет конец прогона. Окно: в форме - «Check before run» (`CheckFields`, итог -
+`CheckResult`), «Instructions» и «Daily spending cap» (`RunOptions`), в строке - «Checking…», сколько
+ждёт и трата за сегодня, в истории - причина пропуска меткой и «×N».
+
 **Поручения «до результата»** ([ADR 0080](adr/0080-goals-until-done.md)) - второй вид задания
 (`Task.kind: goal`), главный процесс - `main/goals/`, связка с заданиями - `tasks/task-goals.ts`.
 Одна жизнь вместо прогона на срок: модель работает выбранной моделью и усилием, а когда остаётся
@@ -961,6 +988,14 @@ Settings → Sounds (`state/inbox.utils.ts`) и баннером ОС, когд�
 имя проекта первым в строке «от кого» (`owner` у `Toast`, `Card`, `Modal`; владелец по папке -
 `useProjectOwner` в `state/`); у баннера ОС имя проекта - первым в подзаголовке (`bannerOf`).
 Уведомление без папки проекта (календарь) - как раньше.
+Уведомления-действия ([ADR 0243](adr/0243-notification-actions.md)): кнопка `run`
+(`InboxAction.run`) запускает задание проекта со словами человека или шлёт карточку трекера в
+очередь её сценария, не завися от приславшего разговора; цель проверяется при `notify`
+(`NoticeTargets`), нажатие - `inbox-press.ts`, ход запуска - `InboxItem.progress`. `open` понимает
+`aw://tracker/card/<id>` и `#412`: `inbox-cards.ts` находит карточку через `pathsOf`, открывает её
+проект и шлёт окну `tracker:reveal` (`features/tracker/tracker-reveal.hooks.ts`). Ключ `key` заменяет
+уведомление того же проекта на его месте (`keyedPost`), уровень `quiet` - только в ленте, без
+карточки в углу, звука и баннера.
 
 **Статистика** ([ADR 0042](adr/0042-statistics-ide-level.md)) - вид середины окна
 `features/statistics`, главный процесс - `main/statistics/`. Агенты - вся машина: транскрипты
@@ -1006,7 +1041,15 @@ AES-GCM, окно повторов - из протокола), линия до �
 `calendar.events`, `calendar.sync`, `tracker.board`, `tracker.card`, `tracker.tasks` через поздно
 заполняемый порт `PlanningPort` (Remote Control поднимается раньше них), ответы - `calendar-wire.ts`
 и `tracker-wire.ts` с подгонкой в кадр; доска ищется без заведения (`TrackerService.boardIfAny`),
-а в инвентаре - номера версий `planning`, по смене номера телефон перечитывает экран сам. Режим разговора телефон меняет на любой, что даёт меню MODE окна, а погашенное окном
+а в инвентаре - номера версий `planning`, по смене номера телефон перечитывает экран сам.
+Уведомления IDE телефон читает и жмёт ([ADR 0245](adr/0245-phone-reads-and-answers-ide-notifications.md)):
+команды `inbox.list`, `inbox.act`, `inbox.dismiss`, `inbox.read` через поздно заполняемый порт
+`InboxPort` (`bridge/inbox-commands.ts`, `bridge/inbox-wire.ts`), в инвентаре `inbox: { revision,
+count }`. Нажатия идут только через `InboxService.act` и `dismiss`; с телефона жмутся reply, run и
+dismiss, прочие мост отказывает `atComputer`. У кнопки open путь машины не едет: карточка - ключом
+проекта и id (`InboxCards.find`, без заведения доски), адрес - только https. Уведомление тоном
+attention будит телефон поводом `notice` в общем столе пушей (`push/attention.ts`), тег `n-` - хеш
+ключа замены; тихое и normal не будят. Режим разговора телефон меняет на любой, что даёт меню MODE окна, а погашенное окном
 гасится и у него тем же правилом `modeAvailability` (`bridge/mode-gate.ts`,
 [ADR 0076](adr/0076-phone-permission-modes.md)). Папки машины в тексте для
 телефона - метки `{project}`, `{worktree}`, `~` (`bridge/redact.ts`). Снимок ленты, страница выше
@@ -1037,7 +1080,8 @@ getUserMedia и jsQR, ADR 0067) или адресом из QR, который о
 в Zustand; общее экранов - `src/shell/`
 (экран с полосой связи и уведомлениями над низом, карточка решения над полем `Dock`, ожидание
 IDE `LinkWait`); токены и примитивы - `packages/ui` (размер `touch` у кнопок, полей и строк).
-Верхние экраны - с нижними вкладками Projects / Calendar / Tasks (`src/shell/TabBar`, ADR 0232):
+Верхние экраны - с нижними вкладками Projects / Calendar / Tasks / Inbox (`src/shell/TabBar`, ADR 0232,
+0245; уведомления - `src/features/notices`):
 календарь машины днём по часам с неделей сверху и встречей отдельным экраном
 (`src/features/calendar`), открытые задачи всех досок по срокам (`src/features/tasks`), доска
 проекта колонками-разделами и карточка (`src/features/tracker`, строка Tracker в проекте); строка
@@ -1178,6 +1222,12 @@ Computer Use (везде, Chrome тоже; Browser - только прочита
   вызова (`ComputerPort.beforeAct`), потом - пока человек держит инструмент или мышь, и стирает
   метки. Точки - пиксели последнего снимка разговора (`ComputerAgent.aim`): снимок не годится -
   отказ со свежим снимком; уехавшее окно стирает подсветку само.
+- **Подгонка подсветки** (ADR 0246): в момент вызова IDE снимает область вокруг рамки модели в
+  полной плотности (`computer-screen.ts` `grabRegion`, порт `WalkthroughPorts.sample`) и решает,
+  что светить: края нарисованного собираются в элементы (`walkthrough-ink.ts`), слова - в строки,
+  строки и блоки отбираются по доле, накрытой рамкой (`walkthrough-pick.ts`), поле выреза одно со
+  всех сторон и сжимается до соседа (`walkthrough-fit.ts`). Снять не вышло или под рамкой пусто -
+  вырез по рамке модели с полем 10. Поле идёт с подсветкой (`WalkthroughLit.pad`).
 - **Сцена и окна** (`walkthrough-stage.ts`): подсветки модели, пометки человека и инструмент в руке
   - на одном дисплее. Окно меток (`walkthrough-window.ts`, `walkthrough.html`,
     `features/walkthrough/WalkthroughMarks`): прозрачное во весь дисплей, ступенью ниже капсулы,

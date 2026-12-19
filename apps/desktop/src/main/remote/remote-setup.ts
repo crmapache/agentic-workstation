@@ -6,6 +6,7 @@ import { app } from 'electron'
 import type { CalendarRuntime } from '../calendar/calendar-setup'
 import type { ClaudeService } from '../claude/claude-service'
 import type { ConnectorsService } from '../connectors/connectors-service'
+import type { InboxService } from '../inbox/inbox-service'
 import { broadcast } from '../ipc/broadcast'
 import type { ScenarioService } from '../scenarios/scenario-service'
 import { JsonFile } from '../storage/json-file'
@@ -19,10 +20,12 @@ import { relayUrlFor } from './relay-url'
 import { RemoteService } from './remote-service'
 import { REMOTE_FILE } from './remote.constants'
 import type {
+  InboxPort,
   TasksPort,
   VoicePort,
   SearchPort,
   AccountsPort,
+  InboxSources,
   PlanningPort,
   ScenariosPort,
   WorkspacePort,
@@ -66,6 +69,25 @@ export const planningSources = (
     comments: (place, cardId) => tracker.tracker.comments(place, cardId),
     thumbnail: (place, fileId) => tracker.files.thumbnail(place, fileId),
     revision: () => tracker.tracker.revision,
+  },
+})
+
+/**
+ * Уведомления IDE для телефона (ADR 0245): те же методы InboxService, что у каналов inbox:* окна.
+ * Карточку кнопки open ищут карточки ленты (InboxCards.find) - по проектам её пространства, без
+ * заведения доски; окно карточки на Mac при этом не открывается.
+ */
+export const inboxSources = (
+  inbox: Pick<InboxService, 'all' | 'act' | 'dismiss' | 'markRead' | 'cards'>,
+): InboxSources => ({
+  items: () => inbox.all(),
+  act: (request) => inbox.act(request),
+  dismiss: (itemIds) => inbox.dismiss(itemIds),
+  markRead: (itemIds) => inbox.markRead(itemIds),
+  cardOf: async (reference, projectPath) => {
+    const card = await inbox.cards?.find(reference, projectPath)
+
+    return card ? { projectPath: card.projectPath, cardId: card.cardId } : null
   },
 })
 
@@ -143,6 +165,8 @@ export type RemoteSetup = {
    * проводка заполняет позже, как прогоны заданий.
    */
   planning: PlanningPort
+  /** Уведомления IDE (ADR 0245): лента поднимается с заданиями, после Remote Control, - ручка. */
+  inbox: InboxPort
 }
 
 /**
@@ -169,6 +193,7 @@ export const startRemote = (setup: RemoteSetup): Promise<RemoteService> => {
       connectors: connectorsPort(setup.connectors),
       voice: setup.voice,
       planning: setup.planning,
+      inbox: setup.inbox,
     },
     relayUrl: relayUrlFor(process.env, app.isPackaged),
     machine: () => machine,

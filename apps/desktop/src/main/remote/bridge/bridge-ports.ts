@@ -13,6 +13,7 @@ import type {
   ConversationOptions,
 } from '@shared/conversation'
 import type { FleetTranscript, VoiceNoticeCode, ConversationFeed } from '@shared/conversation-feed'
+import type { InboxItem, InboxOutcome, InboxActRequest } from '@shared/inbox'
 import type { CommandHint } from '@shared/message-draft'
 import type { AsideExchange } from '@shared/panel-extras'
 import type { ProviderId, ProviderInfo } from '@shared/providers'
@@ -332,6 +333,34 @@ export type PlanningSources = {
  */
 export type PlanningPort = { sources: PlanningSources | null }
 
+/** Где лежит карточка трекера кнопки open: проект IDE с её доской и сама карточка. */
+export type InboxCard = { projectPath: string; cardId: string }
+
+/**
+ * Уведомления IDE для телефона (ADR 0245): та же лента и те же нажатия, что у вида окна
+ * (InboxService) - со всеми его защитами (двойное нажатие, закрытие до ответа прогону).
+ */
+export type InboxSources = {
+  /** Открытые, запланированные и недавно закрытые - новые первыми. */
+  items: () => readonly InboxItem[]
+  act: (request: InboxActRequest) => Promise<InboxOutcome>
+  dismiss: (itemIds: readonly string[]) => InboxOutcome
+  markRead: (itemIds: readonly string[]) => unknown
+  /**
+   * Карточка по ссылке или номеру кнопки open (InboxCards.find): на чьей доске она лежит. Ищется
+   * по проектам её пространства - доску проекту, у которого её нет, чтение не заводит. null - её
+   * нет на досках этой машины.
+   */
+  cardOf: (reference: string, projectPath: string) => Promise<InboxCard | null>
+}
+
+/**
+ * Ручка уведомлений: задания и лента поднимаются после Remote Control, проводка заполняет sources
+ * позже, как календарь и трекер. revision - номер перемены ленты: своего счётчика у ленты нет, его
+ * растит RemoteService.inboxChanged. Пока sources нет - команды отказывают, а в инвентаре нет поля.
+ */
+export type InboxPort = { sources: InboxSources | null; revision: number }
+
 export type BridgePorts = {
   panels: PanelsPort
   scenarios: ScenariosPort
@@ -344,4 +373,6 @@ export type BridgePorts = {
   voice?: VoicePort | undefined
   /** Календарь и трекер (ADR 0232); нет - IDE без них (тест моста). */
   planning?: PlanningPort | undefined
+  /** Уведомления IDE (ADR 0245); нет - IDE без них (тест моста). */
+  inbox?: InboxPort | undefined
 }

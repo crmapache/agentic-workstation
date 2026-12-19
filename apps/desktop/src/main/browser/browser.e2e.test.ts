@@ -19,6 +19,7 @@ import { buildNativeHost } from '../../../native-host.vite'
 import type { NativeSource } from '../connectors/kinds/native-tools'
 import { createBrowserSource } from '../connectors/kinds/browser/browser-tools'
 import type { BrowserAgent } from './browser-agent'
+import { BrowserChecksLink } from './browser-checks'
 import { BrowserHub } from './browser-hub'
 import { installBridge } from './native-host-install'
 import { formPage, invitePage, inviteFramePage } from './__fixtures__/invite-pages'
@@ -322,6 +323,7 @@ describe.skipIf(!ready)(
     let hub: BrowserHub
     let second: BrowserHub
     let source: NativeSource<BrowserAgent>
+    const checksLink = new BrowserChecksLink()
     let secondSource: NativeSource<BrowserAgent>
     let browser: ChildProcess
     let server: Server
@@ -405,7 +407,10 @@ describe.skipIf(!ready)(
       second = newHub('installed')
       await hub.start(placesOf('dev').socketPath)
       await second.start(placesOf('installed').socketPath)
-      source = createBrowserSource(hub)
+      source = createBrowserSource(hub, () => null, undefined, null, {
+        link: checksLink,
+        usable: () => true,
+      })
       secondSource = createBrowserSource(second)
       browser = spawn(
         chromium as string,
@@ -445,6 +450,51 @@ describe.skipIf(!ready)(
       await rm(dir, { recursive: true, force: true })
       await rm(socketDir, { recursive: true, force: true })
     })
+
+    it('проверка задания читает заголовок своей фоновой вкладки, не трогая активную вкладку и фокус (ADR 0241)', async () => {
+      const checks = checksLink.checks
+
+      if (!checks) throw new Error('The browser source did not attach checks')
+
+      const read = (expression: string, url = `${base}/second`) =>
+        checks.read({
+          taskId: 'e2e-check',
+          projectPath: '/work/e2e-project',
+          profile: '',
+          origins: [base],
+          url,
+          expression,
+          timeoutMs: 15_000,
+          signal: new AbortController().signal,
+        })
+      const activeBefore = (await hub.request(profileKey(), 'tabs.list', {})).tabs.find(
+        (tab) => tab.active,
+      )
+
+      expect(await read('document.title')).toBe('Second')
+      // Страница не думает, что её смотрят: ни фокуса, ни видимости - Teams не отметит прочитанным.
+      expect(await read('`${document.hasFocus()} ${document.visibilityState}`')).toBe(
+        'false hidden',
+      )
+
+      const listing = await hub.request(profileKey(), 'tabs.list', {})
+      const checkTabs = listing.tabs.filter((tab) => tab.url === `${base}/second`)
+      const group = listing.groups.find((item) => item.groupId === checkTabs[0]?.groupId)
+
+      expect(checkTabs).toHaveLength(1)
+      expect(checkTabs[0]?.active).toBe(false)
+      expect(group?.title).toBe('AW · Checks')
+      expect(listing.tabs.find((tab) => tab.active)?.tabId).toBe(activeBefore?.tabId)
+      await expect(read('document.title', 'https://example.com/')).rejects.toThrow(
+        /not an allowed address/,
+      )
+
+      await checks.forget('e2e-check')
+
+      const after = await hub.request(profileKey(), 'tabs.list', {})
+
+      expect(after.tabs.some((tab) => tab.url === `${base}/second`)).toBe(false)
+    }, 60_000)
 
     it('открывает вкладку агента в оранжевой группе, видит, кликает, печатает, снимает, заканчивает', async () => {
       const [profile] = json<{ profile: string; browser: string }[]>(await call('profiles'))

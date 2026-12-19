@@ -1,3 +1,4 @@
+import type { InboxItem } from '@shared/inbox'
 import type { ScenarioQueuesView } from '@shared/scenario-queues'
 import type { ScenarioRun } from '@shared/scenario-runs'
 import { isRunFinished } from '@shared/scenario-runs'
@@ -28,6 +29,8 @@ export type PushDeskHost = {
   /** Разговоры всех панелей с провайдером каждого. */
   conversations: () => readonly OwnedConversation[]
   queues: () => ScenarioQueuesView
+  /** Лента уведомлений IDE (ADR 0245): важное будит телефон. Нет - IDE без неё. */
+  notices?: (() => readonly InboxItem[]) | undefined
   /** Ключи и подмена папок - те же, что у линии (Bridge.lens). */
   lens: () => { keys: ProjectKeys; redact: Redact }
   /** Телефоны с подпиской на пуши. */
@@ -222,6 +225,7 @@ export class PushDesk {
       runs: this.runs,
       keys,
       redact,
+      notices: this.host.notices?.(),
     })
   }
 

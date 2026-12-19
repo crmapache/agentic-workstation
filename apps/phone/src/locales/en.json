@@ -22,7 +22,8 @@
       "question": "{{who}} in {{project}} needs you",
       "plan": "{{who}} in {{project}} needs you",
       "held": "Queue stopped in {{project}}",
-      "done": "{{who}} in {{project}} finished"
+      "done": "{{who}} in {{project}} finished",
+      "notice": "{{title}}"
     },
     "bodies": {
       "trouble": "{{title}}: the turn ended with an error",
@@ -32,6 +33,8 @@
       "permission": "{{title}}: allow {{tool}}?",
       "question": "{{title}}: a question for you",
       "plan": "{{title}}: a plan to review",
+      "notice": "A notification in {{project}}",
+      "noticeAlone": "A notification from your IDE",
       "held": {
         "stopAfter": "{{title}}: stopped where you asked",
         "failed": "{{title}}: a scenario failed",
@@ -272,7 +275,16 @@
       "scenarioNotMoved": "The scenario could not be moved.",
       "orderNotWritten": "The order of the shelf could not be saved.",
       "schedulesNotWritten": "The schedule could not be saved.",
-      "scheduleGone": "This schedule is no longer there."
+      "scheduleGone": "This schedule is no longer there.",
+      "noticeGone": "This notification is already closed.",
+      "buttonGone": "This button is no longer there.",
+      "chatGone": "The chat that sent this is gone.",
+      "taskGone": "The task this button starts is gone.",
+      "cardGone": "This tracker card is not on the board.",
+      "cardNotSent": "The card did not go to a queue: check its scenario.",
+      "atComputer": "Answer this one at the computer.",
+      "inboxNotReady": "The IDE has not started its notifications yet. Try again in a moment.",
+      "queueFull": "This task is running and 10 more runs already wait for it."
     },
     "questionGone": "This question was already answered.",
     "runMoved": "The run changed since this screen was drawn. Check it and try again.",
@@ -1253,8 +1265,11 @@
     "projects": "Projects",
     "calendar": "Calendar",
     "tasks": "Tasks",
+    "notices": "Inbox",
     "withDue_one": "{{tab}}, {{count}} due",
-    "withDue_other": "{{tab}}, {{count}} due"
+    "withDue_other": "{{tab}}, {{count}} due",
+    "withWaiting_one": "{{tab}}, {{count}} waiting",
+    "withWaiting_other": "{{tab}}, {{count}} waiting"
   },
   "planning": {
     "oldIde": {
@@ -1430,6 +1445,85 @@
       "open": "Open",
       "resolved": "Resolved",
       "resolvedBy": "Resolved by {{who}} · {{when}}"
+    }
+  },
+  "notices": {
+    "title": "Notifications",
+    "loading": "Getting the notifications",
+    "waiting_one": "{{count}} waiting for you",
+    "waiting_other": "{{count}} waiting for you",
+    "none": "Nothing waits for you",
+    "open": "Open",
+    "closed": "Closed",
+    "showMore_one": "Show {{count}} more",
+    "showMore_other": "Show {{count}} more",
+    "cut": "Not every notification fit. The older ones are in the IDE.",
+    "unread": "New",
+    "quiet": "Quiet",
+    "empty": {
+      "title": "No notifications",
+      "description": "Questions, reports and messages of this IDE show up here."
+    },
+    "oldIde": {
+      "title": "Update the IDE",
+      "description": "This version of Agentic Workstation does not send its notifications to the phone yet."
+    },
+    "gone": "This notification is no longer in the IDE.",
+    "notice": "Notification",
+    "kinds": {
+      "question": "Question",
+      "permission": "Permission",
+      "plan": "Plan",
+      "report": "Report",
+      "failure": "Failed",
+      "message": "Message",
+      "reminder": "Reminder"
+    },
+    "actions": {
+      "dismiss": "Dismiss",
+      "open": "Open",
+      "reply": "Reply",
+      "allow": "Allow",
+      "deny": "Deny",
+      "approve": "Approve plan",
+      "revise": "Keep planning",
+      "answer": "Send answer",
+      "showRun": "Show run",
+      "showCalendar": "Show calendar",
+      "syncCalendar": "Sync now",
+      "openChat": "Open in chat",
+      "runAgain": "Run again",
+      "resume": "Continue",
+      "run": "Run now"
+    },
+    "words": "Add words (optional)",
+    "wordsPlaceholder": "Goes with Reply and Run",
+    "atComputer": "Some buttons work only at the computer.",
+    "wantsTool": "Wants to use {{tool}}",
+    "closedWith": "Closed: {{outcome}}",
+    "outcomes": {
+      "dismissed": "dismissed",
+      "withdrawn": "no longer asked",
+      "cancelled": "cancelled",
+      "answered": "answered"
+    },
+    "progress": {
+      "queued": "Queued: starts when the current run ends",
+      "running": "Running now",
+      "done": "The run is done",
+      "failed": "The run or its check failed",
+      "stopped": "The run was stopped",
+      "quiet": "The check found nothing new",
+      "sent": "Sent to the queue"
+    },
+    "progressShort": {
+      "queued": "Queued",
+      "running": "Running",
+      "done": "Done",
+      "failed": "Failed",
+      "stopped": "Stopped",
+      "quiet": "No news",
+      "sent": "Sent"
     }
   }
 }

@@ -3966,7 +3966,14 @@
       "waitingYou": "Waiting for you",
       "sleeping": "Waiting: {{reason}}",
       "nextCheck": "next check {{when}}",
-      "wakesAt": "wakes {{when}}"
+      "wakesAt": "wakes {{when}}",
+      "checking": "Checking…",
+      "queued_one": "{{count}} run waits",
+      "queued_other": "{{count}} runs wait",
+      "spentOf": "${{spent}} of ${{cap}} today",
+      "spent": "${{spent}} today",
+      "folded_one": "{{count}} time, last at {{last}}",
+      "folded_other": "{{count}} times, last at {{last}}"
     },
     "schedule": {
       "manual": "Only when started by hand",
@@ -4012,7 +4019,10 @@
     "skips": {
       "busy": "The previous run was still going",
       "missed": "The computer was off at the due time",
-      "person": "You skipped this run"
+      "person": "You skipped this run",
+      "quiet": "The check found nothing new",
+      "checkFailed": "The check failed",
+      "budget": "The daily spending cap is reached"
     },
     "failures": {
       "noClaude": "Claude Code is not installed or not found.",
@@ -4027,7 +4037,8 @@
       "wakeLimit": "The goal woke up too many times today and was stopped.",
       "expired": "The goal ran out of its days without a result.",
       "gaveUp": "The goal could not be reached.",
-      "chatOnly": "Antigravity works only in its own chat: Google does not allow it to run unattended."
+      "chatOnly": "Antigravity works only in its own chat: Google does not allow it to run unattended.",
+      "checkFailed": "The check before the run failed."
     },
     "codes": {
       "taskGone": "The task is gone.",
@@ -4054,7 +4065,9 @@
       "expired": "The goal ran out of its days.",
       "gaveUp": "The goal could not be reached.",
       "chatOnly": "Antigravity works only in its own chat: pick another AI for this task.",
-      "unknown": "Something went wrong."
+      "unknown": "Something went wrong.",
+      "badCheck": "The check needs 1 to 10 web addresses like https://teams.microsoft.com.",
+      "queueFull": "This task is running and 10 more runs already wait for it."
     },
     "form": {
       "newTitle": "New task",
@@ -4189,9 +4202,51 @@
       "remove": "Delete task",
       "help": {
         "label": "About the task form",
-        "text": "With AI: say in your own words what to do and when, then press Write task. The window closes and AI writes the name, the instruction for the run and the schedule in the background - you can cancel it in the list. The task is saved as soon as it is written: edit it any time. The project, model, effort and permissions come from this form, AI does not pick them.\n\nInterval: a run every few minutes or hours on the days you pick. Add hours to run only inside them: the first run at the start, then every step up to the end, the end included. An end earlier than the start runs past midnight. No hours - all day from midnight. No days picked - every day.\n\nThe task runs as a new Claude Code conversation in the project folder, with its CLAUDE.md, hooks and connectors, on the model and effort you pick. Default - as set for new chat tabs.\n\nProject: a new task belongs to the open project. When you edit a task, pick another project to move it there: its next runs go there, with that project's CLAUDE.md and connectors. Past runs stay where they ran - their conversations live in that folder. A task moves only when none of its runs is going and its goal is not asleep.\n\nUntil done: the goal keeps going over days. Its checks run on Haiku with low effort - only the real work uses the model you pick. Writing to people: by default every message waits for your Allow.\n\nPermissions: “Ask me” sends every permission request to Notifications and the run waits for your button. The other modes let Claude act on its own - pick them for tasks you trust.\n\nTimes are this computer's local time."
+        "text": "With AI: say in your own words what to do and when, then press Write task. The window closes and AI writes the name, the instruction for the run and the schedule in the background - you can cancel it in the list. The task is saved as soon as it is written: edit it any time. The project, model, effort and permissions come from this form, AI does not pick them.\n\nInterval: a run every few minutes or hours on the days you pick. Add hours to run only inside them: the first run at the start, then every step up to the end, the end included. An end earlier than the start runs past midnight. No hours - all day from midnight. No days picked - every day.\n\nThe task runs as a new Claude Code conversation in the project folder, with its CLAUDE.md, hooks and connectors, on the model and effort you pick. Default - as set for new chat tabs.\n\nProject: a new task belongs to the open project. When you edit a task, pick another project to move it there: its next runs go there, with that project's CLAUDE.md and connectors. Past runs stay where they ran - their conversations live in that folder. A task moves only when none of its runs is going and its goal is not asleep.\n\nUntil done: the goal keeps going over days. Its checks run on Haiku with low effort - only the real work uses the model you pick. Writing to people: by default every message waits for your Allow.\n\nPermissions: “Ask me” sends every permission request to Notifications and the run waits for your button. The other modes let Claude act on its own - pick them for tasks you trust.\n\nTimes are this computer's local time.\n\nCheck before run: a command the IDE runs in the project folder before every scheduled run, without AI. If it prints nothing, there is no run and nothing is spent - the history shows a quiet “No news” line. If it prints something, the run starts and gets the output: where the prompt says {{check}}, or at the end. If it fails or times out, one notification says why; the same error again stays quiet, and you hear once when it works again. The command finds a folder in AW_CHECK_STATE_DIR to remember what it already reported. Read Chrome pages lets it read the listed sites in a background tab of your Chrome that never comes to the front: the command gets AW_BROWSER_URL and AW_BROWSER_TOKEN for the time of the check. Run now checks first too.\n\nDaily spending cap: when the runs of a day cost this much, scheduled runs wait until tomorrow and one notification says so. Run now and buttons in notifications still work.\n\nInstructions: Full reads everything a chat tab reads. Project only skips your own CLAUDE.md, memory and settings. Task only reads nothing but the prompt and the IDE connectors - a run that starts every few minutes costs several times less. Codex and Kimi run only with full instructions."
       },
-      "removeSure": "Delete for good"
+      "removeSure": "Delete for good",
+      "check": {
+        "on": "Check before run",
+        "onHint": "A command decides if there is work. It prints nothing - no run, no cost.",
+        "command": "Check command",
+        "commandPlaceholder": "node scripts/new-messages.js",
+        "timeout": "Check timeout",
+        "seconds_one": "{{count}} second",
+        "seconds_other": "{{count}} seconds",
+        "minutes_one": "{{count}} minute",
+        "minutes_other": "{{count}} minutes",
+        "browser": "Read Chrome pages",
+        "browserHint": "The command reads pages of your Chrome in a background tab.",
+        "profile": "Chrome profile",
+        "profilePlaceholder": "The profile of this project",
+        "origins": "Pages it may read",
+        "originsPlaceholder": "https://teams.microsoft.com",
+        "last": "Last check",
+        "outcomes": {
+          "quiet": "nothing new",
+          "work": "found work",
+          "failed": "failed"
+        }
+      },
+      "dailyBudget": "Daily spending cap",
+      "noDailyBudget": "No cap",
+      "instructions": "Instructions",
+      "instructionsUnsupported": "Only Claude Code and OpenCode can run a task with fewer instructions",
+      "instructionLevels": {
+        "full": {
+          "label": "Full",
+          "note": "Like a chat tab: CLAUDE.md files, memory, settings, hooks and skills"
+        },
+        "project": {
+          "label": "Project only",
+          "note": "The project's CLAUDE.md, hooks and settings, without your own"
+        },
+        "taskOnly": {
+          "label": "Task only",
+          "note": "Just the prompt and the IDE connectors: the cheapest start"
+        }
+      },
+      "dailyBudgetValue": "${{amount}} a day"
     },
     "writing": {
       "text": "AI is writing the task…",
@@ -4249,6 +4304,14 @@
         "finished": "Finished",
         "limit": "Reached a limit"
       }
+    },
+    "skipStates": {
+      "busy": "Busy",
+      "missed": "Missed",
+      "person": "Skipped",
+      "quiet": "No news",
+      "checkFailed": "Check failed",
+      "budget": "Over cap"
     }
   },
   "inbox": {
@@ -4283,7 +4346,8 @@
       "resume": "Continue",
       "dismissRead": "Dismiss read",
       "expand": "Expand",
-      "collapse": "Collapse"
+      "collapse": "Collapse",
+      "run": "Run now"
     },
     "kinds": {
       "question": "Question",
@@ -4333,7 +4397,11 @@
       "badTime": "Pick a time in the future.",
       "noTitle": "Write what to remind you about.",
       "failed": "Pick an answer first.",
-      "runBusy": "This task is already running."
+      "runBusy": "This task is already running.",
+      "taskGone": "The task this button starts is gone.",
+      "cardGone": "This tracker card is not on the board.",
+      "sendFailed": "The card did not go to a queue: check its scenario.",
+      "queueFull": "This task is running and 10 more runs already wait for it."
     },
     "remind": {
       "title": "Remind me",
@@ -4360,6 +4428,19 @@
       "today": "Today",
       "tomorrow": "Tomorrow",
       "yesterday": "Yesterday"
+    },
+    "reasons": {
+      "checkRecovered": "The check works again.",
+      "budgetReached": "Reached its daily spending cap of ${{cap}}. Scheduled runs wait until tomorrow."
+    },
+    "progress": {
+      "queued": "Queued: starts when the current run ends",
+      "running": "Running now",
+      "done": "The run is done",
+      "failed": "The run or its check failed - see the task",
+      "stopped": "The run was stopped",
+      "quiet": "The check found nothing new",
+      "sent": "Sent to the queue"
     }
   },
   "providerWords": {

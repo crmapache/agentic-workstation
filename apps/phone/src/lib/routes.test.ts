@@ -76,6 +76,8 @@ const EXAMPLES: { [N in Route['name']]: Extract<Route, { name: N }>[] } = {
       cardId: '9dedfc1e-b2aa-40b3-85f5-1d7a6079a4a7',
     },
   ],
+  notices: [{ name: 'notices', agentId: AGENT }],
+  notice: [{ name: 'notice', agentId: AGENT, itemId: '0e0b5a54-7a51-4f43-9d0e-6a1c2b3d4e01' }],
   notFound: [],
 }
 
@@ -108,6 +110,12 @@ describe('адреса экранов', () => {
     })
 
     expect(path).toBe(`/m/${AGENT}/p/${PROJECT}/r/r-1/log/build%3Acard%3A1`)
+  })
+
+  it('уведомления - вкладка машины, уведомление - к ленте; id с разделителем - не экран', () => {
+    expect(parentOf({ name: 'notices', agentId: AGENT })).toEqual({ name: 'machines' })
+    expect(parentOf(EXAMPLES.notice[0] as Route)).toEqual({ name: 'notices', agentId: AGENT })
+    expect(parseRoute(`/m/${AGENT}/notices/a.b`)).toEqual({ name: 'notFound' })
   })
 
   it('календарь и задачи - вкладки машины; встреча - к своему дню, карточка - к доске', () => {

@@ -1,36 +1,35 @@
 import type {
   InboxItem,
   InboxState,
-  InboxAction,
   InboxOutcome,
   InboxActRequest,
+  InboxProgressState,
   InboxReminderRequest,
 } from '@shared/inbox'
 import { isInboxAsking } from '@shared/inbox'
-import type { ProviderId } from '@shared/providers'
-import type { Task, TaskRun, TaskOutcome } from '@shared/tasks'
+import type { Task, TaskRun } from '@shared/tasks'
 
 import type { JsonFile } from '../storage/json-file'
-import { pressedNote } from '../tasks/task-briefing'
-import type { TaskAnswer } from '../tasks/task-desk'
-import type { TaskService, TaskInboxPort } from '../tasks/task-service'
+import type { TaskInboxPort } from '../tasks/task-service'
 import type { CardAsk } from '../scenarios/engine/run-mail'
-import { askItem, blankItem, finishItem, goalWaitsItem } from './inbox-items'
+import type { InboxCards } from './inbox-cards'
+import {
+  askItem,
+  blankItem,
+  budgetItem,
+  finishItem,
+  goalWaitsItem,
+  checkFailedItem,
+  checkRecoveredItem,
+} from './inbox-items'
 import { BODY_MAX, TITLE_MAX } from './inbox-notice'
-import { itemOf, closeItem, isFromChat, pruneItems, settleStale } from './inbox-rules'
+import { InboxPress } from './inbox-press'
+import type { InboxRoutes } from './inbox-press'
+import { itemOf, closeItem, keyedPost, isFromChat, pruneItems, settleStale } from './inbox-rules'
+
+export type { ChatOrigin, InboxRoutes } from './inbox-press'
 
 export type StoredInbox = { items: InboxItem[] }
-
-/** Разговор панели, приславший уведомление: куда вернуть нажатие кнопки. */
-export type ChatOrigin = { provider: ProviderId; conversationId: string; sessionId: string }
-
-/** Куда уходят нажатия: прогоны заданий, разговоры панели, открыть файл или адрес. */
-export type InboxRoutes = {
-  tasks: Pick<TaskService, 'answer' | 'tell' | 'resume' | 'again' | 'openChat'>
-  sendToChat: (origin: ChatOrigin, projectPath: string, text: string) => Promise<boolean>
-  openPath: (path: string) => Promise<boolean>
-  openUrl: (url: string) => boolean
-}
 
 export type InboxEvents = {
   onState: (state: InboxState) => void
@@ -39,8 +38,6 @@ export type InboxEvents = {
 }
 
 const DISMISSED_QUESTION = 'The person dismissed this without an answer.'
-const DECLINED = 'The person declined.'
-const KEEP_PLANNING = 'The person did not approve the plan. Keep planning.'
 
 /**
  * Уведомления IDE (ADR 0069): одна лента на IDE, файлом `inbox.json` в userData. Вопросы и
@@ -52,16 +49,35 @@ export class InboxService implements TaskInboxPort {
   routes: InboxRoutes | null = null
   /** Синк всех календарей, кнопкой карточки календаря; ставит календарь при старте (ADR 0116). */
   calendarSync: (() => void) | null = null
-  /** Уведомления, чья кнопка нажата и ответ ещё идёт. */
-  private readonly pressing = new Set<string>()
+  /** Карточки трекера кнопок open и run (ADR 0243); ставит связка, когда поднялся трекер. */
+  cards: InboxCards | null = null
   /** Вопросы, ответа на которые ждёт сам вызов (хранилище, ADR 0168): id → ответ. */
   private readonly holds = new Map<string, (choice: string | null) => void>()
+  private readonly press: InboxPress
 
   private constructor(
     private readonly file: JsonFile<StoredInbox>,
     private readonly events: InboxEvents,
     private items: InboxItem[],
-  ) {}
+  ) {
+    this.press = new InboxPress({
+      item: (id) => this.items.find((one) => one.id === id),
+      view: () => this.view(),
+      close: (id, outcome) => this.close(id, outcome),
+      withdrew: (id) =>
+        this.update(
+          (one) => one.id === id,
+          (one) => ({ ...one, outcome: 'withdrawn' }),
+        ),
+      markRead: (ids) => this.markRead(ids),
+      dismiss: (ids) => this.dismiss(ids),
+      progress: (id, state, runId) => this.progress(id, state, runId),
+      routes: () => this.routes,
+      cards: () => this.cards,
+      calendarSync: () => this.calendarSync,
+      held: (id) => this.holds.get(id),
+    })
+  }
 
   static async load(file: JsonFile<StoredInbox>, events: InboxEvents): Promise<InboxService> {
     const raw = (await file.read()) as { items?: unknown } | null
@@ -81,15 +97,19 @@ export class InboxService implements TaskInboxPort {
     return this.items
   }
 
-  /** Новое уведомление; со сроком в будущем - ждёт своего такта. */
+  /**
+   * Новое уведомление; со сроком в будущем - ждёт своего такта. С ключом (ADR 0243) встаёт на
+   * место прежнего с тем же ключом в том же проекте (`keyedPost`); то же самое, что уже на виду, -
+   * без нового звука и баннера.
+   */
   post(item: InboxItem): InboxItem {
     const now = Date.now()
-    const posted = item.deliverAt <= now ? { ...item, arrivedAt: now } : item
+    const { posted, replaced, same } = keyedPost(this.items, item, now)
 
-    this.items = pruneItems([posted, ...this.items], now)
+    this.items = pruneItems([posted, ...this.items.filter((one) => one.id !== replaced)], now)
     this.changed()
 
-    if (posted.arrivedAt) this.events.onArrived(posted)
+    if (posted.arrivedAt && !same) this.events.onArrived(posted)
 
     return posted
   }
@@ -163,6 +183,29 @@ export class InboxService implements TaskInboxPort {
     this.post(goalWaitsItem(run))
   }
 
+  checkFailed(task: Task, detail: string): void {
+    this.post(checkFailedItem(task, detail))
+  }
+
+  checkRecovered(task: Task): void {
+    this.post(checkRecoveredItem(task))
+  }
+
+  budgetReached(task: Task): void {
+    this.post(budgetItem(task))
+  }
+
+  /** Ход запуска, начатого кнопкой run (ADR 0243): поставлено, идёт, итог. */
+  progress(itemId: string, state: InboxProgressState, runId: string): void {
+    this.update(
+      (item) => item.id === itemId,
+      (item) => ({
+        ...item,
+        progress: { state, runId: runId || item.progress?.runId || '', at: Date.now() },
+      }),
+    )
+  }
+
   markRead(ids: readonly string[]): InboxState {
     const now = Date.now()
 
@@ -229,111 +272,9 @@ export class InboxService implements TaskInboxPort {
     return { ok: true, state: this.view() }
   }
 
-  /**
-   * Нажатие кнопки: ответ туда, откуда уведомление пришло, и закрытие, если ответ дан. Второе
-   * нажатие, пока первое ещё идёт (двойной клик, кнопка в углу и на виде), ничего не делает:
-   * «продолжить» дважды подняло бы два процесса на один разговор.
-   */
-  async act(request: InboxActRequest): Promise<InboxOutcome> {
-    if (this.pressing.has(request.itemId)) return { ok: true, state: this.view() }
-
-    this.pressing.add(request.itemId)
-
-    try {
-      return await this.press(request)
-    } finally {
-      this.pressing.delete(request.itemId)
-    }
-  }
-
-  private async press({ itemId, actionId, text, answers }: InboxActRequest): Promise<InboxOutcome> {
-    const item = this.items.find((one) => one.id === itemId)
-    const button = item?.actions.find((one) => one.id === actionId)
-    const routes = this.routes
-
-    if (!item || item.doneAt !== 0) return { ok: false, code: 'itemGone' }
-
-    const held = this.holds.get(item.id)
-
-    // Вопрос, ответа которого ждёт вызов (hold): закрыть и отдать ответ ему, а не прогону. Ему
-    // маршруты не нужны - ответ уходит в главный процесс, а не в разговор.
-    if (held && button && (button.kind === 'allow' || button.kind === 'deny')) {
-      this.close(item.id, button.label || button.kind)
-      held(button.kind === 'allow' ? button.value || 'allow' : null)
-
-      return { ok: true, state: this.view() }
-    }
-
-    if (!button || !routes) return { ok: false, code: 'actionGone' }
-
-    const runId = item.origin.kind === 'task' ? item.origin.runId : ''
-    // Ответ на вопросы помнится словами ответа: «Hello», а не «Send answer».
-    const label =
-      button.kind === 'answer' && answers
-        ? Object.values(answers).join('; ').slice(0, 120)
-        : button.label || button.kind
-    const done = (outcome: TaskOutcome): InboxOutcome => {
-      if (!outcome.ok)
-        return { ok: false, code: outcome.code === 'runBusy' ? 'runBusy' : 'runGone' }
-
-      this.close(item.id, label)
-
-      return { ok: true, state: this.view() }
-    }
-    // Ответ на вопрос прогона: уведомление закрывается нажатой кнопкой до ответа - прогон снимает
-    // вопрос сразу, и закрытие «вопрос снят» иначе встало бы первым.
-    const answer = (reply: TaskAnswer): InboxOutcome => {
-      this.close(item.id, label)
-
-      if (routes.tasks.answer(runId, item.requestId, reply)) return { ok: true, state: this.view() }
-
-      this.update(
-        (one) => one.id === item.id,
-        (one) => ({ ...one, outcome: 'withdrawn' }),
-      )
-
-      return { ok: false, code: 'runGone' }
-    }
-
-    switch (button.kind) {
-      case 'dismiss':
-        return this.dismiss([item.id])
-      case 'showRun':
-      case 'showCalendar':
-        return { ok: true, state: this.markRead([item.id]) }
-      case 'syncCalendar':
-        if (!this.calendarSync) return { ok: false, code: 'actionGone' }
-
-        this.calendarSync()
-        this.close(item.id, label)
-
-        return { ok: true, state: this.view() }
-      case 'open':
-        return this.open(item, button)
-      case 'openChat':
-        this.markRead([item.id])
-
-        return (await routes.tasks.openChat(runId)).ok
-          ? { ok: true, state: this.view() }
-          : { ok: false, code: 'runGone' }
-      case 'reply':
-        return this.reply(item, button, text)
-      case 'allow':
-      case 'approve':
-        return answer({ kind: 'allow' })
-      case 'deny':
-        return answer({ kind: 'deny', message: text.trim() || DECLINED })
-      case 'revise':
-        return answer({ kind: 'deny', message: text.trim() || KEEP_PLANNING })
-      case 'answer':
-        if (!answers || Object.keys(answers).length === 0) return { ok: false, code: 'failed' }
-
-        return answer({ kind: 'answers', answers })
-      case 'runAgain':
-        return done(await routes.tasks.again(runId))
-      case 'resume':
-        return done(await routes.tasks.resume(runId))
-    }
+  /** Нажатие кнопки (InboxPress): ответ туда, откуда уведомление пришло. */
+  act(request: InboxActRequest): Promise<InboxOutcome> {
+    return this.press.act(request)
   }
 
   /** Закрыть уведомление словом, если оно ещё открыто. */
@@ -342,38 +283,6 @@ export class InboxService implements TaskInboxPort {
       (item) => item.id === itemId,
       (item) => closeItem(item, outcome, Date.now()),
     )
-  }
-
-  private async open(item: InboxItem, button: InboxAction): Promise<InboxOutcome> {
-    const routes = this.routes
-    const target = button.value
-    const opened = /^https?:\/\//i.test(target)
-      ? (routes?.openUrl(target) ?? false)
-      : ((await routes?.openPath(target)) ?? false)
-
-    this.markRead([item.id])
-
-    return opened ? { ok: true, state: this.view() } : { ok: false, code: 'openFailed' }
-  }
-
-  /** Кнопка ответа от ИИ: слова в разговор, приславший уведомление (прогон или вкладку). */
-  private async reply(item: InboxItem, button: InboxAction, text: string): Promise<InboxOutcome> {
-    const routes = this.routes
-    const said = [button.value, text].filter((one) => one.trim()).join('\n')
-    const note = pressedNote(item.title, button.label, said)
-    const { origin } = item
-    const sent =
-      origin.kind === 'task'
-        ? (await routes?.tasks.tell(origin.runId, note))?.ok === true
-        : origin.kind === 'chat'
-          ? ((await routes?.sendToChat(origin, item.projectPath, note)) ?? false)
-          : false
-
-    if (!sent) return { ok: false, code: origin.kind === 'chat' ? 'chatGone' : 'runGone' }
-
-    this.close(item.id, button.label)
-
-    return { ok: true, state: this.view() }
   }
 
   private update(match: (item: InboxItem) => boolean, edit: (item: InboxItem) => InboxItem) {

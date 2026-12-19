@@ -16,11 +16,16 @@ export type PushStrings = {
   titles: Record<PushReason, string>
   bodies: Record<Exclude<PushReason, 'held'>, string> & {
     limitUnknown: string
+    /** Уведомление IDE без проекта (ADR 0245): «где» сказать нечем. */
+    noticeAlone: string
     held: Record<'stopAfter' | 'failed' | 'refused', string>
   }
 }
 
-/** Что показать: заголовок, текст, тег (новое того же разговора заменяет старое), куда вести. */
+/**
+ * Что показать: заголовок, текст, тег (новое того же разговора, очереди или ключа уведомления IDE
+ * заменяет старое), куда вести.
+ */
 export type ShownPush = { title: string; body: string; tag: string; url: string }
 
 /** Общий тег на «IDE ждёт тебя»: нераскрытое не копится стопкой. */
@@ -37,6 +42,8 @@ const routeOf = (agentId: string, route: PushNotice['route']): Route => {
       return { name: 'queue', agentId, ...route }
     case 'run':
       return { name: 'run', agentId, ...route }
+    case 'notice':
+      return { name: 'notice', agentId, itemId: route.itemId }
   }
 }
 
@@ -53,6 +60,7 @@ const bodyOf = (
 
   if (notice.reason === 'limit' && notice.until <= 0)
     return fill(strings.bodies.limitUnknown, values)
+  if (notice.reason === 'notice' && !notice.project) return fill(strings.bodies.noticeAlone, values)
 
   return fill(strings.bodies[notice.reason], values)
 }

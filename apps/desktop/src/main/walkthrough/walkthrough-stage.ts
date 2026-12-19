@@ -1,5 +1,4 @@
 import type {
-  MarkBox,
   MarkPoint,
   WalkthroughLit,
   WalkthroughPen,
@@ -11,6 +10,7 @@ import type { Rect, Display } from '../computer/computer-geometry'
 import { windowsChangedAt } from '../computer/computer-seen'
 import type { Glance } from '../computer/computer-seen'
 import type { Timer } from '../voice/call/utterances'
+import type { LitBox } from './walkthrough-fit'
 import { isDrawn, boxAnchors, strokeAnchors } from './walkthrough-marks'
 
 /** Что рисует окно меток: в точках окна (origin - его левый верхний угол на экране). */
@@ -56,7 +56,7 @@ export type ScreenStroke = {
   seen: boolean
 }
 
-type Lit = { box: MarkBox; glance: Glance }
+type Lit = LitBox & { glance: Glance }
 
 type Stroke = ScreenStroke & { glance: Glance }
 
@@ -155,10 +155,11 @@ export class WalkthroughStage {
   }
 
   /**
-   * Подсветить область (в точках экрана) на дисплее снимка модели. keep - рядом с прежними, иначе
-   * вместо них; пометки человека, которые модель уже видела, уходят вместе с прежней подсветкой.
+   * Подсветить область (в точках экрана, с полем выреза) на дисплее снимка модели. keep - рядом с
+   * прежними, иначе вместо них; пометки человека, которые модель уже видела, уходят вместе с
+   * прежней подсветкой.
    */
-  light(display: Display, box: MarkBox, glance: Glance, keep: boolean): void {
+  light(display: Display, { box, pad }: LitBox, glance: Glance, keep: boolean): void {
     if (!this.owner) return
 
     if (this.display?.id !== display.id) {
@@ -172,7 +173,7 @@ export class WalkthroughStage {
       this.strokes = this.strokes.filter((stroke) => !stroke.seen)
     }
 
-    this.lit = [...this.lit, { box, glance }]
+    this.lit = [...this.lit, { box, pad, glance }]
     this.render()
   }
 
@@ -289,7 +290,7 @@ export class WalkthroughStage {
     })
 
     return {
-      lit: this.lit.map(({ box }, slot) => ({ slot, box: { ...box, ...local(box) } })),
+      lit: this.lit.map(({ box, pad }, slot) => ({ slot, box: { ...box, ...local(box) }, pad })),
       strokes: this.strokes.map(({ id, pen, points }) => ({ id, pen, points: points.map(local) })),
     }
   }

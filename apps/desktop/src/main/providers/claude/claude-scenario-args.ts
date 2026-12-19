@@ -4,6 +4,7 @@ import { MODEL_NAME_PATTERN } from '@shared/panel-prefs'
 import { cliPermissionMode } from '../../claude/cli/cli-args'
 import type { CliFeatures } from '../../claude/cli/cli-features'
 import type { SessionSpec } from '../../scenarios/engine/scenario-session'
+import { instructionArgs } from './claude-instructions'
 
 /** Режимы, которые сценарий может дать карточке; manual - старое имя «спрашивать». */
 const MODES = new Set(['acceptEdits', 'plan', 'bypassPermissions', 'auto'])
@@ -13,9 +14,14 @@ const MODES = new Set(['acceptEdits', 'plan', 'bypassPermissions', 'auto'])
  * управляющими запросами (без `--permission-prompt-tool stdio` CLI молча отказывает во всём,
  * что требует разрешения), брифинг одной строкой. Модель и усилие из файла сценария - только
  * если похожи на имя: аргумент с переводом строки или кавычкой резал бы команду. Слои
- * настроек - все, как у панели: процесс поднимается без `--setting-sources`.
+ * настроек - все, как у панели: процесс поднимается без `--setting-sources`, кроме задания с
+ * уровнем инструкций ниже полного (ADR 0242, claude-instructions.ts).
  */
-export const scenarioArgs = (spec: SessionSpec, features: CliFeatures): string[] => {
+export const scenarioArgs = (
+  spec: SessionSpec,
+  features: CliFeatures,
+  settingsFile: string | null = null,
+): string[] => {
   const mode = MODES.has(spec.permissionMode)
     ? spec.permissionMode
     : cliPermissionMode('default', features)
@@ -45,5 +51,7 @@ export const scenarioArgs = (spec: SessionSpec, features: CliFeatures): string[]
     '--strict-mcp-config',
     ...(spec.mcpConfig ? ['--mcp-config', spec.mcpConfig] : []),
     ...(spec.allowedTools?.length ? ['--allowedTools', spec.allowedTools.join(',')] : []),
+    // Уровень инструкций задания (ADR 0242); полные - ничего не добавляют.
+    ...instructionArgs(spec.instructions, settingsFile),
   ]
 }

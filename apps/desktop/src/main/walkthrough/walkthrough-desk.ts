@@ -3,11 +3,14 @@ import type { MarkPoint, WalkthroughPen, WalkthroughPanelView } from '@shared/wa
 
 import type { Aim } from '../computer/computer-agent'
 import { ComputerError, asComputerError } from '../computer/computer-error'
+import type { Rect, Display } from '../computer/computer-geometry'
 import { windowsChangedAt } from '../computer/computer-seen'
 import type { Glance } from '../computer/computer-seen'
 import type { Timer } from '../voice/call/utterances'
 import type { WalkthroughCall } from './walkthrough-call'
 import { boundedSpeech } from './walkthrough-call'
+import { fitOnScreen } from './walkthrough-fit'
+import type { ScreenSample } from './walkthrough-fit'
 import { WalkthroughListen } from './walkthrough-listen'
 import { boxOf, boxAnchors } from './walkthrough-marks'
 import type { WalkthroughRemote } from './walkthrough-remote'
@@ -36,6 +39,8 @@ export type WalkthroughPorts = {
   sharesMouse?: boolean | undefined
   /** Окно IDE сейчас не в фокусе: звонок мог начаться, когда человек уже ушёл из IDE. */
   isAway?: (() => boolean) | undefined
+  /** Пиксели области экрана: по ним подсветка прилегает к содержимому (ADR 0246). */
+  sample?: ((display: Display, region: Rect) => Promise<ScreenSample>) | undefined
 }
 
 /** Ответ подсветки: не встала (почему; look - модели нужен свежий снимок) или встала в такт. */
@@ -167,7 +172,13 @@ export class WalkthroughDesk {
 
     this.beginShow(conversationId, call)
 
-    const box = boxOf([aim.toScreen(corners[0]), aim.toScreen(corners[1])])
+    const { display } = aim
+    const { sample } = this.ports
+    const lit = await fitOnScreen(
+      sample && ((region) => sample(display, region)),
+      display.bounds,
+      boxOf([aim.toScreen(corners[0]), aim.toScreen(corners[1])]),
+    )
     const glance = this.ports.computer.glance()
     const { spoken: prior } = await this.spokenSoFar(call)
     const narration = call.say(say)
@@ -186,13 +197,13 @@ export class WalkthroughDesk {
 
       if (isStale()) return
 
-      if (windowsChangedAt(glance, this.ports.computer.glance(), boxAnchors(box))) {
+      if (windowsChangedAt(glance, this.ports.computer.glance(), boxAnchors(lit.box))) {
         this.notes.set(conversationId, SKIPPED)
 
         return
       }
 
-      this.ports.stage.light(aim.display, box, glance, keep)
+      this.ports.stage.light(display, lit, glance, keep)
 
       // Подсветка держится, пока звучит её фраза: следующая встанет после неё.
       if (!(await boundedSpeech(narration.spoken, this.ports.timer, call))) this.spokenOver()

@@ -1,4 +1,5 @@
 import type { FeedPatch } from '@shared/conversation-feed'
+import type { InboxItem } from '@shared/inbox'
 import type { ConversationCall } from '@shared/panel-prefs'
 import type { RemoteView } from '@shared/remote'
 import type { ScenarioRun } from '@shared/scenario-runs'
@@ -168,6 +169,23 @@ export class RemoteService {
   /** Календарь или трекер поменялись: телефону - их новые версии (ADR 0232). */
   planningChanged(): void {
     this.line?.planningChanged()
+  }
+
+  /**
+   * Лента уведомлений поменялась (ADR 0245): номер её перемены растёт и при выключенной связи -
+   * телефон, подключившись, сверит его со своим, - а телефонам на связи - новый список машины.
+   */
+  inboxChanged(): void {
+    const port = this.deps.ports.inbox
+
+    if (port) port.revision += 1
+
+    this.line?.inboxChanged()
+  }
+
+  /** Уведомление стало видно (не тихое): важное телефону не на связи - пушем (ADR 0245). */
+  inboxArrived(item: InboxItem): void {
+    this.line?.inboxArrived(item)
   }
 
   workspaceChanged(): void {

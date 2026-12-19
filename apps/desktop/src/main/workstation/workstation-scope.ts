@@ -148,7 +148,7 @@ const scopedTasks = (tasks: TasksPort, allowed: (path: string) => boolean): Task
     remove: (taskId) => (taskOf(taskId), tasks.remove(taskId)),
     setEnabled: (taskId, enabled) => (taskOf(taskId), tasks.setEnabled(taskId, enabled)),
     skipNext: (taskId, skip) => (taskOf(taskId), tasks.skipNext(taskId, skip)),
-    runNow: (taskId) => (taskOf(taskId), tasks.runNow(taskId)),
+    runNow: (taskId, said) => (taskOf(taskId), tasks.runNow(taskId, said)),
     stop: (runId) => (runOf(runId), tasks.stop(runId)),
     tell: (runId, text) => (runOf(runId), tasks.tell(runId, text)),
     wake: (runId) => (runOf(runId), tasks.wake(runId)),

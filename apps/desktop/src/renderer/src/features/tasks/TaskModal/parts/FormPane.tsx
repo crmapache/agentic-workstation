@@ -9,6 +9,7 @@ import { TextField } from '@agentic-workstation/ui/TextField'
 
 import styles from '../TaskModal.module.scss'
 import type { FormPaneProps } from '../TaskModal.types'
+import { CheckFields } from './CheckFields'
 import { GoalFields } from './GoalFields'
 import { ProjectField } from './ProjectField'
 import { RunOptions } from './RunOptions'
@@ -62,6 +63,7 @@ export const FormPane = ({ task, draft, schedule, onChange, onChangeSchedule }: 
           onChange={onChangeSchedule}
         />
       )}
+      {!isGoal && <CheckFields task={task} draft={draft} onChange={onChange} />}
       {task && (
         <ProjectField
           task={task}

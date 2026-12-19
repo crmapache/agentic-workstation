@@ -1,6 +1,7 @@
-import type { ToolAccess } from '@shared/connectors'
+import type { ToolAccess, ConnectorKind } from '@shared/connectors'
 import type { GoalOutbound } from '@shared/goals'
 
+import type { StoredConnector } from './connector-store'
 import { isToolEnabled } from './tool-access'
 
 /** Вызов отправки людям, который поручение просит подтвердить: где, что и с чем. */
@@ -24,19 +25,58 @@ export type OutboundGate = {
 }
 
 /**
+ * Отправка сообщения со сверкой прямо перед нажатием (ADR 0240): send у Browser и Computer Use.
+ * Сверку держит сам инструмент, а правило «людям - только одобренный текст» - пояснение, поэтому
+ * в обычном разговоре она открыта, пока человек не выключит её сам (ADR 0247): иначе модель
+ * писала бы людям голым Enter, без сверки.
+ */
+export const CHECKED_SEND: Partial<Record<ConnectorKind, string>> = {
+  browser: 'send',
+  computer: 'send',
+}
+
+export const isCheckedSend = (kind: ConnectorKind, tool: string): boolean =>
+  CHECKED_SEND[kind] === tool
+
+/**
  * Открыт ли инструмент разговору. Обычный разговор - как настроил человек (отправка выключена,
- * пока он не включит). Поручение со своим правилом: drafts - отправки нет вовсе; confirm и free -
- * отправка открыта (каждую по confirm подтверждает человек), кроме выключенной им поштучно.
+ * пока он не включит; отправка со сверкой - включена). Поручение со своим правилом: drafts -
+ * отправки нет вовсе; confirm и free - отправка открыта (каждую по confirm подтверждает человек),
+ * кроме выключенной им поштучно.
  */
 export const toolOpenFor = (
   access: ToolAccess,
   override: boolean | undefined,
   outbound: GoalOutbound | null,
+  checked = false,
 ): boolean => {
+  if (!outbound && checked) return override ?? true
+
   if (!outbound || access !== 'outbound') return isToolEnabled(access, override)
 
   return outbound === 'drafts' ? false : (override ?? true)
 }
+
+/** Открыт ли инструмент коннектора разговору: toolOpenFor с настройкой человека и видом отправки. */
+export const isOpenFor = (
+  connector: Pick<StoredConnector, 'kind' | 'toolOverrides'>,
+  tool: { name: string; access: ToolAccess },
+  outbound: GoalOutbound | null,
+): boolean =>
+  toolOpenFor(
+    tool.access,
+    connector.toolOverrides[tool.name],
+    outbound,
+    isCheckedSend(connector.kind, tool.name),
+  )
+
+/**
+ * Обычные клик, Enter и submit в поле сообщения отказывают (ADR 0240) только у поручения, где
+ * отправку держит IDE, а не человек в чате: drafts и confirm (ADR 0247). В чате, у задания и
+ * сценария, у поручения «само» правило держит пояснение: ИИ писать можно, людям - одобренный текст.
+ */
+export const guardsSends = (outbound: GoalOutbound | null | undefined): boolean =>
+  outbound === 'drafts' || outbound === 'confirm'
 
 /** Ответ модели на отправку у поручения «только черновики». */
 export const DRAFTS_ONLY_TEXT =

@@ -18,8 +18,11 @@ export type AuthorContext = {
   now: Date
 }
 
-/** Исходящие поручения, из которых выбирает модель: только с участием человека. */
-export const AUTHOR_OUTBOUNDS = ['confirm', 'drafts'] as const
+/**
+ * Правило отправки людям, из которого выбирает модель. «Само» (free) - только по прямым словам
+ * человека, что сообщения уходят без него (ADR 0247): иначе - с его участием.
+ */
+export const AUTHOR_OUTBOUNDS = ['confirm', 'drafts', 'free'] as const
 
 /** Ответ по схеме: CLI вернёт готовый объект. Числа и время проверяет разбор, а не схема. */
 export const AUTHOR_SCHEMA = {
@@ -94,7 +97,7 @@ const RULES = [
   '- For kind "goal": repeat "manual"; the other schedule fields keep their defaults.',
   '- catchUp: true when a run missed while the computer slept or the IDE was closed should still happen once later (digests, reports, checks); false when the run only makes sense at its exact time.',
   '- report: true; false only when the person says they want no report.',
-  '- lifeDays, budgetUsd, outbound: limits of a goal. lifeDays - how many days to keep trying without a result. budgetUsd - the most the whole goal may spend. outbound - "drafts" when messages to people should stay drafts the person sends, "confirm" when each message waits for the person to press a button. For kind "schedule" use 7, 5 and "confirm".',
+  '- lifeDays, budgetUsd, outbound: limits of a goal. lifeDays - how many days to keep trying without a result. budgetUsd - the most the whole goal may spend. outbound - "drafts" when messages to people should stay drafts the person sends, "confirm" when each message waits for the person to press a button, "free" only when the person says plainly that messages to people may go without asking them (like "send it yourself", "post it without asking me"). For kind "schedule" use 7, 5 and "confirm".',
 ].join('\n')
 
 const DAY = new Intl.DateTimeFormat('en-GB', {

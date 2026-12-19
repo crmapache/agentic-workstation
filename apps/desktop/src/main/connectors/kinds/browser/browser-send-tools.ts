@@ -104,7 +104,7 @@ const STILL_THERE =
 const sendTool: NativeTool<BrowserAgent> = {
   name: 'send',
   description:
-    "Send a message or comment the user approved - the only way to send one: the send button (button, a ref) or the field's send key (key). Type the message first with type or fill. Right before the press it checks: the field holds exactly text, character for character; next to it are exactly the approved files; nothing new came into the conversation since your last snapshot before typing. Anything off - nothing is sent and the answer says what. New messages - tell the user and send only after they approve again.",
+    "Send a message or comment to people that the user approved - the way to send one: the send button (button, a ref) or the field's send key (key). Type the message first with type or fill. Right before the press it checks: the field holds exactly text, character for character; next to it are exactly the approved files; nothing new came into the conversation since your last snapshot before typing. Anything off - nothing is sent and the answer says what. New messages - tell the user and send only after they approve again.",
   access: 'outbound',
   inputSchema: schema(
     {

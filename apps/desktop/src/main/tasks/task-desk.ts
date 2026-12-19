@@ -114,9 +114,15 @@ export class TaskDesk {
 
   /**
    * Новый прогон задания; null - прогон этого задания уже идёт или поднимается. Сбой подъёма -
-   * тоже прогон, законченный с причиной.
+   * тоже прогон, законченный с причиной. prompt - текст прогона (задание с выводом проверки и
+   * словами человека, `runPrompt`).
    */
-  async start(task: Task, trigger: TaskTrigger, dueAt: number): Promise<TaskRun | null> {
+  async start(
+    task: Task,
+    trigger: TaskTrigger,
+    dueAt: number,
+    prompt = task.prompt,
+  ): Promise<TaskRun | null> {
     if (this.busyTask(task.id)) return null
 
     const now = Date.now()
@@ -140,12 +146,13 @@ export class TaskDesk {
       costUsd: 0,
       asking: 0,
       notified: false,
+      folded: 1,
     }
 
     this.raising.add(task.id)
 
     try {
-      return await this.raise(run, task, task.prompt, false)
+      return await this.raise(run, task, prompt, false)
     } finally {
       this.raising.delete(task.id)
     }
@@ -255,6 +262,8 @@ export class TaskDesk {
       accountId: provider.accounts.current(),
       // Инструменты поручения - своим сервером IDE, только этому процессу (ADR 0080).
       ideServers: goal ? [GOAL_SERVER] : [],
+      // Уровень инструкций задания (ADR 0242): провайдер, который его не держит, - с полными.
+      instructions: task?.instructions ?? 'full',
     }
     const place = { cwd: run.projectPath, projectPath: run.projectPath }
     const gone = (over: TaskRun) => {

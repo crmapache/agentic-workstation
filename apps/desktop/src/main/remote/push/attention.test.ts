@@ -15,11 +15,12 @@ import {
   conversationOf,
   CONVERSATION_ID,
 } from '../__fixtures__/fake-ide'
+import { noticeOf } from '../__fixtures__/fake-inbox'
 import type { OwnedConversation } from '../bridge/panels'
 import { ProjectKeys } from '../bridge/project-keys'
 import { machineRoots, pathRedactor } from '../bridge/redact'
 import type { AttentionInput } from './attention'
-import { attentionId, attentionOf } from './attention'
+import { noticeTag, attentionId, attentionOf } from './attention'
 
 const HOME = '/Users/someone'
 
@@ -185,5 +186,41 @@ describe('поводы пуша из состояния IDE', () => {
     expect(held('interrupted')).toEqual([])
     expect(held('failed', 5)).toEqual([])
     expect(attentionId(held('failed')[0]!)).toBe('q-q1|held|failed:i1:70')
+  })
+})
+
+describe('уведомления IDE (ADR 0245)', () => {
+  it('тег - один на ключ замены в проекте, без ключа - на само уведомление', () => {
+    const keyed = noticeOf({ key: 'deploy of build 7' })
+
+    expect(noticeTag(noticeOf())).toBe(`n-${noticeOf().id}`)
+    expect(noticeTag(keyed)).toMatch(/^n-[A-Za-z0-9_-]{22}$/)
+    expect(noticeTag({ ...keyed, id: 'other-id' })).toBe(noticeTag(keyed))
+    expect(noticeTag({ ...keyed, projectPath: '/elsewhere' })).not.toBe(noticeTag(keyed))
+    expect(noticeTag({ ...keyed, key: 'deploy of build 8' })).not.toBe(noticeTag(keyed))
+  })
+
+  it('заголовок без папок машины и в потолке; маршрут - экран уведомления; пуш проходит разбор', () => {
+    const [attention] = attentionOf(
+      inputOf({
+        conversations: [],
+        notices: [
+          noticeOf({
+            tone: 'attention',
+            title: `Report in ${PROJECT_PATH}/out/${'r'.repeat(200)}.md`,
+            origin: { kind: 'none' },
+          }),
+        ],
+      }),
+    )
+
+    expect(attention?.notice).toMatchObject({
+      reason: 'notice',
+      provider: '',
+      project: 'secret-client',
+    })
+    expect(attention?.notice.title.startsWith('Report in {project}/out/')).toBe(true)
+    expect(attention?.notice.title.length).toBeLessThanOrEqual(80)
+    expect(parsePushNotice({ p: 1, ...attention?.notice, at: 1 })).not.toBeNull()
   })
 })
