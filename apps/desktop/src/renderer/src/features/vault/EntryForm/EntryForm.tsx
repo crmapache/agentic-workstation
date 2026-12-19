@@ -1,3 +1,4 @@
+import clsx from 'clsx'
 import { useTranslation } from 'react-i18next'
 
 import { SECRET_KINDS, SECRET_LIMITS } from '@shared/secrets'
@@ -11,12 +12,13 @@ import type { EntryFormProps } from './EntryForm.types'
 import { AccessFields } from './parts/AccessFields'
 import { CustomFields } from './parts/CustomFields'
 import { EnvVars } from './parts/EnvVars'
+import { IconPicker } from './parts/IconPicker'
 import { LoginFields } from './parts/LoginFields'
 import { NoteInput } from './parts/NoteInput'
 import { SitesField } from './parts/SitesField'
 
 /**
- * Форма записи в окне: вид (только у новой), имя, поля своего вида, заметка, свои поля, доступ
+ * Форма записи в окне: вид (только у новой), значок, имя, поля своего вида, заметка, свои поля, доступ
  * ИИ, где видна и папка. Поля стоят рядами по два-три, чтобы форма входа влезала в окно без прокрутки:
  * вид и имя, логин с паролем и 2FA, сайты рядом с заметкой. Секреты сохранённой записи окно не
  * знает - их поля пустые с «Unchanged». Состояние и отправка - у useEntryForm в окне записи:
@@ -36,7 +38,7 @@ export const EntryForm = ({ form, isHome, folders }: EntryFormProps) => {
 
   return (
     <div className={styles.form}>
-      <div className={styles.row}>
+      <div className={clsx(styles.head, isNew && styles.withKind)}>
         {isNew && (
           <ChoiceField
             label={t('vault.form.kind')}
@@ -49,6 +51,7 @@ export const EntryForm = ({ form, isHome, folders }: EntryFormProps) => {
             onPick={handleKind}
           />
         )}
+        <IconPicker form={form} />
         <TextField
           data-autofocus
           label={t('vault.form.title')}

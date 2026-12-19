@@ -8,3 +8,6 @@ export type ListBoxProps = {
   /** Варианты - ListBoxOption, группы с заголовком - MenuSection. */
   children: ReactNode
 }
+
+/** Номер варианта, на который ведёт клавиша; null - клавиша не списка, её разбирает поле. */
+export type NextActiveIndex = (key: string, current: number, count: number) => number | null

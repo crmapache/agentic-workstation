@@ -38,6 +38,7 @@ export const parseSecretDraft = (value: unknown): SecretDraft => {
     scope: assertOneOf(draft['scope'], SCOPES, 'scope'),
     folder: draft['folder'] === null ? null : stringOf(draft['folder'], 'folder'),
     kind: assertOneOf(draft['kind'], SECRET_KINDS, 'kind'),
+    icon: draft['icon'] === null ? null : stringOf(draft['icon'], 'icon'),
     title: stringOf(draft['title'], 'title'),
     urls: listOf(draft['urls'], 'urls').map((url) => stringOf(url, 'urls')),
     username: stringOf(draft['username'], 'username'),

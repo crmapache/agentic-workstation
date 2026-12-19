@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import type { LucideIcon } from 'lucide-react'
 
-import type { BadgeTone } from '../Badge/Badge.types'
+import type { PlaqueTone } from '../IconPlaque/IconPlaque.types'
 
 /** solid - то, что уже есть (подключённый коннектор); dashed - приглашение добавить. */
 export type TileVariant = 'solid' | 'dashed'
@@ -9,7 +9,7 @@ export type TileVariant = 'solid' | 'dashed'
 export type TileProps = {
   icon: LucideIcon
   /** Тон плашки иконки: тип узнаётся цветом. Нет - нейтральная. */
-  iconTone?: BadgeTone | undefined
+  iconTone?: PlaqueTone | undefined
   /**
    * Настоящее имя над заголовком - мелко моноширинным, отдельной строкой (команда скилла «adr»,
    * файл хука), когда заголовок - пересказ от ИИ. Плашка иконки остаётся у строки заголовка.

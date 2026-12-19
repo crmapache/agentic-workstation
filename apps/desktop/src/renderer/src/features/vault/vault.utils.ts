@@ -1,7 +1,45 @@
+import { autoIcon, isGeneralIcon } from '@shared/secret-icons'
+import type { IconSource } from '@shared/secret-icons'
 import { hostOfUrl } from '@shared/secret-sites'
-import type { SecretScope, SecretEntryView, SecretFolderView } from '@shared/secrets'
+import type { SecretKind, SecretScope, SecretEntryView, SecretFolderView } from '@shared/secrets'
 
-import type { SectionGroups } from './vault.types'
+import { serviceLook } from '@agentic-workstation/ui/ServiceIcon.utils'
+
+import { GENERAL_LOOKS } from './vault-icons.constants'
+import { KIND_LOOKS } from './vault.constants'
+import type { IconLook, SectionGroups } from './vault.types'
+
+/** Рисунок значка по имени: логотип сервиса или общий; незнакомое имя - null. */
+export const iconLook = (id: string): IconLook | null =>
+  isGeneralIcon(id) ? GENERAL_LOOKS[id] : serviceLook(id)
+
+/** Что нужно знать о записи, чтобы нарисовать её значок: у записи и у формы оно одно. */
+export type IconOwner = IconSource & { kind: SecretKind; icon: string | null }
+
+/** Значок, который запись получит сама: по имени и сайту, иначе - по виду (ADR 0254). */
+export const autoLook = (owner: Omit<IconOwner, 'icon'>): IconLook => {
+  const id = autoIcon(owner)
+
+  return (id ? iconLook(id) : null) ?? KIND_LOOKS[owner.kind]
+}
+
+/**
+ * Значок записи - один у плитки, в форме и в шапке окна: выбранный, а без выбора (или когда
+ * выбран значок из версии новее) - подобранный.
+ */
+export const ownerLook = (owner: IconOwner): IconLook =>
+  (owner.icon ? iconLook(owner.icon) : null) ?? autoLook(owner)
+
+/** Запись - как владелец значка. */
+export const iconOwnerOf = (
+  entry: Pick<SecretEntryView, 'kind' | 'icon' | 'title' | 'urls' | 'vars'>,
+): IconOwner => ({
+  kind: entry.kind,
+  icon: entry.icon,
+  title: entry.title,
+  urls: entry.urls,
+  vars: entry.vars.map((one) => one.name),
+})
 
 /** Хост первого сайта записи, у которого он есть: «github.com»; нет ни одного - null. */
 export const firstHost = (entry: Pick<SecretEntryView, 'urls'>): string | null => {

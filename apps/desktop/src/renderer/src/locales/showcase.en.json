@@ -80,6 +80,7 @@
     "textArea": "Multi-line field: grows with the text, with error, disabled",
     "selectField": "Select field: chosen with a list as wide as the field, empty, disabled",
     "selectFieldFit": "Select fields as wide as their value, side by side",
+    "iconField": "Icon field: automatic or picked from a grid with search",
     "choiceField": "Choice field: a list with a hint and an option that cannot be picked now",
     "progress": "Progress",
     "spinner": "Spinner: accent, neutral and warning; sm, md and around a sign",
@@ -109,6 +110,7 @@
     "ringMeter": "Ring meters",
     "sheet": "Side sheet with menu rows",
     "tile": "Tile",
+    "serviceIcons": "Service logos in their tones",
     "iconPlaque": "Icon plaque: tones, md and lg, muted",
     "tabsFill": "Tabs, full width",
     "tabsVertical": "Tabs as a column: section menu at the side of a window",
@@ -143,6 +145,11 @@
     "menuChevron": "Arrow of a list button: closed and open"
   },
   "samples": {
+    "iconLabel": "Icon",
+    "iconAuto": "Automatic",
+    "iconAutoHint": "By name and website",
+    "iconGroup": "Services",
+    "iconSearch": "Search icons",
     "think": "Think",
     "write": "Write",
     "bash": "Bash",

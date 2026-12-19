@@ -1,10 +1,18 @@
 import { it, expect, describe } from 'vitest'
 
 import type { SecretEntryView } from '@shared/secrets'
+import { SERVICE_CATALOG } from '@shared/service-catalog.generated'
 
+import { serviceLook, serviceIconIds } from '@agentic-workstation/ui/ServiceIcon.utils'
+
+import { GENERAL_LOOKS } from './vault-icons.constants'
+import { KIND_LOOKS } from './vault.constants'
 import {
+  iconLook,
   siteHref,
   firstHost,
+  ownerLook,
+  iconOwnerOf,
   secondsLeft,
   matchesQuery,
   filterEntries,
@@ -18,6 +26,7 @@ const entry = (patch: Partial<SecretEntryView>): SecretEntryView => ({
   scope: 'project',
   folder: null,
   kind: 'login',
+  icon: null,
   title: 'GitHub',
   urls: [],
   username: '',
@@ -31,6 +40,29 @@ const entry = (patch: Partial<SecretEntryView>): SecretEntryView => ({
   updatedAt: 0,
   usedAt: 0,
   ...patch,
+})
+
+describe('значок записи', () => {
+  const look = (patch: Partial<SecretEntryView>) => ownerLook(iconOwnerOf(entry(patch)))
+
+  it('выбранный важнее подобранного', () => {
+    expect(look({ title: 'Figma', icon: 'github' })).toBe(serviceLook('github'))
+    expect(look({ title: 'Figma', icon: 'laptop' })).toBe(GENERAL_LOOKS.laptop)
+    expect(look({ title: 'Figma' })).toBe(serviceLook('figma'))
+  })
+
+  it('значок из версии новее - подобранный, а неузнанная запись - значок вида', () => {
+    expect(look({ title: 'Figma', icon: 'from-the-future' })).toBe(serviceLook('figma'))
+    expect(look({ title: 'Something' })).toBe(KIND_LOOKS.login)
+    expect(look({ title: 'Something', kind: 'note' })).toBe(KIND_LOOKS.note)
+  })
+
+  it('у каждого сервиса из списка есть рисунок, и лишних рисунков нет', () => {
+    const listed = SERVICE_CATALOG.map((service) => service.id)
+
+    expect(listed.filter((id) => !iconLook(id))).toEqual([])
+    expect(serviceIconIds().toSorted()).toEqual(listed.toSorted())
+  })
 })
 
 describe('поиск по хранилищу', () => {

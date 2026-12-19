@@ -43,6 +43,7 @@ const entry = (patch: Partial<SecretEntryView>): SecretEntryView => ({
   scope: 'project',
   folder: null,
   kind: 'login',
+  icon: null,
   title: 'Huron',
   urls: [],
   username: '',

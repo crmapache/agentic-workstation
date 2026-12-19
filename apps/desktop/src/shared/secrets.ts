@@ -39,6 +39,8 @@ export type SecretEntryView = {
   /** Папка записи (id); null - без папки, и когда её папку удалили на другом компьютере. */
   folder: string | null
   kind: SecretKind
+  /** Выбранный значок (secret-icons.ts); null - подбирается сам по имени и сайту. */
+  icon: string | null
   title: string
   urls: string[]
   username: string
@@ -95,6 +97,8 @@ export type SecretDraft = {
   /** Папка того же места, что и запись (scope); null - без папки. */
   folder: string | null
   kind: SecretKind
+  /** Значок; null - подбирать самому. */
+  icon: string | null
   title: string
   urls: string[]
   username: string
@@ -149,6 +153,7 @@ export const SECRET_CLIPBOARD_MS = 30_000
  */
 export const SECRET_LIMITS = {
   title: 200,
+  icon: 50,
   url: 2_000,
   username: 500,
   password: 4_096,

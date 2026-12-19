@@ -6,11 +6,12 @@ import { Tile } from '@agentic-workstation/ui/Tile'
 import styles from '../VaultView.module.scss'
 import type { EntryTilesProps } from '../VaultView.types'
 import { tileHost, tileDescription } from '../VaultView.utils'
-import { KIND_ICONS, KIND_TONES, ACCESS_TONES } from '../../vault.constants'
+import { ACCESS_TONES } from '../../vault.constants'
 import { useVaultStore } from '../../vault.store'
+import { ownerLook, iconOwnerOf } from '../../vault.utils'
 
 /**
- * Записи плитками сеткой: имя, логин или сайт, вид записи; метка доступа ИИ - только когда он
+ * Записи плитками сеткой: значок сервиса, имя, логин или сайт, вид записи; метка доступа ИИ - только когда он
  * не «без вопроса». Подробности - окном. Одна сетка и у раздела, и у папки.
  */
 export const EntryTiles = ({ entries, projectPath }: EntryTilesProps) => {
@@ -21,6 +22,7 @@ export const EntryTiles = ({ entries, projectPath }: EntryTilesProps) => {
   return (
     <div className={styles.grid}>
       {entries.map((entry) => {
+        const look = ownerLook(iconOwnerOf(entry))
         const meta = [
           t(`vault.kinds.${entry.kind}`),
           tileHost(entry) ?? '',
@@ -30,8 +32,8 @@ export const EntryTiles = ({ entries, projectPath }: EntryTilesProps) => {
         return (
           <Tile
             key={entry.id}
-            icon={KIND_ICONS[entry.kind]}
-            iconTone={KIND_TONES[entry.kind]}
+            icon={look.icon}
+            iconTone={look.tone}
             title={entry.title}
             description={tileDescription(entry) || undefined}
             meta={meta.filter(Boolean).join(' · ')}

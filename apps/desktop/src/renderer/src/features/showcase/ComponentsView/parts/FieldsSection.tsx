@@ -14,6 +14,7 @@ import styles from '../ComponentsView.module.scss'
 import { ShowcaseSection } from '../../ShowcaseSection/ShowcaseSection'
 import { Specimen } from '../../Specimen/Specimen'
 import { DateTimeFieldsSpecimen } from './DateTimeFieldsSpecimen'
+import { IconFieldSpecimen } from './IconFieldSpecimen'
 import { RollingLineSpecimen } from './RollingLineSpecimen'
 import { SearchListSpecimen } from './SearchListSpecimen'
 import { SelectFieldSpecimen } from './SelectFieldSpecimen'
@@ -100,6 +101,8 @@ export const FieldsSection = () => {
       </Specimen>
 
       <SelectFieldSpecimen />
+
+      <IconFieldSpecimen />
 
       <DateTimeFieldsSpecimen />
 

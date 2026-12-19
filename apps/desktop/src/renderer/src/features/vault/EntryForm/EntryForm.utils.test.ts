@@ -13,6 +13,7 @@ import {
   isSendable,
   secretValue,
   formProblems,
+  formIconOwner,
   randomBelowFrom,
   cryptoRandomBelow,
 } from './EntryForm.utils'
@@ -22,6 +23,7 @@ const saved: SecretEntryView = {
   scope: 'project',
   folder: 'f1',
   kind: 'login',
+  icon: null,
   title: 'GitHub',
   urls: ['github.com'],
   username: 'octo',
@@ -158,6 +160,18 @@ describe('черновик для главного процесса', () => {
       { id: 'old', name: 'OLD', value: undefined },
       { id: 'new', name: 'NEW', value: '' },
     ])
+  })
+})
+
+describe('значок формы', () => {
+  it('черновик несёт выбор, а подбор идёт за набранным видом', () => {
+    expect(draftOf(fresh({ icon: 'figma' })).icon).toBe('figma')
+    expect(draftOf(formOf(saved, false)).icon).toBeNull()
+
+    const typed = fresh({ title: 'Work', sites: 'github.com\n\ngist.github.com' })
+
+    expect(formIconOwner(typed).urls).toEqual(['github.com', 'gist.github.com'])
+    expect(formIconOwner({ ...typed, kind: 'note' }).urls).toEqual([])
   })
 })
 

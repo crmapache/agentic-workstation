@@ -29,6 +29,7 @@ const fieldsArg = (args: Record<string, unknown>): Record<string, string> => {
 /** Правка записи из аргументов vault_update (ADR 0252). */
 export const changeArg = (args: Record<string, unknown>): SecretChange => ({
   title: stringArg(args, 'title'),
+  icon: textArg(args, 'icon'),
   addSites: stringListArg(args, 'add_sites'),
   removeSites: stringListArg(args, 'remove_sites'),
   username: textArg(args, 'username'),
@@ -44,6 +45,11 @@ export const CHANGE_SCHEMA: Tool['inputSchema'] = {
   properties: {
     entry: { type: 'string', description: 'Id or exact title from vault_list.' },
     title: { type: 'string' },
+    icon: {
+      type: 'string',
+      description:
+        'Icon id: a service (github, jira, google-drive, ...) or general (laptop, router, bank, ...). Empty: picked by title and site, which is right for most entries.',
+    },
     add_sites: {
       type: 'array',
       items: { type: 'string' },

@@ -1,9 +1,9 @@
 import { Flag, Link, Workflow, CircleCheck, CalendarDays } from 'lucide-react'
 
-import type { BadgeTone } from '@agentic-workstation/ui/Badge.types'
 import type { BarChartPoint } from '@agentic-workstation/ui/BarChart.types'
 import type { CalendarHeatmapDay } from '@agentic-workstation/ui/CalendarHeatmap.types'
 import type { MarkSteps } from '@agentic-workstation/ui/ChartTip.types'
+import type { PlaqueTone } from '@agentic-workstation/ui/IconPlaque.types'
 import type { NoticeTone } from '@agentic-workstation/ui/Notice.types'
 import type { ProgressStep } from '@agentic-workstation/ui/ProgressBar.types'
 
@@ -162,14 +162,23 @@ export const RING_SAMPLES: readonly RingSample[] = [
   { key: 'burning', value: 100, pace: null, tone: 'accent', burning: true },
 ]
 
-/** Тоны плашки иконки по порядку: те же, что у метки. */
-export const PLAQUE_TONES: readonly BadgeTone[] = [
+/** Тоны плашки иконки: смысловые, как у метки, и опознавательные - логотипов сервисов. */
+export const PLAQUE_TONES: readonly PlaqueTone[] = [
   'neutral',
   'accent',
   'success',
   'warning',
   'danger',
   'info',
+  'blue',
+  'cyan',
+  'teal',
+  'green',
+  'yellow',
+  'orange',
+  'red',
+  'violet',
+  'pink',
 ]
 
 /** Имена пресетов под полем ввода (ADR 0096) - то, что человек называет сам, не текст интерфейса. */

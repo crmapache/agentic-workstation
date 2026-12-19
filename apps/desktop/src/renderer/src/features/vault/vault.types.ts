@@ -1,4 +1,11 @@
+import type { LucideIcon } from 'lucide-react'
+
 import type { SecretsCode, SecretScope, SecretEntryView, SecretFolderView } from '@shared/secrets'
+
+import type { PlaqueTone } from '@agentic-workstation/ui/IconPlaque.types'
+
+/** Как выглядит значок записи: глиф и тон плашки. */
+export type IconLook = { icon: LucideIcon; tone: PlaqueTone }
 
 /** Куда встаёт новая запись: раздел и папка, из которой её начали (кнопка «+» у папки). */
 export type EntryPlace = { scope: SecretScope; folder: string | null }

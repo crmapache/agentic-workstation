@@ -59,6 +59,43 @@
   --tone: var(--color-info);
 }
 
+// Тона логотипов сервисов (ServiceIcon, ADR 0254) - опознавательные, как у иконок типов файлов.
+.blue {
+  --tone: var(--color-file-icon-blue);
+}
+
+.cyan {
+  --tone: var(--color-file-icon-cyan);
+}
+
+.teal {
+  --tone: var(--color-file-icon-teal);
+}
+
+.green {
+  --tone: var(--color-file-icon-green);
+}
+
+.yellow {
+  --tone: var(--color-file-icon-yellow);
+}
+
+.orange {
+  --tone: var(--color-file-icon-orange);
+}
+
+.red {
+  --tone: var(--color-file-icon-red);
+}
+
+.violet {
+  --tone: var(--color-file-icon-violet);
+}
+
+.pink {
+  --tone: var(--color-file-icon-pink);
+}
+
 .muted {
   --tone: var(--color-fg-subtle);
 }

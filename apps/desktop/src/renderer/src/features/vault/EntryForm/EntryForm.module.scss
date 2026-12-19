@@ -28,6 +28,27 @@
   }
 }
 
+// Первый ряд: вид (у новой), значок и имя. Имя вдвое шире соседей: его читают и правят целиком,
+// а у вида и значка - по короткому слову. Узкое окно - одно под другим, как у рядов ниже.
+.head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  gap: var(--space-4);
+  align-items: start;
+
+  @container (width < 640px) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.withKind {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 2fr);
+
+  @container (width < 640px) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 // Поле секрета и его кнопки в ряд. Подпись поля стоит над рамкой, поэтому ряд ровняется по
 // низу: кнопки высоты контрола md встают вровень с рамкой поля той же высоты. Ошибка под полем
 // живёт вне ряда, иначе низ уехал бы вместе с ней.

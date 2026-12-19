@@ -17,6 +17,7 @@ export const viewOf = (
   scope: entry.place === HOME_PLACE ? 'everywhere' : 'project',
   folder,
   kind: entry.kind,
+  icon: entry.icon || null,
   title: entry.title,
   urls: entry.urls,
   username: entry.username,
@@ -46,6 +47,7 @@ export const aiEntryOf = (entry: SecretEntry, folder: string | null = null) => (
   kind: entry.kind,
   scope: entry.place === HOME_PLACE ? 'everywhere' : 'project',
   ...(folder ? { folder } : {}),
+  ...(entry.icon ? { icon: entry.icon } : {}),
   ...(entry.urls.length ? { sites: entry.urls } : {}),
   ...(entry.username ? { username: entry.username } : {}),
   secrets: [

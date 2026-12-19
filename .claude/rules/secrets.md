@@ -7,6 +7,8 @@ paths:
   - 'apps/desktop/src/main/connectors/gateway/scrubbed.ts'
   - 'apps/desktop/src/renderer/src/features/vault/**'
   - 'apps/desktop/src/shared/secret*.ts'
+  - 'apps/desktop/src/shared/service-catalog.generated.ts'
+  - 'packages/ui/scripts/service-icons.json'
 ---
 
 # Хранилище секретов (Vault)
@@ -56,5 +58,10 @@ paths:
   считаются, значения записи в байтах UTF-8 - не больше `RECORD_BYTES` (`secret-drafts.ts`, от
   потолка шифра облака `MAX_SEALED_TEXT_BYTES`). Новому полю записи - тот же замер, не свой
   счётчик; мерить знаками нельзя: кириллица вдвое тяжелее, и запись не уедет в облако.
+- **Значок записи** (ADR 0254) - поле `icon`: пусто - подбирается сам (`autoIcon` в
+  `shared/secret-icons.ts`: имя, сайт, домен компании, переменные, общие слова, иначе вид), иначе имя
+  логотипа или общего значка. Подобранное в запись не пишут: список сервисов растёт, и старые записи
+  получают логотип сами. Незнакомое имя (выбрано в версии новее) - не ошибка: показать подобранный,
+  имя сохранить.
 - **Проверять** - `secret-test-kit.ts` (временная книга под подставным шифром); вживую - копия окна
   (`/dev`), секреты в ней - выдуманные.

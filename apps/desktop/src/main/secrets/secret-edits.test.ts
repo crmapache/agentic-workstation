@@ -147,6 +147,26 @@ describe('SecretEdits', () => {
     ])
   })
 
+  it('changes the icon to a known one and back to automatic', async () => {
+    const { kit, edits, asked } = await editsKit([true, true])
+    const id = await kit.save(loginDraft())
+
+    await expect(edits.update(caller, id, change({ icon: 'my-cat' }), signal)).rejects.toThrow(
+      /No icon "my-cat".*jira.*laptop/,
+    )
+    expect(asked).toHaveLength(0)
+
+    await edits.update(caller, id, change({ icon: 'laptop' }), signal)
+
+    expect(asked[0]?.lines).toEqual(['icon: automatic → laptop'])
+    expect(kit.book.get(id)?.icon).toBe('laptop')
+
+    await edits.update(caller, id, change({ icon: '' }), signal)
+
+    expect(asked[1]?.lines).toEqual(['icon: laptop → automatic'])
+    expect(kit.book.get(id)?.icon).toBe('')
+  })
+
   it('moves an entry into a folder of its section by name', async () => {
     const { kit, edits } = await editsKit([true])
     const id = await kit.save(loginDraft())

@@ -162,7 +162,7 @@ export const VAULT_TOOLS: NativeTool<VaultApi>[] = [
   {
     name: 'vault_update',
     description:
-      'Change a vault entry: title, sites, username, folder, open fields, variable names. The person confirms each change in a notification, and the call waits for the answer; nothing changes before that. Do it yourself instead of asking the person to edit the Vault. Secret values and access stay theirs.',
+      'Change a vault entry: title, icon, sites, username, folder, open fields, variable names. The person confirms each change in a notification, and the call waits for the answer; nothing changes before that. Do it yourself instead of asking the person to edit the Vault. Secret values and access stay theirs.',
     access: 'write',
     inputSchema: CHANGE_SCHEMA,
     run: async (args, api, call) => {

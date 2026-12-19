@@ -30,6 +30,7 @@ export const loginDraft = (patch: Partial<SecretDraft> = {}): SecretDraft => ({
   scope: 'project',
   folder: null,
   kind: 'login',
+  icon: null,
   title: 'GitHub',
   urls: ['https://github.com'],
   username: 'me@example.org',

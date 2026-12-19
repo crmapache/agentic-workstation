@@ -1,0 +1,54 @@
+@use '../../styles/mixins' as *;
+
+// Поле поиска, список под ним и строка с именем: прокручивается только список.
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1-5);
+  min-height: 0;
+}
+
+// Сетка значков. Число колонок - то же, что ICON_COLUMNS: стрелки ходят по рядам.
+.cells {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: var(--space-0-5);
+  padding-inline: var(--space-1);
+}
+
+// Ячейка: квадрат во всю колонку, плашка по середине. Выделение - заливкой, как у строк списка;
+// выбранный сейчас - рамкой, чтобы его было видно и под чужим выделением.
+.cell {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  aspect-ratio: 1;
+  border: var(--border-width) solid transparent;
+  border-radius: var(--radius-md);
+  cursor: pointer;
+}
+
+.chosen {
+  border-color: var(--color-border-strong);
+}
+
+.active {
+  background-color: var(--color-bg-selected);
+}
+
+// Имя значка под выделением - строкой внизу, на месте и без найденного: панель не прыгает.
+.caption {
+  display: flex;
+  align-items: center;
+  min-height: var(--size-control-sm);
+  padding-inline: var(--space-2);
+  color: var(--color-fg-muted);
+  font-size: var(--font-size-sm);
+}
+
+.captionText {
+  @include truncate;
+  @include cap-centered;
+
+  min-width: 0;
+}

@@ -37,6 +37,8 @@ export type SecretEntry = {
   /** Папка того же места (id); пусто - без папки. Удалённая папка тоже значит «без папки». */
   folder: string
   kind: SecretKind
+  /** Выбранный значок; пусто - подбирается сам (shared/secret-icons.ts). */
+  icon: string
   title: string
   urls: string[]
   username: string
@@ -125,6 +127,7 @@ export const entryOf = (record: SecretRecord): SecretEntry => {
     place: text(record, 'place'),
     folder: text(record, 'folder'),
     kind: SECRET_KINDS.find((one) => one === kind) ?? 'login',
+    icon: text(record, 'icon'),
     title: text(record, 'title'),
     urls: Array.isArray(urls) ? urls.filter((url): url is string => typeof url === 'string') : [],
     username: text(record, 'username'),

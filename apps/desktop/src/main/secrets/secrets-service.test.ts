@@ -45,6 +45,20 @@ describe('SecretsService', () => {
     expect(kit.book.get(id)?.password).toBe('new-Pass-123')
   })
 
+  it('keeps the picked icon and gives the window null for an automatic one', async () => {
+    const kit = await secretsKit()
+    const id = await kit.save(loginDraft())
+    const iconInWindow = async () => (await kit.service.view(APP)).entries[0]?.icon
+
+    expect(await iconInWindow()).toBeNull()
+
+    await kit.save(loginDraft({ id, icon: 'figma' }))
+    expect(await iconInWindow()).toBe('figma')
+
+    await kit.save(loginDraft({ id, icon: null }))
+    expect(await iconInWindow()).toBeNull()
+  })
+
   it('shows a project entry only in its project, an everywhere entry in all, Home only shared', async () => {
     const kit = await secretsKit()
 

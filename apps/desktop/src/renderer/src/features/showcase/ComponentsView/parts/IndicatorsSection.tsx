@@ -31,6 +31,7 @@ import { AgentPointerSpecimen } from './AgentPointerSpecimen'
 import { FileIconToneSpecimen } from './FileIconToneSpecimen'
 import { NoteLineSpecimen } from './NoteLineSpecimen'
 import { NoticeSpecimen } from './NoticeSpecimen'
+import { ServiceIconsSpecimen } from './ServiceIconsSpecimen'
 
 /**
  * Раздел «Индикаторы»: значки проектов, иконки файлов, метки состояния, служебные строки,
@@ -163,6 +164,8 @@ export const IndicatorsSection = () => {
         <IconPlaque icon={Mail} tone="danger" muted />
         <IconPlaque icon={Plug} tone="accent" size="lg" />
       </Specimen>
+
+      <ServiceIconsSpecimen />
 
       <AgentPointerSpecimen />
 

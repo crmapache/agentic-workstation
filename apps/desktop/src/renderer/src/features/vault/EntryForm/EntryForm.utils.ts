@@ -4,6 +4,7 @@ import type { SecretDraft, SecretEntryView } from '@shared/secrets'
 import { ENV_NAME, DEFAULT_SECRET_ACCESS } from '@shared/secrets'
 
 import type { EntryPlace } from '../vault.types'
+import type { IconOwner } from '../vault.utils'
 import { UNTOUCHED, UINT32_RANGE } from './EntryForm.constants'
 import type {
   VarDraft,
@@ -28,6 +29,7 @@ export const formOf = (
   // В Home своих записей нет: всё, что заведено в нём, видно во всех проектах.
   scope: isHome ? 'everywhere' : (entry?.scope ?? place?.scope ?? 'project'),
   folder: entry ? entry.folder : (place?.folder ?? null),
+  icon: entry?.icon ?? null,
   title: entry?.title ?? '',
   sites: entry?.urls.join('\n') ?? '',
   username: entry?.username ?? '',
@@ -88,6 +90,19 @@ export const formParts = (state: EntryFormState): FormParts => {
     login: state.kind === 'login' || (!isNew && hasLogin),
     fields: state.kind !== 'env' || (!isNew && state.fields.length > 0),
     vars: state.kind === 'env' || (!isNew && state.vars.length > 0),
+  }
+}
+
+/** Форма - как владелец значка: подбор идёт за тем, что в ней набрано прямо сейчас. */
+export const formIconOwner = (state: EntryFormState): IconOwner => {
+  const parts = formParts(state)
+
+  return {
+    kind: state.kind,
+    icon: state.icon,
+    title: state.title,
+    urls: parts.login ? siteLines(state.sites) : [],
+    vars: parts.vars ? state.vars.map((one) => one.name) : [],
   }
 }
 
@@ -153,6 +168,7 @@ export const draftOf = (state: EntryFormState): SecretDraft => {
     scope: state.scope,
     folder: state.folder,
     kind: state.kind,
+    icon: state.icon,
     title: state.title.trim(),
     urls: parts.login ? siteLines(state.sites) : [],
     username: parts.login ? state.username.trim() : '',

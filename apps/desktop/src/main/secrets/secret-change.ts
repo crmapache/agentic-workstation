@@ -1,8 +1,10 @@
 import { randomUUID } from 'node:crypto'
 
+import { isSecretIcon, GENERAL_ICONS } from '@shared/secret-icons'
 import { hostOfUrl } from '@shared/secret-sites'
 import type { SecretDraft, SecretsCode } from '@shared/secrets'
 import { ENV_NAME } from '@shared/secrets'
+import { SERVICE_CATALOG } from '@shared/service-catalog.generated'
 
 import { SecretError } from './secret-access'
 import { folderNamed, folderOfEntry } from './secret-folders'
@@ -10,12 +12,14 @@ import { HOME_PLACE } from './secret-places'
 import type { SecretEntry, SecretFolder } from './secret-records'
 
 /**
- * Правка записи, которую просит ИИ (ADR 0252): только то, что он и так видит, - заголовок, сайты,
- * логин, папка, открытые поля и имена переменных. Секретных значений и доступа записи здесь нет:
- * значение он не знает, а доступ - решение человека.
+ * Правка записи, которую просит ИИ (ADR 0252): только то, что он и так видит, - заголовок,
+ * значок, сайты, логин, папка, открытые поля и имена переменных. Секретных значений и доступа
+ * записи здесь нет: значение он не знает, а доступ - решение человека.
  */
 export type SecretChange = {
   title?: string | undefined
+  /** Значок (shared/secret-icons.ts); пустая строка - подбирать самому. */
+  icon?: string | undefined
   addSites: string[]
   removeSites: string[]
   /** Пустая строка стирает логин. */
@@ -57,6 +61,7 @@ const draftOf = (entry: SecretEntry, folder: string | null): SecretDraft => ({
   scope: entry.place === HOME_PLACE ? 'everywhere' : 'project',
   folder,
   kind: entry.kind,
+  icon: entry.icon || null,
   title: entry.title,
   urls: [...entry.urls],
   username: entry.username,
@@ -64,6 +69,25 @@ const draftOf = (entry: SecretEntry, folder: string | null): SecretDraft => ({
   vars: entry.vars.map(({ id, name }) => ({ id, name })),
   access: entry.access,
 })
+
+const AUTO_ICON = 'automatic'
+
+/** Значок: незнакомый - отказ с именами, из которых модель выберет, а не молча подобранный. */
+const changeIcon = (entry: SecretEntry, wanted: string, draft: SecretDraft): string[] => {
+  const raw = wanted.trim().toLowerCase()
+  const icon = raw === AUTO_ICON ? '' : raw
+
+  if (icon && !isSecretIcon(icon))
+    throw new SecretError(
+      `No icon "${wanted}". Services: ${SERVICE_CATALOG.map((one) => one.id).join(', ')}. General: ${GENERAL_ICONS.join(', ')}. Empty picks it by title and site.`,
+    )
+
+  if (icon === entry.icon) return []
+
+  draft.icon = icon || null
+
+  return [`icon: ${entry.icon || AUTO_ICON} → ${icon || AUTO_ICON}`]
+}
 
 const siteHost = (site: string): string => {
   const host = hostOfUrl(site)
@@ -218,6 +242,8 @@ export const planChange = (
 
     draft.title = title
   }
+
+  if (change.icon !== undefined) lines.push(...changeIcon(entry, change.icon, draft))
 
   const sites = changeSites(entry, change, draft)
 

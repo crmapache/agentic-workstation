@@ -4,14 +4,16 @@ import { useTranslation } from 'react-i18next'
 import { Badge } from '@agentic-workstation/ui/Badge'
 import { Modal } from '@agentic-workstation/ui/Modal'
 
-import { KIND_ICONS, KIND_TONES, ACCESS_TONES } from '../vault.constants'
+import { ACCESS_TONES } from '../vault.constants'
 import { useVaultActions } from '../vault.queries'
 import { useVaultStore } from '../vault.store'
 import type { VaultNotice } from '../vault.types'
+import { ownerLook, iconOwnerOf } from '../vault.utils'
 import { EntryDetails } from '../EntryDetails/EntryDetails'
 import { EntryForm } from '../EntryForm/EntryForm'
 import { CODE_FIELDS } from '../EntryForm/EntryForm.constants'
 import { useEntryForm } from '../EntryForm/EntryForm.hooks'
+import { formIconOwner } from '../EntryForm/EntryForm.utils'
 import type { EntryModalProps } from './EntryModal.types'
 import { DeleteDialog } from './parts/DeleteDialog'
 import { EntryFooter } from './parts/EntryFooter'
@@ -31,7 +33,8 @@ export const EntryModal = ({ view, entry, place }: EntryModalProps) => {
   const [isEditing, setIsEditing] = useState(entry === null)
   const [isDeleting, setIsDeleting] = useState(false)
   const [notice, setNotice] = useState<VaultNotice | null>(null)
-  const kind = isEditing ? form.state.kind : (entry?.kind ?? form.state.kind)
+  // В правке значок шапки идёт за формой: набрали имя сервиса - встал его логотип.
+  const look = ownerLook(isEditing || !entry ? formIconOwner(form.state) : iconOwnerOf(entry))
   // Отказ формы со своим полем стоит под полем, остальные - строкой в подвале.
   const formNotice: VaultNotice | null =
     form.error && !CODE_FIELDS[form.error] ? { kind: 'failed', code: form.error } : null
@@ -96,8 +99,8 @@ export const EntryModal = ({ view, entry, place }: EntryModalProps) => {
     <Modal
       open
       size="lg"
-      icon={KIND_ICONS[kind]}
-      iconTone={KIND_TONES[kind]}
+      icon={look.icon}
+      iconTone={look.tone}
       title={title}
       description={description}
       headerActions={

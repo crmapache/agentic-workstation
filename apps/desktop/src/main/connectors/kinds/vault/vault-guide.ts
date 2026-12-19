@@ -11,5 +11,5 @@ export const VAULT_GUIDE = [
   'Use one: in the browser - fill with { ref, secret } or type with secret (a password goes only to the sites of its entry); on screen - computer type with secret; in a command - vault_run with env.',
   'Never ask the person to paste a password or key into the chat: call vault_prepare and ask them to fill it in the Vault. A new account: vault_generate makes the password, then fill it by reference.',
   'Some entries ask the person before each use; wait for the answer the tool returns.',
-  'An entry needs another site, title, login, folder or open field, or is not needed any more: change it with vault_update or remove it with vault_delete yourself instead of asking the person to do it in the Vault. They confirm each change in a notification, and the call waits for the answer.',
+  'An entry needs another site, title, icon, login, folder or open field, or is not needed any more: change it with vault_update or remove it with vault_delete yourself instead of asking the person to do it in the Vault. They confirm each change in a notification, and the call waits for the answer.',
 ].join('\n')

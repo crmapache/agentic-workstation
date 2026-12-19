@@ -247,6 +247,7 @@ export class SecretAccess {
         scope,
         folder: folder?.id ?? null,
         kind: request.kind,
+        icon: null,
         title: request.title,
         urls: request.urls,
         username: request.username,

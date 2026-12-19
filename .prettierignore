@@ -5,3 +5,5 @@ coverage
 pnpm-lock.yaml
 .idea
 bench/*/results.json
+# Строка на логотип: так список читается и правится, prettier развернул бы его в тысячи строк.
+packages/ui/scripts/service-icons.json

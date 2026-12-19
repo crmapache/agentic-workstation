@@ -38,6 +38,8 @@ export type EntryFormState = {
   scope: SecretScope
   /** Папка раздела scope; смена раздела её снимает - папка у каждого раздела своя. */
   folder: string | null
+  /** Выбранный значок; null - подбирается сам по тому, что набрано в форме. */
+  icon: string | null
   title: string
   /** Сайты строкой - по одному на строку. */
   sites: string

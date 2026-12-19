@@ -1,6 +1,7 @@
 import { useId, useState } from 'react'
 import type { KeyboardEvent } from 'react'
 
+import type { NextActiveIndex } from './ListBox.types'
 import { nextActiveIndex } from './ListBox.utils'
 
 /**
@@ -8,9 +9,14 @@ import { nextActiveIndex } from './ListBox.utils'
  * comboboxProps и handleKeyDown (Enter отдаёт номер выделенного варианта тому, кто
  * передал onSelect), списку - listBoxProps, варианту - optionId. Поменялся
  * resetKey (новый запрос, другая вкладка) - выделение встаёт на первый вариант. Пустой
- * список не рисуют: поле тогда «свёрнуто» и ни на что не ссылается.
+ * список не рисуют: поле тогда «свёрнуто» и ни на что не ссылается. nextIndex - куда ведёт
+ * клавиша: по умолчанию список в один столбец, у сетки (IconField) - свой, по её рядам.
  */
-export const useListBox = (count: number, resetKey: string) => {
+export const useListBox = (
+  count: number,
+  resetKey: string,
+  nextIndex: NextActiveIndex = nextActiveIndex,
+) => {
   const id = useId()
   const [activeIndex, setActiveIndex] = useState(0)
   const [lastResetKey, setLastResetKey] = useState(resetKey)
@@ -38,7 +44,7 @@ export const useListBox = (count: number, resetKey: string) => {
       return true
     }
 
-    const next = nextActiveIndex(event.key, current, count)
+    const next = nextIndex(event.key, current, count)
 
     if (next === null) return false
 

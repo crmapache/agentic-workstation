@@ -109,6 +109,8 @@ export const draftValues = (
       place: placeOfScope(draft.scope, place),
       folder: draft.folder ?? '',
       type: current?.kind ?? draft.kind,
+      // Незнакомый значок не отказ: его выбрали в версии новее, и здесь он встанет подобранным.
+      icon: limited(draft.icon ?? '', SECRET_LIMITS.icon),
       title,
       urls: urlsOf(draft.urls),
       username: limited(draft.username.trim(), SECRET_LIMITS.username),

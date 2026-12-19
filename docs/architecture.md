@@ -801,7 +801,10 @@ Computer Use (`computer-secret.ts` → `ComputerAgent.typeSecret`, `secret-typin
 (`InboxService.hold`, `secret-ask.ts`; разговору, который держит компьютер, - и в капсуле с кнопками
 ответа, `secret-capsule.ts`) и журнал - `secret-access.ts`. Ответ любого инструмента проходит маску
 значений в шлюзе (`gateway/scrubbed.ts`, `secret-scrub.ts`). Каналы - `secrets:*`
-(`shared/ipc/secrets.contract.ts`).
+(`shared/ipc/secrets.contract.ts`). Значок записи - логотип сервиса или общий, выбранный или
+подобранный по имени и сайту (`shared/secret-icons.ts`); логотипы - `ServiceIcon` дизайн-системы, и
+рисунки, и список сервисов собирает из одного `packages/ui/scripts/service-icons.json` генератор
+`pnpm services:generate` ([ADR 0254](adr/0254-service-logos-and-entry-icon.md)).
 
 **Календарь звонков** ([ADR 0114](adr/0114-call-calendar.md)) - вид середины окна
 `features/calendar`, главный процесс - `main/calendar/`, общий на IDE, не проектный. Источники
