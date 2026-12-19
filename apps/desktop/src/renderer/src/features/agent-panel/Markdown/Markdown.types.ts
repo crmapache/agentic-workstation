@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import type { Token, Tokens } from 'marked'
 
 export type MarkdownProps = {
@@ -49,3 +50,6 @@ export type InlineCodeProps = {
 
 /** Выравнивание колонки таблицы. */
 export type ColumnAlign = 'left' | 'center' | 'right'
+
+/** Ссылка Markdown не на сайт: адрес как написан и подпись ссылки. */
+export type FileLinkProps = { href: string; children: ReactNode }

@@ -95,6 +95,7 @@ const makeRuntime = (env: { CONFIG_TIER?: string; FAST_OK: '0' | '1' }) => {
     onUsageChanged: () => undefined,
     connectors: () => null,
     userMcpServers: () => Promise.resolve([]),
+    titles: { ask: () => Promise.resolve(null) },
     onChange: () => undefined,
     onCommands: () => undefined,
     thumbnail: () => '',

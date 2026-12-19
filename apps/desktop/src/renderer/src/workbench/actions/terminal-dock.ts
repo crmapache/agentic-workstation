@@ -1,6 +1,9 @@
 import { useEffect, useEffectEvent } from 'react'
 
 import { useLayoutStore } from '../../state/layout.store'
+import type { RunInTerminal } from '../../state/terminal-run.context'
+import { useActiveProject } from '../../state/workspace.queries'
+import { useTerminalActions } from '../../features/terminal/terminal.queries'
 import { useTerminalStore } from '../../features/terminal/terminal.store'
 
 /** Узел терминала - его ставит TerminalPanel. */
@@ -57,4 +60,27 @@ export const useTerminalKey = (onToggle: () => void) => {
 
     return () => window.removeEventListener('keydown', handleKey, true)
   }, [])
+}
+
+/**
+ * Команда в новой вкладке терминала активного проекта (ADR 0251): вкладка выбрана, терминал
+ * открыт, клавиатура в нём - человек видит вывод и отвечает сам. Оболочка не поднялась - ничего.
+ */
+export const useRunInTerminal = (): RunInTerminal => {
+  const projectId = useActiveProject()?.id
+  const { open, type } = useTerminalActions()
+  const pick = useTerminalStore((store) => store.pick)
+  const requestFocus = useTerminalStore((store) => store.requestFocus)
+  const setTerminalOpen = useLayoutStore((state) => state.setTerminalOpen)
+
+  return async (command) => {
+    const sessionId = projectId ? await open(projectId) : null
+
+    if (!projectId || !sessionId) return
+
+    pick(projectId, sessionId)
+    setTerminalOpen(true)
+    requestFocus()
+    await type(sessionId, `${command}\r`)
+  }
 }

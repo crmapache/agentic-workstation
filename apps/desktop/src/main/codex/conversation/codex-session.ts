@@ -16,6 +16,7 @@ import type { Outgoing } from '../../agents/conversation/outbox'
 import { addPersonMessage } from '../../agents/conversation/person-message'
 import { voiceNote } from '../../agents/conversation/voice-note'
 import { releasedBriefing, takeReleasedFrame } from '../../agents/history/released-runs'
+import { askTabTitle } from '../../agents/tabs/model-title'
 import type { CodexSkill, CodexCommand } from './codex-commands'
 import { commandOf, skillCommands, skillsFromList } from './codex-commands'
 import { codexOf } from './codex-conversation'
@@ -198,6 +199,8 @@ export class CodexSession implements AgentSession {
       shown: text,
       auto: message.auto,
     })
+
+    if (text && !message.auto) askTabTitle(runtime, codexOf(runtime).host.titles, text)
 
     // Прогон IDE, открытый чатом: рамка о снятой роли - перед первым словом человека.
     const frame = isSlashCommand(text) ? '' : takeReleasedFrame(this.threadId)

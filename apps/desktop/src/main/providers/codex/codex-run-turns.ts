@@ -14,6 +14,7 @@ import {
 } from '../run-stream/claude-stream'
 import type { JournalSpeaker } from '../run-stream/run-journal'
 import type { CliMessage } from '../../claude/cli/cli-messages'
+import { withCitationLinks } from '../../codex/feed/codex-citations'
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -177,11 +178,16 @@ export class CodexTurnTranslator {
     this.sink.emit(assistantText(text(item, 'id'), this.shown(said)))
   }
 
-  /** Ответ по схеме - человеку его слова (поле message), а не JSON целиком. */
+  /**
+   * Ответ по схеме - человеку его слова (поле message), а не JSON целиком; ссылки Codex на файлы -
+   * ссылками Markdown, как в ленте вкладки (ADR 0250).
+   */
   private shown(said: string): string {
     const answer = this.structured ? jsonOf(said) : null
+    const words =
+      isRecord(answer) && typeof answer['message'] === 'string' ? answer['message'] : said
 
-    return isRecord(answer) && typeof answer['message'] === 'string' ? answer['message'] : said
+    return withCitationLinks(words, false)
   }
 
   /** Окна лимита из `account/rateLimits/updated`: исчерпанное - когда откроется. */

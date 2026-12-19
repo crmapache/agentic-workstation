@@ -1,6 +1,6 @@
 import { ICON_SCALE, ICON_STROKE } from '../Icon/Icon.constants'
 import type { SpinnerSize } from '../Spinner/Spinner.types'
-import type { IconButtonSize } from './IconButton.types'
+import type { IconButtonMark, IconButtonSize } from './IconButton.types'
 
 // Размер глифа - шкала иконок (Icon.constants.ts, она же --size-icon-* в tokens.css); touch -
 // глиф под палец, крупнее шкалы.
@@ -23,4 +23,10 @@ export const BUSY_SPINNER_SIZE: Record<IconButtonSize, SpinnerSize> = {
   sm: 'sm',
   md: 'md',
   touch: 'md',
+}
+
+// Класс точки по тону: цвет повода, как у точки шестерёнки обновления IDE.
+export const MARK_CLASS: Record<IconButtonMark, string> = {
+  accent: 'markAccent',
+  danger: 'markDanger',
 }

@@ -11,7 +11,7 @@ import type { Redact } from './fit'
 import type { ModeGate } from './mode-gate'
 import { done, fail } from './outcomes'
 import type { Owner } from './panels'
-import { ownerOf, panelOf } from './panels'
+import { ownerOf, panelOf, supports } from './panels'
 import type { ProjectKeys } from './project-keys'
 
 export type ConversationCommand = Extract<Command, { name: `conversation.${string}` }>
@@ -204,8 +204,9 @@ export class ConversationCommands {
 
   /**
    * Новый разговор с телефона - вкладкой панели выбранного провайдера. Чего телефон не выбрал
-   * (модель, усилие, режим), то - как у новой вкладки окна этого провайдера: закреплённое в
-   * Settings → New chats, иначе как у выбранной вкладки проекта. Режим, которого окно не дало бы
+   * (модель, усилие, режим, быстрый режим), то - как у новой вкладки окна этого провайдера:
+   * закреплённое в Settings → New chats, иначе как у выбранной вкладки проекта. Быстрый режим
+   * пресета у провайдера без него не просится (ADR 0248). Режим, которого окно не дало бы
    * (ADR 0076: не этого провайдера, bypass под запретом настроек, auto, от которого CLI
    * отказался), - отказ modeUnavailable: выбранный, кроме auto, - ещё до вкладки; auto и режим
    * «как в окне» - по вкладке, которая вышла. Вышел не тот режим или недоступный - разговор
@@ -232,6 +233,7 @@ export class ConversationCommands {
       ...(args.model !== undefined && { model: args.model }),
       ...(args.effort !== undefined && { effort: args.effort }),
       ...(chosen && { permissionMode: chosen }),
+      ...(args.fast !== undefined && supports(panel, 'fastMode') && { fastMode: args.fast }),
     })
     const created = panel.getState().conversations.find((one) => one.id === id)
 

@@ -18,6 +18,7 @@ import { useUpdateStatusSync } from '../../state/updates.queries'
 import { useVoiceSync } from '../../state/voice.queries'
 import { useWorkspaceSync } from '../../state/workspace.queries'
 import { useAsideSync } from '../../features/agent-panel/aside.queries'
+import { useCliUpdatesSync } from '../../features/agent-panel/cli-update.queries'
 import { useConnectionsSync } from '../../features/agent-panel/connections.queries'
 import { usePanelsSync } from '../../features/agent-panel/panel.queries'
 import { useClaudeSearchSync } from '../../features/agent-panel/search.queries'
@@ -40,6 +41,7 @@ export const MainProcessSync = () => {
   useWorkspaceSync()
   useUpdateStatusSync()
   usePanelsSync()
+  useCliUpdatesSync()
   useAsideSync()
   useClaudeSearchSync()
   useDirectorySync()

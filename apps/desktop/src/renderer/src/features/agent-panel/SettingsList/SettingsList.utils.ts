@@ -6,9 +6,18 @@ import { GAUGE_VIVID_CALM, GAUGE_VIVID_FULL } from '@shared/panel-prefs'
 
 import type { SettingsScreen } from '../panel.types'
 
-/** Строка, за которой экран того, чего провайдер не умеет (настройки CLI, свои модели), не видна. */
-export const offersRow = (screen: SettingsScreen, capabilities: PanelCapabilities): boolean => {
+/**
+ * Строка, за которой экран того, чего провайдер не умеет (настройки CLI, свои модели), не видна.
+ * Usage meters без показаний тоже: экран открылся бы пустым (нет колец лимитов и токенов за день).
+ */
+export const offersRow = (
+  screen: SettingsScreen,
+  capabilities: PanelCapabilities,
+  hasMeters: boolean,
+): boolean => {
   switch (screen) {
+    case 'meters':
+      return hasMeters
     case 'claudeConfig':
       return capabilities.config
     case 'customModels':

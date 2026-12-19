@@ -52,6 +52,7 @@ export const SETTINGS_VIEWS: Partial<Record<SettingsScreen, ComponentType<MenuSc
   newChatModel: NewChatChoiceScreen,
   newChatEffort: NewChatChoiceScreen,
   newChatMode: NewChatChoiceScreen,
+  newChatFast: NewChatChoiceScreen,
   presets: PresetsScreen,
   preset1: PresetScreen,
   preset2: PresetScreen,

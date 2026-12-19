@@ -2,6 +2,7 @@ import type { ImageAttachment } from '@shared/conversation'
 import type { FeedItem, TaskEntry } from '@shared/conversation-feed'
 
 import { PlainFeedBuilder } from '../../agents/feed/plain-feed-builder'
+import { withCitationLinks } from './codex-citations'
 import { plainThought, CodexThoughts } from './codex-thoughts'
 import type { CodexItem } from './codex-tools'
 import { toolItemsOf } from './codex-tools'
@@ -26,13 +27,19 @@ const TASK_STATES: Record<string, TaskEntry['state']> = {
 
 /**
  * Лента разговора Codex (ADR 0083): элементы потока app-server - в общие элементы ленты.
- * Ответ и размышления растут кусками, пока элемент не кончился; вызовы - из codex-tools.ts;
- * конец хода - строка хода с файлами. Общее с открытыми моделями и агентами ACP (сообщение
+ * Ответ и размышления растут кусками, пока элемент не кончился; ссылки Codex на файлы в ответе -
+ * ссылками Markdown (codex-citations.ts); вызовы - из codex-tools.ts; конец хода - строка хода с
+ * файлами. Общее с открытыми моделями и агентами ACP (сообщение
  * человека, отметки, конец и обрыв хода) - в PlainFeedBuilder.
  */
 export class CodexFeedBuilder extends PlainFeedBuilder {
   private readonly startedAt = new Map<string, number>()
   private readonly thoughts = new CodexThoughts()
+  /**
+   * Ответ как его пишет Codex, пока он идёт: лента держит его уже со ссылками, а директива
+   * ссылки может прийти по кускам - дописывать надо сырой текст.
+   */
+  private readonly said = new Map<string, string>()
   /** Чьё следующее сжатие: человек попросил (/compact) или Codex сжал сам у края окна. */
   private compactTrigger: 'manual' | 'auto' = 'auto'
   private taskEntries: TaskEntry[] = []
@@ -109,13 +116,14 @@ export class CodexFeedBuilder extends PlainFeedBuilder {
     }
 
     const known = this.store.get(itemId)
-    const before = known?.kind === 'assistant' ? known.text : ''
+    const raw = (this.said.get(itemId) ?? (known?.kind === 'assistant' ? known.text : '')) + delta
 
+    this.said.set(itemId, raw)
     this.store.put({
       kind,
       id: itemId,
       parentToolUseId: parent,
-      text: before + delta,
+      text: withCitationLinks(raw, true),
       streaming: true,
     })
   }
@@ -169,14 +177,15 @@ export class CodexFeedBuilder extends PlainFeedBuilder {
     const known = this.store.get(item.id)
     const own =
       kind === 'assistant'
-        ? typeof item['text'] === 'string'
-          ? item['text']
-          : ''
+        ? withCitationLinks(typeof item['text'] === 'string' ? item['text'] : '', !done)
         : plainThought([...strings(item['summary']), ...strings(item['content'])].join('\n\n'))
     const text =
       own || (known && (known.kind === 'assistant' || known.kind === 'thinking') ? known.text : '')
 
-    if (done) this.thoughts.forget(item.id)
+    if (done) {
+      this.thoughts.forget(item.id)
+      this.said.delete(item.id)
+    }
 
     // Пустое (Codex открыл сообщение и не написал в нём ничего, например в ревью) - не пузырь.
     if (!text.trim()) {

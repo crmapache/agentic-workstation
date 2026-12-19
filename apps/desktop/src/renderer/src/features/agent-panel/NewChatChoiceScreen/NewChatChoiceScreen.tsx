@@ -9,15 +9,21 @@ import { useBypassDisabled } from '../modes.hooks'
 import { usePanelPrefs, useEffortLevels, usePanelCapabilities } from '../panel.queries'
 import { usePanelStore } from '../panel.store'
 import type { MenuScreenProps } from '../panel.types'
-import { lastPick, fieldWord, pinnedValue } from '../NewChatScreen/NewChatScreen.utils'
+import {
+  lastPick,
+  fieldWord,
+  pinnedValue,
+  followsLastPick,
+} from '../NewChatScreen/NewChatScreen.utils'
 import { FIELD_OF_SCREEN } from './NewChatChoiceScreen.constants'
 import styles from './NewChatChoiceScreen.module.scss'
 import { pinPatch, newChatChoices } from './NewChatChoiceScreen.utils'
 
 /**
- * Список за строкой New chats: модель, усилие или режим новой вкладки. Первый пункт -
- * «как выбрано в последний раз» и чему это равно сейчас: обещание без имени заставило
- * бы идти и проверять. Выбор пишется сразу, вкладки, что уже открыты, не трогаются.
+ * Список за строкой New chats: модель, усилие, режим или быстрый режим новой вкладки. Первый
+ * пункт - «как выбрано в последний раз» и чему это равно сейчас: обещание без имени заставило
+ * бы идти и проверять. У быстрого режима первый - «как в настройках CLI»: за вкладкой он не
+ * идёт (ADR 0248). Выбор пишется сразу, вкладки, что уже открыты, не трогаются.
  */
 export const NewChatChoiceScreen = ({ project, conversation }: MenuScreenProps) => {
   const { t } = useTranslation()
@@ -39,6 +45,7 @@ export const NewChatChoiceScreen = ({ project, conversation }: MenuScreenProps) 
     t,
   )
   const now = fieldWord(field, lastPick(conversation, field), models, t)
+  const follows = followsLastPick(field)
 
   const handlePick = (value: string | null) => void setPrefs(pinPatch(field, value))
 
@@ -48,8 +55,12 @@ export const NewChatChoiceScreen = ({ project, conversation }: MenuScreenProps) 
         <MenuItem
           selection="single"
           checked={pinned === null}
-          label={t('agentPanel.newChats.lastUsed')}
-          description={t('agentPanel.newChats.lastUsedNow', { value: now })}
+          label={follows ? t('agentPanel.newChats.lastUsed') : now}
+          description={
+            follows
+              ? t('agentPanel.newChats.lastUsedNow', { value: now })
+              : t('agentPanel.newChats.fast.asCliSub')
+          }
           onSelect={() => handlePick(null)}
         />
         {choices.map((choice) => (

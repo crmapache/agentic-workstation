@@ -31,6 +31,7 @@ describe.skipIf(process.env['AGENTIC_WORKSTATION_CODEX_LIVE'] !== '1')(
         onUsageChanged: () => undefined,
         connectors: () => null,
         userMcpServers: () => Promise.resolve([]),
+        titles: { ask: () => Promise.resolve(null) },
         onChange: () => undefined,
         onCommands: () => undefined,
         thumbnail: () => '',

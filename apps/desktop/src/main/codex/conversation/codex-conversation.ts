@@ -5,6 +5,7 @@ import type { CodexCli } from '../cli/codex-locator'
 import type { AgentHost } from '../../agents/conversation/agent-parts'
 import type { ConversationRuntime } from '../../agents/conversation/conversation-runtime'
 import { ShellRuns } from '../../agents/shell/shell-runs'
+import type { TabTitles } from '../../agents/tabs/model-title'
 import type { GatewayLaunch } from '../../connectors/gateway/launches'
 import type { UserServer } from './codex-connectors'
 import type { CodexHistory } from './codex-feed'
@@ -28,6 +29,8 @@ export type CodexHost = AgentHost & {
   connectors: (projectPath: string) => GatewayLaunch | null
   /** Свои MCP-серверы человека из конфига Codex - их процессы IDE выключают. */
   userMcpServers: () => Promise<readonly UserServer[]>
+  /** Имя вкладки от модели: сам Codex разговор не называет (codex-title.ts, ADR 0249). */
+  titles: TabTitles
 }
 
 /**

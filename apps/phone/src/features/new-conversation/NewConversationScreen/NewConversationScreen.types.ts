@@ -1,6 +1,12 @@
 /**
  * Выбор нового разговора. Пусто ('') - «как в IDE»: не шлётся, IDE даёт то, что у новой вкладки
  * окна этого провайдера. null у модели и усилия - «по умолчанию» самого CLI: его ставит только
- * пресет (ADR 0096), и уходит он так же, как у кнопки под полем окна.
+ * пресет (ADR 0096), и уходит он так же, как у кнопки под полем окна. fast - быстрый режим
+ * пресета (ADR 0248): своего поля у него на экране нет, null - «как в IDE».
  */
-export type NewChoice = { model: string | null; effort: string | null; mode: string }
+export type NewChoice = {
+  model: string | null
+  effort: string | null
+  mode: string
+  fast: boolean | null
+}

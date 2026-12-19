@@ -4,7 +4,12 @@ import { ChevronRight } from 'lucide-react'
 
 import { letterCase } from '../Badge/Badge.utils'
 import { ChoiceMark } from '../ChoiceMark/ChoiceMark'
-import { MENU_ICON_SIZE, MENU_ITEM_ROLE, MENU_ICON_STROKE_WIDTH } from './MenuItem.constants'
+import {
+  MENU_ICON_SIZE,
+  MENU_ITEM_ROLE,
+  TWO_ROW_ALIGN_IGNORE,
+  MENU_ICON_STROKE_WIDTH,
+} from './MenuItem.constants'
 import styles from './MenuItem.module.scss'
 import type { MenuItemProps } from './MenuItem.types'
 
@@ -74,7 +79,9 @@ export const MenuItem = ({
         danger && styles.destructive,
       )}
       onClick={handleClick}>
-      <span className={clsx(styles.visual, iconTone && [styles.tile, styles[iconTone]])}>
+      <span
+        className={clsx(styles.visual, iconTone && [styles.tile, styles[iconTone]])}
+        data-align-ignore={description && !wrapDescription ? TWO_ROW_ALIGN_IGNORE : undefined}>
         {visual}
       </span>
       <span className={styles.text}>

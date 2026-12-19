@@ -28,6 +28,18 @@ describe('какой пресет горит (ADR 0096)', () => {
     expect(activePreset(presets, { ...plan, mode: 'default' })).toBe(0)
   })
 
+  it('из равных быстрый режим весит больше режима (ADR 0248)', () => {
+    const astra = { ...deep, fast: false }
+    const astraFast = { ...plan, fast: true }
+    const presets = [astra, astraFast]
+
+    expect(activePreset(presets, { ...deep, fast: true })).toBe(1)
+    expect(activePreset(presets, { ...plan, fast: false })).toBe(0)
+    expect(activePreset(presets, { ...plan, fast: true })).toBe(1)
+    // Сторона без быстрого режима - как выключенный.
+    expect(activePreset(presets, deep)).toBe(0)
+  })
+
   it('«по умолчанию» - тоже значение: null совпадает только с null', () => {
     const plain = { model: null, effort: null, mode: 'default' }
 

@@ -10,8 +10,8 @@ import type { NewChoice } from '../NewConversationScreen.types'
 
 /**
  * Пресеты провайдера над моделью - те же кнопки, что под полем окна IDE (ADR 0096): нажатие ставит
- * модель, усилие и режим разом, горит та, чьи модель и усилие выбраны. Плашки делят ряд поровну.
- * Пресетов нет - нет и раздела.
+ * модель, усилие, режим и быстрый режим разом (ADR 0248), горит та, чьи модель и усилие выбраны.
+ * Плашки делят ряд поровну. Пресетов нет - нет и раздела.
  */
 export const PresetChips = ({
   presets,
@@ -23,7 +23,8 @@ export const PresetChips = ({
   onPick: (preset: ProviderPreset) => void
 }) => {
   const { t } = useTranslation()
-  const active = activePreset(presets, choice)
+  // Быстрый режим «как в IDE» (null) сравнивается как выключенный, как у кнопки окна.
+  const active = activePreset(presets, { ...choice, fast: choice.fast ?? undefined })
 
   if (presets.length === 0) return null
 

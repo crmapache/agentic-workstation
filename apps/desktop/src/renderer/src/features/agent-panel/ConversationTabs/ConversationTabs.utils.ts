@@ -1,9 +1,11 @@
 import type { TFunction } from 'i18next'
 
+import type { CliUpdate } from '@shared/cli-updates'
 import type { Conversation, ClosedConversation } from '@shared/conversation'
 import type { SoundEvent } from '@shared/sounds'
 
 import type { ClosableTabCall } from '@agentic-workstation/ui/ClosableTab.types'
+import type { IconButtonMark } from '@agentic-workstation/ui/IconButton.types'
 
 import { CALL_TONES, SWAP_GAP_PX } from './ConversationTabs.constants'
 import type { Box, Shot, TabRect, StripTab } from './ConversationTabs.types'
@@ -135,3 +137,14 @@ export const placeOn = (
 /** Перед какой единицей встанет брошенная (null - в конец): уехав вперёд - за последней уступившей. */
 export const beforeOf = (units: readonly string[], from: number, place: number): string | null =>
   (place > from ? units[place + 1] : units[place]) ?? null
+
+/**
+ * Точка на кнопке меню (ADR 0251): новая версия CLI ждёт - accent, установка не вышла - danger.
+ * Пока идёт и когда встала - без точки: плашка в меню и так об этом говорит.
+ */
+export const menuMark = (update: CliUpdate | null): IconButtonMark | undefined => {
+  if (update?.phase === 'available') return 'accent'
+  if (update?.phase === 'failed') return 'danger'
+
+  return undefined
+}

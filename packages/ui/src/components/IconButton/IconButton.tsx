@@ -4,7 +4,7 @@ import { letterCase } from '../Badge/Badge.utils'
 import { CallLight } from '../CallLight/CallLight'
 import { Spinner } from '../Spinner/Spinner'
 import { Tooltip } from '../Tooltip/Tooltip'
-import { ICON_SIZE, BUSY_SPINNER_SIZE, ICON_STROKE_WIDTH } from './IconButton.constants'
+import { ICON_SIZE, MARK_CLASS, BUSY_SPINNER_SIZE, ICON_STROKE_WIDTH } from './IconButton.constants'
 import styles from './IconButton.module.scss'
 import type { IconButtonProps } from './IconButton.types'
 import { countText } from './IconButton.utils'
@@ -17,7 +17,8 @@ import { countText } from './IconButton.utils'
  * call - свет позвавшего (CallLight): в полосе иконок так горит вид, где кто-то позвал человека.
  * busy - идёт работа по нажатию: на месте иконки Spinner. round - круглая (крестик Toast в кольце
  * отсчёта). tooltip false - без подсказки, когда подпись видна рядом. count - число того, что ждёт
- * человека, мягкой каплей в углу кнопки md (ADR 0217). Кнопка с текстом - Button.
+ * человека, мягкой каплей в углу кнопки md (ADR 0217); mark - точка без числа там же (ADR 0251).
+ * Кнопка с текстом - Button.
  */
 export const IconButton = ({
   icon: Icon,
@@ -32,6 +33,7 @@ export const IconButton = ({
   round = false,
   tooltip = true,
   count,
+  mark,
   type = 'button',
   onClick,
   ...rest
@@ -73,6 +75,9 @@ export const IconButton = ({
         <span className={styles.count} data-case={letterCase(shownCount)} aria-hidden>
           {shownCount}
         </span>
+      )}
+      {mark && !shownCount && (
+        <span className={clsx(styles.mark, styles[MARK_CLASS[mark]])} aria-hidden />
       )}
     </button>
   )

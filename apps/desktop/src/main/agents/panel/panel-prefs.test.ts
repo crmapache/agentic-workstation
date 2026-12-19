@@ -84,6 +84,14 @@ describe('настройки панели', () => {
     expect(next).toEqual({ ...DEFAULT_PANEL_PREFS, shareEditor: false })
   })
 
+  it('быстрый режим новой вкладки: просить, просить выключить или не просить (ADR 0248)', () => {
+    expect(parsePanelPrefs({}).newTabFast).toBeNull()
+    expect(parsePanelPrefs({ newTabFast: true }).newTabFast).toBe(true)
+    expect(parsePanelPrefs({ newTabFast: 'on' }).newTabFast).toBeNull()
+    expect(applyPrefsPatch(DEFAULT_PANEL_PREFS, { newTabFast: false }).newTabFast).toBe(false)
+    expect(() => applyPrefsPatch(DEFAULT_PANEL_PREFS, { newTabFast: 'on' })).toThrow()
+  })
+
   it('негодное поле в патче - отказ, а не тихий пропуск', () => {
     expect(() => applyPrefsPatch(DEFAULT_PANEL_PREFS, { gaugeVivid: 'calm' })).toThrow()
     expect(() => applyPrefsPatch(DEFAULT_PANEL_PREFS, { unknown: true })).toThrow()
@@ -107,13 +115,27 @@ describe('настройки панели', () => {
   })
 
   describe('пресеты под полем (ADR 0096)', () => {
-    const fast: SetupPreset = { name: 'Fast', model: 'sonnet', effort: 'low', mode: 'acceptEdits' }
+    const fast: SetupPreset = {
+      name: 'Fast',
+      model: 'sonnet',
+      effort: 'low',
+      mode: 'acceptEdits',
+      fast: false,
+    }
     const deep: SetupPreset = {
       name: 'Deep',
       model: 'opus',
       effort: 'max',
       mode: 'bypassPermissions',
+      fast: true,
     }
+
+    it('пресет до быстрого режима читается выключенным, чужое значение - тоже (ADR 0248)', () => {
+      const { fast: _, ...old } = deep
+      const presets = parsePanelPrefs({ presets: [old, { ...deep, fast: 'yes' }, deep] }).presets
+
+      expect(presets).toEqual([{ ...deep, fast: false }, { ...deep, fast: false }, deep])
+    })
 
     it('с диска - годные по порядку, негодный снимает только себя', () => {
       const prefs = parsePanelPrefs({
@@ -134,11 +156,13 @@ describe('настройки панели', () => {
           { ...fast, name: 'x'.repeat(17) },
           { ...fast, model: '--help' },
           { ...fast, mode: 'yolo' },
-          { name: 'Default', model: null, effort: null, mode: 'default' },
+          { name: 'Default', model: null, effort: null, mode: 'default', fast: false },
         ],
       }).presets
 
-      expect(presets).toEqual([{ name: 'Default', model: null, effort: null, mode: 'default' }])
+      expect(presets).toEqual([
+        { name: 'Default', model: null, effort: null, mode: 'default', fast: false },
+      ])
     })
 
     it('не больше трёх, число кнопок - от нуля до трёх', () => {

@@ -7,14 +7,30 @@ import { shownPresets, DEFAULT_PANEL_PREFS } from '@shared/panel-prefs'
 import type { PickableModel } from './models.types'
 import { presetsFor, withPreset, presetOptions, presetSummary } from './presets.utils'
 
-const fast: SetupPreset = { name: 'Fast', model: 'sonnet', effort: 'low', mode: 'acceptEdits' }
-const deep: SetupPreset = { name: 'Deep', model: 'opus', effort: 'max', mode: 'bypassPermissions' }
+const fast: SetupPreset = {
+  name: 'Fast',
+  model: 'sonnet',
+  effort: 'low',
+  mode: 'acceptEdits',
+  fast: false,
+}
+const deep: SetupPreset = {
+  name: 'Deep',
+  model: 'opus',
+  effort: 'max',
+  mode: 'bypassPermissions',
+  fast: true,
+}
 
 const setupOf = (preset: SetupPreset) => ({
   model: preset.model,
   effort: preset.effort,
   permissionMode: preset.mode,
+  fastMode: preset.fast,
+  fastReport: undefined,
 })
+
+const open = { modeOff: false, fastOff: false }
 
 describe('пресеты под полем (ADR 0096)', () => {
   it('кнопками стоят первые presetCount, остальные хранятся', () => {
@@ -25,19 +41,37 @@ describe('пресеты под полем (ADR 0096)', () => {
   })
 
   it('пресет меняет только отличающееся, недоступный режим не просит', () => {
-    expect(presetOptions(deep, setupOf(fast), false)).toEqual({
+    expect(presetOptions(deep, setupOf(fast), open)).toEqual({
       model: 'opus',
       effort: 'max',
       permissionMode: 'bypassPermissions',
+      fastMode: true,
     })
-    expect(presetOptions(deep, { ...setupOf(fast), model: 'opus' }, false)).toEqual({
+    expect(presetOptions(deep, { ...setupOf(fast), model: 'opus' }, open)).toEqual({
       effort: 'max',
       permissionMode: 'bypassPermissions',
+      fastMode: true,
     })
-    expect(presetOptions(deep, setupOf(fast), true)).toEqual({ model: 'opus', effort: 'max' })
-    expect(presetOptions(deep, setupOf(deep), false)).toBeNull()
-    expect(presetOptions(deep, { ...setupOf(deep), permissionMode: 'plan' }, false)).toEqual({
+    expect(presetOptions(deep, setupOf(fast), { modeOff: true, fastOff: true })).toEqual({
+      model: 'opus',
+      effort: 'max',
+    })
+    expect(presetOptions(deep, setupOf(deep), open)).toBeNull()
+    expect(presetOptions(deep, { ...setupOf(deep), permissionMode: 'plan' }, open)).toEqual({
       permissionMode: 'bypassPermissions',
+    })
+  })
+
+  it('быстрый режим - по показанному: включённый настройками CLI пресет без него выключает', () => {
+    const fromSettings = {
+      ...setupOf(fast),
+      fastMode: undefined,
+      fastReport: { state: 'on' as const, reason: '' },
+    }
+
+    expect(presetOptions(fast, fromSettings, open)).toEqual({ fastMode: false })
+    expect(presetOptions(deep, { ...setupOf(deep), fastMode: undefined }, open)).toEqual({
+      fastMode: true,
     })
   })
 
@@ -51,7 +85,7 @@ describe('пресеты под полем (ADR 0096)', () => {
     ])
     expect(presetsFor([fast, deep], 1, null, named)).toEqual([fast, deep])
     expect(presetsFor([], 1, null, named)).toEqual([
-      { name: 'Preset 1', model: null, effort: null, mode: 'default' },
+      { name: 'Preset 1', model: null, effort: null, mode: 'default', fast: false },
     ])
   })
 
@@ -65,9 +99,11 @@ describe('пресеты под полем (ADR 0096)', () => {
     const models = [{ value: 'opus', displayName: 'Opus 5.5' }] as PickableModel[]
 
     expect(presetSummary(deep, models, t)).toBe(
-      'Opus 5.5 · agentPanel.status.effortValue(agentPanel.effort.levels.max) · agentPanel.modes.labels.bypassPermissions',
+      'Opus 5.5 · agentPanel.status.effortValue(agentPanel.effort.levels.max) · agentPanel.modes.labels.bypassPermissions · agentPanel.fast.short',
     )
-    expect(presetSummary({ ...deep, model: null, effort: null }, models, t, true)).toBe(
+    expect(
+      presetSummary({ ...deep, model: null, effort: null, fast: false }, models, t, true),
+    ).toBe(
       'agentPanel.status.defaultModel · agentPanel.effort.default · agentPanel.modes.short.bypassPermissions',
     )
   })

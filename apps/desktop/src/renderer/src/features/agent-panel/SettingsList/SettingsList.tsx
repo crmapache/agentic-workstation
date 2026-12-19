@@ -5,6 +5,7 @@ import { MenuItem } from '@agentic-workstation/ui/MenuItem'
 
 import { usePanelPrefs, usePanelCapabilities } from '../panel.queries'
 import { usePanelStore } from '../panel.store'
+import { useMeterChoices } from '../MetersScreen/MetersScreen.hooks'
 import { SETTINGS_ROWS, SETTINGS_VIEWS } from './SettingsList.constants'
 import { offersRow, settingValue } from './SettingsList.utils'
 
@@ -17,8 +18,9 @@ export const SettingsList = () => {
   const prefs = usePanelPrefs()
   const pickMenu = usePanelStore((store) => store.pickMenu)
   const capabilities = usePanelCapabilities()
+  const hasMeters = useMeterChoices().choices.length > 0
   const rows = SETTINGS_ROWS.filter(
-    (row) => SETTINGS_VIEWS[row.screen] && offersRow(row.screen, capabilities),
+    (row) => SETTINGS_VIEWS[row.screen] && offersRow(row.screen, capabilities, hasMeters),
   )
 
   return (

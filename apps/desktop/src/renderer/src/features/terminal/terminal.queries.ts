@@ -44,5 +44,7 @@ export const useTerminalActions = () => {
       return created
     },
     close: async (sessionId: string) => keep(await invoke('terminal:close', { sessionId })),
+    /** Набрать текст в оболочке, как с клавиатуры (команда с переводом строки - запуск). */
+    type: (sessionId: string, data: string) => invoke('terminal:write', { sessionId, data }),
   }
 }

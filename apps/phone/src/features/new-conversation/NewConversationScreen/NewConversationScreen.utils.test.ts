@@ -3,7 +3,12 @@ import { it, expect, describe } from 'vitest'
 import type { ProviderCaps, ProviderPreset } from '@agentic-workstation/remote-protocol/wire-types'
 
 import { AS_IN_IDE } from './NewConversationScreen.constants'
-import { withModel, presetChoice, newConversationArgs } from './NewConversationScreen.utils'
+import {
+  withModel,
+  withEffort,
+  presetChoice,
+  newConversationArgs,
+} from './NewConversationScreen.utils'
 
 const claude: ProviderCaps = {
   id: 'claude',
@@ -22,6 +27,7 @@ const strong: ProviderPreset = {
   model: 'opus',
   effort: 'xhigh',
   mode: 'bypassPermissions',
+  fast: true,
 }
 const plain: ProviderPreset = { name: 'Plain', model: null, effort: null, mode: 'acceptEdits' }
 
@@ -31,12 +37,23 @@ describe('пресеты нового разговора на телефоне (
       model: 'opus',
       effort: 'xhigh',
       mode: 'bypassPermissions',
+      fast: true,
     })
+    // IDE старше быстрого режима пресетов его не называет - «как в IDE».
     expect(presetChoice(plain, AS_IN_IDE, claude)).toEqual({
       model: null,
       effort: null,
       mode: 'acceptEdits',
+      fast: null,
     })
+  })
+
+  it('быстрый режим пресета - у провайдера, который его умеет; руками модель или усилие - снят', () => {
+    const chosen = presetChoice(strong, AS_IN_IDE, claude)
+
+    expect(presetChoice(strong, AS_IN_IDE, { ...claude, fastMode: false }).fast).toBeNull()
+    expect(withModel(claude, chosen, 'haiku').fast).toBeNull()
+    expect(withEffort(chosen, 'low')).toEqual({ ...chosen, effort: 'low', fast: null })
   })
 
   it('режим, в котором разговор проекта не начнётся, не ставится - остаётся прежний', () => {
@@ -46,6 +63,7 @@ describe('пресеты нового разговора на телефоне (
       model: 'opus',
       effort: 'xhigh',
       mode: 'plan',
+      fast: true,
     })
 
     const codex = { ...claude, id: 'codex', permissionModes: ['default', 'readOnly'] }
@@ -56,7 +74,12 @@ describe('пресеты нового разговора на телефоне (
   it('другая модель снимает усилие, которого у неё нет; «по умолчанию» остаётся', () => {
     const chosen = presetChoice(strong, AS_IN_IDE, claude)
 
-    expect(withModel(claude, chosen, 'haiku')).toEqual({ ...chosen, model: 'haiku', effort: '' })
+    expect(withModel(claude, chosen, 'haiku')).toEqual({
+      ...chosen,
+      model: 'haiku',
+      effort: '',
+      fast: null,
+    })
     expect(withModel(claude, { ...chosen, effort: null }, 'haiku').effort).toBeNull()
     expect(withModel(claude, chosen, '').effort).toBe('xhigh')
   })
@@ -79,6 +102,7 @@ describe('пресеты нового разговора на телефоне (
       model: 'opus',
       effort: 'xhigh',
       permissionMode: 'bypassPermissions',
+      fast: true,
     })
   })
 })

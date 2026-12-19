@@ -3281,6 +3281,8 @@
     },
     "menu": {
       "open": "Menu",
+      "openWithUpdate": "Menu - {{cli}} {{version}} is out",
+      "openWithFailure": "Menu - {{cli}} update failed",
       "back": "Back",
       "close": "Close the menu",
       "help": "About this screen",
@@ -3323,6 +3325,9 @@
         },
         "newChatMode": {
           "title": "Default mode"
+        },
+        "newChatFast": {
+          "title": "Default fast mode"
         },
         "presets": {
           "title": "Quick presets"
@@ -3455,7 +3460,19 @@
         "mode": {
           "label": "Mode",
           "sub": "What new tabs start in"
+        },
+        "fast": {
+          "label": "Fast mode",
+          "sub": "Whether a new tab asks for it"
         }
+      },
+      "fast": {
+        "asCli": "As set in {{cli}}",
+        "asCliSub": "New tabs don't ask - {{cli}} settings decide",
+        "on": "On",
+        "onSub": "New tabs ask for fast mode",
+        "off": "Off",
+        "offSub": "New tabs ask for standard speed"
       },
       "lastUsed": "As last chosen",
       "lastUsedNow": "Follows the last pick - {{value}}",
@@ -3472,7 +3489,10 @@
       "defaultName": "Preset {{number}}",
       "name": "Button name",
       "nameEmpty": "The button needs a name",
-      "help": "Up to three buttons to the right of the model, effort and mode under the message box. Each one sets its model, effort and permission mode for the chat in one click.\n\nA button stays lit while the chat runs on its model and effort. Changing the mode, with Shift+Tab or when a plan is accepted, keeps it lit, and a click puts the preset's mode back. Pick another model or effort by hand and the button goes dark, unless that matches another preset - then that one lights up.\n\nA new button starts from what the current chat uses. Fewer buttons don't lose the hidden presets: raise the count again and they come back as they were."
+      "fast": "Fast mode",
+      "fastSub": "Opus up to 2.5× faster, paid from usage credits",
+      "fastNoModel": "This model has no fast mode",
+      "help": "Up to three buttons to the right of the model, effort and mode under the message box. Each one sets its model, effort and permission mode for the chat in one click, and fast mode too where {{cli}} has it: a preset without it turns it off.\n\nA button stays lit while the chat runs on its model and effort. Changing the mode, with Shift+Tab or when a plan is accepted, keeps it lit, and a click puts the preset's mode back. Pick another model or effort by hand and the button goes dark, unless that matches another preset - then that one lights up.\n\nA new button starts from what the current chat uses. Fewer buttons don't lose the hidden presets: raise the count again and they come back as they were."
     },
     "claudeConfig": {
       "help": "Claude Code's own settings - the ones /config changes in a terminal, and they apply there too. Claude Code writes every change itself.",
@@ -3638,8 +3658,33 @@
       "chipWaiting": "Fast mode turns on with the next message",
       "chipCooldown": "Fast mode is paused after a rate limit",
       "chipUnavailable": "Fast mode is unavailable. {{reason}}",
+      "short": "Fast",
       "argumentOn": "turn fast mode on for this conversation",
       "argumentOff": "back to standard speed"
+    },
+    "cliUpdate": {
+      "availableLabel": "{{cli}} {{version}}",
+      "available": "is out",
+      "installed": "You have {{version}}",
+      "update": "Update",
+      "updatingLabel": "Updating",
+      "updating": "{{cli}} to {{version}}",
+      "progress": "Updating {{cli}}",
+      "starting": "Starting the updater",
+      "doneLabel": "Updated",
+      "done": "{{cli}} {{version}}",
+      "doneDetail": "Chats move to it when they start again",
+      "failedLabel": "Update failed",
+      "failed": "{{cli}} stays on {{version}}",
+      "retry": "Retry",
+      "terminal": "Run in terminal",
+      "close": "Close",
+      "failures": {
+        "unchanged": "The updater finished, but the version stayed the same.",
+        "spawn": "The updater did not start.",
+        "missing": "{{cli}} is no longer found on this computer.",
+        "timeout": "The updater ran too long and was stopped."
+      }
     },
     "modelNote": {
       "label": "Model",

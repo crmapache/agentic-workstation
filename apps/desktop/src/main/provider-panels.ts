@@ -150,6 +150,7 @@ export const startProviderPanels = async (options: {
     { ...panelEvents('codex'), openUrl: (url) => openExternalWeb(url) },
     options.version,
     codexAccounts,
+    userData,
   )
   // Подключения моделей зовут панель, когда поменялись, а панель держит их: связь - через let.
   let openModels: OpenModelsService | null = null

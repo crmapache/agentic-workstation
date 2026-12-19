@@ -33,6 +33,7 @@ import { codexOf } from './conversation/codex-conversation'
 import { codexDriver } from './conversation/codex-driver'
 import { forkSessionFor } from './conversation/codex-fork'
 import { rewindCodex, previewCodexRewind } from './conversation/codex-rewind'
+import { codexTitles, saveThreadName } from './conversation/codex-title'
 
 export type CodexEvents = {
   onState: (state: AgentPanelState) => void
@@ -68,6 +69,8 @@ export class CodexService extends AgentPanel {
     private readonly events: CodexEvents,
     private readonly version: string,
     accounts: CodexAccounts,
+    /** Папка данных IDE: в ней пустая папка разовых вопросов (имя вкладки, codex-title.ts). */
+    readonly dataDir: string,
   ) {
     super(stored, file, { onState: events.onState, onCall: events.onCall })
     this.prefs = stored.prefs
@@ -94,9 +97,10 @@ export class CodexService extends AgentPanel {
     events: CodexEvents,
     version: string,
     accounts: CodexAccounts,
+    dataDir: string,
   ): Promise<CodexService> {
     const stored = parseStoredPanel(await file.read(), panelRules(CODEX_CAPABILITIES, true))
-    const service = new CodexService(stored, file, events, version, accounts)
+    const service = new CodexService(stored, file, events, version, accounts, dataDir)
 
     void service.refresh()
 
@@ -315,6 +319,7 @@ export class CodexService extends AgentPanel {
     onUsageChanged: () => this.usageChanged(),
     connectors: (projectPath) => this.connectors.configFor(projectPath),
     userMcpServers: () => this.userMcpServers(),
+    titles: codexTitles(this),
     onChange: () => this.persist.changed(),
     onCommands: (projectPath, commands) => this.commands.set(projectPath, commands),
     thumbnail: makeThumbnail,
@@ -341,14 +346,7 @@ export class CodexService extends AgentPanel {
       withoutRuns('codex', projectPath, this.catalog.history(projectPath, open)),
     forkSession: (source, beforeMessageId) =>
       forkSessionFor(this.runtime(source.id), source, beforeMessageId),
-    saveTitle: async (runtime, title) => {
-      const threadId = runtime.meta.sessionId
-      const live = codexOf(runtime).live
-
-      if (!threadId) return
-      if (live) await live.server.request('thread/name/set', { threadId, name: title })
-      else await this.catalog.rename(threadId, title)
-    },
+    saveTitle: (runtime, title) => saveThreadName(this.catalog, runtime, title),
     // Как у самого Codex в доверенной папке: «Авто» - работа в папке проекта без вопросов.
     defaultMode: () => Promise.resolve('acceptEdits'),
     newTabPrefs: () => Promise.resolve(this.prefs),

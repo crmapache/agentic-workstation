@@ -20,6 +20,7 @@ import { installApplicationMenu } from './menu'
 import { IS_MAC, IS_WINDOWS, WINDOWS_APP_ID } from './platform'
 import { attachGateway, connectorLinks, startProviderPanels } from './provider-panels'
 import { hostChannel } from './browser/browser-places'
+import { startCliUpdates } from './cli-updates/cli-updates-setup'
 import { startConnectors } from './connectors/connectors-setup'
 import { startDiskWatch } from './fs/disk-watch-setup'
 import { createFileOps } from './fs/file-ops-setup'
@@ -140,6 +141,8 @@ const bootstrap = async () => {
     },
   })
   const { claude, openModels, registry: panels } = providerPanels
+  // Новые версии CLI провайдеров (ADR 0251): проверка по расписанию, установщик - по кнопке.
+  const cliUpdates = startCliUpdates(providerPanels, app.getPath('userData'))
   // Исполнители провайдеров без вкладки - один набор на IDE: сценарии, задания, коннектор от ИИ.
   const userData = app.getPath('userData')
   const runners = runProviders({
@@ -231,6 +234,7 @@ const bootstrap = async () => {
   const services = {
     ...featureServices(features),
     serviceAi,
+    cliUpdates,
     workspace,
     updates,
     search,

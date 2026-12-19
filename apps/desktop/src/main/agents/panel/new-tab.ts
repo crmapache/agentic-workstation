@@ -25,9 +25,23 @@ export type NewTab = {
 }
 
 /**
+ * Просьба быстрого режима у новой вкладки: форк продолжает просьбу источника, новая - только
+ * закреплённую в Settings → New chats; нет ни той, ни другой - без просьбы, как в настройках CLI.
+ */
+const fastAsk = (
+  base: Conversation | undefined,
+  pinned: PanelPrefs | null,
+): { fastMode?: boolean } => {
+  const asked = base ? base.fastMode : pinned?.newTabFast
+
+  return typeof asked === 'boolean' ? { fastMode: asked } : {}
+}
+
+/**
  * Новая вкладка разговора. Модель, усилие и режим - закреплённые в Settings → New chats,
  * иначе как у выбранной вкладки проекта; форк продолжает свой источник, и закреплённое
- * его не перебивает.
+ * его не перебивает. Быстрый режим - только закреплённый (ADR 0248): от соседней вкладки он
+ * не наследуется, он платный.
  */
 export const newTabConversation = async (tab: NewTab): Promise<Conversation> => {
   const { projectPath, base, name } = tab
@@ -51,7 +65,6 @@ export const newTabConversation = async (tab: NewTab): Promise<Conversation> => 
     queue: [],
     fork: tab.fork,
     updatedAt: Date.now(),
-    // Быстрый режим платный: новая вкладка без просьбы, форк продолжает просьбу источника.
-    ...(base?.fastMode !== undefined && { fastMode: base.fastMode }),
+    ...fastAsk(base, pinned),
   })
 }

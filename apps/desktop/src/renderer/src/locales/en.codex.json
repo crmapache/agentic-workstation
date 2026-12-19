@@ -63,6 +63,9 @@
         "fast": "toggle fast mode - faster answers, your limits go faster too"
       }
     },
+    "presets": {
+      "fastSub": "Faster answers, your limits go faster too"
+    },
     "fast": {
       "offSub": "Off · faster answers, your limits go faster too",
       "waitingSub": "On from the next message · your limits go faster too",

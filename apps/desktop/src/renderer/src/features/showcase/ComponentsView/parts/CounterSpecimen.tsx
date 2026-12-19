@@ -1,4 +1,4 @@
-import { Bell, Workflow, ArrowDown, CalendarDays, CalendarClock } from 'lucide-react'
+import { Bell, Workflow, ArrowDown, Settings2, CalendarDays, CalendarClock } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
 import { IconButton } from '@agentic-workstation/ui/IconButton'
@@ -8,7 +8,8 @@ import { Specimen } from '../../Specimen/Specimen'
 
 /**
  * Счётчик на кнопке-значке (IconButton count, ADR 0217): виды полосы с числом ждущего - обычный,
- * выбранный, позвавший и «9+», и кнопка «вниз» в стекле, как в ленте разговора.
+ * выбранный, позвавший и «9+», и кнопка «вниз» в стекле, как в ленте разговора. Точка без числа
+ * (mark, ADR 0251) - новое и сбой, как у кнопки меню панели при новой версии CLI.
  */
 export const CounterSpecimen = () => {
   const { t } = useTranslation('showcase')
@@ -26,6 +27,8 @@ export const CounterSpecimen = () => {
         call="attention"
         callSince={800}
       />
+      <IconButton icon={Settings2} label={t('samples.markNew')} mark="accent" />
+      <IconButton icon={Settings2} label={t('samples.markFailed')} mark="danger" />
       <span className={styles.jumpSample}>
         <IconButton icon={ArrowDown} label={t('samples.counterJump')} count={3} />
       </span>

@@ -5,7 +5,6 @@ import { useTranslation } from 'react-i18next'
 import { useBarMenu } from '../actions/bar-menu'
 import { useClaudePanelKey, useClaudePanelToggle } from '../actions/claude-panel'
 import { useFileViewOnSelect } from '../actions/file-view'
-import { useOpenFile } from '../actions/open-file'
 import { usePresence } from '../actions/presence'
 import { useTerminalKey, useTerminalToggle } from '../actions/terminal-dock'
 import { useWindowCommands } from '../actions/window-commands'
@@ -31,7 +30,6 @@ import { CloudButtonContext } from '../../state/cloud-button.context'
 import { ConversationLogContext } from '../../state/conversation-log.context'
 import { InboxCardContext } from '../../state/inbox-card.context'
 import { useArrangement, useLayoutStore } from '../../state/layout.store'
-import { OpenFileContext } from '../../state/open-file.context'
 import { useVoice } from '../../state/voice.queries'
 import { InboxCard } from '../../features/inbox/InboxCard/InboxCard'
 import { ProjectTabs } from '../../features/projects/ProjectTabs/ProjectTabs'
@@ -42,6 +40,7 @@ import { StatusBar } from '../../features/status-bar/StatusBar/StatusBar'
 import { VoiceCallStatus } from '../../features/voice/VoiceCallStatus/VoiceCallStatus'
 import { useRoomMeasure } from './Workbench.hooks'
 import styles from './Workbench.module.scss'
+import { WorkbenchActions } from './parts/WorkbenchActions'
 
 /**
  * Раскладка окна IDE (docs/architecture.md): 1 шапка (проект, ветка) и под ней вкладки
@@ -63,7 +62,6 @@ export const Workbench = () => {
   const resizePanel = useLayoutStore((state) => state.resizePanel)
   const arrangement = useArrangement()
   const { rowRef, sideRef, mainRef, providerRef } = useRoomMeasure()
-  const openFile = useOpenFile()
   const toggleClaudePanel = useClaudePanelToggle()
   const terminal = useTerminalToggle()
   const footers = useBarFooters(terminal.toggle)
@@ -90,7 +88,7 @@ export const Workbench = () => {
   })
 
   return (
-    <OpenFileContext value={openFile}>
+    <WorkbenchActions>
       <div className={styles.workbench}>
         <TitleBar />
         <div className={styles.sheets}>
@@ -190,6 +188,6 @@ export const Workbench = () => {
 
         <Overlays />
       </div>
-    </OpenFileContext>
+    </WorkbenchActions>
   )
 }

@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next'
 
 import { effortLevelOf } from '@shared/conversation'
+import { modelHasFastMode } from '@shared/fast-mode'
 import type { SetupPreset } from '@shared/panel-prefs'
 
 import { ChoiceField } from '@agentic-workstation/ui/ChoiceField'
@@ -20,12 +21,14 @@ import { PanelScreen } from '../PanelScreen/PanelScreen'
 import { PRESET_OF_SCREEN } from './PresetScreen.constants'
 import styles from './PresetScreen.module.scss'
 import { presetChoices } from './PresetScreen.utils'
+import { PresetFast } from './parts/PresetFast'
 import { PresetName } from './parts/PresetName'
 
 /**
- * Экран одного пресета (Settings → Quick presets → кнопка, ADR 0096): имя кнопки, модель, усилие
- * и режим, которые она ставит разговору. Каждое поле пишется сразу. Модель, у которой нет
- * выбранного уровня усилия, сбрасывает его к «по умолчанию», как форма задания.
+ * Экран одного пресета (Settings → Quick presets → кнопка, ADR 0096): имя кнопки, модель, усилие,
+ * режим и быстрый режим (ADR 0248), которые она ставит разговору. Каждое поле пишется сразу.
+ * Модель, у которой нет выбранного уровня усилия, сбрасывает его к «по умолчанию», как форма
+ * задания; модель без быстрого режима его выключает.
  */
 export const PresetScreen = () => {
   const { t } = useTranslation()
@@ -47,8 +50,9 @@ export const PresetScreen = () => {
     const model = value || null
     const levels = effortLevels(catalog, model, capabilities.efforts)
     const effort = preset?.effort && levels.includes(preset.effort) ? preset.effort : null
+    const fast = Boolean(preset?.fast) && modelHasFastMode(catalog, model)
 
-    handleChange({ model, effort })
+    handleChange({ model, effort, fast })
   }
 
   const handleEffort = (value: string) => handleChange({ effort: effortLevelOf(value) })
@@ -83,6 +87,7 @@ export const PresetScreen = () => {
           options={choices.mode}
           onPick={handleMode}
         />
+        <PresetFast preset={preset} onChange={handleChange} />
       </div>
     </PanelScreen>
   )

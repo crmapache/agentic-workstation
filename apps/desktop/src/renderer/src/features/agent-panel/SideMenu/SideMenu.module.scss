@@ -3,3 +3,41 @@
 .version {
   @include code-font;
 }
+
+// Корень меню столбцом во всю высоту тела листа: плашка обновления CLI прибита к низу, над
+// подвалом (ADR 0251), а не стоит сразу под строками.
+.rootColumn {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+}
+
+.bottomNotice {
+  margin-top: auto;
+  padding-top: var(--space-2);
+}
+
+// Полоса и строка установщика под текстом плашки.
+.progress {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1-5);
+  padding-top: var(--space-1);
+}
+
+// Строка вывода установщика - моноширинно, как он её напечатал; идёт - одной строкой.
+.logLine {
+  @include code-font;
+  @include truncate;
+
+  display: block;
+  min-width: 0;
+}
+
+// Сбой - целиком, с переносом: это и есть причина.
+.logWrap {
+  @include code-font;
+
+  display: block;
+  overflow-wrap: anywhere;
+}

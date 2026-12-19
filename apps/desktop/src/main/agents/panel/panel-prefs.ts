@@ -99,7 +99,8 @@ const parsePreset = (value: unknown, rules: PrefsRules): SetupPreset | null => {
 
   if (model === undefined || effort === undefined || mode === undefined) return null
 
-  return { name, model, effort, mode }
+  // Пресет до быстрого режима (ADR 0248) его не трогал: читается выключенным.
+  return { name, model, effort, mode, fast: input['fast'] === true }
 }
 
 /**
@@ -148,6 +149,10 @@ const parseFields = (value: unknown, rules: PrefsRules): PanelPrefsPatch => {
     newTabModel: input['newTabModel'] === null ? null : usableModel(input['newTabModel']),
     newTabEffort: pinned(input['newTabEffort'], rules.efforts),
     newTabMode: pinned(input['newTabMode'], rules.modes),
+    newTabFast:
+      input['newTabFast'] === null || typeof input['newTabFast'] === 'boolean'
+        ? input['newTabFast']
+        : undefined,
     gaugeVivid: clamp(input['gaugeVivid'], GAUGE_VIVID_CALM, GAUGE_VIVID_FULL),
     shareEditor: typeof input['shareEditor'] === 'boolean' ? input['shareEditor'] : undefined,
     hiddenMeters: meterKeys(input['hiddenMeters']),

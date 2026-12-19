@@ -3,6 +3,7 @@ import { shell } from 'electron'
 import type { ApplicationMenu } from '../menu'
 import type { CalendarRuntime } from '../calendar/calendar-setup'
 import type { ClaudeService } from '../claude/claude-service'
+import type { CliUpdatesService } from '../cli-updates/cli-updates-service'
 import type { CloudRuntime } from '../cloud/cloud-setup'
 import type { ConnectorsService } from '../connectors/connectors-service'
 import type { DefinitionService } from '../definitions/definition-service'
@@ -40,6 +41,7 @@ import { createClaudePanelHandlers } from './claude-panel-handlers'
 import { createClaudeSearchHandlers } from './claude-search-handlers'
 import { createClaudeSettingsHandlers } from './claude-settings-handlers'
 import { createClaudeToolsHandlers } from './claude-tools-handlers'
+import { createCliUpdatesHandlers } from './cli-updates-handlers'
 import { createCloudHandlers } from './cloud-handlers'
 import { createCommitPushHandlers } from './commit-push-handlers'
 import { createComposerHandlers } from './composer-handlers'
@@ -103,6 +105,8 @@ type Services = HandlerContext & {
   sounds: SoundsService
   /** Провайдер служебной работы IDE (Settings → AI). */
   serviceAi: ServiceAiService
+  /** Новые версии CLI провайдеров и их установщики (ADR 0251). */
+  cliUpdates: CliUpdatesService
   /** Голосовой режим (ADR 0104): настройки, ключ, звонок из панели. */
   voice: VoiceRuntime
   /** Общие настройки IDE (Settings): сворачивание вставки, кто пишет сообщение коммита. */
@@ -151,6 +155,7 @@ export const createInvokeHandlers = (services: Services): InvokeHandlers => {
     ...createSoundsHandlers(services.sounds),
     ...createMemorySaverHandlers(services.memorySaver),
     ...createServiceAiHandlers(services.serviceAi),
+    ...createCliUpdatesHandlers(services.cliUpdates),
     ...createVoiceHandlers(services.voice.service, (path) =>
       services.workspace.getState().projects.some((project) => project.rootPath === path),
     ),

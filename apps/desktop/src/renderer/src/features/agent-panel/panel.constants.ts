@@ -37,8 +37,8 @@ export const TOOLS_FAILURE_KEYS: Record<ToolsFailure, ParseKeys> = {
 }
 
 /**
- * Куда ведёт шаг назад из экрана бокового меню. Настройки стоят под Settings, три
- * списка новой вкладки - под New chats, подробности - под своим экраном: возврат сразу
+ * Куда ведёт шаг назад из экрана бокового меню. Настройки стоят под Settings, списки
+ * новой вкладки - под New chats, подробности - под своим экраном: возврат сразу
  * к корню потерял бы экран, посреди которого человек был.
  */
 export const MENU_PARENT: Record<MenuScreen, MenuScreen> = {
@@ -55,6 +55,7 @@ export const MENU_PARENT: Record<MenuScreen, MenuScreen> = {
   newChatModel: 'newChat',
   newChatEffort: 'newChat',
   newChatMode: 'newChat',
+  newChatFast: 'newChat',
   presets: 'settings',
   preset1: 'presets',
   preset2: 'presets',

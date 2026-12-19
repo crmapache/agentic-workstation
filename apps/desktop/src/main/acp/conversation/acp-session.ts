@@ -24,13 +24,13 @@ import { addPersonMessage } from '../../agents/conversation/person-message'
 import { voiceNote } from '../../agents/conversation/voice-note'
 import { awaitsBackground } from '../../agents/feed/background-work'
 import { takeReleasedFrame } from '../../agents/history/released-runs'
+import { askTabTitle } from '../../agents/tabs/model-title'
 import { acpOf } from './acp-conversation'
 import { applySettings } from './acp-options'
 import { AcpOwnTurns } from './acp-own-turns'
 import type { AcpHeld } from './acp-requests'
 import { replyOf, isAcpHeld, dismissedReply } from './acp-requests'
 import { routeUpdate, routeRequest } from './acp-router'
-import { askAcpTitle } from './acp-title'
 
 let epochs = 0
 
@@ -160,8 +160,10 @@ export class AcpSession implements AgentSession {
     const { text } = message
 
     addPersonMessage(runtime, feed, message, steering, { id, shown: text, auto: message.auto })
-    // Агент, который не называет разговор сам, называет его по просьбе (Kimi).
-    if (text && !message.auto) askAcpTitle(runtime, text)
+    // Агент, который не называет разговор сам, называет его по просьбе (Kimi, ADR 0249).
+    const ask = acpOf(runtime).host.agent.title
+
+    if (ask && text && !message.auto) askTabTitle(runtime, { ask }, text)
 
     void this.prompt(message)
   }

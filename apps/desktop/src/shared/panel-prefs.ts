@@ -43,13 +43,16 @@ export const PRESET_NAME_MAX = 16
 
 /**
  * Пресет - модель, усилие и режим одной кнопкой под полем ввода (ADR 0096). null у модели и
- * усилия - «по умолчанию», как в индикаторе: так и уходит разговору.
+ * усилия - «по умолчанию», как в индикаторе: так и уходит разговору. fast - быстрый режим
+ * (ADR 0248): пресет описывает настройку целиком, так что false его выключает, а не оставляет
+ * как было; у провайдера без быстрого режима поле не просится.
  */
 export type SetupPreset = {
   name: string
   model: string | null
   effort: EffortLevel | null
   mode: PermissionMode
+  fast: boolean
 }
 
 export type PanelPrefs = {
@@ -57,6 +60,12 @@ export type PanelPrefs = {
   newTabModel: string | null
   newTabEffort: EffortLevel | null
   newTabMode: PermissionMode | null
+  /**
+   * Быстрый режим новой вкладки (ADR 0248): true - просить, false - просить выключить, null - не
+   * просить, как в настройках CLI. Режим платный, поэтому «как в выбранной вкладке» у него нет:
+   * не закреплён - вкладка его и не просит. Форк продолжает источник, закреплённое его не трогает.
+   */
+  newTabFast: boolean | null
   gaugeVivid: number
   /** Каждое сообщение несёт открытый файл и выделенные строки. */
   shareEditor: boolean
@@ -91,6 +100,7 @@ export const DEFAULT_PANEL_PREFS: PanelPrefs = {
   newTabModel: null,
   newTabEffort: null,
   newTabMode: null,
+  newTabFast: null,
   gaugeVivid: GAUGE_VIVID_FULL,
   shareEditor: true,
   hiddenMeters: [],

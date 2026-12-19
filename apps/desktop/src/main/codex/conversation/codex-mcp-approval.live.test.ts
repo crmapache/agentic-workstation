@@ -99,6 +99,7 @@ const conversation = (
     onUsageChanged: () => undefined,
     connectors: () => launch,
     userMcpServers: () => Promise.resolve([]),
+    titles: { ask: () => Promise.resolve(null) },
     onChange: () => {
       const { pending } = runtime.meta
 

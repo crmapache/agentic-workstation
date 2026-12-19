@@ -144,6 +144,26 @@
   min-width: calc(var(--size-counter) + var(--space-1-5));
 }
 
+// Точка без числа (ADR 0251) - во внутреннем углу кнопки, как у шестерёнки обновления IDE в полосе
+// (ADR 0239): маленькая, значок под ней не вырезается.
+.mark {
+  position: absolute;
+  top: var(--space-1);
+  right: var(--space-1);
+  width: var(--size-status-dot);
+  height: var(--size-status-dot);
+  border-radius: var(--radius-full);
+  pointer-events: none;
+}
+
+.markAccent {
+  background-color: var(--color-accent);
+}
+
+.markDanger {
+  background-color: var(--color-danger);
+}
+
 // Значок под каплей вырезан с зазором: капля не ложится на его линии. Вырезан сам значок, а не
 // закрашен фон под каплей - подсветка наведения, выбор и свет позвавшего под ней остаются целыми.
 .counted .glyph {

@@ -100,9 +100,10 @@ export const CONVERSATION_ARGS = {
   /** «Don't continue»: панель не скажет своих слов после лимита, очередь уйдёт в свой срок. */
   'conversation.cancelCarryOn': z.object({ conversationId: CONVERSATION_ID }),
   /**
-   * Новый разговор. Чего нет (модель, усилие, режим) - как у новой вкладки окна этого
-   * провайдера: закреплённое в его Settings → New chats, иначе как у выбранной вкладки проекта.
-   * IDE до 0.1.36 без режима начинала в default.
+   * Новый разговор. Чего нет (модель, усилие, режим, быстрый режим) - как у новой вкладки окна
+   * этого провайдера: закреплённое в его Settings → New chats, иначе как у выбранной вкладки
+   * проекта. IDE до 0.1.36 без режима начинала в default; fast - с пресета (ADR 0248), провайдер
+   * без быстрого режима его не берёт.
    */
   'conversation.new': z.object({
     projectKey: PROJECT_KEY,
@@ -110,6 +111,7 @@ export const CONVERSATION_ARGS = {
     model: MODEL.optional(),
     effort: z.enum(EFFORTS).nullable().optional(),
     permissionMode: z.enum(PERMISSION_MODES).optional(),
+    fast: z.boolean().optional(),
   }),
   'conversation.rename': z.object({
     conversationId: CONVERSATION_ID,

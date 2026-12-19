@@ -110,6 +110,7 @@ const makeRuntime = (permissionMode: PermissionMode = 'default') => {
     onUsageChanged: () => undefined,
     connectors: () => null,
     userMcpServers: () => Promise.resolve([]),
+    titles: { ask: () => Promise.resolve(null) },
     onChange: () => undefined,
     onCommands: () => undefined,
     thumbnail: () => '',

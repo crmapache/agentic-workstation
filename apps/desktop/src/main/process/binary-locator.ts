@@ -53,9 +53,15 @@ export const machineSearch = (env: Environment): CliSearchDeps => ({
 
 /**
  * Вывод команды или пусто: CLI, который не ответил вовремя, - тот же «нет ответа». Обёртка
- * `.cmd` на Windows (CLI из npm) - через cmd.exe (`launchTarget`).
+ * `.cmd` на Windows (CLI из npm) - через cmd.exe (`launchTarget`). timeoutMs - больше обычного у
+ * первого запуска после обновления (Kimi на нём проверяет и ставит новую программу).
  */
-export const runQuiet = (file: string, args: string[], env: Environment): Promise<string> =>
+export const runQuiet = (
+  file: string,
+  args: string[],
+  env: Environment,
+  timeoutMs = PROBE_TIMEOUT_MS,
+): Promise<string> =>
   new Promise<string>((resolve) => {
     const target = launchTarget(file, args)
 
@@ -64,7 +70,7 @@ export const runQuiet = (file: string, args: string[], env: Environment): Promis
       target.args,
       {
         env,
-        timeout: PROBE_TIMEOUT_MS,
+        timeout: timeoutMs,
         encoding: 'utf8',
         windowsVerbatimArguments: target.verbatim,
       },

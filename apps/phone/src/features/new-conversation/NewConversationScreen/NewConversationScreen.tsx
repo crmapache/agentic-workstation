@@ -16,7 +16,12 @@ import { Screen } from '../../../shell/Screen/Screen'
 import { AS_IN_IDE } from './NewConversationScreen.constants'
 import styles from './NewConversationScreen.module.scss'
 import type { NewChoice } from './NewConversationScreen.types'
-import { withModel, presetChoice, newConversationArgs } from './NewConversationScreen.utils'
+import {
+  withModel,
+  withEffort,
+  presetChoice,
+  newConversationArgs,
+} from './NewConversationScreen.utils'
 import { PresetChips } from './parts/PresetChips'
 
 /**
@@ -55,7 +60,7 @@ export const NewConversationScreen = ({ route }: { route: RouteOf<'newConversati
     if (provider) setChoice((now) => withModel(provider, now, model))
   }
 
-  const handleEffort = (effort: string) => setChoice((now) => ({ ...now, effort }))
+  const handleEffort = (effort: string) => setChoice((now) => withEffort(now, effort))
 
   const handleMode = (mode: string) => setChoice((now) => ({ ...now, mode }))
 

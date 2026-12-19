@@ -54,6 +54,7 @@ export type SettingsScreen =
   | 'newChatModel'
   | 'newChatEffort'
   | 'newChatMode'
+  | 'newChatFast'
   | 'presets'
   | 'preset1'
   | 'preset2'

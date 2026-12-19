@@ -27,8 +27,15 @@ export type IconButtonVariant = 'ghost' | 'primary' | 'danger' | 'tinted'
  * у полосы («Notifications - 5 waiting for you»).
  */
 type IconButtonCount =
-  | { size?: 'md' | undefined; count?: number | undefined }
-  | { size: Exclude<IconButtonSize, 'md'>; count?: undefined }
+  | { size?: 'md' | undefined; count?: number | undefined; mark?: IconButtonMark | undefined }
+  | { size: Exclude<IconButtonSize, 'md'>; count?: undefined; mark?: undefined }
+
+/**
+ * Точка «здесь что-то ждёт» без числа во внутреннем углу кнопки md (ADR 0251): accent - новое
+ * (вышла версия CLI провайдера), danger - сбой. Как точка шестерёнки обновления IDE в полосе (ADR
+ * 0239). С числом не ставится - число главнее. Что ждёт, говорит подпись кнопки.
+ */
+export type IconButtonMark = 'accent' | 'danger'
 
 export type IconButtonProps = Omit<
   ButtonHTMLAttributes<HTMLButtonElement>,

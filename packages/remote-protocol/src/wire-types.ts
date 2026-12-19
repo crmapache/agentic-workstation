@@ -37,13 +37,14 @@ export type ProviderModel = {
 /**
  * Пресет провайдера - кнопка под полем ввода окна (ADR 0096): имя, модель, усилие и режим одним
  * нажатием. null у модели и усилия - «по умолчанию» самого CLI, а не «как у новой вкладки»: так
- * пресет и уходит разговору.
+ * пресет и уходит разговору. fast - быстрый режим пресета (ADR 0248); нет поля - IDE старше.
  */
 export type ProviderPreset = {
   name: string
   model: string | null
   effort: string | null
   mode: string
+  fast?: boolean | undefined
 }
 
 /**

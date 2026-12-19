@@ -8,6 +8,7 @@ import type { MarkdownInlineProps, MarkdownInlineTokenProps } from '../Markdown.
 import { Formula } from '../../Formula/Formula'
 import { LinkedText } from '../../LinkedText/LinkedText'
 import { RevealText } from '../../RevealText/RevealText'
+import { FileLink } from './FileLink'
 import { InlineCode } from './InlineCode'
 
 /** Один кусок строки: жирный, курсив, код, формула, ссылка, текст. */
@@ -42,14 +43,14 @@ const Inline = ({ token, plain }: MarkdownInlineTokenProps) => {
       const link = token as Tokens.Link
       const content = <MarkdownInline tokens={link.tokens} plain />
 
-      // Ссылка на сайт открывается в браузере (обработчик окна в главном процессе),
-      // остальные схемы - просто текст.
+      // Ссылка на сайт открывается в браузере (обработчик окна в главном процессе), на файл -
+      // в IDE (FileLink), остальные схемы - просто текст.
       return OPENABLE_LINK.test(link.href) ? (
         <a className={styles.link} href={link.href} target="_blank" rel="noreferrer">
           {content}
         </a>
       ) : (
-        content
+        <FileLink href={link.href}>{content}</FileLink>
       )
     }
     case 'image':

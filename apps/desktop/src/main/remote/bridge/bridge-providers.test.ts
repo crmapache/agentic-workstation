@@ -100,10 +100,29 @@ describe('список машины - разговоры и провайдеры
       model: 'opus',
       effort: 'xhigh',
       mode: 'bypassPermissions',
+      fast: true,
     }
-    const fast: SetupPreset = { name: 'Fast', model: null, effort: null, mode: 'acceptEdits' }
-    const hidden: SetupPreset = { name: 'Plan', model: 'opus', effort: 'max', mode: 'plan' }
-    const plain: SetupPreset = { name: 'Plain', model: 'gpt-5.5', effort: 'low', mode: 'readOnly' }
+    const fast: SetupPreset = {
+      name: 'Fast',
+      model: null,
+      effort: null,
+      mode: 'acceptEdits',
+      fast: false,
+    }
+    const hidden: SetupPreset = {
+      name: 'Plan',
+      model: 'opus',
+      effort: 'max',
+      mode: 'plan',
+      fast: false,
+    }
+    const plain: SetupPreset = {
+      name: 'Plain',
+      model: 'gpt-5.5',
+      effort: 'low',
+      mode: 'readOnly',
+      fast: false,
+    }
 
     ide.state.prefs = { ...ide.state.prefs, presetCount: 2, presets: [strong, fast, hidden] }
     codex.state.prefs = { ...codex.state.prefs, presetCount: 1, presets: [plain] }
@@ -237,6 +256,16 @@ describe('новый разговор и история - у провайдер�
       [PROJECT_PATH, { model: 'gpt-5.5', effort: 'minimal', permissionMode: 'readOnly' }],
     ])
     expect(callsOf('newConversation')).toEqual([])
+  })
+
+  it('быстрый режим пресета - только у провайдера, который его умеет (ADR 0248)', async () => {
+    const { command, callsOf } = threePanels()
+
+    await command('conversation.new', { projectKey: PROJECT, provider: 'codex', fast: true })
+    await command('conversation.new', { projectKey: PROJECT, provider: 'opencode', fast: true })
+
+    expect(callsOf('codex.newConversation')).toEqual([[PROJECT_PATH, { fastMode: true }]])
+    expect(callsOf('opencode.newConversation')).toEqual([[PROJECT_PATH, {}]])
   })
 
   it('режим и усилие не этого провайдера, провайдер без панели - отказ до вкладки', async () => {

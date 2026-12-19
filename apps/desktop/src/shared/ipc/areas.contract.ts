@@ -15,6 +15,8 @@ import type { ClaudeSettingsInvokeContract } from './claude-settings.contract'
 import { CLAUDE_SETTINGS_CHANNELS } from './claude-settings.contract'
 import type { ClaudeTabsEventContract, ClaudeTabsInvokeContract } from './claude-tabs.contract'
 import { CLAUDE_TABS_EVENTS, CLAUDE_TABS_CHANNELS } from './claude-tabs.contract'
+import type { CliUpdatesEventContract, CliUpdatesInvokeContract } from './cli-updates.contract'
+import { CLI_UPDATES_EVENTS, CLI_UPDATES_CHANNELS } from './cli-updates.contract'
 import type { CloudEventContract, CloudInvokeContract } from './cloud.contract'
 import { CLOUD_EVENTS, CLOUD_CHANNELS } from './cloud.contract'
 import type { CommitPushInvokeContract } from './commit-push.contract'
@@ -111,7 +113,8 @@ export type AreaInvokeContract = AgentInvokeContract &
   CloudInvokeContract &
   CalendarInvokeContract &
   SecretsInvokeContract &
-  HarnessInvokeContract
+  HarnessInvokeContract &
+  CliUpdatesInvokeContract
 
 export type AreaEventContract = AgentEventContract &
   ClaudeTabsEventContract &
@@ -141,7 +144,8 @@ export type AreaEventContract = AgentEventContract &
   CloudEventContract &
   CalendarEventContract &
   SecretsEventContract &
-  HarnessEventContract
+  HarnessEventContract &
+  CliUpdatesEventContract
 
 /** Каналы областей в рантайме: их разворачивает INVOKE_CHANNELS. */
 export const AREA_CHANNELS = {
@@ -179,6 +183,7 @@ export const AREA_CHANNELS = {
   ...CALENDAR_CHANNELS,
   ...SECRETS_CHANNELS,
   ...HARNESS_CHANNELS,
+  ...CLI_UPDATES_CHANNELS,
 } satisfies Record<keyof AreaInvokeContract, true>
 
 /** События областей: их разворачивает EVENT_CHANNELS. */
@@ -212,4 +217,5 @@ export const AREA_EVENTS = {
   ...CALENDAR_EVENTS,
   ...SECRETS_EVENTS,
   ...HARNESS_EVENTS,
+  ...CLI_UPDATES_EVENTS,
 } satisfies Record<keyof AreaEventContract, true>

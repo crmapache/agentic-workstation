@@ -130,7 +130,7 @@ const positive = (text: string | undefined): number | undefined => {
  * Место из хвоста ссылки. Колонка конца - только при колонке начала: `15:33-40` - кусок
  * строки, а `15-20` - кусок файла, и его конец - строка.
  */
-const placeOf = (match: RegExpExecArray | null): FilePlace => {
+export const placeOf = (match: RegExpExecArray | null): FilePlace => {
   const line = positive(match?.[1])
 
   if (line === undefined) return {}

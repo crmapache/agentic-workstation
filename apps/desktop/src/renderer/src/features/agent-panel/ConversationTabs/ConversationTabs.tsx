@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Plus, GitFork, Settings2 } from 'lucide-react'
+import { Plus, GitFork } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
 import type { AgentPanelState } from '@shared/conversation'
@@ -9,7 +9,6 @@ import { IconButton } from '@agentic-workstation/ui/IconButton'
 import { useConversationActions } from '../conversation-actions.hooks'
 import { keyLine } from '../panel-keys.utils'
 import { usePanelCapabilities } from '../panel.queries'
-import { usePanelStore } from '../panel.store'
 import { useResting, useAnswerOnOpen } from '../tab-calls.hooks'
 import { useTabCallsStore } from '../tab-calls.store'
 import { ADD_KEY, CALLS_REST_AFTER_MS } from './ConversationTabs.constants'
@@ -18,6 +17,7 @@ import styles from './ConversationTabs.module.scss'
 import type { ConversationTabsProps } from './ConversationTabs.types'
 import { endsGroup } from './ConversationTabs.utils'
 import { ConversationTab } from './parts/ConversationTab'
+import { MenuButton } from './parts/MenuButton'
 import { TabContextMenu } from './parts/TabContextMenu'
 
 /**
@@ -31,7 +31,6 @@ export const ConversationTabs = ({ project, conversations, activeId }: Conversat
   const { t } = useTranslation()
   const { newConversation, fork, moveGroup, moveTab } = useConversationActions()
   const calls = useTabCallsStore((store) => store.calls)
-  const openMenu = usePanelStore((store) => store.openMenu)
   // Ответ перестановки - id вкладок проекта в новом порядке: группа несётся целиком, форк -
   // внутри своей группы.
   const idsOf = (state: AgentPanelState | null) =>
@@ -66,9 +65,6 @@ export const ConversationTabs = ({ project, conversations, activeId }: Conversat
   const handleFork = () => {
     if (active) void fork(active.id, null)
   }
-
-  // Корень бокового меню: прошлые разговоры, коннекторы, плагины, аккаунты, настройки.
-  const handleOpenMenu = () => openMenu()
 
   const handleMenu = (id: string, anchor: HTMLElement) => setMenu({ id, anchor })
 
@@ -128,7 +124,7 @@ export const ConversationTabs = ({ project, conversations, activeId }: Conversat
             onClick={handleFork}
           />
         )}
-        <IconButton icon={Settings2} label={t('agentPanel.menu.open')} onClick={handleOpenMenu} />
+        <MenuButton />
       </div>
       <TabContextMenu
         conversation={conversations.find((conversation) => conversation.id === menu?.id) ?? null}

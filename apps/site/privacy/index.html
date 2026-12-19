@@ -232,6 +232,14 @@
         version, and it downloads updates from GitHub. GitHub sees your IP address when this
         happens.
       </p>
+      <p>
+        Every six hours the app also checks whether the command-line tools of your AI providers
+        (Claude Code, Codex, OpenCode, Kimi Code and Antigravity CLI) have a newer version. For each
+        tool it asks the place that tool installs from for the latest version number: the npm
+        registry, Homebrew or the provider's own download server. These requests carry nothing about
+        you or your work, only your IP address. When you press Update, the tool's own updater runs on
+        your computer and downloads the new version from its usual source.
+      </p>
 
       <h2>What the app does not do</h2>
       <p>

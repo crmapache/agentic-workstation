@@ -50,6 +50,8 @@ export const QUERY_KEYS = {
   /** Капсула Computer Use (ADR 0057): что делает ИИ на компьютере; свободен - null. */
   computerCapsule: ['computer', 'capsule'],
   updateStatus: ['updates', 'status'],
+  /** Новые версии CLI провайдеров и их установка (ADR 0251) - по провайдеру. */
+  cliUpdates: ['cliUpdates'],
   directory: (projectId: string, relativePath: string) => [
     'fs',
     'directory',
