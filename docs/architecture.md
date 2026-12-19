@@ -788,7 +788,9 @@ IDE не работает - `HarnessInactive`), общие разборщики 
 (`secrets:view`), значение - только «глазом» (`secrets:reveal`), копирует главный процесс
 (`secret-clipboard.ts`, на маке - `mac-pasteboard.ts` с пометкой «скрытое», 30 с). ИИ значений не
 видит: встроенный коннектор `vault` (`kinds/vault/`: список, генератор входа, заготовка для
-человека, `vault_run` с ключами в окружении) и поле `secret` у Browser (`browser-secret.ts`) и
+человека, `vault_run` с ключами в окружении, правка и удаление записи - только после «да» человека в
+карточке, которую ждёт вызов: `secret-change.ts` собирает правку и строки карточки, `secret-edits.ts`
+спрашивает `confirmThrough` и пишет путями окна, [ADR 0252](adr/0252-vault-ai-edits-after-yes.md)) и поле `secret` у Browser (`browser-secret.ts`) и
 Computer Use (`computer-secret.ts` → `ComputerAgent.typeSecret`, `secret-typing.ts`: поле с
 фокусом по доступности и Secure Event Input - `key-target.ts`, `mac-keys.ts`, `win-keys.ts`;
 вопрос внутри хода руки, после ответа фокус возвращается и проверяется,

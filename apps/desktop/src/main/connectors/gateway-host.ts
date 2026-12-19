@@ -30,7 +30,9 @@ export type LaunchEnds = {
  * поверх экрана и ждёт человека в звонке, который тот начал сам, - без вопроса; кусок показа
  * (show) нажимает и печатает и спрашивается, как Computer Use. У самой IDE (ADR 0090) - только
  * чтение: запуск сценария или письмо соседнему разговору человек разрешает сам. Хранилище
- * (ADR 0168) - только список; команда с секретами - как Bash.
+ * (ADR 0168) - список, а правка и удаление записи - тоже: их «да» - карточка IDE с точным списком
+ * перемен, которую ждёт сам вызов (ADR 0252), второй вопрос CLI был бы тем же вопросом без
+ * подробностей; команда с секретами - как Bash.
  */
 const ALLOWED_WITHOUT_ASK: Record<ConnectorKind, 'server' | readonly string[]> = {
   gmail: [],
@@ -45,7 +47,7 @@ const ALLOWED_WITHOUT_ASK: Record<ConnectorKind, 'server' | readonly string[]> =
   walkthrough: WALKTHROUGH_READ_TOOLS,
   notifications: 'server',
   workstation: WORKSTATION_READ_TOOLS,
-  vault: ['vault_list'],
+  vault: ['vault_list', 'vault_update', 'vault_delete'],
   mcp: [],
   command: [],
   http: [],

@@ -1,4 +1,5 @@
 import type { SecretAccess } from './secret-access'
+import type { SecretEdits } from './secret-edits'
 import type { SecretsService } from './secrets-service'
 
 /**
@@ -9,6 +10,8 @@ import type { SecretsService } from './secrets-service'
 export class SecretsLink {
   service: SecretsService | null = null
   access: SecretAccess | null = null
+  /** Правка и удаление записей по просьбе ИИ, с «да» человека (ADR 0252). */
+  edits: SecretEdits | null = null
 
   /** Маска ответов инструментов (secret-scrub.ts); хранилища ещё нет - null. */
   scrub(): RegExp | null {

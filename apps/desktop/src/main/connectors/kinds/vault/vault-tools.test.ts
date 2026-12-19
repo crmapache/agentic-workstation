@@ -1,6 +1,7 @@
 import { it, expect, describe } from 'vitest'
 
 import { scrubbedServer } from '../../gateway/scrubbed'
+import { SecretEdits } from '../../../secrets/secret-edits'
 import { APP, loginDraft, secretsKit } from '../../../secrets/secret-test-kit'
 import { SecretsLink } from '../../../secrets/secrets-link'
 import { createVaultSource } from './vault-tools'
@@ -15,6 +16,7 @@ const vaultSource = async () => {
 
   link.service = kit.service
   link.access = kit.access
+  link.edits = new SecretEdits(kit.access, kit.service)
 
   await kit.save(
     loginDraft({
@@ -80,5 +82,43 @@ describe('vault tools', () => {
     const result = await source.callTool('vault_list', {})
 
     expect(result.isError).toBe(true)
+  })
+
+  it('vault_update and vault_delete wait for the card and do what the person allowed', async () => {
+    const { kit, link, source, run } = await vaultSource()
+    const answers = [true, false]
+
+    if (link.edits) link.edits.confirm = () => Promise.resolve(answers.shift() ?? false)
+
+    const updated = textOf(
+      await source.callTool(
+        'vault_update',
+        { entry: 'Stripe', add_variables: ['STRIPE_SECRET'], fields: { Mode: 'test' } },
+        undefined,
+        run,
+      ),
+    )
+
+    expect(updated).toContain('+ variable STRIPE_SECRET')
+    expect(updated).not.toContain(KEY)
+
+    const refused = await source.callTool('vault_delete', { entry: 'Stripe' }, undefined, run)
+
+    expect(refused.isError).toBe(true)
+    expect(textOf(refused)).toContain('did not allow deleting "Stripe"')
+    expect(kit.book.all().filter((entry) => !entry.deleted)).toHaveLength(1)
+  })
+
+  it('vault_update refuses arguments of the wrong shape in words', async () => {
+    const { source, run } = await vaultSource()
+    const result = await source.callTool(
+      'vault_update',
+      { entry: 'Stripe', fields: { Mode: 1 } },
+      undefined,
+      run,
+    )
+
+    expect(result.isError).toBe(true)
+    expect(textOf(result)).toContain('"fields" must be an object')
   })
 })

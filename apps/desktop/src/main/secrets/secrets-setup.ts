@@ -13,10 +13,11 @@ import { Vault } from '../storage/vault'
 import type { WorkspaceService } from '../workspace/workspace-service'
 import { writeConcealed } from './mac-pasteboard'
 import { SecretAccess } from './secret-access'
-import { askThrough } from './secret-ask'
+import { askThrough, confirmThrough } from './secret-ask'
 import type { SecretQuestions } from './secret-ask'
 import { SecretBook } from './secret-book'
 import { SecretClipboard } from './secret-clipboard'
+import { SecretEdits } from './secret-edits'
 import { SecretPlaces } from './secret-places'
 import type { SecretsLink } from './secrets-link'
 import { SecretsService } from './secrets-service'
@@ -27,7 +28,7 @@ export type SecretsRuntime = {
   book: SecretBook
   /** Вкладки панели поменялись: имя разговора для журнала и карточки «хочет подставить». */
   observe: (provider: ProviderId, state: AgentPanelState) => void
-  /** Поднялись уведомления: «спрашивать каждый раз» - их карточкой. */
+  /** Поднялись уведомления: «спрашивать каждый раз» и правка записи ИИ - их карточкой. */
   connectInbox: (inbox: InboxService) => void
   /**
    * Кто ещё показывает вопросы хранилища, пока карточка ждёт: капсула Computer Use (ADR 0173).
@@ -78,11 +79,13 @@ export const startSecrets = async (setup: {
     onView: (view) => broadcast('secrets:changed', view),
   })
   const access = new SecretAccess(service)
+  const edits = new SecretEdits(access, service)
   const names = new Map<string, string>()
 
   access.conversationName = (conversationId) => names.get(conversationId) ?? null
   setup.link.service = service
   setup.link.access = access
+  setup.link.edits = edits
 
   const runtime: SecretsRuntime = {
     service,
@@ -96,6 +99,7 @@ export const startSecrets = async (setup: {
     },
     connectInbox: (inbox) => {
       access.ask = askThrough(inbox, () => runtime.questions)
+      edits.confirm = confirmThrough(inbox)
       access.announce = (caller, who, title) =>
         inbox.post(
           blankItem({
@@ -111,7 +115,9 @@ export const startSecrets = async (setup: {
     },
     shutdown: async () => {
       setup.link.access = null
+      setup.link.edits = null
       access.ask = null
+      edits.confirm = null
       access.announce = null
       await secretClipboard.dispose()
       await book.flush()

@@ -203,7 +203,8 @@ export class SecretAccess {
     return created
   }
 
-  private whoOf(caller: SecretCaller): string {
+  /** Кто зовёт словами журнала и карточки: процесс с допуском, вкладка разговора или «AI». */
+  whoOf(caller: SecretCaller): string {
     return (
       caller.who ||
       (caller.conversationId && this.conversationName?.(caller.conversationId)) ||
@@ -268,7 +269,7 @@ export class SecretAccess {
    * Запись по id или названию среди видных в проекте; два с одним названием - отказ со списком.
    * Процессу с допуском видны только его записи (only), где бы они ни жили.
    */
-  private async entryOf(caller: SecretCaller, wanted: string): Promise<SecretEntry> {
+  async entryOf(caller: SecretCaller, wanted: string): Promise<SecretEntry> {
     const { only } = caller
     const visible = only
       ? this.service.book.all().filter((entry) => !entry.deleted && only.includes(entry.id))

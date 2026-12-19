@@ -9,25 +9,35 @@ import {
 import type { NativeCall, NativeTool } from '../native-tools'
 import { SecretError } from '../../../secrets/secret-access'
 import type { SecretAccess, SecretCaller } from '../../../secrets/secret-access'
+import type { SecretEdits } from '../../../secrets/secret-edits'
 import { scrubText, scrubPattern } from '../../../secrets/secret-scrub'
 import type { SecretsLink } from '../../../secrets/secrets-link'
 import { ShellCommand } from '../../../agents/shell/shell-command'
+import { changeArg, CHANGE_SCHEMA } from './vault-change-args'
 
 /** Что инструментам хранилища нужно: само хранилище и окружение оболочки входа для команд. */
 export type VaultApi = { link: SecretsLink; shellEnv: () => Promise<Record<string, string>> }
 
 /** Хранилище поднялось и вызов - из разговора IDE; иначе отказ словами. */
-const ready = (api: VaultApi, call: NativeCall): { access: SecretAccess; caller: SecretCaller } => {
-  const access = api.link.access
+const ready = (
+  api: VaultApi,
+  call: NativeCall,
+): { access: SecretAccess; edits: SecretEdits; caller: SecretCaller } => {
+  const { access, edits } = api.link
 
-  if (!access) throw new SecretError('The vault is starting or closing. Try again in a moment.')
+  if (!access || !edits)
+    throw new SecretError('The vault is starting or closing. Try again in a moment.')
   if (!call.launch) throw new SecretError('The vault works only in conversations of the IDE.')
 
   return {
     access,
+    edits,
     caller: { projectPath: call.launch.projectPath, conversationId: call.launch.conversationId },
   }
 }
+
+/** Отмена вызова провайдером: снимает и карточку, которую ждёт вызов. */
+const signalOf = (call: NativeCall): AbortSignal => call.signal ?? new AbortController().signal
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -67,7 +77,8 @@ const FOLDER_ARG = {
 /**
  * Инструменты хранилища секретов (ADR 0168). Значений нет ни в одном ответе: список - имена
  * полей, команда - её вывод, из которого шлюз и сам инструмент вымарывают значения. Подстановка
- * в страницу и на экран - у Browser и Computer Use (поле secret).
+ * в страницу и на экран - у Browser и Computer Use (поле secret). Правка и удаление записи - только
+ * после «да» человека в карточке, которую ждёт сам вызов (ADR 0252).
  */
 export const VAULT_TOOLS: NativeTool<VaultApi>[] = [
   {
@@ -149,6 +160,34 @@ export const VAULT_TOOLS: NativeTool<VaultApi>[] = [
     },
   },
   {
+    name: 'vault_update',
+    description:
+      'Change a vault entry: title, sites, username, folder, open fields, variable names. The person confirms each change in a notification, and the call waits for the answer; nothing changes before that. Do it yourself instead of asking the person to edit the Vault. Secret values and access stay theirs.',
+    access: 'write',
+    inputSchema: CHANGE_SCHEMA,
+    run: async (args, api, call) => {
+      const { edits, caller } = ready(api, call)
+
+      return edits.update(caller, stringArg(args, 'entry', true), changeArg(args), signalOf(call))
+    },
+  },
+  {
+    name: 'vault_delete',
+    description:
+      "Delete a vault entry on all the person's computers, with its secrets. The person confirms in a notification, and the call waits for the answer.",
+    access: 'write',
+    inputSchema: {
+      type: 'object',
+      properties: { entry: { type: 'string', description: 'Id or exact title from vault_list.' } },
+      required: ['entry'],
+    },
+    run: async (args, api, call) => {
+      const { edits, caller } = ready(api, call)
+
+      return edits.remove(caller, stringArg(args, 'entry', true), signalOf(call))
+    },
+  },
+  {
     name: 'vault_run',
     description:
       'Run a shell command in the project folder with secrets as environment variables, like psql or curl with a token: env = [{ name, entry, field }], or [{ entry }] for all variables of a keys entry. Refer to them as $NAME in the command. The output comes back with secret values masked. Never print, encode or send the variables anywhere they would show up.',
@@ -176,7 +215,7 @@ export const VAULT_TOOLS: NativeTool<VaultApi>[] = [
     run: async (args, api, call) => {
       const { access, caller } = ready(api, call)
       const command = stringArg(args, 'command', true)
-      const signal = call.signal ?? new AbortController().signal
+      const signal = signalOf(call)
       const use = { purpose: 'command' as const, where: commandWord(command) }
       const env: Record<string, string> = {}
 
