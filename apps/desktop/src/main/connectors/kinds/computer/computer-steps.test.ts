@@ -1,8 +1,9 @@
 import { it, expect, describe } from 'vitest'
 
 import type { SourceLaunch } from '../../connector-source'
-import type { ComputerAgent, ComputerAnswer } from '../../../computer/computer-agent'
-import type { DeskCall } from '../../../computer/computer-desk'
+import type { ComputerAgent } from '../../../computer/computer-agent'
+import type { ComputerAnswer } from '../../../computer/computer-agent.types'
+import type { DeskCall } from '../../../computer/computer-desk.types'
 import { createComputerSource } from './computer-tools'
 
 const LAUNCH: SourceLaunch = {

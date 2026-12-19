@@ -2,10 +2,11 @@ import { it, vi, expect, describe, beforeEach } from 'vitest'
 
 import { ComputerAgent } from './computer-agent'
 import { ComputerDesk } from './computer-desk'
-import type { DeskClock } from './computer-desk'
+import type { DeskClock } from './computer-desk.types'
 import type { Display } from './computer-geometry'
 import { ComputerHand } from './computer-hand'
 import { parseChord, PLATFORM_KEYMAP } from './computer-keys'
+import { HOLD_IDLE_MS, SCREEN_REST_MS } from './computer.constants'
 import type * as Constants from './computer.constants'
 import type { Point, InputDriver } from './computer.types'
 import type { KeyApp, KeyTarget } from './key-target'
@@ -106,17 +107,24 @@ const machine = () => {
     heldFlags: () => 0,
     isButtonHeld: () => false,
   }
-  const timers = new Map<number, () => void>()
+  const timers = new Map<number, { run: () => void; ms: number }>()
   let next = 0
   const clock: DeskClock = {
-    setTimeout: (run) => {
+    setTimeout: (run, ms) => {
       next += 1
-      timers.set(next, run)
+      timers.set(next, { run, ms })
 
       return next
     },
     clearTimeout: (timer) => timers.delete(timer as number),
   }
+  const pass = (ms: number) =>
+    [...timers.entries()].forEach(([id, timer]) => {
+      if (timer.ms > ms) return
+
+      timers.delete(id)
+      timer.run()
+    })
   const desk = new ComputerDesk(() => undefined, clock)
   const finished: string[] = []
   const agent = new ComputerAgent({
@@ -164,13 +172,16 @@ const machine = () => {
       scene = next
     },
     /** Минута без вызовов: стол отпускает компьютер. */
-    idleMinute: () => [...timers.values()].forEach((run) => run()),
+    idleMinute: () => pass(HOLD_IDLE_MS),
+    /** Модель думает дольше, чем экран её ждёт (ADR 0253). */
+    restScreen: () => pass(SCREEN_REST_MS),
   }
 }
 
 const call = {
   key: 'chat',
   label: 'project',
+  owner: { provider: 'claude', projectPath: '/work/project' },
   step: { kind: 'intent', text: 'Clicking' },
   signal: undefined,
 } as const
@@ -222,6 +233,45 @@ describe('computer agent looks before it acts', () => {
 
     await agent.click(call, { x: 100, y: 100 }, CLICK)
     expect(presses).toEqual([{ x: 100, y: 100 }])
+  })
+
+  // ADR 0253: экран отпущен на время мысли - не перерыв: снимок годится, пока человек не нажимал.
+  it('a thought that gave the screen back costs no extra look, unless the user used it', async () => {
+    const { agent, desk, presses, restScreen, touch } = machine()
+
+    await agent.screenshot(call, null, 0)
+    await agent.click(call, { x: 100, y: 100 }, CLICK)
+    restScreen()
+    expect(desk.view()).toBeNull()
+
+    await agent.click(call, { x: 120, y: 100 }, CLICK)
+    expect(presses).toHaveLength(2)
+
+    restScreen()
+    touch()
+
+    const looked = await agent.click(call, { x: 140, y: 100 }, CLICK)
+
+    expect(presses).toHaveLength(2)
+    expect(looked.text).toMatch(/clicked, typed or scrolled/)
+  })
+
+  it('after the last step the screen is free, and a second thought still acts on the same look', async () => {
+    const { agent, desk, finished, presses } = machine()
+
+    await agent.screenshot(call, null, 0)
+    await agent.click(call, { x: 100, y: 100 }, CLICK)
+    agent.done(call.key)
+    expect(desk.view()).toBeNull()
+
+    await agent.click(call, { x: 120, y: 100 }, CLICK)
+    expect(presses).toHaveLength(2)
+
+    // Возврат к чату - по-прежнему в конце работы, а не с последним шагом (ADR 0130).
+    agent.done(call.key)
+    expect(finished).toEqual([])
+    agent.idle(call.key)
+    expect(finished).toEqual([call.key])
   })
 
   it('after a pause, too', async () => {

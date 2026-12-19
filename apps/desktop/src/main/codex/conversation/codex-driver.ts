@@ -17,7 +17,11 @@ import { CodexSession } from './codex-session'
 const connectorsLaunch = (runtime: ConversationRuntime): GatewayLaunch | null => {
   const launch = codexOf(runtime).host.connectors(runtime.meta.projectPath)
 
-  launch?.own({ conversationId: runtime.meta.id, workDir: runtime.meta.projectPath })
+  launch?.own({
+    conversationId: runtime.meta.id,
+    workDir: runtime.meta.projectPath,
+    provider: 'codex',
+  })
 
   if (launch) runtime.attachConnectors(launch)
 

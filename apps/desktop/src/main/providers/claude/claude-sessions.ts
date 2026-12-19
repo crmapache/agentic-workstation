@@ -69,7 +69,11 @@ export const claudeSessions = (claude: ClaudeService, dataDir: string): ClaudeSe
 
         // Сессия - свой разговор: процессы одной сессии делят вкладки браузера, а файлы с диска
         // инструменты берут только из её папки (worktree очереди).
-        connectors?.own({ conversationId: spec.sessionId, workDir: place.cwd })
+        connectors?.own({
+          conversationId: spec.sessionId,
+          workDir: place.cwd,
+          provider: 'claude',
+        })
 
         const settingsFile =
           spec.instructions === 'project'

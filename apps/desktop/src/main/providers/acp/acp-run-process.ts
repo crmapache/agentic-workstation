@@ -173,7 +173,11 @@ export class AcpRunProcess implements SessionProcess {
     const connectors = host.connectors(place.projectPath, spec.ideServers ?? [])
 
     // Сессия - свой разговор у коннекторов: вкладки браузера и файлы - из её папки.
-    connectors.launch?.own({ conversationId: spec.sessionId, workDir: place.cwd })
+    connectors.launch?.own({
+      conversationId: spec.sessionId,
+      workDir: place.cwd,
+      provider: host.agent.provider,
+    })
     this.connectors = connectors
     // Свои серверы IDE (уведомления, чтение IDE) - без вопроса, как у вкладки панели.
     this.rules = {

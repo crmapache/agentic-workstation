@@ -3,7 +3,7 @@ import { it, vi, expect, describe, afterEach, beforeEach } from 'vitest'
 import type { VoiceCallView } from '@shared/voice'
 import type { MarkPoint, WalkthroughPanelView } from '@shared/walkthrough'
 
-import type { Aim } from '../computer/computer-agent'
+import type { Aim } from '../computer/computer-agent.types'
 import { ComputerError } from '../computer/computer-error'
 import type { Glance } from '../computer/computer-seen'
 import type { Scene } from '../computer/screen-scene'

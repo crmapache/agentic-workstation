@@ -2,7 +2,7 @@ import { it, expect, describe } from 'vitest'
 
 import type { VoiceCallView } from '@shared/voice'
 
-import { capsuleOf, endsScreenWork } from './computer-call'
+import { capsuleOf, capsuleOwnerOf, endsScreenWork } from './computer-call'
 
 const WORKING = {
   state: 'working',
@@ -82,6 +82,13 @@ describe('capsuleOf (ADR 0150)', () => {
     expect(capsuleOf({ view: WORKING, holding: 'c1' }, call(), false)).not.toHaveProperty('secret')
   })
 
+  it('is the capsule of the call while another chat thinks without the screen (ADR 0253)', () => {
+    expect(capsuleOf({ view: null, holding: 'c2' }, call(), true)).toMatchObject({
+      state: 'ready',
+      call: { state: 'listening', muted: false },
+    })
+  })
+
   it('leaves the capsule to another chat that holds the computer, and to a call from the phone', () => {
     expect(capsuleOf({ view: WORKING, holding: 'c2' }, call(), true)).toEqual({
       ...WORKING,
@@ -91,6 +98,32 @@ describe('capsuleOf (ADR 0150)', () => {
       ...WORKING,
       call: null,
     })
+  })
+})
+
+describe('capsuleOwnerOf (ADR 0253)', () => {
+  const owners = {
+    ofChat: (id: string) =>
+      id === 'c1' ? { provider: 'codex' as const, projectPath: '/work/roas-radar' } : null,
+    project: (path: string) => ({ name: path.slice('/work/'.length), home: false }),
+  }
+  const site = { provider: 'claude', projectPath: '/work/site' } as const
+
+  it('names who took the screen, and the chat of the call when nobody did', () => {
+    expect(capsuleOwnerOf({ view: WORKING, owner: site }, call(), owners)).toEqual({
+      provider: 'claude',
+      project: { name: 'site', home: false },
+    })
+    expect(capsuleOwnerOf({ view: null, owner: site }, call(), owners)).toEqual({
+      provider: 'codex',
+      project: { name: 'roas-radar', home: false },
+    })
+  })
+
+  it('says nothing about a call outside any project', () => {
+    const outside = { provider: null, projectPath: '' }
+
+    expect(capsuleOwnerOf({ view: WORKING, owner: outside }, null, owners)).toBeNull()
   })
 })
 

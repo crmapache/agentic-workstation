@@ -1,39 +1,29 @@
-import type { CapsuleAsk, CapsuleView, CapsuleSecret, CapsuleActivity } from '@shared/computer'
+import type { CapsuleAsk, CapsuleSecret, CapsuleActivity } from '@shared/computer'
 
 import { isSameAsk } from './computer-ask'
+import type {
+  DeskCall,
+  DeskStep,
+  DeskTurn,
+  DeskView,
+  DeskWork,
+  DeskClock,
+  DeskOwner,
+} from './computer-desk.types'
 import { abortReason, ComputerError, asComputerError } from './computer-error'
-import { HOLD_IDLE_MS, PAUSE_WAIT_MAX_MS } from './computer.constants'
-
-/** Шаг вызова для строки капсулы: слова модели о нём или само действие. */
-export type DeskStep = Exclude<CapsuleActivity, { kind: 'said' }>
-
-/** Капсула глазами стола: звонок к ней добавляет ComputerRuntime (capsuleOf, ADR 0150). */
-export type DeskView = Omit<CapsuleView, 'call'>
+import { HOLD_IDLE_MS, SCREEN_REST_MS } from './computer.constants'
+import { PauseGate } from './pause-gate'
+import { ScreenGrip } from './screen-grip'
 
 /**
- * Чей вызов: ключ разговора (его процесса без разговора), подпись разговора для отказа «занято»
- * (проект) и шаг для строки капсулы.
+ * Кто работает на компьютере. hasActed - он действовал, а не только смотрел; isLocking - другой
+ * разговор ждёт его: действовал и ещё не сказал, что кончил (done).
  */
-export type DeskCall = {
-  key: string
-  label: string
-  step: DeskStep
-  signal: AbortSignal | undefined
-  /**
-   * Сообщение людям - только через send: обычные клик по «Send» и Return в поле с набранным
-   * отказывают. Так у поручения без человека в чате (ADR 0247, guardsSends); иначе правило держит
-   * пояснение.
-   */
-  guardsSends?: boolean | undefined
+type Holder = Pick<DeskCall, 'key' | 'label' | 'owner'> & {
+  guardsSends: boolean
+  hasActed: boolean
+  isLocking: boolean
 }
-
-/**
- * Работа от имени разговора: сигнал обрыва и сколько вызов простоял на паузе человека - за это
- * время экран мог поменяться, и модели стоит это знать.
- */
-export type DeskWork<T> = (signal: AbortSignal, pausedMs: number) => Promise<T>
-
-type Holder = { key: string; label: string; guardsSends: boolean }
 
 const PAUSED =
   'The user pressed Pause, so this action stopped partway. Your next computer call waits ' +
@@ -41,9 +31,6 @@ const PAUSED =
 
 const STOPPED =
   'The user pressed Stop: computer use ended. Ask the user before using the computer again.'
-
-const STILL_PAUSED =
-  'The user paused computer use and has not resumed for a long time. Ask them whether to go on.'
 
 const ENDED = 'This conversation process has ended.'
 
@@ -53,12 +40,6 @@ const busy = (label: string) =>
   `Another conversation (${label}) is using the computer right now: there is one mouse. Wait ` +
   'for it to finish, or ask the user.'
 
-/** Таймеры стола: живые - у IDE, свои - в тестах. */
-export type DeskClock = {
-  setTimeout: (run: () => void, ms: number) => unknown
-  clearTimeout: (timer: unknown) => void
-}
-
 const LIVE_CLOCK: DeskClock = {
   setTimeout: (run, ms) => setTimeout(run, ms),
   clearTimeout: (timer) => clearTimeout(timer as ReturnType<typeof setTimeout>),
@@ -66,8 +47,11 @@ const LIVE_CLOCK: DeskClock = {
 
 /**
  * Компьютер один, мышь одна (ADR 0057): его держит один разговор за раз, вызовы идут по
- * одному. Держит, пока работает: минуту без вызовов - отпускает, и капсула гаснет; пока разговор
- * ждёт ответа человека (ADR 0159), - держит, и капсула говорит, что его ждут. Человек в
+ * одному. Держит, пока работает: минуту без вызовов - отпускает. Экран человека при этом занят
+ * меньше (ADR 0253): его берёт действие, а не взгляд, и отпускает мысль дольше SCREEN_REST_MS,
+ * работа мимо экрана (stepped) и последний шаг (done) - капсула и стрелка ИИ уходят, а снимок
+ * модели ещё годится, если человек ничего не нажимал. Пока разговор ждёт ответа человека (ADR
+ * 0159), компьютер за ним, и капсула говорит, что его ждут. Человек в
  * капсуле ставит паузу (идущее действие обрывается, следующий вызов ждёт продолжения) и
  * останавливает (разговор узнаёт об этом и больше компьютер не берёт, пока его не попросят).
  * Пауза звонка (ADR 0150) держит вызовы своего разговора так же, но живёт со звонком: конец хода и
@@ -100,23 +84,42 @@ export class ComputerDesk {
   private letGoCount = 0
   private action: AbortController | null = null
   private tickets = new Map<AbortController, string>()
-  private waiters = new Set<() => void>()
+  /** Вызовы, которые ждут, пока человек продолжит. */
+  private readonly gate: PauseGate
   /** Что сказать разговору на следующем вызове вместо ответа: Stop между вызовами. */
   private notices = new Map<string, string>()
   private idleTimer: unknown = null
   private tail: Promise<unknown> = Promise.resolve()
+  /** Занят ли экран человека прямо сейчас (ADR 0253). */
+  private readonly grip: ScreenGrip
+  /** Когда кончился последний вызов: работа модели, начатая раньше, - не её следующий шаг. */
+  private endedAt = 0
 
   constructor(
     private readonly onView: (view: DeskView | null) => void,
     private readonly clock: DeskClock = LIVE_CLOCK,
-  ) {}
+    /**
+     * Экран у разговора и между шагами: в звонке идёт показ (ADR 0134), человек смотрит на экран, и
+     * стрелка ИИ не мигает, пока тот говорит.
+     */
+    private readonly keepsScreen: (key: string) => boolean = () => false,
+  ) {
+    this.gate = new PauseGate(clock)
+    this.grip = new ScreenGrip(clock, () => this.changed())
+  }
 
   /**
-   * Что показывает капсула; компьютер свободен - null. Действует - шаг, думает - его последняя
-   * фраза после шага (нет - только состояние), на паузе - только состояние.
+   * Что показывает капсула; экран свободен - null, даже если разговор ещё работает (ADR 0253).
+   * Действует - шаг, думает - его последняя фраза после шага (нет - только состояние), на паузе -
+   * только состояние. Вопрос к человеку виден и на свободном экране - но только от того, кто на нём
+   * действовал.
    */
   view(): DeskView | null {
     if (!this.holder) return null
+
+    const isAsking = this.holder.hasActed && (this.secret !== null || this.asking !== null)
+
+    if (!this.grip.isHeld && !this.isPaused && !isAsking) return null
 
     const ask = this.asking
     const view = (state: DeskView['state'], activity: CapsuleActivity | null): DeskView =>
@@ -150,8 +153,7 @@ export class ComputerDesk {
 
     this.asking = ask
 
-    if (ask) this.clock.clearTimeout(this.idleTimer)
-    else if (!this.isWorking) this.armIdle()
+    if (!this.isWorking) this.armIdle()
 
     this.changed()
   }
@@ -170,6 +172,44 @@ export class ComputerDesk {
   /** Чей разговор держит компьютер (ключ вызова); свободен - null. */
   get holding(): string | null {
     return this.holder?.key ?? null
+  }
+
+  /** Чья работа на компьютере: провайдер и проект; свободен - null. */
+  get owner(): DeskOwner | null {
+    return this.holder?.owner ?? null
+  }
+
+  /** Мышь сейчас у ИИ: стрелка ИИ на виду. Вопрос к человеку и пауза - мышь у человека. */
+  get isActing(): boolean {
+    return this.holder !== null && this.grip.isHeld && !this.isPausedFor(this.holder.key)
+  }
+
+  /**
+   * Модель разговора начала следующий шаг (лента его ответа, ADR 0253). Пишет вызов Computer -
+   * экран ждёт его; взялась за другое (команда, файл, браузер) - экран ей не нужен, он свободен
+   * сразу. Чужой разговор, идущий вызов и шаг, начатый до конца последнего вызова, - не в счёт.
+   */
+  stepped(key: string, turn: DeskTurn): void {
+    if (this.holder?.key !== key || this.hasCalls(key) || this.isPaused) return
+    if (turn.startedAt < this.endedAt || this.keepsScreen(key)) return
+
+    if (turn.isOnScreen) this.grip.linger(SCREEN_REST_MS)
+    else if (this.grip.isHeld) {
+      this.grip.drop()
+      this.changed()
+    }
+  }
+
+  /**
+   * Модель сказала, что этот вызов - последний (done, ADR 0253): экран человека свободен сразу, и
+   * компьютер может взять другой разговор. Понадобится ещё - следующий вызов возьмёт его снова.
+   */
+  done(key: string): void {
+    if (this.holder?.key !== key || this.hasCalls(key) || this.isPaused) return
+
+    this.holder.isLocking = false
+    this.grip.drop()
+    this.changed()
   }
 
   /** Держит ли отправку код у того, чей вызов сейчас идёт (ADR 0247); свободен - нет. */
@@ -215,6 +255,7 @@ export class ComputerDesk {
     this.isPaused = true
     this.pauseCount += 1
     this.clock.clearTimeout(this.idleTimer)
+    this.grip.take()
     this.action?.abort(abortReason('paused', PAUSED))
     this.changed()
   }
@@ -223,7 +264,7 @@ export class ComputerDesk {
     if (!this.isPaused) return
 
     this.isPaused = false
-    this.wake()
+    this.gate.open()
     this.armIdle()
     this.changed()
   }
@@ -242,7 +283,7 @@ export class ComputerDesk {
       this.action?.abort(abortReason('paused', PAUSED))
     }
 
-    if (key === null) this.wake()
+    if (key === null) this.gate.open()
 
     this.changed()
   }
@@ -298,7 +339,7 @@ export class ComputerDesk {
       throw new ComputerError('stopped', notice)
     }
 
-    if (this.holder && this.holder.key !== call.key) {
+    if (this.holder?.isLocking && this.holder.key !== call.key) {
       throw new ComputerError('busy', busy(this.holder.label))
     }
   }
@@ -308,28 +349,23 @@ export class ComputerDesk {
     if (signal.aborted) throw asComputerError(signal)
 
     this.admit(call)
-    this.holder = { key: call.key, label: call.label, guardsSends: call.guardsSends === true }
+    this.hold(call)
     this.clock.clearTimeout(this.idleTimer)
     this.changed()
 
-    const pausedFrom = Date.now()
-    let pausedMs = 0
+    const pausedMs = await this.untilResumed(call.key, signal).catch((error: unknown) => {
+      // Вызов так и не начался (отмена, потолок паузы): экран и компьютер ждут следующего как обычно.
+      if (this.holder?.key === call.key) this.armIdle()
 
-    if (this.isPausedFor(call.key)) {
-      // Пауза могла прийти снова, пока вызов ждал продолжения.
-      while (this.isPausedFor(call.key)) await this.whilePaused(signal, this.isPaused)
-
-      pausedMs = Date.now() - pausedFrom
-    }
-
-    // Разбудила не кнопка Resume, а остановка или конец разговора.
-    if (signal.aborted) throw asComputerError(signal)
+      throw error
+    })
 
     const action = new AbortController()
     const working = AbortSignal.any([signal, action.signal])
 
     this.action = action
     this.isWorking = true
+    this.takeScreen(call)
     this.step = call.step
     // Фраза была про этот шаг: после него модель думает заново, и старая уже не про то.
     this.said = null
@@ -343,6 +379,7 @@ export class ComputerDesk {
       this.action = null
       this.isWorking = false
       this.step = null
+      this.endedAt = Date.now()
 
       if (this.holder?.key === call.key) this.armIdle()
 
@@ -351,37 +388,46 @@ export class ComputerDesk {
   }
 
   /**
-   * Ждать продолжения. Обрыв вызова (отмена, остановка) и потолок паузы капсулы (capped) - отказ
-   * со своей причиной; пауза звонка потолка не имеет, её снимает звонок или трубка (ADR 0150).
-   * Уборка подписок - одна на все исходы.
+   * Компьютер - этому разговору. Экран берёт действие; взгляд его не берёт, но посреди работы и не
+   * отпускает. Сменился разговор - его снимки сделаны до чужой работы: счёт отпусканий растёт.
    */
-  private whilePaused(signal: AbortSignal, capped: boolean): Promise<void> {
-    return new Promise<void>((resolve, reject) => {
-      const cleanup = () => {
-        this.waiters.delete(resumed)
-        this.clock.clearTimeout(timer)
-        signal.removeEventListener('abort', aborted)
-      }
-      const resumed = () => {
-        cleanup()
-        resolve()
-      }
-      const aborted = () => {
-        cleanup()
-        reject(asComputerError(signal))
-      }
-      const timer = capped
-        ? this.clock.setTimeout(() => {
-            cleanup()
-            reject(new ComputerError('paused', STILL_PAUSED))
-          }, PAUSE_WAIT_MAX_MS)
-        : null
+  private hold(call: DeskCall): void {
+    const before = this.holder?.key === call.key ? this.holder : null
 
-      if (signal.aborted) return aborted()
+    if (this.holder && !before) this.letGo()
 
-      this.waiters.add(resumed)
-      signal.addEventListener('abort', aborted, { once: true })
-    })
+    const isAct = call.looks !== true
+
+    this.holder = {
+      key: call.key,
+      label: call.label,
+      owner: call.owner,
+      guardsSends: call.guardsSends === true,
+      hasActed: isAct || before?.hasActed === true,
+      isLocking: isAct || before?.isLocking === true,
+    }
+
+    this.takeScreen(call)
+  }
+
+  /** Дождаться конца паузы, если она стоит; сколько простоял вызов. Оборвали - отказ с причиной. */
+  private async untilResumed(key: string, signal: AbortSignal): Promise<number> {
+    if (!this.isPausedFor(key)) return 0
+
+    const from = Date.now()
+
+    // Пауза могла прийти снова, пока вызов ждал продолжения.
+    while (this.isPausedFor(key)) await this.gate.wait(signal, this.isPaused)
+
+    // Разбудила не кнопка Resume, а остановка или конец разговора.
+    if (signal.aborted) throw asComputerError(signal)
+
+    return Date.now() - from
+  }
+
+  /** Действию экран нужен всегда; взглядом занятый экран не отпускается, а свободный не берётся. */
+  private takeScreen(call: DeskCall): void {
+    if (call.looks !== true || this.grip.isHeld) this.grip.take()
   }
 
   private isPausedFor(key: string): boolean {
@@ -399,29 +445,38 @@ export class ComputerDesk {
     }
   }
 
-  private wake(): void {
-    for (const resumed of [...this.waiters]) resumed()
+  private free(): void {
+    this.letGo()
+    this.isPaused = false
+    this.gate.open()
+    this.changed()
   }
 
-  private free(): void {
+  /** Разговор компьютер больше не держит: его вопросы, слова и экран - с ним. */
+  private letGo(): void {
     if (this.holder) this.letGoCount += 1
 
     this.holder = null
-    this.isPaused = false
     this.step = null
     this.said = null
     this.asking = null
     this.secret = null
+    this.grip.drop()
     this.clock.clearTimeout(this.idleTimer)
-    this.wake()
-    this.changed()
   }
 
+  /** Вызов кончился: экран ждёт следующего шага недолго, компьютер - до минуты простоя. */
   private armIdle(): void {
     this.clock.clearTimeout(this.idleTimer)
 
-    if (this.isPaused || this.asking) return
+    if (this.isPaused) return
 
+    // Ждёт человека: компьютер за разговором, но мышь ИИ больше не нужна (ADR 0159, 0253).
+    if (this.asking) return this.grip.drop()
+
+    const key = this.holder?.key
+
+    this.grip.linger(key && this.keepsScreen(key) ? HOLD_IDLE_MS : SCREEN_REST_MS)
     this.idleTimer = this.clock.setTimeout(() => {
       if (!this.isWorking && !this.isPaused) this.free()
     }, HOLD_IDLE_MS)

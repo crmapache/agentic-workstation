@@ -1,36 +1,31 @@
 import { clsx } from 'clsx'
-import {
-  Mic,
-  Play,
-  Pause,
-  MicOff,
-  Square,
-  KeyRound,
-  MessageSquareText,
-  MessageCircleQuestionMark,
-} from 'lucide-react'
+import { Mic, Play, Pause, MicOff, Square, MessageSquareText } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
+import { Avatar } from '@agentic-workstation/ui/Avatar'
 import { IconButton } from '@agentic-workstation/ui/IconButton'
 import { RollingLine } from '@agentic-workstation/ui/RollingLine'
-import { Spinner } from '@agentic-workstation/ui/Spinner'
 
 import { useCapsule } from '../computer.queries'
+import { projectAvatar } from '../../../state/project-avatar.utils'
+import { TWO_ROW_ALIGN_IGNORE } from './Capsule.constants'
 import { useCapsuleLine } from './Capsule.hooks'
 import styles from './Capsule.module.scss'
 import type { SecretAnswerProps } from './Capsule.types'
+import { CapsuleMark } from './parts/CapsuleMark'
+import { CapsuleOwner } from './parts/CapsuleOwner'
 import { SecretAnswer } from './parts/SecretAnswer'
 
 /**
- * Капсула Computer Use внизу экрана (ADR 0057), как у диктовки: ИИ держит компьютер - знак
- * состояния (действует - крутится, думает - тёплая точка, пауза - серая), строкой - что он
- * делает или говорит, со сменой снизу вверх, и две кнопки-значка человека: пауза или
- * продолжение и остановка. В звонке с компьютера (ADR 0150) кнопки - звонка: пауза всего звонка и
- * микрофон, остановки нет - звонок кончает трубка. Ждёт человека (ADR 0159) - знак вопроса,
- * оранжевая рамка и первой кнопка «к чату» со светом позвавшего, как у вкладки чата. Вопрос
- * хранилища (ADR 0173) - знак ключа, та же рамка и ответ кнопками прямо здесь, без паузы: капсула
- * фокус не берёт, и клавиатура остаётся у приложения, куда ИИ печатает секрет. Подсказка у
- * значков в окне ростом с капсулу не всплывёт - знаки общепринятые, имя - для скринридера.
+ * Капсула Computer Use внизу экрана (ADR 0057), как у диктовки: экран занял ИИ. Слева - чья это
+ * работа (ADR 0253): значок проекта, его имя и провайдер; под ними - знак состояния (CapsuleMark)
+ * и строкой, что он делает или говорит, со сменой снизу вверх; справа две кнопки-значка человека:
+ * пауза или продолжение и остановка. В звонке с компьютера (ADR 0150) кнопки - звонка: пауза всего
+ * звонка и микрофон, остановки нет - звонок кончает трубка. Ждёт человека (ADR 0159) - оранжевая
+ * рамка и первой кнопкой «к чату» со светом позвавшего, как у вкладки чата. Вопрос хранилища (ADR
+ * 0173) - та же рамка и ответ кнопками прямо здесь, без паузы: капсула фокус не берёт, и
+ * клавиатура остаётся у приложения, куда ИИ печатает секрет. Подсказка у значков в окне ростом с
+ * капсулу не всплывёт - знаки общепринятые, имя - для скринридера.
  */
 export const Capsule = () => {
   const { t } = useTranslation()
@@ -39,8 +34,9 @@ export const Capsule = () => {
 
   if (!view) return null
 
-  const { call, ask, secret } = view
+  const { call, ask, owner, secret } = view
   const isPaused = view.state === 'paused'
+  const name = owner?.project.home ? t('projects.home') : (owner?.project.name ?? '')
   const pauseLabel = call
     ? t(isPaused ? 'voice.resume' : 'voice.pause')
     : t(isPaused ? 'computer.capsule.resume' : 'computer.capsule.pause')
@@ -57,22 +53,25 @@ export const Capsule = () => {
 
   return (
     <div
-      className={clsx(styles.capsule, (ask || secret) && styles.asking)}
+      className={clsx(styles.capsule, !owner && styles.unowned, (ask || secret) && styles.asking)}
       role="status"
       aria-label={t('computer.capsule.label')}>
-      <span className={styles.mark} aria-hidden>
-        {secret ? (
-          <KeyRound className={styles.askIcon} />
-        ) : ask ? (
-          <MessageCircleQuestionMark className={styles.askIcon} />
-        ) : view.state === 'working' ? (
-          <Spinner tone="warning" />
-        ) : (
-          <span className={isPaused ? styles.dotPaused : styles.dot} />
-        )}
-      </span>
-      <span className={styles.line}>
-        <RollingLine text={line} />
+      {owner && (
+        <span className={styles.sign} data-align-ignore={TWO_ROW_ALIGN_IGNORE}>
+          <Avatar
+            {...projectAvatar(owner.project.home ? { name, home: true } : { name })}
+            size="md"
+          />
+        </span>
+      )}
+      <span className={styles.body}>
+        {owner && <CapsuleOwner provider={owner.provider} name={name} />}
+        <span className={styles.doing}>
+          <CapsuleMark view={view} />
+          <span className={styles.line}>
+            <RollingLine text={line} />
+          </span>
+        </span>
       </span>
       {secret && <SecretAnswer remember={secret.remember} onAnswer={handleSecret} />}
       {ask && !secret && (

@@ -25,6 +25,7 @@ const OUTSIDE_LAUNCH: Launch = {
   projectPath: '',
   workDir: '',
   conversationId: null,
+  provider: null,
   released: false,
 }
 

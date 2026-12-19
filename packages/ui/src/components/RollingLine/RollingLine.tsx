@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import clsx from 'clsx'
 
+import { letterCase } from '../Badge/Badge.utils'
 import styles from './RollingLine.module.scss'
 import type { RollingLineEntry, RollingLineProps } from './RollingLine.types'
 
@@ -27,12 +28,16 @@ export const RollingLine = ({ text }: RollingLineProps) => {
         <span
           key={leaving.turn}
           className={clsx(styles.line, styles.leaving)}
+          data-case={letterCase(leaving.text)}
           aria-hidden
           onAnimationEnd={handleLeft}>
           {leaving.text}
         </span>
       )}
-      <span key={current.turn} className={clsx(styles.line, current.turn > 0 && styles.entering)}>
+      <span
+        key={current.turn}
+        className={clsx(styles.line, current.turn > 0 && styles.entering)}
+        data-case={letterCase(current.text)}>
         {current.text}
       </span>
     </span>

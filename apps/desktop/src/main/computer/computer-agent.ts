@@ -13,7 +13,7 @@ import {
   ComputerCamera,
 } from './computer-camera'
 import type { Look } from './computer-camera'
-import type { DeskCall } from './computer-desk'
+import type { DeskCall } from './computer-desk.types'
 import { ComputerError } from './computer-error'
 import { toShot, regionOf, toScreen, displayToShoot } from './computer-geometry'
 import type { Display, ShotFrame } from './computer-geometry'
@@ -40,11 +40,7 @@ import { secretHands, typeSecretAt } from './secret-typing'
 import type { SecretDecide } from './secret-typing'
 import { ShotMemory } from './shot-memory'
 
-export type { Aim, ComputerPort, ComputerAnswer } from './computer-agent.types'
-
 const MISMATCH_NEXT = 'Look at this screenshot before you click again.'
-
-export { SHOT_CAPTION } from './computer-camera'
 
 /** Клавиатуре точка не нужна: под капсулой она не бьёт никогда, а сверяются окна перед ней. */
 const NOWHERE = (): Point[] => []
@@ -76,7 +72,7 @@ export class ComputerAgent {
     displayNumber: number | null,
     waitMs: number,
   ): Promise<ComputerAnswer> {
-    return this.port.desk.run(call, async (signal, pausedMs) => {
+    return this.port.desk.run({ ...call, looks: true }, async (signal, pausedMs) => {
       this.need(['screen'])
 
       const display = this.pick(call, displayNumber)
@@ -94,7 +90,7 @@ export class ComputerAgent {
 
   /** Область последнего снимка в полной плотности экрана: мелкий текст, значки. */
   zoom(call: DeskCall, corners: [number, number, number, number]): Promise<Picture> {
-    return this.port.desk.run(call, async () => {
+    return this.port.desk.run({ ...call, looks: true }, async () => {
       this.need(['screen'])
 
       const frame = this.frameOf(call)
@@ -298,6 +294,14 @@ export class ComputerAgent {
    */
   handOver(key: string): void {
     this.port.desk.idle(key)
+  }
+
+  /**
+   * Модель сказала, что её шаг - последний (ADR 0253): экран человека свободен сразу, не дожидаясь,
+   * пока она допишет ответ. Снимок остаётся: передумала - следующее действие идёт по нему.
+   */
+  done(key: string): void {
+    this.port.desk.done(key)
   }
 
   /** Разговор закрыт: его снимок больше не нужен, компьютер - свободен. */

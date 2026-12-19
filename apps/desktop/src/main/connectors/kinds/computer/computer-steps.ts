@@ -1,14 +1,15 @@
 import { numberArg, stringArg, ToolOutput, ArgumentError } from '../native-tools'
 import type { NativeCall } from '../native-tools'
 import { isMultiline } from '../../../browser/typed-lines'
-import type { ComputerAgent, ComputerAnswer } from '../../../computer/computer-agent'
-import { SHOT_CAPTION } from '../../../computer/computer-agent'
+import type { ComputerAgent } from '../../../computer/computer-agent'
+import type { ComputerAnswer } from '../../../computer/computer-agent.types'
+import { SHOT_CAPTION } from '../../../computer/computer-camera'
 import { ComputerError } from '../../../computer/computer-error'
 import type { Glance } from '../../../computer/computer-seen'
 import { windowsChangedAt } from '../../../computer/computer-seen'
 import type { Point } from '../../../computer/computer.types'
 import { COMPUTER_ACTIONS, type ComputerActionName } from './computer-actions'
-import { stepOf, chordArg, deskCall, pointArg, typeArgs, expectArg } from './computer-args'
+import { stepOf, deskKey, chordArg, deskCall, pointArg, typeArgs, expectArg } from './computer-args'
 
 /**
  * Несколько действий Computer Use одним вызовом (ADR 0138, 0216): модель планирует по одному
@@ -226,7 +227,7 @@ export const runSteps = async (
   call: NativeCall,
   extra: readonly ExtraStep[] = [],
 ): Promise<ToolOutput> => {
-  const key = deskCall(call, stepOf({}, 'screenshot')).key
+  const key = deskKey(call)
   const start = agent.glance()
   const lines: string[] = []
   let last: ComputerAnswer | null = null

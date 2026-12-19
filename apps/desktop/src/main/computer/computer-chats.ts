@@ -1,3 +1,5 @@
+import { basename } from 'node:path'
+
 import type { BrowserWindow } from 'electron'
 
 import { PROVIDER_IDS } from '@shared/providers'
@@ -21,6 +23,8 @@ import { returnToChat } from './return-to-chat'
  *   показе человек всё время двигает мышь, так что его ввод возврат не отменяет.
  * - Разговор ждёт человека, и тот нажал в капсуле «к чату» (ADR 0159) - IDE выходит вперёд с этим
  *   чатом и при выключенном возврате: это просьба человека, а не решение IDE.
+ * - Чья работа на экране (ADR 0253) - имя проекта, как во вкладке, закрытого - по папке; разговор
+ *   звонка - из его панели.
  */
 export const wireComputerChats = (
   computer: ComputerRuntime,
@@ -64,6 +68,20 @@ export const wireComputerChats = (
     }).catch((error: unknown) => console.warn('[computer] cannot return to the chat:', error))
   }
 
+  computer.owners = {
+    ofChat: (key) => {
+      const chat = chatOf(key)
+
+      return chat && { provider: chat.provider, projectPath: chat.conversation.projectPath }
+    },
+    project: (projectPath) => {
+      const open = ide.workspace
+        .getState()
+        .projects.find((project) => project.rootPath === projectPath)
+
+      return { name: open?.name ?? basename(projectPath), home: open?.home === true }
+    },
+  }
   computer.onStopped((key) => chatOf(key)?.panel.actions.interrupt(key))
   computer.finished = (key) => {
     if (!ide.inCall(key)) backToChat(key)

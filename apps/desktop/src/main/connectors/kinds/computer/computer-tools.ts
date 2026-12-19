@@ -1,13 +1,22 @@
-import { numberArg, stringArg, ToolOutput, NativeSource } from '../native-tools'
+import { numberArg, stringArg, booleanArg, ToolOutput, NativeSource } from '../native-tools'
 import type { NativeTool } from '../native-tools'
 import { SECRET_PROPERTY } from '../browser/browser-secret'
-import type { ComputerAgent, ComputerAnswer } from '../../../computer/computer-agent'
+import type { ComputerAgent } from '../../../computer/computer-agent'
+import type { ComputerAnswer } from '../../../computer/computer-agent.types'
 import { ComputerError } from '../../../computer/computer-error'
 import { WAIT_MAX_S, WHEEL_NOTCHES_MAX } from '../../../computer/computer.constants'
 import { SecretError } from '../../../secrets/secret-access'
 import type { SecretsLink } from '../../../secrets/secrets-link'
 import { BUTTONS, DIRECTIONS, COMPUTER_ACTIONS } from './computer-actions'
-import { schema, stepOf, deskCall, pointArg, POINT_PROPERTIES } from './computer-args'
+import {
+  schema,
+  stepOf,
+  deskKey,
+  deskCall,
+  pointArg,
+  DONE_PROPERTY,
+  POINT_PROPERTIES,
+} from './computer-args'
 import { computerSendTool } from './computer-send-tool'
 import {
   runSteps,
@@ -31,11 +40,28 @@ export const answer = ({ picture, text, isRefusal }: ComputerAnswer) =>
 const AFTER = 'Returns a screenshot once the screen settles.'
 
 /**
+ * Инструмент, чей вызов модель может назвать последним (done, ADR 0253): сделан - экран человека
+ * свободен сразу. Отказ и ошибка - не последний шаг: модель сейчас придёт снова.
+ */
+const releasing = (tool: NativeTool<ComputerAgent>): NativeTool<ComputerAgent> => ({
+  ...tool,
+  run: async (args, agent, call) => {
+    const isLast = booleanArg(args, 'done', false)
+    const output = await tool.run(args, agent, call)
+    const isRefused = output instanceof ToolOutput && output.result.isError === true
+
+    if (isLast && !isRefused) agent.done(deskKey(call))
+
+    return output
+  },
+})
+
+/**
  * Инструменты Computer Use (ADR 0057): снимок и его область - чтение, действия мышью и
  * клавиатурой - запись, отправка сообщения людям - send, ступень `outbound` (ADR 0240): обычные
  * клик и Return набранное в поле сообщения не отправляют.
  */
-export const COMPUTER_TOOLS: NativeTool<ComputerAgent>[] = [
+const TOOLS: readonly NativeTool<ComputerAgent>[] = [
   {
     name: 'screenshot',
     description:
@@ -109,7 +135,10 @@ export const COMPUTER_TOOLS: NativeTool<ComputerAgent>[] = [
             'The whole label of what you mean to click, like "Save" or "7": the press goes only if the element under the pointer has exactly this name (case, extra spaces and a trailing "…" or ":" do not matter).',
         },
         button: { type: 'string', enum: BUTTONS, description: 'Default: left.' },
-        clicks: { type: 'number', description: '2 - double click, 3 - triple click. Default: 1.' },
+        clicks: {
+          type: 'number',
+          description: '2 - double click, 3 - triple click. Default: 1.',
+        },
         modifiers: {
           type: 'string',
           description:
@@ -194,6 +223,7 @@ export const COMPUTER_TOOLS: NativeTool<ComputerAgent>[] = [
     access: 'write',
     inputSchema: stepsSchema(COMPUTER_STEP_KINDS, STEP_PROPERTIES, {
       intent: STEP_PROPERTIES.intent,
+      done: DONE_PROPERTY,
     }),
     run: (args, agent, call) => runSteps(stepsArg(args), agent, call),
   },
@@ -210,6 +240,9 @@ export const COMPUTER_TOOLS: NativeTool<ComputerAgent>[] = [
   },
   computerSendTool(answer, AFTER),
 ]
+
+/** Те же инструменты, у которых вызов можно назвать последним (done, ADR 0253). */
+export const COMPUTER_TOOLS: readonly NativeTool<ComputerAgent>[] = TOOLS.map(releasing)
 
 /**
  * Источник коннектора Computer: инструменты над агентом IDE; работа разговора встала или он

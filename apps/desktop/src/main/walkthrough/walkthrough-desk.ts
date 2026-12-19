@@ -1,7 +1,7 @@
 import type { VoiceCallView } from '@shared/voice'
 import type { MarkPoint, WalkthroughPen, WalkthroughPanelView } from '@shared/walkthrough'
 
-import type { Aim } from '../computer/computer-agent'
+import type { Aim } from '../computer/computer-agent.types'
 import { ComputerError, asComputerError } from '../computer/computer-error'
 import type { Rect, Display } from '../computer/computer-geometry'
 import { windowsChangedAt } from '../computer/computer-seen'

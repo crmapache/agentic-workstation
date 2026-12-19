@@ -229,7 +229,7 @@ export class CalendarAiReader {
 
     if (!launch) return failed('connector-off')
 
-    launch.own({ conversationId, workDir })
+    launch.own({ conversationId, workDir, provider: choice.provider })
     this.active.set(conversationId, controller)
 
     try {

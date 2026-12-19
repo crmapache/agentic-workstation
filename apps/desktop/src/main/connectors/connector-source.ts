@@ -1,5 +1,6 @@
 import type { ToolAccess } from '@shared/connectors'
 import type { GoalOutbound } from '@shared/goals'
+import type { ProviderId } from '@shared/providers'
 import type { Tool, CallToolResult } from '@modelcontextprotocol/sdk/types.js'
 
 import type { LaunchPin } from './gateway/launches'
@@ -16,6 +17,8 @@ export type SourceLaunch = {
   projectPath: string
   workDir: string
   conversationId: string | null
+  /** Чей это CLI (ADR 0253): капсула Computer Use говорит, кто на экране. Не назвался - null. */
+  provider?: ProviderId | null
   /** Закрепление процесса с допуском (ADR 0114): профиль Chrome и сайты. */
   pin?: LaunchPin | null
   /**

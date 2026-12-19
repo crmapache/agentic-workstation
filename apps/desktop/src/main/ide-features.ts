@@ -52,6 +52,7 @@ import type { WorkspaceService } from './workspace/workspace-service'
 import { workstationPorts } from './workstation/workstation-ports'
 import type { PanelRegistry } from './agents/panel/panel-registry'
 import { latestSaying } from './claude/feed/latest-saying'
+import { latestStep } from './claude/feed/latest-step'
 import type { SearchDesk } from './claude/search/search-desk'
 import type { CommitPushDesk } from './git/commit-push/commit-push'
 import type { InboxPort, TasksPort, PlanningPort } from './remote/bridge/bridge-ports'
@@ -318,6 +319,11 @@ export const startIdeFeatures = async (setup: {
       const saying = latestSaying(patch)
 
       if (saying) computer.heard(patch.conversationId, saying)
+
+      // Модель взялась за следующий шаг: экран ей ещё нужен или уже нет (ADR 0253).
+      const step = latestStep(patch)
+
+      if (step) computer.stepped(patch.conversationId, step)
     },
     observeCall: (call) => remote.called(call),
     projectsChanged: () => {

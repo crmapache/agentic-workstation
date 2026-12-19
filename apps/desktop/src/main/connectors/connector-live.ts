@@ -44,13 +44,14 @@ const toMcpTool = ({ access: _access, ...tool }: SourceTool): Tool => tool
 
 /** Процесс разговора для источника: без служебной пометки шлюза. */
 const sourceLaunch = (
-  { id, projectPath, workDir, conversationId, grant }: Launch,
+  { id, projectPath, workDir, conversationId, provider, grant }: Launch,
   outbound: GoalOutbound | null = null,
 ): SourceLaunch => ({
   id,
   projectPath,
   workDir,
   conversationId,
+  provider,
   ...(grant && { pin: grant.pin }),
   ...(outbound && { outbound }),
 })

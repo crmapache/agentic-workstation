@@ -1,16 +1,17 @@
 import { it, expect, describe } from 'vitest'
 
 import { ComputerDesk } from './computer-desk'
-import type { DeskView, DeskClock } from './computer-desk'
+import type { DeskCall, DeskView, DeskClock } from './computer-desk.types'
+import { HOLD_IDLE_MS, SCREEN_REST_MS } from './computer.constants'
 
-/** Таймеры, которые срабатывают только по команде теста. */
+/** Таймеры, которые срабатывают только по команде теста: все сроки не длиннее названного. */
 const manualClock = () => {
-  const timers = new Map<number, () => void>()
+  const timers = new Map<number, { run: () => void; ms: number }>()
   let next = 0
   const clock: DeskClock = {
-    setTimeout: (run) => {
+    setTimeout: (run, ms) => {
       next += 1
-      timers.set(next, run)
+      timers.set(next, { run, ms })
 
       return next
     },
@@ -19,15 +20,30 @@ const manualClock = () => {
     },
   }
 
-  return { clock, fireAll: () => [...timers.values()].forEach((run) => run()) }
+  const pass = (ms: number) => {
+    for (const [id, timer] of [...timers]) {
+      if (timer.ms > ms || !timers.delete(id)) continue
+
+      timer.run()
+    }
+  }
+
+  return { clock, pass, fireAll: () => pass(Infinity) }
 }
 
-const setup = () => {
+const setup = (keepsScreen?: (key: string) => boolean) => {
   const views: (DeskView | null)[] = []
-  const { clock, fireAll } = manualClock()
-  const desk = new ComputerDesk((view) => views.push(view), clock)
+  const { clock, pass, fireAll } = manualClock()
+  const desk = new ComputerDesk((view) => views.push(view), clock, keepsScreen)
 
-  return { desk, views, fireAll }
+  return {
+    desk,
+    views,
+    fireAll,
+    /** Модель думает дольше, чем экран её ждёт (ADR 0253). */
+    rest: () => pass(SCREEN_REST_MS),
+    idleMinute: () => pass(HOLD_IDLE_MS),
+  }
 }
 
 /** Дать очереди стола дойти до работы. */
@@ -35,7 +51,16 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, 0))
 
 const CLICK = { kind: 'intent', text: 'Opening the menu' } as const
 
-const call = (key: string) => ({ key, label: `project ${key}`, step: CLICK, signal: undefined })
+const call = (key: string): DeskCall => ({
+  key,
+  label: `project ${key}`,
+  owner: { provider: 'claude', projectPath: `/work/${key}` },
+  step: CLICK,
+  signal: undefined,
+})
+
+/** Снимок или его область: мышь не нужна. */
+const look = (key: string): DeskCall => ({ ...call(key), looks: true })
 
 /** Работа, которая ждёт, пока тест её отпустит или её оборвут. */
 const held = () => {
@@ -349,10 +374,12 @@ describe('computer desk', () => {
     desk.asked('a', { ...vpn, at: 2 })
     expect(views).toHaveLength(seen)
 
+    // Ответили: экран свободен, пока модель не действует (ADR 0253), а компьютер ещё за ней.
     desk.asked('a', null)
-    expect(desk.view()?.ask).toBeNull()
-    fireAll()
     expect(desk.view()).toBeNull()
+    expect(desk.holding).toBe('a')
+    fireAll()
+    expect(desk.holding).toBeNull()
   })
 
   it('a vault question of the holding call shows in the capsule while the call waits (ADR 0173)', async () => {
@@ -452,5 +479,202 @@ describe('computer desk', () => {
 
     expect(desk.view()).toBeNull()
     await expect(desk.run(call('b'), () => Promise.resolve(2))).resolves.toBe(2)
+  })
+})
+
+// ADR 0253: экран берёт действие, отпускает мысль, другое дело и последний шаг.
+describe('the screen of the person', () => {
+  it('is not taken by a look: the capsule comes with the first action', async () => {
+    const { desk, views } = setup()
+
+    await desk.run(look('a'), () => Promise.resolve(1))
+
+    expect(views.every((view) => view === null)).toBe(true)
+    expect(desk.isActing).toBe(false)
+
+    const step = held()
+    const running = desk.run(call('a'), step.work)
+
+    await settle()
+    expect(desk.view()).toEqual({ state: 'working', activity: CLICK, ask: null })
+    expect(desk.isActing).toBe(true)
+
+    step.finish()
+    await running
+  })
+
+  it('stays taken by a look in the middle of the work, longer than a thought', async () => {
+    const { desk, rest } = setup()
+    const step = held()
+
+    await desk.run(call('a'), () => Promise.resolve(1))
+
+    const looking = desk.run(look('a'), step.work)
+
+    await settle()
+    rest()
+    expect(desk.view()?.state).toBe('working')
+
+    step.finish()
+    await looking
+    expect(desk.view()?.state).toBe('ready')
+  })
+
+  it('goes back to the person while the model thinks, but the computer stays with the chat', async () => {
+    const { desk, rest, idleMinute } = setup()
+
+    await desk.run(call('a'), () => Promise.resolve(1))
+    rest()
+
+    expect(desk.view()).toBeNull()
+    expect(desk.isActing).toBe(false)
+    // Чужой разговор посреди работы не влезает, а снимок модели ещё правда: перерыва не было.
+    expect(desk.holding).toBe('a')
+    expect(desk.letGos).toBe(0)
+    await expect(desk.run(call('b'), () => Promise.resolve(2))).rejects.toMatchObject({
+      code: 'busy',
+    })
+
+    await desk.run(call('a'), () => Promise.resolve(3))
+    expect(desk.view()?.state).toBe('ready')
+
+    idleMinute()
+    expect(desk.holding).toBeNull()
+    expect(desk.letGos).toBe(1)
+  })
+
+  it('goes back after a call that was cancelled before it began', async () => {
+    const { desk, rest } = setup()
+    const cancel = new AbortController()
+
+    await desk.run(call('a'), () => Promise.resolve(1))
+    desk.holdFor('a')
+
+    const waiting = desk.run({ ...call('a'), signal: cancel.signal }, () => Promise.resolve(2))
+
+    await settle()
+    cancel.abort()
+    await expect(waiting).rejects.toMatchObject({ code: 'cancelled' })
+    desk.holdFor(null)
+    rest()
+
+    expect(desk.view()).toBeNull()
+  })
+
+  it('never goes back under a running action', async () => {
+    const { desk, rest } = setup()
+    const step = held()
+
+    await desk.run(call('a'), () => Promise.resolve(1))
+    desk.pause()
+
+    const running = desk.run(call('a'), step.work)
+
+    await settle()
+    desk.resume()
+    await settle()
+    rest()
+    expect(desk.view()?.state).toBe('working')
+
+    step.finish()
+    await running
+  })
+
+  it('goes back at once when the model turns to other work', async () => {
+    const { desk } = setup()
+    const later = () => Date.now() + 1
+
+    await desk.run(call('a'), () => Promise.resolve(1))
+
+    // Чужой разговор и работа, начатая ещё до этого шага (команда в фоне), экран не отпускают.
+    desk.stepped('b', { isOnScreen: false, startedAt: later() })
+    desk.stepped('a', { isOnScreen: false, startedAt: 1 })
+    expect(desk.view()).not.toBeNull()
+
+    desk.stepped('a', { isOnScreen: false, startedAt: later() })
+    expect(desk.view()).toBeNull()
+    expect(desk.holding).toBe('a')
+  })
+
+  it('waits for the next call the model is already writing', async () => {
+    const { desk, rest } = setup()
+
+    await desk.run(call('a'), () => Promise.resolve(1))
+    desk.stepped('a', { isOnScreen: true, startedAt: Date.now() + 1 })
+    expect(desk.view()?.state).toBe('ready')
+
+    rest()
+    expect(desk.view()).toBeNull()
+
+    // Свободный экран запись вызова не берёт: его возьмёт само действие.
+    desk.stepped('a', { isOnScreen: true, startedAt: Date.now() + 1 })
+    expect(desk.view()).toBeNull()
+  })
+
+  it('goes back at once after the last step, and another chat may take the computer', async () => {
+    const { desk } = setup()
+
+    await desk.run(call('a'), () => Promise.resolve(1))
+    desk.done('b')
+    expect(desk.view()).not.toBeNull()
+
+    desk.done('a')
+    expect(desk.view()).toBeNull()
+
+    // Передумала - берёт снова, и снимок её ещё годится.
+    await desk.run(call('a'), () => Promise.resolve(2))
+    expect(desk.view()).not.toBeNull()
+    expect(desk.letGos).toBe(0)
+
+    desk.done('a')
+    await expect(desk.run(call('b'), () => Promise.resolve(3))).resolves.toBe(3)
+    // После чужой работы старый снимок уже не правда об экране.
+    expect(desk.letGos).toBe(1)
+    expect(desk.owner).toEqual({ provider: 'claude', projectPath: '/work/b' })
+  })
+
+  it('a chat that only looked does not make another one wait', async () => {
+    const { desk } = setup()
+
+    await desk.run(look('a'), () => Promise.resolve(1))
+
+    await expect(desk.run(call('b'), () => Promise.resolve(2))).resolves.toBe(2)
+    expect(desk.holding).toBe('b')
+  })
+
+  it('shows the question of a chat that had let the screen go, with the mouse left to the person', async () => {
+    const { desk, rest } = setup()
+    const vpn = { kind: 'question', text: 'VPN', at: 1 } as const
+
+    await desk.run(call('a'), () => Promise.resolve(1))
+    rest()
+    desk.asked('a', vpn)
+
+    expect(desk.view()).toEqual({ state: 'ready', activity: null, ask: vpn })
+    expect(desk.isActing).toBe(false)
+
+    desk.asked('a', null)
+    expect(desk.view()).toBeNull()
+  })
+
+  it('a chat that only looked asks in the chat, not over the screen', async () => {
+    const { desk } = setup()
+
+    await desk.run(look('a'), () => Promise.resolve(1))
+    desk.asked('a', { kind: 'question', text: 'VPN', at: 1 })
+
+    expect(desk.view()).toBeNull()
+  })
+
+  it('stays taken between the steps of a showing (ADR 0134)', async () => {
+    const { desk, rest, idleMinute } = setup((key) => key === 'a')
+
+    await desk.run(call('a'), () => Promise.resolve(1))
+    rest()
+    desk.stepped('a', { isOnScreen: false, startedAt: Date.now() + 1 })
+    expect(desk.isActing).toBe(true)
+
+    idleMinute()
+    expect(desk.isActing).toBe(false)
   })
 })

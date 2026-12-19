@@ -229,12 +229,13 @@ describe('GatewayHost', () => {
     const launch = (await host.open('/p/a'))!
     const servers = await serversIn(launch.path)
 
-    launch.own({ conversationId: 'tab-7', workDir: '/worktrees/a' })
+    launch.own({ conversationId: 'tab-7', workDir: '/worktrees/a', provider: 'codex' })
     expect(await status(servers['everywhere']!)).not.toBe(404)
     expect(asked.at(-1)).toMatchObject({
       projectPath: '/p/a',
       workDir: '/worktrees/a',
       conversationId: 'tab-7',
+      provider: 'codex',
     })
 
     launch.release()
@@ -250,7 +251,7 @@ describe('GatewayHost', () => {
   it('работа разговора встала - коннекторы узнают разговор, и после конца процесса тоже', async () => {
     const launch = (await host.open('/p/a'))!
 
-    launch.own({ conversationId: 'tab-7', workDir: '/p/a' })
+    launch.own({ conversationId: 'tab-7', workDir: '/p/a', provider: 'codex' })
     launch.idle()
     launch.release()
     launch.idle()

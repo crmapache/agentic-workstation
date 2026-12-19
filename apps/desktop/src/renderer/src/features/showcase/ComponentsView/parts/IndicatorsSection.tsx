@@ -74,6 +74,8 @@ export const IndicatorsSection = () => {
         {/* xs - у строки мелкого текста (чьё уведомление), lg - на месте плашки окна (ADR 0238). */}
         <Avatar {...OWNER_AVATAR} size="xs" />
         <Avatar tone={3} icon={House} size="xs" />
+        <Avatar {...OWNER_AVATAR} size="md" />
+        <Avatar tone={3} icon={House} size="md" />
         <Avatar {...OWNER_AVATAR} size="lg" />
         <Avatar tone={3} icon={House} size="lg" />
       </Specimen>

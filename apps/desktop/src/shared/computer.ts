@@ -3,6 +3,7 @@
  * экрана. Общие типы окна IDE, капсулы и главного процесса.
  */
 
+import type { ProviderId } from './providers'
 import type { VoiceCallState } from './voice'
 
 /** Разрешения macOS, без которых Computer не работает. */
@@ -59,18 +60,28 @@ export type CapsuleAsk = { kind: 'question' | 'permission' | 'plan'; text: strin
  */
 export type CapsuleSecret = { text: string; remember: boolean; at: number }
 
+/**
+ * Чья работа на экране (ADR 0253): провайдер (null - процесс не назвался) и проект - имя, как во
+ * вкладке, home - это дом IDE, его имя окно пишет своим словом.
+ */
+export type CapsuleOwner = {
+  provider: ProviderId | null
+  project: { name: string; home: boolean }
+}
+
 /** Звонок с компьютера в капсуле (ADR 0150): что он делает и выключен ли микрофон. */
 export type CapsuleCall = { state: VoiceCallState; muted: boolean }
 
 /**
- * Капсула внизу экрана, пока ИИ держит компьютер: что он делает - действует, думает между
- * действиями, стоит на паузе человека - и строкой, что именно (activity; null - сказать нечего,
- * только состояние словом). ask - разговор ждёт человека (ADR 0159): капсула говорит это вместо
- * «думает» и даёт кнопку к чату. null вместо капсулы - компьютер свободен. call - идёт звонок с
+ * Капсула внизу экрана, пока ИИ занимает экран (ADR 0253): чья это работа (owner; null - не
+ * узнать), что он делает - действует, думает между действиями, стоит на паузе человека - и
+ * строкой, что именно (activity; null - сказать нечего, только состояние словом). ask - разговор ждёт человека (ADR 0159): капсула говорит это вместо
+ * «думает» и даёт кнопку к чату. null вместо капсулы - экран свободен. call - идёт звонок с
  * компьютера в этом разговоре (ADR 0150): капсула - его кнопки, пауза звонка и микрофон, без Stop;
  * в звонке с экраном она стоит и без работы ИИ, пока виден пульт звонка.
  */
 export type CapsuleView = {
+  owner: CapsuleOwner | null
   state: 'working' | 'ready' | 'paused'
   activity: CapsuleActivity | null
   ask: CapsuleAsk | null

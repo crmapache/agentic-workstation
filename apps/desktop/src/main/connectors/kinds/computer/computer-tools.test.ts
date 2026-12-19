@@ -1,8 +1,9 @@
 import { it, expect, describe } from 'vitest'
 
 import type { SourceLaunch } from '../../connector-source'
-import type { ComputerAgent, ComputerAnswer } from '../../../computer/computer-agent'
-import type { DeskCall } from '../../../computer/computer-desk'
+import type { ComputerAgent } from '../../../computer/computer-agent'
+import type { ComputerAnswer } from '../../../computer/computer-agent.types'
+import type { DeskCall } from '../../../computer/computer-desk.types'
 import { ComputerError } from '../../../computer/computer-error'
 import { COMPUTER_TOOLS, createComputerSource } from './computer-tools'
 
@@ -13,11 +14,13 @@ const LAUNCH: SourceLaunch = {
   projectPath: '/work/roas-radar',
   workDir: '/work/roas-radar',
   conversationId: 'conversation-1',
+  provider: 'codex',
 }
 
 /** Агент, который записывает, что у него попросили, и отвечает снимком (или бросает). */
 const fakeAgent = (fail?: Error) => {
   const calls: { method: string; call: DeskCall; args: unknown[] }[] = []
+  const released: string[] = []
   const record =
     (method: string) =>
     (call: DeskCall, ...args: unknown[]) => {
@@ -39,11 +42,12 @@ const fakeAgent = (fail?: Error) => {
     type: record('type'),
     key: record('key'),
     openApp: record('openApp'),
+    done: (key: string) => released.push(key),
     release: () => undefined,
     endConversation: () => undefined,
   } as unknown as ComputerAgent
 
-  return { agent, calls }
+  return { agent, calls, released }
 }
 
 const source = (fail?: Error) => {
@@ -82,7 +86,12 @@ describe('computer tools', () => {
     ])
     expect(calls[0]).toMatchObject({
       method: 'click',
-      call: { key: 'conversation-1', label: 'roas-radar' },
+      call: {
+        key: 'conversation-1',
+        label: 'roas-radar',
+        // Капсула говорит, чья это работа (ADR 0253).
+        owner: { provider: 'codex', projectPath: '/work/roas-radar' },
+      },
       args: [
         { x: 10, y: 20 },
         { button: 'left', count: 2, chord: null },
@@ -111,6 +120,24 @@ describe('computer tools', () => {
     expect(COMPUTER_TOOLS.every((tool) => 'intent' in (tool.inputSchema.properties ?? {}))).toBe(
       true,
     )
+  })
+
+  // ADR 0253: последний шаг отдаёт экран человеку сразу; отказ и сбой - не последний.
+  it('gives the screen back after a call marked done, but not after a failed one', async () => {
+    const { source: computer, released } = source()
+
+    await computer.callTool('click', { x: 1, y: 2 }, undefined, LAUNCH)
+    expect(released).toEqual([])
+
+    await computer.callTool('click', { x: 1, y: 2, done: true }, undefined, LAUNCH)
+    await computer.callTool('screenshot', { done: true }, undefined, LAUNCH)
+    expect(released).toEqual(['conversation-1', 'conversation-1'])
+
+    const failing = source(new ComputerError('busy', 'Another conversation is using it.'))
+
+    await failing.source.callTool('click', { x: 1, y: 2, done: true }, undefined, LAUNCH)
+    expect(failing.released).toEqual([])
+    expect(COMPUTER_TOOLS.every((tool) => 'done' in (tool.inputSchema.properties ?? {}))).toBe(true)
   })
 
   it('passes expect to the click and marks a refused click as an error with its screenshot', async () => {

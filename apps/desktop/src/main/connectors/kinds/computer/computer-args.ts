@@ -7,17 +7,25 @@ import { numberArg, booleanArg, ArgumentError } from '../native-tools'
 import type { NativeCall } from '../native-tools'
 import { guardsSends } from '../../outbound-gate'
 import { isMultiline, multilineSubmitRefused } from '../../../browser/typed-lines'
-import type { DeskCall, DeskStep } from '../../../computer/computer-desk'
+import type { DeskCall, DeskStep } from '../../../computer/computer-desk.types'
 import { parseChord, KeyNameError } from '../../../computer/computer-keys'
 import type { KeyChord } from '../../../computer/computer-keys'
 
+/** Чей вызов: разговор, а без него - процесс. По этому ключу стол знает, кто держит компьютер. */
+export const deskKey = (call: NativeCall): string =>
+  call.launch?.conversationId ?? call.launch?.id ?? 'no-launch'
+
 /**
- * Вызов инструмента → вызов стола: ключ - разговор (без него - процесс), подпись для отказа
- * «занято» - проект разговора, шаг - строке капсулы.
+ * Вызов инструмента → вызов стола: ключ разговора, подпись для отказа «занято» - проект разговора,
+ * чья это работа (провайдер и проект) и шаг - капсуле.
  */
 export const deskCall = (call: NativeCall, step: DeskStep): DeskCall => ({
-  key: call.launch?.conversationId ?? call.launch?.id ?? 'no-launch',
+  key: deskKey(call),
   label: call.launch?.projectPath ? basename(call.launch.projectPath) : 'Agentic Workstation',
+  owner: {
+    provider: call.launch?.provider ?? null,
+    projectPath: call.launch?.projectPath ?? '',
+  },
   step,
   signal: call.signal,
   guardsSends: guardsSends(call.launch?.outbound),
@@ -149,12 +157,22 @@ const INTENT_PROPERTY = {
     'What this step is for, a few words in the language of the conversation, like "Opening the File menu". The user sees it on screen while you work.',
 }
 
-/** Схема входа инструмента; у каждого есть необязательное intent - строка капсулы. */
+/**
+ * Поле каждого инструмента: этот вызов - последний (ADR 0253). Экран возвращается человеку сразу, а
+ * не когда модель допишет ответ.
+ */
+export const DONE_PROPERTY = {
+  type: 'boolean',
+  description:
+    'true on the call you expect to be your last one on the screen for now: the screen goes back to the user right after it. Need it again - just call again.',
+}
+
+/** Схема входа инструмента; у каждого есть необязательные intent - строка капсулы - и done. */
 export const schema = (
   properties: Record<string, object>,
   required: string[] = [],
 ): Tool['inputSchema'] => ({
   type: 'object',
-  properties: { ...properties, intent: INTENT_PROPERTY },
+  properties: { ...properties, intent: INTENT_PROPERTY, done: DONE_PROPERTY },
   ...(required.length ? { required } : {}),
 })

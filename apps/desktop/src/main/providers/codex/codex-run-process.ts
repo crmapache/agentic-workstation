@@ -171,7 +171,7 @@ export class CodexRunProcess implements SessionProcess {
     const connectors = host.gateway(place.projectPath, spec.ideServers ?? [])
 
     // Сессия - свой разговор у коннекторов: вкладки браузера и файлы - из её папки.
-    connectors?.own({ conversationId: spec.sessionId, workDir: place.cwd })
+    connectors?.own({ conversationId: spec.sessionId, workDir: place.cwd, provider: 'codex' })
     this.connectors = connectors
 
     const server = new AppServerProcess(

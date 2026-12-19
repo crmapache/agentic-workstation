@@ -17,8 +17,8 @@ import type { Point } from './computer.types'
 import { withoutOverlay, createOverlayWindow } from './overlay-window'
 
 /**
- * Капсула внизу по центру экрана (ADR 0057, 0058), пока ИИ держит компьютер: что он делает,
- * пауза и остановка. Накладное окно поверх всех без фокуса (createOverlayWindow), из снимков
+ * Капсула внизу по центру экрана (ADR 0057, 0058), пока ИИ занимает экран (ADR 0253): чья это
+ * работа, что он делает, пауза и остановка. Накладное окно поверх всех без фокуса (createOverlayWindow), из снимков
  * экрана исключено.
  */
 export class ComputerCapsule {
@@ -38,6 +38,9 @@ export class ComputerCapsule {
     this.current = view
 
     if (!view) {
+      // Страница пустеет вместе с окном: капсула встаёт часто (ADR 0253), и прошлая работа - чужой
+      // проект или старая фраза - не должна мелькнуть в первом кадре следующей.
+      this.window?.webContents.send('computer:capsuleChanged', null)
       this.window?.hide()
 
       return

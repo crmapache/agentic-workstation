@@ -29,6 +29,14 @@
   font-size: var(--font-size-2xs);
 }
 
+// В ряду с кнопками-значками: их рост и скругление (капсула Computer Use).
+.md {
+  width: var(--size-control-md);
+  height: var(--size-control-md);
+  border-radius: var(--radius-sm);
+  font-size: var(--font-size-sm);
+}
+
 // На месте крупной плашки иконки в шапке окна: её размер и скругление, буквы - основным кеглем.
 .lg {
   width: var(--size-plaque-lg);

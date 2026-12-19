@@ -14,6 +14,7 @@ const launch = (conversationId: string | null) => ({
   projectPath: '/p',
   workDir: '/p',
   conversationId,
+  provider: null,
   released: false,
 })
 

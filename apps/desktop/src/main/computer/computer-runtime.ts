@@ -1,4 +1,4 @@
-import { join } from 'node:path'
+import { join, basename } from 'node:path'
 
 import { app, screen, BrowserWindow } from 'electron'
 
@@ -28,9 +28,11 @@ import { macWitness } from './cg-scene'
 import { readComputerState } from './computer-access'
 import { ComputerAgent } from './computer-agent'
 import { capsuleAskOf } from './computer-ask'
-import { capsuleOf, endsScreenWork } from './computer-call'
+import { capsuleOf, capsuleOwnerOf, endsScreenWork } from './computer-call'
+import type { CapsuleOwners } from './computer-call'
 import { ComputerCapsule } from './computer-capsule'
 import { ComputerDesk } from './computer-desk'
+import type { DeskTurn } from './computer-desk.types'
 import { LIVE_MOTION, ComputerHand } from './computer-hand'
 import { PLATFORM_KEYMAP } from './computer-keys'
 import { withPointer, ComputerPointer } from './computer-pointer'
@@ -110,11 +112,16 @@ export class ComputerRuntime {
       // Мак: своя стрелка ИИ, курсор человека рука одалживает на миг нажатия (ADR 0139).
       isSeparate: input.borrow !== undefined,
     })
-    // Мышь у ИИ, пока стол держит компьютер; на паузе она у человека.
-    this.desk = new ComputerDesk((view) => {
-      this.showCapsule()
-      this.pointer.setActive(view !== null && view.state !== 'paused')
-    })
+    // Мышь у ИИ, пока его работа занимает экран (ADR 0253); на паузе и на вопросе она у человека.
+    // В показе стрелка стоит и между шагами: человек смотрит на экран, а ИИ говорит.
+    this.desk = new ComputerDesk(
+      () => {
+        this.showCapsule()
+        this.pointer.setActive(this.desk.isActing)
+      },
+      undefined,
+      (key) => this.call?.screen === 'showing' && this.call.conversationId === key,
+    )
     // Снимок без своих окон: капсулы, стрелки ИИ, меток показа и пульта звонка.
     const hiddenFromShot = <T>(shoot: () => Promise<T>) =>
       this.capsule.hiddenFromShot(() =>
@@ -292,6 +299,14 @@ export class ComputerRuntime {
   }
 
   /**
+   * Модель разговора взялась за следующий шаг (ADR 0253): за Computer - экран ждёт его, за другое
+   * дело - человек получает экран сразу. Шаги, как и слова, приносит ide-features.
+   */
+  stepped(conversationId: string, turn: DeskTurn): void {
+    this.desk.stepped(conversationId, turn)
+  }
+
+  /**
    * Разговоры панели поменялись: тот, что держит компьютер, встал на вопросе к человеку или
    * получил ответ - капсула говорит, что его ждут (ADR 0159). Разговоры приносит тот, кто знает
    * панели (ide-features).
@@ -342,6 +357,15 @@ export class ComputerRuntime {
    * этим чатом. Ставит тот, кто знает панели и окно (ide-features).
    */
   openChat: (key: string) => void = () => undefined
+
+  /**
+   * Чья работа - для капсулы (ADR 0253): разговор звонка и проект по папке знают панели и окно
+   * проектов. Ставит тот, кто их знает (computer-chats).
+   */
+  owners: CapsuleOwners = {
+    ofChat: () => null,
+    project: (projectPath) => ({ name: basename(projectPath), home: false }),
+  }
 
   /**
    * Кто слушает Stop капсулы и конец звонка: разговор останавливается целиком (computer-chats),
@@ -416,9 +440,11 @@ export class ComputerRuntime {
   }
 
   private showCapsule(): void {
-    const desk = { view: this.desk.view(), holding: this.desk.holding }
+    const { holding, owner } = this.desk
+    const desk = { view: this.desk.view(), holding, owner }
+    const view = capsuleOf(desk, this.call, this.remote.isUp)
 
-    this.capsule.show(capsuleOf(desk, this.call, this.remote.isUp))
+    this.capsule.show(view && { ...view, owner: capsuleOwnerOf(desk, this.call, this.owners) })
   }
 
   stop(): void {

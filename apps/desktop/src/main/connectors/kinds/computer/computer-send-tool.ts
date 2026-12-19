@@ -1,6 +1,7 @@
 import { stringArg, ArgumentError, stringListArg } from '../native-tools'
 import type { NativeTool } from '../native-tools'
-import type { ComputerAgent, ComputerAnswer } from '../../../computer/computer-agent'
+import type { ComputerAgent } from '../../../computer/computer-agent'
+import type { ComputerAnswer } from '../../../computer/computer-agent.types'
 import { PLATFORM_KEYMAP } from '../../../computer/computer-keys'
 import { sendsByKey } from '../../../computer/screen-send-guards'
 import { NO_APPROVAL, FILES_PROPERTY, APPROVAL_PROPERTY } from '../../../send-gate/send-check'

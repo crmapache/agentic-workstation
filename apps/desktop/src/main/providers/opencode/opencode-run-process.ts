@@ -194,7 +194,11 @@ export class OpenCodeRunProcess implements SessionProcess {
 
     this.launched = launched
     // Сессия - свой разговор у коннекторов: вкладки браузера и файлы - из её папки.
-    launched.connectors?.own({ conversationId: spec.sessionId, workDir: place.cwd })
+    launched.connectors?.own({
+      conversationId: spec.sessionId,
+      workDir: place.cwd,
+      provider: 'opencode',
+    })
 
     if (this.dead) return this.release()
 

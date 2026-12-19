@@ -2,6 +2,8 @@ import { createHash, randomUUID } from 'node:crypto'
 import { rm, unlink } from 'node:fs/promises'
 import { join } from 'node:path'
 
+import type { ProviderId } from '@shared/providers'
+
 import { randomToken } from '../oauth/pkce'
 import { writeMcpConfig, claudeMcpConfig } from './mcp-config'
 import type { GatewayEntry } from './mcp-config'
@@ -9,14 +11,15 @@ import type { GatewayEntry } from './mcp-config'
 /**
  * Процесс провайдера со своим ключом: проект, в котором он работает, и id для его процессов
  * команд. released - процесс кончился: вызов, который успел пройти проверку ключа раньше,
- * не должен поднять ему новый процесс команды - гасить его было бы уже некому. workDir и
- * conversationId - чей это процесс (LaunchOwner); пока не названы - проект и null.
+ * не должен поднять ему новый процесс команды - гасить его было бы уже некому. workDir,
+ * conversationId и provider - чей это процесс (LaunchOwner); пока не названы - проект и null.
  */
 export type Launch = {
   id: string
   projectPath: string
   workDir: string
   conversationId: string | null
+  provider: ProviderId | null
   released: boolean
   /** Допуск процесса (ADR 0114); нет - коннекторы его проекта, как у любого разговора. */
   grant?: LaunchGrant | null
@@ -58,9 +61,10 @@ export type LaunchGrant = {
 /**
  * Чей процесс: разговор (id вкладки панели, сессия сценария) и папка, где он работает
  * (проект, у сценария - его worktree). По разговору источник держит своё между процессами
- * одного разговора, по папке - решает, какие файлы с диска можно отдать (браузер).
+ * одного разговора, по папке - решает, какие файлы с диска можно отдать (браузер). provider -
+ * чей это CLI: капсула Computer Use говорит, кто на экране (ADR 0253).
  */
-export type LaunchOwner = { conversationId: string; workDir: string }
+export type LaunchOwner = { conversationId: string; workDir: string; provider: ProviderId }
 
 /**
  * Ключ шлюза одного процесса. own - назвать разговор процесса; зовётся сразу после выдачи
@@ -164,6 +168,7 @@ export class GatewayLaunches {
       projectPath,
       workDir: projectPath,
       conversationId: null as string | null,
+      provider: null as ProviderId | null,
       released: false,
       grant,
       file,
@@ -175,9 +180,10 @@ export class GatewayLaunches {
       servers,
       token,
       allowed,
-      own: ({ conversationId, workDir }) => {
+      own: ({ conversationId, workDir, provider }) => {
         launch.conversationId = conversationId
         launch.workDir = workDir
+        launch.provider = provider
       },
       release: () => this.release(key),
       idle: () => {

@@ -1,3 +1,5 @@
+import type { LaunchOwner } from '../../connectors/gateway/launches'
+
 /**
  * Конфиг коннекторов IDE для одного процесса разговора (ADR 0029): файл для
  * `--mcp-config` и правила «разрешено всегда» для своих серверов IDE; own - чей это процесс (разговор и его папка), release - процесс кончился
@@ -9,7 +11,7 @@ export type ConnectorsLaunch = {
   path: string
   /** Правила «разрешено всегда» для `--allowedTools`: серверы IDE без вопроса (уведомления). */
   allowed: readonly string[]
-  own: (owner: { conversationId: string; workDir: string }) => void
+  own: (owner: LaunchOwner) => void
   release: () => void
   idle: () => void
   end: () => void

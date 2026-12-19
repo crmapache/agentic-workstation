@@ -1,0 +1,36 @@
+@use '@agentic-workstation/ui/mixins' as *;
+
+// Имя проекта ярче провайдера - по нему и узнают, чья это работа (как строка «от кого» у
+// уведомления, ADR 0238). Не влезло - режется имя проекта: его называет ещё и значок слева, а
+// провайдер виден всегда.
+.owner {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+  font-size: var(--font-size-xs);
+  line-height: var(--line-height-tight);
+}
+
+.project {
+  @include truncate;
+  @include cap-centered;
+
+  margin-right: var(--space-1);
+  color: var(--color-fg);
+}
+
+.provider {
+  @include cap-centered;
+
+  flex: none;
+  color: var(--color-fg-muted);
+}
+
+.providerIcon {
+  display: block;
+  flex: none;
+  width: var(--size-icon-xs);
+  height: var(--size-icon-xs);
+  color: var(--color-fg-muted);
+}

@@ -27,6 +27,7 @@ const launchOf = (id: string, released = false, conversationId: string | null = 
   projectPath: `/p/${id}`,
   workDir: `/p/${id}`,
   conversationId,
+  provider: null,
   released,
 })
 
@@ -115,6 +116,7 @@ describe('LiveConnector', () => {
 
     // Разговор назван после выдачи ключа (McpLaunch.own) - вызов видит его уже названным.
     launch.conversationId = 'tab-1'
+    launch.provider = 'codex'
     launch.workDir = '/worktrees/a'
     await live.gatewayServer(launch).call('open', { url: 'y' }, signal)
 
@@ -124,12 +126,14 @@ describe('LiveConnector', () => {
       projectPath: '/p/a',
       workDir: '/p/a',
       conversationId: null,
+      provider: null,
     })
     expect(shared?.callTool).toHaveBeenNthCalledWith(2, 'open', { url: 'y' }, signal, {
       id: 'a',
       projectPath: '/p/a',
       workDir: '/worktrees/a',
       conversationId: 'tab-1',
+      provider: 'codex',
     })
 
     live.idle('tab-1')
@@ -141,6 +145,7 @@ describe('LiveConnector', () => {
       projectPath: '/p/a',
       workDir: '/worktrees/a',
       conversationId: 'tab-1',
+      provider: 'codex',
     })
     expect(shared?.idle).toHaveBeenCalledWith('tab-1')
     expect(shared?.endConversation).toHaveBeenCalledWith('tab-1')

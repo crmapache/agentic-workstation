@@ -1,6 +1,7 @@
 import { numberArg, stringArg } from '../native-tools'
 import type { NativeCall } from '../native-tools'
-import type { ComputerAgent, ComputerAnswer } from '../../../computer/computer-agent'
+import type { ComputerAgent } from '../../../computer/computer-agent'
+import type { ComputerAnswer } from '../../../computer/computer-agent.types'
 import { ComputerError } from '../../../computer/computer-error'
 import { WHEEL_NOTCH_PX, WHEEL_NOTCHES_MAX } from '../../../computer/computer.constants'
 import {

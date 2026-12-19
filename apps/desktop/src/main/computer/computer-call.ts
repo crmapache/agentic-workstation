@@ -1,24 +1,25 @@
-import type { CapsuleView } from '@shared/computer'
+import type { CapsuleView, CapsuleOwner } from '@shared/computer'
 import type { VoiceCallEnd, VoiceCallView } from '@shared/voice'
 
-import type { DeskView } from './computer-desk'
+import type { DeskView, DeskOwner } from './computer-desk.types'
 
 /**
  * Что показывает капсула (ADR 0057, 0150): стол Computer Use и звонок с компьютера. Звонок в
  * разговоре, который держит компьютер (или компьютер свободен), даёт капсуле свои кнопки - паузу
  * звонка и микрофон - и свою паузу. В звонке с экраном капсула стоит и без работы ИИ, пока на
- * экране пульт звонка (withRemote): пауза и микрофон нужны и тогда. Компьютер держит другой
- * разговор - капсула его, как без звонка. Звонок с телефона кнопок не даёт: у него своя пауза.
+ * экране пульт звонка (withRemote): пауза и микрофон нужны и тогда. Экран занял другой
+ * разговор - капсула его, как без звонка; думает без экрана (ADR 0253) - капсула звонка. Звонок с
+ * телефона кнопок не даёт: у него своя пауза.
  */
 export const capsuleOf = (
   desk: { view: DeskView | null; holding: string | null },
   call: VoiceCallView | null,
   withRemote: boolean,
-): CapsuleView | null => {
+): Omit<CapsuleView, 'owner'> | null => {
   const isCalls =
     call !== null &&
     call.origin === 'desktop' &&
-    (desk.holding === null || desk.holding === call.conversationId)
+    (desk.view === null || desk.holding === call.conversationId)
 
   if (!isCalls) return desk.view && { ...desk.view, call: null }
   if (!desk.view && !withRemote) return null
@@ -33,6 +34,28 @@ export const capsuleOf = (
     call: { state: call.state, muted: call.muted },
     ...(desk.view?.secret ? { secret: desk.view.secret } : {}),
   }
+}
+
+/** Кто знает, чья работа: разговор звонка - по панелям, проект - по папке, как его вкладка. */
+export type CapsuleOwners = {
+  ofChat: (conversationId: string) => DeskOwner | null
+  project: (projectPath: string) => CapsuleOwner['project']
+}
+
+/**
+ * Чья работа в капсуле (ADR 0253): того, кто занял экран; экран свободен, и капсула стоит ради
+ * звонка - разговора звонка. Вызов не из проекта - не сказать, null.
+ */
+export const capsuleOwnerOf = (
+  desk: { view: DeskView | null; owner: DeskOwner | null },
+  call: Pick<VoiceCallView, 'conversationId'> | null,
+  owners: CapsuleOwners,
+): CapsuleOwner | null => {
+  const owner = desk.view ? desk.owner : call && owners.ofChat(call.conversationId)
+
+  return owner?.projectPath
+    ? { provider: owner.provider, project: owners.project(owner.projectPath) }
+    : null
 }
 
 /**

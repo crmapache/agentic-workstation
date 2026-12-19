@@ -35,7 +35,11 @@ const mcpOf = async (claude: ClaudeService, ask: AskOnce): Promise<AskMcp | null
 
   if (!launch) return null
 
-  launch.own({ conversationId: `ask-${randomUUID()}`, workDir: mcp.projectPath })
+  launch.own({
+    conversationId: `ask-${randomUUID()}`,
+    workDir: mcp.projectPath,
+    provider: 'claude',
+  })
 
   return {
     config: launch.path,
