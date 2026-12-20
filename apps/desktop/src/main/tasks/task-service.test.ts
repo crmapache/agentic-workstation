@@ -140,6 +140,7 @@ describe('TaskService', () => {
       }),
       () => tasks.noteNotified(run?.id ?? ''),
       { task: (taskId) => tasks.task(taskId), cards: () => null },
+      { nameOf: (path) => path, isSeen: () => true },
     )
     const posted = agent.post(
       { projectPath: dir, conversationId: run?.sessionId ?? '' },
@@ -182,6 +183,7 @@ describe('TaskService', () => {
       }),
       () => tasks.noteNotified(run?.id ?? ''),
       { task: (taskId) => tasks.task(taskId), cards: () => null },
+      { nameOf: (path) => path, isSeen: () => true },
     )
 
     agent.post(
@@ -435,6 +437,7 @@ describe('TaskService', () => {
       }),
       () => tasks.noteNotified(run?.id ?? ''),
       { task: (taskId) => tasks.task(taskId), cards: () => null },
+      { nameOf: (path) => path, isSeen: () => true },
     )
 
     agent.post(

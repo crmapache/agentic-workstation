@@ -167,6 +167,7 @@ export const BROWSER_INPUT_TOOLS: NativeTool<BrowserAgent>[] = [
       }
 
       const submit = booleanArg(args, 'submit', false)
+      const append = booleanArg(args, 'append', false)
 
       // У поручения без человека сообщение одним слепым вызовом не уходит: только send (ADR 0247).
       if (submit && guardsSends(call.launch?.outbound)) await refuseSendSubmit(page, ref)
@@ -177,12 +178,12 @@ export const BROWSER_INPUT_TOOLS: NativeTool<BrowserAgent>[] = [
           ...(ref ? { ref } : {}),
           submit,
           slowly: booleanArg(args, 'slowly', false),
-          append: booleanArg(args, 'append', false),
+          append,
           picture: true,
         })
       })
 
-      if (!submit) await markDraft(page, ref)
+      if (!submit) await markDraft(page, ref, { text, append })
 
       return check ? typedAnswer(result, check) : result
     },
@@ -223,7 +224,7 @@ export const BROWSER_INPUT_TOOLS: NativeTool<BrowserAgent>[] = [
 
           if (check) fieldText[field.ref] = check.text
 
-          await markDraft(page, field.ref)
+          await markDraft(page, field.ref, { text: field.value })
         }
       })
 

@@ -1,8 +1,8 @@
 /**
  * Что нового в переписке с тех пор, как модель её прочла (ADR 0240): строки текста вокруг поля
  * сообщения сейчас и тогда. Новая строка - чьё-то новое сообщение, и отправка подготовленного
- * ответа может стать неуместной. Время («5 min», «hace 2 minutos»), «печатает…» и статусы
- * доставки меняются сами - их сравнение не считает. Чистые функции - держит тест.
+ * ответа может стать неуместной. Время («5 min», «hace 2 minutos»), «печатает…», статусы доставки и
+ * счётчики меняются сами - их сравнение не считает (ADR 0255). Чистые функции - держит тест.
  */
 
 /** Строк переписки больше - хвост не сравнивается: мегабайты ленты сверке не нужны. */
@@ -26,6 +26,7 @@ const STATE_WORDS = new Set(
     'a ago am an and are at d day days delivered draft edited h hour hours hr hrs is just last',
     'm min mins minute minutes mo month months now offline online p pm read s saved saving sec',
     'secs second seconds seen sending sent today w week weeks wk y year years yesterday yr active',
+    'by recipient recipients received',
     // es
     'activa activo ahora al año años ayer borrador conectada conectado de del día días el en',
     'enviado enviando entregado escribiendo guardado guardando hace hoy hora horas la las leido',
@@ -44,22 +45,109 @@ const STATE_WORDS = new Set(
     .split(' '),
 )
 
+/**
+ * Месяцы - только в полной отметке времени с годом («28 Oct 2026 at 5:52 AM» - так Telegram
+ * подписывает сообщения). Без года это бывает ответом: «5 de mayo».
+ */
+const MONTHS = new Set(
+  [
+    'january february march april may june july august september october november december',
+    'jan feb mar apr jun jul aug sep sept oct nov dec',
+    'enero febrero marzo abril mayo junio julio agosto septiembre setiembre octubre noviembre',
+    'diciembre ene abr ago set dic',
+    'января февраля марта апреля мая июня июля августа сентября октября ноября декабря',
+    'янв фев мар апр июн июл авг сен сент окт ноя дек г',
+    'janeiro fevereiro março maio junho julho setembro outubro novembro dezembro fev mai out dez',
+  ]
+    .join(' ')
+    .split(' '),
+)
+
+const YEAR = /\b20\d\d\b/
+
 /** Кто-то печатает или записывает голос: строка о состоянии, даже с именем человека. */
 const TYPING =
   /\b(?:typing|recording audio|escribiendo|grabando audio|digitando|gravando áudio)\b|печата|записывает/iu
 
-/** Строка, которая меняется сама: время, «печатает…», статус доставки, «черновик сохранён». */
-export const isStateLine = (line: string): boolean => {
-  if (TYPING.test(line)) return true
-
-  const words = line
+/** Слова строки без чисел, знаков и эмодзи. */
+const wordsOf = (line: string): string[] =>
+  line
     .toLowerCase()
     .replace(/[\p{N}\p{P}\p{S}]+/gu, ' ')
     .split(/\s+/)
     .filter(Boolean)
 
-  return words.every((word) => STATE_WORDS.has(word))
+/** Строка, которая меняется сама: время, «печатает…», статус доставки, «черновик сохранён». */
+export const isStateLine = (line: string): boolean => {
+  if (TYPING.test(line)) return true
+
+  const isDated = YEAR.test(line)
+
+  return wordsOf(line).every((word) => STATE_WORDS.has(word) || (isDated && MONTHS.has(word)))
 }
+
+/** Строка без того, что меняется само: чисел и слов времени и состояния. */
+const coreOf = (line: string): string =>
+  wordsOf(line)
+    .filter((word) => !STATE_WORDS.has(word))
+    .join(' ')
+
+/** Место строки: ближайшие строки над ней и под ней, которые есть и в другой переписке. */
+const placeOf = (lines: readonly string[], index: number, other: ReadonlySet<string>) => {
+  let above = index - 1
+  let below = index + 1
+
+  while (above >= 0 && !other.has(lines[above] ?? '')) above -= 1
+  while (below < lines.length && !other.has(lines[below] ?? '')) below += 1
+
+  return { above: lines[above], below: lines[below] }
+}
+
+/**
+ * Та же строка с другим числом или статусом: «осталось 8000 знаков» стало «осталось 7445», «3
+ * members» - «3 members, 1 online». Прежней больше нет, а новая стоит ровно на её месте. Место
+ * важно: «Ok» уехал за верх ленты, а внизу пришло «Ok!» - это новое сообщение.
+ */
+const changedLine = (before: readonly string[], after: readonly string[]) => {
+  const was = new Set(before)
+  const now = new Set(after)
+  const gone = new Map<string, number[]>()
+
+  for (const [index, line] of before.entries()) {
+    const core = now.has(line) ? '' : coreOf(line)
+
+    if (core) gone.set(core, [...(gone.get(core) ?? []), index])
+  }
+
+  return (line: string, index: number): boolean => {
+    const at = placeOf(after, index, was)
+
+    return (gone.get(coreOf(line)) ?? []).some((old) => {
+      const then = placeOf(before, old, now)
+
+      return at.above === then.above && at.below === then.below
+    })
+  }
+}
+
+/** Сколько раз встречается каждая строка. */
+const countLines = (lines: readonly string[]): Map<string, number> => {
+  const counts = new Map<string, number>()
+
+  for (const line of lines) counts.set(line, (counts.get(line) ?? 0) + 1)
+
+  return counts
+}
+
+/** Строки lines, которых нет в counts: каждая найденная вычитается, так что вторая такая же - лишняя. */
+const beyond = (lines: readonly string[], counts: Map<string, number>): [string, number][] =>
+  [...lines.entries()].flatMap(([index, line]) => {
+    const left = counts.get(line) ?? 0
+
+    if (left > 0) counts.set(line, left - 1)
+
+    return left > 0 ? [] : [[line, index]]
+  })
 
 /**
  * Строки, которых не было в переписке тогда (before) и которые не меняются сами. Сравнение - по
@@ -71,25 +159,21 @@ export const newLines = (
   after: readonly string[],
   expected: (line: string) => boolean = () => false,
 ): string[] => {
-  const seen = new Map<string, number>()
+  const hasChanged = changedLine(before, after)
 
-  for (const line of before) seen.set(line, (seen.get(line) ?? 0) + 1)
-
-  const news: string[] = []
-
-  for (const line of after) {
-    const left = seen.get(line) ?? 0
-
-    if (left > 0) {
-      seen.set(line, left - 1)
-      continue
-    }
-
-    if (!isStateLine(line) && !expected(line)) news.push(line)
-  }
-
-  return news
+  return beyond(after, countLines(before))
+    .filter(([line, index]) => !isStateLine(line) && !expected(line) && !hasChanged(line, index))
+    .map(([line]) => line)
 }
+
+/**
+ * Прочитанное вместе: строки сейчас и те прежние, что уехали с экрана, - вернутся, новостью не
+ * станут. Не сумма: удвоенный счёт спрятал бы второе «Ok», которое придёт потом.
+ */
+export const mergeLines = (before: readonly string[], now: readonly string[]): string[] => [
+  ...beyond(before, countLines(now)).map(([line]) => line),
+  ...now,
+]
 
 /** Сколько новых строк и знаков показать модели в отказе: суть видна, ответ не раздут. */
 const NEWS_LINES_SHOWN = 20

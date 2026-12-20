@@ -9,7 +9,7 @@ import type { HeldTab } from '../../../browser/browser-sessions'
 import { REF_PATTERN } from '../../../browser/frame-refs'
 import type { Page } from '../../../browser/page'
 import { click, press, uploadFiles } from '../../../browser/page-actions'
-import { forgetDraft, readSendState } from '../../../browser/page-send'
+import { draftFor, markRead, forgetDraft, readSendState } from '../../../browser/page-send'
 import type { AttachedFile } from '../../../browser/page-send'
 import {
   judgeSend,
@@ -17,6 +17,8 @@ import {
   FILES_PROPERTY,
   APPROVAL_PROPERTY,
 } from '../../../send-gate/send-check'
+import type { Draft } from '../../../send-gate/send-drafts'
+import { waitSent } from '../../../send-gate/send-sent'
 import { normalizeMessage } from '../../../send-gate/send-text'
 import { act } from './browser-act'
 import {
@@ -50,9 +52,6 @@ const refNamed = (args: Record<string, unknown>, key: string): string | undefine
 
   throw new ArgumentError(`"${key}" must be an element ref from the latest snapshot, like e12.`)
 }
-
-const NO_DRAFT =
-  'No message was typed in this tab since the last send. Type it with type or fill first: send compares the field with the approved text and the conversation with how it was when you read it before typing.'
 
 /** Записать положенные в поле файлы: путь, размер и время правки - версию, которая ушла. */
 const rememberAttached = async (tab: HeldTab, files: readonly string[]) => {
@@ -104,7 +103,7 @@ const STILL_THERE =
 const sendTool: NativeTool<BrowserAgent> = {
   name: 'send',
   description:
-    "Send a message or comment to people that the user approved - the way to send one: the send button (button, a ref) or the field's send key (key). Type the message first with type or fill. Right before the press it checks: the field holds exactly text, character for character; next to it are exactly the approved files; nothing new came into the conversation since your last snapshot before typing. Anything off - nothing is sent and the answer says what. New messages - tell the user and send only after they approve again.",
+    "Send a message or comment to people that the user approved - the way to send one: the send button (button, a ref) or the field's send key (key). Type the message first with type or fill. Right before the press it checks: the field holds exactly text, character for character; next to it are exactly the approved files; nothing new came into the conversation since your last snapshot before typing. Anything off - nothing is sent and the answer says what. New messages from people - tell the user and send only after they approve again; the new lines are something else - call send again, the approval stands.",
   access: 'outbound',
   inputSchema: schema(
     {
@@ -142,20 +141,7 @@ const sendTool: NativeTool<BrowserAgent> = {
     }
 
     const page = await agent.page(agentCall(call), tabArg(args))
-    const draft = page.tab.draft
-
-    if (!draft) throw new BrowserError('bad-request', NO_DRAFT)
-
-    const url = (await page.info())?.url ?? page.tab.url
-
-    if (draft.url !== url) {
-      forgetDraft(page.tab)
-      throw new BrowserError(
-        'bad-request',
-        `The tab moved from ${draft.url} to ${url} since you typed. Nothing was sent: open the conversation, read it and type the message again.`,
-      )
-    }
-
+    const draft = draftFor(page.tab, text)
     const version = await versionRefusal(files, page.tab.attachedFiles ?? [])
 
     if (version) throw new BrowserError('bad-request', `${version} Nothing was sent.`)
@@ -176,14 +162,14 @@ const sendTool: NativeTool<BrowserAgent> = {
         files,
         shownFiles: state.shownFiles,
         unnamedPreviews: state.unnamed,
-        before: draft.lines,
+        before: draft?.lines ?? null,
         after: state.conversation,
       })
 
       if (verdict.ok) return
 
-      // Новое модель теперь видела - в ответе отказа; следующая отправка сравнит уже с ним.
-      if (verdict.isNews) page.tab.draft = { url, lines: [...draft.lines, ...state.conversation] }
+      // Новые строки модель теперь видит - в ответе отказа; следующий send сравнит уже с ними.
+      if (verdict.isNews) markRead(page.tab, draft, text, state.conversation)
 
       throw new BrowserError('bad-request', verdict.reason)
     }
@@ -201,21 +187,30 @@ const sendTool: NativeTool<BrowserAgent> = {
       }
     })
 
-    return { ...(await outcome(page, field, text)), ...(clicked ? { clicked } : {}), ...result }
+    return {
+      ...(await outcome(page, field, text, draft)),
+      ...(clicked ? { clicked } : {}),
+      ...result,
+    }
   },
 }
 
 /**
- * Что стало с полем после нажатия: пусто или ушло со страницы - сообщение ушло, черновик
- * закрыт; держит то же - могло не уйти, черновик остаётся для проверки.
+ * Что стало с полем после нажатия: пусто или ушло со страницы - сообщение ушло, черновик закрыт;
+ * держит то же дольше, чем сайты отправляют (waitSent), - могло не уйти, черновик остаётся.
  */
-const outcome = async (page: Page, field: string, text: string) => {
-  const after = await readSendState(page, field, undefined).catch(() => null)
-  const isStill = after !== null && normalizeMessage(after.text) === normalizeMessage(text)
+const outcome = async (page: Page, field: string, text: string, draft: Draft | null) => {
+  const holds = async () => {
+    const after = await readSendState(page, field, undefined).catch(() => null)
 
-  if (isStill) return { sent: false, note: STILL_THERE }
+    return after !== null && normalizeMessage(after.text) === normalizeMessage(text)
+  }
 
-  forgetDraft(page.tab)
+  if (!(await waitSent(holds, (ms) => page.motion.sleep(ms, page.signal)))) {
+    return { sent: false, note: STILL_THERE }
+  }
+
+  forgetDraft(page.tab, draft)
 
   return { sent: true }
 }

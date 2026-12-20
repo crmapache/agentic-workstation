@@ -1,5 +1,11 @@
 import type { DraftChip, DraftToken, MessageDraft } from '@shared/message-draft'
-import { CARD_MARKUP, GROUP_MARKUP, OVERLAP_MARKUP, SNIPPET_MARKUP } from '@shared/message-markup'
+import {
+  CARD_MARKUP,
+  GROUP_MARKUP,
+  NOTICE_MARKUP,
+  OVERLAP_MARKUP,
+  SNIPPET_MARKUP,
+} from '@shared/message-markup'
 
 import {
   REPLAY_RANGE,
@@ -190,8 +196,8 @@ const keyOf = (encoded: string): string => {
 }
 
 /**
- * Карточки и группы трекера и накладки звонков в тексте по порядку: их теги поле пишет само, внутри -
- * текст, который принадлежит им целиком.
+ * Карточки и группы трекера, накладки звонков и уведомления в тексте по порядку: их теги поле пишет
+ * само, внутри - текст, который принадлежит им целиком.
  */
 const attachedIn = (text: string): { index: number; length: number; chip: DraftChip }[] =>
   [
@@ -214,12 +220,17 @@ const attachedIn = (text: string): { index: number; length: number; chip: DraftC
         text: match[2] ?? '',
       },
     })),
+    ...[...text.matchAll(NOTICE_MARKUP)].map((match) => ({
+      index: match.index,
+      length: match[0].length,
+      chip: { kind: 'notice' as const, value: match[1] ?? '', text: match[2] ?? '' },
+    })),
   ].sort((a, b) => a.index - b.index)
 
 /**
  * Текст сообщения обратно кусками. answered - что агент уже сказал в разговоре: по
- * нему кавычки отличаются от цитаты ответа. Карточки трекера и куски файла с текстом узнаются
- * первыми, целиком: кавычки, «@» и код внутри описания карточки - часть карточки.
+ * нему кавычки отличаются от цитаты ответа. Карточки трекера, уведомления и куски файла с текстом
+ * узнаются первыми, целиком: кавычки, «@», код и чужой тег внутри описания - часть вложения.
  */
 export const replayedDraft = (text: string, answered: readonly string[] = []): MessageDraft => {
   const { quotes, body } = takeQuotedLines(text)
@@ -230,6 +241,9 @@ export const replayedDraft = (text: string, answered: readonly string[] = []): M
   let at = 0
 
   for (const match of attachedIn(head.rest)) {
+    // Тег внутри уже взятого вложения (описание карточки цитирует чат) - его текст, а не свой чип.
+    if (match.index < at) continue
+
     tokens.push(...snippetTokens(head.rest.slice(at, match.index), said, quoted))
     tokens.push(chipToken(match.chip))
     at = match.index + match.length

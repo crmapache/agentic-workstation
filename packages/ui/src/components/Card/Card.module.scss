@@ -39,6 +39,12 @@
   line-height: var(--size-control-sm);
 }
 
+.titleText {
+  @include truncate;
+
+  min-width: 0;
+}
+
 .icon {
   flex-shrink: 0;
   align-self: center;
@@ -191,12 +197,31 @@
 // Сворачивается до шапки: шапка нажимается вся и светлеет под курсором полосой до линии, как
 // раскрывашка шапки карточки (Disclosure md). Зазор под подписью переезжает из линии и тела в
 // саму шапку - расстояния те же, а полоса доходит до линии.
+// Строка под заголовком идёт во всю ширину, под значками: у свёрнутой она и есть содержимое (тема
+// уведомления), а сбоку от ряда значков в узкой панели вставала столбиком по слову.
 .collapsible {
   .header {
     @include interactive-surface(var(--color-surface-raised-hover));
 
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: var(--space-0-5) var(--space-2);
     padding-bottom: var(--space-3);
     border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  }
+
+  .heading {
+    display: contents;
+  }
+
+  .description {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+
+  .actions {
+    grid-column: 2;
+    grid-row: 1;
   }
 
   .divider {

@@ -4,6 +4,7 @@ import type { ChipKind, DraftChip } from '@shared/message-draft'
 import { baseName } from '../../lib/path.utils'
 import {
   TITLE_LINES,
+  TITLED_CHIPS,
   CHIP_PATH_KINDS,
   CARD_LABEL_CHARS,
   MAX_LABEL_LENGTH,
@@ -55,15 +56,14 @@ const cardPreview = (text: string): string => {
 
 /**
  * Подпись на самом чипе: имя файла (путь целиком - в тексте модели), начало цитаты, заголовок
- * карточки, группы с числом задач или разбора накладки, слово «продолжить».
+ * карточки, группы с числом задач, разбора накладки или уведомления, слово «продолжить».
  */
 export const chipLabel = (chip: DraftChip): string => {
   if (chip.kind === 'quote') return `${chip.value}: ${quotePreview(chip.text ?? '')}`
   if (chip.kind === 'paste') return pastePreview(chip.text ?? '')
   if (chip.kind === 'cmd') return `/${chip.value}`
   if (chip.kind === 'continue') return chip.value
-  if (chip.kind === 'card' || chip.kind === 'group' || chip.kind === 'overlap')
-    return cardPreview(chip.text ?? '')
+  if (TITLED_CHIPS.includes(chip.kind)) return cardPreview(chip.text ?? '')
 
   const name = truncateMiddle(baseName(chip.value))
 
@@ -104,13 +104,8 @@ export const chipTitle = (chip: DraftChip): string => {
     return text.length > QUOTE_TITLE_CHARS ? `${text.slice(0, QUOTE_TITLE_CHARS)}…` : text
   }
 
-  // Вставка, карточка, группа и накладка: под курсором - начало того, что уедет модели.
-  if (
-    chip.kind === 'paste' ||
-    chip.kind === 'card' ||
-    chip.kind === 'group' ||
-    chip.kind === 'overlap'
-  ) {
+  // Вставка и вложения с заголовком: под курсором - начало того, что уедет модели.
+  if (chip.kind === 'paste' || TITLED_CHIPS.includes(chip.kind)) {
     return hintPreview(chip.text ?? '')
   }
 

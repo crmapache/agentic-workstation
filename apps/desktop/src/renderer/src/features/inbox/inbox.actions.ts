@@ -88,5 +88,21 @@ export const useInboxActions = () => {
   const remind = async (request: InboxReminderRequest) =>
     took(await invoke('inbox:remind', request))
 
-  return { act, dismiss, markRead, clearDone, remind }
+  /**
+   * Проект уведомления - вкладкой и активным (ADR 0256): новый чат по нему идёт там. Отдаёт id
+   * проекта, который стоит теперь: папки уже нет - остался прежний. Не вышло - null.
+   */
+  const openProject = async (itemId: string): Promise<string | null> => {
+    try {
+      const state = await invoke('inbox:openProject', { itemId })
+
+      queryClient.setQueryData(QUERY_KEYS.workspace, state)
+
+      return state.activeProjectId
+    } catch {
+      return null
+    }
+  }
+
+  return { act, dismiss, markRead, clearDone, remind, openProject }
 }

@@ -1,8 +1,8 @@
-import { it, expect, describe } from 'vitest'
+import { it, vi, expect, describe } from 'vitest'
 
 import type { Motion } from '../browser/human-motion'
 import { ComputerError } from './computer-error'
-import type { ShotFrame } from './computer-geometry'
+import type { Rect, ShotFrame } from './computer-geometry'
 import { ComputerHand } from './computer-hand'
 import { MAC_KEYMAP, parseChord } from './computer-keys'
 import type { InputDriver, ScreenElement } from './computer.types'
@@ -138,20 +138,74 @@ describe('обычные действия не отправляют набран
 describe('send на экране', () => {
   const request = { text: 'Mañana a las 11', files: [], at: null, expect: undefined, chord: RETURN }
 
-  it('без набора в этом приложении - отказ', async () => {
-    const { hand, signal } = screen()
+  it('набрано не здесь - сначала посмотреть самой, потом уходит без второго одобрения', async () => {
+    const { hand, events, state, signal } = screen()
     const sender = new ScreenSender(hand)
 
+    state.field = 'Mañana a las 11'
+
     await expect(sender.send('chat-1', FRAME, request, signal)).rejects.toThrow(
-      /Type it with type first/,
+      /nothing to compare the conversation with.*don't ask the user/s,
     )
+    expect(events).toEqual([])
+    expect(await sender.send('chat-1', FRAME, request, signal)).toMatch(/Sent/)
+  })
+
+  // ADR 0255: черновик открывался в строке поиска Telegram, и весь чат сходил за новые сообщения.
+  it('чат найден через строку поиска того же приложения - переписка чата не новость', async () => {
+    const { hand, state, signal } = screen()
+    const sender = new ScreenSender(hand)
+    const chat = state.conversation
+
+    state.conversation = ['Chats', 'Ana', 'Grupo']
+    sender.beforeTyping('chat-1', 'Mañana')
+    await hand.type('Mañana', signal)
+
+    state.field = ''
+    state.conversation = chat
+    sender.beforeTyping('chat-1', 'Mañana a las 11')
+    await hand.type('Mañana a las 11', signal)
+
+    expect(await sender.send('chat-1', FRAME, request, signal)).toMatch(/Sent/)
+  })
+
+  it('набор прервали и повторили поверх - новое считается с начала первого набора', async () => {
+    const { hand, state, signal } = screen()
+    const sender = new ScreenSender(hand)
+
+    sender.beforeTyping('chat-1', 'Mañana a las 11')
+    await hand.type('Mañana', signal)
+    state.conversation = [...state.conversation, 'Mejor el jueves']
+    sender.beforeTyping('chat-1', 'Mañana a las 11')
+    state.field = 'Mañana a las 11'
+
+    await expect(sender.send('chat-1', FRAME, request, signal)).rejects.toThrow(/> Mejor el jueves/)
+  })
+
+  it('приложение очищает поле не сразу - «ушло», а не «могло не уйти»', async () => {
+    const { hand, state, signal } = screen()
+    const sender = new ScreenSender(hand)
+    let asked = 0
+
+    sender.beforeTyping('chat-1', 'Mañana a las 11')
+    await hand.type('Mañana a las 11', signal)
+    vi.spyOn(hand, 'pressToSend').mockResolvedValue()
+    vi.spyOn(hand, 'pause').mockImplementation(() => {
+      asked += 1
+      if (asked === 3) state.field = ''
+
+      return Promise.resolve()
+    })
+
+    expect(await sender.send('chat-1', FRAME, request, signal)).toMatch(/Sent/)
+    expect(asked).toBe(3)
   })
 
   it('пришло новое сообщение - стоп с его текстом; после нового одобрения - уходит', async () => {
     const { hand, events, state, signal } = screen()
     const sender = new ScreenSender(hand)
 
-    sender.beforeTyping('chat-1')
+    sender.beforeTyping('chat-1', 'Mañana a las 11')
     await hand.type('Mañana a las 11', signal)
     state.conversation = [...state.conversation, 'Ana', 'Mejor el jueves', '10:44']
 
@@ -168,7 +222,7 @@ describe('send на экране', () => {
     const { hand, events, signal } = screen()
     const sender = new ScreenSender(hand)
 
-    sender.beforeTyping('chat-1')
+    sender.beforeTyping('chat-1', 'Mañana a las 12')
     await hand.type('Mañana a las 12', signal)
 
     await expect(sender.send('chat-1', FRAME, request, signal)).rejects.toThrow(
@@ -181,7 +235,7 @@ describe('send на экране', () => {
     const { hand, state, signal } = screen()
     const sender = new ScreenSender(hand)
 
-    sender.beforeTyping('chat-1')
+    sender.beforeTyping('chat-1', 'Mañana a las 11')
     state.field = null
 
     await expect(sender.send('chat-1', FRAME, request, signal)).rejects.toThrow(
@@ -191,7 +245,7 @@ describe('send на экране', () => {
 })
 
 describe('обход дерева', () => {
-  type Fake = { name: string; kids: Fake[] }
+  type Fake = { name: string; kids: Fake[]; box?: Rect }
 
   const tree = (name: string, ...kids: Fake[]): Fake => ({ name, kids })
 
@@ -201,6 +255,7 @@ describe('обход дерева', () => {
     forEachChild: (node: Fake, visit: (child: Fake) => boolean) => {
       for (const kid of node.kids) if (!visit(kid)) break
     },
+    boxOf: (node: Fake) => node.box ?? null,
   })
 
   it('поле с фокусом пропускается вместе с детьми, предел узлов обрывает обход', () => {
@@ -210,10 +265,43 @@ describe('обход дерева', () => {
       lines: ['chat', 'Ana', '10:41'],
       isComplete: true,
     })
-    expect(collectTexts(root, ops(), { nodes: 2, depth: 10, ms: 1000 })).toEqual({
+    expect(collectTexts(root, ops(), null, { nodes: 2, depth: 10, ms: 1000 })).toEqual({
       lines: ['chat', 'Ana'],
       isComplete: false,
     })
+  })
+
+  // ADR 0255: у Telegram список чатов и лента лежат в окне рядом, без своих предков.
+  it('список чатов сбоку от поля не входит, строка ленты слева от поля - входит', () => {
+    const at = (box: Rect, name: string, ...kids: Fake[]): Fake => ({ name, kids, box })
+    const root = tree(
+      'window',
+      at({ x: 0, y: 0, width: 360, height: 650 }, 'chats', tree('Bea: ¿vienes?')),
+      at({ x: 360, y: 0, width: 800, height: 4000 }, 'feed', {
+        ...at({ x: 370, y: 600, width: 40, height: 20 }, 'Ok'),
+      }),
+    )
+    const column = { field: { x: 450, y: 650, width: 600, height: 26 }, windowHeight: 700 }
+
+    expect(collectTexts(root, ops(), column).lines).toEqual(['window', 'feed', 'Ok'])
+  })
+
+  it('текст, который сказала сама строка ленты, вложенным узлом не повторяется', () => {
+    const row = (...kids: Fake[]): Fake => ({
+      name: 'Ana\nMejor el jueves',
+      kids,
+      box: { x: 360, y: 0, width: 800, height: 40 },
+    })
+    const column = { field: { x: 450, y: 650, width: 600, height: 26 }, windowHeight: 700 }
+    const seen = tree('feed', row(tree('Mejor el jueves')), row())
+
+    expect(collectTexts(seen, ops(), column).lines).toEqual([
+      'feed',
+      'Ana',
+      'Mejor el jueves',
+      'Ana',
+      'Mejor el jueves',
+    ])
   })
 
   it('переписка - первый предок выше 60% окна; не нашлось - окно', () => {
@@ -234,7 +322,7 @@ describe('обход дерева', () => {
       processId: () => 1,
       parent,
       release: () => released.push(name),
-      height: () => height,
+      box: () => ({ x: 0, y: 0, width: 800, height }),
       firstChild: () => kids[0] ?? null,
       nextSibling: () => null,
     })

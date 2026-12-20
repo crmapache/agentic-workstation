@@ -15,12 +15,16 @@ export type ChatTarget = { provider: ProviderId; missing: boolean }
 
 /**
  * Куда передать работу в новый чат ИИ («Implement» у карточки трекера, «Ask AI» у накладки
- * звонков): провайдеры, чьи кнопки стоят на правой полосе, в её порядке - спрятанную кнопку
- * человек убрал как ненужную. Передача кладёт чип в новый разговор выбранного провайдера в
- * открытом проекте и показывает его панель; отправляет человек. Проекта нет - передавать
+ * звонков, «в новый чат» у уведомления): провайдеры, чьи кнопки стоят на правой полосе, в её
+ * порядке - спрятанную кнопку человек убрал как ненужную. Передача кладёт чип в новый разговор
+ * выбранного провайдера и показывает его панель; отправляет человек. Проекта нет - передавать
  * некуда (null).
+ *
+ * openProject - предмет чужого проекта (ADR 0256): работа по нему идёт там, с его правилами и
+ * коннекторами. Он открывает проект вкладкой и отдаёт его id; null - открыть нечего, чат
+ * остаётся в активном. Без него чат всегда в активном проекте.
  */
-export const useChatTargets = () => {
+export const useChatTargets = (openProject?: () => Promise<string | null>) => {
   const project = useActiveProject()
   const { data: providers = [] } = useProviders()
   const arrangement = useBarArrangement('provider')
@@ -37,8 +41,14 @@ export const useChatTargets = () => {
 
   const hand = project
     ? (provider: ProviderId, chip: DraftChip) => {
-        useChatHandoffStore.getState().hand({ projectId: project.id, provider, chip, fresh: true })
-        showProviderView(PROVIDER_VIEW_OF[provider])
+        // Панель показывается уже после перехода: раскладка окна своя у каждого проекта.
+        const land = (projectId: string) => {
+          useChatHandoffStore.getState().hand({ projectId, provider, chip, fresh: true })
+          showProviderView(PROVIDER_VIEW_OF[provider])
+        }
+
+        if (openProject) void openProject().then((opened) => land(opened ?? project.id))
+        else land(project.id)
       }
     : null
 

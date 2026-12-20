@@ -1,5 +1,6 @@
 import { appOf, loaded, textOf } from './ax-element'
 import type { Ref, AxNative } from './ax-element'
+import type { Rect } from './computer-geometry'
 import { paneIndex, collectTexts } from './screen-text'
 import type { FieldKind, FocusedText } from './screen-text'
 
@@ -11,6 +12,7 @@ import type { FieldKind, FocusedText } from './screen-text'
  */
 
 const AX_SUCCESS = 0
+const AX_POSITION = 1
 const AX_SIZE = 2
 
 /** Выше поля не идём дальше этого: окно - в паре десятков шагов. */
@@ -37,20 +39,32 @@ export const macFieldKind = (role: string, subrole: string): FieldKind => {
   return VALUE_ROLES.has(role) ? 'line' : 'other'
 }
 
-/** Высота элемента в точках; не узнать - null. */
-const heightOf = (lib: AxNative, element: Ref): number | null => {
-  const size = copy(lib, element, 'AXSize')
+/** Пара чисел из атрибута-AXValue: точка или размер; не узнать - null. */
+const pairOf = (lib: AxNative, element: Ref, name: string, kind: number) => {
+  const value = copy(lib, element, name)
 
-  if (!size) return null
+  if (!value) return null
 
   try {
-    const extent = new Float64Array(2)
+    const pair = new Float64Array(2)
 
-    return lib.axValue(size, AX_SIZE, extent) ? (extent[1] ?? null) : null
+    return lib.axValue(value, kind, pair) ? ([pair[0] ?? 0, pair[1] ?? 0] as const) : null
   } finally {
-    lib.release(size)
+    lib.release(value)
   }
 }
+
+/** Место элемента на экране в точках; не узнать - null. */
+const boxOf = (lib: AxNative, element: Ref): Rect | null => {
+  const size = pairOf(lib, element, 'AXSize', AX_SIZE)
+  const at = size && pairOf(lib, element, 'AXPosition', AX_POSITION)
+
+  return size && at ? { x: at[0], y: at[1], width: size[0], height: size[1] } : null
+}
+
+/** Высота элемента в точках; не узнать - null. */
+const heightOf = (lib: AxNative, element: Ref): number | null =>
+  pairOf(lib, element, 'AXSize', AX_SIZE)?.[1] ?? null
 
 /** Текст поля: значение; атрибута нет - null (приложение текст не отдаёт). */
 const valueOf = (lib: AxNative, element: Ref): string | null => {
@@ -86,11 +100,16 @@ type Node = { ref: Ref; role: string }
 
 const nodeOf = (lib: AxNative, ref: Ref): Node => ({ ref, role: textOf(lib, ref, 'AXRole') })
 
-/** Тексты узла: у текста и полей - значение, у остального - заголовок и описание. */
+/**
+ * Тексты узла: у текста и полей - значение, у остального - заголовок, описание и значение. Telegram
+ * держит автора сообщения в описании, а сам текст - в значении строки: без него новое сообщение
+ * выглядело одним именем (ADR 0255). Значение не строкой (ползунок) - пусто.
+ */
 const textsOf = (lib: AxNative, node: Node): string[] =>
-  node.role === 'AXStaticText' || VALUE_ROLES.has(node.role)
-    ? [textOf(lib, node.ref, 'AXValue')]
-    : [textOf(lib, node.ref, 'AXTitle'), textOf(lib, node.ref, 'AXDescription')]
+  (node.role === 'AXStaticText' || VALUE_ROLES.has(node.role)
+    ? ['AXValue']
+    : ['AXTitle', 'AXDescription', 'AXValue']
+  ).map((name) => textOf(lib, node.ref, name))
 
 /** Дети узла по очереди; массив держится, пока их обходят, и освобождается после. */
 const eachChild = (lib: AxNative, node: Node, visit: (child: Node) => boolean): void => {
@@ -111,8 +130,8 @@ const eachChild = (lib: AxNative, node: Node, visit: (child: Node) => boolean): 
 
 /**
  * Переписка вокруг поля с фокусом строками: предок поля, который занимает больше PANE_SHARE
- * высоты окна (колонка чата, письмо целиком), без самого поля. Список чатов сбоку туда не
- * входит. Фокуса или предков нет - null.
+ * высоты окна (колонка чата, письмо целиком), без самого поля и соседних колонок. Фокуса или
+ * предков нет - null.
  */
 export const macConversation = (): string[] | null => {
   const lib = loaded()
@@ -155,11 +174,19 @@ export const macConversation = (): string[] | null => {
 
     if (!pane) return null
 
-    return collectTexts(nodeOf(lib, pane), {
-      texts: (node) => textsOf(lib, node),
-      isSkipped: (node) => lib.equal(node.ref, focused),
-      forEachChild: (node, visit) => eachChild(lib, node, visit),
-    }).lines
+    const field = boxOf(lib, focused)
+    const column = field && windowHeight > 0 ? { field, windowHeight } : null
+
+    return collectTexts(
+      nodeOf(lib, pane),
+      {
+        texts: (node) => textsOf(lib, node),
+        isSkipped: (node) => lib.equal(node.ref, focused),
+        forEachChild: (node, visit) => eachChild(lib, node, visit),
+        boxOf: (node) => boxOf(lib, node.ref),
+      },
+      column,
+    ).lines
   } finally {
     for (const ref of owned) lib.release(ref)
   }

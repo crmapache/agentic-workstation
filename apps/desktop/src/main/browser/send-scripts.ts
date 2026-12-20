@@ -52,6 +52,10 @@ export const IS_MESSAGE_FIELD = `function () {
  *   стоят карточки вложений: их текст и подписи (aria-label, title, alt) и картинки без имени;
  * - переписка: ближайший предок области - главная часть страницы, диалог или выше 60% окна - без
  *   самой области; список чатов сбоку туда не входит.
+ *
+ * Высота обёртки без своей коробки (display: contents, нулевая высота) - по её детям: у Teams в
+ * такой лежат и поле, и лента, и нулевая высота сходила за «ещё область поля» - файл из старого
+ * сообщения ленты считался вложением нового (ADR 0255).
  */
 export const SEND_STATE = `function (button) {
   const editorText = ${EDITOR_TEXT}
@@ -66,7 +70,13 @@ export const SEND_STATE = `function (button) {
   let active = doc.activeElement
   for (let depth = 0; active && active.shadowRoot && active.shadowRoot.activeElement && depth < 10; depth += 1) active = active.shadowRoot.activeElement
   const focused = Boolean(active) && (active === host || host.contains(active))
-  const height = (node) => node.getBoundingClientRect().height
+  const extent = (node, depth) => {
+    const box = node.getBoundingClientRect()
+    if (box.height > 0 || depth > 8) return box.height > 0 ? [box.top, box.bottom] : null
+    const inner = [...node.children].map((child) => extent(child, depth + 1)).filter(Boolean)
+    return inner.length ? [Math.min(...inner.map((one) => one[0])), Math.max(...inner.map((one) => one[1]))] : null
+  }
+  const height = (node) => { const ends = extent(node, 0); return ends ? ends[1] - ends[0] : 0 }
   let composer = null
   if (button && button.nodeType && button.ownerDocument === doc) {
     composer = host

@@ -1,3 +1,4 @@
+import type { Rect } from './computer-geometry'
 import type { Point, ElementLookup } from './computer.types'
 import { describeUiaChain } from './screen-element'
 import type { UiaNode } from './screen-element'
@@ -20,8 +21,8 @@ export type UiaElementRef = {
   release: () => void
   /** Текст поля (ValuePattern); шаблона нет - null (ADR 0240). */
   value?: () => string | null
-  /** Высота в пикселях экрана (CurrentBoundingRectangle); не узнать - null. */
-  height?: () => number | null
+  /** Место в пикселях экрана (CurrentBoundingRectangle); не узнать - null. */
+  box?: () => Rect | null
   /** Первый ребёнок и следующий сосед в дереве элементов управления; нет - null. */
   firstChild?: () => UiaElementRef | null
   nextSibling?: () => UiaElementRef | null

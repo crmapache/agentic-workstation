@@ -2,6 +2,7 @@ import type { QuestionAnswers } from '@shared/conversation'
 import type { InboxInvokeContract } from '@shared/ipc/inbox.contract'
 
 import type { InboxService } from '../inbox/inbox-service'
+import type { WorkspaceService } from '../workspace/workspace-service'
 import type { InvokeHandlers } from './handle'
 import { assertString } from './validate'
 
@@ -29,7 +30,10 @@ const answersOf = (value: unknown): QuestionAnswers | null => {
 }
 
 /** Каналы уведомлений IDE (ADR 0069): проверить запрос и позвать сервис. */
-export const createInboxHandlers = (inbox: InboxService): Pick<InvokeHandlers, InboxChannels> => ({
+export const createInboxHandlers = (
+  inbox: InboxService,
+  workspace: WorkspaceService,
+): Pick<InvokeHandlers, InboxChannels> => ({
   'inbox:get': () => inbox.view(),
   'inbox:act': ({ itemId, actionId, text, answers }) => {
     assertString(itemId, 'itemId')
@@ -46,5 +50,12 @@ export const createInboxHandlers = (inbox: InboxService): Pick<InvokeHandlers, I
     assertString(body, 'body')
 
     return inbox.remind({ title, body, deliverAt: Number(deliverAt) })
+  },
+  'inbox:openProject': ({ itemId }) => {
+    assertString(itemId, 'itemId')
+
+    const path = inbox.all().find((item) => item.id === itemId)?.projectPath
+
+    return path ? workspace.openExisting(path) : workspace.getState()
   },
 })

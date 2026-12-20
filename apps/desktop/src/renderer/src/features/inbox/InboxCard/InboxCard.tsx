@@ -3,7 +3,7 @@ import clsx from 'clsx'
 import { X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
-import { isInboxAsking } from '@shared/inbox'
+import { outcomeOf, isInboxAsking } from '@shared/inbox'
 
 import { Badge } from '@agentic-workstation/ui/Badge'
 import { Card } from '@agentic-workstation/ui/Card'
@@ -14,13 +14,14 @@ import { useInboxActions } from '../inbox.actions'
 import { KIND_ICONS, CLOCK_TICK_MS } from '../inbox.constants'
 import { useInboxStore } from '../inbox.store'
 import { expandedByDefault } from '../inbox.utils'
+import { NoticeTools } from '../NoticeTools/NoticeTools'
 import { momentLabel } from '../../../lib/dates.utils'
 import { useNow } from '../../../lib/now.hooks'
 import { useClockFormat } from '../../../state/ide-prefs.queries'
 import { useProjectOwner } from '../../../state/project-owner.hooks'
 import styles from './InboxCard.module.scss'
 import type { InboxCardProps } from './InboxCard.types'
-import { buttonsOf, outcomeOf, subjectOf } from './InboxCard.utils'
+import { buttonsOf, subjectOf } from './InboxCard.utils'
 import { ItemBody } from './parts/ItemBody'
 import { ItemButtons } from './parts/ItemButtons'
 import { QuestionAnswer } from './parts/QuestionAnswer'
@@ -29,7 +30,7 @@ import { QuestionAnswer } from './parts/QuestionAnswer'
  * Уведомление карточкой: вид (вопрос, отчёт, напоминание) с иконкой, а у уведомления проекта - с
  * его значком на месте иконки и именем первым в строке (ADR 0238); от кого и когда, суть и
  * кнопки ответа. Ждущее ответа - тоном внимания, непрочитанное в ленте - меткой «New». Закрытое
- * говорит, чем закрыто, без кнопок.
+ * говорит, чем закрыто, без кнопок ответа. «В новый чат» и «Copy link» в шапке - у любого (ADR 0256).
  * На виде уведомлений свёрнута до шапки, кроме ждущей ответа (collapsible). Та же карточка стоит в окне прогона задания
  * (через InboxCardContext).
  */
@@ -99,21 +100,22 @@ export const InboxCard = ({
             : undefined
         }
         actions={
-          isOpen && (
-            <>
-              {isUnread && (
-                <Badge tone="accent" variant="soft">
-                  {t('inbox.meta.unread')}
-                </Badge>
-              )}
+          <>
+            {isUnread && (
+              <Badge tone="accent" variant="soft">
+                {t('inbox.meta.unread')}
+              </Badge>
+            )}
+            <NoticeTools item={item} />
+            {isOpen && (
               <IconButton
                 icon={X}
                 size="sm"
                 label={t('inbox.actions.dismiss')}
                 onClick={() => void actions.dismiss([item.id])}
               />
-            </>
-          )
+            )}
+          </>
         }>
         <div className={styles.body}>
           <ItemBody item={item} />

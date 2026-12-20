@@ -1,7 +1,9 @@
 import { useState } from 'react'
+import { Link, MessageSquarePlus } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
 import { Button } from '@agentic-workstation/ui/Button'
+import { IconButton } from '@agentic-workstation/ui/IconButton'
 import { Toast } from '@agentic-workstation/ui/Toast'
 
 import { OWNER_AVATAR, TOAST_SAMPLE_CLOSE_MS } from '../ComponentsView.constants'
@@ -9,8 +11,8 @@ import styles from '../ComponentsView.module.scss'
 import { Specimen } from '../../Specimen/Specimen'
 
 /**
- * Уведомления: с действием и крестиком «позже», с «от кого», значком «открыть целиком» и рядом
- * кнопок (напоминание о звонке), ошибка с крестиком, чьё (проект, ADR 0238) - значком на месте
+ * Уведомления: с действием и крестиком «позже», с «от кого», значками про само уведомление (tools),
+ * «открыть целиком» и рядом кнопок (напоминание о звонке), ошибка с крестиком, чьё (проект, ADR 0238) - значком на месте
  * точки, и ошибка проекта - красной точкой на углу значка, итог с кольцом отсчёта, длинное сообщение
  * коммита, свёрнутое до шести строк, и скачивание без крестика. Отсчёт живой: мышь над карточкой
  * держит его, раскрытая карточка не уходит вовсе, а ушедшая сразу встаёт снова - кольцо видно с
@@ -45,6 +47,12 @@ export const ToastSpecimen = () => {
           eyebrow={t('samples.toastEyebrow')}
           title={t('samples.toastCallTitle')}
           description={t('samples.toastCallText')}
+          tools={
+            <>
+              <IconButton icon={MessageSquarePlus} size="sm" label={t('samples.toastNewChat')} />
+              <IconButton icon={Link} size="sm" label={t('samples.toastCopyLink')} />
+            </>
+          }
           expand={{ label: t('samples.toastOpenAll'), onExpand: () => undefined }}
           close={{ label: t('samples.close'), onClose: () => undefined }}
           actions={

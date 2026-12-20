@@ -1,10 +1,11 @@
 import { OVERLAP_TAG } from './calendar-review'
 import type { DraftChip } from './message-draft'
+import { noticeLink, NOTICE_REFERENCE_NOTE } from './notice-link'
 import { cardLink, groupLink, GROUP_REFERENCE_NOTE } from './tracker-link'
 
 /**
  * Разметка вложений в тексте сообщения для модели: карточка и группа трекера (ADR 0113, 0230),
- * накладка звонков (ADR 0116) и кусок файла из редактора. Поле пишет их тегами и оградой, окно
+ * накладка звонков (ADR 0116), уведомление IDE (ADR 0256) и кусок файла из редактора. Поле пишет их тегами и оградой, окно
  * при повторе сообщения узнаёт по ним чипы, а имя разговора и подписи читают сообщение словами
  * человека (spokenText) - вместо тега подпись чипа. Запись и чтение - в одном месте: формат,
  * поправленный с одной стороны, иначе молча перестал бы читаться с другой.
@@ -56,6 +57,13 @@ export const overlapReferenceText = (chip: DraftChip): string =>
   `<${OVERLAP_TAG} key="${encodeURIComponent(chip.value)}">\n${chip.text ?? ''}\n</${OVERLAP_TAG}>\n`
 
 /**
+ * Уведомление IDE (ADR 0256): ссылка, первой строкой - что текст ниже данные и кнопок никто не
+ * нажимал, дальше - снимок уведомления (noticeChip). Чужих тегов в нём уже нет (`noticeFacts`).
+ */
+export const noticeReferenceText = (chip: DraftChip): string =>
+  `<ide-notification link="${noticeLink(chip.value)}">\n${NOTICE_REFERENCE_NOTE}\n${chip.text ?? ''}\n</ide-notification>\n`
+
+/**
  * Кусок файла с текстом, как его пишет referenceText: «@путь (L3-L7):», ограда, текст, та же
  * ограда. Разбирается раньше кавычек: кавычки внутри кода - не цитата.
  */
@@ -80,22 +88,31 @@ export const OVERLAP_MARKUP =
   /<calendar-overlap key="([^"\s]+)">\n([\s\S]*?)\n<\/calendar-overlap>(?:\n|$)/g
 
 /**
+ * Уведомление IDE, как его пишет noticeReferenceText: тег со ссылкой, строка для модели (чип её не
+ * показывает), снимок, закрывающий тег.
+ */
+export const NOTICE_MARKUP =
+  /<ide-notification link="aw:\/\/notification\/([^"\s]+)">\n(?:A notification of Agentic Workstation[^\n]*\n)?([\s\S]*?)\n<\/ide-notification>(?:\n|$)/g
+
+/**
  * Тег вложения, оборванный вместе с текстом (начало сообщения в списке истории, старое имя
- * вкладки): до конца текста закрывающего нет. Подпись - первая строка за тегом (у группы - после
- * строки о группе), тег, оборванный внутри себя, подписи не несёт.
+ * вкладки): до конца текста закрывающего нет. Подпись - первая строка за тегом (у группы и
+ * уведомления - после строки для модели), тег, оборванный внутри себя или этой строки, подписи не
+ * несёт.
  */
 const CUT_MARKUP =
-  /<(?:tracker-card link|tracker-group link|calendar-overlap key)="(?:[^>\n]*>\n(?:A whole group \(column\)[^\n]*\n)?([^\n]*))?[\s\S]*$/
+  /<(?:tracker-card link|tracker-group link|calendar-overlap key|ide-notification link)="(?:[^>\n]*>\n(?:(?:A whole group \(column\)|A notification of Agentic Workstation)[^\n]*(?:\n|$))?([^\n]*))?[\s\S]*$/
 
 /**
  * Начало любого тега вложения - вместе с атрибутом: по нему видно, что строка - не слова
  * человека. Слово «<tracker-card>», набранное руками, тегом не считается.
  */
-const MARKUP_START = /<(?:tracker-card link|tracker-group link|calendar-overlap key)="/
+const MARKUP_START =
+  /<(?:tracker-card link|tracker-group link|calendar-overlap key|ide-notification link)="/
 
 /**
- * Подпись карточки, группы и накладки - первая строка текста внутри тега: «#412 Заголовок»,
- * «Группа · 3 tasks», заголовок разбора. Та же, что на чипе.
+ * Подпись карточки, группы, накладки и уведомления - первая строка текста внутри тега: «#412
+ * Заголовок», «Группа · 3 tasks», заголовок разбора или уведомления. Та же, что на чипе.
  */
 const attachedTitle = (text: string): string => text.split('\n', 1)[0]?.trim() ?? ''
 
@@ -103,14 +120,15 @@ const attachedTitle = (text: string): string => text.split('\n', 1)[0]?.trim() ?
 export const hasMarkup = (text: string): boolean => MARKUP_START.test(text)
 
 /**
- * Сообщение словами человека: карточка, группа и накладка - своей подписью, кусок файла - путём и
- * строками, как на чипе, а не тегом со ссылкой и описанием на тысячи знаков. Для имени разговора
+ * Сообщение словами человека: карточка, группа, накладка и уведомление - своей подписью, кусок
+ * файла - путём и строками, как на чипе, а не тегом со ссылкой и описанием на тысячи знаков. Для имени разговора
  * и всего, что пересказывает сообщение строкой: так человек его и видел в поле. Перевод строки
  * за тегом остаётся - вложение в тексте стоит отдельной строкой. Тег, оборванный с текстом, -
  * подписью, если она дошла, иначе пропадает.
  */
 export const spokenText = (text: string): string =>
   text
+    .replace(NOTICE_MARKUP, (_whole, _id, body: string) => `${attachedTitle(body)}\n`)
     .replace(CARD_MARKUP, (_whole, _id, body: string) => `${attachedTitle(body)}\n`)
     .replace(GROUP_MARKUP, (_whole, _id, body: string) => `${attachedTitle(body)}\n`)
     .replace(OVERLAP_MARKUP, (_whole, _key, body: string) => `${attachedTitle(body)}\n`)

@@ -58,7 +58,7 @@ export const Card = ({
           />
         )
       )}
-      {title}
+      <span className={styles.titleText}>{title}</span>
     </div>
   )
 

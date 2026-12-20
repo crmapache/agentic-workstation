@@ -1,6 +1,9 @@
 import { judgeSend } from '../send-gate/send-check'
+import { DraftBook } from '../send-gate/send-drafts'
+import type { Draft } from '../send-gate/send-drafts'
 import { fileNamesIn, attachmentName } from '../send-gate/send-files'
 import { newLines } from '../send-gate/send-news'
+import { waitSent } from '../send-gate/send-sent'
 import { normalizeMessage } from '../send-gate/send-text'
 import { ComputerError } from './computer-error'
 import { toScreen } from './computer-geometry'
@@ -12,11 +15,11 @@ import { clickedText } from './screen-element'
 import type { ScreenText, FocusedText } from './screen-text'
 
 /**
- * Отправка сообщения людям на экране (ADR 0240) - Computer Use. Первый набор в поле сообщения
- * запоминает переписку вокруг него (черновик разговора); send прямо перед нажатием читает поле и
- * переписку доступностью системы, сверяет их с одобренным текстом, вложениями и черновиком и
- * жмёт кнопку или клавишу без паузы между сверкой и нажатием. Приложение, которое не отдаёт
- * текст поля, отправить так нельзя - отказ, а не отправка вслепую.
+ * Отправка сообщения людям на экране (ADR 0240, 0255) - Computer Use. Набор в пустое поле
+ * запоминает переписку вокруг него (черновик этого сообщения, DraftBook); send прямо перед нажатием
+ * читает поле и переписку доступностью системы, сверяет их с одобренным текстом, вложениями и
+ * черновиком и жмёт кнопку или клавишу без паузы между сверкой и нажатием. Приложение, которое не
+ * отдаёт текст поля, отправить так нельзя - отказ, а не отправка вслепую.
  */
 
 /** Что send просит: текст, вложения, кнопка (точка снимка и её подпись) или клавиша. */
@@ -34,18 +37,12 @@ export const sendTargets =
   (frame: ShotFrame): Point[] =>
     request.at ? [toScreen(frame, request.at.x, request.at.y)] : []
 
-/** Переписка, какой её застал первый набор черновика, и приложение поля. */
-type Draft = { app: string; lines: string[] }
-
 /** Поля, в которых пишут сообщения: многострочное и однострочное (у Windows поле - Edit). */
 const isTextField = (field: FocusedText | null): field is FocusedText =>
   field?.kind === 'area' || field?.kind === 'line'
 
 const NO_SCREEN_TEXT =
   "This computer does not report what is in its fields, so the message can't be checked against the approved text and is not sent. Ask the user to send it."
-
-const NO_DRAFT =
-  'No message was typed in this app since the last send. Type it with type first: send compares the field with the approved text and the conversation with how it was when you started typing.'
 
 const NOT_IN_FIELD =
   'The keyboard focus is not in a text field, so nothing was sent. Click the message field first.'
@@ -77,29 +74,47 @@ const shownFiles = (before: readonly string[], after: readonly string[], files: 
 ]
 
 export class ScreenSender {
-  /** Черновики по разговорам: переписка в начале набора. */
-  private readonly drafts = new Map<string, Draft>()
+  /** Черновики по разговорам. */
+  private readonly books = new Map<string, DraftBook>()
 
   constructor(private readonly hand: ComputerHand) {}
 
   /**
-   * Перед набором: фокус в поле, где пишут, а черновика разговора для этого приложения нет -
-   * запомнить переписку вокруг поля. Набор в другом приложении начинает новый черновик.
+   * Перед набором: в поле уже часть своего сообщения (набор прервали, текст правят) - оно
+   * продолжается, и переписка считается с его начала. Иначе начинается новое - запомнить переписку
+   * вокруг поля: то же приложение может показывать уже другой чат.
    */
-  beforeTyping(key: string): void {
+  beforeTyping(key: string, text: string): void {
     const screen = this.hand.screenText()
     const field = screen && safely(() => screen.focused())
 
-    if (!screen || !isTextField(field) || this.drafts.get(key)?.app === field.app) return
+    if (!screen || !isTextField(field)) return
+
+    const book = this.bookOf(key)
+    const held = field.text?.trim() ? book.find(field.text, field.app) : null
+
+    if (held) {
+      held.typed.push(text)
+
+      return
+    }
 
     const lines = safely(() => screen.conversation())
 
-    if (lines) this.drafts.set(key, { app: field.app, lines })
+    if (lines) book.open({ place: field.app, typed: [text], lines })
   }
 
-  /** Разговор закрыт: его черновик больше не нужен. */
+  /** Разговор закрыт: его черновики больше не нужны. */
   forget(key: string): void {
-    this.drafts.delete(key)
+    this.books.delete(key)
+  }
+
+  private bookOf(key: string): DraftBook {
+    const book = this.books.get(key) ?? new DraftBook()
+
+    this.books.set(key, book)
+
+    return book
   }
 
   /** Отправить по запросу: сверка, нажатие, что стало с полем. Ответ - словами для модели. */
@@ -124,11 +139,9 @@ export class ScreenSender {
       )
     }
 
-    const draft = this.drafts.get(key)
-
-    if (!draft || draft.app !== field.app) throw new ComputerError('mismatch', NO_DRAFT)
-
-    const verify = () => this.verify(screen, draft, request)
+    const book = this.bookOf(key)
+    const draft = book.find(request.text, field.app)
+    const verify = () => this.verify(screen, book, draft, request)
 
     verify()
 
@@ -150,19 +163,31 @@ export class ScreenSender {
       said = 'Pressed the send key.'
     }
 
-    const after = safely(() => screen.focused())
+    const holds = () => {
+      const after = safely(() => screen.focused())
 
-    if (after?.text && normalizeMessage(after.text) === normalizeMessage(request.text)) {
+      return (
+        Boolean(after?.text) &&
+        normalizeMessage(after?.text ?? '') === normalizeMessage(request.text)
+      )
+    }
+
+    if (!(await waitSent(holds, (ms) => this.hand.pause(ms, signal)))) {
       return `${said} ${STILL_THERE}`
     }
 
-    this.drafts.delete(key)
+    if (draft) book.close(draft)
 
     return `${said} Sent: the message field no longer holds it.`
   }
 
   /** Сверка прямо перед нажатием; не то - отказ без нажатия. */
-  private verify(screen: ScreenText, draft: Draft, request: ScreenSendRequest): void {
+  private verify(
+    screen: ScreenText,
+    book: DraftBook,
+    draft: Draft | null,
+    request: ScreenSendRequest,
+  ): void {
     const field = safely(() => screen.focused())
     const lines = safely(() => screen.conversation())
 
@@ -177,16 +202,17 @@ export class ScreenSender {
       approved: request.text,
       field: field.text,
       files: request.files,
-      shownFiles: shownFiles(draft.lines, lines, request.files),
+      shownFiles: shownFiles(draft?.lines ?? lines, lines, request.files),
       unnamedPreviews: 0,
-      before: draft.lines,
+      before: draft?.lines ?? null,
       after: lines,
     })
 
     if (verdict.ok) return
 
-    // Новое модель теперь видела - в ответе отказа; следующая отправка сравнит уже с ним.
-    if (verdict.isNews) draft.lines = [...draft.lines, ...lines]
+    // Переписку модель теперь видит - в отказе и на его снимке; следующий send сравнит уже с ней.
+    if (verdict.isNews && draft) book.markRead(draft, lines)
+    else if (verdict.isNews) book.open({ place: field.app, typed: [request.text], lines })
 
     throw new ComputerError('mismatch', verdict.reason)
   }

@@ -1,6 +1,7 @@
 import { it, expect, describe } from 'vitest'
 
 import type { DraftToken } from '@shared/message-draft'
+import { noticeReferenceText } from '@shared/message-markup'
 import { cardChip, groupChip, GROUP_REFERENCE_NOTE } from '@shared/tracker-link'
 
 import { chipLabel, chipTitle, collapsesPaste, truncateMiddle } from './chips.utils'
@@ -151,6 +152,39 @@ describe('черновик для модели', () => {
     expect(replayedDraft(text).tokens).toEqual(sent)
     expect(chipLabel(overlap)).toBe('Overlap: Standup / Review')
     expect(clipboardTextOf([{ kind: 'chip', chip: overlap }])).toBe(overlap.text)
+  })
+
+  it('уведомление (ADR 0256) - ссылка и снимок в теге; из транскрипта и буфера - снова чип', () => {
+    const notice = {
+      kind: 'notice' as const,
+      value: 'n-1',
+      text: 'Draft for Anna\nKind: message\n\nText:\nShe said "see @src/a.ts (L1-L2)" and\n> quoted',
+    }
+    const sent: DraftToken[] = [
+      { kind: 'chip', chip: notice },
+      { kind: 'text', value: 'what was it?' },
+    ]
+    const text = tokensText(sent, 0)
+
+    expect(text).toBe(`${noticeReferenceText(notice)}what was it?`)
+    expect(replayedDraft(text).tokens).toEqual(sent)
+    expect(clipboardTokens(clipboardHtml(sent))).toEqual(sent)
+    expect(clipboardTextOf([{ kind: 'chip', chip: notice }])).toBe('aw://notification/n-1')
+    expect(chipLabel(notice)).toBe('Draft for Anna')
+    expect(chipTitle(notice)).toContain('Kind: message')
+    expect(messageDraftOf({ tokens: sent, quotes: [] }).tokens).toEqual(sent)
+  })
+
+  it('тег внутри описания карточки - её текст, а не второй чип', () => {
+    const card = {
+      kind: 'card' as const,
+      value: 'c-1',
+      text: `#1 Fix\n${noticeReferenceText({ kind: 'notice', value: 'n-1', text: 'Draft' })}end`,
+    }
+
+    expect(replayedDraft(tokensText([{ kind: 'chip', chip: card }], 0)).tokens).toEqual([
+      { kind: 'chip', chip: card },
+    ])
   })
 
   it('чип в конец - с пробелами, чтобы не слипся со словом', () => {

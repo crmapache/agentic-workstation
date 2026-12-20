@@ -46,7 +46,7 @@ const eachChild = (node: UiaElementRef, visit: (child: UiaElementRef) => boolean
 
 /**
  * Переписка вокруг поля с фокусом строками: предок поля выше PANE_SHARE высоты окна, без самого
- * поля. Цепочка предков кончается рабочим столом: окно - предпоследнее звено.
+ * поля и соседних колонок. Цепочка предков кончается рабочим столом: окно - предпоследнее звено.
  */
 export const uiaConversation = (port: UiaPort): string[] | null => {
   const focused = port.focused?.() ?? null
@@ -69,22 +69,30 @@ export const uiaConversation = (port: UiaPort): string[] | null => {
     }
 
     const inWindow = chain.slice(0, Math.max(1, chain.length - 1))
-    const windowHeight = inWindow.at(-1)?.height?.() ?? 0
+    const windowHeight = inWindow.at(-1)?.box?.()?.height ?? 0
     const pane =
       inWindow[
         paneIndex(
-          inWindow.map((node) => node.height?.() ?? null),
+          inWindow.map((node) => node.box?.()?.height ?? null),
           windowHeight,
         )
       ]
 
     if (!pane) return null
 
-    return collectTexts(pane, {
-      texts: (node) => [node.name()],
-      isSkipped: (node) => port.same?.(node, focused) ?? false,
-      forEachChild: eachChild,
-    }).lines
+    const field = focused.box?.() ?? null
+    const column = field && windowHeight > 0 ? { field, windowHeight } : null
+
+    return collectTexts(
+      pane,
+      {
+        texts: (node) => [node.name()],
+        isSkipped: (node) => port.same?.(node, focused) ?? false,
+        forEachChild: eachChild,
+        boxOf: (node) => node.box?.() ?? null,
+      },
+      column,
+    ).lines
   } finally {
     for (const element of owned) element.release()
   }

@@ -63,6 +63,11 @@ export type ToastProps = {
   progress?: number | undefined
   /** Кнопки действий (Button). Рисуются в ряд под текстом и переносятся, если не влезли. */
   actions?: ReactNode | undefined
+  /**
+   * Значки про само уведомление у крестика (IconButton sm): ссылка на него, «в новый чат». Действия
+   * над сутью - в actions: ряд под текстом значки не занимают. Меню, открытое отсюда, держит отсчёт.
+   */
+  tools?: ReactNode | undefined
   expand?: ToastExpand | undefined
   /** Крестик справа от заголовка. Нет - закрыть нельзя: идёт работа (скачивание обновления). */
   close?: ToastClose | undefined
@@ -80,6 +85,7 @@ export type ToastFold = {
 export type ToastToolsProps = {
   /** Нет - пояснение короткое или не сворачивается, стрелки нет. */
   fold?: ToastFold | undefined
+  tools?: ReactNode | undefined
   expand?: ToastExpand | undefined
   close?: ToastClose | undefined
   arcRef: RefObject<SVGCircleElement | null>

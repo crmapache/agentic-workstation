@@ -1,5 +1,6 @@
 import type { SessionSummary } from '@agentic-workstation/browser-protocol/protocol'
 
+import type { DraftBook } from '../send-gate/send-drafts'
 import type { ConsoleEntry } from './console-log'
 import type { ElementRef } from './frame-refs'
 import type { Point } from './human-motion'
@@ -53,8 +54,8 @@ export type HeldTab = {
   world?: number | undefined
   /** Текст страницы, какой модель видела на последнем снимке или картинке (ADR 0240). */
   seen?: PageLines | undefined
-  /** Черновик сообщения людям: переписка, какой модель её прочла до набора (ADR 0240). */
-  draft?: PageLines | undefined
+  /** Черновики сообщений людям: переписка, какой модель её прочла до набора (ADR 0240, 0255). */
+  drafts?: DraftBook | undefined
   /** Файлы, положенные в поле загрузки с начала черновика, - путь и версия (ADR 0240). */
   attachedFiles?: AttachedFile[] | undefined
 }

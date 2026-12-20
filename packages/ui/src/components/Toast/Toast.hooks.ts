@@ -25,17 +25,34 @@ const isWindowFocused = () => document.hasFocus()
 /**
  * Отсчёт до самозакрытия карточки (ToastClose.autoCloseMs). Часы - сама анимация дуги кольца
  * (Web Animations): у кольца и таймера одна пауза, и они не расходятся. Стоит, пока над карточкой
- * мышь, внутри фокус с клавиатуры или окно не в фокусе: человек читает или его нет рядом, а
- * прочесть он должен успеть. Нет autoCloseMs - отсчёта нет, крестик просто закрывает.
+ * мышь, внутри фокус с клавиатуры, открыто меню её значка или окно не в фокусе: человек читает,
+ * выбирает или его нет рядом, а прочесть он должен успеть. Нет autoCloseMs - отсчёта нет, крестик
+ * просто закрывает.
  */
 export const useCountdown = (ms: number | undefined, onDone: () => void) => {
+  const rootRef = useRef<HTMLDivElement>(null)
   const arcRef = useRef<SVGCircleElement>(null)
   const animationRef = useRef<Animation | null>(null)
   const [isHovered, setIsHovered] = useState(false)
   const [isFocused, setIsFocused] = useState(false)
+  const [hasMenu, setHasMenu] = useState(false)
   const isWindowActive = useSyncExternalStore(subscribeToWindowFocus, isWindowFocused)
   const finish = useEffectEvent(onDone)
-  const isHeld = isHovered || isFocused || !isWindowActive
+  const isHeld = isHovered || isFocused || hasMenu || !isWindowActive
+
+  // Ушла бы карточка - закрылось бы и её меню, посреди выбора. toggle не всплывает, поэтому
+  // слушается на перехвате; открыто ли меню, говорит страница: панелей внутри бывает две.
+  useEffect(() => {
+    const root = rootRef.current
+
+    if (!root) return
+
+    const handleToggle = () => setHasMenu(root.querySelector(':popover-open') !== null)
+
+    root.addEventListener('toggle', handleToggle, true)
+
+    return () => root.removeEventListener('toggle', handleToggle, true)
+  }, [])
 
   useEffect(() => {
     const arc = arcRef.current
@@ -77,6 +94,7 @@ export const useCountdown = (ms: number | undefined, onDone: () => void) => {
   }
 
   return {
+    rootRef,
     arcRef,
     holdProps: {
       onPointerEnter: () => setIsHovered(true),

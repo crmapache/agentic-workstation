@@ -190,3 +190,33 @@ export const isInboxAsking = (item: InboxItem): boolean =>
 export const inboxCount = (state: InboxState): number =>
   state.items.filter((item) => isInboxOpen(item) && (isInboxAsking(item) || item.readAt === 0))
     .length
+
+/** Где уведомление сейчас: ждёт своего срока, на виду, закрыто. Этими словами его видит модель. */
+export type InboxItemState = 'scheduled' | 'open' | 'done'
+
+export const inboxStateOf = (item: InboxItem): InboxItemState =>
+  item.doneAt !== 0 ? 'done' : item.arrivedAt > 0 ? 'open' : 'scheduled'
+
+/** Слова закрытия; остальное в outcome - подпись нажатой кнопки или ответ как есть. */
+const OUTCOME_WORDS = ['dismissed', 'withdrawn', 'cancelled', 'answered'] as const
+
+export type InboxOutcomeWord = (typeof OUTCOME_WORDS)[number]
+
+/**
+ * Чем закрыто: слово закрытия, кнопка IDE без своей подписи (её вид) или текст - подпись нажатой
+ * кнопки и ответ на вопрос. Одно правило для карточки и для чипа: слова даёт тот, кто показывает.
+ */
+export const outcomeOf = (
+  item: InboxItem,
+):
+  | { kind: 'word'; key: InboxOutcomeWord }
+  | { kind: 'action'; key: InboxActionKind }
+  | { kind: 'text'; text: string } => {
+  const word = OUTCOME_WORDS.find((one) => one === item.outcome)
+
+  if (word) return { kind: 'word', key: word }
+
+  const pressed = item.actions.find((one) => one.kind === item.outcome && !one.label)
+
+  return pressed ? { kind: 'action', key: pressed.kind } : { kind: 'text', text: item.outcome }
+}

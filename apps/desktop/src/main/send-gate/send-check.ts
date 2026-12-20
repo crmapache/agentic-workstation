@@ -20,8 +20,8 @@ export type SendFacts = {
   shownFiles: readonly string[]
   /** Превью вложений у поля без имени файла (картинки). */
   unnamedPreviews: number
-  /** Переписка, какой модель её прочла, - строками. */
-  before: readonly string[]
+  /** Переписка, какой модель её прочла, - строками; неизвестно, какой она была, - null. */
+  before: readonly string[] | null
   /** Переписка сейчас, без самого поля и его вложений. */
   after: readonly string[]
 }
@@ -31,13 +31,21 @@ export type SendVerdict =
   | {
       ok: false
       reason: string
-      /** Отказ из-за новых сообщений: то, что сейчас в переписке, считается прочитанным. */
+      /** Отказ из-за переписки: то, что в ней сейчас, модель теперь видит - считать прочитанным. */
       isNews: boolean
     }
 
-/** Что делать модели после отказа из-за новых сообщений: остановиться и спросить человека. */
+/**
+ * Что делать модели после отказа из-за новых строк (ADR 0255). Код видит строки, но не знает,
+ * сообщение ли это: решает модель. Написал человек - стоп и новое одобрение; нет - одобрение в силе,
+ * и спрашивать его второй раз незачем: ложный стоп не должен доходить до человека.
+ */
 const NEWS_NEXT =
-  'Nothing was sent. Tell the user what is new, and if the message no longer fits, suggest a new version. Send only after the user approves again: these lines now count as read.'
+  "Nothing was sent. Is any of these lines something a person wrote there after the approval? Yes - stop: tell the user what came, suggest a new version if the message no longer fits, and send only after they approve again. No (a counter, a status, older messages, another part of the window) - the approval still stands: call send again now and don't ask the user. These lines now count as read."
+
+/** Сравнить не с чем: набрано не здесь (человеком, до перезапуска IDE) - смотрит модель. */
+const UNREAD_NEXT =
+  "Nothing was sent: the message was not typed here with type or fill, so there is nothing to compare the conversation with. Look at it now. A person wrote something there after the approval - tell the user and send only after they approve again. Nothing new - the approval still stands: call send again now and don't ask the user."
 
 /** Что делать после расхождения текста или вложений: поправить и проверить снова. */
 const FIX_NEXT =
@@ -72,6 +80,8 @@ export const judgeSend = (facts: SendFacts): SendVerdict => {
   )
 
   if (attachments) return { ok: false, reason: `${attachments}\n${FIX_NEXT}`, isNews: false }
+
+  if (!facts.before) return { ok: false, reason: UNREAD_NEXT, isNews: true }
 
   const news = newLines(facts.before, facts.after, expectedLine(facts.approved, facts.files))
 

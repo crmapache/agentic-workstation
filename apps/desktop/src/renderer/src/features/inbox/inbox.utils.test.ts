@@ -14,33 +14,10 @@ import {
   answersAtOnce,
   expandedByDefault,
 } from './inbox.utils'
+import { inboxItem } from './__fixtures__/inbox-item'
 
-const item = (patch: Partial<InboxItem>): InboxItem => ({
-  id: 'i',
-  kind: 'message',
-  tone: 'info',
-  title: 'Title',
-  body: '',
-  source: '',
-  projectPath: '',
-  origin: { kind: 'none' },
-  actions: [],
-  questions: [],
-  tool: '',
-  detail: '',
-  reason: '',
-  requestId: '',
-  createdAt: 1,
-  deliverAt: 1,
-  arrivedAt: 1,
-  readAt: 0,
-  doneAt: 0,
-  outcome: '',
-  key: '',
-  quiet: false,
-  progress: null,
-  ...patch,
-})
+const item = (patch: Partial<InboxItem>): InboxItem =>
+  inboxItem({ title: 'Title', source: '', ...patch })
 
 const question = (text: string, multiSelect = false): Question => ({
   question: text,

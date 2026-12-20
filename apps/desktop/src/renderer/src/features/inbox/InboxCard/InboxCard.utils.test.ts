@@ -1,35 +1,9 @@
 import { it, expect, describe } from 'vitest'
 
-import type { InboxItem, InboxAction } from '@shared/inbox'
+import type { InboxAction } from '@shared/inbox'
 
+import { inboxItem as item } from '../__fixtures__/inbox-item'
 import { buttonsOf, subjectOf } from './InboxCard.utils'
-
-const item = (patch: Partial<InboxItem>): InboxItem => ({
-  id: 'i',
-  kind: 'message',
-  tone: 'info',
-  title: 'Build is ready',
-  body: '',
-  source: 'Release chat',
-  projectPath: '',
-  origin: { kind: 'none' },
-  actions: [],
-  questions: [],
-  tool: '',
-  detail: '',
-  reason: '',
-  requestId: '',
-  createdAt: 1,
-  deliverAt: 1,
-  arrivedAt: 1,
-  readAt: 0,
-  doneAt: 0,
-  outcome: '',
-  key: '',
-  quiet: false,
-  progress: null,
-  ...patch,
-})
 
 describe('карточка уведомления на виде', () => {
   it('своя тема - у сообщения ИИ; у прогона заголовок - имя задания, у отчёта темы нет', () => {

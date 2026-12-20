@@ -126,8 +126,10 @@ describe('send в Browser', () => {
     expect(tools.find((tool) => tool.name === 'upload')?.access).toBe('outbound')
   })
 
-  it('без слов человека и без набранного черновика - отказ', async () => {
-    const { call, field } = await chat()
+  it('без слов человека - отказ; набрано не здесь - посмотреть самой и отправить', async () => {
+    const { hub, page, call, field } = await chat()
+
+    page.field = 'Hi'
 
     const noApproval = await call('send', { field, text: 'Hi', key: 'Enter' })
 
@@ -137,7 +139,12 @@ describe('send в Browser', () => {
     const noDraft = await call('send', { field, text: 'Hi', key: 'Enter', approval: 'отправь' })
 
     expect(noDraft.isError).toBe(true)
-    expect(text(noDraft)).toMatch(/Type it with type or fill first/)
+    expect(text(noDraft)).toMatch(/nothing to compare the conversation with/)
+    expect(enterSent(hub)).toBe(false)
+
+    const sent = await call('send', { field, text: 'Hi', key: 'Enter', approval: 'отправь' })
+
+    expect(text(sent)).toMatch(/"sent": true/)
   })
 
   // ADR 0247: отправку держит код только у поручения без человека - drafts и confirm.
@@ -206,7 +213,25 @@ describe('send в Browser', () => {
     expect(text(sent)).toMatch(/"sent": true/)
     expect(enterSent(hub)).toBe(true)
 
-    // Черновик закрыт: второй раз то же сообщение без набора не уйдёт.
+    // Поле пусто: второй раз то же сообщение без набора не уйдёт.
     expect((await call('send', args)).isError).toBe(true)
+  })
+
+  // ADR 0255: черновик был один на вкладку, и второй чат упирался в черновик первого.
+  it('вкладка перешла в другой чат - у его сообщения свой черновик', async () => {
+    const { page, call, field } = await chat()
+
+    await call('type', { text: 'Hola' })
+    await call('navigate', { url: 'https://chat.example/bea' })
+
+    page.field = ''
+    page.conversation = 'Bea\n¿Vienes?'
+
+    await call('snapshot')
+    await call('type', { text: 'Mañana a las 11' })
+
+    const args = { field, text: 'Mañana a las 11', key: 'Enter', approval: 'отправь' }
+
+    expect(text(await call('send', args))).toMatch(/"sent": true/)
   })
 })

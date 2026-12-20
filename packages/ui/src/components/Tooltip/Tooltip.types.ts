@@ -1,4 +1,4 @@
-import type { ReactNode, CSSProperties, HTMLAttributes } from 'react'
+import type { ReactNode, RefCallback, CSSProperties, HTMLAttributes } from 'react'
 
 import type { Side, FloatingContext, OpenChangeReason } from '@floating-ui/react'
 
@@ -20,7 +20,7 @@ export type TipHandle = {
   /** Сторона, где подсказка встала на деле: у края окна она переворачивается. */
   side: Side
   attachArrow: (node: SVGSVGElement | null) => void
-  attachFloating: (node: HTMLElement | null) => void
+  attachFloating: RefCallback<HTMLElement>
 }
 
 export type TipBubbleProps = HTMLAttributes<HTMLSpanElement> & {

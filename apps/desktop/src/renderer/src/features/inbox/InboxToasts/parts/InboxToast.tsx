@@ -10,6 +10,7 @@ import type { InboxToastProps } from '../InboxToasts.types'
 import { useInboxActions } from '../../inbox.actions'
 import { previewOf, toastCloseMs, answersAtOnce } from '../../inbox.utils'
 import { buttonsOf } from '../../InboxCard/InboxCard.utils'
+import { NoticeTools } from '../../NoticeTools/NoticeTools'
 import { ItemButton } from '../../InboxCard/parts/ItemButton'
 import { useToastMore } from '../../../../lib/toast-more.hooks'
 import { useInboxUiStore } from '../../../../state/inbox-ui.store'
@@ -23,7 +24,7 @@ import { QuickOptions } from './QuickOptions'
  * плану - на виде уведомлений: туда ведёт значок у крестика, а если ответить здесь нечем - кнопка
  * в ряду. Крестик только убирает уведомление из угла, а «Got it» - прочитано и закрыто совсем:
  * оно уходит в Done и не держит число на иконке. У того, что ждёт ответа, «Got it» нет: закрыть
- * вопрос значит отказать прогону.
+ * вопрос значит отказать прогону. «В новый чат» и «Copy link» - значками у крестика (ADR 0256).
  */
 export const InboxToast = ({ item }: InboxToastProps) => {
   const { t } = useTranslation()
@@ -63,6 +64,7 @@ export const InboxToast = ({ item }: InboxToastProps) => {
       title={item.title}
       description={previewOf(item) || undefined}
       more={more}
+      tools={<NoticeTools item={item} />}
       expand={answersElsewhere ? undefined : { label: t('inbox.toast.more'), onExpand: handleOpen }}
       close={{
         label: t('common.close'),

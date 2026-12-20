@@ -177,7 +177,7 @@ export class ComputerAgent {
    */
   type(call: DeskCall, text: string, submit: boolean): Promise<ComputerAnswer> {
     return this.act(call, NOWHERE, async (_frame, signal) => {
-      this.sender.beforeTyping(call.key)
+      this.sender.beforeTyping(call.key, text)
       await this.port.hand.type(text, signal, submit)
 
       if (submit) return `Typed ${text.length} characters and pressed Return.`

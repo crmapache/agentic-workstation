@@ -20,10 +20,9 @@ import { useTrackerActions } from '../tracker.actions'
 import { useTrackerStore } from '../tracker.store'
 import type { ActionItem, ActionLeaf } from '../ActionsMenu/ActionsMenu.types'
 import { useBoard } from '../Board/Board.context'
-import { copyTokens } from '../../../lib/draft-clipboard'
 import { PROVIDER_ICONS, PROVIDER_LABEL_KEYS } from '../../../lib/provider-panels.constants'
-import { useActionNoticeStore } from '../../../state/action-notice.store'
 import { useChatTargets } from '../../../state/chat-targets.hooks'
+import { useChipLink } from '../../../state/chip-link.hooks'
 import type { CardMenuArgs } from './CardTile.types'
 
 /**
@@ -34,7 +33,7 @@ import type { CardMenuArgs } from './CardTile.types'
  */
 const useCardChat = (card: TrackerCard) => {
   const { t } = useTranslation()
-  const notify = useActionNoticeStore((state) => state.show)
+  const copy = useChipLink()
   const chat = useChatTargets()
   const { apply } = useTrackerActions()
 
@@ -45,14 +44,11 @@ const useCardChat = (card: TrackerCard) => {
     // Уже отмеченную не трогаем: пустая правка встала бы в очередь облака зря.
     if (!card.doing) void apply({ kind: 'card.update', id: card.id, fields: { doing: true } })
   }
-  const copyLink = () => {
-    const chip = cardChip(card)
-
-    copyTokens([{ kind: 'chip', chip }], cardLink(card.id)).then(
-      () => notify({ tone: 'success', title: t('tracker.card.linkCopied') }),
-      () => notify({ tone: 'danger', title: t('tracker.card.linkNotCopied') }),
-    )
-  }
+  const copyLink = () =>
+    void copy(cardChip(card), cardLink(card.id), {
+      copied: t('tracker.card.linkCopied'),
+      notCopied: t('tracker.card.linkNotCopied'),
+    })
   const targets: ActionLeaf[] = chat.targets.map(({ provider, missing }) => ({
     key: provider,
     icon: PROVIDER_ICONS[provider],

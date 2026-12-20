@@ -35,6 +35,7 @@ const agentOf = (inbox: InboxService, tasks: TaskService, cards: InboxCards | nu
     () => ({ origin: { kind: 'none' }, source: 'Watcher' }),
     () => undefined,
     { task: (taskId) => tasks.task(taskId), cards: () => cards },
+    { nameOf: (path) => path, isSeen: () => true },
   )
 
 const caller = () => ({ projectPath: harness.dir, conversationId: null })

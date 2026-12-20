@@ -2,9 +2,11 @@ import { it, expect, describe } from 'vitest'
 
 import { judgeSend } from './send-check'
 import type { SendFacts } from './send-check'
+import { DraftBook } from './send-drafts'
 import { fileNamesIn, checkAttachments } from './send-files'
 import { isSendLabel } from './send-labels'
-import { newLines, isStateLine, conversationLines } from './send-news'
+import { newLines, mergeLines, isStateLine, conversationLines } from './send-news'
+import { waitSent } from './send-sent'
 import { textMismatch, normalizeMessage } from './send-text'
 
 // Проверки перед отправкой сообщения людям (ADR 0240): текст знак в знак, вложения, новое в
@@ -77,6 +79,39 @@ describe('newLines', () => {
     ).toEqual([])
   })
 
+  // ADR 0255: счётчик под полем поддержки AWS остановил одобренный ответ.
+  it('счётчик и статус на своём месте меняются - не новость', () => {
+    const page = ['Reply', 'Maximum 8000 characters (8000 remaining). See the notice', 'Send']
+
+    expect(
+      newLines(page, ['Reply', 'Maximum 8000 characters (7445 remaining). See the notice', 'Send']),
+    ).toEqual([])
+    expect(
+      newLines(['Grupo', '3 members', ...before], ['Grupo', '3 members, 1 online', ...before]),
+    ).toEqual([])
+  })
+
+  it('похожее сообщение внизу, когда старое уехало за верх, - новость', () => {
+    expect(newLines(['Ok', ...before], [...before, 'Ok!'])).toEqual(['Ok!'])
+    expect(
+      newLines(['Ana', 'Son 500 euros', ...before], [...before, 'Ana', 'Son 600 euros']),
+    ).toEqual(['Son 600 euros'])
+  })
+
+  it('полная отметка времени сообщения - не новость, «5 de mayo» - новость', () => {
+    expect(newLines([], ['28 Oct 2026 at 5:52 AM', 'Seen by recipient', '5 de mayo'])).toEqual([
+      '5 de mayo',
+    ])
+  })
+
+  it('прочитанное вместе: уехавшее помнится, а второе такое же сообщение остаётся новостью', () => {
+    const read = mergeLines(['Hola', 'Ok'], ['Ok', 'Vale'])
+
+    expect(read).toEqual(['Hola', 'Ok', 'Vale'])
+    expect(newLines(read, ['Ok', 'Vale', 'Ok'])).toEqual(['Ok'])
+    expect(newLines(read, ['Hola', 'Ok', 'Vale'])).toEqual([])
+  })
+
   it('строки переписки - без пустых и с сжатыми пробелами', () => {
     expect(conversationLines('  a   b \n\n c ')).toEqual(['a b', 'c'])
   })
@@ -137,6 +172,48 @@ describe('isSendLabel', () => {
   })
 })
 
+describe('черновики', () => {
+  it('сообщение находит свой черновик, а не набор имени в поиске', () => {
+    const book = new DraftBook()
+
+    book.open({ place: 'Telegram', typed: ['Ana'], lines: ['Chats'] })
+    const mine = book.open({ place: 'Telegram', typed: ['Hola Ana,\n\n¿vienes?'], lines: ['Hoy'] })
+
+    book.open({ place: 'Slack', typed: ['Hola Ana,\n\n¿vienes?'], lines: ['general'] })
+
+    expect(book.find('Hola Ana,\n\n¿vienes?', 'Telegram')).toBe(mine)
+
+    book.close(mine)
+    expect(book.find('¿Otra cosa?', 'Telegram')).toBeNull()
+  })
+
+  it('два начатых сообщения одного приложения помнят каждое свою переписку', () => {
+    const book = new DraftBook()
+    const toAna = book.open({ place: 'Telegram', typed: ['Para Ana'], lines: ['Ana'] })
+    const toBea = book.open({ place: 'Telegram', typed: ['Para Bea'], lines: ['Bea'] })
+
+    expect(book.find('Para Ana', 'Telegram')).toBe(toAna)
+    expect(book.find('Para Bea', 'Telegram')).toBe(toBea)
+  })
+
+  it('поле пустеет не сразу - ждём; не опустело - сказать', async () => {
+    let looks = 0
+
+    expect(
+      await waitSent(
+        () => (looks += 1) < 5,
+        () => Promise.resolve(),
+      ),
+    ).toBe(true)
+    expect(
+      await waitSent(
+        () => true,
+        () => Promise.resolve(),
+      ),
+    ).toBe(false)
+  })
+})
+
 describe('judgeSend', () => {
   const facts: SendFacts = {
     approved: 'Hola Ana,\n\nmañana a las 11 me va bien.',
@@ -174,6 +251,13 @@ describe('judgeSend', () => {
     expect(verdict.ok).toBe(false)
     expect(verdict.ok === false && verdict.isNews).toBe(true)
     expect(verdict.ok === false && verdict.reason).toContain('> Mejor el jueves')
+  })
+
+  it('переписка до набора неизвестна - нельзя, модель смотрит сама, человека не спрашивает', () => {
+    const verdict = judgeSend({ ...facts, before: null })
+
+    expect(verdict.ok === false && verdict.isNews).toBe(true)
+    expect(verdict.ok === false && verdict.reason).toContain("don't ask the user")
   })
 
   it('карточка одобренного вложения у поля - не новость', () => {

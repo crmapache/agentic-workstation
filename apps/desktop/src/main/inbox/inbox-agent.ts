@@ -1,12 +1,16 @@
 import { basename } from 'node:path'
 
-import type { InboxLevel, InboxOrigin } from '@shared/inbox'
+import type { InboxLevel, InboxOrigin, InboxItemState } from '@shared/inbox'
+import { inboxStateOf } from '@shared/inbox'
+import { noticeIdOf, noticeLink } from '@shared/notice-link'
 
 import type { InboxCards } from './inbox-cards'
 import { blankItem } from './inbox-items'
 import { noticeOf, NoticeError } from './inbox-notice'
 import type { NoticeButton, NoticeTargets } from './inbox-notice'
+import { DONE_KEPT } from './inbox-rules'
 import type { InboxService } from './inbox-service'
+import { noticeView } from './inbox-view'
 
 /** Кто зовёт инструмент: проект процесса и разговор (вкладка панели или сессия прогона). */
 export type AgentCaller = { projectPath: string; conversationId: string | null }
@@ -29,12 +33,22 @@ export type AgentTargets = {
   cards: () => InboxCards | null
 }
 
+/**
+ * Проекты IDE глазами разговора (ADR 0256): имя, как во вкладке, и видны ли уведомления чужого
+ * проекта - свои разговору видны всегда.
+ */
+export type AgentProjects = {
+  nameOf: (projectPath: string) => string
+  isSeen: (projectPath: string) => boolean
+}
+
 /** Что ИИ видит о своих уведомлениях: list_notifications. */
 export type AgentListed = {
   id: string
+  link: string
   key?: string
   title: string
-  state: 'scheduled' | 'open' | 'done'
+  state: InboxItemState
   deliverAt: string
   outcome: string
 }
@@ -42,7 +56,8 @@ export type AgentListed = {
 /**
  * Уведомления от ИИ: инструменты коннектора уведомлений зовут это, а не сервис напрямую. Чьё
  * уведомление - решает разговор, приславший его: только туда кнопка ответа вернёт нажатие.
- * Видны и отменяются только уведомления своего проекта.
+ * В списке и отменяются только уведомления своего проекта; по ссылке читается любое, чей проект
+ * разговору виден (ADR 0256).
  */
 export class InboxAgent {
   constructor(
@@ -51,6 +66,7 @@ export class InboxAgent {
     /** Прогон задания прислал уведомление: его отчёт о конце не нужен. */
     private readonly noted: (origin: InboxOrigin) => void,
     private readonly targets: AgentTargets,
+    private readonly projects: AgentProjects,
   ) {}
 
   /** Цели кнопок - только своего проекта: чужое задание и чужая карточка не запускаются. */
@@ -122,6 +138,35 @@ export class InboxAgent {
     return { cancelled: true }
   }
 
+  /**
+   * Уведомление по ссылке или id - любого вида и состояния, каким оно стоит сейчас: ссылка
+   * переживает замену по ключу (`keyedPost` держит id). Только чтение: прочитанным не отмечает.
+   * Ничьё (календарь, напоминание человека самому себе) видно отовсюду, как календарь IDE.
+   */
+  get(caller: AgentCaller, reference: string) {
+    const id = noticeIdOf(reference)
+    const item = this.inbox.all().find((one) => one.id === id)
+
+    if (!item) {
+      throw new NoticeError(
+        `No notification ${id}: it is gone. Closed ones are kept for a month, ${DONE_KEPT} at most, and the person can clear them sooner. The text that came with the link in the chat is all that is left.`,
+      )
+    }
+
+    const { projectPath } = item
+
+    if (projectPath && projectPath !== caller.projectPath && !this.projects.isSeen(projectPath)) {
+      throw new NoticeError(
+        `This notification belongs to ${projectPath}, and that project is closed to this conversation: the person turned Agentic Workstation or its notifications off there.`,
+      )
+    }
+
+    return noticeView(
+      item,
+      projectPath ? { name: this.projects.nameOf(projectPath), path: projectPath } : null,
+    )
+  }
+
   list(caller: AgentCaller): AgentListed[] {
     return this.inbox
       .all()
@@ -133,9 +178,10 @@ export class InboxAgent {
       .slice(0, 50)
       .map((item) => ({
         id: item.id,
+        link: noticeLink(item.id),
         ...(item.key && { key: item.key }),
         title: item.title,
-        state: item.doneAt !== 0 ? 'done' : item.arrivedAt > 0 ? 'open' : 'scheduled',
+        state: inboxStateOf(item),
         deliverAt: new Date(item.deliverAt).toISOString(),
         outcome: item.outcome,
       }))

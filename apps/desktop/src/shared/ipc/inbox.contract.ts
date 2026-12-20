@@ -5,6 +5,7 @@ import type {
   InboxActRequest,
   InboxReminderRequest,
 } from '../inbox'
+import type { WorkspaceState } from '../workspace'
 
 type ItemsRequest = { itemIds: string[] }
 
@@ -23,6 +24,11 @@ export type InboxInvokeContract = {
   'inbox:clearDone': { request: void; response: InboxState }
   /** Напоминание себе на время - без ИИ. */
   'inbox:remind': { request: InboxReminderRequest; response: InboxOutcome }
+  /**
+   * Открыть проект уведомления вкладкой и сделать активным (ADR 0256): папку главный процесс берёт
+   * из самого уведомления, а не из окна. Папки нет или уведомление ничьё - проекты как были.
+   */
+  'inbox:openProject': { request: { itemId: string }; response: WorkspaceState }
 }
 
 export type InboxEventContract = {
@@ -41,6 +47,7 @@ export const INBOX_CHANNELS = {
   'inbox:markRead': true,
   'inbox:clearDone': true,
   'inbox:remind': true,
+  'inbox:openProject': true,
 } satisfies Record<keyof InboxInvokeContract, true>
 
 /** События этой части: их разворачивает EVENT_CHANNELS. */

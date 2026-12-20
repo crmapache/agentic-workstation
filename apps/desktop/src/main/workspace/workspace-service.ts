@@ -90,6 +90,14 @@ export class WorkspaceService {
     return this.openProject(rootPath)
   }
 
+  /**
+   * Открыть папку, путь к которой уже знает главный процесс (проект уведомления): открытая становится
+   * активной. Папки на диске нет - проекты остаются как были: вкладка без папки ничего не умеет.
+   */
+  async openExisting(rootPath: string): Promise<WorkspaceState> {
+    return (await isExistingDirectory(rootPath)) ? this.openProject(rootPath) : this.state
+  }
+
   closeProject(projectId: string): Promise<WorkspaceState> {
     return this.commit(closeProject(this.state, projectId))
   }

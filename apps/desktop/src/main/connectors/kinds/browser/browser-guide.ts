@@ -26,12 +26,13 @@
  * Правило отправки (ADR 0240, 0247) - одно на Browser и Computer Use. Подсказка модели ИИ в её поле
  * (ChatGPT, Codex) - не сообщение людям: модель отправляет её сама. Людям - только после слов
  * человека в чате об этом самом тексте, на каждое сообщение свои (в прогоне без человека - только
- * если так сказано в его инструкциях), и только send: он сверяет перед нажатием; новое в переписке -
- * стоп и новое одобрение. Код держит это только у поручения без человека (guardsSends): там
+ * если так сказано в его инструкциях), и только send: он сверяет перед нажатием; новое от человека в
+ * переписке - стоп и новое одобрение, а ложный стоп (счётчик, старые сообщения) модель снимает сама
+ * (ADR 0255). Код держит это только у поручения без человека (guardsSends): там
  * обычные Enter и клик по «Send» у черновика отказывают.
  */
 export const SEND_RULE =
-  'A prompt to an AI model (ChatGPT, Codex, Claude, Gemini and the like) is not a message to people: send it yourself. A message or comment to people goes only after the user approved this exact text and these files in this chat, every message on its own (in a run without the user - only if its instructions say so), and only with send: right before pressing it checks the text character by character, the files and new messages. Something new came - stop, tell the user, wait for a new approval.'
+  'A prompt to an AI model (ChatGPT, Codex, Claude, Gemini and the like) is not a message to people: send it yourself. A message or comment to people goes only after the user approved this exact text and these files in this chat, every message on its own (in a run without the user - only if its instructions say so), and only with send: right before pressing it checks the text character by character, the files and new messages. A person wrote something new there - stop, tell the user, wait for a new approval. It stopped for anything else (a counter, old messages) - the approval stands: send again yourself.'
 
 export const BROWSER_GUIDE = [
   "The user watches your pointer click and type in their Chrome like a fast person. Act on a page only with click, type, fill, select, press, hover and scroll; a whole form - one fill call. Use evaluate only to read or compute, never to click, type, tick, pick or submit: a script acts invisibly, the user can't follow it, and sites take it for a bot.",

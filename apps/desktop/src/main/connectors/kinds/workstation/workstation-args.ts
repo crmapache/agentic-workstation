@@ -1,3 +1,4 @@
+import { localIso } from '@shared/local-time'
 import { isProviderId, worksUnattended } from '@shared/providers'
 import type { ProviderId } from '@shared/providers'
 import type { QueueHours, QueueTarget } from '@shared/scenario-queues'
@@ -165,24 +166,8 @@ export const hoursArg = (args: Record<string, unknown>, key: string): QueueHours
 export const hoursView = (hours: QueueHours | null) =>
   hours && { from: clockOf(hours.from), to: clockOf(hours.to), days: hours.days }
 
-const pad = (value: number) => String(value).padStart(2, '0')
-
-/**
- * Момент - местным временем машины со сдвигом пояса: «2026-11-19T09:00:00-06:00». Модель
- * пересказывает его человеку, и Z на конце она переводила бы в его часы с ошибкой. 0 - пусто.
- */
-export const timeOf = (ms: number): string => {
-  if (!ms) return ''
-
-  const at = new Date(ms)
-  const offset = -at.getTimezoneOffset()
-  const sign = offset >= 0 ? '+' : '-'
-  const shift = Math.abs(offset)
-  const date = `${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad(at.getDate())}`
-  const clock = `${pad(at.getHours())}:${pad(at.getMinutes())}:${pad(at.getSeconds())}`
-
-  return `${date}T${clock}${sign}${pad(Math.floor(shift / 60))}:${pad(shift % 60)}`
-}
+/** Момент в ответе инструмента: местное время машины со сдвигом пояса, 0 - пусто. */
+export const timeOf = localIso
 
 /** Проекты, которые IDE знает: открытые вкладками и недавние. */
 export const knownProjects = (projects: ProjectsPort): ProjectRef[] => {

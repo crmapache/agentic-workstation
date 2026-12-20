@@ -13,8 +13,8 @@ import { ToastTools } from './parts/ToastTools'
 /**
  * Карточка уведомления: заголовок (над ним, по желанию, чьё и от кого) с крестиком, пояснение,
  * полоса прогресса, действия. Чьё (проект) - значком на месте точки тона и именем в начале
- * строки над заголовком. С autoCloseMs уходит сама, пока её не держат мышью (кольцо вокруг
- * крестика показывает, сколько осталось). С more длинное пояснение свёрнуто до нескольких строк,
+ * строки над заголовком. С autoCloseMs уходит сама, пока её не держат мышью или
+ * открытым меню её значка (кольцо вокруг крестика показывает, сколько осталось). С more длинное пояснение свёрнуто до нескольких строк,
  * стрелка у крестика раскрывает его здесь же. Сама себя не позиционирует - её кладут в зону
  * уведомлений окна, которая и решает, где и в каком порядке они стоят.
  */
@@ -27,6 +27,7 @@ export const Toast = ({
   tone = 'neutral',
   progress,
   actions,
+  tools,
   expand,
   close,
 }: ToastProps) => {
@@ -35,7 +36,7 @@ export const Toast = ({
   // Раскрыл длинное - значит, читает: раскрытая карточка сама не уходит, а свёрнутая снова
   // отсчитывает с начала.
   const autoCloseMs = isExpanded ? undefined : close?.autoCloseMs
-  const { arcRef, holdProps } = useCountdown(autoCloseMs, () => close?.onClose())
+  const { rootRef, arcRef, holdProps } = useCountdown(autoCloseMs, () => close?.onClose())
   // Строка над заголовком: имя владельца ярче, «от кого» - за ним через точку.
   const above = [owner?.name, eyebrow].filter(Boolean).join(' · ')
   const lead = owner ? (
@@ -49,6 +50,7 @@ export const Toast = ({
 
   return (
     <div
+      ref={rootRef}
       role="status"
       className={clsx(
         styles.toast,
@@ -73,6 +75,7 @@ export const Toast = ({
         </div>
         <ToastTools
           fold={more && canFold ? { more, isExpanded, textId, onToggle: toggle } : undefined}
+          tools={tools}
           expand={expand}
           close={close && { ...close, autoCloseMs }}
           arcRef={arcRef}

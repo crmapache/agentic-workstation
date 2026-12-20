@@ -1,3 +1,4 @@
+import { inertTags } from '@shared/inert-tags'
 import { CHECK_SLOT } from '@shared/tasks'
 import type { TaskTrigger } from '@shared/tasks'
 
@@ -68,13 +69,13 @@ export const RESUME_NOTE =
 export type WordsFrom = 'person' | 'agent'
 
 /** Теги блоков прогона: внутри чужого текста они гасятся, чтобы рамку нельзя было подделать. */
-const BLOCK_TAGS = /<(\/?)(check-output|person-words|agent-words)\b/gi
+const BLOCK_TAGS = ['check-output', 'person-words', 'agent-words']
 
 /**
  * Чужой текст в блоке - без тегов блоков: вывод проверки пишут чужие люди (сообщение в Teams), и
  * закрывающий тег с блоком «слов человека» внутри выдал бы их за одобрение отправки (ADR 0240).
  */
-const inert = (text: string) => text.replace(BLOCK_TAGS, '<$1$2-quoted')
+const inert = (text: string) => inertTags(text, BLOCK_TAGS)
 
 const block = (tag: string, text: string) => `<${tag}>\n${inert(text)}\n</${tag}>`
 

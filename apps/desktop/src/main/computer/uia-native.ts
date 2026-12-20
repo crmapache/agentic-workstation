@@ -254,12 +254,17 @@ export const loadUiaPort = (win: () => WinNative): UiaPort => {
         release(out[0])
       }
     },
-    height: () => {
+    box: () => {
       const rect = { left: 0, top: 0, right: 0, bottom: 0 }
 
-      return call(element, VTABLE.boundingRectangle, protos.rect, rect) >= 0
-        ? rect.bottom - rect.top
-        : null
+      if (call(element, VTABLE.boundingRectangle, protos.rect, rect) < 0) return null
+
+      return {
+        x: rect.left,
+        y: rect.top,
+        width: rect.right - rect.left,
+        height: rect.bottom - rect.top,
+      }
     },
     firstChild: () => step(VTABLE.firstChildElement, element),
     nextSibling: () => step(VTABLE.nextSiblingElement, element),

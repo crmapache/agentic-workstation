@@ -24,6 +24,7 @@ import {
   TIP_EDGE_PADDING,
 } from './Tooltip.constants'
 import type { TipHandle, TooltipPlacement, TipPositionOptions } from './Tooltip.types'
+import { raiseTip } from './Tooltip.utils'
 
 /**
  * Место подсказки у элемента и стрелка к нему - Floating UI: зазор, переворот на другую сторону
@@ -63,11 +64,25 @@ export const useTipPosition = ({
   const { refs } = context
 
   // В верхний слой - до первого замера: закрытая панель (display: none) мерилась бы нулём, и
-  // подсказка встала бы в угол окна.
+  // подсказка встала бы в угол окна. Нельзя прямо сейчас (raiseTip) - следующей задачей: микрозадача
+  // выполнилась бы ещё внутри закрытия меню.
   const attachFloating = useCallback(
     (node: HTMLElement | null) => {
-      if (node && !node.matches(':popover-open')) node.showPopover()
-      refs.setFloating(node)
+      if (!node) return
+
+      const show = () => {
+        const isShown = raiseTip(node)
+
+        if (isShown) refs.setFloating(node)
+
+        return isShown
+      }
+      const timer = show() ? undefined : window.setTimeout(show)
+
+      return () => {
+        window.clearTimeout(timer)
+        refs.setFloating(null)
+      }
     },
     [refs],
   )

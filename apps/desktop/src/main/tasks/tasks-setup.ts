@@ -17,6 +17,7 @@ import { goalServer } from '../goals/goal-tools'
 import { InboxAgent } from '../inbox/inbox-agent'
 import type { InboxLink } from '../inbox/inbox-agent'
 import { bannerOf } from '../inbox/inbox-banner'
+import { isProjectSeen } from '../inbox/inbox-scope'
 import { InboxService } from '../inbox/inbox-service'
 import type { StoredInbox } from '../inbox/inbox-service'
 import { broadcast } from '../ipc/broadcast'
@@ -217,6 +218,10 @@ export const startTasks = async (setup: TasksSetup): Promise<Tasks> => {
       if (origin.kind === 'task') tasks.noteNotified(origin.runId)
     },
     { task: (taskId) => tasks.task(taskId), cards: () => inbox.cards },
+    {
+      nameOf: (path) => projectName(path, workspace),
+      isSeen: (path) => isProjectSeen(connectors.getState().connectors, path),
+    },
   )
 
   // Прогоны, которые оборвала закрытая IDE, - уведомлением: продолжить ли. Поручения

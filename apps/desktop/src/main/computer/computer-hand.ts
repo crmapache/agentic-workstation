@@ -342,6 +342,11 @@ export class ComputerHand {
     return this.keyboard.press(chord, 1, signal, true)
   }
 
+  /** Подождать в темпе руки: стоп человека обрывает и это. */
+  pause(ms: number, signal: AbortSignal): Promise<void> {
+    return this.motion.sleep(ms, signal)
+  }
+
   /** Поле с фокусом и переписка текстом; система не умеет - null. */
   screenText(): ScreenText | null {
     return this.input.screenText ?? null

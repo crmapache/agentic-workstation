@@ -1,3 +1,5 @@
+import { DraftBook } from '../send-gate/send-drafts'
+import type { Draft } from '../send-gate/send-drafts'
 import { fileNamesIn } from '../send-gate/send-files'
 import { conversationLines } from '../send-gate/send-news'
 import { BrowserError } from './browser-error'
@@ -13,9 +15,9 @@ import { PAGE_TEXT, DRAFT_NEAR, SEND_STATE, IS_MESSAGE_FIELD } from './send-scri
  * Что вкладка помнит для отправки сообщения людям (ADR 0240) и как это читается со страницы.
  *
  * - Снимок и картинка страницы запоминают её текст (seen): так модель прочла переписку.
- * - Первый набор в поле сообщения открывает черновик (draft): переписка тогда - то, что модель
- *   видела на последнем снимке до набора. Пока она писала ответ, могло прийти новое - send сравнит
- *   с этим, а не с моментом набора.
+ * - Набор в поле сообщения открывает черновик этого сообщения (drafts): переписка тогда - то, что
+ *   модель видела на последнем снимке до набора. Пока она писала ответ, могло прийти новое - send
+ *   сравнит с этим, а не с моментом набора.
  * - Загрузка файла запоминает, какой файл и какой версии ушёл в поле (attached).
  */
 
@@ -50,32 +52,72 @@ export const rememberSeen = async (page: Page): Promise<void> => {
   }
 }
 
+/** Черновики вкладки. */
+export const draftsOf = (tab: HeldTab): DraftBook => (tab.drafts ??= new DraftBook())
+
 /**
- * После набора в поле: если это поле сообщения и черновика ещё нет - открыть его. Переписка
- * черновика - последний снимок модели, если он того же адреса и поле в главном документе; иначе -
- * текст документа поля сейчас.
+ * После набора в поле сообщения: дописали к тексту или набрали то же заново - черновик прежний.
+ * Иначе - новое сообщение и новый черновик: вкладка могла перейти в другой чат. Его переписка -
+ * последний снимок модели, если он того же адреса и поле в главном документе; иначе - текст
+ * документа поля сейчас.
  */
-export const markDraft = async (page: Page, ref: string | undefined): Promise<void> => {
+export const markDraft = async (
+  page: Page,
+  ref: string | undefined,
+  typed: { text: string; append?: boolean },
+): Promise<void> => {
   const { tab } = page
-
-  if (tab.draft) return
-
   const field = await focusedField(page, ref)
 
   if (field.kind !== 'editable' && field.kind !== 'textarea') return
 
+  const drafts = draftsOf(tab)
+  const held = typed.append ? drafts.last(tab.url) : drafts.find(typed.text, tab.url)
+
+  if (held) {
+    held.typed.push(typed.text)
+
+    return
+  }
+
   const isMain = !ref || page.elementOf(ref).frame.id === ''
   const seen = tab.seen
 
-  tab.draft =
-    seen && isMain && seen.url === tab.url
-      ? seen
-      : { url: tab.url, lines: await pageLines(page, ref) }
+  drafts.open({
+    place: tab.url,
+    typed: [typed.text],
+    lines: seen && isMain && seen.url === tab.url ? seen.lines : await pageLines(page, ref),
+  })
 }
 
-/** Сообщение ушло или черновик больше не тот: забыть его и приложенные файлы. */
-export const forgetDraft = (tab: HeldTab): void => {
-  tab.draft = undefined
+/**
+ * Черновик сообщения, которое отправляют: набранный на этом адресе, иначе - где угодно во вкладке.
+ * Почта и чаты меняют адрес, пока пишешь, - поле при этом держит тот же текст (его сверяет send).
+ */
+export const draftFor = (tab: HeldTab, text: string): Draft | null =>
+  draftsOf(tab).find(text, tab.url) ?? draftsOf(tab).find(text)
+
+/**
+ * Отказ send показал модели переписку - дальше новое считается после неё, и для сообщения, которое
+ * наберут вместо этого. Черновика не было (набрано не здесь) - с этого места он есть.
+ */
+export const markRead = (
+  tab: HeldTab,
+  draft: Draft | null,
+  text: string,
+  lines: string[],
+): void => {
+  const drafts = draftsOf(tab)
+  const read = draft ?? drafts.open({ place: tab.url, typed: [text], lines })
+
+  drafts.markRead(read, lines)
+  tab.seen = { url: tab.url, lines: [...read.lines] }
+}
+
+/** Сообщение ушло: забыть его черновик и приложенные файлы. */
+export const forgetDraft = (tab: HeldTab, draft: Draft | null): void => {
+  if (draft) draftsOf(tab).close(draft)
+
   tab.attachedFiles = undefined
 }
 

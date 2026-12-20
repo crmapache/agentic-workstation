@@ -523,10 +523,12 @@ Shift+Enter, многострочный текст с `submit` - отказ, а 
 ([ADR 0095](adr/0095-line-breaks-shift-enter-check-before-send.md), `page-typing.ts`,
 `field-read.ts`). Сообщение людям уходит только инструментом `send` (ступень `outbound`,
 [ADR 0240](adr/0240-send-only-through-send-with-checks.md), `browser-send-tools.ts`): снимок
-запоминает текст страницы, первый набор в поле сообщения открывает черновик вкладки, и прямо перед
-нажатием кнопки (хук `beforePress` клика) или клавиши `send` сверяет поле с одобренным текстом знак
-в знак, вложения у поля и переписку с прочитанной (`page-send.ts`, `send-scripts.ts`, общие проверки -
-`main/send-gate/`). Клик по кнопке отправки у набранного, Enter в поле сообщения и `submit` туда
+запоминает текст страницы, набор в поле сообщения открывает черновик этого сообщения (`DraftBook`,
+[ADR 0255](adr/0255-false-send-stops-resolved-by-model.md)), и прямо перед нажатием кнопки (хук
+`beforePress` клика) или клавиши `send` сверяет поле с одобренным текстом знак в знак, вложения у поля
+и переписку с прочитанной (`page-send.ts`, `send-scripts.ts`, общие проверки - `main/send-gate/`).
+Написал человек - стоп и новое одобрение; новые строки - не сообщение (счётчик, старая лента) -
+модель отправляет снова сама. Клик по кнопке отправки у набранного, Enter в поле сообщения и `submit` туда
 отказывают (`browser-send-guards.ts`) только у поручений «только черновики» и «с подтверждением»
 ([ADR 0247](adr/0247-send-guard-only-for-unattended-goals.md), `guardsSends`, правило поручения - в
 `SourceLaunch.outbound`); в чате правило держит пояснение (`SEND_RULE`: подсказку ИИ модель
@@ -563,7 +565,8 @@ Shift+Enter, многострочный текст с `submit` - отказ, а 
 внутри текста нет ([ADR 0095](adr/0095-line-breaks-shift-enter-check-before-send.md)). Сообщение
 людям - только `send` ([ADR 0240](adr/0240-send-only-through-send-with-checks.md),
 `screen-send.ts`): поле с фокусом и переписку вокруг читает доступность (`ax-text.ts`, `uia-text.ts`,
-обход в пределах - `screen-text.ts`), черновик открывает первый набор, сверка - прямо перед нажатием;
+обход в пределах и без соседних колонок - `screen-text.ts`), черновик - у каждого сообщения свой
+([ADR 0255](adr/0255-false-send-stops-resolved-by-model.md)), сверка - прямо перед нажатием;
 клик по кнопке отправки и Return при набранном в многострочном поле отказывают
 (`screen-send-guards.ts`) только у поручения без человека - рука спрашивает стол
 (`ComputerDesk.guardsSends`, [ADR 0247](adr/0247-send-guard-only-for-unattended-goals.md)). Рука
@@ -979,7 +982,7 @@ Interval ([ADR 0219](adr/0219-task-interval-rhythm.md)) - шаг из `TASK_STEP
 `features/inbox`, главный процесс - `main/inbox/`, лента в `userData/inbox.json`. Приходят: вопросы,
 разрешения и планы прогонов (ждут ответа - число на иконке), их отчёты и сбои (`inbox-items.ts`),
 сообщения и напоминания от ИИ. ИИ пишет встроенным коннектором `notifications` (`kinds/notifications`:
-notify, list_notifications, cancel_notification): он заводится на загрузке реестра
+notify, get_notification, list_notifications, cancel_notification): он заводится на загрузке реестра
 (`ensureBuiltIns`), в каталоге его нет, удалить нельзя, а шлюз отдаёт CLI правило «разрешено без
 вопроса» (`McpLaunch.allowed` → `--allowedTools`). Кнопки: ответ (reply - слова в разговор,
 приславший уведомление: прогон продолжается `--resume`, вкладка панели - сообщением), открыть
@@ -1009,6 +1012,12 @@ Settings → Sounds (`state/inbox.utils.ts`) и баннером ОС, когд�
 проект и шлёт окну `tracker:reveal` (`features/tracker/tracker-reveal.hooks.ts`). Ключ `key` заменяет
 уведомление того же проекта на его месте (`keyedPost`), уровень `quiet` - только в ленте, без
 карточки в углу, звука и баннера.
+Уведомление в чат ИИ ([ADR 0256](adr/0256-notification-link-in-chat.md)): значки «в новый чат» и «Copy
+link» в шапке любого, и закрытого (`features/inbox/NoticeTools`, в углу - `Toast tools`). Чат открывается
+в проекте уведомления: `inbox:openProject` по id находит папку сам, `useChatTargets` кладёт чип
+`notice` уже там. Чип - ссылка `aw://notification/<id>` и снимок (`shared/notice-link.ts`), свежее
+модель читает `get_notification` (`inbox-view.ts`); факты обоим собирает `shared/notice-facts.ts`.
+Чужой проект виден, пока в нём включены коннектор IDE и уведомления (`inbox-scope.ts`).
 
 **Статистика** ([ADR 0042](adr/0042-statistics-ide-level.md)) - вид середины окна
 `features/statistics`, главный процесс - `main/statistics/`. Агенты - вся машина: транскрипты

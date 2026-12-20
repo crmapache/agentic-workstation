@@ -717,8 +717,12 @@ describe.skipIf(!ready)(
       expect(shot.width).toBeLessThan(700)
       expect(shot.height).toBeLessThan(250)
 
-      // Enter в поле сообщения с текстом не отправляет (ADR 0240): только send после слов человека.
-      const enter = await call('press', { keys: 'Enter' })
+      // У поручения без человека Enter в поле сообщения с текстом не отправляет (ADR 0240, 0247):
+      // только send. Правило вызова - его, вкладка - та же.
+      const enter = await source.callTool('press', { keys: 'Enter' }, undefined, {
+        ...launch,
+        outbound: 'drafts',
+      })
 
       expect(enter.isError).toBe(true)
       expect(text(enter)).toContain('Use the send tool')
