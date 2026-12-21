@@ -1,0 +1,47 @@
+@use '@agentic-workstation/ui/mixins' as *;
+
+// Низ прогона: кнопки и поле «сказать заданию» - столбиком.
+.footer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+// Кнопки прогона по две в ряд на всю ширину: палец попадает без прицеливания.
+.actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+.facts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+// Подробность сбоя от CLI - моноширинно, как в окне.
+.detail {
+  @include code-font;
+
+  margin: 0;
+  padding: var(--space-3);
+  overflow-x: auto;
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background-color: var(--color-surface-panel);
+  color: var(--color-fg);
+  font-size: var(--font-size-xs);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+// Отчёт - листом, как суть уведомления: текст выделяется и копируется.
+.report {
+  padding: var(--space-3);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background-color: var(--color-surface-panel);
+  user-select: text;
+}

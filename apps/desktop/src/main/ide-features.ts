@@ -18,6 +18,7 @@ import { wireComputerChats } from './computer/computer-chats'
 import type { ConnectorsService } from './connectors/connectors-service'
 import type { DefinitionService } from './definitions/definition-service'
 import { createEditorServices } from './definitions/definition-setup'
+import type { GitStatusService } from './git/git-status-service'
 import type { HarnessService } from './harness/harness-service'
 import { IdePrefsService } from './ide-prefs/ide-prefs-service'
 import type { InboxLink } from './inbox/inbox-agent'
@@ -27,6 +28,7 @@ import { broadcast } from './ipc/broadcast'
 import type { MemorySaverService } from './memory-saver/memory-saver-service'
 import { ProviderWatch } from './providers/provider-registry'
 import type { ScenarioProvider } from './providers/scenario-provider'
+import { wireDesk, gitSources } from './remote/desk-sources'
 import { panelsPort } from './remote/panel-ports'
 import type { RemoteService } from './remote/remote-service'
 import { startRemote, inboxSources, planningSources } from './remote/remote-setup'
@@ -56,6 +58,7 @@ import { latestStep } from './claude/feed/latest-step'
 import type { SearchDesk } from './claude/search/search-desk'
 import type { CommitPushDesk } from './git/commit-push/commit-push'
 import type { InboxPort, TasksPort, PlanningPort } from './remote/bridge/bridge-ports'
+import type { DeskPort } from './remote/bridge/desk-ports'
 
 /** Сколько выход из IDE ждёт возможности IDE поверх провайдеров. */
 const FEATURES_SHUTDOWN_MAX_MS = 10 * SECOND_MS
@@ -138,6 +141,8 @@ export const startIdeFeatures = async (setup: {
   inboxLink: InboxLink
   /** Самообновление: коннектор IDE проверяет выпуск по просьбе /build (ADR 0182). */
   updates: UpdateService
+  /** Статус git открытых проектов: изменения проекта телефону (ADR 0261). */
+  gitStatus: GitStatusService
 }): Promise<IdeFeatures> => {
   const { workspace, claude } = setup
   const taps: ScenarioTaps = { onQueues: () => undefined, onRun: () => undefined }
@@ -185,6 +190,8 @@ export const startIdeFeatures = async (setup: {
   const planning: PlanningPort = { sources: null }
   // Уведомления - тоже позже, с заданиями: ручку для телефона заполняет проводка ниже (ADR 0245).
   const inbox: InboxPort = { sources: null, revision: 0 }
+  // Задания, хранилище, git и Computer Use - тоже позже, ручку заполняет wireDesk (ADR 0259).
+  const desk: DeskPort = { sources: null, tasks: 0, vault: 0 }
   const remote = await startRemote({
     ...setup,
     scenarios,
@@ -192,6 +199,7 @@ export const startIdeFeatures = async (setup: {
     voice: voice.service,
     planning,
     inbox,
+    desk,
   })
 
   voice.changed = () => remote.voiceChanged()
@@ -270,13 +278,19 @@ export const startIdeFeatures = async (setup: {
   taskRuns.runs = () => automation.tasks.view().runs
   remote.tasksChanged()
   // Телефон читает календарь и трекер (ADR 0232): каждая их перемена - новые версии в списке.
-  planning.sources = planningSources(tracker, calendar)
+  planning.sources = planningSources(tracker, calendar, setup.connectors)
   tracker.onChanged(() => remote.planningChanged())
   calendar.onChanged(() => remote.planningChanged())
   remote.planningChanged()
   // Телефон читает уведомления и жмёт их кнопки (ADR 0245); перемены ленты уже идут в remote.
   inbox.sources = inboxSources(automation.inbox)
   remote.inboxChanged()
+  wireDesk(desk, remote, {
+    tasks: automation.tasks,
+    secrets: secrets.service,
+    git: gitSources(workspace, setup.gitStatus, commitPush),
+    computer,
+  })
   taps.onQueues = () => {
     remote.queuesChanged()
     tracker.runs.queuesChanged()

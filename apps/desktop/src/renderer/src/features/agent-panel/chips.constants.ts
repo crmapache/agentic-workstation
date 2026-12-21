@@ -7,6 +7,7 @@ import {
   Columns3,
   CalendarX2,
   SquareSlash,
+  CalendarDays,
   SquareKanban,
   ClipboardList,
 } from 'lucide-react'
@@ -24,7 +25,7 @@ export const MAX_LABEL_LENGTH = 28
 export const QUOTE_PREVIEW_WORDS = 5
 export const PASTE_PREVIEW_WORDS = 7
 
-/** Сколько знаков заголовка карточки трекера и уведомления видно на чипе. */
+/** Сколько знаков заголовка карточки трекера, встречи и уведомления видно на чипе. */
 export const CARD_LABEL_CHARS = 36
 
 /** Потолок подписи вставки символами: одно «слово» бывает адресом без пробелов. */
@@ -50,7 +51,8 @@ export const CHIP_PATH_KINDS: Record<PathChipKind, FileIconKind> = {
 
 /**
  * Значок чипа без пути: картинка, команда, цитата, вставка, карточка (значок вида трекера), группа
- * трекера целиком - колонка (ADR 0230), накладка звонков, уведомление - колокольчик его вида,
+ * трекера целиком - колонка (ADR 0230), накладка звонков, встреча - значок календаря,
+ * уведомление - колокольчик его вида,
  * «продолжить» оборванную уходом IDE работу.
  */
 export const CHIP_ICONS: Record<Exclude<ChipKind, PathChipKind>, LucideIcon> = {
@@ -61,12 +63,13 @@ export const CHIP_ICONS: Record<Exclude<ChipKind, PathChipKind>, LucideIcon> = {
   card: SquareKanban,
   group: Columns3,
   overlap: CalendarX2,
+  meeting: CalendarDays,
   notice: Bell,
   continue: Play,
 }
 
 /**
- * Вложения, чей текст начинается заголовком: карточка и группа трекера, накладка звонков,
+ * Вложения, чей текст начинается заголовком: карточка и группа трекера, накладка звонков, встреча,
  * уведомление IDE. На чипе - заголовок, под курсором - начало текста.
  */
-export const TITLED_CHIPS: readonly ChipKind[] = ['card', 'group', 'overlap', 'notice']
+export const TITLED_CHIPS: readonly ChipKind[] = ['card', 'group', 'overlap', 'meeting', 'notice']

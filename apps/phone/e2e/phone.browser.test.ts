@@ -345,10 +345,11 @@ describe('телефон в мобильном Chromium против насто�
     ide.update({ status: 'idle', turnStartedAt: null, workStartedAt: null })
     await page.getByRole('button', { name: 'Stop', exact: true }).waitFor({ state: 'detached' })
 
-    // Разрешение над полем: «один раз», без «всегда»; кнопки - на виду, внутри карточки.
+    // Разрешение над полем: «один раз» и «и дальше», которое предложил CLI (ADR 0259) - строкой над
+    // ними; кнопки - на виду, внутри карточки.
     ide.ask()
     await page.getByText('Allow Bash?').waitFor()
-    expect(await page.getByRole('button', { name: /always/i }).count()).toBe(0)
+    expect(await page.getByRole('button', { name: 'Always allow' }).count()).toBe(1)
     await expectOneRow('button:has-text("Deny")', 'button:has-text("Allow once")')
     expect(
       (await boxOf(page, 'input[placeholder="Optional, sent if you deny"]', true)).height,
@@ -397,9 +398,9 @@ describe('телефон в мобильном Chromium против насто�
       ...ide.ide.state.prefs,
       presetCount: 2,
       presets: [
-        { name: 'Strong', model: 'opus', effort: 'xhigh', mode: 'bypassPermissions' },
-        { name: 'Fast', model: 'sonnet', effort: 'high', mode: 'acceptEdits' },
-        { name: 'Hidden', model: 'opus', effort: 'max', mode: 'plan' },
+        { name: 'Strong', model: 'opus', effort: 'xhigh', mode: 'bypassPermissions', fast: false },
+        { name: 'Fast', model: 'sonnet', effort: 'high', mode: 'acceptEdits', fast: false },
+        { name: 'Hidden', model: 'opus', effort: 'max', mode: 'plan', fast: false },
       ],
     }
     ide.service.panelChanged()

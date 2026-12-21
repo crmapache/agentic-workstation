@@ -213,6 +213,7 @@ const bootstrap = async () => {
     silent: () => sounds.prefs.muteAll,
     inboxLink,
     updates,
+    gitStatus,
   })
 
   observeState = features.observeState

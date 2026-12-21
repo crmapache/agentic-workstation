@@ -357,6 +357,8 @@ describe('instructionsFor', () => {
     expect(text).toContain('suggest a new flow and wait for a yes')
     // Ссылка на карточку (ADR 0113) и её номер (ADR 0229) - человек кладёт их в чат первым словом.
     expect(text).toContain('aw://tracker/card/<id> and a number like #412 are tracker cards')
+    // Ссылка на встречу (ADR 0258) - так же.
+    expect(text).toContain('aw://calendar/meeting/<id> is a meeting of their calendar')
     // Сценарии - только инструментами IDE (ADR 0146): генератор их файлов затёр бы правки из панели.
     expect(text).toContain('create and change them only with save_scenario')
     expect(text).toContain('Never edit their files on disk or generate them with scripts.')

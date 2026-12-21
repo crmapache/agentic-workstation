@@ -53,17 +53,18 @@ export const useTrackerBoard = (agentId: string, projectKey: string) => {
   })
 }
 
-/** Карточка целиком. */
+/** Карточка целиком; cardId пуст - карточки ещё нет (новая с телефона, ADR 0259), запроса нет. */
 export const useTrackerCard = (agentId: string, projectKey: string, cardId: string) => {
   const client = useClient()
   const revisions = usePlanningRevisions(agentId)
 
   return useQuery({
     queryKey: queryKeys.trackerCard(agentId, projectKey, cardId, revisions?.tracker ?? -1),
-    queryFn: revisions
-      ? async (): Promise<TrackerCardWire> =>
-          await commandData(client, agentId, 'tracker.card', { projectKey, cardId })
-      : skipToken,
+    queryFn:
+      revisions && cardId
+        ? async (): Promise<TrackerCardWire> =>
+            await commandData(client, agentId, 'tracker.card', { projectKey, cardId })
+        : skipToken,
     placeholderData: keepPreviousData,
   })
 }

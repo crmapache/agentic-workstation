@@ -55,3 +55,14 @@
   grid-column: 1 / -1;
   flex-direction: column;
 }
+
+// Продолжить и «сделано руками» - по две в ряд поровну, как кнопки прогона.
+.holdActions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+
+  > :only-child {
+    grid-column: 1 / -1;
+  }
+}

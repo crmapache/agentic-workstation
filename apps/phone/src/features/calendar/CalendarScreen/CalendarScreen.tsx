@@ -1,4 +1,4 @@
-import { RefreshCw, CalendarX2 } from 'lucide-react'
+import { RefreshCw, CalendarX2, CalendarCog } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
 import { Button } from '@agentic-workstation/ui/Button'
@@ -9,6 +9,7 @@ import { Notice } from '@agentic-workstation/ui/Notice'
 import { dayText } from '../../../lib/days.utils'
 import type { RouteOf } from '../../../lib/route.types'
 import { useRouter } from '../../../lib/router.store'
+import { useDesk } from '../../../state/desk.queries'
 import { LinkWait } from '../../../shell/LinkWait/LinkWait'
 import { LoadFailed } from '../../../shell/LoadFailed/LoadFailed'
 import { MachinePicker } from '../../../shell/MachinePicker/MachinePicker'
@@ -23,7 +24,8 @@ import { WeekStrip } from './parts/WeekStrip'
 /**
  * Календарь машины - вкладка телефона (ADR 0232): все календари IDE на одной сетке дня, как вид
  * Calendar окна, неделя над ней. Встреча - карточкой отдельным экраном. Sync - тот же, что у окна:
- * IDE читает календари заново, и ИИ-источники тоже. Только чтение: ответов на приглашения нет.
+ * IDE читает календари заново, и ИИ-источники тоже. Источники календаря - своим экраном у IDE, что
+ * принимает их правку с телефона (ADR 0259). Ответов на приглашения нет.
  */
 export const CalendarScreen = ({ route }: { route: RouteOf<'calendar'> }) => {
   const { t } = useTranslation()
@@ -31,6 +33,7 @@ export const CalendarScreen = ({ route }: { route: RouteOf<'calendar'> }) => {
   const screen = useCalendarScreen(route)
   const { calendar, agentId } = screen
   const data = calendar.data
+  const editable = useDesk(agentId) !== null
 
   return (
     <Screen
@@ -59,6 +62,14 @@ export const CalendarScreen = ({ route }: { route: RouteOf<'calendar'> }) => {
               label={t('calendar.sync')}
               busy={screen.syncing || screen.sync?.reading === true}
               onClick={screen.handleSync}
+            />
+          )}
+          {screen.supported && editable && (
+            <IconButton
+              icon={CalendarCog}
+              size="touch"
+              label={t('calendarSources.open')}
+              onClick={() => navigate({ name: 'calendarSources', agentId })}
             />
           )}
         </>

@@ -87,10 +87,11 @@ export const summaryOf = (
   since,
   waiting: conversation.pending?.kind ?? null,
   ...(isBlank(conversation) && { blank: true }),
+  ...(conversation.pinned === true && { pinned: true }),
 })
 
 /**
- * Вопрос хода - без «разрешать всегда»: такой ответ с телефона не даётся. Целиком: урезала ли
+ * Вопрос хода, с тем, как «разрешать и дальше» (ADR 0259): правилом или режимом. Целиком: урезала ли
  * его дорога до телефона, скажет fitConversation (fit-pending.ts). У разрешения - и вид
  * действия: по нему телефон показывает вызов любого провайдера.
  */
@@ -108,6 +109,7 @@ const pendingOf = (pending: PendingRequest | null): PendingWire | null => {
         input: pending.input,
         truncated: false,
         action: actionWire(pending.action),
+        alwaysKind: pending.alwaysKind,
       }
     case 'question':
       return {

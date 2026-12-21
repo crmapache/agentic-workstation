@@ -118,14 +118,18 @@ export const fitBoard = (
 export const findCard = (
   board: TrackerBoard,
   cardId: string,
-): { card: TrackerCard; place: TrackerPlaceWire } | null => {
+): { card: TrackerCard; place: TrackerPlaceWire; groupId: string } | null => {
   for (const project of board.projects) {
     for (const flow of project.flows) {
       for (const group of flow.groups) {
         const card = group.tasks.find((one) => one.id === cardId)
 
         if (card) {
-          return { card, place: { project: project.title, flow: flow.title, group: group.title } }
+          return {
+            card,
+            place: { project: project.title, flow: flow.title, group: group.title },
+            groupId: group.id,
+          }
         }
       }
     }
@@ -167,6 +171,7 @@ export const cardWire = (
   unblocks: card.unblocks.map(refWire),
   scenario: scenario === undefined ? null : { name: scenario },
   clock,
+  lock: card.lock,
 })
 
 /** Доска проекта IDE для списка задач: чей проект (ключ) и сама доска. */

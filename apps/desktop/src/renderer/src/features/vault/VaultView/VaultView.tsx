@@ -8,6 +8,7 @@ import { useSecrets } from '../vault.queries'
 import { useVaultStore } from '../vault.store'
 import { useCloudButton } from '../../../state/cloud-button.context'
 import { useActiveProject } from '../../../state/workspace.queries'
+import { useRevealedEntry } from './VaultView.hooks'
 import styles from './VaultView.module.scss'
 import { VaultBody } from './parts/VaultBody'
 import { VaultModals } from './parts/VaultModals'
@@ -25,6 +26,8 @@ export const VaultView = () => {
   const { data: view } = useSecrets(project)
   const openNew = useVaultStore((store) => store.openNew)
   const canCreate = view?.available === true
+
+  useRevealedEntry(view)
 
   const handleCreate = () => {
     if (view) openNew(view.projectPath)

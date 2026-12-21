@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 
 import { EmptyState } from '@agentic-workstation/ui/EmptyState'
 
+import { SendDialog } from '../SendDialog/SendDialog'
 import type { RouteOf } from '../../../lib/route.types'
 import { LinkWait } from '../../../shell/LinkWait/LinkWait'
 import { LoadFailed } from '../../../shell/LoadFailed/LoadFailed'
@@ -13,7 +14,8 @@ import { GroupCards } from './parts/GroupCards'
 
 /**
  * Доска трекера проекта IDE (ADR 0232): поток - полосой сверху, его колонки - разделами вниз, как
- * доска окна, повёрнутая под экран телефона. Только чтение: правка доски - за Mac.
+ * доска окна, повёрнутая под экран телефона. Новая карточка и колонка в очередь - у IDE, что
+ * принимает правку с телефона (ADR 0259); потоки, колонки и порядок карточек - за Mac.
  */
 export const TrackerScreen = ({ route }: { route: RouteOf<'tracker'> }) => {
   const { t } = useTranslation()
@@ -63,10 +65,20 @@ export const TrackerScreen = ({ route }: { route: RouteOf<'tracker'> }) => {
             today={screen.today}
             clock={data.clock}
             onOpen={screen.handleOpen}
+            onNew={screen.handleNew}
+            onSend={screen.handleSend}
           />
         ))}
       {data && current?.flow.groups.length === 0 && (
         <EmptyState icon={FolderKanban} title={t('tracker.emptyFlow')} />
+      )}
+      {screen.sending && (
+        <SendDialog
+          agentId={screen.agentId}
+          projectKey={route.projectKey}
+          source={{ kind: 'group', groupId: screen.sending }}
+          onClose={screen.closeSend}
+        />
       )}
     </Screen>
   )

@@ -8,6 +8,7 @@ import { useClient } from '../../../lib/client'
 import { useRouter } from '../../../lib/router.store'
 import { useMachines } from '../../../state/remote.queries'
 import { Banner } from '../../../shell/Banner/Banner'
+import { ComputerBar } from '../../../shell/ComputerBar/ComputerBar'
 import { ListGroup } from '../../../shell/ListGroup/ListGroup'
 import { ListRow } from '../../../shell/ListRow/ListRow'
 import { Screen } from '../../../shell/Screen/Screen'
@@ -36,7 +37,17 @@ export const MachinesScreen = () => {
     <Screen
       title={t('machines.title')}
       back={false}
-      banner={!client.persistent && <Banner tone="warning" text={t('machines.notPersistent')} />}
+      banner={
+        <>
+          {!client.persistent && <Banner tone="warning" text={t('machines.notPersistent')} />}
+          {/* ИИ на экране какой-то из IDE - пауза и стоп видны и с первого экрана (ADR 0259). */}
+          {machines
+            .filter((machine) => !machine.revoked)
+            .map((machine) => (
+              <ComputerBar key={machine.agentId} agentId={machine.agentId} />
+            ))}
+        </>
+      }
       tabs={<TabBar current="projects" />}>
       {machines.length === 0 ? (
         <EmptyState

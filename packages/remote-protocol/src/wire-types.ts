@@ -82,6 +82,12 @@ export type ProviderCaps = {
   /** Что можно откатить: conversation, code, both; нет поля - все три. */
   rewindScopes?: string[] | undefined
   /**
+   * Форк разговора в новой вкладке (ADR 0259): fork - целиком, forkAtMessage - и до сообщения
+   * человека. Нет поля - IDE старше: форка с телефона нет.
+   */
+  fork?: boolean | undefined
+  forkAtMessage?: boolean | undefined
+  /**
    * Работает только в своём чате (ADR 0094: Antigravity на личном входе Google). Свой разговор
    * человека с телефона - можно; прогон сценария и час расписания с ним IDE откажет
    * (refused/chatOnly), и телефон показывает его в выборе погашенным. Нет поля - IDE старше
@@ -116,6 +122,8 @@ export type ConversationSummary = {
    * не показывает - новый разговор начинают кнопкой. Нет поля - IDE старше или разговор начат.
    */
   blank?: boolean | undefined
+  /** Вкладка закреплена в окне (ADR 0259). Нет поля - не закреплена или IDE старше. */
+  pinned?: boolean | undefined
 }
 
 /** Очереди сценариев проекта коротко: открытые, идущие прогоны, прогоны с вопросом к человеку. */
@@ -154,7 +162,7 @@ export type InventoryProject = {
 export type Machine = { label: string; ideVersion: string }
 
 /**
- * Вопрос, на котором стоит ход. Ответ «разрешать всегда» с телефона не даётся. requestId -
+ * Вопрос, на котором стоит ход. requestId -
  * то, на что отвечают: ответ на вопрос, которого уже нет, IDE отказывает кодом questionGone.
  *
  * truncated - IDE урезала что-то в вопросе, чтобы он влез в кадр (длинная команда, файл,
@@ -176,6 +184,11 @@ export type PendingWire =
        * файла, адрес. Нет поля - IDE старше: телефон читает вход по именам Claude Code.
        */
       action?: ToolActionWire | undefined
+      /**
+       * Как «разрешать и дальше» (ADR 0259): rule - правилом в настройках проекта, mode - режимом
+       * этого разговора; null - так нельзя. Нет поля - IDE старше: только один раз.
+       */
+      alwaysKind?: 'rule' | 'mode' | null | undefined
     }
   | {
       kind: 'question'

@@ -89,7 +89,9 @@ export class SecretAccess {
   /** Имя разговора для журнала и карточки (вкладка, провайдер); ставит связка. */
   conversationName: ((conversationId: string) => string | null) | null = null
   /** Уведомление человеку «допиши запись»; ставит связка, когда поднимутся уведомления. */
-  announce: ((caller: SecretCaller, who: string, title: string) => void) | null = null
+  announce:
+    ((caller: SecretCaller, who: string, entry: { id: string; title: string }) => void) | null =
+    null
   private readonly allowedChats = new Set<string>()
   /** «В этом чате» для поля, которое IDE не прочла: разговор, запись и приложение (ADR 0173). */
   private readonly allowedPlaces = new Set<string>()
@@ -198,7 +200,7 @@ export class SecretAccess {
       vars: request.vars.map((name) => ({ id: randomUUID(), name, value: '' })),
     })
 
-    this.announce?.(caller, this.whoOf(caller), created.title)
+    this.announce?.(caller, this.whoOf(caller), created)
 
     return created
   }

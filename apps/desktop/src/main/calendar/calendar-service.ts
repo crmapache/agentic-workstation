@@ -19,6 +19,8 @@ import type { ClockFormat } from '@shared/clock'
 import type { InboxItem } from '@shared/inbox'
 import { MINUTE_MS } from '@shared/time-units'
 
+import { findMeeting } from './calendar-lookup'
+import type { FoundMeeting } from './calendar-lookup'
 import { keepMoves, movesBetween } from './calendar-moves'
 import { overlapCard, overlapNews } from './calendar-notify'
 import { overlapBrief } from './calendar-overlap-brief'
@@ -141,6 +143,13 @@ export class CalendarService {
     const counts = (id: string) => this.source(id)?.inOverlaps === true
 
     return { meetings, overlaps: overlapsOf(meetings, counts) }
+  }
+
+  /** Встреча по ключу события из ссылки (ADR 0258), и в спрятанном календаре; нет - null. */
+  meetingOf(key: string): FoundMeeting | null {
+    return findMeeting(Object.values(this.events.bySource).flat(), key, (from, to) =>
+      this.meetingsIn(from, to),
+    )
   }
 
   /** Накладки впереди (до конца окна прямых источников) с обеими встречами и отметкой «видел». */

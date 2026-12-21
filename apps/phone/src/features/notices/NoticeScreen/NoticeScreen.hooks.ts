@@ -1,11 +1,12 @@
 import { useState, useEffect } from 'react'
 
-import { isOpen } from '../notices.utils'
+import { isOpen, askedQuestions } from '../notices.utils'
 import { useNow } from '../../../lib/now.hooks'
 import type { RouteOf } from '../../../lib/route.types'
 import { useCommand } from '../../../state/commands.hooks'
 import { useInbox } from '../../../state/inbox.queries'
 import { useInventory } from '../../../state/remote.queries'
+import { useQuestionAnswers } from '../../../shell/QuestionFields/QuestionFields.hooks'
 
 /** Подпись времени стареет: сегодняшнее время завтра пишется с датой. */
 const TICK_MS = 60_000
@@ -20,10 +21,14 @@ export const useNoticeScreen = (route: RouteOf<'notice'>) => {
   const { agentId, itemId } = route
   const inventory = useInventory(agentId).data
   const inbox = useInbox(agentId)
-  const item = inbox.data?.items.find((one) => one.id === itemId)
+  // Запланированное напоминание открывается из своего раздела ленты (ADR 0259): его можно отменить.
+  const item = [...(inbox.data?.items ?? []), ...(inbox.data?.scheduled ?? [])].find(
+    (one) => one.id === itemId,
+  )
+  const answers = useQuestionAnswers(item ? askedQuestions(item) : [])
   const read = useCommand(agentId, 'inbox.read', { quiet: true })
   const [words, setWords] = useState('')
-  const unread = item !== undefined && isOpen(item) && item.readAt === 0
+  const unread = item !== undefined && isOpen(item) && item.arrivedAt > 0 && item.readAt === 0
   const { mutate } = read
 
   useEffect(() => {
@@ -36,6 +41,7 @@ export const useNoticeScreen = (route: RouteOf<'notice'>) => {
     item,
     words,
     setWords,
+    answers,
     now: useNow(TICK_MS),
     offset: inventory ? inventory.at - inventory.receivedAt : 0,
   }

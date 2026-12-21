@@ -29,6 +29,7 @@ export const viewOf = (
     name,
     hidden,
     value: hidden ? '' : value,
+    filled: value !== '',
   })),
   vars: entry.vars.map(({ id, name, value }) => ({ id, name, filled: value !== '' })),
   access: entry.access,

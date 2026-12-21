@@ -93,6 +93,15 @@ export const meetingsOf = (
   return meetings
 }
 
+/** Встреча, в которую вошло событие: оно само или его дубль из другого календаря. */
+export const meetingWith = (
+  meetings: readonly CalendarMeeting[],
+  event: CalendarEvent,
+): CalendarMeeting | null =>
+  meetings.find((meeting) => meeting.key === event.key) ??
+  meetings.find((meeting) => isDuplicate(meeting.event, event)) ??
+  null
+
 /** Занимает ли встреча время: весь день, отмена, мой отказ и «свободен» - нет. */
 export const takesTime = (event: CalendarEvent): boolean =>
   event.allDay === null &&

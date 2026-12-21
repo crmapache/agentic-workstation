@@ -333,12 +333,17 @@ export abstract class AgentPanel {
 
   /** Форк в новой вкладке рядом: тот же разговор до точки, дальше - своя ветка. */
   async fork(conversationId: string, beforeMessageId: string | null): Promise<AgentPanelState> {
+    await this.forkTab(conversationId, beforeMessageId)
+
+    return this.getState()
+  }
+
+  /** Форк в новой вкладке; ответ - её id (телефон переходит в неё, ADR 0259). */
+  async forkTab(conversationId: string, beforeMessageId: string | null): Promise<string> {
     const source = this.runtime(conversationId).meta
     const { sessionId, origin } = await this.driver.forkSession(source, beforeMessageId)
 
-    await this.addRuntime(source.projectPath, sessionId, null, source, origin)
-
-    return this.getState()
+    return this.addRuntime(source.projectPath, sessionId, null, source, origin)
   }
 
   /**

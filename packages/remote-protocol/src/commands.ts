@@ -5,10 +5,14 @@ import {
   CONVERSATION_LIMITS,
   CONVERSATION_IN_PARTS,
 } from './conversation-commands'
+import { GIT_ARGS, GIT_LIMITS } from './git-commands'
 import { INBOX_ARGS, INBOX_LIMITS } from './inbox-commands'
 import { MACHINE_ARGS, MACHINE_LIMITS } from './machine-commands'
 import { PLANNING_ARGS, PLANNING_LIMITS } from './planning-commands'
+import { PLANNING_EDIT_ARGS, PLANNING_EDIT_LIMITS } from './planning-edit-commands'
 import { SCENARIO_ARGS, SCENARIO_LIMITS, SCENARIO_IN_PARTS } from './scenario-commands'
+import { TASK_ARGS, TASK_LIMITS } from './task-commands'
+import { VAULT_ARGS, VAULT_LIMITS } from './vault-commands'
 
 export { EFFORTS, IMAGE_TYPES, SEEN_RUN_STATES, PERMISSION_MODES } from './command-fields'
 
@@ -19,10 +23,11 @@ export { EFFORTS, IMAGE_TYPES, SEEN_RUN_STATES, PERMISSION_MODES } from './comma
  *
  * Нельзя с телефона (решение владельца): терминал и `!`, правка файлов, плагины, настройки IDE
  * и провайдеров (режим по умолчанию, модель по умолчанию), режим dontAsk (его нет и у окна),
- * «разрешать всегда», пара и сам удалённый доступ, вход, которому нужен браузер на Mac
- * (аккаунт, коннектор), добавить и убрать коннектор, закрыть очередь, удалить worktree, правка
- * доски трекера и ответ на приглашение календаря (ADR 0232: календарь и трекер - только чтение).
- * Из кнопок уведомлений IDE (ADR 0245) телефон нажимает только reply, run и dismiss.
+ * пара и сам удалённый доступ, вход, которому нужен браузер на Mac (аккаунт, коннектор), добавить
+ * и убрать коннектор, удалить worktree, прочитать секрет хранилища и ответ на приглашение
+ * календаря. С ADR 0259 можно: задания, правка карточек трекера и источников календаря, «разрешать
+ * всегда», закрыть, форкнуть и закрепить вкладку, закрыть очередь, Computer Use, ответы
+ * уведомлений; с ADR 0260 - вписать значения в хранилище; с ADR 0261 - изменения и Commit and push.
  */
 
 /**
@@ -35,6 +40,10 @@ export const COMMAND_ARGS = {
   ...MACHINE_ARGS,
   ...PLANNING_ARGS,
   ...INBOX_ARGS,
+  ...TASK_ARGS,
+  ...PLANNING_EDIT_ARGS,
+  ...VAULT_ARGS,
+  ...GIT_ARGS,
 } as const
 
 export type CommandName = keyof typeof COMMAND_ARGS
@@ -56,6 +65,10 @@ export const COMMAND_LIMITS: Readonly<Record<CommandName, number>> = {
   ...MACHINE_LIMITS,
   ...PLANNING_LIMITS,
   ...INBOX_LIMITS,
+  ...TASK_LIMITS,
+  ...PLANNING_EDIT_LIMITS,
+  ...VAULT_LIMITS,
+  ...GIT_LIMITS,
 }
 
 /**
@@ -63,13 +76,9 @@ export const COMMAND_LIMITS: Readonly<Record<CommandName, number>> = {
  * список забыли. Тест держит: ни одно из них не попадает в белый список. Причины - ADR 0041.
  */
 export const REFUSED_COMMANDS: readonly string[] = [
-  'conversation.allowAlways',
   'conversation.setDefaultMode',
-  'conversation.close',
   'conversation.shell',
   'conversation.revertChanges',
-  'conversation.fork',
-  'scenarios.close',
   'scenarios.save',
   'scenarios.place',
   'scenarios.worktreeRemove',
@@ -90,9 +99,11 @@ export const REFUSED_COMMANDS: readonly string[] = [
   'remote.approve',
   'remote.revoke',
   'voice.token',
-  'tracker.apply',
-  'tracker.send',
   'calendar.respond',
+  'vault.reveal',
+  'vault.copy',
+  'tasks.save',
+  'tasks.remove',
 ]
 
 /** Сообщение с картинками может прийти частями (см. parts.ts); всё прочее влезает в кадр. */
@@ -113,6 +124,8 @@ export const COMMAND_PATIENCE_MS: Readonly<Partial<Record<CommandName, number>>>
   'conversation.delete': 120_000,
   'conversation.deleteHistory': 120_000,
   'scenarios.draft': 640_000,
+  // Сообщение коммита пишет ИИ, хуки коммита ждутся до 10 минут, а push - сеть.
+  'git.commitPush': 900_000,
 }
 
 export const isCommandName = (name: unknown): name is CommandName =>

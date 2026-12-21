@@ -94,6 +94,8 @@ export class ComputerRuntime {
   private call: VoiceCallView | null = null
   /** Карточка вопроса хранилища, который сейчас в капсуле (ADR 0173): её кнопки жмёт капсула. */
   private secretItem: string | null = null
+  /** Капсула поменялась: телефону - новое состояние экрана (ADR 0259). Ставит проводка IDE. */
+  onCapsule: (() => void) | null = null
 
   constructor(
     rendererUrl: string | undefined,
@@ -445,6 +447,7 @@ export class ComputerRuntime {
     const view = capsuleOf(desk, this.call, this.remote.isUp)
 
     this.capsule.show(view && { ...view, owner: capsuleOwnerOf(desk, this.call, this.owners) })
+    this.onCapsule?.()
   }
 
   stop(): void {

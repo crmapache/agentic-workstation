@@ -837,7 +837,12 @@ Computer Use (`computer-secret.ts` → `ComputerAgent.typeSecret`, `secret-typin
 подсветку, «Ask AI» кладёт чипом `overlap` в новый чат разбор из `calendar-overlap-brief.ts`: обе
 встречи, повторы, история переносов (`calendar-moves.ts`, замечает синк) и правила - другую работу
 не упоминать, ничего не отправлять. Передача в чат и выбор провайдера - `state/chat-targets.hooks.ts`,
-общий с «Implement» трекера. Настройки календаря - Settings → Calendar (`shared/calendar-settings.ts`):
+общий с «Implement» трекера, меню провайдеров календаря - `features/calendar/ChatMenu`. Встреча в чат ИИ
+([ADR 0258](adr/0258-calendar-meeting-link-in-chat.md)): «Send to new chat» и «Copy link» в шапке
+карточки встречи (`features/calendar/MeetingTools`) - чипом `meeting` в активный проект, ссылкой
+`aw://calendar/meeting/<ключ события>` и снимком встречи (`shared/meeting-link.ts`; слова о встрече -
+`shared/meeting-words.ts`, общие с разбором накладки). По ссылке ИИ читает встречу инструментом
+`calendar_meeting`: ключ любого дубля, и в спрятанном календаре (`calendar-lookup.ts`). Настройки календаря - Settings → Calendar (`shared/calendar-settings.ts`):
 рабочее время и дни (сетка светлее и темнее), уведомления о накладках, до трёх напоминаний о
 звонке и утренний синк ИИ-источников; их ведут часы календаря `calendar-clock.ts` (раз в полминуты:
 `calendar-reminders.ts`, `calendar-morning.ts`; кнопка `syncCalendar` в карточке). Виды сетки - день,
@@ -1067,11 +1072,20 @@ AES-GCM, окно повторов - из протокола), линия до �
 Уведомления IDE телефон читает и жмёт ([ADR 0245](adr/0245-phone-reads-and-answers-ide-notifications.md)):
 команды `inbox.list`, `inbox.act`, `inbox.dismiss`, `inbox.read` через поздно заполняемый порт
 `InboxPort` (`bridge/inbox-commands.ts`, `bridge/inbox-wire.ts`), в инвентаре `inbox: { revision,
-count }`. Нажатия идут только через `InboxService.act` и `dismiss`; с телефона жмутся reply, run и
-dismiss, прочие мост отказывает `atComputer`. У кнопки open путь машины не едет: карточка - ключом
+count }`. Нажатия идут только через `InboxService.act` и `dismiss`; с телефона жмутся reply, run, allow,
+deny и dismiss, а с [ADR 0259](adr/0259-phone-runs-the-ide-desk.md) ещё approve, revise, answer, runAgain,
+resume и syncCalendar (`bridge/inbox-asks.ts`); прочие мост отказывает `atComputer` и говорит это
+заранее полем `atPhone` кнопки; одобрение закрыто у просьбы, которая доехала не целиком
+(`truncated`, [ADR 0257](adr/0257-phone-answers-permissions-in-notifications.md)). У кнопки open путь машины не едет: карточка - ключом
 проекта и id (`InboxCards.find`, без заведения доски), адрес - только https. Уведомление тоном
 attention будит телефон поводом `notice` в общем столе пушей (`push/attention.ts`), тег `n-` - хеш
-ключа замены; тихое и normal не будят. Режим разговора телефон меняет на любой, что даёт меню MODE окна, а погашенное окном
+ключа замены; тихое и normal не будят. Стол IDE сверх проектов ([ADR 0259](adr/0259-phone-runs-the-ide-desk.md),
+[0260](adr/0260-phone-fills-the-vault.md), [0261](adr/0261-phone-changes-and-commit-push.md)) - ручкой
+`DeskPort` (`bridge/desk-ports.ts`), которую проводка заполняет после подъёма заданий, хранилища и
+Computer Use (`remote/desk-sources.ts`): команды `tasks.*`, `vault.*`, `git.*`, правка трекера и
+календаря (`bridge/planning-edit-commands.ts`), `computer.control`; в инвентаре поле `desk` - номера
+перемен заданий и хранилища и капсула Computer Use, его наличие и есть знак, что IDE эти команды
+принимает. Режим разговора телефон меняет на любой, что даёт меню MODE окна, а погашенное окном
 гасится и у него тем же правилом `modeAvailability` (`bridge/mode-gate.ts`,
 [ADR 0076](adr/0076-phone-permission-modes.md)). Папки машины в тексте для
 телефона - метки `{project}`, `{worktree}`, `~` (`bridge/redact.ts`). Снимок ленты, страница выше

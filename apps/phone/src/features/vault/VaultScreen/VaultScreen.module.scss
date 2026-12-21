@@ -1,0 +1,13 @@
+// Значок вида записи в строке - как значки дорог проекта: тихий, рядом с именем.
+.rowIcon {
+  display: block;
+  width: var(--size-icon-md);
+  height: var(--size-icon-md);
+  color: var(--color-fg-subtle);
+}
+
+.note {
+  margin: 0;
+  color: var(--color-fg-subtle);
+  font-size: var(--font-size-xs);
+}

@@ -21,13 +21,28 @@ export const KIND_ICONS: Readonly<Record<string, LucideIcon>> = {
 }
 
 /**
- * Кнопки, которые телефон нажимает в IDE (ADR 0245); прочие (ответ прогону задания, открыть файл
- * машины, показать прогон) IDE с телефона отказывает - они за столом.
+ * Кнопки, которые телефон умеет нажать в IDE (ADR 0245, 0257, 0259); примет ли нажатие она - в
+ * `atPhone` самой кнопки. Открыть файл машины - за столом.
  */
-export const PRESSED_KINDS: ReadonlySet<string> = new Set(['reply', 'run', 'dismiss'])
+export const PRESSED_KINDS: ReadonlySet<string> = new Set([
+  'reply',
+  'run',
+  'dismiss',
+  'allow',
+  'deny',
+  'approve',
+  'revise',
+  'answer',
+  'runAgain',
+  'resume',
+  'syncCalendar',
+])
 
-/** Кнопки, которые уносят свои слова человека: ответ в разговор и запуск задания. */
-export const WORDS_KINDS: ReadonlySet<string> = new Set(['reply', 'run'])
+/** Что принимает с телефона IDE постарше, которая `atPhone` ещё не шлёт. */
+export const PRESSED_BEFORE: ReadonlySet<string> = new Set(['reply', 'run', 'dismiss'])
+
+/** Кнопки, которые уносят свои слова человека: ответ в разговор, запуск задания, правка плана. */
+export const WORDS_KINDS: ReadonlySet<string> = new Set(['reply', 'run', 'revise'])
 
 /** Слова закрытия, у которых есть свой текст; остальное - подпись нажатой кнопки как есть. */
 export const OUTCOME_WORDS: ReadonlySet<string> = new Set([

@@ -42,6 +42,8 @@ export const panelPort = (provider: ProviderId, panel: AgentPanel): Conversation
     return known ? (await panel.deleteHistory(projectPath, sessionId)).complete : null
   },
   setOptions: (id, options) => panel.actions.setOptions(id, options),
+  fork: (id, beforeMessageId) => panel.forkTab(id, beforeMessageId),
+  pin: (id, pinned) => panel.tabs.setPinned(id, pinned),
   rename: (id, title) => panel.tabs.rename(id, title),
   history: (projectPath) => panel.listHistory(projectPath),
   /**

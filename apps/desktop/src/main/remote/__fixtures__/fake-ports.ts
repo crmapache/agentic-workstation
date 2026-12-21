@@ -77,6 +77,18 @@ export const controlsOf = (ide: ExtrasIde): Controls => {
 
   return {
     voiceNotice: (id, code, detail) => ide.record('voiceNotice', id, code, detail),
+    // Форк - новая вкладка рядом с источником (ADR 0259): ответ - её id.
+    fork: (id, beforeMessageId) => {
+      ide.record('fork', id, beforeMessageId)
+
+      const source = ide.state.conversations.find((one) => one.id === id)
+
+      if (source)
+        ide.state.conversations = [...ide.state.conversations, { ...source, id: `${id}-fork` }]
+
+      return Promise.resolve(`${id}-fork`)
+    },
+    pin: (id, pinned) => ide.record('pin', id, pinned),
     enqueue: (id, message) => {
       ide.record('enqueue', id, message)
       setQueue(id, [

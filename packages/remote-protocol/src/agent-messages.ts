@@ -1,3 +1,4 @@
+import type { DeskWire } from './desk-wire-types'
 import type { InboxSummaryWire } from './inbox-wire-types'
 import type { PlanningRevisions } from './planning-wire-types'
 import type {
@@ -86,6 +87,11 @@ export type InventoryMessage = Versioned & {
    * телефон перечитывает открытый экран уведомлений. Нет поля - IDE старше: ленты телефону нет.
    */
   inbox?: InboxSummaryWire | undefined
+  /**
+   * Стол IDE сверх проектов (ADR 0259): номера перемен заданий и хранилища, работа Computer Use на
+   * экране. Нет поля - IDE старше и второго набора команд не принимает.
+   */
+  desk?: DeskWire | undefined
 }
 
 /**

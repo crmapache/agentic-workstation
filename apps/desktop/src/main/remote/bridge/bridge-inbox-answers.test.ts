@@ -1,0 +1,163 @@
+import { it, expect, describe, afterEach } from 'vitest'
+
+import type { InboxListWire } from '@agentic-workstation/remote-protocol/inbox-wire-types'
+
+import { bridgeSetup, stopBridges } from '../__fixtures__/fake-bridge'
+import { PROJECT_PATH } from '../__fixtures__/fake-ide'
+import { buttonOf, noticeOf, fakeInbox } from '../__fixtures__/fake-inbox'
+import { ASK_ON_PHONE } from './inbox-wire'
+import { projectKey } from './project-keys'
+
+afterEach(stopBridges)
+
+const uuid = (n: number) => `0e0b5a54-7a51-4f43-9d0e-${String(n).padStart(12, '0')}`
+
+const inboxSetup = () => {
+  const setup = bridgeSetup()
+  const inbox = fakeInbox()
+
+  setup.ide.ports.inbox = { sources: inbox.sources, revision: 3 }
+
+  return { ...setup, inbox }
+}
+
+const dataOf = <T>(outcome: unknown): T => (outcome as { data: T }).data
+
+const RUN = { kind: 'task' as const, taskId: 't1', runId: 'r1' }
+
+const question = (over = {}) =>
+  noticeOf({
+    id: uuid(1),
+    kind: 'question',
+    origin: RUN,
+    requestId: 'req-1',
+    questions: [
+      {
+        question: 'Which day?',
+        header: 'Day',
+        multiSelect: false,
+        options: [
+          { label: 'Friday', description: '' },
+          { label: 'Monday', description: 'next week' },
+        ],
+      },
+    ],
+    actions: [
+      buttonOf({ id: 'answer', kind: 'answer', primary: true }),
+      buttonOf({ id: 'showRun', kind: 'showRun' }),
+    ],
+    ...over,
+  })
+
+const plan = (body: string, over = {}) =>
+  noticeOf({
+    id: uuid(2),
+    kind: 'plan',
+    origin: RUN,
+    requestId: 'req-2',
+    body,
+    actions: [
+      buttonOf({ id: 'approve', kind: 'approve', primary: true }),
+      buttonOf({ id: 'revise', kind: 'revise' }),
+    ],
+    ...over,
+  })
+
+describe('ответы уведомлений с телефона (ADR 0259)', () => {
+  it('вопросы едут формой, прогон - ключом проекта и id; ответ - на каждый вопрос', async () => {
+    const { command, inbox } = inboxSetup()
+
+    inbox.state.items = [question()]
+
+    const [item] = dataOf<InboxListWire>(await command('inbox.list', {})).items
+
+    expect(item?.questions?.[0]).toMatchObject({ question: 'Which day?', multiSelect: false })
+    expect(item?.run).toEqual({ projectKey: projectKey(PROJECT_PATH), runId: 'r1' })
+    expect(item?.actions.map((one) => [one.id, one.atPhone])).toEqual([
+      ['answer', true],
+      ['showRun', false],
+    ])
+
+    expect(
+      await command('inbox.act', { itemId: uuid(1), actionId: 'answer', answers: {} }),
+    ).toMatchObject({ ok: false, code: 'badArgs' })
+    expect(
+      await command('inbox.act', {
+        itemId: uuid(1),
+        actionId: 'answer',
+        answers: { 'Which day?': 'Friday', 'Other?': 'x' },
+      }),
+    ).toMatchObject({ ok: true })
+    expect(inbox.calls).toEqual([
+      [
+        'act',
+        { itemId: uuid(1), actionId: 'answer', text: '', answers: { 'Which day?': 'Friday' } },
+      ],
+    ])
+  })
+
+  it('план целиком: одобрить и поправить словами; урезанный - только поправить', async () => {
+    const { command, inbox } = inboxSetup()
+
+    inbox.state.items = [
+      plan('Do A, then B.'),
+      plan('x'.repeat(10), { id: uuid(3), detailCut: true }),
+      plan('y'.repeat(ASK_ON_PHONE + 100), { id: uuid(4) }),
+    ]
+
+    const { items } = dataOf<InboxListWire>(await command('inbox.list', {}))
+
+    expect(items.map((item) => item.truncated)).toEqual([false, true, true])
+    expect(items[2]?.body.length).toBeLessThan(ASK_ON_PHONE + 200)
+
+    expect(
+      await command('inbox.act', { itemId: uuid(2), actionId: 'revise', text: 'Skip B' }),
+    ).toMatchObject({ ok: true })
+    expect(await command('inbox.act', { itemId: uuid(3), actionId: 'approve' })).toMatchObject({
+      code: 'refused',
+      detail: 'atComputer',
+    })
+    expect(await command('inbox.act', { itemId: uuid(3), actionId: 'revise' })).toMatchObject({
+      ok: true,
+    })
+    expect(inbox.calls.map(([, request]) => (request as { actionId: string }).actionId)).toEqual([
+      'revise',
+      'revise',
+    ])
+  })
+
+  it('запланированные - отдельным разделом, ближние первыми; закрыть их можно, нажать - нет', async () => {
+    const { command, inbox } = inboxSetup()
+
+    inbox.state.items = [
+      noticeOf({ id: uuid(1), kind: 'reminder', arrivedAt: 0, deliverAt: 9_000 }),
+      noticeOf({ id: uuid(2), kind: 'reminder', arrivedAt: 0, deliverAt: 5_000 }),
+      noticeOf({ id: uuid(3) }),
+    ]
+
+    const list = dataOf<InboxListWire>(await command('inbox.list', {}))
+
+    expect(list.items.map((item) => item.id)).toEqual([uuid(3)])
+    expect(list.scheduled?.map((item) => [item.id, item.deliverAt])).toEqual([
+      [uuid(2), 5_000],
+      [uuid(1), 9_000],
+    ])
+    expect(await command('inbox.dismiss', { itemId: uuid(2) })).toMatchObject({ ok: true })
+    expect(await command('inbox.read', { itemIds: [uuid(2)] })).toMatchObject({ ok: true })
+  })
+
+  it('напоминание и очистка закрытых - методами ленты, отказ - словом', async () => {
+    const { command, inbox } = inboxSetup()
+    const reminder = { title: 'Call Anna', body: 'About Friday', deliverAt: 1_900_000_000_000 }
+
+    expect(await command('inbox.remind', reminder)).toMatchObject({ ok: true })
+    expect(await command('inbox.clearDone', {})).toMatchObject({ ok: true })
+    expect(inbox.calls).toEqual([['remind', reminder], ['clearDone']])
+
+    inbox.state.outcome = { ok: false, code: 'badTime' }
+    expect(await command('inbox.remind', reminder)).toMatchObject({
+      code: 'refused',
+      detail: 'badTime',
+    })
+  })
+})

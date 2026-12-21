@@ -19,7 +19,9 @@ import {
  * продолжает его прогон с места, а не пропускает его (ADR 0082). alongside - очередь, что ждёт
  * папку проекта, начинает сразу рядом с теми, кто её держит (ADR 0128 IDE); телефон шлёт его,
  * только когда IDE прислала ожидание (`QueueWire.wait`): IDE постарше такого действия не знает.
- * Закрыть очередь и удалить её worktree с телефона нельзя.
+ * markDone - упавший или остановленный элемент доделан руками: считать его выполненным; close -
+ * закрыть очередь (ADR 0259): ждущие не начнутся, идущий прогон останавливается. Worktree очереди
+ * остаётся на диске - удалить её можно только за столом.
  */
 const QUEUE_ACTION = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('remove'), itemId: ID }),
@@ -29,6 +31,8 @@ const QUEUE_ACTION = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('rename'), name: z.string().trim().min(1).max(80) }),
   z.object({ kind: z.literal('clear') }),
   z.object({ kind: z.literal('alongside') }),
+  z.object({ kind: z.literal('markDone'), itemId: ID }),
+  z.object({ kind: z.literal('close') }),
 ])
 
 /** Вопрос прогона, который видел телефон: ответ ложится только на него (RunQuestionWire). */

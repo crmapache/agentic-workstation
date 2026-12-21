@@ -10,6 +10,7 @@ import type {
 import type { TrackerAuthor, TrackerComment } from '@shared/tracker-comments'
 import type { WorkspaceState } from '@shared/workspace'
 
+import type { FoundMeeting } from '../calendar/calendar-lookup'
 import type { HarnessService } from '../harness/harness-service'
 import type { TaskService } from '../tasks/task-service'
 import type { StagedPaths } from '../tracker/tracker-file-desk'
@@ -134,6 +135,8 @@ export type CalendarPort = {
     from: number,
     to: number,
   ) => { meetings: CalendarMeeting[]; overlaps: CalendarOverlap[] }
+  /** Встреча по ключу события из ссылки (ADR 0258); её больше нет - null. */
+  meetingOf: (key: string) => FoundMeeting | null
   /** Запустить синк; ответ - сколько источников встало. */
   sync: (withAi: boolean) => number
 }

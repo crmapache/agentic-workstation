@@ -12,19 +12,25 @@ export type InboxLevelWire = 'attention' | 'normal' | 'quiet'
 
 /**
  * Кнопка уведомления. kind - вид кнопки окна (reply, run, open, dismiss, allow, deny, approve,
- * revise, answer, showRun, openChat, runAgain, resume, showCalendar, syncCalendar); телефон
- * нажимает reply, run и dismiss, open с карточкой или https открывает сам, остальные - за столом.
- * label пуст - подпись по виду даёт телефон.
+ * revise, answer, showRun, openChat, runAgain, resume, showCalendar, syncCalendar); open с
+ * карточкой или https телефон открывает сам. label пуст - подпись по виду даёт телефон.
  */
 export type InboxActionWire = {
   id: string
   kind: string
   label: string
   primary: boolean
+  /**
+   * Примет ли IDE это нажатие с телефона (ADR 0257): reply, run, dismiss, deny и allow просьбы,
+   * которая видна целиком. Нет поля - IDE постарше, она принимает только reply, run и dismiss.
+   */
+  atPhone?: boolean
   /** open со ссылкой на карточку трекера: где она на досках машины; null - не карточка или её нет. */
   card: { projectKey: string; cardId: string } | null
   /** open с адресом https - его телефон открывает своим браузером; null - путь машины или не open. */
   url: string | null
+  /** openVault: запись хранилища, которую ИИ просит заполнить (ADR 0260); null - не она. */
+  entry?: string | null | undefined
 }
 
 /**
@@ -53,6 +59,11 @@ export type InboxItemWire = {
   /** Разрешение: инструмент и что именно; сбой - подробность CLI. */
   tool: string
   detail: string
+  /**
+   * Просьба о разрешении доехала не целиком: allow с телефона закрыт, остаётся deny. Нет поля -
+   * IDE постарше.
+   */
+  truncated?: boolean
   createdAt: number
   arrivedAt: number
   readAt: number
@@ -60,13 +71,41 @@ export type InboxItemWire = {
   outcome: string
   progress: InboxProgressWire | null
   actions: InboxActionWire[]
+  /** Когда показать (мс, часы IDE): у запланированного напоминания - в будущем. Нет поля - IDE старше. */
+  deliverAt?: number | undefined
+  /**
+   * Вопросы AskUserQuestion (kind question): по ним телефон рисует форму ответа (ADR 0259). Нет
+   * поля - IDE старше.
+   */
+  questions?: InboxQuestionWire[] | undefined
+  /**
+   * Прогон задания, приславший уведомление: проект ключом и id - для кнопок showRun и openChat,
+   * которые телефон открывает своим экраном прогона. null - не прогон; нет поля - IDE старше.
+   */
+  run?: { projectKey: string; runId: string } | null | undefined
+}
+
+/** Вопрос с вариантами, как его видит окно: варианты, свой ответ и можно ли несколько. */
+export type InboxQuestionWire = {
+  question: string
+  header: string
+  options: { label: string; description: string }[]
+  multiSelect: boolean
 }
 
 /**
  * Лента: открытые новые первыми, за ними недавно закрытые. cut - не всё влезло в кадр (отпали
  * старые закрытые, потом старые открытые): телефон говорит об этом, а не делает вид, что их нет.
  */
-export type InboxListWire = { items: InboxItemWire[]; cut: boolean }
+export type InboxListWire = {
+  items: InboxItemWire[]
+  cut: boolean
+  /**
+   * Запланированные напоминания (ADR 0259): ещё не показаны, ближние первыми. Нет поля - IDE
+   * старше.
+   */
+  scheduled?: InboxItemWire[] | undefined
+}
 
 /**
  * Уведомления в списке машины. revision растёт с каждой переменой ленты: телефон перечитывает

@@ -32,6 +32,7 @@ import type {
   ConnectorsPort,
   PlanningSources,
 } from './bridge/bridge-ports'
+import type { DeskPort } from './bridge/desk-ports'
 import type { StoredRemote } from './store/remote-state'
 import { safeVault } from './store/safe-vault'
 
@@ -53,8 +54,9 @@ export const accountsPort = (claude: ClaudeService): AccountsPort => ({
  * карточки - как у окна (ADR 0236), картинки - миниатюрами уже лежащих здесь файлов.
  */
 export const planningSources = (
-  tracker: Pick<TrackerRuntime, 'tracker' | 'files'>,
-  calendar: Pick<CalendarRuntime, 'service' | 'sync' | 'revision'>,
+  tracker: Pick<TrackerRuntime, 'tracker' | 'files' | 'runs'>,
+  calendar: Pick<CalendarRuntime, 'service' | 'sync' | 'revision' | 'googleCalendars' | 'signIns'>,
+  connectors: Pick<ConnectorsService, 'getState'>,
 ): PlanningSources => ({
   calendar: {
     state: () => calendar.service.state(),
@@ -63,12 +65,44 @@ export const planningSources = (
     viewed: () => calendar.sync.viewed(),
     sync: () => calendar.sync.sync(null, true),
     revision: () => calendar.revision(),
+    markOverlap: (key, seen) => calendar.service.markOverlap(key, seen),
+    // Как calendar:saveSource окна: новый или другой календарь читается сразу, и ИИ тоже.
+    save: async (draft) => {
+      const { outcome, changed } = await calendar.service.save(draft)
+
+      if (outcome.ok && changed) calendar.sync.sync(outcome.id, true)
+
+      return outcome
+    },
+    patch: (id, patch) => calendar.service.patch(id, patch),
+    remove: (id) => {
+      calendar.sync.cancel(id)
+
+      return calendar.service.remove(id)
+    },
+    syncOne: (id) => calendar.sync.sync(id, true),
+    googleCalendars: (connectorId) => calendar.googleCalendars(connectorId),
+    signIns: () => calendar.signIns(),
+    browserProfiles: () => {
+      const { browser } = connectors.getState()
+
+      return [
+        ...new Set([
+          ...browser.profiles.map((profile) => profile.chromeProfile ?? profile.name),
+          ...browser.chromeProfiles
+            .filter((profile) => profile.hasExtension)
+            .map((profile) => profile.name),
+        ]),
+      ]
+    },
   },
   tracker: {
     boardIfAny: (place) => tracker.tracker.boardIfAny(place),
     comments: (place, cardId) => tracker.tracker.comments(place, cardId),
     thumbnail: (place, fileId) => tracker.files.thumbnail(place, fileId),
     revision: () => tracker.tracker.revision,
+    apply: (place, op) => tracker.tracker.apply(place, op),
+    send: (place, request) => tracker.runs.send(place, request),
   },
 })
 
@@ -78,12 +112,17 @@ export const planningSources = (
  * заведения доски; окно карточки на Mac при этом не открывается.
  */
 export const inboxSources = (
-  inbox: Pick<InboxService, 'all' | 'act' | 'dismiss' | 'markRead' | 'cards'>,
+  inbox: Pick<
+    InboxService,
+    'all' | 'act' | 'dismiss' | 'markRead' | 'cards' | 'remind' | 'clearDone'
+  >,
 ): InboxSources => ({
   items: () => inbox.all(),
   act: (request) => inbox.act(request),
   dismiss: (itemIds) => inbox.dismiss(itemIds),
   markRead: (itemIds) => inbox.markRead(itemIds),
+  remind: (request) => inbox.remind(request),
+  clearDone: () => inbox.clearDone(),
   cardOf: async (reference, projectPath) => {
     const card = await inbox.cards?.find(reference, projectPath)
 
@@ -167,6 +206,8 @@ export type RemoteSetup = {
   planning: PlanningPort
   /** Уведомления IDE (ADR 0245): лента поднимается с заданиями, после Remote Control, - ручка. */
   inbox: InboxPort
+  /** Задания, хранилище, git и Computer Use (ADR 0259-0261): тоже позже - ручка. */
+  desk: DeskPort
 }
 
 /**
@@ -194,6 +235,7 @@ export const startRemote = (setup: RemoteSetup): Promise<RemoteService> => {
       voice: setup.voice,
       planning: setup.planning,
       inbox: setup.inbox,
+      desk: setup.desk,
     },
     relayUrl: relayUrlFor(process.env, app.isPackaged),
     machine: () => machine,

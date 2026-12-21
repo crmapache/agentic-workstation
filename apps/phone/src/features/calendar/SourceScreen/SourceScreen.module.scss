@@ -1,0 +1,53 @@
+@use '@agentic-workstation/ui/mixins' as *;
+@use '../calendar-tones' as *;
+@include calendar-tones;
+
+// Форма источника: поля сверху вниз с одним шагом, как форма карточки и расписания.
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.note {
+  margin: 0;
+  color: var(--color-fg-muted);
+  font-size: var(--font-size-sm);
+}
+
+// Синк и удаление сохранённого источника - в ряд под формой.
+.actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+// Цвета - кружками в ряд под палец: цель касания целиком, точка цвета - по середине.
+.colors {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.swatch {
+  @include button-reset;
+  @include interactive-surface;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--size-touch-target);
+  height: var(--size-touch-target);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-full);
+
+  &[aria-checked='true'] {
+    border-color: var(--tone, var(--color-calendar-0));
+    background: var(--color-surface-panel);
+  }
+
+  .dot {
+    width: var(--size-icon-md);
+    height: var(--size-icon-md);
+  }
+}

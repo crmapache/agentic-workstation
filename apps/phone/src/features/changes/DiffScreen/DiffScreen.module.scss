@@ -1,0 +1,85 @@
+@use '@agentic-workstation/ui/mixins' as *;
+
+// Дифф - как у окна: тёмная поверхность кода в тонкой рамке, добавленное и удалённое -
+// подложкой своего тона, номер и знак - приглушённые. Длинная строка прокручивается вбок.
+.diff {
+  overflow: hidden;
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-md);
+  background-color: var(--color-surface-sunken);
+}
+
+.scroller {
+  @include code-font;
+
+  overflow-x: auto;
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-normal);
+}
+
+.lines {
+  width: max-content;
+  min-width: 100%;
+}
+
+.row {
+  --tone: transparent;
+
+  display: grid;
+  grid-template-columns: var(--size-diff-gutter) var(--size-diff-sign) 1fr;
+  background-color: color-mix(in srgb, var(--tone) var(--tint-soft), transparent);
+  user-select: text;
+}
+
+.add {
+  --tone: var(--color-success);
+}
+
+.del {
+  --tone: var(--color-danger);
+}
+
+.number {
+  padding-right: var(--space-2);
+  color: var(--color-fg-disabled);
+  text-align: right;
+  user-select: none;
+}
+
+.sign {
+  color: var(--color-fg-disabled);
+  user-select: none;
+
+  .add & {
+    color: var(--color-success);
+  }
+
+  .del & {
+    color: var(--color-danger);
+  }
+}
+
+.text {
+  padding-right: var(--space-4);
+  color: var(--color-syntax-fg);
+  white-space: pre;
+
+  .del & {
+    color: var(--color-fg-muted);
+  }
+}
+
+// Пропуск неизменённого между кусками правок - строкой-разделителем, как граница кусков у окна.
+.gap {
+  padding: var(--space-0-5) var(--space-2);
+  border-block: var(--border-width) solid var(--color-border);
+  color: var(--color-fg-subtle);
+  font-size: var(--font-size-xs);
+  user-select: none;
+}
+
+.note {
+  margin: 0;
+  color: var(--color-fg-subtle);
+  font-size: var(--font-size-xs);
+}

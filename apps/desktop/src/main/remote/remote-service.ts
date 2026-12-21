@@ -161,9 +161,30 @@ export class RemoteService {
     this.line?.runChanged(run)
   }
 
-  /** Прогоны заданий поменялись - список машины телефонам (знак работы проекта). */
+  /**
+   * Задания или их прогоны поменялись - список машины телефонам (знак работы проекта) и новый номер
+   * заданий: открытый экран заданий на телефоне перечитает себя (ADR 0259).
+   */
   tasksChanged(): void {
+    const port = this.deps.ports.desk
+
+    if (port) port.tasks += 1
+
     this.line?.tasksChanged()
+  }
+
+  /** Записи хранилища поменялись (ADR 0260): номер растёт, телефон перечитает открытый экран. */
+  vaultChanged(): void {
+    const port = this.deps.ports.desk
+
+    if (port) port.vault += 1
+
+    this.line?.deskChanged()
+  }
+
+  /** Капсула Computer Use поменялась (ADR 0259): телефону - что сейчас на экране. */
+  computerChanged(): void {
+    this.line?.deskChanged()
   }
 
   /** Календарь или трекер поменялись: телефону - их новые версии (ADR 0232). */

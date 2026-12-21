@@ -26,6 +26,16 @@ export const itemFacts = (t: TFunction, item: QueueItemWire): string =>
     .join(' · ')
 
 /**
+ * Несделанное, на котором очередь стоит (упал, остановлен): его можно отметить сделанным руками
+ * (ADR 0259). null - очередь стоит не на нём или не стоит вовсе.
+ */
+export const heldUnfinished = (queue: QueueWire): QueueItemWire | null => {
+  const held = queue.hold && queue.items.find((item) => item.id === queue.hold?.itemId)
+
+  return held && (held.state === 'failed' || held.state === 'stopped') ? held : null
+}
+
+/**
  * Очередь встала на несделанном (упал, остановлен), а за ним ждут: Resume в IDE не пропускает его,
  * а продолжает его прогон с места (ADR 0082) - кнопка так и называется.
  */

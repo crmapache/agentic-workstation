@@ -76,8 +76,31 @@ const EXAMPLES: { [N in Route['name']]: Extract<Route, { name: N }>[] } = {
       cardId: '9dedfc1e-b2aa-40b3-85f5-1d7a6079a4a7',
     },
   ],
+  cardNew: [{ name: 'cardNew', agentId: AGENT, projectKey: PROJECT, groupId: 'g_1' }],
+  // Карточка с id «new» - не новая карточка: у новой в адресе есть колонка.
+  cardEdit: [
+    { name: 'cardEdit', agentId: AGENT, projectKey: PROJECT, cardId: 'c-1' },
+    { name: 'cardEdit', agentId: AGENT, projectKey: PROJECT, cardId: 'new' },
+  ],
+  calendarSources: [{ name: 'calendarSources', agentId: AGENT }],
+  calendarSource: [
+    { name: 'calendarSource', agentId: AGENT, sourceId: 'new' },
+    { name: 'calendarSource', agentId: AGENT, sourceId: '6f1c2b8e-1d2a-4c3b' },
+  ],
+  vault: [{ name: 'vault', agentId: AGENT, projectKey: PROJECT }],
+  vaultEntry: [{ name: 'vaultEntry', agentId: AGENT, projectKey: PROJECT, entryId: 'e_1' }],
+  changes: [{ name: 'changes', agentId: AGENT, projectKey: PROJECT }],
+  // Путь файла с папками, пробелом и скобками - туда и обратно, а не отдельными кусками адреса.
+  diff: [
+    { name: 'diff', agentId: AGENT, projectKey: PROJECT, path: 'src/app.ts' },
+    { name: 'diff', agentId: AGENT, projectKey: PROJECT, path: 'docs/My notes (draft)/[id].md' },
+  ],
   notices: [{ name: 'notices', agentId: AGENT }],
   notice: [{ name: 'notice', agentId: AGENT, itemId: '0e0b5a54-7a51-4f43-9d0e-6a1c2b3d4e01' }],
+  jobs: [{ name: 'jobs', agentId: AGENT, projectKey: PROJECT }],
+  jobRun: [{ name: 'jobRun', agentId: AGENT, projectKey: PROJECT, runId: 'r-1' }],
+  jobLog: [{ name: 'jobLog', agentId: AGENT, projectKey: PROJECT, runId: 'r-1' }],
+  remind: [{ name: 'remind', agentId: AGENT }],
   notFound: [],
 }
 

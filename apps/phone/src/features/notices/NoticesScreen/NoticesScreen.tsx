@@ -1,7 +1,9 @@
-import { BellOff, BellRing } from 'lucide-react'
+import { BellOff, BellRing, AlarmClockPlus } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
+import { Button } from '@agentic-workstation/ui/Button'
 import { EmptyState } from '@agentic-workstation/ui/EmptyState'
+import { IconButton } from '@agentic-workstation/ui/IconButton'
 import { Notice } from '@agentic-workstation/ui/Notice'
 
 import { CLOSED_ROWS } from '../notices.constants'
@@ -38,6 +40,16 @@ export const NoticesScreen = ({ route }: { route: RouteOf<'notices'> }) => {
       }
       back={false}
       agentId={agentId}
+      actions={
+        screen.canRemind && (
+          <IconButton
+            icon={AlarmClockPlus}
+            size="touch"
+            label={t('notices.newReminder')}
+            onClick={screen.handleRemind}
+          />
+        )
+      }
       banner={
         <MachinePicker
           agentId={agentId}
@@ -76,6 +88,13 @@ export const NoticesScreen = ({ route }: { route: RouteOf<'notices'> }) => {
             onOpen={screen.handleOpen}
           />
           <NoticeSection
+            title={t('notices.scheduled')}
+            items={screen.scheduled}
+            now={screen.now}
+            offset={screen.offset}
+            onOpen={screen.handleOpen}
+          />
+          <NoticeSection
             title={t('notices.closed')}
             items={sections.closed}
             folded={CLOSED_ROWS}
@@ -83,6 +102,15 @@ export const NoticesScreen = ({ route }: { route: RouteOf<'notices'> }) => {
             offset={screen.offset}
             onOpen={screen.handleOpen}
           />
+          {screen.canClear && (
+            <Button
+              size="touch"
+              variant="ghost"
+              disabled={screen.clearing}
+              onClick={screen.handleClear}>
+              {t('notices.clearClosed')}
+            </Button>
+          )}
         </>
       )}
     </Screen>

@@ -1,16 +1,20 @@
 import { setTimeout as delay } from 'node:timers/promises'
 
-import type { Command } from '@agentic-workstation/remote-protocol/commands'
+import type { Command, CommandArgs } from '@agentic-workstation/remote-protocol/commands'
 
 import type { BridgePorts } from './bridge-ports'
 import type { Outcome } from './command-ledger'
+import { computerWire } from './desk-wire'
 import { accountsWire, connectorsWire } from './machine-wire'
 import { done, fail } from './outcomes'
 import type { ProjectKeys } from './project-keys'
 
 export type MachineCommand = Extract<
   Command,
-  { name: `accounts.${string}` | `connectors.${string}` | `projects.${string}` }
+  {
+    name:
+      `accounts.${string}` | `connectors.${string}` | `projects.${string}` | `computer.${string}`
+  }
 >
 
 /**
@@ -75,7 +79,28 @@ export class MachineCommands {
         await connectors.reconnect(command.args.connectorId)
 
         return done(connectorsWire(connectors.list()))
+      case 'computer.control':
+        return this.computer(command.args)
     }
+  }
+
+  /**
+   * Кнопки капсулы Computer Use (ADR 0259) - теми же, что жмёт капсула на Mac. Экран свободен -
+   * нажимать нечего; телефон видел паузу, а её уже сняли (или наоборот), - нажатие устарело, как у
+   * прогона сценария. Стоп в звонке с экраном не бывает: трубку кладёт человек.
+   */
+  private computer({ action, seen }: CommandArgs<'computer.control'>): Outcome {
+    const computer = this.ports.desk?.sources?.computer
+
+    if (!computer) return fail('refused', 'notSupported')
+
+    const view = computer.view()
+
+    if (!view) return fail('refused', 'computerIdle')
+    if ((view.state === 'paused') !== (seen === 'paused')) return fail('refused', 'computerMoved')
+    if (action === 'stop' && view.call) return fail('refused', 'inCall')
+
+    return done(computerWire(computer.control(action)))
   }
 
   /**

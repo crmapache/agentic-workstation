@@ -1,5 +1,5 @@
 import type { InboxItem, InboxAction } from '@shared/inbox'
-import { inboxCount, isInboxOpen } from '@shared/inbox'
+import { inboxCount, isInboxOpen, isInboxScheduled } from '@shared/inbox'
 
 import type {
   InboxItemWire,
@@ -13,6 +13,14 @@ import { isCardReference } from '../../inbox/inbox-cards'
 import type { InboxPort, InboxSources } from './bridge-ports'
 import type { Redact } from './fit'
 import { asIs, sizeOf, cutText, fitValue, redactStrings } from './fit'
+import {
+  blindAsk,
+  isCutAsk,
+  ASK_ON_PHONE,
+  isAskOnPhone,
+  questionsWire,
+  takesFromPhone,
+} from './inbox-asks'
 import type { ProjectKeys } from './project-keys'
 import { READ_BUDGET } from './reads-fit'
 
@@ -31,8 +39,19 @@ export const CLOSED_ON_PHONE = 30
  */
 export const BODY_ON_PHONE = 4 * 1024
 
-/** Подробность разрешения (команда, вход вызова) и сбоя - строкой, не простынёй. */
+/** Подробность сбоя и закрытого разрешения - строкой, не простынёй. */
 const DETAIL_ON_PHONE = 1024
+
+export { ASK_ON_PHONE, takesFromPhone } from './inbox-asks'
+
+/** Прогон задания, приславший уведомление, - если его проект IDE телефону называла. */
+const runOf = (item: InboxItem, keys: ProjectKeys): InboxItemWire['run'] => {
+  if (item.origin.kind !== 'task' || !item.origin.runId) return null
+
+  const projectKey = keys.keyOf(item.projectPath)
+
+  return keys.pathOf(projectKey) ? { projectKey, runId: item.origin.runId } : null
+}
 
 /** Адрес, который телефон откроет своим браузером: только https, как ссылки встреч (ADR 0232). */
 const urlOf = (value: string): string | null => {
@@ -56,7 +75,19 @@ const actionWire = async (
   keys: ProjectKeys,
   sources: Pick<InboxSources, 'cardOf'>,
 ): Promise<InboxActionWire> => {
-  const base = { id: action.id, kind: action.kind, label: action.label, primary: action.primary }
+  const base = {
+    id: action.id,
+    kind: action.kind,
+    label: action.label,
+    primary: action.primary,
+    atPhone: takesFromPhone(item, action.kind),
+  }
+
+  // Запись хранилища, которую ИИ просит заполнить (ADR 0260): телефон открывает её своим экраном
+  // записи в проекте уведомления - едет только id, значений здесь нет.
+  if (action.kind === 'openVault') {
+    return { ...base, card: null, url: null, entry: isInboxOpen(item) ? action.value : null }
+  }
 
   if (action.kind !== 'open' || !isInboxOpen(item)) return { ...base, card: null, url: null }
 
@@ -79,13 +110,14 @@ const itemWire = async (
   level: levelOf(item),
   tone: item.tone,
   title: item.title,
-  body: cutText(item.body, BODY_ON_PHONE),
+  body: cutText(item.body, isAskOnPhone(item) ? ASK_ON_PHONE : BODY_ON_PHONE),
   source: item.source,
   project: item.projectPath
     ? { key: keys.keyOf(item.projectPath), name: keys.nameOf(item.projectPath) }
     : null,
   tool: item.tool,
-  detail: cutText(item.detail, DETAIL_ON_PHONE),
+  detail: cutText(item.detail, isAskOnPhone(item) ? ASK_ON_PHONE : DETAIL_ON_PHONE),
+  truncated: isCutAsk(item),
   createdAt: item.createdAt,
   arrivedAt: item.arrivedAt,
   readAt: item.readAt,
@@ -93,24 +125,32 @@ const itemWire = async (
   outcome: item.outcome,
   progress: item.progress ? { state: item.progress.state, at: item.progress.at } : null,
   actions: await Promise.all(item.actions.map((one) => actionWire(one, item, keys, sources))),
+  deliverAt: item.deliverAt,
+  // Вопросы - только ждущему ответа: у закрытого формы нет, а места в кадре они занимают много.
+  questions: isAskOnPhone(item) && !isCutAsk(item) ? questionsWire(item) : [],
+  run: runOf(item, keys),
 })
 
 /**
  * Что видит телефон: открытые (показанные и не закрытые) в порядке ленты IDE - новые первыми, и
- * последние закрытые. Запланированное до срока не едет - его ещё нет и в ленте окна.
+ * последние закрытые; отдельно - запланированные напоминания, ближние первыми (ADR 0259).
  */
 export const inboxItemsWire = async (
   sources: Pick<InboxSources, 'items' | 'cardOf'>,
   keys: ProjectKeys,
-): Promise<InboxItemWire[]> => {
+): Promise<{ items: InboxItemWire[]; scheduled: InboxItemWire[] }> => {
   const items = sources.items()
   const open = items.filter(isInboxOpen)
   const closed = items
     .filter((item) => item.doneAt !== 0)
     .sort((first, second) => second.doneAt - first.doneAt)
     .slice(0, CLOSED_ON_PHONE)
+  const later = items
+    .filter(isInboxScheduled)
+    .sort((first, second) => first.deliverAt - second.deliverAt)
+  const wire = (list: InboxItem[]) => Promise.all(list.map((item) => itemWire(item, keys, sources)))
 
-  return Promise.all([...open, ...closed].map((item) => itemWire(item, keys, sources)))
+  return { items: await wire([...open, ...closed]), scheduled: await wire(later) }
 }
 
 /**
@@ -121,17 +161,21 @@ export const fitInbox = (
   items: readonly InboxItemWire[],
   budget: number = READ_BUDGET,
   redact: Redact = asIs,
+  later: readonly InboxItemWire[] = [],
 ): InboxListWire => {
   const clean = redactStrings(items, redact) as InboxItemWire[]
-  const whole: InboxListWire = { items: clean, cut: false }
+  // Напоминания коротки и их немного: едут целиком, сколько влезет в четверть кадра.
+  const scheduled = [...(fitValue(later, Math.floor(budget / 4), redact) ?? [])]
+  const whole: InboxListWire = { items: clean, cut: false, scheduled }
 
   if (sizeOf(whole) <= budget) return whole
 
-  let used = sizeOf({ items: [], cut: true })
+  let used = sizeOf({ items: [], cut: true, scheduled })
   const kept: InboxItemWire[] = []
 
   for (const item of clean) {
-    const fitted = fitValue(item, budget - used)
+    const shorter = fitValue(item, budget - used)
+    const fitted = shorter === null || shorter === item ? shorter : blindAsk(shorter)
     const size = fitted ? sizeOf(fitted) + 1 : Number.POSITIVE_INFINITY
 
     if (!fitted || used + size > budget) break
@@ -140,7 +184,7 @@ export const fitInbox = (
     used += size
   }
 
-  return { items: kept, cut: true }
+  return { items: kept, cut: true, scheduled }
 }
 
 /**

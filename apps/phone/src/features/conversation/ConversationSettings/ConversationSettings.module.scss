@@ -15,3 +15,10 @@
 .delete {
   margin-left: auto;
 }
+
+// Закрепить, форк и закрыть - по две в ряд поровну: подписи под палец, а не значки.
+.tabActions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+}

@@ -22,6 +22,7 @@ export const noticeOf = (over: Partial<InboxItem> = {}): InboxItem => ({
   questions: [],
   tool: '',
   detail: '',
+  detailCut: false,
   reason: '',
   requestId: '',
   createdAt: 1000,
@@ -65,6 +66,12 @@ export const fakeInbox = () => {
       return { ok: true, state: view() }
     },
     markRead: (itemIds) => calls.push(['markRead', [...itemIds]]),
+    remind: (request) => {
+      calls.push(['remind', request])
+
+      return state.outcome ?? { ok: true, state: view() }
+    },
+    clearDone: () => calls.push(['clearDone']),
     cardOf: (reference, projectPath) => {
       calls.push(['cardOf', reference, projectPath])
 

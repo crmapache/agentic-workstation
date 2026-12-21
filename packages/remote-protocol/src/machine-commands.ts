@@ -31,6 +31,15 @@ export const MACHINE_ARGS = {
   /** Выйти из обычного входа Claude Code: CLI отзывает вход на всех машинах. */
   'accounts.logout': z.object({}),
   'connectors.list': z.object({}),
+  /**
+   * Кнопки капсулы Computer Use (ADR 0259): пауза, продолжение, остановка работы на экране - как
+   * у капсулы на Mac. В звонке с экраном пауза - пауза звонка, а стопа нет: трубку кладёт человек.
+   * seen - что телефон видел, когда нажали: пауза, нажатая на устаревшем экране, - не просьба.
+   */
+  'computer.control': z.object({
+    action: z.enum(['pause', 'resume', 'stop']),
+    seen: z.enum(['working', 'ready', 'paused']),
+  }),
   /** Перечитать инструменты у сервиса; пометка «вход пропал» снимается, если ключ ожил. */
   'connectors.reconnect': z.object({ connectorId: CONNECTOR_ID }),
 } as const
@@ -43,5 +52,6 @@ export const MACHINE_LIMITS: Readonly<Record<keyof typeof MACHINE_ARGS, number>>
   'accounts.forget': 3,
   'accounts.logout': 3,
   'connectors.list': 20,
+  'computer.control': 20,
   'connectors.reconnect': 10,
 }

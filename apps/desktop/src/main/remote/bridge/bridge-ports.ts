@@ -1,5 +1,12 @@
 import type { AccountsState } from '@shared/accounts'
-import type { CalendarState } from '@shared/calendar'
+import type {
+  CalendarState,
+  CalendarOutcome,
+  CalendarSignIns,
+  CalendarSourceDraft,
+  CalendarSourcePatch,
+  GoogleCalendarsOutcome,
+} from '@shared/calendar'
 import type { CalendarMeeting, CalendarOverlap } from '@shared/calendar-overlaps'
 import type { SearchAnswer, AiSearchOutcome } from '@shared/claude-search'
 import type { ClockFormat } from '@shared/clock'
@@ -13,7 +20,7 @@ import type {
   ConversationOptions,
 } from '@shared/conversation'
 import type { FleetTranscript, VoiceNoticeCode, ConversationFeed } from '@shared/conversation-feed'
-import type { InboxItem, InboxOutcome, InboxActRequest } from '@shared/inbox'
+import type { InboxItem, InboxOutcome, InboxActRequest, InboxReminderRequest } from '@shared/inbox'
 import type { CommandHint } from '@shared/message-draft'
 import type { AsideExchange } from '@shared/panel-extras'
 import type { ProviderId, ProviderInfo } from '@shared/providers'
@@ -36,13 +43,20 @@ import type {
 } from '@shared/scenario-view'
 import type { Scenario, ScenarioCode, ScenarioScope } from '@shared/scenarios'
 import type { TaskRunSummary } from '@shared/tasks'
-import type { TrackerBoard } from '@shared/tracker'
+import type {
+  TrackerOp,
+  TrackerBoard,
+  TrackerOutcome,
+  TrackerSendOutcome,
+  TrackerSendRequest,
+} from '@shared/tracker'
 import type { TrackerComment } from '@shared/tracker-comments'
 import type { VoiceOutgoing } from '@shared/voice'
 import type { WorkspaceState } from '@shared/workspace'
 
 import type { TrackerPlace } from '../../tracker/tracker-spaces'
 import type { VoiceService } from '../../voice/voice-service'
+import type { DeskPort } from './desk-ports'
 
 /**
  * Что мост Remote Control берёт у IDE - узко, только публичные действия сервисов, которыми
@@ -88,7 +102,10 @@ export type ConversationsPort = {
    * ту же секунду.
    */
   newConversation: (projectPath: string, options: ConversationOptions) => Promise<string>
-  /** Закрыть разговор, который не вышел таким, как просили (откат неудачного создания). */
+  /**
+   * Закрыть вкладку, как крестик окна (agent:closeConversation): разговор остаётся в истории.
+   * Им же откатывается неудачное создание.
+   */
   close: (conversationId: string) => Promise<unknown>
   /**
    * Удалить разговор насовсем по просьбе человека (ADR 0155). true - провайдер стёр сессию
@@ -101,6 +118,13 @@ export type ConversationsPort = {
    */
   deleteHistory: (projectPath: string, sessionId: string) => Promise<boolean | null>
   setOptions: (conversationId: string, options: ConversationOptions) => unknown
+  /**
+   * Форк в новой вкладке (agent:fork): весь разговор или до сообщения человека; ответ - id новой
+   * вкладки (ADR 0259).
+   */
+  fork: (conversationId: string, beforeMessageId: string | null) => Promise<string>
+  /** Закрепить вкладку с её группой форков (agent:setPinned). */
+  pin: (conversationId: string, pinned: boolean) => unknown
   /**
    * Запретил ли режим без вопросов хоть один слой настроек проекта (claudeConfig:project) - то,
    * по чему окно гасит bypass в меню MODE. Нет - слоёв настроек у провайдера нет.
@@ -311,6 +335,27 @@ export type PlanningSources = {
     /** Sync всех источников, с ИИ - как кнопка в шапке вида (calendar:sync). */
     sync: () => void
     revision: () => number
+    /** Накладку видел человек или снял отметку (calendar:markOverlap, ADR 0259). */
+    markOverlap: (key: string, seen: boolean) => Promise<unknown>
+    /**
+     * Источник из формы (calendar:saveSource): новый или поменявший календарь сразу читается, и
+     * ИИ тоже - человек только что настроил его и ждёт.
+     */
+    save: (draft: CalendarSourceDraft) => Promise<CalendarOutcome>
+    patch: (id: string, patch: CalendarSourcePatch) => Promise<unknown>
+    /** Удалить источник: его синк отменяется раньше (calendar:removeSource). */
+    remove: (id: string) => Promise<unknown>
+    /** Прочитать один источник, и ИИ-источник тоже (calendar:sync с id). */
+    syncOne: (id: string) => void
+    /** Календари аккаунта Google коннектора - для формы (calendar:googleCalendars). */
+    googleCalendars: (connectorId: string) => Promise<GoogleCalendarsOutcome>
+    /** Общие записи входа хранилища, без значений (calendar:signIns, ADR 0177). */
+    signIns: () => CalendarSignIns
+    /**
+     * Профили Chrome, где ИИ может читать календарь: подключённые и те, где стоит расширение, -
+     * тот же выбор, что у формы окна.
+     */
+    browserProfiles: () => string[]
   }
   tracker: {
     /** Доска проекта, если она есть; ничего не заводит (TrackerService.boardIfAny). */
@@ -323,6 +368,10 @@ export type PlanningSources = {
      */
     thumbnail: (place: TrackerPlace, fileId: string) => Promise<string | null>
     revision: () => number
+    /** Правка доски (tracker:apply, ADR 0259): человек, как в окне. */
+    apply: (place: TrackerPlace, op: TrackerOp) => Promise<TrackerOutcome>
+    /** Карточку или колонку - в очередь сценариев (tracker:send). */
+    send: (place: TrackerPlace, request: TrackerSendRequest) => Promise<TrackerSendOutcome>
   }
 }
 
@@ -346,6 +395,10 @@ export type InboxSources = {
   act: (request: InboxActRequest) => Promise<InboxOutcome>
   dismiss: (itemIds: readonly string[]) => InboxOutcome
   markRead: (itemIds: readonly string[]) => unknown
+  /** Напоминание себе (inbox:remind окна, ADR 0259): заголовок, текст, когда показать. */
+  remind: (request: InboxReminderRequest) => InboxOutcome
+  /** Убрать закрытые из ленты (inbox:clearDone). */
+  clearDone: () => unknown
   /**
    * Карточка по ссылке или номеру кнопки open (InboxCards.find): на чьей доске она лежит. Ищется
    * по проектам её пространства - доску проекту, у которого её нет, чтение не заводит. null - её
@@ -375,4 +428,6 @@ export type BridgePorts = {
   planning?: PlanningPort | undefined
   /** Уведомления IDE (ADR 0245); нет - IDE без них (тест моста). */
   inbox?: InboxPort | undefined
+  /** Задания, хранилище, git и Computer Use (ADR 0259-0261); нет - IDE без них (тест моста). */
+  desk?: DeskPort | undefined
 }

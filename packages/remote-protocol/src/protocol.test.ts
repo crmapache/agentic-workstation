@@ -65,7 +65,7 @@ describe('белый список команд', () => {
     for (const name of REFUSED_COMMANDS) expect(parseCommand(name, {}).ok).toBe(false)
   })
 
-  it('«разрешать всегда», dontAsk и закрытие очереди не выражаются вовсе', () => {
+  it('dontAsk не выражается, «разрешать всегда» - только флагом ответа (ADR 0259)', () => {
     const respond = (decision: object) =>
       parseCommand('conversation.respond', {
         conversationId: CONVERSATION,
@@ -81,14 +81,12 @@ describe('белый список команд', () => {
 
     expect(respond({ kind: 'permission', allow: true }).ok).toBe(true)
     expect(respond({ kind: 'permission', behavior: 'allowAlways' }).ok).toBe(false)
+    expect(respond({ kind: 'permission', allow: true, always: true }).ok).toBe(true)
     // Режимы - все, что у окна IDE (ADR 0076, 0083); доступность решает IDE, а не протокол.
     expect(newIn('bypassPermissions')).toBe(true)
     expect(newIn('auto')).toBe(true)
     expect(newIn('readOnly')).toBe(true)
     expect(newIn('dontAsk')).toBe(false)
-    expect(parseCommand('scenarios.queue', { queueId: 'q1', action: { kind: 'close' } }).ok).toBe(
-      false,
-    )
     expect(
       parseCommand('scenarios.queue', {
         queueId: 'q1',

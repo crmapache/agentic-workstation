@@ -5,6 +5,7 @@ import type {
 
 import type { useConversationSheets, useConversationCommands } from '../ConversationScreen.hooks'
 import type { useDeleteConversation } from '../../conversation-delete.hooks'
+import type { useTabActions } from '../../conversation-tabs.hooks'
 import { AsideSheet } from '../../AsideSheet/AsideSheet'
 import { ConversationSettings } from '../../ConversationSettings/ConversationSettings'
 import { RewindSheet } from '../../RewindSheet/RewindSheet'
@@ -28,6 +29,7 @@ export const ConversationSheets = ({
   capsules,
   offset,
   deletion,
+  tab,
 }: {
   route: RouteOf<'conversation'>
   conversation: ConversationWire
@@ -39,6 +41,8 @@ export const ConversationSheets = ({
   offset: number
   /** Удаление разговора насовсем (ADR 0155): умеет ли IDE и как удалить. */
   deletion: ReturnType<typeof useDeleteConversation>
+  /** Вкладка окна: закрепить, форк, закрыть (ADR 0259). */
+  tab: ReturnType<typeof useTabActions>
 }) => {
   const { agentId, conversationId } = route
   const capsule = capsules.find((one) => one.id === sheets.openCapsule) ?? null
@@ -57,6 +61,7 @@ export const ConversationSheets = ({
           provider={provider}
           canDelete={deletion.canDelete}
           onDelete={deletion.handleDelete}
+          tab={tab}
           onClose={() => sheets.setIsSettingsOpen(false)}
         />
       )}
@@ -78,6 +83,7 @@ export const ConversationSheets = ({
           running={conversation.status !== 'idle'}
           queued={conversation.queue.length}
           allowedScopes={provider?.rewindScopes}
+          onFork={tab.canForkAtMessage ? tab.handleFork : undefined}
           onClose={() => sheets.setRewindTo(null)}
         />
       )}

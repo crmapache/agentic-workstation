@@ -123,8 +123,11 @@ export class InboxPress {
     switch (button.kind) {
       case 'dismiss':
         return host.dismiss([item.id])
+      // Прогон, календарь и запись хранилища (ADR 0260) открывает окно или телефон само: здесь -
+      // только «прочитано».
       case 'showRun':
       case 'showCalendar':
+      case 'openVault':
         return { ok: true, state: host.markRead([item.id]) }
       case 'syncCalendar': {
         const sync = host.calendarSync()

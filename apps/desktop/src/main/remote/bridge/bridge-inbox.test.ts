@@ -10,7 +10,7 @@ import { settle, bridgeSetup, stopBridges } from '../__fixtures__/fake-bridge'
 import { RECENT_PATH, PROJECT_PATH } from '../__fixtures__/fake-ide'
 import { buttonOf, noticeOf, fakeInbox } from '../__fixtures__/fake-inbox'
 import { sizeOf } from './fit'
-import { fitInbox, BODY_ON_PHONE, CLOSED_ON_PHONE } from './inbox-wire'
+import { fitInbox, ASK_ON_PHONE, BODY_ON_PHONE, CLOSED_ON_PHONE } from './inbox-wire'
 import { projectKey } from './project-keys'
 import { READ_BUDGET } from './reads-fit'
 
@@ -149,7 +149,7 @@ describe('кнопки уведомлений с телефона', () => {
         actions: [
           buttonOf({ id: 'b0', kind: 'reply', label: 'Ship it', value: 'yes' }),
           buttonOf({ id: 'b1', kind: 'run', run: { kind: 'card', cardId: 'card-1' } }),
-          buttonOf({ id: 'allow', kind: 'allow' }),
+          buttonOf({ id: 'showRun', kind: 'showRun' }),
           buttonOf({ id: 'b3', kind: 'open', value: '/Users/someone/x.txt' }),
         ],
       }),
@@ -178,7 +178,7 @@ describe('кнопки уведомлений с телефона', () => {
   it('прочие кнопки - за столом; закрытое, запланированное и чужая кнопка - отказ без нажатия', async () => {
     const { command, inbox } = withButtons()
 
-    expect(await command('inbox.act', { itemId: uuid(1), actionId: 'allow' })).toMatchObject({
+    expect(await command('inbox.act', { itemId: uuid(1), actionId: 'showRun' })).toMatchObject({
       ok: false,
       code: 'refused',
       detail: 'atComputer',
@@ -192,7 +192,11 @@ describe('кнопки уведомлений с телефона', () => {
     expect(await command('inbox.act', { itemId: uuid(2), actionId: 'b0' })).toMatchObject({
       detail: 'noticeGone',
     })
-    expect(await command('inbox.dismiss', { itemId: uuid(3) })).toMatchObject({
+    // Запланированное нажать нечем, а закрыть - можно: так напоминание отменяют (ADR 0259).
+    expect(await command('inbox.act', { itemId: uuid(3), actionId: 'b0' })).toMatchObject({
+      detail: 'noticeGone',
+    })
+    expect(await command('inbox.dismiss', { itemId: uuid(2) })).toMatchObject({
       detail: 'noticeGone',
     })
     expect(inbox.calls).toEqual([])
@@ -238,6 +242,86 @@ describe('кнопки уведомлений с телефона', () => {
       code: 'refused',
       detail: 'inboxNotReady',
     })
+  })
+})
+
+describe('ответ на разрешение с телефона (ADR 0257)', () => {
+  const ask = (over: Partial<Parameters<typeof noticeOf>[0]> = {}) =>
+    noticeOf({
+      id: uuid(1),
+      kind: 'permission',
+      tool: 'Vault',
+      detail: 'username: old → new',
+      actions: [
+        buttonOf({ id: 'vault-edit-yes', kind: 'allow', label: 'Apply', value: 'yes' }),
+        buttonOf({ id: 'vault-edit-no', kind: 'deny', label: 'Deny' }),
+        buttonOf({ id: 'showRun', kind: 'showRun' }),
+      ],
+      ...over,
+    })
+  const pressable = (item: InboxItemWire | undefined) =>
+    item?.actions.filter((one) => one.atPhone).map((one) => one.id)
+
+  it('allow и deny жмутся, кнопка говорит об этом сама; показать прогон - за столом', async () => {
+    const { command, inbox } = inboxSetup()
+
+    inbox.state.items = [ask()]
+
+    const [item] = dataOf<InboxListWire>(await command('inbox.list', {})).items
+
+    expect(item?.truncated).toBe(false)
+    expect(pressable(item)).toEqual(['vault-edit-yes', 'vault-edit-no'])
+
+    for (const actionId of ['vault-edit-yes', 'vault-edit-no'])
+      expect(await command('inbox.act', { itemId: uuid(1), actionId })).toMatchObject({ ok: true })
+
+    expect(inbox.calls.map(([, request]) => request)).toEqual([
+      { itemId: uuid(1), actionId: 'vault-edit-yes', text: '', answers: null },
+      { itemId: uuid(1), actionId: 'vault-edit-no', text: '', answers: null },
+    ])
+  })
+
+  it('длинная просьба едет целиком; слишком длинную и урезанную IDE можно только отклонить', async () => {
+    const { command, inbox } = inboxSetup()
+    const long = `${'x'.repeat(ASK_ON_PHONE - 10)} | sh`
+
+    inbox.state.items = [
+      ask({ detail: long }),
+      ask({ id: uuid(2), detail: 'y'.repeat(ASK_ON_PHONE * 2) }),
+      ask({ id: uuid(3), detailCut: true }),
+    ]
+
+    const { items } = dataOf<InboxListWire>(await command('inbox.list', {}))
+
+    expect(items[0]).toMatchObject({ detail: long, truncated: false })
+
+    for (const item of items.slice(1)) {
+      expect(item.truncated).toBe(true)
+      expect(pressable(item)).toEqual(['vault-edit-no'])
+      expect(
+        await command('inbox.act', { itemId: item.id, actionId: 'vault-edit-yes' }),
+      ).toMatchObject({ code: 'refused', detail: 'atComputer' })
+    }
+
+    expect(inbox.calls).toEqual([])
+    expect(
+      await command('inbox.act', { itemId: uuid(3), actionId: 'vault-edit-no' }),
+    ).toMatchObject({ ok: true })
+  })
+
+  it('просьбу урезал кадр - разрешить нельзя, отклонить можно', async () => {
+    const { command, inbox } = inboxSetup()
+
+    inbox.state.items = Array.from({ length: 24 }, (_, index) =>
+      ask({ id: uuid(index), detail: 'z'.repeat(ASK_ON_PHONE) }),
+    )
+
+    const { items } = dataOf<InboxListWire>(await command('inbox.list', {}))
+    const cut = items.filter((item) => item.detail.length < ASK_ON_PHONE)
+
+    expect(cut.length).toBeGreaterThan(0)
+    expect(cut.every((item) => item.truncated)).toBe(true)
+    expect(cut.every((item) => pressable(item)?.join() === 'vault-edit-no')).toBe(true)
   })
 })
 

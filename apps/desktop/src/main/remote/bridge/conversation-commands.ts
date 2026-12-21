@@ -36,14 +36,17 @@ type InConversationCommand = Exclude<
 
 type Decision = CommandArgs<'conversation.respond'>['decision']
 
-/** Ответ телефона - словом IDE. «Разрешать всегда» не выражается вовсе; план - без смены режима. */
+/**
+ * Ответ телефона - словом IDE. «Разрешать и дальше» (ADR 0259) - тем же allowAlways, что у кнопки
+ * окна: правилом или режимом решает CLI по своему предложению; план - без смены режима.
+ */
 const responseOf = (decision: Decision): RequestResponse => {
   switch (decision.kind) {
     case 'permission':
       return {
         kind: 'permission',
         decision: decision.allow
-          ? { behavior: 'allow' }
+          ? { behavior: decision.always === true ? 'allowAlways' : 'allow' }
           : { behavior: 'deny', message: decision.message ?? '' },
       }
     case 'question':
@@ -158,6 +161,27 @@ export class ConversationCommands {
         await panel.rename(id, command.args.title)
 
         return done()
+      // Закрыть - как крестик окна: разговор в истории и в «Recently closed» (ADR 0259).
+      case 'conversation.close':
+        await panel.close(id)
+
+        return done()
+      case 'conversation.fork': {
+        // Как у окна: форка нет у провайдера, который его не объявил, а до сообщения - у того, кто
+        // умеет только целиком (ACP).
+        const { capabilities } = panel.getState()
+        const { beforeMessageId } = command.args
+
+        if (!capabilities.fork || (beforeMessageId !== null && !capabilities.forkAtMessage)) {
+          return fail('refused', 'notSupported')
+        }
+
+        return done({ conversationId: await panel.fork(id, beforeMessageId) })
+      }
+      case 'conversation.pin':
+        panel.pin(id, command.args.pinned)
+
+        return done()
       // Телефон спросил «точно?» сам; итог - стёрлось ли всё (ADR 0155).
       case 'conversation.delete':
         return done({ complete: await panel.delete(id) })
@@ -196,6 +220,15 @@ export class ConversationCommands {
     if (pending?.requestId !== requestId) return fail('questionGone')
     // Ответ не того вида на тот же вопрос - не ответ.
     if (pending.kind !== decision.kind) return fail('badArgs')
+    // «И дальше» - только где окно его предлагает: CLI не назвал ни правила, ни режима (ADR 0259).
+    if (
+      decision.kind === 'permission' &&
+      pending.kind === 'permission' &&
+      decision.always === true &&
+      !pending.alwaysKind
+    ) {
+      return fail('refused', 'alwaysUnavailable')
+    }
 
     panel.respond(conversation.id, requestId, responseOf(decision))
 

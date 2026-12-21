@@ -21,8 +21,17 @@ export const DEFAULT_SECRET_ACCESS: SecretAccess = 'allow'
 /** Где запись видна: в своём проекте или во всех (живёт в Home). */
 export type SecretScope = 'project' | 'everywhere'
 
-/** Своё поле записи. Скрытое - секрет, как пароль; открытое видят окно и ИИ. */
-export type SecretFieldView = { id: string; name: string; hidden: boolean; value: string }
+/**
+ * Своё поле записи. Скрытое - секрет, как пароль; открытое видят окно и ИИ. filled - есть ли
+ * значение: у скрытого его не видно, а телефону надо сказать «заполнено» (ADR 0260).
+ */
+export type SecretFieldView = {
+  id: string
+  name: string
+  hidden: boolean
+  value: string
+  filled?: boolean | undefined
+}
 
 /** Переменная окружения записи ключей: имя видно, значение - нет. */
 export type SecretVarView = { id: string; name: string; filled: boolean }
@@ -56,6 +65,16 @@ export type SecretEntryView = {
   /** Когда ИИ последний раз подставлял её; 0 - не подставлял на этом компьютере. */
   usedAt: number
 }
+
+/**
+ * Запись ждёт человека (ADR 0260): ИИ завёл её без значений (vault_prepare) - у входа нет пароля,
+ * у ключей пуста переменная. Такие телефон ставит первыми, а уведомление «впиши значения»
+ * закрывается само, когда ждать больше нечего.
+ */
+export const awaitsValues = (
+  entry: Pick<SecretEntryView, 'kind' | 'hasPassword' | 'vars'>,
+): boolean =>
+  (entry.kind === 'login' && !entry.hasPassword) || entry.vars.some((one) => !one.filled)
 
 /** Чем секрет ушёл: в страницу браузера, на экран, в команду, в буфер человеком. */
 export type SecretUsePurpose = 'browser' | 'screen' | 'command' | 'copy'

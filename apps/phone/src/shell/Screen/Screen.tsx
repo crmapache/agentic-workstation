@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 
 import { IconButton } from '@agentic-workstation/ui/IconButton'
 
+import { ComputerBar } from '../ComputerBar/ComputerBar'
 import { LinkBanner } from '../LinkBanner/LinkBanner'
 import { Toasts } from '../Toasts/Toasts'
 import { useRouter } from '../../lib/router.store'
@@ -56,6 +57,7 @@ export const Screen = ({
         {actions && <div className={styles.actions}>{actions}</div>}
       </header>
       {agentId && <LinkBanner agentId={agentId} />}
+      {agentId && <ComputerBar agentId={agentId} />}
       {banner}
       <div className={styles.frame}>
         <div ref={bodyRef} className={styles.body}>

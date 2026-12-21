@@ -1,3 +1,4 @@
+import { meetingLink } from '@shared/meeting-link'
 import type { DraftChip, DraftToken } from '@shared/message-draft'
 import { CHIP_KINDS, isPastedImage } from '@shared/message-draft'
 import { noticeLink } from '@shared/notice-link'
@@ -26,9 +27,11 @@ export const clipboardText = (token: DraftToken): string => {
   if (chip.kind === 'quote' || chip.kind === 'paste' || chip.kind === 'overlap') {
     return chip.text ?? ''
   }
-  // Карточка, группа и уведомление - ссылкой: её понимает чат IDE, а текст в чате или задаче - лишняя простыня.
+  // Карточка, группа, встреча и уведомление - ссылкой: её понимает чат IDE, а текст в чате или
+  // задаче - лишняя простыня.
   if (chip.kind === 'card') return cardLink(chip.value)
   if (chip.kind === 'group') return groupLink(chip.value)
+  if (chip.kind === 'meeting') return meetingLink(chip.value)
   if (chip.kind === 'notice') return noticeLink(chip.value)
   if (chip.kind === 'ref') {
     const place = chip.range ? `${chip.value} (${chip.range})` : chip.value

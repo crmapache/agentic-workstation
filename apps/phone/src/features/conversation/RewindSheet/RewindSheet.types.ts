@@ -15,5 +15,10 @@ export type RewindSheetProps = {
   queued: number
   /** Что провайдер разговора умеет откатить (ProviderCaps.rewindScopes); нет - все три. */
   allowedScopes?: readonly string[] | undefined
+  /**
+   * Форк до этого сообщения в новой вкладке (ADR 0259): ничего не уходит, разговор идёт дальше
+   * рядом. Нет - провайдер так не умеет или IDE старше.
+   */
+  onFork?: ((beforeMessageId: string) => void) | undefined
   onClose: () => void
 }

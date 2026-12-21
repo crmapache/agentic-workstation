@@ -2,9 +2,11 @@ import { clsx } from 'clsx'
 import { Video, MapPin, CalendarDays, ExternalLink } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
+import { letterCase } from '@agentic-workstation/ui/Badge.utils'
 import { Popover } from '@agentic-workstation/ui/Popover'
 import { useAnchoredPopover } from '@agentic-workstation/ui/Popover.hooks'
 
+import { MeetingTools } from '../MeetingTools/MeetingTools'
 import { useClockFormat } from '../../../state/ide-prefs.queries'
 import styles from './EventCard.module.scss'
 import type { EventCardProps } from './EventCard.types'
@@ -18,7 +20,7 @@ import { ResponseFact } from './parts/ResponseFact'
 /**
  * Карточка встречи рядом с её блоком: когда, сколько и как (звонок или лично, если известно), из
  * каких календарей, мой ответ, где, кто организует и кто приглашён, ссылки встречи; накладки - с
- * «видел» и «Ask AI». Join и «открыть в календаре» - справа внизу, ссылками: окно отдаёт их
+ * «видел» и «Ask AI». В шапке - «в новый чат» и «Copy link» (ADR 0258). Join и «открыть в календаре» - справа внизу, ссылками: окно отдаёт их
  * браузеру человека.
  */
 export const EventCard = ({
@@ -34,13 +36,24 @@ export const EventCard = ({
   const popover = useAnchoredPopover(opened.anchor, onClose)
   const { event, sourceIds } = opened.meeting
   const clashes = clashesOf(opened.meeting, meetings, overlaps)
+  const title = event.title || t('calendar.event.noTitle')
   const sourceOf = (id: string) => sources.find((source) => source.id === id)
 
   return (
     <Popover {...popover} width="md">
       <div className={styles.card}>
         <div className={styles.head}>
-          <div className={styles.title}>{event.title || t('calendar.event.noTitle')}</div>
+          <div className={styles.title} data-case={letterCase(title)}>
+            {title}
+          </div>
+          <div className={styles.tools}>
+            <MeetingTools
+              meeting={opened.meeting}
+              sources={sources}
+              clashing={clashes.length > 0}
+              onHanded={onClose}
+            />
+          </div>
           <div className={styles.when}>
             {whenLabel(event, clockFormat)}
             {!event.allDay && ` · ${durationLabel(event.end - event.start)}`}

@@ -14,6 +14,7 @@ import {
   CAP_PARTS,
   CAP_DELETE,
 } from '@agentic-workstation/remote-protocol/agent-messages'
+import type { DeskWire } from '@agentic-workstation/remote-protocol/desk-wire-types'
 import type { InboxSummaryWire } from '@agentic-workstation/remote-protocol/inbox-wire-types'
 import { PROTOCOL_VERSION } from '@agentic-workstation/remote-protocol/phone-messages'
 import type { PlanningRevisions } from '@agentic-workstation/remote-protocol/planning-wire-types'
@@ -53,6 +54,8 @@ export type InventoryInput = {
   planning?: PlanningRevisions | null | undefined
   /** Уведомления IDE (ADR 0245); нет - лента ещё не поднялась, поля в списке нет. */
   inbox?: InboxSummaryWire | null | undefined
+  /** Стол IDE (ADR 0259): задания, хранилище, Computer Use; нет - не поднялся, поля нет. */
+  desk?: DeskWire | null | undefined
 }
 
 /**
@@ -93,6 +96,8 @@ const capsOf = (info: ProviderInfo, state: AgentPanelState): ProviderCaps => {
     stopTask: capabilities.stopTask,
     rewind: capabilities.rewind,
     rewindScopes: [...capabilities.rewindScopes],
+    fork: capabilities.fork,
+    forkAtMessage: capabilities.forkAtMessage,
     // Только свой чат (ADR 0094): телефон гасит его в выборе прогона и часа, а не узнаёт отказом.
     chatOnly: info.chatOnly === true,
     // Те же кнопки, что под полем окна: у провайдера без пресетов (открытые модели) их нет.
@@ -155,6 +160,7 @@ export const inventoryOf = (input: InventoryInput): InventoryMessage => {
     projects: [...open, ...recent],
     ...(input.planning && { planning: { ...input.planning } }),
     ...(input.inbox && { inbox: { ...input.inbox } }),
+    ...(input.desk && { desk: { ...input.desk } }),
   }
 }
 

@@ -12,7 +12,8 @@ import { RewindPreview } from './parts/RewindPreview'
 
 /**
  * Откат разговора к сообщению: что уходит (разговор, код или оба), какие файлы вернутся, и
- * красная кнопка. Окно и есть «точно?»: человек видит последствия, прежде чем нажать.
+ * красная кнопка. Окно и есть «точно?»: человек видит последствия, прежде чем нажать. Рядом - форк
+ * до этого сообщения в новой вкладке (ADR 0259): тот же выбор места без потерь.
  */
 export const RewindSheet = (props: RewindSheetProps) => {
   const { t } = useTranslation()
@@ -28,13 +29,26 @@ export const RewindSheet = (props: RewindSheetProps) => {
       closeSize="touch"
       onClose={props.onClose}
       footer={
-        <Button
-          size="touch"
-          variant="danger"
-          disabled={sheet.isRewinding || preview.isPending}
-          onClick={() => void sheet.handleRewind()}>
-          {t('rewind.go')}
-        </Button>
+        <div className={styles.footer}>
+          {props.onFork && (
+            <Button
+              size="touch"
+              disabled={sheet.isRewinding}
+              onClick={() => {
+                props.onClose()
+                props.onFork?.(props.messageId)
+              }}>
+              {t('rewind.fork')}
+            </Button>
+          )}
+          <Button
+            size="touch"
+            variant="danger"
+            disabled={sheet.isRewinding || preview.isPending}
+            onClick={() => void sheet.handleRewind()}>
+            {t('rewind.go')}
+          </Button>
+        </div>
       }>
       <div className={styles.sheet}>
         <Section size="sm" title={t('rewind.what')}>

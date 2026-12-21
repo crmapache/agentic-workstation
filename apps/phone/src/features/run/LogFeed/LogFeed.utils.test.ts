@@ -1,6 +1,6 @@
 import { it, expect, describe } from 'vitest'
 
-import { logView } from './StepLogScreen.utils'
+import { logView } from './LogFeed.utils'
 
 describe('журнал шага лентой', () => {
   it('страницы по порядку, повтор на стыке - один раз, «выше есть ещё» - у верхней', () => {

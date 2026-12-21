@@ -15,6 +15,7 @@ import { isProviderId } from '@shared/providers'
 import { DAY_MS } from '@shared/time-units'
 
 import { blankItem, questionsOf } from './inbox-items'
+import { DETAIL_MAX } from './permission-detail'
 
 /** Закрытые помнятся месяц и не больше этого числа: это лента, а не архив. */
 export const DONE_KEPT = 200
@@ -25,6 +26,9 @@ export const DONE_KEPT = 200
  */
 export const OPEN_READ_KEPT = 100
 const DONE_DAYS_MS = 30 * DAY_MS
+
+/** Подробность с диска: просьба целиком и место под её пометку об урезании. */
+const DETAIL_STORED = DETAIL_MAX + 100
 
 const KINDS: readonly InboxKind[] = [
   'question',
@@ -51,6 +55,7 @@ const ACTION_KINDS: readonly InboxActionKind[] = [
   'resume',
   'showCalendar',
   'syncCalendar',
+  'openVault',
   'run',
 ]
 
@@ -152,7 +157,8 @@ export const itemOf = (raw: unknown): InboxItem | null => {
     actions: Array.isArray(raw['actions']) ? raw['actions'].flatMap(actionOf) : [],
     questions: questionsOf({ questions: raw['questions'] }),
     tool: text(raw['tool'], 200),
-    detail: text(raw['detail'], 2000),
+    detail: text(raw['detail'], DETAIL_STORED),
+    detailCut: raw['detailCut'] === true,
     reason: text(raw['reason'], 40),
     requestId: text(raw['requestId'], 200),
     createdAt: number(raw['createdAt']),

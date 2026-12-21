@@ -171,6 +171,12 @@ export const addPanel = (ide: ReturnType<typeof fakeIde>, provider: CoreProvider
       Promise.resolve(record('sendQueued', conversationId, queuedId)),
     forceStop: (conversationId) => record('forceStop', conversationId),
     stopTask: (conversationId, taskId) => record('stopTask', conversationId, taskId),
+    fork: (conversationId, beforeMessageId) => {
+      record('fork', conversationId, beforeMessageId)
+
+      return Promise.resolve(`${provider}-fork`)
+    },
+    pin: (conversationId, pinned) => record('pin', conversationId, pinned),
     rewindPreview: (conversationId, messageId) => {
       record('rewindPreview', conversationId, messageId)
 

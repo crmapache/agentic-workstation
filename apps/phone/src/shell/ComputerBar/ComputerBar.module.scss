@@ -1,0 +1,6 @@
+// Полоса под шапкой экрана, как полоса связи: поля - как у тела, не под вырезом.
+.bar {
+  flex: none;
+  padding: var(--space-2) max(var(--size-panel-gutter), var(--offset-safe-right)) 0
+    max(var(--size-panel-gutter), var(--offset-safe-left));
+}

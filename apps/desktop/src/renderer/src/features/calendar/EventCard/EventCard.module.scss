@@ -10,21 +10,35 @@
   padding: var(--space-1-5) var(--space-1-5) var(--space-1);
 }
 
+// Название и значки - в первой строке, «когда» - под ними во всю ширину: значки отнимают место
+// только у названия.
 .head {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-1) var(--space-2);
+  color: var(--color-fg-strong);
+  font-size: var(--font-size-md);
+  line-height: var(--line-height-snug);
 }
 
 .title {
-  color: var(--color-fg-strong);
-  font-size: var(--font-size-md);
+  @include first-line-cap-centered;
+
   font-weight: var(--font-weight-semibold);
-  line-height: var(--line-height-snug);
   overflow-wrap: anywhere;
 }
 
+// Значки - серединой на первой строке названия, сколько бы строк оно ни заняло.
+.tools {
+  @include control-on-line;
+
+  display: flex;
+  align-items: center;
+  height: var(--size-control-sm);
+}
+
 .when {
+  grid-column: 1 / -1;
   color: var(--color-fg-muted);
   font-size: var(--font-size-sm);
   font-variant-numeric: tabular-nums;

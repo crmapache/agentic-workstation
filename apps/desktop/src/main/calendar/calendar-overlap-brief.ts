@@ -1,11 +1,14 @@
-import type { EventFormat, EventPerson, CalendarSource } from '@shared/calendar'
+import type { CalendarSource } from '@shared/calendar'
 import type { CalendarMeeting } from '@shared/calendar-overlaps'
 import type { MoveRecord, OverlapView } from '@shared/calendar-review'
 import type { CalendarSettings } from '@shared/calendar-settings'
-import { MINUTE_MS } from '@shared/time-units'
-
-/** Гостей по именам в разборе - не больше: дальше хватит числа. */
-const GUESTS_LISTED = 12
+import {
+  clockWords,
+  HELD_WORDS,
+  guestsWords,
+  personWords,
+  durationWords,
+} from '@shared/meeting-words'
 
 /** Записей истории переносов в разборе: свежие важнее. */
 const MOVES_LISTED = 15
@@ -15,33 +18,13 @@ const REPEATS_LISTED = 6
 
 const day = new Intl.DateTimeFormat('en-US', { weekday: 'short', month: 'short', day: 'numeric' })
 
-const clock = new Intl.DateTimeFormat('en-US', {
-  hour: '2-digit',
-  minute: '2-digit',
-  hourCycle: 'h23',
-})
-
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 
-const minutes = (ms: number) => Math.round(ms / MINUTE_MS)
-
-const duration = (ms: number): string => {
-  const total = minutes(ms)
-  const rest = total % 60
-
-  return total < 60 ? `${total} min` : `${Math.floor(total / 60)} h${rest ? ` ${rest} min` : ''}`
-}
-
 const span = (start: number, end: number) =>
-  `${day.format(start)}, ${clock.format(start)} - ${clock.format(end)} (${duration(end - start)})`
+  `${day.format(start)}, ${clockWords(start)} - ${clockWords(end)} (${durationWords(end - start)})`
 
 const minuteClock = (minute: number) =>
   `${String(Math.floor(minute / 60)).padStart(2, '0')}:${String(minute % 60).padStart(2, '0')}`
-
-const person = ({ name, email, url }: EventPerson) =>
-  [name, email && email !== name ? `<${email}>` : '', url ? `(${url})` : '']
-    .filter(Boolean)
-    .join(' ')
 
 export type BriefInput = {
   view: OverlapView
@@ -53,20 +36,11 @@ export type BriefInput = {
   zone: string
 }
 
-/** Как проходит встреча - словами для ИИ: у личной встречи время уходит ещё и на дорогу. */
-const HELD: Record<EventFormat, string> = {
-  call: 'online or by phone',
-  'in-person': 'in person, so getting there and back takes time too',
-  unknown: 'not stated',
-}
-
 const meetingLines = (index: number, meeting: CalendarMeeting, input: BriefInput): string[] => {
   const { event } = meeting
   const names = meeting.sourceIds.map(
     (id) => input.sources.find((source) => source.id === id)?.name ?? id,
   )
-  const guests = event.attendees.slice(0, GUESTS_LISTED).map(person).join('; ')
-  const more = event.attendees.length - GUESTS_LISTED
   const repeats = input
     .repeats(meeting)
     .slice(0, REPEATS_LISTED)
@@ -77,10 +51,10 @@ const meetingLines = (index: number, meeting: CalendarMeeting, input: BriefInput
     `Call ${index} - calendar "${names.join('", "')}"`,
     `- Title: ${event.title || '(no title)'}`,
     `- When: ${span(event.start, event.end)}`,
-    `- Organizer: ${event.organizer ? person(event.organizer) : 'unknown'}`,
-    `- Guests (${event.attendees.length}): ${guests || 'not listed'}${more > 0 ? `; and ${more} more` : ''}`,
+    `- Organizer: ${event.organizer ? personWords(event.organizer) : 'unknown'}`,
+    `- Guests (${event.attendees.length}): ${guestsWords(event.attendees)}`,
     `- My answer: ${event.response}; status: ${event.status}; shown as: ${event.busy}`,
-    `- Held: ${HELD[event.format]}`,
+    `- Held: ${HELD_WORDS[event.format]}`,
     ...(event.location ? [`- Where: ${event.location}`] : []),
     `- Join link: ${event.joinUrl ?? 'none'}`,
     ...(event.link ? [`- Event page: ${event.link}`] : []),
@@ -93,8 +67,8 @@ const moveLine = (move: MoveRecord, sources: readonly CalendarSource[]) => {
   const calendar = sources.find((source) => source.id === move.sourceId)?.name ?? 'removed'
   const what =
     move.kind === 'moved' && move.to !== null
-      ? `moved from ${day.format(move.from)} ${clock.format(move.from)} to ${day.format(move.to)} ${clock.format(move.to)}`
-      : `${move.kind} (was ${day.format(move.from)} ${clock.format(move.from)})`
+      ? `moved from ${day.format(move.from)} ${clockWords(move.from)} to ${day.format(move.to)} ${clockWords(move.to)}`
+      : `${move.kind} (was ${day.format(move.from)} ${clockWords(move.from)})`
 
   return `- ${day.format(move.at)}: "${move.title}" (${calendar}${move.organizer ? `, organizer ${move.organizer}` : ''}) ${what}${move.clashed ? ', it was in an overlap' : ''}`
 }

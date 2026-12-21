@@ -257,3 +257,22 @@
   flex: none;
   color: var(--color-fg-subtle);
 }
+
+// Кнопки карточки внизу: по две в ряд на всю ширину, как у экрана уведомления.
+.actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+// Новая запись лога: поле и кнопка под ним, кнопка - у правого края.
+.commentForm {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--space-2);
+
+  > :first-child {
+    align-self: stretch;
+  }
+}

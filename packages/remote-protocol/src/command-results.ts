@@ -8,8 +8,15 @@ import type {
   SlashCommandsWire,
   FleetTranscriptWire,
 } from './conversation-wire-types'
+import type { ComputerWire } from './desk-wire-types'
+import type { GitDiffWire, CommitPushWire, GitChangesWire } from './git-wire-types'
 import type { InboxListWire } from './inbox-wire-types'
 import type { AccountsWire, ConnectorsWire } from './machine-wire-types'
+import type {
+  TrackerSentWire,
+  TrackerAppliedWire,
+  CalendarSourcesWire,
+} from './planning-edit-wire-types'
 import type {
   CalendarWire,
   TrackerCardWire,
@@ -23,6 +30,8 @@ import type {
   ScenarioWire,
   SavedDraftWire,
 } from './scenario-wire-types'
+import type { TasksWire, TaskRunWire, TaskChatWire } from './task-wire-types'
+import type { VaultWire } from './vault-wire-types'
 import type {
   HistoryWire,
   FeedPageWire,
@@ -54,17 +63,48 @@ type Results = {
   'accounts.logout': AccountsWire
   'connectors.list': ConnectorsWire
   'connectors.reconnect': ConnectorsWire
+  'computer.control': ComputerWire | null
   // Календарь и трекер (ADR 0232).
   'calendar.events': CalendarWire
   'calendar.sync': unknown
   'tracker.board': TrackerBoardWire
   'tracker.card': TrackerCardWire
   'tracker.tasks': TrackerTasksWire
+  // Правка трекера и календаря (ADR 0259).
+  'tracker.apply': TrackerAppliedWire
+  'tracker.send': TrackerSentWire
+  'calendar.markOverlap': unknown
+  'calendar.sources': CalendarSourcesWire
+  'calendar.saveSource': unknown
+  'calendar.patchSource': unknown
+  'calendar.removeSource': unknown
+  'calendar.syncSource': unknown
+  // Задания по расписанию (ADR 0259).
+  'tasks.list': TasksWire
+  'tasks.run': TaskRunWire
+  'tasks.log': StepLogWire
+  'tasks.runNow': unknown
+  'tasks.setEnabled': unknown
+  'tasks.skipNext': unknown
+  'tasks.stop': unknown
+  'tasks.tell': unknown
+  'tasks.resume': unknown
+  'tasks.again': unknown
+  'tasks.wake': unknown
+  'tasks.openChat': TaskChatWire
+  // Хранилище (ADR 0260) и изменения проекта (ADR 0261).
+  'vault.list': VaultWire
+  'vault.fill': unknown
+  'git.changes': GitChangesWire
+  'git.diff': GitDiffWire
+  'git.commitPush': CommitPushWire
   // Уведомления IDE (ADR 0245).
   'inbox.list': InboxListWire
   'inbox.act': unknown
   'inbox.dismiss': unknown
   'inbox.read': unknown
+  'inbox.remind': unknown
+  'inbox.clearDone': unknown
   // Сценарии.
   'scenarios.shelves': ShelvesWire
   'scenarios.fetch': ScenarioWire
@@ -99,6 +139,9 @@ type Results = {
   'conversation.stopTask': unknown
   'conversation.cancelCarryOn': unknown
   'conversation.new': NewConversationWire
+  'conversation.close': unknown
+  'conversation.fork': OpenedConversationWire
+  'conversation.pin': unknown
   'conversation.rename': unknown
   'conversation.setModel': unknown
   'conversation.setEffort': unknown

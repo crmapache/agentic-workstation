@@ -24,6 +24,7 @@ export const BUTTON_WORDS: Readonly<Record<InboxActionKind, string>> = {
   resume: 'Continue',
   showCalendar: 'Show calendar',
   syncCalendar: 'Sync now',
+  openVault: 'Open in Vault',
   run: 'Run now',
 }
 

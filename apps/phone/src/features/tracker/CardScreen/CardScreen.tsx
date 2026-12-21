@@ -16,18 +16,20 @@ import { TaskMark } from '../../../shell/TaskRow/parts/TaskMark'
 import { TaskMeta } from '../../../shell/TaskRow/parts/TaskMeta'
 import { useCardScreen } from './CardScreen.hooks'
 import styles from './CardScreen.module.scss'
+import { CardActions } from './parts/CardActions'
 import { CardComments } from './parts/CardComments'
 import { CardFacts } from './parts/CardFacts'
 import { CardRefs } from './parts/CardRefs'
+import { CommentForm } from './parts/CommentForm'
 
 /**
  * Карточка трекера целиком (ADR 0232): состояние, номер и заголовок, метки, где лежит, повтор и
- * сценарий, кого ждёт и кого держит, описание разметкой и лог комментариев (ADR 0236). Только
- * чтение: отметки, правка и комментарии - за Mac.
+ * сценарий, кого ждёт и кого держит, описание разметкой и лог комментариев (ADR 0236). У IDE, что
+ * принимает правку с телефона (ADR 0259), - сделано, правка, перенос, очередь и запись в лог.
  */
 export const CardScreen = ({ route }: { route: RouteOf<'card'> }) => {
   const { t } = useTranslation()
-  const { card: query, providers, today, handleOpen } = useCardScreen(route)
+  const { card: query, providers, today, editable, handleOpen } = useCardScreen(route)
   const card = query.data
   const gone = query.error instanceof CommandError && query.error.code === 'notFound'
 
@@ -35,7 +37,13 @@ export const CardScreen = ({ route }: { route: RouteOf<'card'> }) => {
     <Screen
       title={card?.number != null ? `#${card.number}` : t('tracker.card')}
       subtitle={card ? `${card.place.project} · ${card.place.flow}` : undefined}
-      agentId={route.agentId}>
+      agentId={route.agentId}
+      footer={
+        card &&
+        editable && (
+          <CardActions agentId={route.agentId} projectKey={route.projectKey} card={card} />
+        )
+      }>
       {!card && !query.isError && <LinkWait agentId={route.agentId} label={t('tracker.loading')} />}
       {gone && !card && <EmptyState icon={FileX} title={t('tracker.cardGone')} />}
       {query.isError && !gone && !card && (
@@ -86,6 +94,9 @@ export const CardScreen = ({ route }: { route: RouteOf<'card'> }) => {
             </Section>
           )}
           <CardComments card={card} providers={providers} today={today} />
+          {editable && (
+            <CommentForm agentId={route.agentId} projectKey={route.projectKey} cardId={card.id} />
+          )}
         </>
       )}
     </Screen>

@@ -46,7 +46,7 @@ describe('команды телефона уровня ACC', () => {
     expect(ok('conversation.cancelCarryOn', { conversationId: CONVERSATION })).toBe(true)
   })
 
-  it('удалить разговор насовсем - да, просто закрыть - по-прежнему нет (ADR 0155, 0041)', () => {
+  it('удалить разговор насовсем и закрыть вкладку - да (ADR 0155, 0259)', () => {
     expect(ok('conversation.delete', { conversationId: CONVERSATION })).toBe(true)
     expect(ok('conversation.delete', { conversationId: '../x' })).toBe(false)
     expect(ok('conversation.delete', {})).toBe(false)
@@ -64,7 +64,8 @@ describe('команды телефона уровня ACC', () => {
         sessionId: '../x',
       }),
     ).toBe(false)
-    expect(REFUSED_COMMANDS).toContain('conversation.close')
+    expect(ok('conversation.close', { conversationId: CONVERSATION })).toBe(true)
+    expect(ok('conversation.close', { conversationId: '../x' })).toBe(false)
   })
 
   it('режим разговора - любой из режимов окна IDE у всех провайдеров, и ничего сверх них', () => {
@@ -151,7 +152,7 @@ describe('команды телефона уровня ACC', () => {
     expect(ok('projects.open', { projectKey: PROJECT })).toBe(true)
   })
 
-  it('сценарии: час в пределах суток, ритм из списка, очередь чистится, но не закрывается', () => {
+  it('сценарии: час в пределах суток, ритм из списка, очередь чистится и закрывается (ADR 0259)', () => {
     const hour = {
       projectKey: PROJECT,
       scenarioId: 'tidy',
@@ -171,7 +172,11 @@ describe('команды телефона уровня ACC', () => {
     expect(ok('scenarios.schedule', { ...hour, weekday: 0 })).toBe(false)
     expect(ok('scenarios.queue', { queueId: 'q1', action: { kind: 'clear' } })).toBe(true)
     expect(ok('scenarios.queue', { queueId: 'q1', action: { kind: 'alongside' } })).toBe(true)
-    expect(ok('scenarios.queue', { queueId: 'q1', action: { kind: 'close' } })).toBe(false)
+    expect(ok('scenarios.queue', { queueId: 'q1', action: { kind: 'close' } })).toBe(true)
+    expect(
+      ok('scenarios.queue', { queueId: 'q1', action: { kind: 'markDone', itemId: 'i1' } }),
+    ).toBe(true)
+    expect(ok('scenarios.queue', { queueId: 'q1', action: { kind: 'remove' } })).toBe(false)
     expect(ok('scenarios.log', { projectKey: PROJECT, runId: 'r1', key: 'head' })).toBe(true)
     expect(
       ok('scenarios.draft', {
@@ -192,7 +197,7 @@ describe('команды телефона уровня ACC', () => {
     }
   })
 
-  it('календарь и трекер - только чтение: период не пустой и не длиннее месяца, id без путей', () => {
+  it('календарь и трекер: период не пустой и не длиннее месяца, id без путей', () => {
     const day = 24 * 60 * 60 * 1000
     const from = Date.UTC(2026, 11, 14)
 
@@ -209,9 +214,7 @@ describe('команды телефона уровня ACC', () => {
     expect(ok('tracker.card', { projectKey: PROJECT, cardId: '../card' })).toBe(false)
     expect(ok('tracker.tasks', {})).toBe(true)
 
-    for (const name of ['tracker.apply', 'tracker.send', 'calendar.respond']) {
-      expect(REFUSED_COMMANDS).toContain(name)
-    }
+    expect(REFUSED_COMMANDS).toContain('calendar.respond')
   })
 
   it('уведомления IDE: лента, нажатие и закрытие по id из IDE, прочитано - пачкой с потолком', () => {

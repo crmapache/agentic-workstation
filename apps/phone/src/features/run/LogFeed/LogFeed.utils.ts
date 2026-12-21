@@ -3,12 +3,13 @@ import type { StepLogWire } from '@agentic-workstation/remote-protocol/scenario-
 import type { FeedStepsWire } from '@agentic-workstation/remote-protocol/wire-types'
 
 /**
- * Журнал шага страницами - видом ленты разговора, чтобы рисовать его той же лентой: страницы по
+ * Журнал страницами (шаг сценария, прогон задания) - видом ленты разговора, чтобы рисовать его той
+ * же лентой: страницы по
  * порядку (верхняя - первой), элемент, попавший на две страницы, - один раз; счёт шагов
  * субагентов - со всех страниц (у каждой - свои вызовы). Живых заплаток у журнала нет: epoch и
  * номер пустые. Ни одна страница счёта не несёт - IDE постарше, шаги лежат в items.
  */
-export const logView = (stepKey: string, pages: readonly StepLogWire[]): FeedView => {
+export const logView = (logKey: string, pages: readonly StepLogWire[]): FeedView => {
   const seen = new Set<string>()
   const items = pages
     .flatMap((page) => page.items)
@@ -22,7 +23,7 @@ export const logView = (stepKey: string, pages: readonly StepLogWire[]): FeedVie
   const counted = pages.flatMap((page) => (page.steps ? [page.steps] : []))
 
   return {
-    conversationId: stepKey,
+    conversationId: logKey,
     epoch: '',
     seq: 0,
     items,

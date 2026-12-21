@@ -1,3 +1,15 @@
+import { deskPath, deskParent, isDeskRoute, DESK_PATTERNS, type DeskRoute } from './desk-routes'
+import type { JobRoute } from './job-routes'
+import { jobPath, jobParent, JOB_PATTERNS } from './job-routes'
+import type { PlanningEditRoute } from './planning-routes'
+import {
+  planningEditPath,
+  planningEditParent,
+  isPlanningEditRoute,
+  PLANNING_EDIT_PATTERNS,
+} from './planning-routes'
+import { PROJECT, SEGMENT } from './route-segments'
+
 export type ShelfScope = 'project' | 'user'
 
 /**
@@ -33,12 +45,16 @@ export type Route =
   | { name: 'tasks'; agentId: string }
   | { name: 'tracker'; agentId: string; projectKey: string }
   | { name: 'card'; agentId: string; projectKey: string; cardId: string }
+  /** Правка карточки трекера и источников календаря (ADR 0259): planning-routes.ts. */
+  | PlanningEditRoute
+  /** Хранилище и изменения проекта (ADR 0260, 0261): desk-routes.ts. */
+  | DeskRoute
+  /** Задания по расписанию и напоминание себе (ADR 0259): job-routes.ts. */
+  | JobRoute
   /** Уведомления IDE (ADR 0245): лента машины и одно уведомление по id, каким его назвала IDE. */
   | { name: 'notices'; agentId: string }
   | { name: 'notice'; agentId: string; itemId: string }
   | { name: 'notFound' }
-
-const SEGMENT = '([A-Za-z0-9_*-]{1,80})'
 
 const SCOPE = '(project|user)'
 
@@ -55,8 +71,6 @@ const DAY = '(\\d{4}-\\d{2}-\\d{2})'
 
 /** Ключ встречи: uid и начало повтора бывают длинными, раскодированный - не длиннее этого. */
 const EVENT_KEY_MAX = 400
-
-const PROJECT = `^/m/${SEGMENT}/p/${SEGMENT}`
 
 /** Ключ шага из адреса; кривой код или слишком длинный - null, экран не найден. */
 const decodeStepKey = (raw: string, max = STEP_KEY_MAX): string | null => {
@@ -109,6 +123,9 @@ const PATTERNS: [RegExp, (parts: string[]) => Route][] = [
       cardId,
     }),
   ],
+  ...PLANNING_EDIT_PATTERNS,
+  ...DESK_PATTERNS,
+  ...JOB_PATTERNS,
   [
     new RegExp(`${PROJECT}/search$`),
     ([agentId = '', projectKey = '']) => ({ name: 'search', agentId, projectKey }),
@@ -213,6 +230,9 @@ export const parseRoute = (path: string): Route => {
 }
 
 export const routePath = (route: Route): string => {
+  if (isDeskRoute(route)) return deskPath(route)
+  if (isPlanningEditRoute(route)) return planningEditPath(route)
+
   switch (route.name) {
     case 'machines':
     case 'notFound':
@@ -263,6 +283,11 @@ export const routePath = (route: Route): string => {
       return `/m/${route.agentId}/p/${route.projectKey}/tracker`
     case 'card':
       return `/m/${route.agentId}/p/${route.projectKey}/tracker/${route.cardId}`
+    case 'jobs':
+    case 'jobRun':
+    case 'jobLog':
+    case 'remind':
+      return jobPath(route)
     case 'notices':
       return `/m/${route.agentId}/notices`
     case 'notice':
@@ -277,6 +302,9 @@ export const routePath = (route: Route): string => {
  * остальное - к проекту.
  */
 export const parentOf = (route: Route): Route => {
+  if (isDeskRoute(route)) return deskParent(route)
+  if (isPlanningEditRoute(route)) return planningEditParent(route)
+
   switch (route.name) {
     case 'machines':
     case 'pair':
@@ -295,6 +323,11 @@ export const parentOf = (route: Route): Route => {
       return { name: 'calendar', agentId: route.agentId, day: route.day }
     case 'card':
       return { name: 'tracker', agentId: route.agentId, projectKey: route.projectKey }
+    case 'jobs':
+    case 'jobRun':
+    case 'jobLog':
+    case 'remind':
+      return jobParent(route)
     case 'scenario':
       return { name: 'scenarios', agentId: route.agentId, projectKey: route.projectKey }
     case 'schedule':

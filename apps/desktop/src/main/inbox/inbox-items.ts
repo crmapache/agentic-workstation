@@ -4,8 +4,9 @@ import type { Question } from '@shared/conversation'
 import type { InboxItem, InboxAction, InboxRunTarget, InboxActionKind } from '@shared/inbox'
 import type { Task, TaskRun, TaskFailure } from '@shared/tasks'
 
-import { ASK_TOOL, askTitle } from '../scenarios/engine/run-mail'
+import { ASK_TOOL } from '../scenarios/engine/run-mail'
 import type { CardAsk } from '../scenarios/engine/run-mail'
+import { permissionDetail } from './permission-detail'
 
 /**
  * Уведомления о прогонах заданий: вопрос, разрешение и план, на которых прогон стоит, его отчёт
@@ -52,6 +53,7 @@ export const blankItem = (
     questions: [],
     tool: '',
     detail: '',
+    detailCut: false,
     reason: '',
     requestId: '',
     createdAt: now,
@@ -90,17 +92,6 @@ export const questionsOf = (input: Record<string, unknown>): Question[] => {
 
 const SHOW_RUN = action('showRun')
 
-/** Что именно просят: команда, файл, адрес - или вход вызова целиком (инструмент коннектора). */
-const permissionDetail = (ask: CardAsk): string => {
-  const said = askTitle(ask)
-
-  if (said && said !== ask.description) return said.slice(0, 2000)
-
-  const input = JSON.stringify(ask.input, null, 2)
-
-  return input === '{}' ? '' : input.slice(0, 2000)
-}
-
 /** Вопрос прогона: варианты, план или разрешение - с кнопками ответа. */
 export const askItem = (run: TaskRun, ask: CardAsk): InboxItem => {
   const base = {
@@ -122,10 +113,14 @@ export const askItem = (run: TaskRun, ask: CardAsk): InboxItem => {
   }
 
   if (ask.toolName === PLAN_TOOL) {
+    const plan = text(ask.input['plan'])
+
     return blankItem({
       ...base,
       kind: 'plan',
-      body: text(ask.input['plan']).slice(0, BODY_MAX),
+      body: plan.slice(0, BODY_MAX),
+      // Урезанный план с телефона не одобрить (ADR 0259): одобрение ушло бы и на невидимый хвост.
+      detailCut: plan.length > BODY_MAX,
       actions: [action('approve', { primary: true }), action('revise'), SHOW_RUN],
     })
   }
@@ -135,7 +130,7 @@ export const askItem = (run: TaskRun, ask: CardAsk): InboxItem => {
     kind: 'permission',
     body: ask.description,
     tool: ask.toolName,
-    detail: permissionDetail(ask),
+    ...permissionDetail(ask),
     actions: [action('allow', { primary: true }), action('deny'), SHOW_RUN],
   })
 }

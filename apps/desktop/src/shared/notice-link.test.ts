@@ -17,6 +17,7 @@ const item = (patch: Partial<InboxItem> = {}): InboxItem => ({
   questions: [],
   tool: '',
   detail: '',
+  detailCut: false,
   reason: '',
   requestId: '',
   createdAt: 1,

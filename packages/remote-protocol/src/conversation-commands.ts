@@ -26,7 +26,16 @@ const QUEUED_ID = z.string().regex(/^[A-Za-z0-9-]{1,80}$/)
 export const MAX_ASIDE_CHARS = 20_000
 
 const DECISION = z.discriminatedUnion('kind', [
-  z.object({ kind: z.literal('permission'), allow: z.boolean(), message: TEXT.optional() }),
+  /**
+   * always - «разрешать и дальше» (ADR 0259): правилом в настройках проекта или режимом разговора,
+   * смотря что предложил CLI (PendingWire.alwaysKind). Нет поля - один раз.
+   */
+  z.object({
+    kind: z.literal('permission'),
+    allow: z.boolean(),
+    always: z.boolean().optional(),
+    message: TEXT.optional(),
+  }),
   z.object({
     kind: z.literal('question'),
     answers: z.record(z.string().max(2000), z.string().max(10_000)),
@@ -113,6 +122,21 @@ export const CONVERSATION_ARGS = {
     permissionMode: z.enum(PERMISSION_MODES).optional(),
     fast: z.boolean().optional(),
   }),
+  /**
+   * Закрыть вкладку, как крестик окна (ADR 0259): процесс гаснет, разговор остаётся в истории и в
+   * «Recently closed» окна. Удаление насовсем - conversation.delete.
+   */
+  'conversation.close': z.object({ conversationId: CONVERSATION_ID }),
+  /**
+   * Форк в новой вкладке (ADR 0259): весь разговор на сейчас или до сообщения человека
+   * beforeMessageId. Итог - id новой вкладки.
+   */
+  'conversation.fork': z.object({
+    conversationId: CONVERSATION_ID,
+    beforeMessageId: MESSAGE_ID.nullable(),
+  }),
+  /** Закрепить вкладку с её группой форков или открепить (ADR 0259). */
+  'conversation.pin': z.object({ conversationId: CONVERSATION_ID, pinned: z.boolean() }),
   'conversation.rename': z.object({
     conversationId: CONVERSATION_ID,
     title: z.string().trim().min(1).max(100),
@@ -209,6 +233,9 @@ export const CONVERSATION_LIMITS: Readonly<Record<keyof typeof CONVERSATION_ARGS
   'conversation.stopTask': 20,
   'conversation.cancelCarryOn': 10,
   'conversation.new': 10,
+  'conversation.close': 10,
+  'conversation.fork': 10,
+  'conversation.pin': 20,
   'conversation.rename': 20,
   'conversation.setModel': 20,
   'conversation.setEffort': 20,

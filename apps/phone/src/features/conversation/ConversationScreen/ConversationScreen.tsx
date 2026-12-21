@@ -6,6 +6,7 @@ import { EmptyState } from '@agentic-workstation/ui/EmptyState'
 import { IconButton } from '@agentic-workstation/ui/IconButton'
 
 import { useDeleteConversation } from '../conversation-delete.hooks'
+import { useTabActions } from '../conversation-tabs.hooks'
 import { useConversationSlash } from '../slash.hooks'
 import { Feed } from '../Feed/Feed'
 import { QuoteButton } from '../QuoteButton/QuoteButton'
@@ -49,6 +50,7 @@ export const ConversationScreen = ({ route }: { route: RouteOf<'conversation'> }
   const { conversation, feed, inventory } = screen
   const provider = inventory?.providers.find((one) => one.id === conversation?.provider)
   const sheets = useConversationSheets(provider, route, canReadAloud(inventory))
+  const tab = useTabActions(route, provider)
   const working = useWorkingText(conversation, inventory)
   const draftKey = `${route.agentId}|${route.conversationId}`
   const slash = useConversationSlash({
@@ -177,6 +179,7 @@ export const ConversationScreen = ({ route }: { route: RouteOf<'conversation'> }
           capsules={capsules}
           offset={offset}
           deletion={deletion}
+          tab={tab}
         />
       )}
     </Screen>

@@ -3,6 +3,7 @@ import type { PlanningRevisions } from '@agentic-workstation/remote-protocol/pla
 
 import type { BridgePorts } from './bridge-ports'
 import type { StatusClock } from './conversation-wire'
+import { deskWire } from './desk-wire'
 import type { Redact } from './fit'
 import { fitValue } from './fit'
 import { inboxSummary } from './inbox-wire'
@@ -132,6 +133,7 @@ export class InventoryDesk {
       voice: ports.voice?.capability,
       planning: planningRevisions(ports),
       inbox: inboxSummary(ports.inbox),
+      desk: deskWire(ports.desk),
     })
     const fitted = fitValue(inventory, undefined, this.host.redact())
 

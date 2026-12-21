@@ -1,0 +1,20 @@
+@use '@agentic-workstation/ui/mixins' as *;
+
+.question {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.header {
+  @include caps-label;
+
+  color: var(--color-fg-subtle);
+}
+
+.lead {
+  margin: 0;
+  color: var(--color-fg-strong);
+  font-size: var(--font-size-md);
+  overflow-wrap: anywhere;
+}

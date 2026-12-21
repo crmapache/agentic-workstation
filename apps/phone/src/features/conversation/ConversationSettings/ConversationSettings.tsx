@@ -11,6 +11,7 @@ import { Modal } from '@agentic-workstation/ui/Modal'
 import { Section } from '@agentic-workstation/ui/Section'
 import { TextField } from '@agentic-workstation/ui/TextField'
 
+import type { useTabActions } from '../conversation-tabs.hooks'
 import { modelOptions, effortOptions } from '../../../lib/options.utils'
 import { useCommand } from '../../../state/commands.hooks'
 import { ConfirmDialog } from '../../../shell/ConfirmDialog/ConfirmDialog'
@@ -19,14 +20,16 @@ import styles from './ConversationSettings.module.scss'
 import { fastOffered, modesOffered } from './ConversationSettings.utils'
 import { FastMode } from './parts/FastMode'
 import { ModeChoice } from './parts/ModeChoice'
+import { TabActions } from './parts/TabActions'
 
 type Effort = CommandArgs<'conversation.setEffort'>['effort']
 
 /**
  * Настройки живого разговора: имя, модель, усилие и режим разрешений - в порядке индикатора под
  * полем окна IDE, - и быстрый режим (у модели, которая его умеет). Режим - любой, что окно даёт
- * этой вкладке (ADR 0076): разговор можно оставить работать самого. Внизу, отдельно, - удалить
- * разговор насовсем, через «точно?» с последствием словами (ADR 0155).
+ * этой вкладке (ADR 0076): разговор можно оставить работать самого. Вкладка окна - закрепить,
+ * форкнуть, закрыть (ADR 0259). Внизу, отдельно, - удалить разговор насовсем, через «точно?» с
+ * последствием словами (ADR 0155).
  */
 export const ConversationSettings = ({
   open,
@@ -35,6 +38,7 @@ export const ConversationSettings = ({
   provider,
   canDelete,
   onDelete,
+  tab,
   onClose,
 }: {
   open: boolean
@@ -44,6 +48,8 @@ export const ConversationSettings = ({
   /** IDE умеет удалять разговор (CAP_DELETE): иначе кнопки нет. */
   canDelete: boolean
   onDelete: () => void
+  /** Вкладка окна (ADR 0259); у IDE постарше - без кнопок. */
+  tab: ReturnType<typeof useTabActions>
   onClose: () => void
 }) => {
   const { t } = useTranslation()
@@ -121,6 +127,7 @@ export const ConversationSettings = ({
           {fastOffered(conversation, provider) && (
             <FastMode agentId={agentId} conversation={conversation} />
           )}
+          {tab.available && <TabActions conversation={conversation} tab={tab} onDone={onClose} />}
         </div>
       </Modal>
       <ConfirmDialog

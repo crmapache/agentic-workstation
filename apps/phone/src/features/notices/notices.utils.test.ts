@@ -7,10 +7,12 @@ import type {
 
 import {
   planOf,
+  isBlind,
   footerOf,
   outcomeOf,
   sectionsOf,
   takesWords,
+  askedQuestions,
   hasComputerButtons,
 } from './notices.utils'
 
@@ -43,17 +45,44 @@ const item = (over: Partial<InboxItemWire> = {}): InboxItemWire => ({
   ...over,
 })
 
+const plan = (action: InboxActionWire, of: InboxItemWire = item()) => planOf(action, of)
+
 describe('кнопки уведомления на телефоне (ADR 0245)', () => {
   it('reply, run и dismiss жмутся в IDE; open - карточкой или ссылкой, прочее - за столом', () => {
-    expect(planOf(button({ id: 'a', kind: 'reply' }))).toBe('press')
-    expect(planOf(button({ id: 'a', kind: 'run' }))).toBe('press')
-    expect(planOf(button({ id: 'a', kind: 'dismiss' }))).toBe('press')
-    expect(
-      planOf(button({ id: 'a', kind: 'open', card: { projectKey: 'p-x', cardId: 'c1' } })),
-    ).toBe('card')
-    expect(planOf(button({ id: 'a', kind: 'open', url: 'https://ci.example/7' }))).toBe('link')
-    expect(planOf(button({ id: 'a', kind: 'open' }))).toBe('computer')
-    expect(planOf(button({ id: 'a', kind: 'allow' }))).toBe('computer')
+    expect(plan(button({ id: 'a', kind: 'reply' }))).toBe('press')
+    expect(plan(button({ id: 'a', kind: 'run' }))).toBe('press')
+    expect(plan(button({ id: 'a', kind: 'dismiss' }))).toBe('press')
+    expect(plan(button({ id: 'a', kind: 'open', card: { projectKey: 'p-x', cardId: 'c1' } }))).toBe(
+      'card',
+    )
+    expect(plan(button({ id: 'a', kind: 'open', url: 'https://ci.example/7' }))).toBe('link')
+    expect(plan(button({ id: 'a', kind: 'open' }))).toBe('computer')
+    expect(plan(button({ id: 'a', kind: 'approve', atPhone: false }))).toBe('computer')
+  })
+
+  it('allow и deny - когда IDE их принимает; IDE постарше без пометки - за столом (ADR 0257)', () => {
+    expect(plan(button({ id: 'a', kind: 'allow', atPhone: true }))).toBe('press')
+    expect(plan(button({ id: 'a', kind: 'deny', atPhone: true }))).toBe('press')
+    expect(plan(button({ id: 'a', kind: 'allow', atPhone: false }))).toBe('computer')
+    expect(plan(button({ id: 'a', kind: 'allow' }))).toBe('computer')
+    // Вид, которого этот телефон не знает: нажать его он не умеет, что бы ни говорила IDE.
+    expect(plan(button({ id: 'a', kind: 'resetCache', atPhone: true }))).toBe('computer')
+  })
+
+  it('просьба не целиком: своя плашка вместо строки «за столом», deny работает', () => {
+    const blind = item({
+      kind: 'permission',
+      truncated: true,
+      actions: [
+        button({ id: 'yes', kind: 'allow', atPhone: false }),
+        button({ id: 'no', kind: 'deny', atPhone: true }),
+      ],
+    })
+
+    expect(isBlind(blind)).toBe(true)
+    expect(isBlind({ ...blind, doneAt: 5 })).toBe(false)
+    expect(hasComputerButtons(blind)).toBe(false)
+    expect(footerOf(blind).needsDismiss).toBe(false)
   })
 
   it('поле своих слов - только у открытого с reply или run; погашенные кнопки - строкой', () => {
@@ -75,9 +104,11 @@ describe('кнопки уведомления на телефоне (ADR 0245)',
 
     expect(footerOf(own)).toEqual({
       actions: [expect.objectContaining({ id: 'r' }), expect.objectContaining({ id: 'd' })],
-      ownDismiss: true,
+      needsDismiss: false,
     })
-    expect(footerOf(item()).ownDismiss).toBe(false)
+    expect(footerOf(item()).needsDismiss).toBe(true)
+    // deny, который телефон не нажмёт, закрыть не заменяет.
+    expect(footerOf(item({ actions: [button({ id: 'n', kind: 'deny' })] })).needsDismiss).toBe(true)
   })
 })
 
@@ -95,5 +126,39 @@ describe('лента уведомлений', () => {
       outcomeOf(item({ outcome: 'run', actions: [button({ id: 'b0', kind: 'run' })] })),
     ).toEqual({ kind: 'action', key: 'run' })
     expect(outcomeOf(item({ outcome: 'Ship it' }))).toEqual({ kind: 'text', text: 'Ship it' })
+  })
+})
+
+describe('кнопки прогона, календаря и хранилища (ADR 0259)', () => {
+  const RUN = { projectKey: 'p-x', runId: 'r1' }
+
+  it('прогон и его разговор - своими экранами, если прогон назван; календарь - всегда', () => {
+    expect(plan(button({ id: 's', kind: 'showRun' }), item({ run: RUN }))).toBe('run')
+    expect(plan(button({ id: 's', kind: 'showRun' }))).toBe('computer')
+    expect(plan(button({ id: 'c', kind: 'openChat' }), item({ run: RUN }))).toBe('chat')
+    expect(plan(button({ id: 'k', kind: 'showCalendar' }))).toBe('calendar')
+    expect(
+      plan(
+        button({ id: 'v', kind: 'openVault', entry: 'e1' }),
+        item({ project: { key: 'p-x', name: 'x' } }),
+      ),
+    ).toBe('vault')
+    expect(plan(button({ id: 'v', kind: 'openVault', entry: 'e1' }))).toBe('computer')
+  })
+
+  it('план: Keep planning отказывает - общей «закрыть» рядом нет; вопросы - формой, урезанные - нет', () => {
+    const planned = item({
+      kind: 'plan',
+      actions: [
+        button({ id: 'a', kind: 'approve', atPhone: true }),
+        button({ id: 'r', kind: 'revise', atPhone: true }),
+      ],
+    })
+    const questions = [{ question: 'Q?', header: '', options: [], multiSelect: false }]
+
+    expect(footerOf(planned).needsDismiss).toBe(false)
+    expect(askedQuestions(item({ kind: 'question', questions }))).toEqual(questions)
+    expect(askedQuestions(item({ kind: 'question', questions, truncated: true }))).toEqual([])
+    expect(askedQuestions(item({ kind: 'question', questions, doneAt: 5 }))).toEqual([])
   })
 })

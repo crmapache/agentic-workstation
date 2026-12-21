@@ -1,0 +1,52 @@
+@use '@agentic-workstation/ui/mixins' as *;
+
+// Где стоит репозиторий: ветка, сколько не ушло и счёт строк - одной строкой над файлами.
+// Подписи - на одной базовой линии (разного кегля и регистра), значок ветки - внутри строки текста
+// по середине её букв: у имени из строчных - строчных, иначе заглавных.
+.place {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-3);
+  margin: 0;
+  color: var(--color-fg-muted);
+  font-size: var(--font-size-sm);
+}
+
+.branch {
+  color: var(--color-fg);
+  white-space: nowrap;
+}
+
+.icon {
+  display: inline-block;
+  width: var(--size-icon-sm);
+  height: var(--size-icon-sm);
+  margin-right: var(--space-1);
+  vertical-align: calc((1cap - var(--size-icon-sm)) / 2);
+
+  [data-case='lower'] > & {
+    vertical-align: calc((1ex - var(--size-icon-sm)) / 2);
+  }
+}
+
+// Цифры строк - цифрами одной ширины, как столбец счёта у списка окна.
+.lines {
+  display: inline-flex;
+  gap: var(--space-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.added {
+  color: var(--color-success);
+}
+
+.deleted {
+  color: var(--color-danger);
+}
+
+.note {
+  margin: 0;
+  color: var(--color-fg-subtle);
+  font-size: var(--font-size-xs);
+}

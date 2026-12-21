@@ -1,7 +1,7 @@
 import { it, expect, describe } from 'vitest'
 
 import type { DraftToken } from '@shared/message-draft'
-import { noticeReferenceText } from '@shared/message-markup'
+import { noticeReferenceText, meetingReferenceText } from '@shared/message-markup'
 import { cardChip, groupChip, GROUP_REFERENCE_NOTE } from '@shared/tracker-link'
 
 import { chipLabel, chipTitle, collapsesPaste, truncateMiddle } from './chips.utils'
@@ -173,6 +173,28 @@ describe('черновик для модели', () => {
     expect(chipLabel(notice)).toBe('Draft for Anna')
     expect(chipTitle(notice)).toContain('Kind: message')
     expect(messageDraftOf({ tokens: sent, quotes: [] }).tokens).toEqual(sent)
+  })
+
+  it('встреча календаря (ADR 0258) - ссылка и снимок в теге; из транскрипта и буфера - снова чип', () => {
+    const meeting = {
+      kind: 'meeting' as const,
+      value: 'src|max@example.com/abc_1|',
+      text: 'Standup "daily"\nWhen: Mon, Dec 21, 2026\nWhere: @office',
+    }
+    const sent: DraftToken[] = [
+      { kind: 'chip', chip: meeting },
+      { kind: 'text', value: 'what do I prepare?' },
+    ]
+    const text = tokensText(sent, 0)
+
+    expect(text).toBe(`${meetingReferenceText(meeting)}what do I prepare?`)
+    expect(replayedDraft(text).tokens).toEqual(sent)
+    expect(clipboardTokens(clipboardHtml(sent))).toEqual(sent)
+    expect(clipboardTextOf([{ kind: 'chip', chip: meeting }])).toBe(
+      'aw://calendar/meeting/src%7Cmax%40example.com%2Fabc_1%7C',
+    )
+    expect(chipLabel(meeting)).toBe('Standup "daily"')
+    expect(chipTitle(meeting)).toContain('When: Mon')
   })
 
   it('тег внутри описания карточки - её текст, а не второй чип', () => {

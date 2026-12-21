@@ -372,7 +372,7 @@ describe('команды телефона', () => {
     expect(ide.state.conversations.some((one) => one.id === 'new-1')).toBe(false)
   })
 
-  it('сценарии: полки, запуск, очередь, прогон; закрыть очередь нельзя, незнакомое - отказ', async () => {
+  it('сценарии: полки, запуск, очередь, прогон, закрыть очередь; незнакомое - отказ', async () => {
     const { ide, command } = bridgeSetup()
     const key = projectKey(PROJECT_PATH)
     const shelves = await command('scenarios.shelves', { projectKey: key })
@@ -424,9 +424,13 @@ describe('команды телефона', () => {
     ).toMatchObject({ ok: false, code: 'runMoved' })
     expect(ide.calls).toHaveLength(before)
 
-    expect(
-      await command('scenarios.queue', { queueId: 'q1', action: { kind: 'close' } }),
-    ).toMatchObject({ ok: false, code: 'badArgs' })
+    // Закрыть очередь и отметить элемент сделанным - тем же действием очереди, что у окна (ADR 0259).
+    await command('scenarios.queue', { queueId: 'q1', action: { kind: 'markDone', itemId: 'i1' } })
+    await command('scenarios.queue', { queueId: 'q1', action: { kind: 'close' } })
+    expect(ide.calls.slice(-2)).toEqual([
+      { name: 'scenarios.act', args: ['q1', { kind: 'markDone', itemId: 'i1' }] },
+      { name: 'scenarios.act', args: ['q1', { kind: 'close' }] },
+    ])
     expect(await command('terminal.run', { command: 'ls' })).toMatchObject({
       ok: false,
       code: 'unknownCommand',

@@ -4,6 +4,7 @@ import type { CalendarEvent, CalendarState } from '@shared/calendar'
 import { IDLE_SYNC } from '@shared/calendar'
 import { meetingsOf, overlapsOf } from '@shared/calendar-overlaps'
 import { DEFAULT_CALENDAR_SETTINGS } from '@shared/calendar-settings'
+import { meetingLink, MEETING_DATA_NOTE } from '@shared/meeting-link'
 
 import type { CalendarPort, WorkstationPorts } from '../../../workstation/workstation-link'
 import { CALENDAR_TOOLS } from './calendar-tools'
@@ -60,6 +61,11 @@ const portsWith = (synced: boolean[] = []): WorkstationPorts => {
   const calendar: CalendarPort = {
     state: () => STATE,
     meetingsIn: () => ({ meetings, overlaps: overlapsOf(meetings) }),
+    meetingOf: (key) => {
+      const meeting = meetings.find((one) => one.key === key)
+
+      return meeting ? { meeting, clashing: true } : null
+    },
     sync: (withAi) => {
       synced.push(withAi)
 
@@ -111,6 +117,21 @@ describe('calendar tools', () => {
     expect(overlap?.first.title).toBe('Client call')
     expect(overlap?.second.title).toBe('Review')
     expect(overlap?.start).toMatch(/T10:30/)
+  })
+
+  it('reads one meeting by its link and says why a gone one is not there (ADR 0258)', async () => {
+    const read = (meeting: string) => tool('calendar_meeting').run({ meeting }, portsWith(), call)
+
+    expect(tool('calendar_meeting').access).toBe('read')
+    await expect(read(meetingLink('Client call'))).resolves.toMatchObject({
+      note: MEETING_DATA_NOTE,
+      link: 'aw://calendar/meeting/Client%20call',
+      title: 'Client call',
+      calendars: ['Work Outlook'],
+      overlaps_another: true,
+    })
+    await expect(read(meetingLink('Moved'))).rejects.toThrow(/not in the calendar now/)
+    await expect(read('')).rejects.toThrow()
   })
 
   it('checks the period', async () => {

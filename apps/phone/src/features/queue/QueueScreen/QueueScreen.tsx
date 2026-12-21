@@ -2,18 +2,18 @@ import { useState } from 'react'
 import { ListX, Pencil } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
-import { Button } from '@agentic-workstation/ui/Button'
-import { Card } from '@agentic-workstation/ui/Card'
 import { EmptyState } from '@agentic-workstation/ui/EmptyState'
 import { IconButton } from '@agentic-workstation/ui/IconButton'
 
 import type { RouteOf } from '../../../lib/route.types'
+import { useDesk } from '../../../state/desk.queries'
 import { LinkWait } from '../../../shell/LinkWait/LinkWait'
 import { Screen } from '../../../shell/Screen/Screen'
 import { TextDialog } from '../../../shell/TextDialog/TextDialog'
 import { useQueueScreen } from './QueueScreen.hooks'
-import { holdCarriesOn } from './QueueScreen.utils'
 import { CurrentRun } from './parts/CurrentRun'
+import { QueueClose } from './parts/QueueClose'
+import { QueueHold } from './parts/QueueHold'
 import { QueueItems } from './parts/QueueItems'
 import { QueueRest } from './parts/QueueRest'
 import { QueueTurn } from './parts/QueueTurn'
@@ -22,13 +22,16 @@ import { QueueTurn } from './parts/QueueTurn'
  * Очередь сценариев: идущий прогон (пауза, продолжить, стоп, остановиться после него), элементы
  * по порядку, ждущие - переставить, убрать, остановиться после них; спит ли она вне рабочих часов
  * и ждёт ли своей очереди к папке проекта.
- * Закрыть очередь, удалить её worktree и поменять рабочие часы с телефона нельзя.
+ * Закрыть очередь и отметить вставший элемент сделанным - у IDE, которая это принимает (ADR 0259);
+ * удалить worktree и поменять рабочие часы - за компьютером.
  */
 export const QueueScreen = ({ route }: { route: RouteOf<'queue'> }) => {
   const { t } = useTranslation()
   const screen = useQueueScreen(route)
   const { message, queue, run } = screen
   const [isRenaming, setIsRenaming] = useState(false)
+  // IDE постарше закрытия и отметки не знает: их кнопок у неё нет (ADR 0259).
+  const desk = useDesk(route.agentId) !== null
 
   if (!message || !queue) {
     return (
@@ -52,26 +55,17 @@ export const QueueScreen = ({ route }: { route: RouteOf<'queue'> }) => {
       agentId={route.agentId}
 
       actions={
-        <IconButton
-          icon={Pencil}
-          size="touch"
-          label={t('queue.rename')}
-          onClick={() => setIsRenaming(true)}
-        />
-      }>
-      {queue.hold && (
-        <Card
-          title={t('queue.heldTitle')}
-          description={t(`queue.holdReason.${queue.hold.reason}`, { defaultValue: '' })}>
-          <Button
+        <>
+          <IconButton
+            icon={Pencil}
             size="touch"
-            variant="primary"
-            disabled={screen.busy}
-            onClick={() => screen.queueAction({ kind: 'resume' })}>
-            {t(holdCarriesOn(queue) ? 'queue.carryOn' : 'queue.resume')}
-          </Button>
-        </Card>
-      )}
+            label={t('queue.rename')}
+            onClick={() => setIsRenaming(true)}
+          />
+          {desk && queue.closedAt === 0 && <QueueClose queue={queue} screen={screen} />}
+        </>
+      }>
+      {queue.hold && <QueueHold queue={queue} screen={screen} canMarkDone={desk} />}
       {queue.nap && <QueueRest nap={queue.nap} queue={queue} offset={screen.offset} />}
       {queue.wait && <QueueTurn wait={queue.wait} screen={screen} />}
       {run && <CurrentRun route={route} queue={queue} run={run} screen={screen} />}

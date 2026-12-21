@@ -1,6 +1,6 @@
 import type { InboxItem, InboxKind, InboxAction, InboxItemState } from './inbox'
 import { outcomeOf, inboxStateOf } from './inbox'
-import { inertTags } from './inert-tags'
+import { quietLine, quietText } from './inert-tags'
 import { localIso } from './local-time'
 import { wordOf, BUTTON_WORDS, REASON_WORDS, FAILURE_WORDS } from './notice-words'
 
@@ -33,31 +33,8 @@ export type NoticeFacts = {
   text: string
 }
 
-/**
- * Теги, которыми IDE и CLI подписывают, чьи слова внутри. В тексте уведомления бывает письмо
- * чужого человека, и такой тег в нём - подделка или случайность: гасится. Служебные вставки
- * (`system-reminder`, `task-notification`) лента ещё и вырезает - вместе с остатком чипа.
- */
-const FRAME_TAGS = [
-  'ide-notification',
-  'tracker-card',
-  'tracker-group',
-  'calendar-overlap',
-  'person-words',
-  'agent-words',
-  'check-output',
-  'system-reminder',
-  'task-notification',
-  'command-name',
-  'command-message',
-]
-
-const quiet = (text: string): string => inertTags(text, FRAME_TAGS).trim()
-
-/** Строка факта: перевод строки внутри заголовка или подписи подделал бы соседнюю строку. */
-const line = (text: string): string => quiet(text.replace(/\s+/g, ' '))
-
-const buttonLabel = (action: InboxAction): string => line(action.label) || BUTTON_WORDS[action.kind]
+const buttonLabel = (action: InboxAction): string =>
+  quietLine(action.label) || BUTTON_WORDS[action.kind]
 
 /**
  * Кнопка подписью, у open - ещё и цель. Слова, которые несут run (`InboxRunTarget.text`) и reply
@@ -66,11 +43,11 @@ const buttonLabel = (action: InboxAction): string => line(action.label) || BUTTO
  */
 const buttonFact = (action: InboxAction): NoticeButtonFact => ({
   label: buttonLabel(action),
-  ...(action.kind === 'open' && action.value && { opens: line(action.value) }),
+  ...(action.kind === 'open' && action.value && { opens: quietLine(action.value) }),
 })
 
 const fromOf = ({ origin, source }: InboxItem): string => {
-  const name = line(source)
+  const name = quietLine(source)
   const named = name ? ` "${name}"` : ''
 
   if (origin.kind === 'task') return `scheduled task${named}`
@@ -93,7 +70,7 @@ const closedBy = (item: InboxItem): string => {
   if (outcome.kind === 'word') return CLOSED_WORDS[outcome.key]
   if (outcome.kind === 'action') return `the person pressed "${BUTTON_WORDS[outcome.key]}"`
 
-  const said = line(outcome.text)
+  const said = quietLine(outcome.text)
 
   if (!said) return 'closed'
 
@@ -126,14 +103,14 @@ const essenceOf = (item: InboxItem): string => {
     item.kind === 'failure' ? item.detail : reason,
   ]
     .filter((part): part is string => Boolean(part))
-    .map(quiet)
+    .map(quietText)
     .join('\n\n')
 }
 
 export const noticeFacts = (item: InboxItem, project: NoticeProject | null): NoticeFacts => ({
   kind: item.kind,
-  title: line(item.title),
-  ...(project && { project: `${line(project.name)} (${line(project.path)})` }),
+  title: quietLine(item.title),
+  ...(project && { project: `${quietLine(project.name)} (${quietLine(project.path)})` }),
   from: fromOf(item),
   ...(item.arrivedAt
     ? { shownAt: localIso(item.arrivedAt) }

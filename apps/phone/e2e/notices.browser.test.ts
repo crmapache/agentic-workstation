@@ -18,7 +18,8 @@ import { SHOTS, IPHONE, shotOf, VIEWPORT } from './phone-page'
 /**
  * Уведомления IDE на телефоне насквозь (ADR 0243, 0245): вкладка Inbox с числом ждущих, лента
  * открытых и закрытых (ход запуска кнопкой run - словом), экран уведомления с кнопками и нажатие
- * run со словами человека - через настоящий релей и мост IDE с подделкой ленты.
+ * run со словами человека, ответ на разрешение хранилища (ADR 0257) - через настоящий релей и мост
+ * IDE с подделкой ленты.
  */
 
 const DIST = join(import.meta.dirname, '..', 'dist')
@@ -76,6 +77,36 @@ beforeAll(async () => {
           primary: true,
           run: { kind: 'task', taskId: 't2', text: '' },
         }),
+      ],
+    }),
+    noticeOf({
+      id: '0e0b5a54-7a51-4f43-9d0e-6a1c2b3d4e04',
+      kind: 'permission',
+      tone: 'attention',
+      title: 'Claude Code · Insurance wants to change “Insurance portal”',
+      body: 'The AI asks to change this Vault entry. Nothing changes until you press Apply.',
+      source: 'Claude Code · Insurance',
+      tool: 'Vault',
+      detail: 'username: anna@example.com → 201630501\n+ field Account email: anna@example.com',
+      actions: [
+        buttonOf({ id: 'yes', kind: 'allow', label: 'Apply', value: 'yes', primary: true }),
+        buttonOf({ id: 'no', kind: 'deny', label: 'Deny' }),
+      ],
+    }),
+    noticeOf({
+      id: '0e0b5a54-7a51-4f43-9d0e-6a1c2b3d4e05',
+      kind: 'permission',
+      tone: 'attention',
+      title: 'Release watcher',
+      source: 'Release watcher',
+      tool: 'Bash',
+      detail: 'x'.repeat(60),
+      detailCut: true,
+      origin: { kind: 'task', taskId: 't3', runId: 'r3' },
+      actions: [
+        buttonOf({ id: 'allow', kind: 'allow', primary: true }),
+        buttonOf({ id: 'deny', kind: 'deny' }),
+        buttonOf({ id: 'showRun', kind: 'showRun' }),
       ],
     }),
     noticeOf({
@@ -144,5 +175,33 @@ describe('уведомления на телефоне', () => {
           answers: null,
         },
       ])
+  }, 600_000)
+
+  it('разрешение: Apply жмётся, урезанное - только Deny', async () => {
+    const shot = shotOf(page)
+
+    await page.goBack()
+    await page.getByText('Insurance portal').click()
+
+    const apply = page.getByRole('button', { name: 'Apply' })
+
+    await apply.waitFor()
+    await shot('notices-permission')
+    expect(await apply.isEnabled()).toBe(true)
+    expect(await page.getByRole('button', { name: 'Deny' }).isEnabled()).toBe(true)
+    expect(await page.getByRole('button', { name: 'Dismiss' }).count()).toBe(0)
+    expect(await page.getByText('only at the computer').count()).toBe(0)
+
+    await apply.click()
+    await expect
+      .poll(() => pressed.filter((call) => call[0] === 'act').at(-1)?.[1])
+      .toMatchObject({ itemId: '0e0b5a54-7a51-4f43-9d0e-6a1c2b3d4e04', actionId: 'yes' })
+
+    await page.goBack()
+    await page.getByText('Release watcher').first().click()
+    await page.getByText('Too long to review').waitFor()
+    await shot('notices-permission-cut')
+    expect(await page.getByRole('button', { name: 'Allow' }).isDisabled()).toBe(true)
+    expect(await page.getByRole('button', { name: 'Deny' }).isEnabled()).toBe(true)
   }, 600_000)
 })

@@ -32,7 +32,17 @@ export const NoticeRow = ({
   const open = isOpen(item)
   const loud = open && item.level === 'attention'
   const from = item.source && item.source !== item.title ? item.source : ''
-  const description = [item.project?.name, from, momentText(item.arrivedAt - offset, now)]
+  // Запланированное ещё не показано (ADR 0259): когда придёт - первым, это и есть его суть.
+  const later = item.arrivedAt === 0
+  const description = (
+    later
+      ? [
+          t('notices.shows', { at: momentText((item.deliverAt ?? 0) - offset, now) }),
+          item.project?.name,
+          from,
+        ]
+      : [item.project?.name, from, momentText(item.arrivedAt - offset, now)]
+  )
     .filter(Boolean)
     .join(' · ')
 
@@ -54,6 +64,7 @@ export const NoticeRow = ({
           </span>
         ) : (
           open &&
+          !later &&
           item.readAt === 0 && (
             <Badge tone="accent" variant="soft">
               {t('notices.unread')}

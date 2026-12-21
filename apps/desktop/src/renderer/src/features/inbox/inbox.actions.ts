@@ -9,6 +9,7 @@ import { useLayoutStore } from '../../state/layout.store'
 import { QUERY_KEYS } from '../../state/query-keys'
 import { useTaskRunStore } from '../../state/task-run.store'
 import { runProviderOf } from '../../state/tasks.queries'
+import { useVaultRevealStore } from '../../state/vault-reveal.store'
 import { useInboxStore } from './inbox.store'
 
 /**
@@ -50,6 +51,10 @@ export const useInboxActions = () => {
       useLayoutStore.getState().showMainView('calendar')
     }
 
+    // Запись, которую ИИ просит заполнить (ADR 0260): хранилище - вид проекта, поэтому сначала его
+    // проект вкладкой, потом вид и окно записи.
+    if (action.kind === 'openVault') await revealEntry(item, action.value)
+
     const ok = took(
       await invoke('inbox:act', { itemId: item.id, actionId: action.id, text, answers }),
     )
@@ -67,6 +72,20 @@ export const useInboxActions = () => {
     }
 
     return ok
+  }
+
+  const revealEntry = async (item: InboxItem, entryId: string) => {
+    try {
+      queryClient.setQueryData(
+        QUERY_KEYS.workspace,
+        await invoke('inbox:openProject', { itemId: item.id }),
+      )
+    } catch {
+      // Проект уже закрыт и папки нет: вид откроется на нынешнем проекте, запись в нём не найдётся.
+    }
+
+    useVaultRevealStore.getState().reveal(item.projectPath, entryId)
+    useLayoutStore.getState().showMainView('vault')
   }
 
   const dismiss = async (itemIds: string[]) => {

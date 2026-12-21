@@ -3,7 +3,7 @@ import { it, expect, describe } from 'vitest'
 
 import type { QueueWire, QueueItemWire } from '@agentic-workstation/remote-protocol/wire-types'
 
-import { itemFacts, inputsText, holdCarriesOn } from './QueueScreen.utils'
+import { itemFacts, inputsText, holdCarriesOn, heldUnfinished } from './QueueScreen.utils'
 
 const t = ((key: string, options?: { code?: string }) =>
   `${key}:${options?.code ?? ''}`) as unknown as TFunction
@@ -38,5 +38,23 @@ describe('кнопка остановленной очереди', () => {
     expect(holdCarriesOn(queue([item('a', 'done'), item('b', 'waiting')], 'a'))).toBe(false)
     expect(holdCarriesOn(queue([item('a', 'stopped')], 'a'))).toBe(false)
     expect(holdCarriesOn(queue([item('a', 'stopped'), item('b', 'waiting')], null))).toBe(false)
+  })
+})
+
+describe('отметить вставшее сделанным (ADR 0259)', () => {
+  it('только несделанное, на котором очередь стоит', () => {
+    const queue = {
+      hold: { reason: 'failed', itemId: 'a', at: 1 },
+      items: [
+        { id: 'a', state: 'failed', scenarioName: 'Build' },
+        { id: 'b', state: 'waiting', scenarioName: 'Ship' },
+      ],
+    } as unknown as QueueWire
+
+    expect(heldUnfinished(queue)?.id).toBe('a')
+    expect(heldUnfinished({ ...queue, hold: null })).toBeNull()
+    expect(
+      heldUnfinished({ ...queue, hold: { reason: 'stopAfter', itemId: 'b', at: 1 } }),
+    ).toBeNull()
   })
 })

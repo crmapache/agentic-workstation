@@ -25,7 +25,7 @@ import { EventPeople } from './parts/EventPeople'
  */
 export const EventScreen = ({ route }: { route: RouteOf<'event'> }) => {
   const { t } = useTranslation()
-  const { calendar, data, meeting, now, partners } = useEventScreen(route)
+  const { calendar, data, meeting, now, partners, marking, handleMark } = useEventScreen(route)
   const tag = meeting ? statusTagOf(meeting) : null
   const startsIn = meeting ? startsInOf(t, meeting, now) : null
 
@@ -93,7 +93,18 @@ export const EventScreen = ({ route }: { route: RouteOf<'event'> }) => {
               icon={TriangleAlert}
               role="none"
               label={t('calendar.overlap')}
-              detail={clockRangeOf(overlap.start, overlap.end, data.clock)}>
+              detail={clockRangeOf(overlap.start, overlap.end, data.clock)}
+              actions={
+                handleMark && (
+                  <Button
+                    variant="tinted"
+                    size="touch"
+                    disabled={marking}
+                    onClick={() => handleMark(overlap.key, !overlap.seen)}>
+                    {t(overlap.seen ? 'calendarSources.markUnseen' : 'calendarSources.markSeen')}
+                  </Button>
+                )
+              }>
               {other.title || t('calendar.noTitle')}
             </Notice>
           ))}

@@ -275,7 +275,7 @@ describe('SecretAccess', () => {
     const kit = await secretsKit()
     const told: string[] = []
 
-    kit.access.announce = (_caller, _who, title) => told.push(title)
+    kit.access.announce = (_caller, _who, entry) => told.push(entry.title)
 
     const made = await kit.access.prepare(caller, {
       title: 'Stripe test',

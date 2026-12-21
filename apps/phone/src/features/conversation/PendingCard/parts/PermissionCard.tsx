@@ -13,9 +13,10 @@ import { PathText } from '../../../../shell/PathText/PathText'
 import { TooLongNote } from '../../../../shell/TooLongNote/TooLongNote'
 
 /**
- * Разрешение на вызов: один раз или нет. «Разрешать всегда» решают только за столом. Вызов -
+ * Разрешение на вызов: один раз, «и дальше» или нет. «И дальше» (ADR 0259) - то, что предложил CLI:
+ * правилом в настройках проекта или режимом разговора, - теми же словами, что у окна. Вызов -
  * целиком, в своём прокручиваемом блоке; слова модели о нём - отдельно и подписаны как её. Вопрос,
- * урезанный по дороге, одобрить нельзя - только отказать.
+ * урезанный по дороге, одобрить нельзя ни разу, ни навсегда - только отказать.
  */
 export const PermissionCard = ({
   pending,
@@ -36,7 +37,12 @@ export const PermissionCard = ({
       ...(message.trim() && { message: message.trim() }),
     })
 
-  const handleAllow = () => onDecide(pending.requestId, { kind: 'permission', allow: true })
+  const handleAllow = (always: boolean) =>
+    onDecide(pending.requestId, {
+      kind: 'permission',
+      allow: true,
+      ...(always && { always: true }),
+    })
 
   return (
     <Dock
@@ -44,16 +50,31 @@ export const PermissionCard = ({
       title={t('pending.permission.title', { tool: pending.toolName })}
       description={pendingCount > 1 ? t('pending.more', { count: pendingCount - 1 }) : undefined}
       actions={
-        <>
+        <div className={styles.decide}>
           <Button size="touch" variant="danger" disabled={busy} onClick={handleDeny}>
             {t('pending.permission.deny')}
           </Button>
+          {!blind && pending.alwaysKind && (
+            <div className={styles.wide}>
+              <Button size="touch" disabled={busy} onClick={() => handleAllow(true)}>
+                {t(
+                  pending.alwaysKind === 'mode'
+                    ? 'pending.permission.allowSession'
+                    : 'pending.permission.allowAlways',
+                )}
+              </Button>
+            </div>
+          )}
           {!blind && (
-            <Button size="touch" variant="primary" disabled={busy} onClick={handleAllow}>
+            <Button
+              size="touch"
+              variant="primary"
+              disabled={busy}
+              onClick={() => handleAllow(false)}>
               {t('pending.permission.allowOnce')}
             </Button>
           )}
-        </>
+        </div>
       }>
       {blind && <TooLongNote />}
       {pending.description && pending.description !== detail && (

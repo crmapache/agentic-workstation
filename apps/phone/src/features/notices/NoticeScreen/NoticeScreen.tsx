@@ -6,12 +6,14 @@ import { Notice } from '@agentic-workstation/ui/Notice'
 import { TextArea } from '@agentic-workstation/ui/TextArea'
 
 import { WORDS_MAX } from '../notices.constants'
-import { isOpen, takesWords, hasComputerButtons } from '../notices.utils'
+import { isOpen, isBlind, takesWords, askedQuestions, hasComputerButtons } from '../notices.utils'
 import type { RouteOf } from '../../../lib/route.types'
 import { LinkWait } from '../../../shell/LinkWait/LinkWait'
 import { LoadFailed } from '../../../shell/LoadFailed/LoadFailed'
 import { Markdown } from '../../../shell/Markdown/Markdown'
+import { QuestionFields } from '../../../shell/QuestionFields/QuestionFields'
 import { Screen } from '../../../shell/Screen/Screen'
+import { TooLongNote } from '../../../shell/TooLongNote/TooLongNote'
 import { useNoticeScreen } from './NoticeScreen.hooks'
 import styles from './NoticeScreen.module.scss'
 import { NoticeButtons } from './parts/NoticeButtons'
@@ -24,14 +26,18 @@ import { NoticeHead } from './parts/NoticeHead'
  */
 export const NoticeScreen = ({ route }: { route: RouteOf<'notice'> }) => {
   const { t } = useTranslation()
-  const { agentId, inbox, item, words, setWords, now, offset } = useNoticeScreen(route)
+  const { agentId, inbox, item, words, setWords, answers, now, offset } = useNoticeScreen(route)
+  const questions = item ? askedQuestions(item) : []
 
   return (
     <Screen
       title={t(`notices.kinds.${item?.kind ?? 'none'}`, { defaultValue: t('notices.notice') })}
       agentId={agentId}
       footer={
-        item && isOpen(item) && <NoticeButtons agentId={agentId} item={item} words={words} />
+        item &&
+        isOpen(item) && (
+          <NoticeButtons agentId={agentId} item={item} words={words} answers={answers} />
+        )
       }>
       {!inbox.data && !inbox.isError && <LinkWait agentId={agentId} label={t('notices.loading')} />}
       {inbox.isError && !inbox.data && (
@@ -50,6 +56,8 @@ export const NoticeScreen = ({ route }: { route: RouteOf<'notice'> }) => {
               <Markdown text={item.body} />
             </div>
           )}
+          {questions.length > 0 && <QuestionFields questions={questions} state={answers} />}
+          {isBlind(item) && <TooLongNote />}
           {hasComputerButtons(item) && <Notice tone="neutral">{t('notices.atComputer')}</Notice>}
           {takesWords(item) && (
             <TextArea

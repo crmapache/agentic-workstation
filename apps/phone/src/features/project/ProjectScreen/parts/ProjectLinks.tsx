@@ -1,8 +1,17 @@
-import { Search, History, Workflow, FolderKanban } from 'lucide-react'
+import {
+  Timer,
+  Search,
+  History,
+  KeyRound,
+  Workflow,
+  FolderKanban,
+  GitCompareArrows,
+} from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
 import styles from '../ProjectScreen.module.scss'
 import { useRouter } from '../../../../lib/router.store'
+import { useDesk } from '../../../../state/desk.queries'
 import { usePlanningRevisions } from '../../../../state/planning.queries'
 import { ListGroup } from '../../../../shell/ListGroup/ListGroup'
 import { ListRow } from '../../../../shell/ListRow/ListRow'
@@ -24,6 +33,7 @@ export const ProjectLinks = ({
   const { t } = useTranslation()
   const navigate = useRouter((state) => state.navigate)
   const planning = usePlanningRevisions(agentId)
+  const desk = useDesk(agentId)
 
   return (
     <ListGroup label={t('project.more')}>
@@ -39,6 +49,14 @@ export const ProjectLinks = ({
           onClick={() => navigate({ name: 'tracker', agentId, projectKey })}
         />
       )}
+      {/* Задания живут на уровне IDE - и у недавнего проекта (ADR 0259). */}
+      {desk && (
+        <ListRow
+          title={t('jobs.title')}
+          leading={<Timer className={styles.rowIcon} aria-hidden />}
+          onClick={() => navigate({ name: 'jobs', agentId, projectKey })}
+        />
+      )}
       {open && (
         <>
           <ListRow
@@ -51,6 +69,21 @@ export const ProjectLinks = ({
             leading={<Workflow className={styles.rowIcon} aria-hidden />}
             onClick={() => navigate({ name: 'scenarios', agentId, projectKey })}
           />
+          {/* Хранилище и изменения - вид открытого проекта, как у окна (ADR 0260, 0261). */}
+          {desk && (
+            <>
+              <ListRow
+                title={t('vault.title')}
+                leading={<KeyRound className={styles.rowIcon} aria-hidden />}
+                onClick={() => navigate({ name: 'vault', agentId, projectKey })}
+              />
+              <ListRow
+                title={t('changes.title')}
+                leading={<GitCompareArrows className={styles.rowIcon} aria-hidden />}
+                onClick={() => navigate({ name: 'changes', agentId, projectKey })}
+              />
+            </>
+          )}
         </>
       )}
     </ListGroup>

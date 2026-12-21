@@ -53,6 +53,7 @@ export const workstationPorts = (setup: {
     calendar: () => ({
       state: () => setup.calendar.service.state(),
       meetingsIn: (from, to) => setup.calendar.service.meetingsIn(from, to),
+      meetingOf: (key) => setup.calendar.service.meetingOf(key),
       sync: (withAi) => setup.calendar.sync.syncFromAi(withAi),
     }),
     updates: setup.updates,

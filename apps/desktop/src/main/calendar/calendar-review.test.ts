@@ -86,6 +86,29 @@ describe('overlap review', () => {
     await rm(dir, { recursive: true, force: true })
   })
 
+  it('finds a meeting by the link of any of its copies, of a hidden calendar too (ADR 0258)', async () => {
+    const twin = event(personal, 'Review', at(24, 10), at(24, 11))
+
+    await read(personal, [twin, event(personal, 'Lunch', at(25, 12), at(25, 13))])
+
+    expect(service.meetingOf(`${personal}|Review|`)).toMatchObject({
+      meeting: { key: `${work}|Review|`, sourceIds: [work, personal] },
+      clashing: false,
+    })
+
+    await service.patch(personal, { visible: false })
+
+    expect(service.meetingOf(`${personal}|Lunch|`)?.meeting).toMatchObject({
+      key: `${personal}|Lunch|`,
+      sourceIds: [personal],
+    })
+    expect(service.meetingOf('gone|x|')).toBeNull()
+  })
+
+  it('says that a meeting by its link overlaps another one', () => {
+    expect(service.meetingOf(`${work}|Review|`)?.clashing).toBe(true)
+  })
+
   it('a seen overlap stops counting, and a moved meeting makes a new one', async () => {
     const [overlap] = service.overlapsAhead()
 

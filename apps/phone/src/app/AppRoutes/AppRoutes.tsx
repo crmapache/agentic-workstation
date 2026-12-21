@@ -5,13 +5,21 @@ import { AccountsScreen } from '../../features/accounts/AccountsScreen/AccountsS
 import { BoardScreen } from '../../features/board/BoardScreen/BoardScreen'
 import { CalendarScreen } from '../../features/calendar/CalendarScreen/CalendarScreen'
 import { EventScreen } from '../../features/calendar/EventScreen/EventScreen'
+import { SourceScreen } from '../../features/calendar/SourceScreen/SourceScreen'
+import { SourcesScreen } from '../../features/calendar/SourcesScreen/SourcesScreen'
+import { ChangesScreen } from '../../features/changes/ChangesScreen/ChangesScreen'
+import { DiffScreen } from '../../features/changes/DiffScreen/DiffScreen'
 import { ConnectorsScreen } from '../../features/connectors/ConnectorsScreen/ConnectorsScreen'
 import { ConversationScreen } from '../../features/conversation/ConversationScreen/ConversationScreen'
 import { HistoryScreen } from '../../features/history/HistoryScreen/HistoryScreen'
+import { JobLogScreen } from '../../features/jobs/JobLogScreen/JobLogScreen'
+import { JobRunScreen } from '../../features/jobs/JobRunScreen/JobRunScreen'
+import { JobsScreen } from '../../features/jobs/JobsScreen/JobsScreen'
 import { MachinesScreen } from '../../features/machines/MachinesScreen/MachinesScreen'
 import { NewConversationScreen } from '../../features/new-conversation/NewConversationScreen/NewConversationScreen'
 import { NoticeScreen } from '../../features/notices/NoticeScreen/NoticeScreen'
 import { NoticesScreen } from '../../features/notices/NoticesScreen/NoticesScreen'
+import { RemindScreen } from '../../features/notices/RemindScreen/RemindScreen'
 import { PairingScreen } from '../../features/pairing/PairingScreen/PairingScreen'
 import { ProjectScreen } from '../../features/project/ProjectScreen/ProjectScreen'
 import { QueueScreen } from '../../features/queue/QueueScreen/QueueScreen'
@@ -24,8 +32,11 @@ import { ScheduleScreen } from '../../features/scenarios/ScheduleScreen/Schedule
 import { SearchScreen } from '../../features/search/SearchScreen/SearchScreen'
 import { StartScenarioScreen } from '../../features/start-scenario/StartScenarioScreen/StartScenarioScreen'
 import { TasksScreen } from '../../features/tasks/TasksScreen/TasksScreen'
+import { CardEditScreen } from '../../features/tracker/CardEditScreen/CardEditScreen'
 import { CardScreen } from '../../features/tracker/CardScreen/CardScreen'
 import { TrackerScreen } from '../../features/tracker/TrackerScreen/TrackerScreen'
+import { VaultEntryScreen } from '../../features/vault/VaultEntryScreen/VaultEntryScreen'
+import { VaultScreen } from '../../features/vault/VaultScreen/VaultScreen'
 
 /**
  * Экран по адресу. Ключ - сам адрес: другой разговор - новый экран, без остатков прежнего. Тип
@@ -79,10 +90,34 @@ export const AppRoutes = (): ReactElement => {
       return <TrackerScreen key={route.projectKey} route={route} />
     case 'card':
       return <CardScreen key={route.cardId} route={route} />
+    case 'cardNew':
+      return <CardEditScreen key={`new|${route.groupId}`} route={route} />
+    case 'cardEdit':
+      return <CardEditScreen key={route.cardId} route={route} />
+    case 'calendarSources':
+      return <SourcesScreen key={route.agentId} route={route} />
+    case 'calendarSource':
+      return <SourceScreen key={route.sourceId} route={route} />
+    case 'vault':
+      return <VaultScreen key={route.projectKey} route={route} />
+    case 'vaultEntry':
+      return <VaultEntryScreen key={route.entryId} route={route} />
+    case 'changes':
+      return <ChangesScreen key={route.projectKey} route={route} />
+    case 'diff':
+      return <DiffScreen key={route.path} route={route} />
     case 'notices':
       return <NoticesScreen key={route.agentId} route={route} />
     case 'notice':
       return <NoticeScreen key={route.itemId} route={route} />
+    case 'remind':
+      return <RemindScreen key={route.agentId} route={route} />
+    case 'jobs':
+      return <JobsScreen key={route.projectKey} route={route} />
+    case 'jobRun':
+      return <JobRunScreen key={route.runId} route={route} />
+    case 'jobLog':
+      return <JobLogScreen key={route.runId} route={route} />
     case 'machines':
     case 'notFound':
       return <MachinesScreen />

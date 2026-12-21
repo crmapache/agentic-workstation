@@ -1,0 +1,15 @@
+@use '../calendar-tones' as *;
+
+// Цвет источника - точкой у строки, как в сетке и карточке встречи.
+@include calendar-tones;
+
+// Точка у первой строки (markFirstLine): строка ставит значок размера иконки, а точка мельче -
+// своя коробка размера иконки держит её центр там же, где центр значка.
+.mark {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--size-icon-md);
+  height: var(--size-icon-md);
+}

@@ -224,6 +224,19 @@ export type TrackerCardWire = TrackerCardSummaryWire & {
   comments?: TrackerCommentWire[] | undefined
   /** Сколько комментариев постарше не уехало: их телефон отсылает к IDE. Нет поля - IDE старше. */
   earlierComments?: number | undefined
+  /** Колонка, где карточка лежит: перенос с телефона (ADR 0259). Нет поля - IDE старше. */
+  groupId?: string | undefined
+  /**
+   * Почему карточка закрыта на правку (ADR 0110): run - её сценарий в очереди, done - сделан
+   * сценарием; null - открыта. Закрытая принимает только текст и отметки. Нет поля - IDE старше.
+   */
+  lock?: 'run' | 'done' | null | undefined
+  /**
+   * Тексты, которые доехали ровно такими, как в IDE (ADR 0259): не урезаны и без меток папок
+   * ({project}, ~). Только их телефон даёт править - иначе сохранил бы обрезок или метку вместо
+   * пути. Нет поля - IDE старше.
+   */
+  exact?: { title: boolean; subtitle: boolean; description: boolean } | undefined
 }
 
 /** Открытая задача доски какого-то проекта машины: чей проект (ключ) и где на доске. */

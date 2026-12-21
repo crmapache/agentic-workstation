@@ -5,7 +5,6 @@ import { clipboard } from 'electron'
 import type { AgentPanelState } from '@shared/conversation'
 import type { ProviderId } from '@shared/providers'
 
-import { action, blankItem } from '../inbox/inbox-items'
 import type { InboxService } from '../inbox/inbox-service'
 import { broadcast } from '../ipc/broadcast'
 import { ELECTRON_CIPHER } from '../storage/electron-cipher'
@@ -18,6 +17,7 @@ import type { SecretQuestions } from './secret-ask'
 import { SecretBook } from './secret-book'
 import { SecretClipboard } from './secret-clipboard'
 import { SecretEdits } from './secret-edits'
+import { fillAskItem, settleFillAsks } from './secret-fill-ask'
 import { SecretPlaces } from './secret-places'
 import type { SecretsLink } from './secrets-link'
 import { SecretsService } from './secrets-service'
@@ -81,6 +81,7 @@ export const startSecrets = async (setup: {
   const access = new SecretAccess(service)
   const edits = new SecretEdits(access, service)
   const names = new Map<string, string>()
+  let stopSettling: (() => void) | null = null
 
   access.conversationName = (conversationId) => names.get(conversationId) ?? null
   setup.link.service = service
@@ -100,18 +101,9 @@ export const startSecrets = async (setup: {
     connectInbox: (inbox) => {
       access.ask = askThrough(inbox, () => runtime.questions)
       edits.confirm = confirmThrough(inbox)
-      access.announce = (caller, who, title) =>
-        inbox.post(
-          blankItem({
-            kind: 'message',
-            tone: 'attention',
-            title: `${who} asks you to fill in “${title}” in the Vault`,
-            body: 'Open Vault (the key icon under the bell) and type the values there. The AI uses them without seeing them, and they never go through the chat.',
-            source: who,
-            projectPath: caller.projectPath,
-            actions: [action('dismiss', { primary: true })],
-          }),
-        )
+      access.announce = (caller, who, entry) => inbox.post(fillAskItem(caller, who, entry))
+      stopSettling?.()
+      stopSettling = book.onChange(() => settleFillAsks(inbox, book))
     },
     shutdown: async () => {
       setup.link.access = null
@@ -119,6 +111,7 @@ export const startSecrets = async (setup: {
       access.ask = null
       edits.confirm = null
       access.announce = null
+      stopSettling?.()
       await secretClipboard.dispose()
       await book.flush()
     },

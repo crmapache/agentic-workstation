@@ -3,31 +3,62 @@ import type {
   InboxActionWire,
 } from '@agentic-workstation/remote-protocol/inbox-wire-types'
 
-import { WORDS_KINDS, OUTCOME_WORDS, PRESSED_KINDS } from './notices.constants'
+import { WORDS_KINDS, OUTCOME_WORDS, PRESSED_KINDS, PRESSED_BEFORE } from './notices.constants'
 
 /**
- * Что телефон делает с кнопкой уведомления (ADR 0245): жмёт её в IDE (press), открывает карточку
- * трекера своим экраном (card) или адрес https своим браузером (link); прочее - за столом.
+ * Что телефон делает с кнопкой уведомления (ADR 0245, 0259): жмёт её в IDE (press), открывает
+ * своим экраном карточку трекера (card), прогон задания (run), разговор прогона (chat - вкладкой в
+ * IDE и разговором здесь), календарь (calendar), запись хранилища (vault), адрес https - браузером
+ * (link); прочее - за столом.
  */
-export type ButtonPlan = 'press' | 'card' | 'link' | 'computer'
+export type ButtonPlan =
+  'press' | 'card' | 'link' | 'run' | 'chat' | 'calendar' | 'vault' | 'computer'
 
-export const planOf = (action: InboxActionWire): ButtonPlan => {
-  if (PRESSED_KINDS.has(action.kind)) return 'press'
+/** Телефон знает эту кнопку, и IDE примет её нажатие отсюда. */
+const isPressed = ({ kind, atPhone }: InboxActionWire): boolean =>
+  PRESSED_KINDS.has(kind) && (atPhone ?? PRESSED_BEFORE.has(kind))
+
+export const planOf = (action: InboxActionWire, item: InboxItemWire): ButtonPlan => {
+  if (isPressed(action)) return 'press'
   if (action.kind === 'open' && action.card) return 'card'
   if (action.kind === 'open' && action.url) return 'link'
+  if (action.kind === 'showRun' && item.run) return 'run'
+  if (action.kind === 'openChat' && item.run) return 'chat'
+  if (action.kind === 'showCalendar') return 'calendar'
+  if (action.kind === 'openVault' && action.entry && item.project) return 'vault'
 
   return 'computer'
 }
 
+/** Вопросы прогона, на которые телефон отвечает формой: ждут ответа и доехали целиком. */
+export const askedQuestions = (item: InboxItemWire) =>
+  isOpen(item) && item.kind === 'question' && !item.truncated ? (item.questions ?? []) : []
+
 export const isOpen = (item: InboxItemWire): boolean => item.doneAt === 0
+
+/** Кнопки, которые одобряют: у просьбы не целиком они закрыты (ADR 0257, 0259). */
+const APPROVES: ReadonlySet<string> = new Set(['allow', 'approve', 'answer'])
+
+/** Кнопки, которые отказывают: рядом с ними общая «закрыть» значила бы то же самое. */
+const DECLINES: ReadonlySet<string> = new Set(['deny', 'revise'])
 
 /** Своим словам есть куда уйти: у открытого есть ответ в разговор или запуск. */
 export const takesWords = (item: InboxItemWire): boolean =>
   isOpen(item) && item.actions.some((action) => WORDS_KINDS.has(action.kind))
 
-/** Есть кнопки, которые жмут только за столом: телефон говорит об этом строкой. */
+/** Просьба доехала не целиком: разрешить её отсюда нельзя, отклонить можно (ADR 0257). */
+export const isBlind = (item: InboxItemWire): boolean => isOpen(item) && item.truncated === true
+
+/**
+ * Есть кнопки, которые жмут только за столом: телефон говорит об этом строкой. О разрешении,
+ * закрытом потому, что просьба не влезла, говорит своя плашка (isBlind).
+ */
 export const hasComputerButtons = (item: InboxItemWire): boolean =>
-  isOpen(item) && item.actions.some((action) => planOf(action) === 'computer')
+  isOpen(item) &&
+  item.actions.some(
+    (action) =>
+      planOf(action, item) === 'computer' && !(APPROVES.has(action.kind) && isBlind(item)),
+  )
 
 /** Открытые и закрытые - в порядке IDE: открытые новые первыми, закрытые - последние первыми. */
 export const sectionsOf = (items: readonly InboxItemWire[]) => ({
@@ -51,13 +82,17 @@ export const outcomeOf = (
 
 /**
  * Кнопки внизу экрана: своя dismiss уведомления, если она есть, иначе общая «закрыть» (как
- * крестик окна) - всегда последней и одна.
+ * крестик окна) - всегда последней и одна. Рядом с рабочим deny общей нет: закрыть разрешение и
+ * есть отказать, и вторая кнопка читалась бы как «решу потом».
  */
 export const footerOf = (
   item: InboxItemWire,
-): { actions: InboxActionWire[]; ownDismiss: boolean } => {
+): { actions: InboxActionWire[]; needsDismiss: boolean } => {
   const dismiss = item.actions.find((action) => action.kind === 'dismiss')
   const rest = item.actions.filter((action) => action.kind !== 'dismiss')
+  const denies = rest.some(
+    (action) => DECLINES.has(action.kind) && planOf(action, item) === 'press',
+  )
 
-  return { actions: dismiss ? [...rest, dismiss] : rest, ownDismiss: dismiss !== undefined }
+  return { actions: dismiss ? [...rest, dismiss] : rest, needsDismiss: !dismiss && !denies }
 }

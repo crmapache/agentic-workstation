@@ -1,6 +1,7 @@
 import { basename } from 'node:path'
 
 import { dateOfDay, todayNumber } from '@shared/tracker-repeat'
+import type { WorkspaceState } from '@shared/workspace'
 
 import type { Command } from '@agentic-workstation/remote-protocol/commands'
 
@@ -11,12 +12,17 @@ import type { Outcome } from './command-ledger'
 import { fitCard, commentLog, withThumbnails } from './comments-wire'
 import type { Redact } from './fit'
 import { done, fail } from './outcomes'
+import type { PlanningEditCommand } from './planning-edit-commands'
 import type { ProjectKeys } from './project-keys'
 import { READ_BUDGET } from './reads-fit'
 import type { KeyedBoard } from './tracker-wire'
 import { cardWire, findCard, fitBoard, fitTasks, boardWire, openTasks } from './tracker-wire'
 
-export type PlanningCommand = Extract<Command, { name: `calendar.${string}` | `tracker.${string}` }>
+/** Чтение календаря и трекера; правка - planning-edit-commands.ts (ADR 0259). */
+export type PlanningCommand = Exclude<
+  Extract<Command, { name: `calendar.${string}` | `tracker.${string}` }>,
+  PlanningEditCommand
+>
 
 /** Отказ IDE, у которой календаря и трекера ещё нет (или они не поднялись). */
 const UNSUPPORTED = 'notSupported'
@@ -137,6 +143,7 @@ export class PlanningCommands {
     const fitted = fitCard(
       {
         ...cardWire(card, found.place, scenario, sources.calendar.clockFormat()),
+        groupId: found.groupId,
         ...commentLog(comments),
       },
       READ_BUDGET,
@@ -145,7 +152,18 @@ export class PlanningCommands {
 
     if (!fitted) return fail('failed', 'tooBig')
 
-    return done(await withThumbnails(fitted, (fileId) => sources.tracker.thumbnail(place, fileId)))
+    // Править на телефоне можно только текст, доехавший ровно таким, как в IDE (ADR 0259).
+    const exact = {
+      title: fitted.title === card.title,
+      subtitle: fitted.subtitle === card.subtitle,
+      description: fitted.description === card.description,
+    }
+
+    return done(
+      await withThumbnails({ ...fitted, exact }, (fileId) =>
+        sources.tracker.thumbnail(place, fileId),
+      ),
+    )
   }
 
   /**
@@ -175,19 +193,26 @@ export class PlanningCommands {
     )
   }
 
-  /**
-   * Доска проекта по ключу: путь, имя и отметка дома - у открытого или недавнего, как у окна
-   * (trackerPlaceOf каналов). Ключа, которого IDE не называла, нет.
-   */
   private placeOf(projectKey: string): TrackerPlace | null {
-    const rootPath = this.keys().pathOf(projectKey)
-
-    if (!rootPath) return null
-
-    const state = this.ports.workspace.getState()
-    const open = state.projects.find((project) => project.rootPath === rootPath)
-    const ref = open ?? state.recentProjects.find((project) => project.rootPath === rootPath)
-
-    return { rootPath, name: ref?.name ?? basename(rootPath), home: open?.home === true }
+    return trackerPlaceFor(this.ports.workspace.getState(), this.keys(), projectKey)
   }
+}
+
+/**
+ * Доска проекта по ключу: путь, имя и отметка дома - у открытого или недавнего, как у окна
+ * (trackerPlaceOf каналов). Ключа, которого IDE не называла, нет. Общее у чтения и правки (ADR 0259).
+ */
+export const trackerPlaceFor = (
+  state: WorkspaceState,
+  keys: ProjectKeys,
+  projectKey: string,
+): TrackerPlace | null => {
+  const rootPath = keys.pathOf(projectKey)
+
+  if (!rootPath) return null
+
+  const open = state.projects.find((project) => project.rootPath === rootPath)
+  const ref = open ?? state.recentProjects.find((project) => project.rootPath === rootPath)
+
+  return { rootPath, name: ref?.name ?? basename(rootPath), home: open?.home === true }
 }

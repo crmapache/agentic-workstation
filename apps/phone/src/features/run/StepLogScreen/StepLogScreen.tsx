@@ -1,31 +1,25 @@
-import { RefreshCw, ScrollText } from 'lucide-react'
+import { RefreshCw } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
-import { Button } from '@agentic-workstation/ui/Button'
-import { EmptyState } from '@agentic-workstation/ui/EmptyState'
 import { IconButton } from '@agentic-workstation/ui/IconButton'
 
+import { LogFeed } from '../LogFeed/LogFeed'
 import type { RouteOf } from '../../../lib/route.types'
-import { failureText } from '../../../state/commands.utils'
-import { Feed } from '../../conversation/Feed/Feed'
-import { LinkWait } from '../../../shell/LinkWait/LinkWait'
 import { Screen } from '../../../shell/Screen/Screen'
 import { useStepLogScreen } from './StepLogScreen.hooks'
-import styles from './StepLogScreen.module.scss'
 
 /**
  * Журнал шага прогона или его головы - разговор карточки той же лентой, что разговор, только
- * для чтения: без действий и без крупных фото. Живьём он не обновляется - «обновить» в шапке.
+ * для чтения. Живьём он не обновляется - «обновить» в шапке.
  */
 export const StepLogScreen = ({ route }: { route: RouteOf<'stepLog'> }) => {
   const { t } = useTranslation()
-  const screen = useStepLogScreen(route)
-  const { log, view } = screen
+  const { log, feed, title, scenarioName, handleRefresh } = useStepLogScreen(route)
 
   return (
     <Screen
-      title={screen.title}
-      subtitle={screen.scenarioName}
+      title={title}
+      subtitle={scenarioName}
       agentId={route.agentId}
       actions={
         <IconButton
@@ -33,30 +27,17 @@ export const StepLogScreen = ({ route }: { route: RouteOf<'stepLog'> }) => {
           size="touch"
           label={t('stepLog.refresh')}
           disabled={log.isFetching}
-          onClick={screen.handleRefresh}
+          onClick={handleRefresh}
         />
       }
-      bodyRef={screen.bodyRef}>
-      {log.isPending && <LinkWait agentId={route.agentId} label={t('stepLog.loading')} />}
-      {log.isError && (
-        <div className={styles.failed}>
-          <p className={styles.error}>{failureText(t, log.error)}</p>
-          <Button size="touch" onClick={() => void log.refetch()}>
-            {t('history.retry')}
-          </Button>
-        </div>
-      )}
-      {view && !screen.found && <EmptyState icon={ScrollText} title={t('stepLog.none')} />}
-      {view && screen.found && (
-        <Feed
-          agentId={route.agentId}
-          view={view}
-          working={null}
-          loadingEarlier={log.isFetchingPreviousPage}
-          photos={false}
-          onLoadEarlier={screen.handleLoadEarlier}
-        />
-      )}
+      bodyRef={feed.bodyRef}>
+      <LogFeed
+        agentId={route.agentId}
+        log={log}
+        feed={feed}
+        loadingLabel={t('stepLog.loading')}
+        emptyLabel={t('stepLog.none')}
+      />
     </Screen>
   )
 }

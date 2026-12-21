@@ -1,10 +1,12 @@
 import { useState } from 'react'
+import { Plus, ListStart } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
 import type {
   ClockFormatWire,
   TrackerGroupWire,
 } from '@agentic-workstation/remote-protocol/planning-wire-types'
+import { IconButton } from '@agentic-workstation/ui/IconButton'
 import { Section } from '@agentic-workstation/ui/Section'
 
 import styles from '../TrackerScreen.module.scss'
@@ -15,7 +17,8 @@ import { TaskRow } from '../../../../shell/TaskRow/TaskRow'
 /**
  * Колонка доски разделом: открытые карточки по порядку доски, сделанные - свёрнуты строкой
  * «N done» (нажатие раскрывает). Сделанные, которые IDE не прислала (доска не влезла в кадр), -
- * тихой строкой без нажатия: они в окне IDE.
+ * тихой строкой без нажатия: они в окне IDE. У IDE, что принимает правку с телефона (ADR 0259), в
+ * шапке колонки - новая карточка и вся колонка в очередь.
  */
 export const GroupCards = ({
   group,
@@ -23,6 +26,8 @@ export const GroupCards = ({
   today,
   clock,
   onOpen,
+  onNew,
+  onSend,
 }: {
   group: TrackerGroupWire
   /** Колонка «сегодня»: доска открывается на ней. */
@@ -30,6 +35,9 @@ export const GroupCards = ({
   today: string
   clock: ClockFormatWire
   onOpen: (cardId: string) => void
+  /** Новая карточка в колонке; нет - IDE правку с телефона не принимает. */
+  onNew?: ((groupId: string) => void) | undefined
+  onSend?: ((groupId: string) => void) | undefined
 }) => {
   const { t } = useTranslation()
   const [isDoneShown, setIsDoneShown] = useState(false)
@@ -46,7 +54,29 @@ export const GroupCards = ({
       <Section
         size="sm"
         title={title}
-        count={total > 0 ? t('tracker.openOf', { open: open.length, total }) : undefined}>
+        count={total > 0 ? t('tracker.openOf', { open: open.length, total }) : undefined}
+        actions={
+          (onNew || onSend) && (
+            <>
+              {onSend && open.length > 0 && (
+                <IconButton
+                  icon={ListStart}
+                  size="touch"
+                  label={t('cardEdit.actions.sendGroup', { group: group.title })}
+                  onClick={() => onSend(group.id)}
+                />
+              )}
+              {onNew && (
+                <IconButton
+                  icon={Plus}
+                  size="touch"
+                  label={t('cardEdit.actions.newCard', { group: group.title })}
+                  onClick={() => onNew(group.id)}
+                />
+              )}
+            </>
+          )
+        }>
         {total === 0 ? (
           <p className={styles.empty}>{t('tracker.noTasks')}</p>
         ) : (

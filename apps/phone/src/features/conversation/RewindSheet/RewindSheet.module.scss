@@ -58,3 +58,10 @@
   font-size: var(--font-size-sm);
   overflow-wrap: anywhere;
 }
+
+// Форк и откат в ряд, откат - справа, как главное действие окна.
+.footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}

@@ -1,8 +1,10 @@
+import { decodedKey } from '@shared/meeting-link'
 import type { DraftChip, DraftToken, MessageDraft } from '@shared/message-draft'
 import {
   CARD_MARKUP,
   GROUP_MARKUP,
   NOTICE_MARKUP,
+  MEETING_MARKUP,
   OVERLAP_MARKUP,
   SNIPPET_MARKUP,
 } from '@shared/message-markup'
@@ -186,17 +188,8 @@ const snippetTokens = (text: string, said: string, quoted: { count: number }): D
   return tokens
 }
 
-/** Ключ накладки из тега; чужая запись (не код адреса) - как есть, а не падение разбора. */
-const keyOf = (encoded: string): string => {
-  try {
-    return decodeURIComponent(encoded)
-  } catch {
-    return encoded
-  }
-}
-
 /**
- * Карточки и группы трекера, накладки звонков и уведомления в тексте по порядку: их теги поле пишет
+ * Карточки и группы трекера, накладки звонков, встречи и уведомления в тексте по порядку: их теги поле пишет
  * само, внутри - текст, который принадлежит им целиком.
  */
 const attachedIn = (text: string): { index: number; length: number; chip: DraftChip }[] =>
@@ -216,7 +209,16 @@ const attachedIn = (text: string): { index: number; length: number; chip: DraftC
       length: match[0].length,
       chip: {
         kind: 'overlap' as const,
-        value: keyOf(match[1] ?? ''),
+        value: decodedKey(match[1] ?? ''),
+        text: match[2] ?? '',
+      },
+    })),
+    ...[...text.matchAll(MEETING_MARKUP)].map((match) => ({
+      index: match.index,
+      length: match[0].length,
+      chip: {
+        kind: 'meeting' as const,
+        value: decodedKey(match[1] ?? ''),
         text: match[2] ?? '',
       },
     })),
@@ -229,7 +231,7 @@ const attachedIn = (text: string): { index: number; length: number; chip: DraftC
 
 /**
  * Текст сообщения обратно кусками. answered - что агент уже сказал в разговоре: по
- * нему кавычки отличаются от цитаты ответа. Карточки трекера, уведомления и куски файла с текстом
+ * нему кавычки отличаются от цитаты ответа. Карточки трекера, встречи, уведомления и куски файла с текстом
  * узнаются первыми, целиком: кавычки, «@», код и чужой тег внутри описания - часть вложения.
  */
 export const replayedDraft = (text: string, answered: readonly string[] = []): MessageDraft => {

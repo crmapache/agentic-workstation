@@ -3,12 +3,9 @@ import { useTranslation } from 'react-i18next'
 
 import { Button } from '@agentic-workstation/ui/Button'
 import { IconButton } from '@agentic-workstation/ui/IconButton'
-import { Menu } from '@agentic-workstation/ui/Menu'
-import { MenuItem } from '@agentic-workstation/ui/MenuItem'
-import { Popover } from '@agentic-workstation/ui/Popover'
 import { usePopover } from '@agentic-workstation/ui/Popover.hooks'
 
-import { PROVIDER_ICONS, PROVIDER_LABEL_KEYS } from '../../../lib/provider-panels.constants'
+import { ChatMenu } from '../ChatMenu/ChatMenu'
 import { useOverlapActions } from './OverlapActions.hooks'
 import styles from './OverlapActions.module.scss'
 import type { OverlapActionsProps } from './OverlapActions.types'
@@ -56,29 +53,14 @@ export const OverlapActions = ({ overlapKey, seen, compact = false }: OverlapAct
           </Button>
         </>
       )}
-      <Popover {...popover.popoverProps}>
-        {popover.isOpen && (
-          <Menu label={t('calendar.overlaps.askWith')} autoFocus>
-            {targets.map(({ provider, missing }) => (
-              <MenuItem
-                key={provider}
-                icon={PROVIDER_ICONS[provider]}
-                label={t(PROVIDER_LABEL_KEYS[provider])}
-                description={
-                  !canAsk
-                    ? t('calendar.overlaps.noProject')
-                    : missing
-                      ? t('common.notInstalled')
-                      : undefined
-                }
-                wrapDescription={!canAsk}
-                disabled={!canAsk || missing}
-                onSelect={() => handleAsk(provider)}
-              />
-            ))}
-          </Menu>
-        )}
-      </Popover>
+      <ChatMenu
+        popoverProps={popover.popoverProps}
+        isOpen={popover.isOpen}
+        label={t('calendar.overlaps.askWith')}
+        targets={targets}
+        canStart={canAsk}
+        onPick={handleAsk}
+      />
     </div>
   )
 }

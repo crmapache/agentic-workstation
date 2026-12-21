@@ -1,10 +1,11 @@
-import { useRef, useLayoutEffect } from 'react'
+import { useRef, useState, useLayoutEffect } from 'react'
 
 import { useTrackerPick } from '../tracker.store'
 import { isoDayOf } from '../../../lib/days.utils'
 import { useNow } from '../../../lib/now.hooks'
 import type { RouteOf } from '../../../lib/route.types'
 import { useRouter } from '../../../lib/router.store'
+import { useDesk } from '../../../state/desk.queries'
 import { useTrackerBoard } from '../../../state/planning.queries'
 import { useInventory } from '../../../state/remote.queries'
 import { pickFlow, todayGroupOf } from './TrackerScreen.utils'
@@ -29,6 +30,9 @@ export const useTrackerScreen = (route: RouteOf<'tracker'>) => {
   const bodyRef = useRef<HTMLDivElement>(null)
   const scrolled = useRef<string | null>(null)
   const flowId = current?.flow.id ?? null
+  const editable = useDesk(agentId) !== null
+  // Колонка, которую отправляют в очередь (ADR 0259); null - диалог закрыт.
+  const [sending, setSending] = useState<string | null>(null)
 
   // Поток недели - семь колонок: открыть его на сегодняшней, а не на понедельнике. Раз на поток -
   // дальше человек листает сам.
@@ -58,5 +62,11 @@ export const useTrackerScreen = (route: RouteOf<'tracker'>) => {
     supported: inventory ? inventory.planning !== undefined : true,
     handlePick: (flowId: string) => pick(projectKey, flowId),
     handleOpen: (cardId: string) => navigate({ name: 'card', agentId, projectKey, cardId }),
+    sending,
+    handleNew: editable
+      ? (groupId: string) => navigate({ name: 'cardNew', agentId, projectKey, groupId })
+      : undefined,
+    handleSend: editable ? setSending : undefined,
+    closeSend: () => setSending(null),
   }
 }

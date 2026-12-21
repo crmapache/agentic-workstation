@@ -193,10 +193,14 @@ export class RemoteLine {
   }
 
   tasksChanged(): void {
-    this.bridge.tasksChanged()
+    this.bridge.planningChanged()
   }
 
   planningChanged(): void {
+    this.bridge.planningChanged()
+  }
+
+  deskChanged(): void {
     this.bridge.planningChanged()
   }
 
