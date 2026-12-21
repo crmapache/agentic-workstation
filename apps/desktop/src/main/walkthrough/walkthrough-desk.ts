@@ -52,7 +52,7 @@ export const USER_QUIET_MS = 1500
 const HOLD_POLL_MS = 250
 
 export const NOT_RUNNING =
-  'No voice call is going in this chat. The user starts one with the mic in the chat field or ' +
+  'No voice call is going in this chat. The user starts one with the voice button in the chat field or ' +
   'with /walkthrough; do not draw on the screen or wait for the user otherwise.'
 
 const FINISHED =

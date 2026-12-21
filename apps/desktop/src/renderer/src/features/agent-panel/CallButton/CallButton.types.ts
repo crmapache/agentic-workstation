@@ -7,7 +7,7 @@ export type CallButtonProps = {
 }
 
 /**
- * Что сейчас с кнопкой микрофона: голос недоступен (почему), свободна (может ли звонок показывать
+ * Что сейчас с кнопкой звонка: голос недоступен (почему), свободна (может ли звонок показывать
  * на экране), звонок идёт в этом разговоре или в другом.
  */
 export type CallButtonState =
@@ -16,7 +16,7 @@ export type CallButtonState =
   | { kind: 'here'; callId: string }
   | { kind: 'elsewhere' }
 
-/** Ключ подсказки кнопки микрофона в каждом её состоянии. */
+/** Ключ подсказки кнопки звонка в каждом её состоянии. */
 export type CallButtonLabel =
   | `voice.unavailable.${VoiceUnavailable}`
   | 'voice.startTitle'

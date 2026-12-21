@@ -28,7 +28,7 @@ const voice = (patch: Partial<VoiceView>): VoiceView => ({
   ...patch,
 })
 
-describe('кнопка микрофона в поле ввода', () => {
+describe('кнопка звонка в поле ввода', () => {
   it('свободна: подсказка говорит, можно ли попросить показать на экране', () => {
     expect(callButtonLabelKey(callButtonOf(voice({}), 'c1', true))).toBe('voice.startTitleShow')
     expect(callButtonLabelKey(callButtonOf(voice({}), null, false))).toBe('voice.startTitle')

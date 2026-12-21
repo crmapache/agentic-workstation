@@ -1,4 +1,4 @@
-import { Mic } from 'lucide-react'
+import { AudioLines } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
 import { Spinner } from '@agentic-workstation/ui/Spinner'
@@ -10,7 +10,8 @@ import { ListRow } from '../../../shell/ListRow/ListRow'
 import styles from './VoiceCallRow.module.scss'
 
 /**
- * Голосовой звонок с машины (ADR 0104): новый разговор в Home голосом. Звонок идёт - строка ведёт
+ * Голосовой звонок с машины (ADR 0104): новый разговор в Home голосом, значок - тот же, что у
+ * кнопки звонка в поле ввода окна (ADR 0262). Звонок идёт - строка ведёт
  * к нему; голос недоступен - строка приглушена и говорит почему (включить и ключ - в настройках
  * IDE). IDE без голоса строки не показывает вовсе.
  */
@@ -53,7 +54,7 @@ export const VoiceCallRow = ({
       title={t('voice.call')}
       description={description}
       muted={!voice.available && !live}
-      leading={<Mic className={styles.icon} aria-hidden />}
+      leading={<AudioLines className={styles.icon} aria-hidden />}
       trailing={
         call?.phase === 'starting' && (
           <Spinner size="sm" tone="accent" label={t('voice.starting')} />

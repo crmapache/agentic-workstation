@@ -1,4 +1,4 @@
-import { Mic } from 'lucide-react'
+import { AudioLines } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
 import { isWalkthroughReady } from '@shared/walkthrough'
@@ -13,9 +13,11 @@ import type { CallButtonProps } from './CallButton.types'
 import { callButtonOf, callButtonLabelKey } from './CallButton.utils'
 
 /**
- * Микрофон в поле ввода (ADR 0140): голосовой звонок в этом же чате, а если в проекте готов
- * Walkthrough - в звонке можно попросить показать на экране. Пока звонок идёт здесь, кнопка горит
- * и кладёт трубку; звонок в другом чате или голос не настроен - серая, почему - в подсказке.
+ * Кнопка звонка в поле ввода (ADR 0140): голосовой звонок в этом же чате, а если в проекте готов
+ * Walkthrough - в звонке можно попросить показать на экране. Значок - звуковая волна, а не
+ * микрофон (ADR 0262): микрофон читался диктовкой и совпадал с кнопкой «выключить микрофон» в
+ * звонке. Пока звонок идёт здесь, кнопка горит и кладёт трубку; звонок в другом чате или голос не
+ * настроен - серая, почему - в подсказке.
  */
 export const CallButton = ({ projectPath, conversationId }: CallButtonProps) => {
   const { t } = useTranslation()
@@ -42,7 +44,7 @@ export const CallButton = ({ projectPath, conversationId }: CallButtonProps) => 
 
   return (
     <IconButton
-      icon={Mic}
+      icon={AudioLines}
       size="sm"
       label={t(callButtonLabelKey(state))}
       variant={isHere ? 'primary' : 'ghost'}

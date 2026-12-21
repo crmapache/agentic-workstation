@@ -11,7 +11,7 @@ import { callStartedNote } from '../agents/conversation/voice-note'
  */
 export type WalkthroughDial = { start: ((conversationId: string) => Promise<string>) | null }
 
-/** Чем звонок поднимается: те же проверки и тот же звонок, что у микрофона в поле ввода. */
+/** Чем звонок поднимается: те же проверки и тот же звонок, что у кнопки звонка в поле ввода. */
 export type DialPorts = {
   /** Чья вкладка: провайдер и проект; не вкладка панели (сценарий, задание) - null. */
   ownerOf: (conversationId: string) => { provider: ProviderId; projectPath: string } | null
@@ -57,7 +57,7 @@ const NOT_READY =
   'Walkthrough is not ready in this project: it needs the Walkthrough, Computer Use and Browser connectors on for it (Connectors view). Tell the user, do not try again.'
 
 /**
- * Поднять звонок с экраном в разговоре conversationId - как микрофон в поле ввода, только по слову
+ * Поднять звонок с экраном в разговоре conversationId - как кнопка звонка в поле ввода, только по слову
  * модели: та же проверка микрофона, тот же старт голоса. Ответ - что дальше, для модели.
  */
 export const dialWalkthrough = async (

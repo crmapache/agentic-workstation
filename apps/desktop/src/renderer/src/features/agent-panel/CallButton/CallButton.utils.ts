@@ -3,7 +3,7 @@ import type { VoiceView } from '@shared/voice'
 import type { CallButtonLabel, CallButtonState } from './CallButton.types'
 
 /**
- * Состояние кнопки микрофона по голосу IDE: звонок один на IDE, и его кнопка горит только в его
+ * Состояние кнопки звонка по голосу IDE: звонок один на IDE, и его кнопка горит только в его
  * разговоре. canShow - готов ли в проекте Walkthrough: тогда в звонке можно попросить показать.
  */
 export const callButtonOf = (
@@ -24,7 +24,7 @@ export const callButtonOf = (
   return { kind: 'idle', canShow }
 }
 
-/** Ключ подсказки кнопки микрофона. */
+/** Ключ подсказки кнопки звонка. */
 export const callButtonLabelKey = (state: CallButtonState): CallButtonLabel => {
   switch (state.kind) {
     case 'unavailable':

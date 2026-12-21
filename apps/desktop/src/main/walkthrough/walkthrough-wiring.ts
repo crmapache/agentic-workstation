@@ -13,7 +13,7 @@ import { skillPlaces, installWalkthroughSkill } from './walkthrough-skill'
 /**
  * Связка голоса, показа Walkthrough и Computer Use (ADR 0134, 0135, 0140, 0142, 0150): пауза и
  * микрофон звонка - кнопки капсулы, показу - звонок его разговора, звонку по скиллу - те же
- * проверки и тот же звонок, что у микрофона в поле ввода, скилл - в папки скиллов человека.
+ * проверки и тот же звонок, что у кнопки звонка в поле ввода, скилл - в папки скиллов человека.
  * Голос поднимается после коннекторов, поэтому связку ставит сборка сразу после него.
  */
 export const wireWalkthrough = (parts: {
@@ -45,7 +45,7 @@ export const wireWalkthrough = (parts: {
       .catch((error: unknown) => console.warn('[walkthrough] the skill was not written:', error))
   }
 
-  // Звонок с экраном по скиллу: то же, что микрофон в поле ввода этого чата.
+  // Звонок с экраном по скиллу: то же, что кнопка звонка в поле ввода этого чата.
   computer.dial.start = (conversationId) =>
     dialWalkthrough(conversationId, {
       ownerOf: (id) => {

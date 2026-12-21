@@ -1,9 +1,9 @@
 import type { ComponentType } from 'react'
 import {
   Bot,
-  Mic,
   Palette,
   Volume2,
+  AudioLines,
   CalendarDays,
   CircleArrowUp,
   MessageSquare,
@@ -30,7 +30,7 @@ export const SECTIONS: Record<SettingsSection, { icon: LucideIcon; Pane: Compone
   chat: { icon: MessageSquare, Pane: ChatPane },
   sounds: { icon: Volume2, Pane: SoundsPane },
   ai: { icon: Bot, Pane: ServiceAiPane },
-  voice: { icon: Mic, Pane: VoicePane },
+  voice: { icon: AudioLines, Pane: VoicePane },
   git: { icon: GitCommitHorizontal, Pane: GitPane },
   calendar: { icon: CalendarDays, Pane: CalendarPane },
   updates: { icon: CircleArrowUp, Pane: UpdatesPane },
