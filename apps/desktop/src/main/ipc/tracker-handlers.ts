@@ -79,6 +79,11 @@ export const createTrackerHandlers = (
     'tracker:send': (request) => runs.send(place(request.projectId), parseSendRequest(request)),
     'tracker:comments': ({ projectId, cardId }) =>
       tracker.comments(place(projectId), id(cardId, 'cardId')),
+    'tracker:search': ({ projectId, query }) => {
+      assertString(query, 'query')
+
+      return tracker.search(place(projectId), query)
+    },
     'tracker:pickFiles': async ({ max }) =>
       staged(await files.pick(getWindow(), typeof max === 'number' ? max : COMMENT_LIMITS.files)),
     'tracker:discardStaged': (request) => files.discard(ids(request.ids)),

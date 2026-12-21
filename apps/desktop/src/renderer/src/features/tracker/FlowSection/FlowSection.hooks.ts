@@ -1,6 +1,6 @@
 import { useRef, useState, useEffect, useLayoutEffect } from 'react'
 
-import type { RowSize, RowSpan, RowStart } from './FlowSection.types'
+import type { RowSize, RowSpan, RowStart, RowReveal } from './FlowSection.types'
 import { spanInView, rowStartKey, columnAlignedLeft } from './FlowSection.utils'
 
 /** Поле дорожки ряда слева (ADR 0223): колонки встают не к краю листа, а на это поле от него. */
@@ -63,6 +63,8 @@ const placeOf = (
 /** Что ряд помнит между отрисовками; правят его обработчики и наблюдатель, а не React. */
 type RowMemory = {
   start: RowStart
+  /** Колонка, которую просят показать, пока ряд к ней не встал: важнее работы. */
+  reveal: RowStart
   /** Цель, к которой ряд встал последней постановкой. */
   placedKey: string
   isShown: boolean
@@ -99,15 +101,20 @@ const isEcho = (echo: RowEcho, key: keyof RowEcho, left: number): boolean => {
   return false
 }
 
-/** Поставить ряд к цели из памяти (keepInView - только если её колонки не видно). */
+/**
+ * Поставить ряд к цели из памяти (keepInView - только если её колонки не видно). Показанную колонку
+ * ряд держит, как место, выбранное человеком: за работой он с неё не уходит.
+ */
 const placeRow = (
   node: HTMLElement,
   track: HTMLElement,
   memory: RowMemory,
   keepInView: boolean,
 ) => {
-  const left = placeOf(node, track, memory.start, keepInView)
+  const left = placeOf(node, track, memory.reveal ?? memory.start, keepInView)
 
+  memory.touched = memory.reveal !== null
+  memory.reveal = null
   memory.placedKey = rowStartKey(memory.start)
 
   if (left === null) return
@@ -122,15 +129,17 @@ const placeRow = (
  * сменили проект, развернули поток), он встаёт к start. Пока человек ряд не двигал, ряд идёт за
  * работой и на экране: цель сменилась (в пустой поток добавили карточки, колонку закрыли), а её
  * колонки не видно - ряд встаёт к ней. Иначе неделя, показанная пустой, так и стояла у пустых
- * выходных, а её карточки оставались за левым краем.
+ * выходных, а её карточки оставались за левым краем. reveal - колонка с карточкой, которую просят
+ * показать (ADR 0264): ряд встаёт к ней, даже если его двигали, и остаётся там.
  */
-export const useRowScroll = (start: RowStart) => {
+export const useRowScroll = (start: RowStart, reveal: RowReveal | null) => {
   const row = useRef<HTMLDivElement | null>(null)
   const track = useRef<HTMLDivElement | null>(null)
   const bar = useRef<HTMLDivElement | null>(null)
   const startKey = rowStartKey(start)
   const memory = useRef<RowMemory>({
     start,
+    reveal: null,
     placedKey: startKey,
     isShown: false,
     touched: false,
@@ -155,10 +164,7 @@ export const useRowScroll = (start: RowStart) => {
     const observer = new ResizeObserver(() => {
       const shown = node.clientWidth > 0
 
-      if (shown && !state.isShown) {
-        state.touched = false
-        placeRow(node, content, state, false)
-      }
+      if (shown && !state.isShown) placeRow(node, content, state, false)
 
       state.isShown = shown
       setSize({ view: node.clientWidth, content: node.scrollWidth })
@@ -179,6 +185,21 @@ export const useRowScroll = (start: RowStart) => {
 
     placeRow(row.current, track.current, state, true)
   }, [startKey])
+
+  // Просьба показать карточку этого ряда (карточку тем временем перенесли в другую колонку - ряд
+  // за ней). Ряд ещё не на экране (поток только раскрыли, вид был спрятан) - встанет, когда появится.
+  const request = reveal?.request ?? null
+  const revealId = reveal?.groupId ?? null
+
+  useLayoutEffect(() => {
+    const state = memory.current
+
+    if (!request || !revealId || !row.current || !track.current) return
+
+    state.reveal = { kind: 'group', id: revealId }
+
+    if (state.isShown) placeRow(row.current, track.current, state, true)
+  }, [request, revealId])
 
   // Двойник появляется позже ряда (когда ряд перерос ширину) - встаёт туда, где ряд уже стоит.
   useLayoutEffect(() => {

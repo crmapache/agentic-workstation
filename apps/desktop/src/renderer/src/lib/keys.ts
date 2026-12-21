@@ -25,6 +25,17 @@ const pick = <T extends Stroke>(event: T): T =>
   }) as unknown as T
 
 /**
+ * «Найти здесь» - ⌘F: у ленты чата, у доски трекера. По физической клавише и, в запасе, по букве -
+ * там, где F стоит на другом месте. Нажатие - уже в записи мака (withMacKeys).
+ */
+export const isFindKey = (event: Stroke & { key?: string; code?: string }): boolean =>
+  event.metaKey &&
+  !event.ctrlKey &&
+  !event.altKey &&
+  !event.shiftKey &&
+  (event.code === 'KeyF' || event.key?.toLowerCase() === 'f')
+
+/**
  * Сочетание «⌥⌘ + клавиша» на Windows - Alt без Ctrl: Ctrl+Alt там - это AltGr, им на многих
  * раскладках набирают буквы (@, €, польские). Так же, как Alt+C и Alt+W в поиске VS Code.
  */

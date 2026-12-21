@@ -1,0 +1,19 @@
+// Поле у правого края ряда вкладок: своей ширины, в узкой середине уступает место вкладкам.
+.search {
+  flex: 0 1 var(--size-tile-min);
+  min-width: var(--size-field-min);
+}
+
+// Список и строка под ним - колонкой; прокручивается только список.
+.results {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-height: 0;
+}
+
+.status {
+  padding: var(--space-1) var(--space-2);
+  color: var(--color-fg-subtle);
+  font-size: var(--font-size-sm);
+}

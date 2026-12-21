@@ -7,6 +7,7 @@ import type {
   TrackerSendRequest,
 } from '../tracker'
 import type { TrackerComment, TrackerStagedFile } from '../tracker-comments'
+import type { TrackerSearchResult } from '../tracker-search'
 
 type ProjectRequest = { projectId: string }
 
@@ -36,6 +37,14 @@ export type TrackerInvokeContract = {
   'tracker:comments': {
     request: ProjectRequest & { cardId: string }
     response: TrackerComment[] | null
+  }
+  /**
+   * Карточки доски по номеру и словам (ADR 0264), лучшие сверху. Ищет главный процесс:
+   * комментариев у окна нет.
+   */
+  'tracker:search': {
+    request: ProjectRequest & { query: string }
+    response: TrackerSearchResult
   }
   /**
    * Выбрать файлы системным окном и положить их в папку трекера; отмена - пусто. max - сколько ещё
@@ -73,6 +82,7 @@ export const TRACKER_CHANNELS = {
   'tracker:apply': true,
   'tracker:send': true,
   'tracker:comments': true,
+  'tracker:search': true,
   'tracker:pickFiles': true,
   'tracker:stagePaths': true,
   'tracker:discardStaged': true,

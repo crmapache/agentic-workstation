@@ -22,6 +22,18 @@ describe('клавиши на маке', () => {
   })
 })
 
+describe('⌘F - найти здесь', () => {
+  it('по клавише в любой раскладке и по букве; с другими модификаторами - не она', async () => {
+    const { isFindKey } = await import('./keys')
+    const stroke = { metaKey: true, ctrlKey: false, altKey: false, shiftKey: false }
+
+    expect(isFindKey({ ...stroke, key: 'а', code: 'KeyF' })).toBe(true)
+    expect(isFindKey({ ...stroke, key: 'f', code: 'KeyU' })).toBe(true)
+    expect(isFindKey({ ...stroke, shiftKey: true, key: 'f', code: 'KeyF' })).toBe(false)
+    expect(isFindKey({ ...stroke, metaKey: false, ctrlKey: true, code: 'KeyF' })).toBe(false)
+  })
+})
+
 describe('клавиши на Windows (ADR 0048)', () => {
   it('⌘ - это Ctrl, порядок модификаторов - как в Windows', async () => {
     const { shortcutKeys, shortcutLabel } = await onWindows()

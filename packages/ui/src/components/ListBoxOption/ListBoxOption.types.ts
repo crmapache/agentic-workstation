@@ -8,11 +8,20 @@ export type TextRange = {
 }
 
 /**
- * md - строка списка окна: подпись и пояснение в одну строку. touch - под палец на телефоне: не
- * ниже цели касания, пояснение под подписью в две строки (в одной строке на узком экране от него
- * остаётся десяток знаков).
+ * md - строка списка окна: подпись и пояснение в одну строку. tall - находка, которую узнают по
+ * тексту (карточка трекера): подпись до двух строк, под ней пояснение и кусок найденного (snippet).
+ * touch - под палец на телефоне: не ниже цели касания, пояснение под подписью в две строки (в одной
+ * строке на узком экране от него остаётся десяток знаков).
  */
-export type ListBoxOptionSize = 'md' | 'touch'
+export type ListBoxOptionSize = 'md' | 'tall' | 'touch'
+
+/** Кусок текста, где нашёлся запрос, когда в подписи его не видно. */
+export type OptionSnippet = {
+  text: string
+  highlight: readonly TextRange[]
+  /** Откуда текст: описание, комментарий. */
+  icon: LucideIcon
+}
 
 export type ListBoxOptionProps = {
   /** optionId(index) из useListBox: на выделенный вариант указывает поле. */
@@ -30,6 +39,10 @@ export type ListBoxOptionProps = {
   /** Справа серым: сочетание клавиш, файл и номер строки. */
   hint?: string | undefined
   size?: ListBoxOptionSize | undefined
+  /** Только у tall: последней строкой варианта. */
+  snippet?: OptionSnippet | undefined
+  /** Подпись тише остальных: дело закрыто (сделанная карточка), но находят и его. */
+  dimmed?: boolean | undefined
   /** Выделен - клавишами или мышью. Enter выберет его. */
   active: boolean
   onSelect: () => void
@@ -42,3 +55,5 @@ export type TextSegment = {
   text: string
   isMatch: boolean
 }
+
+export type MatchedTextProps = { text: string; highlight: readonly TextRange[] }

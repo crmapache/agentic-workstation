@@ -1,4 +1,4 @@
-import { shortcutLabel } from '../../lib/keys'
+import { isFindKey, shortcutLabel } from '../../lib/keys'
 import { IS_MAC } from '../../lib/platform'
 import type { PanelKey } from './panel-keys.constants'
 import { PANEL_KEYS } from './panel-keys.constants'
@@ -14,16 +14,13 @@ type Stroke = Pick<KeyboardEvent, 'code' | 'metaKey' | 'ctrlKey' | 'altKey' | 's
 
 /**
  * Клавиша панели, которую слушает сама панель, или null. По физической клавише (code),
- * а не по знаку: с Shift `]` печатается `}`, а в другой раскладке - чем угодно. ⌘F - по
- * коду и, в запасе, по букве: там, где F стоит на другом месте. ⌘W здесь нет: его
- * забирает меню приложения (claude:panelKey).
+ * а не по знаку: с Shift `]` печатается `}`, а в другой раскладке - чем угодно. ⌘F - общим
+ * правилом окна (isFindKey). ⌘W здесь нет: его забирает меню приложения (claude:panelKey).
  */
 export const panelKeyOf = (stroke: Stroke): Exclude<PanelKey, 'closeTab'> | null => {
   if (!stroke.metaKey || stroke.ctrlKey || stroke.altKey) return null
   if (stroke.code === 'KeyT') return stroke.shiftKey ? 'reopenTab' : 'newTab'
-  if (!stroke.shiftKey && (stroke.code === 'KeyF' || stroke.key?.toLowerCase() === 'f')) {
-    return 'search'
-  }
+  if (isFindKey(stroke)) return 'search'
   if (!stroke.shiftKey) return null
   if (stroke.code === 'BracketRight') return 'nextTab'
   if (stroke.code === 'BracketLeft') return 'previousTab'

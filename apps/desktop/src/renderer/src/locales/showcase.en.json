@@ -98,6 +98,7 @@
     "resizeHandleInGap": "Resize handle between sheets",
     "listBox": "Search list",
     "listBoxTouch": "Search list - touch (phone): the explanation goes under the name, up to two lines",
+    "listBoxTall": "Found by text - tall rows under a field: the name up to two lines, its place and the piece where the words were found; done ones are quieter. Focus the field to open",
     "cardAccent": "Card - waiting for you",
     "disclosure": "Disclosure rows",
     "closableTabs": "Closable tabs",
@@ -342,6 +343,16 @@
     "listBoxPlaceholder": "Type part of a file name",
     "listBoxEmpty": "Nothing found",
     "listBoxTouchLabel": "Commands",
+    "foundLabel": "Search cards",
+    "foundPaths": {
+      "limits": "Main › Week 51 › Monday",
+      "report": "Inbox › Clients › Today",
+      "budget": "Main › Research › Done"
+    },
+    "foundSnippets": {
+      "report": "Report sent on Friday, the client asked for the numbers by campaign as well",
+      "budget": "Budget curves come from the test results, see the table in the doc"
+    },
     "listBoxTouchHints": {
       "compact": "Free up context - the agent sums up the conversation so far and keeps going from the summary",
       "deploy": "Ship the current branch"

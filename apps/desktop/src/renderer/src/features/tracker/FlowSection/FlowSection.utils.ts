@@ -1,7 +1,8 @@
 import type { TrackerCard, TrackerFlow, TrackerGroup } from '@shared/tracker'
 
+import type { TrackerReveal } from '../tracker.types'
 import { dueDayOf } from '../tracker.utils'
-import type { RowSpan, RowStart } from './FlowSection.types'
+import type { RowSpan, RowStart, RowReveal } from './FlowSection.types'
 
 /** Запас на дробные пиксели раскладки: край колонки на 840.4 - это ещё 840. */
 const PIXEL_SLACK = 1
@@ -58,6 +59,14 @@ export const rowStartOf = (flow: TrackerFlow, today: number): RowStart => {
   if (next) return { kind: 'group', id: next.id }
 
   return flow.groups.some((group) => group.tasks.length > 0) ? { kind: 'end' } : null
+}
+
+/** Колонка потока с карточкой, которую просят показать; карточка не из него - null. */
+export const revealIn = (flow: TrackerFlow, request: TrackerReveal | null): RowReveal | null => {
+  const group =
+    request && flow.groups.find((one) => one.tasks.some((card) => card.id === request.cardId))
+
+  return group ? { groupId: group.id, request } : null
 }
 
 /** Цель ряда строкой: смена строки - работа в потоке переехала. */

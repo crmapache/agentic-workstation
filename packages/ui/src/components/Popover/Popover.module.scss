@@ -37,6 +37,17 @@
     flip-block flip-inline;
 }
 
+// Краем к правому краю якоря, а растёт влево: поле поиска у правого края зоны.
+.anchorEnd {
+  inset: auto;
+  margin: var(--space-1-5) 0 0;
+  position-area: block-end span-inline-start;
+  position-try-fallbacks:
+    flip-inline,
+    flip-block,
+    flip-block flip-inline;
+}
+
 // Меню сбоку от пункта, который его открыл (MenuSubmenu): за краем родительской панели, верхний
 // пункт - вровень с открывшим (панель поднята на свою рамку и поле). Не влезает справа - слева, снизу - вверх; поля разворачиваются
 // вместе с панелью.

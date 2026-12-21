@@ -1,10 +1,13 @@
 import type { TrackerBoard } from '@shared/tracker'
 import type { Project } from '@shared/workspace'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQuery, useQueryClient, keepPreviousData } from '@tanstack/react-query'
 
 import { invoke } from '../lib/ipc'
 import { useIpcEvent } from '../lib/ipc.hooks'
 import { QUERY_KEYS } from './query-keys'
+
+/** Сколько помнить найденное по прежним запросам: стёр букву - ответ уже есть. */
+const SEARCH_KEEP_MS = 60_000
 
 /**
  * Доска трекера открытого проекта (ADR 0101). Владелец - главный процесс; первый взгляд
@@ -31,6 +34,23 @@ export const useCardComments = (project: Project | null, cardId: string) =>
   })
 
 /**
+ * Карточки доски по запросу (ADR 0264). Пока ответ на новую букву едет, стоит прежний - query в нём
+ * говорит, чей он. Перемена доски перечитывает найденное (useTrackerSync).
+ */
+export const useTrackerSearch = (project: Project, query: string) =>
+  useQuery({
+    queryKey: QUERY_KEYS.trackerSearch(project.rootPath, query),
+    queryFn: async () => ({
+      query,
+      ...(await invoke('tracker:search', { projectId: project.id, query })),
+    }),
+    enabled: query !== '',
+    placeholderData: keepPreviousData,
+    staleTime: Infinity,
+    gcTime: SEARCH_KEEP_MS,
+  })
+
+/**
  * Картинка файла комментария (ADR 0236): превью или целиком. Главный процесс качает файл из
  * облака, если его здесь нет; байты файла не меняются, поэтому картинка держится, пока жив кэш.
  * null - не картинка, не достать или файл ещё едет с другого компьютера.
@@ -50,8 +70,9 @@ export const useTrackerFilePreview = (
   })
 
 /**
- * Подписка трекера, одна на окно: доска - в кэш, комментарии проекта перечитываются - их в
- * событии нет, а перемена доски бывает и их переменой (новый комментарий, файл доехал).
+ * Подписка трекера, одна на окно: доска - в кэш, комментарии проекта и найденное поиском
+ * перечитываются - их в событии нет, а перемена доски бывает и их переменой (новый комментарий,
+ * файл доехал).
  */
 export const useTrackerSync = () => {
   const queryClient = useQueryClient()
@@ -61,5 +82,6 @@ export const useTrackerSync = () => {
     void queryClient.invalidateQueries({
       queryKey: QUERY_KEYS.trackerCommentsOf(board.projectPath),
     })
+    void queryClient.invalidateQueries({ queryKey: QUERY_KEYS.trackerSearchOf(board.projectPath) })
   })
 }

@@ -1,3 +1,5 @@
+@use '../../styles/mixins' as *;
+
 .kbd {
   display: inline-flex;
   flex-shrink: 0;
@@ -20,4 +22,10 @@
   font-size: var(--font-size-2xs);
   font-weight: var(--font-weight-medium);
   line-height: var(--line-height-tight);
+}
+
+// Знак клавиши - серединой заглавных по середине плашки: рамкой строки «⌘» вставал на 0,85 px ниже
+// (поле поиска трекера, ADR 0264). Буква и знак рядом - на одной середине.
+.glyph {
+  @include cap-centered;
 }

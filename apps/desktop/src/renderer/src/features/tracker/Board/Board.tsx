@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 
 import { Button } from '@agentic-workstation/ui/Button'
 
+import { useBoardReveal } from '../tracker-reveal.hooks'
 import { useTrackerActions } from '../tracker.actions'
 import { DAY_TICK_MS } from '../tracker.constants'
 import { useTrackerStore } from '../tracker.store'
@@ -31,6 +32,7 @@ export const Board = ({ project, scroller }: BoardProps) => {
   const now = useNow(true, DAY_TICK_MS)
   const neighbours = useMemo(() => neighboursOf(project), [project])
   const today = new Date(now).setHours(0, 0, 0, 0)
+  const reveal = useBoardReveal(project, scroller)
   const { drag, press } = useBoardDrag(neighbours, scroller, (source, drop) => {
     // Карточка или группа в поле чата - чипом (ADR 0113, 0230): на чипе заголовок, модели - ссылка
     // и текст карточки или ссылка на группу с её задачами.
@@ -47,6 +49,7 @@ export const Board = ({ project, scroller }: BoardProps) => {
   const board: BoardContextValue = {
     press,
     draggingId: drag?.source.id ?? null,
+    reveal,
     today,
     moveBy,
   }

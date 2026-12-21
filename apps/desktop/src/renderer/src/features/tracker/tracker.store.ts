@@ -8,6 +8,7 @@ import type {
   TrackerDialog,
   TrackerEditor,
   TrackerNotice,
+  TrackerReveal,
   TrackerSending,
 } from './tracker.types'
 
@@ -26,8 +27,16 @@ type TrackerStore = {
    * подсвечивает её, чтобы было видно, где она. null - никакая.
    */
   pointed: string | null
+  /** Карточка, к которой доска встаёт и которую подсвечивает (ADR 0264); null - никакая. */
+  reveal: TrackerReveal | null
   setActive: (projectPath: string, trackerProjectId: string) => void
   toggleFlow: (flowId: string) => void
+  /**
+   * Показать карточку: её вкладка, место на доске и её окно. Одна дорога для поиска и кнопки
+   * уведомления - закрыл окно и видишь карточку там, где она стоит.
+   */
+  showCard: (projectPath: string, trackerProjectId: string, cardId: string) => void
+  endReveal: () => void
   edit: (editor: TrackerEditor | null) => void
   /** Открыть окно отправки в очередь (null - закрыть); саму отправку делает useTrackerActions. */
   openSend: (sending: TrackerSending | null) => void
@@ -57,6 +66,7 @@ export const useTrackerStore = create<TrackerStore>()(
       notice: null,
       undo: null,
       pointed: null,
+      reveal: null,
       setActive: (projectPath, trackerProjectId) =>
         set((state) => ({
           activeByPath: { ...state.activeByPath, [projectPath]: trackerProjectId },
@@ -70,6 +80,13 @@ export const useTrackerStore = create<TrackerStore>()(
 
           return { collapsed }
         }),
+      showCard: (projectPath, trackerProjectId, cardId) =>
+        set((state) => ({
+          activeByPath: { ...state.activeByPath, [projectPath]: trackerProjectId },
+          reveal: { cardId },
+          editor: { kind: 'card', cardId },
+        })),
+      endReveal: () => set({ reveal: null }),
       edit: (editor) => set({ editor }),
       openSend: (sending) => set({ sending }),
       open: (dialog) => set({ dialog }),

@@ -82,3 +82,33 @@ export const useAnchoredPopover = (anchor: HTMLElement | null, onClose: () => vo
 
   return { id, ref, onToggle: handleToggle }
 }
+
+/**
+ * Панель под полем ввода, где человек печатает: список найденного. Открыта ли она, решает тот, кто
+ * поставил поле (набрали запрос - открыта, ушли из поля - закрыта), поэтому Popover к ней -
+ * `dismiss="manual"`: нажатие по самому полю браузер счёл бы кликом мимо и закрывал бы список на
+ * каждой постановке курсора. Нажатие по самой панели (отступ, строка под списком) фокус из поля не
+ * уводит, иначе она закрылась бы. anchor - поле или его обёртка.
+ */
+export const useFieldPopover = (isOpen: boolean, anchor: RefObject<HTMLElement | null>) => {
+  const id = useId()
+  const ref = useRef<HTMLDivElement>(null)
+
+  useLayoutEffect(() => {
+    const popover = ref.current
+
+    if (!isOpen || !popover || !anchor.current) return
+
+    const keepFocus = (event: MouseEvent) => event.preventDefault()
+
+    popover.showPopover({ source: anchor.current })
+    popover.addEventListener('mousedown', keepFocus)
+
+    return () => {
+      popover.removeEventListener('mousedown', keepFocus)
+      if (popover.matches(':popover-open')) popover.hidePopover()
+    }
+  }, [isOpen, anchor])
+
+  return { id, ref }
+}

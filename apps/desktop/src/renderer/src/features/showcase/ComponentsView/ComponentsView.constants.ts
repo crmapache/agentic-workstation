@@ -153,6 +153,16 @@ export const TOUCH_COMMAND_SAMPLES = [
   { name: 'deploy', group: '' },
 ] as const
 
+/**
+ * Находки списка tall (поиск трекера, ADR 0264): номер и заголовок - данные, как у настоящей
+ * карточки; путь и кусок найденного - текст витрины (samples.foundPaths, samples.foundSnippets).
+ */
+export const FOUND_SAMPLES = [
+  { key: 'limits', label: '#412 Bank limits after the beta', done: false, snippet: null },
+  { key: 'report', label: '#388 Weekly report for the client', done: false, snippet: 'comment' },
+  { key: 'budget', label: '#301 Budget curves by campaign', done: true, snippet: 'description' },
+] as const
+
 /** Кольца лимитов: в запасе, быстрее нормы с темпом недели, почти кончилось, доплата. */
 export const RING_SAMPLES: readonly RingSample[] = [
   { key: 'calm', value: 22, pace: null, tone: 'success', burning: false },

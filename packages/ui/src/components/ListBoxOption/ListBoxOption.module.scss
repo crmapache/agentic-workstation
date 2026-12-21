@@ -75,6 +75,69 @@
   font-size: var(--font-size-xs);
 }
 
+.dimmed {
+  color: var(--color-fg-subtle);
+}
+
+// Находка, которую узнают по тексту: подпись до двух строк, под ней пояснение и кусок найденного.
+// Кегль и межстрочный - на самом варианте: знак слева - коробка в первую строку подписи, и центр у
+// них общий (первая строка - серединой заглавных).
+.tall {
+  align-items: flex-start;
+  padding: var(--space-1-5) var(--space-2);
+  font-size: var(--font-size-md);
+  line-height: var(--line-height-snug);
+
+  .visual {
+    height: 1lh;
+  }
+
+  .text {
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--space-0-5);
+  }
+
+  .label {
+    @include first-line-cap-centered;
+
+    display: -webkit-box;
+    overflow-wrap: anywhere;
+    white-space: normal;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+}
+
+.snippet {
+  display: flex;
+  gap: var(--space-1-5);
+  min-width: 0;
+  color: var(--color-fg-muted);
+  font-size: var(--font-size-xs);
+  line-height: var(--line-height-snug);
+}
+
+.snippetIcon {
+  @include mark-on-first-line(var(--size-icon-xs));
+
+  flex-shrink: 0;
+  width: var(--size-icon-xs);
+  height: var(--size-icon-xs);
+  color: var(--color-fg-subtle);
+}
+
+.snippetText {
+  @include first-line-cap-centered;
+
+  display: -webkit-box;
+  overflow: hidden;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
 // Под палец: строка не ниже цели касания, пояснение - под подписью, до двух строк.
 .touch {
   min-height: var(--size-touch-target);

@@ -31,7 +31,7 @@ import { WaitsStrip } from './parts/WaitsStrip'
  */
 export const CardTile = ({ card, groupId }: CardTileProps) => {
   const { t } = useTranslation()
-  const { press, draggingId, today, moveBy } = useBoard()
+  const { press, draggingId, reveal, today, moveBy } = useBoard()
   const { apply } = useTrackerActions()
   const edit = useTrackerStore((state) => state.edit)
   const isPointed = useTrackerStore((state) => state.pointed === card.id)
@@ -66,7 +66,7 @@ export const CardTile = ({ card, groupId }: CardTileProps) => {
         styles.card,
         card.done && styles.done,
         card.blocked && styles.blocked,
-        isPointed && styles.pointed,
+        (isPointed || reveal?.cardId === card.id) && styles.pointed,
         draggingId === card.id && styles.dragging,
       )}
       onMouseDown={(event) => press(event, source)}

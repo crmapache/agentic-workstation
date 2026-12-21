@@ -4594,7 +4594,7 @@
     "help": {
       "label": "About the tracker",
       "title": "Tracker",
-      "text": "Your own task board for this project. Projects are tabs; inside a project, flows hold groups of tasks in the order you do them. A task can wait for other tasks, from any group or flow: until they are done it is blocked, with a Waits for strip on top, and the tasks it holds show Unblocks. Set it in the task's window.\n\nDrag tabs, flows, groups and cards to reorder them, or use Alt and the arrow keys on a card. Done cards stay where they are.\n\nBind a scenario to a card, then send a whole group to a scenario queue from the group's menu: its open cards go in, in board order, a task it waits for going first. A task waiting for something the queue will not do before it stays on the board. A card without a scenario stands in the queue greyed out, and the queue passes it. When a card's run is done, the card is marked done.\n\nThe board scrolls sideways with the bar at the bottom of the window, and opens at the first column with something left to do.\n\nA group can stand for a day, like a column of a week. Set its day in the group: a card moved into it gets that day as its due date.\n\nAI in this IDE can read and edit the board through the Agentic Workstation connector. It puts the steps of one piece of work into a group, makes a task wait for the ones it needs first, like checking later that a task worked, and asks you before adding a flow or a tracker project.\n\nImplement in a card's menu starts a new chat with the AI you pick and puts the card into it; you send it when you are ready. Copy link gives a link to the card: paste it into any chat in the IDE, and the AI there reads the card by it. Drag a card, or a group by its header, into a chat field: a group goes in as a link to all of its tasks at once.\n\nThe board syncs to your cloud encrypted with your account key."
+      "text": "Your own task board for this project. Projects are tabs; inside a project, flows hold groups of tasks in the order you do them. A task can wait for other tasks, from any group or flow: until they are done it is blocked, with a Waits for strip on top, and the tasks it holds show Unblocks. Set it in the task's window.\n\nDrag tabs, flows, groups and cards to reorder them, or use Alt and the arrow keys on a card. Done cards stay where they are.\n\nSearch looks through every tab of the board: card numbers, titles, descriptions, comments and the names of flows and groups. Pick a card and it opens, with the board moved to its place behind it.\n\nBind a scenario to a card, then send a whole group to a scenario queue from the group's menu: its open cards go in, in board order, a task it waits for going first. A task waiting for something the queue will not do before it stays on the board. A card without a scenario stands in the queue greyed out, and the queue passes it. When a card's run is done, the card is marked done.\n\nThe board scrolls sideways with the bar at the bottom of the window, and opens at the first column with something left to do.\n\nA group can stand for a day, like a column of a week. Set its day in the group: a card moved into it gets that day as its due date.\n\nAI in this IDE can read and edit the board through the Agentic Workstation connector. It puts the steps of one piece of work into a group, makes a task wait for the ones it needs first, like checking later that a task worked, and asks you before adding a flow or a tracker project.\n\nImplement in a card's menu starts a new chat with the AI you pick and puts the card into it; you send it when you are ready. Copy link gives a link to the card: paste it into any chat in the IDE, and the AI there reads the card by it. Drag a card, or a group by its header, into a chat field: a group goes in as a link to all of its tasks at once.\n\nThe board syncs to your cloud encrypted with your account key."
     },
     "empty": {
       "noProject": "Open a project to see its board",
@@ -4610,6 +4610,13 @@
       "archive": "Archive",
       "moveLeft": "Move left",
       "moveRight": "Move right"
+    },
+    "search": {
+      "label": "Search cards",
+      "clear": "Clear search",
+      "results": "Found cards",
+      "empty": "No cards match",
+      "more": "Showing {{count}} of {{total}}. Type more to narrow them down."
     },
     "flow": {
       "new": "New flow",

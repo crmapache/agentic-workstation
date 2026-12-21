@@ -1,5 +1,6 @@
 import type { TrackerOp, TrackerBoard, TrackerOutcome } from '@shared/tracker'
 import type { TrackerAuthor, TrackerComment } from '@shared/tracker-comments'
+import type { TrackerSearchResult } from '@shared/tracker-search'
 
 import { readRemote } from '../git/git-origin'
 import type { TrackerBook } from './tracker-book'
@@ -12,6 +13,7 @@ import { healOrphans } from './tracker-heal'
 import { healNumbers, cardWithNumber } from './tracker-numbers'
 import { applyOp } from './tracker-ops'
 import type { RecordKind, TrackerRecord } from './tracker-records'
+import { searchCards } from './tracker-search'
 import type { TrackerPlace } from './tracker-spaces'
 import { findSpace, resolveSpace, mergeTwinSpaces } from './tracker-spaces'
 import { TrackerTree } from './tracker-tree'
@@ -189,6 +191,15 @@ export class TrackerService {
     if (!spaceId || !tree.alive(cardId, 'card') || tree.spaceOf(cardId) !== spaceId) return null
 
     return commentsOf(tree, cardId, this.fileFacts())
+  }
+
+  /** Поиск по доске проекта (ADR 0264). Доску не заводит: искать в пустой нечего. */
+  async search(place: TrackerPlace, query: string): Promise<TrackerSearchResult> {
+    const spaceId = findSpace(this.book, place, await this.remoteFor(place.rootPath))
+
+    return spaceId
+      ? searchCards(new TrackerTree(this.book.records()), spaceId, query)
+      : { hits: [], total: 0 }
   }
 
   /**

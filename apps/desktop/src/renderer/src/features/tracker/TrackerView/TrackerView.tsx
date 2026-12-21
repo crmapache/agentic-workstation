@@ -9,6 +9,7 @@ import { PageHeader } from '@agentic-workstation/ui/PageHeader'
 
 import { useTrackerStore } from '../tracker.store'
 import { Board } from '../Board/Board'
+import { TrackerSearch } from '../TrackerSearch/TrackerSearch'
 import { TrackerTabs } from '../TrackerTabs/TrackerTabs'
 import { useCloudButton } from '../../../state/cloud-button.context'
 import { useTrackerBoard } from '../../../state/tracker.queries'
@@ -18,8 +19,9 @@ import { TrackerModals } from './parts/TrackerModals'
 
 /**
  * Трекер задач (ADR 0101) - вид середины окна: доска открытого проекта IDE. Проекты трекера -
- * вкладки в шапке, под ними потоки с группами колонками. У каждого проекта IDE своя доска; она
- * хранится шифром в облаке (ADR 0102), значок облака - в шапке.
+ * вкладки в шапке, справа от них поиск по всей доске (ADR 0264), под ними потоки с группами
+ * колонками. У каждого проекта IDE своя доска; она хранится шифром в облаке (ADR 0102), значок
+ * облака - в шапке.
  */
 export const TrackerView = () => {
   const { t } = useTranslation()
@@ -81,12 +83,16 @@ export const TrackerView = () => {
         }
         toolbar={
           project &&
+          board &&
           projects.length > 0 && (
-            <TrackerTabs
-              projects={projects}
-              activeId={active?.id ?? null}
-              onActivate={handleActivate}
-            />
+            <>
+              <TrackerTabs
+                projects={projects}
+                activeId={active?.id ?? null}
+                onActivate={handleActivate}
+              />
+              <TrackerSearch key={project.rootPath} project={project} board={board} />
+            </>
           )
         }
       />

@@ -28,6 +28,12 @@ export type TrackerSending = { kind: 'group'; groupId: string } | { kind: 'card'
 
 export type TrackerDialog = 'archive'
 
+/**
+ * Карточка, к которой доску просят встать: найдена поиском или открыта кнопкой уведомления. Каждая
+ * просьба - новый объект: ту же карточку можно показать ещё раз.
+ */
+export type TrackerReveal = { cardId: string }
+
 /** Отказ правки или отправки и итог отправки - уведомлением в углу окна. */
 export type TrackerNotice =
   { kind: 'failed'; code: TrackerCode | TrackerSendCode } | { kind: 'sent'; count: number } | null
