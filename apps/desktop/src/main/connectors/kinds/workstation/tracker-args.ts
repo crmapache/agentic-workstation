@@ -57,6 +57,31 @@ export const placeOfPath = (
   return { rootPath, name: ref?.name ?? basename(rootPath), home: open?.home === true }
 }
 
+/**
+ * Проекты, на чьих досках лежит запись, проект разговора - первым: карточку в чате называют ссылкой
+ * или номером, и лежать она может не на доске этого проекта.
+ */
+export const pathsWith = (id: string, call: NativeCall, ports: WorkstationPorts): string[] => {
+  const own = call.launch?.projectPath
+
+  return ports.tracker.pathsOf(id).sort((a, b) => Number(b === own) - Number(a === own))
+}
+
+/**
+ * Доска карточки, которую меняют: названный проект, иначе та, где карточка лежит. Нигде не видна -
+ * доска проекта разговора: отказ «нет такой» скажет правка.
+ */
+export const cardBoardOf = (
+  args: Record<string, unknown>,
+  call: NativeCall,
+  ports: WorkstationPorts,
+  id: string,
+): TrackerPlace => {
+  const [path] = args['project'] === undefined ? pathsWith(id, call, ports) : []
+
+  return path === undefined ? trackerPlaceOf(args, call, ports) : placeOfPath(path, ports)
+}
+
 /** Правка доски; отказ - словами, where - что из пачки не прошло. */
 export const applied = async (
   ports: WorkstationPorts,
@@ -71,14 +96,15 @@ export const applied = async (
   return outcome
 }
 
-/** Сохранённое - как его покажет доска: модель видит, что легло, и id нового. */
+/** Сохранённое - как его покажет доска (place - чья): модель видит, что легло, и id нового. */
 export const savedView = async (
   args: Record<string, unknown>,
   call: NativeCall,
   ports: WorkstationPorts,
   op: TrackerOp,
+  place = trackerPlaceOf(args, call, ports),
 ) => {
-  const outcome = await applied(ports, trackerPlaceOf(args, call, ports), op)
+  const outcome = await applied(ports, place, op)
   const id = outcome.created ?? ('id' in op ? op.id : '')
   const view = locate(outcome.board, id)?.view ?? { id }
 

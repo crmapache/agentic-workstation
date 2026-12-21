@@ -730,7 +730,9 @@ xterm.js (`features/terminal`), место в колонке - `workbench/Termin
   набранного ([ADR 0127](adr/0127-card-drag-into-chat.md): жест доски находит поле под рукой,
   `state/chat-drop.store.ts`; так же бросают шапку группы - чипом `group`); по ссылке ИИ читает
   карточку инструментом `tracker_card`, группу - `tracker_group` с любой доски этой машины, которую
-  разговору видно (`TrackerService.pathsOf`). Каналы - `tracker:*`
+  разговору видно (`TrackerService.pathsOf`). Внутри тега карточки и группы едет указание модели:
+  сделала работу - закрой карточку сама через `tracker_save_card`, осталось что-то - комментарием, а
+  карточка открыта ([ADR 0265](adr/0265-ai-closes-tracker-card-when-done.md)). Каналы - `tracker:*`
   (`shared/ipc/tracker.contract.ts`).
   Под описанием карточки - лог комментариев ([ADR 0236](adr/0236-tracker-card-comments-log.md)):
   комментарий - запись `comment` под карточкой, файл - запись `file` под комментарием (под id

@@ -10,7 +10,7 @@ import { stringArg, ArgumentError } from '../native-tools'
 import type { NativeCall, NativeTool } from '../native-tools'
 import type { WorkstationPorts } from '../../../workstation/workstation-link'
 import { callAuthor } from './call-author'
-import { dueArg, cardIdArg, placeOfPath, trackerPlaceOf } from './tracker-args'
+import { dueArg, cardIdArg, pathsWith, placeOfPath, trackerPlaceOf } from './tracker-args'
 import { dueWords, isOverdue } from './tracker-comment-views'
 import { PROJECT_ARG } from './workstation-args'
 import { trackerError } from './workstation-words'
@@ -55,8 +55,7 @@ const placeOf = (
   id: string,
   key: string,
 ) => {
-  const own = call.launch?.projectPath
-  const paths = ports.tracker.pathsOf(id).sort((a, b) => Number(b === own) - Number(a === own))
+  const paths = pathsWith(id, call, ports)
   const place =
     args['project'] === undefined
       ? paths[0] === undefined

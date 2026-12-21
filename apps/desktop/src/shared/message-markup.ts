@@ -2,7 +2,7 @@ import { OVERLAP_TAG } from './calendar-review'
 import { meetingLink, MEETING_REFERENCE_NOTE } from './meeting-link'
 import type { DraftChip } from './message-draft'
 import { noticeLink, NOTICE_REFERENCE_NOTE } from './notice-link'
-import { cardLink, groupLink, GROUP_REFERENCE_NOTE } from './tracker-link'
+import { cardLink, groupLink, CARD_CLOSE_NOTE, GROUP_REFERENCE_NOTE } from './tracker-link'
 
 /**
  * Разметка вложений в тексте сообщения для модели: карточка и группа трекера (ADR 0113, 0230),
@@ -36,11 +36,12 @@ export const referenceText = (chip: DraftChip): string => {
 
 /**
  * Карточка трекера (ADR 0113): ссылка - чтобы модель перечитала и отметила её (tracker_card), и
- * текст карточки внутри тега - Markdown описания остаётся Markdown, а не блоком кода. Тег
- * кончается переводом строки - слова после чипа идут уже под ним.
+ * текст карточки внутри тега - Markdown описания остаётся Markdown, а не блоком кода, последней
+ * строкой - закрыть карточку, когда работа сделана (ADR 0265). Тег кончается переводом строки -
+ * слова после чипа идут уже под ним.
  */
 export const cardReferenceText = (chip: DraftChip): string =>
-  `<tracker-card link="${cardLink(chip.value)}">\n${chip.text ?? ''}\n</tracker-card>\n`
+  `<tracker-card link="${cardLink(chip.value)}">\n${chip.text ?? ''}\n\n${CARD_CLOSE_NOTE}\n</tracker-card>\n`
 
 /**
  * Группа трекера целиком (ADR 0230): ссылка на группу, первой строкой - что это ссылка на все её
@@ -78,11 +79,12 @@ export const noticeReferenceText = (chip: DraftChip): string =>
 export const SNIPPET_MARKUP = /(?<=^|[\s(])@(\S+) \((L[^)]*)\):\n(`{3,})\n([\s\S]*?)\n\3(?:\n|$)/g
 
 /**
- * Карточка трекера, как её пишет cardReferenceText: тег со ссылкой, текст карточки, закрывающий
- * тег. Разбирается раньше кавычек и путей: они внутри описания - часть карточки.
+ * Карточка трекера, как её пишет cardReferenceText: тег со ссылкой, текст карточки, строка для
+ * модели (чип её не показывает; в сообщениях до ADR 0265 её нет), закрывающий тег. Разбирается
+ * раньше кавычек и путей: они внутри описания - часть карточки.
  */
 export const CARD_MARKUP =
-  /<tracker-card link="aw:\/\/tracker\/card\/([^"\s]+)">\n([\s\S]*?)\n<\/tracker-card>(?:\n|$)/g
+  /<tracker-card link="aw:\/\/tracker\/card\/([^"\s]+)">\n([\s\S]*?)\n(?:\nWhen the work of this card is done[^\n]*\n)?<\/tracker-card>(?:\n|$)/g
 
 /**
  * Группа трекера, как её пишет groupReferenceText: тег со ссылкой, строка о том, что это вся

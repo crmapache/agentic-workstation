@@ -9,12 +9,14 @@ import {
   groupReferenceText,
   overlapReferenceText,
 } from './message-markup'
+import { CARD_CLOSE_NOTE } from './tracker-link'
 
 const CARD_ID = '4604ce08-ffed-4b3e-8101-1f6e4a2d9c11'
+const CARD_TEXT = '#412 Прочитать спецификацию\nОписание с "кавычками" и @путём на две строки'
 const card = cardReferenceText({
   kind: 'card',
   value: CARD_ID,
-  text: '#412 Прочитать спецификацию\nОписание с "кавычками" и @путём на две строки',
+  text: CARD_TEXT,
 })
 
 describe('разметка вложений в сообщении', () => {
@@ -22,7 +24,24 @@ describe('разметка вложений в сообщении', () => {
     const [match] = [...card.matchAll(CARD_MARKUP)]
 
     expect(match?.[1]).toBe(CARD_ID)
-    expect(match?.[2]?.split('\n', 1)[0]).toBe('#412 Прочитать спецификацию')
+    // Строка для модели о закрытии (ADR 0265) чипу не принадлежит: на нём - только текст карточки.
+    expect(match?.[2]).toBe(CARD_TEXT)
+  })
+
+  it('карточка из сообщения до ADR 0265, без строки о закрытии, читается так же', () => {
+    const [match] = [...card.replace(`\n${CARD_CLOSE_NOTE}\n`, '').matchAll(CARD_MARKUP)]
+
+    expect(match?.[2]).toBe(CARD_TEXT)
+  })
+
+  it('модель читает в карточке и группе, что сделанное закрывает сама (ADR 0265)', () => {
+    const group = groupReferenceText({ kind: 'group', value: 'g1', text: 'Ревью · 0 tasks' })
+
+    for (const text of [card, group]) {
+      expect(text).toContain('tracker_save_card')
+      expect(text).toContain('done: true')
+      expect(text).toContain('without being asked')
+    }
   })
 
   it('словами человека: карточка - номером и заголовком, а не тегом со ссылкой', () => {

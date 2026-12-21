@@ -871,6 +871,44 @@ describe('трекер в инструментах самой IDE', () => {
     )
   })
 
+  it('сделанную карточку закрывают тем, чем её назвали в чате: ссылкой или номером, на её доске (ADR 0265)', async () => {
+    const { call, columns, card } = await ideOf()
+    const { groupId } = await columns()
+    const task = await card({ group_id: groupId, title: 'Fix the warning' })
+    const away = await columns(OUTSIDE, 'api')
+    const other = (
+      await call(
+        'tracker_save_card',
+        { project: 'api', group_id: away.groupId, title: 'API task' },
+        OUTSIDE,
+      )
+    ).json.id
+
+    expect(
+      (await call('tracker_save_card', { id: `aw://tracker/card/${task}`, done: true })).json,
+    ).toMatchObject({ id: task, done: true })
+    // Карточка с доски другого проекта: проект называть не надо, как и у комментария.
+    expect((await call('tracker_save_card', { id: '#2', done: true })).json).toMatchObject({
+      id: other,
+      done: true,
+    })
+    expect((await call('tracker_save_card', { id: '#9', done: true })).text).toBe(
+      'id: no card #9 on the boards this conversation may see.',
+    )
+
+    const closed = await ideOf((path) => path === WEB)
+    const hidden = await closed.columns(OUTSIDE, 'api')
+    const secret = (
+      await closed.call(
+        'tracker_save_card',
+        { project: 'api', group_id: hidden.groupId, title: 'Secret' },
+        OUTSIDE,
+      )
+    ).json.id
+
+    expect((await closed.call('tracker_save_card', { id: secret, done: true })).error).toBe(true)
+  })
+
   it('карточка чужого проекта - с его путём; закрытый проект и пропавшая - отказ, доски не заводятся', async () => {
     const open = await ideOf()
     const away = await open.columns(OUTSIDE, 'api')

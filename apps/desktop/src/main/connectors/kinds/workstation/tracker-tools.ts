@@ -9,6 +9,7 @@ import {
   present,
   textArg,
   cardIdArg,
+  pathsWith,
   savedView,
   placeOfPath,
   trackerPlaceOf,
@@ -91,13 +92,9 @@ const foundOn = async <T>(
   id: string,
   view: (board: TrackerBoard, id: string) => T | null,
 ): Promise<T | null> => {
-  const own = call.launch?.projectPath
   const places =
     args['project'] === undefined
-      ? ports.tracker
-          .pathsOf(id)
-          .sort((a, b) => Number(b === own) - Number(a === own))
-          .map((path) => placeOfPath(path, ports))
+      ? pathsWith(id, call, ports).map((path) => placeOfPath(path, ports))
       : [trackerPlaceOf(args, call, ports)]
 
   for (const place of places) {
@@ -146,10 +143,10 @@ export const TRACKER_TOOLS: NativeTool<WorkstationPorts>[] = [
   {
     name: 'tracker_card',
     description: [
-      'One tracker card by its link aw://tracker/card/<id>, its id or its number (#412 - the user sees it before the card title and names cards by it): the user puts such links and numbers into the chat to point at a card (to implement it, to discuss it).',
+      'One tracker card by its link aw://tracker/card/<id>, its id or its number (#412 - the user sees it before the card title and names cards by it): the user puts such links and numbers into the chat to point at a card (to implement it, to discuss it). Implemented it - close it yourself once the work is done and checked: tracker_save_card, done: true.',
       'Gives the card (with the cards it waits for and waited_by - the cards waiting for it), its link, where it lies (project_path, tracker project, flow and group) and its comments - the log of the work after the description, oldest first, with paths of attached files on this computer: open_comments (items still to check, each with its due) always in full, then the latest of the rest, comment_total and earlier_comments.',
       'The card is looked for on every board this conversation may see, its own project first; project narrows it to one board.',
-      'To change the card, pass its id and its project_path as project to the other tracker_* tools.',
+      'tracker_save_card and tracker_comment take the same link or number and find the board themselves; the other tracker_* tools take its id, and its project_path as project.',
     ].join(' '),
     access: 'read',
     inputSchema: {

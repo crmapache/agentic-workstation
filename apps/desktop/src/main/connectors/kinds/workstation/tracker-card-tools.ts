@@ -8,7 +8,9 @@ import type { WorkstationPorts } from '../../../workstation/workstation-link'
 import {
   noMove,
   textArg,
+  cardIdArg,
   savedView,
+  cardBoardOf,
   checkBefore,
   cardFieldsArg,
   checkBindings,
@@ -142,6 +144,7 @@ export const TRACKER_CARD_TOOLS: NativeTool<WorkstationPorts>[] = [
     description: [
       'Create a card or change one (id: give only what changes; to move it use tracker_move).',
       'A new card is a task at the end of a group (group_id); before_id puts it before that card instead.',
+      'Did the work of a card the user gave you in the chat - close it yourself once it is done and checked: id and done: true. Something is left or waits for the user - keep it open and say what in a comment (tracker_comment).',
       'A next step of the work is a task of the group; a task that can be done only after other tasks are (from any group or flow, even a check later that a task worked) waits for them: waits_for. Until they are done it is blocked - it cannot be marked done or sent to a queue.',
     ].join(' '),
     access: 'write',
@@ -149,22 +152,27 @@ export const TRACKER_CARD_TOOLS: NativeTool<WorkstationPorts>[] = [
       type: 'object',
       properties: {
         project: PROJECT_ARG,
-        id: { type: 'string', description: 'The card to change. Without it a new one is made.' },
+        id: {
+          type: 'string',
+          description:
+            'The card to change: its id, link aw://tracker/card/<id> or number (#412). Without it a new one is made.',
+        },
         group_id: { type: 'string' },
         before_id: { type: 'string' },
         ...CARD_FIELDS_SCHEMA,
       },
     },
     run: async (args, ports, call) => {
-      const place = trackerPlaceOf(args, call, ports)
-      const id = stringArg(args, 'id')
+      const reference = stringArg(args, 'id')
+      const id = reference && cardIdArg(reference, ports, 'id')
+      const place = id ? cardBoardOf(args, call, ports, id) : trackerPlaceOf(args, call, ports)
       const fields = cardFieldsArg(args, ports)
 
       if (id) noMove(args, ['group_id', 'before_id'])
 
       await checkBindings(ports, place.rootPath, [fields.scenario])
 
-      if (id) return savedView(args, call, ports, { kind: 'card.update', id, fields })
+      if (id) return savedView(args, call, ports, { kind: 'card.update', id, fields }, place)
 
       const groupId = stringArg(args, 'group_id')
       const beforeId = stringArg(args, 'before_id') ?? null

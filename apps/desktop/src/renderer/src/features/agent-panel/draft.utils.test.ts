@@ -2,7 +2,7 @@ import { it, expect, describe } from 'vitest'
 
 import type { DraftToken } from '@shared/message-draft'
 import { noticeReferenceText, meetingReferenceText } from '@shared/message-markup'
-import { cardChip, groupChip, GROUP_REFERENCE_NOTE } from '@shared/tracker-link'
+import { cardChip, groupChip, CARD_CLOSE_NOTE, GROUP_REFERENCE_NOTE } from '@shared/tracker-link'
 
 import { chipLabel, chipTitle, collapsesPaste, truncateMiddle } from './chips.utils'
 import {
@@ -76,7 +76,7 @@ describe('черновик для модели', () => {
     expect(replayedDraft(sent).tokens).toEqual(snippet)
   })
 
-  it('карточка трекера - ссылка и текст карточки в теге, из транскрипта - снова чип', () => {
+  it('карточка трекера - ссылка, текст карточки и слова «сделал - закрой» в теге, из транскрипта - снова чип', () => {
     const card = cardChip({
       id: 'c-1',
       number: 12,
@@ -91,7 +91,7 @@ describe('черновик для модели', () => {
     const text = tokensText(sent, 0)
 
     expect(text).toBe(
-      '<tracker-card link="aw://tracker/card/c-1">\n#12 Fix the warning\n\nSee "the log" at @src/a.ts\n```sh\nnpm test\n```\n</tracker-card>\nstart with tests',
+      `<tracker-card link="aw://tracker/card/c-1">\n#12 Fix the warning\n\nSee "the log" at @src/a.ts\n\`\`\`sh\nnpm test\n\`\`\`\n\n${CARD_CLOSE_NOTE}\n</tracker-card>\nstart with tests`,
     )
     expect(replayedDraft(text, ['the log is long enough to be a quotation here']).tokens).toEqual(
       sent,

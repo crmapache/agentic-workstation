@@ -357,6 +357,8 @@ describe('instructionsFor', () => {
     expect(text).toContain('suggest a new flow and wait for a yes')
     // Ссылка на карточку (ADR 0113) и её номер (ADR 0229) - человек кладёт их в чат первым словом.
     expect(text).toContain('aw://tracker/card/<id> and a number like #412 are tracker cards')
+    // Сделал работу карточки - закрой её сам (ADR 0265): голая ссылка и номер этих слов не несут.
+    expect(text).toContain('Did the work of a card the user gave you - close it yourself')
     // Ссылка на встречу (ADR 0258) - так же.
     expect(text).toContain('aw://calendar/meeting/<id> is a meeting of their calendar')
     // Сценарии - только инструментами IDE (ADR 0146): генератор их файлов затёр бы правки из панели.

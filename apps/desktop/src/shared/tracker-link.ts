@@ -65,6 +65,16 @@ export const cardChip = (card: CardSource): DraftChip => ({
     .join('\n\n'),
 })
 
+/**
+ * Последней строкой тега карточки (ADR 0265): сделал работу по карточке - закрой её сам, иначе она
+ * висит на доске открытой. Карточку кладут в чат и просто для вопроса - тогда её не трогать. Слова - в
+ * самом сообщении: их видит любой провайдер и у «Implement», и у брошенной карточки. Стоят за
+ * текстом, а не перед ним: первой строкой тега остаётся заголовок, по нему зовут вкладку, даже когда
+ * сообщение оборвано.
+ */
+export const CARD_CLOSE_NOTE =
+  'When the work of this card is done and checked in this chat, close the card yourself, without being asked: tracker_save_card with this link as id and done: true. If something is left or waits for the user, keep it open and say what in a comment (tracker_comment). If the user only asks about the card, leave it as it is.'
+
 /** Начало ссылки на группу (ADR 0230); за ним - id группы. Путь повторяет имя tracker_group. */
 export const TRACKER_GROUP_LINK = 'aw://tracker/group/'
 
@@ -79,11 +89,11 @@ export const groupIdOf = (reference: string): string => {
 
 /**
  * Что модель узнаёт о чипе группы первой строкой внутри тега: перетащенная шапка - ссылка на все
- * задачи группы разом, а не на одну из них. Слова - в самом сообщении: их видит любой провайдер, и
- * с выключенным коннектором IDE тоже.
+ * задачи группы разом, а не на одну из них. Сделанные задачи модель закрывает сама и по одной (ADR
+ * 0265). Слова - в самом сообщении: их видит любой провайдер, и с выключенным коннектором IDE тоже.
  */
 export const GROUP_REFERENCE_NOTE =
-  'A whole group (column) of the tracker board: this reference means all of its tasks together, in board order, not one of them. A task in full: tracker_card with its link; the group anew: tracker_group with the group link.'
+  'A whole group (column) of the tracker board: this reference means all of its tasks together, in board order, not one of them. A task in full: tracker_card with its link; the group anew: tracker_group with the group link. When you do these tasks, close each one yourself as soon as it is done and checked, without being asked: tracker_save_card with its link as id and done: true; if something is left or waits for the user, keep it open and say what in a comment (tracker_comment).'
 
 type GroupTask = Pick<TrackerCard, 'id' | 'number' | 'title' | 'done' | 'doing' | 'blockers'>
 
