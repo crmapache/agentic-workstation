@@ -4860,11 +4860,6 @@
       "cancel": "Cancel",
       "waits": "Waits for {{cards}}"
     },
-    "sent": {
-      "title_one": "{{count}} card sent to the queue",
-      "title_other": "{{count}} cards sent to the queue",
-      "open": "Open queues"
-    },
     "archive": {
       "button": "Archive",
       "title": "Archived projects",

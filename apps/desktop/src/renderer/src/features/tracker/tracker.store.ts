@@ -1,14 +1,12 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 
-import type { TrackerCode, TrackerSendCode } from '@shared/tracker'
-
 import type {
   TrackerUndo,
   TrackerDialog,
   TrackerEditor,
-  TrackerNotice,
   TrackerReveal,
+  TrackerFailure,
   TrackerSending,
 } from './tracker.types'
 
@@ -20,7 +18,8 @@ type TrackerStore = {
   editor: TrackerEditor | null
   sending: TrackerSending | null
   dialog: TrackerDialog | null
-  notice: TrackerNotice
+  /** Последний отказ - в углу, пока его не закроют. Удачу видно на доске (ADR 0220). */
+  failure: TrackerFailure | null
   undo: TrackerUndo
   /**
    * Карточка, на номер которой навели в полосе «Waits for» или метке «Unblocks» (ADR 0230): доска
@@ -41,8 +40,7 @@ type TrackerStore = {
   /** Открыть окно отправки в очередь (null - закрыть); саму отправку делает useTrackerActions. */
   openSend: (sending: TrackerSending | null) => void
   open: (dialog: TrackerDialog | null) => void
-  fail: (code: TrackerCode | TrackerSendCode) => void
-  sent: (count: number) => void
+  fail: (code: TrackerFailure) => void
   dismiss: () => void
   offerUndo: (undo: TrackerUndo) => void
   point: (cardId: string | null) => void
@@ -63,7 +61,7 @@ export const useTrackerStore = create<TrackerStore>()(
       editor: null,
       sending: null,
       dialog: null,
-      notice: null,
+      failure: null,
       undo: null,
       pointed: null,
       reveal: null,
@@ -90,9 +88,8 @@ export const useTrackerStore = create<TrackerStore>()(
       edit: (editor) => set({ editor }),
       openSend: (sending) => set({ sending }),
       open: (dialog) => set({ dialog }),
-      fail: (code) => set({ notice: { kind: 'failed', code } }),
-      sent: (count) => set({ notice: { kind: 'sent', count } }),
-      dismiss: () => set({ notice: null }),
+      fail: (failure) => set({ failure }),
+      dismiss: () => set({ failure: null }),
       offerUndo: (undo) => set({ undo }),
       point: (pointed) => set({ pointed }),
     }),

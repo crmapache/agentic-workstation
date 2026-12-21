@@ -29,7 +29,7 @@ export const useTrackerActions = () => {
   const queryClient = useQueryClient()
   const fail = useTrackerStore((state) => state.fail)
   const offerUndo = useTrackerStore((state) => state.offerUndo)
-  const sent = useTrackerStore((state) => state.sent)
+  const dismiss = useTrackerStore((state) => state.dismiss)
   const put = (board: TrackerBoard) =>
     queryClient.setQueryData(QUERY_KEYS.trackerBoard(board.projectPath), board)
 
@@ -64,7 +64,10 @@ export const useTrackerActions = () => {
     return { ok: true, created: outcome.created, board: outcome.board }
   }
 
-  /** Отправка в очередь сценариев; ответ - id очереди или null при отказе. */
+  /**
+   * Отправка в очередь сценариев; ответ - id очереди или null при отказе. Удача молчит: карточка
+   * сама получает метку прогона (ADR 0220) - и снимает из угла отказ прошлой попытки.
+   */
   const send = async (request: TrackerSendRequest): Promise<string | null> => {
     if (!project) return null
 
@@ -77,7 +80,7 @@ export const useTrackerActions = () => {
     }
 
     put(outcome.board)
-    sent(outcome.sent.length)
+    dismiss()
 
     return outcome.queueId
   }

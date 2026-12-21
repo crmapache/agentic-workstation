@@ -34,9 +34,8 @@ export type TrackerDialog = 'archive'
  */
 export type TrackerReveal = { cardId: string }
 
-/** Отказ правки или отправки и итог отправки - уведомлением в углу окна. */
-export type TrackerNotice =
-  { kind: 'failed'; code: TrackerCode | TrackerSendCode } | { kind: 'sent'; count: number } | null
+/** Почему не вышла правка или отправка в очередь - уведомлением в углу окна. */
+export type TrackerFailure = TrackerCode | TrackerSendCode
 
 /**
  * Только что сделанное, что можно вернуть, - карточка в углу с «Undo». Удалённое (kind - чем

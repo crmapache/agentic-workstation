@@ -9,20 +9,18 @@ import { useDueLabel, useFailureText } from '../tracker.hooks'
 import { useTrackerStore } from '../tracker.store'
 import { useNow } from '../../../lib/now.hooks'
 import { objectKey } from '../../../lib/object-key'
-import { useLayoutStore } from '../../../state/layout.store'
 
 /**
- * Карточки трекера в углу окна: отказ правки или отправки (по коду), итог отправки в очередь
- * с переходом к очередям и «Undo» только что удалённого или сдвинутой повторяющейся карточки.
- * Итог и «Undo» уходят сами, отказ висит, пока его не закроют.
+ * Карточки трекера в углу окна: отказ правки или отправки (по коду) и «Undo» только что
+ * удалённого или сдвинутой повторяющейся карточки. «Undo» уходит само, отказ висит, пока его не
+ * закроют.
  */
 export const TrackerNotice = () => {
   const { t } = useTranslation()
-  const notice = useTrackerStore((state) => state.notice)
+  const failure = useTrackerStore((state) => state.failure)
   const undo = useTrackerStore((state) => state.undo)
   const dismiss = useTrackerStore((state) => state.dismiss)
   const offerUndo = useTrackerStore((state) => state.offerUndo)
-  const showMainView = useLayoutStore((state) => state.showMainView)
   const { apply } = useTrackerActions()
   const failureText = useFailureText()
   // Часы идут, только пока видна подпись нового срока: окно живёт сутками, и «Tomorrow» без
@@ -39,10 +37,6 @@ export const TrackerNotice = () => {
     if (undo?.kind === 'repeat') {
       for (const op of undo.ops) await apply(op, undo.projectId)
     } else if (undo) await apply({ kind: 'undelete', ids: undo.ids }, undo.projectId)
-  }
-  const handleOpenQueues = () => {
-    dismiss()
-    showMainView('scenarios')
   }
 
   return (
@@ -63,22 +57,10 @@ export const TrackerNotice = () => {
           }
         />
       )}
-      {notice?.kind === 'sent' && (
-        <Toast
-          key={objectKey(notice)}
-          title={t('tracker.sent.title', { count: notice.count })}
-          close={{ label: t('common.close'), onClose: dismiss, autoCloseMs: NOTICE_CLOSE_MS }}
-          actions={
-            <Button variant="secondary" size="sm" onClick={handleOpenQueues}>
-              {t('tracker.sent.open')}
-            </Button>
-          }
-        />
-      )}
-      {notice?.kind === 'failed' && (
+      {failure && (
         <Toast
           tone="danger"
-          title={failureText(notice.code)}
+          title={failureText(failure)}
           close={{ label: t('common.close'), onClose: dismiss }}
         />
       )}

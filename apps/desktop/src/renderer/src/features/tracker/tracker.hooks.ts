@@ -2,17 +2,15 @@ import { useTranslation } from 'react-i18next'
 
 import type {
   TrackerDue,
-  TrackerCode,
   TrackerRepeat,
   TrackerCardRun,
   TrackerRunState,
   TrackerScenario,
-  TrackerSendCode,
 } from '@shared/tracker'
 
 import { useScenarioShelves } from '../../state/scenarios.queries'
 import { useActiveProject } from '../../state/workspace.queries'
-import type { RunBadge } from './tracker.types'
+import type { RunBadge, TrackerFailure } from './tracker.types'
 import { runTone, dueLabel, repeatWords } from './tracker.utils'
 
 /** Сценарии открытого проекта с обеих полок: выбор для карточки и имя на её метке. */
@@ -50,7 +48,7 @@ export const useRepeatLabel = () => {
 export const useFailureText = () => {
   const { t } = useTranslation()
 
-  return (code: TrackerCode | TrackerSendCode): string =>
+  return (code: TrackerFailure): string =>
     t(`tracker.codes.${code}`, {
       defaultValue: t(`scenarios.codes.${code}`, { defaultValue: t('tracker.codes.unknown') }),
     })
