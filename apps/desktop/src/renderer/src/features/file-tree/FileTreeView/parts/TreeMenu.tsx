@@ -9,25 +9,25 @@ import { useAnchoredPopover } from '@agentic-workstation/ui/Popover.hooks'
 
 import { MENU_GROUPS, COMMAND_LOOK } from '../FileTreeView.constants'
 import type { TreeMenuProps } from '../FileTreeView.types'
-import { allows, commandKeys, commandLabel } from '../FileTreeView.utils'
+import { commandKeys, commandLabel } from '../FileTreeView.utils'
 import { useFileClipboard } from '../../file-tree.queries'
 import { shortcutLabel } from '../../../../lib/keys'
 
 /**
  * Меню правой кнопки в дереве, как в WebStorm: создать файл и папку (у файла - рядом), у выделенного -
  * вырезать, копировать, дублировать, у всех - вставить (в папку, а у файла - рядом с ним),
- * полный путь, показать в Finder (Проводнике), переименовать, в корзину и локальная история.
+ * полный путь, показать в Finder (Проводнике), отметить избранным, переименовать, в корзину и локальная история.
  * У пустого места - корень проекта: создать, вставить, путь, Finder, история всего проекта.
  * «Вставить» гаснет, когда в системном буфере нет ни файлов, ни картинки.
  * Пустые группы не рисуются, линии стоят только между непустыми.
  */
-export const TreeMenu = ({ projectId, menu, onCommand, onClose }: TreeMenuProps) => {
+export const TreeMenu = ({ projectId, menu, isAllowed, onCommand, onClose }: TreeMenuProps) => {
   const { t } = useTranslation()
   const { id, ref, onToggle } = useAnchoredPopover(menu?.anchor ?? null, onClose)
   const { data: board } = useFileClipboard(projectId, menu !== null)
   const canPaste = !board || board.files.length > 0 || board.image
   const groups = menu
-    ? MENU_GROUPS.map((group) => group.filter((command) => allows(command, menu.target))).filter(
+    ? MENU_GROUPS.map((group) => group.filter((command) => isAllowed(command, menu.target))).filter(
         (group) => group.length > 0,
       )
     : []

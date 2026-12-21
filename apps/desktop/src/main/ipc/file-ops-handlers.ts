@@ -5,7 +5,7 @@ import type { FileOpsInvokeContract } from '@shared/ipc/file-ops.contract'
 import type { FileOpsService } from '../fs/file-ops-service'
 import type { WorkspaceService } from '../workspace/workspace-service'
 import type { InvokeHandlers } from './handle'
-import { assertString } from './validate'
+import { assertFlag, assertPaths, assertString } from './validate'
 import { projectRootOf } from './workspace-handlers'
 
 type FileOpsChannels = keyof FileOpsInvokeContract
@@ -20,15 +20,6 @@ const assertMode = (mode: unknown): ClipboardMode => {
   if (mode !== 'copy' && mode !== 'cut') throw new Error('Ожидалось copy или cut')
 
   return mode
-}
-
-/** Непустой список строк: набор, над которым действие. */
-const assertPaths = (paths: unknown, name: string): string[] => {
-  if (!Array.isArray(paths) || paths.length === 0) throw new Error(`Ожидался список в поле ${name}`)
-
-  paths.forEach((path, index) => assertString(path, `${name}[${index}]`))
-
-  return paths as string[]
 }
 
 const assertMoves = (moves: unknown): FileMove[] => {
@@ -73,12 +64,6 @@ const assertDropped = (items: unknown): DroppedItem[] => {
 
     return { kind, name, bytes }
   })
-}
-
-const assertFlag = (value: unknown, name: string): boolean => {
-  if (typeof value !== 'boolean') throw new Error(`Ожидалось да или нет в поле ${name}`)
-
-  return value
 }
 
 /**

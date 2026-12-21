@@ -10,6 +10,7 @@ import type { DirectoryChildrenProps } from '../FileTreeNode.types'
 import { depthStyle } from '../FileTreeNode.utils'
 import { ROW_NOTE } from '../../file-tree.constants'
 import { useDirectory } from '../../file-tree.queries'
+import { childRow } from '../../tree-rows.utils'
 import { useTreeSelectionStore } from '../../tree-selection.store'
 
 /**
@@ -23,7 +24,13 @@ import { useTreeSelectionStore } from '../../tree-selection.store'
  * когда папку удалили и строка вот-вот пропадёт вместе с ней. Кроме корня: его строки
  * нет, и пропасть вместе с ней он не может.
  */
-export const DirectoryChildren = ({ projectId, relativePath, depth }: DirectoryChildrenProps) => {
+export const DirectoryChildren = ({
+  projectId,
+  treeId,
+  relativePath,
+  row,
+  depth,
+}: DirectoryChildrenProps) => {
   const { t } = useTranslation()
   const { data, isError } = useDirectory(projectId, relativePath)
 
@@ -34,7 +41,7 @@ export const DirectoryChildren = ({ projectId, relativePath, depth }: DirectoryC
   // правой кнопки у этой строки - меню папки: дерево узнаёт её по ROW_NOTE.
   const handleNoteMouseDown = (event: MouseEvent<HTMLDivElement>) => {
     event.preventDefault()
-    useTreeSelectionStore.getState().select(projectId, [relativePath], { focus: true })
+    useTreeSelectionStore.getState().select(treeId, [row], { focus: true })
   }
 
   if ((showError || data?.length === 0) && relativePath === '') {
@@ -53,7 +60,7 @@ export const DirectoryChildren = ({ projectId, relativePath, depth }: DirectoryC
         className={styles.note}
         // eslint-disable-next-line no-restricted-syntax -- отступ зависит от глубины
         style={depthStyle(depth)}
-        {...{ [ROW_NOTE]: relativePath }}
+        {...{ [ROW_NOTE]: row }}
         onMouseDown={handleNoteMouseDown}>
         {showError ? t('fileTree.readError') : t('fileTree.emptyFolder')}
       </div>
@@ -68,6 +75,8 @@ export const DirectoryChildren = ({ projectId, relativePath, depth }: DirectoryC
     <FileTreeNode
       key={entry.relativePath}
       projectId={projectId}
+      treeId={treeId}
+      row={childRow(row, entry.name)}
       entry={entry}
       depth={depth}
       flat={flat}

@@ -1,6 +1,6 @@
 import { lstat, readFile } from 'node:fs/promises'
 
-import type { FileOpOutcome } from '@shared/file-ops'
+import type { FileMove, FileOpOutcome } from '@shared/file-ops'
 import type { HistoryCause } from '@shared/local-history'
 import type { ProjectFileList } from '@shared/search'
 
@@ -32,8 +32,8 @@ export type RootHost = {
   listFiles: (root: string) => Promise<ProjectFileList>
   causeOf: (root: string, path: string) => HistoryCause | null
   now: () => number
-  /** В истории проекта появились события у этих путей. */
-  changed: (root: string, paths: string[]) => void
+  /** В истории проекта появились события у этих путей; moves - что из них переехало вне IDE. */
+  changed: (root: string, paths: string[], moves: readonly FileMove[]) => void
 }
 
 /**
@@ -124,7 +124,7 @@ export class RootHistory {
 
       const plan = planSync({ known, observed, baseline, causeOf: this.cause })
 
-      this.report(await recordPlan(this.deps, plan))
+      this.report(await recordPlan(this.deps, plan), plan.moves)
       this.host.store.markScanned(this.id)
       this.scanned = true
     }, undefined)
@@ -253,8 +253,8 @@ export class RootHistory {
 
   private readonly cause = (path: string) => this.host.causeOf(this.path, path)
 
-  private report(paths: string[]): void {
-    if (paths.length > 0) this.host.changed(this.path, paths)
+  private report(paths: string[], moves: readonly FileMove[] = []): void {
+    if (paths.length > 0) this.host.changed(this.path, paths, moves)
   }
 
   private async syncNow(
@@ -288,7 +288,7 @@ export class RootHistory {
 
     const plan = planSync({ known, observed, baseline: remembers, snapshot, causeOf })
 
-    this.report(await recordPlan(this.deps, plan))
+    this.report(await recordPlan(this.deps, plan), plan.moves)
 
     return true
   }

@@ -2,22 +2,23 @@ import { useState } from 'react'
 import type { MouseEvent, KeyboardEvent } from 'react'
 
 import type { FileMove, FileClipboard } from '@shared/file-ops'
-import type { Project } from '@shared/workspace'
 
 import { openWhenReleased } from '@agentic-workstation/ui/Popover.utils'
 
+import { useFavorites, useSetFavorite } from '../favorites.queries'
 import { useFileActions } from '../file-actions.hooks'
-import { ROW_PATH } from '../file-tree.constants'
+import { focusBesideMarks } from '../file-effects'
+import { ROW_ADDRESS } from '../file-tree.constants'
 import { useFileTreeStore } from '../file-tree.store'
-import type { TreeItem, TreeTarget } from '../file-tree.types'
-import { rowsOf, rangeOf, pathOfRow } from '../file-tree.utils'
+import type { TreeItem, TreePlace, TreeTarget } from '../file-tree.types'
+import { rowsOf, rangeOf, addressOf } from '../file-tree.utils'
 import { selectionOf, useTreeSelectionStore } from '../tree-selection.store'
 import { invoke } from '../../../lib/ipc'
 import { withMacKeys } from '../../../lib/keys'
 import { isInsideAny } from '../../../lib/path.utils'
 import { useRevealInFolder } from '../../../state/reveal.hooks'
 import { useSelectionStore } from '../../../state/selection.store'
-import { ROOT_ITEM } from './FileTreeView.constants'
+import { ROOT_TARGET } from './FileTreeView.constants'
 import type { TreeStep, TreeDialog, TreeCommand, TreeMenuTarget } from './FileTreeView.types'
 import {
   allows,
@@ -35,14 +36,17 @@ import {
  * положить в системный буфер, куда вставить. Вставка вырезанного из этого же проекта - окно
  * переноса (с правкой ссылок), в ту же папку - ничего; всё остальное (файлы из Finder и
  * Проводника, скопированное, картинка) вставляет главный процесс (ADR 0189).
+ * Действия у дерева файлов и у избранного (ADR 0266) одни.
  */
-export const useTreeCommands = (project: Project) => {
+export const useTreeCommands = (place: TreePlace) => {
+  const { id: projectId, treeId } = place
   const [menu, setMenu] = useState<TreeMenuTarget>(null)
   const [dialog, setDialog] = useState<TreeDialog>(null)
-  const actions = useFileActions(project)
+  const actions = useFileActions(place)
+  const { data: favorites } = useFavorites(projectId)
+  const { mutate: setFavorite } = useSetFavorite(projectId)
   const openHistory = useSelectionStore((state) => state.openHistory)
-  const reveal = useRevealInFolder(project.id)
-  const projectId = project.id
+  const reveal = useRevealInFolder(projectId)
 
   const paste = async (at: TreeItem) => {
     const directory = directoryOf(at)
@@ -70,6 +74,12 @@ export const useTreeCommands = (project: Project) => {
     useFileTreeStore.getState().setCut(null)
   }
 
+  const isMarked = (path: string) =>
+    favorites?.entries.some(({ relativePath }) => relativePath === path) ?? false
+
+  const mark = (paths: string[], favorite: boolean) =>
+    setFavorite({ paths, favorite }, { onError: () => actions.fail('failed') })
+
   const commands: Record<TreeCommand, (target: TreeTarget) => void> = {
     newFile: ({ at }) => setDialog({ kind: 'create', parent: directoryOf(at), entry: 'file' }),
     newFolder: ({ at }) =>
@@ -84,23 +94,33 @@ export const useTreeCommands = (project: Project) => {
     trash: ({ at, paths }) =>
       setDialog({ kind: 'trash', paths, isDirectory: paths.length === 1 && at.isDirectory }),
     history: ({ at }) => openHistory(projectId, at.path),
+    favorite: ({ picked }) => mark(picked, true),
+    unfavorite: ({ picked }) => {
+      // Строка уйдёт из избранного - фокус на соседней, как после корзины. В дереве файлов она
+      // остаётся на месте.
+      if (treeId !== projectId) focusBesideMarks(treeId, picked)
+
+      mark(picked, false)
+    },
   }
 
+  const isAllowed = (command: TreeCommand, target: TreeTarget) => allows(command, target, isMarked)
+
   const run = (command: TreeCommand, target: TreeTarget) => {
-    if (allows(command, target)) commands[command](target)
+    if (isAllowed(command, target)) commands[command](target)
   }
 
   // Окно закрылось - клавиши снова дереву: без этого фокус оставался на странице, и ⌘Z после
   // отмены переименования уже не доходил.
   const closeDialog = () => {
     setDialog(null)
-    useTreeSelectionStore.getState().refocus(projectId)
+    useTreeSelectionStore.getState().refocus(treeId)
   }
 
   /** Строки, брошенные мышью в папку, - то же окно переноса, что у вставки вырезанного. */
   const moveDropped = (moves: FileMove[]) => setDialog({ kind: 'move', moves, label: 'move' })
 
-  return { menu, setMenu, dialog, closeDialog, run, moveDropped, revert: actions.revert }
+  return { menu, setMenu, dialog, closeDialog, isAllowed, run, moveDropped, revert: actions.revert }
 }
 
 /**
@@ -109,14 +129,14 @@ export const useTreeCommands = (project: Project) => {
  * Фокус ведёт выделение за собой.
  */
 const stepFocus = (
-  projectId: string,
+  treeId: string,
   container: HTMLElement,
   focused: TreeItem | null,
   step: TreeStep,
 ) => {
   const rows = rowsOf(container)
-  const paths = rows.map(pathOfRow)
-  const at = focused ? paths.indexOf(focused.path) : -1
+  const addresses = rows.map(addressOf)
+  const at = focused ? addresses.indexOf(focused.row) : -1
   const expanded = rows[at]?.getAttribute('aria-expanded') === 'true'
   const picked = useTreeSelectionStore.getState()
 
@@ -125,24 +145,24 @@ const stepFocus = (
     focused?.isDirectory &&
     ((step.to === 'right' && !expanded) || (step.to === 'left' && expanded))
   ) {
-    useFileTreeStore.getState().toggleDirectory(projectId, focused.path)
+    useFileTreeStore.getState().toggleDirectory(treeId, focused.row)
 
-    if (expanded) picked.collapsed(projectId, focused.path)
+    if (expanded) picked.collapsed(treeId, focused.row)
 
     return
   }
 
-  const next = stepIndex(step.to, at, paths)
-  const path = next === null ? undefined : paths[next]
+  const next = stepIndex(step.to, at, addresses)
+  const row = next === null ? undefined : addresses[next]
 
-  if (next === null || path === undefined) return
+  if (next === null || row === undefined) return
   if (step.extend) {
-    picked.select(projectId, rangeOf(paths, selectionOf(projectId).anchor, path), {
-      lead: path,
+    picked.select(treeId, rangeOf(addresses, selectionOf(treeId).anchor, row), {
+      lead: row,
       keepAnchor: true,
     })
   } else {
-    picked.select(projectId, [path])
+    picked.select(treeId, [row])
   }
 
   rows[next]?.focus()
@@ -151,16 +171,15 @@ const stepFocus = (
 /**
  * Клавиши и мышь дерева - одним обработчиком на всё дерево, а не в каждой строке: над чем
  * действие - выделенный набор, если строка под фокусом в нём, иначе она сама; пустое место -
- * корень проекта.
+ * корень проекта. У избранного (treeId - не id проекта) корня нет: на пустом месте делать нечего.
  */
 export const useTreeInput = (
-  project: Project,
-  commands: Pick<ReturnType<typeof useTreeCommands>, 'run' | 'revert' | 'setMenu'>,
+  treeId: string,
+  hasRoot: boolean,
+  commands: Pick<ReturnType<typeof useTreeCommands>, 'isAllowed' | 'run' | 'revert' | 'setMenu'>,
   rootAnchor: HTMLElement | null,
   setPoint: (point: { left: number; top: number }) => void,
 ) => {
-  const projectId = project.id
-
   const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     const container = event.currentTarget
     const stroke = withMacKeys(event)
@@ -170,12 +189,12 @@ export const useTreeInput = (
     if (step) {
       event.preventDefault()
 
-      return stepFocus(projectId, container, focused, step)
+      return stepFocus(treeId, container, focused, step)
     }
 
     const action = treeShortcut(stroke)
     const picked = useTreeSelectionStore.getState()
-    const { paths } = selectionOf(projectId)
+    const { paths } = selectionOf(treeId)
 
     if (!action) return
     if (action === 'undo' || action === 'redo') {
@@ -184,26 +203,26 @@ export const useTreeInput = (
       return void commands.revert(action)
     }
     if (action === 'selectAll') {
-      const all = rowsOf(container).map(pathOfRow)
+      const all = rowsOf(container).map(addressOf)
 
       event.preventDefault()
 
       // Ведущая - строка под фокусом, а с пустого места - первая: иначе ⌘C после ⌘A не над чем.
-      return picked.select(projectId, all, {
-        lead: focused?.path ?? all[0] ?? null,
+      return picked.select(treeId, all, {
+        lead: focused?.row ?? all[0] ?? null,
         keepAnchor: true,
         focus: true,
       })
     }
     if (action === 'deselect') {
-      if (paths.length > 1 && focused) picked.select(projectId, [focused.path])
+      if (paths.length > 1 && focused) picked.select(treeId, [focused.row])
 
       return
     }
 
     const target = targetOf(paths, focused)
 
-    if (!allows(action, target)) return
+    if ((!focused && !hasRoot) || !commands.isAllowed(action, target)) return
 
     event.preventDefault()
     commands.run(action, target)
@@ -217,7 +236,7 @@ export const useTreeInput = (
     if (itemOf(target instanceof Element ? target : null)) return
     if (nativeEvent.offsetX >= currentTarget.clientWidth) return
 
-    useTreeSelectionStore.getState().clear(projectId)
+    useTreeSelectionStore.getState().clear(treeId)
   }
 
   const handleContextMenu = (event: MouseEvent<HTMLDivElement>) => {
@@ -231,29 +250,30 @@ export const useTreeInput = (
 
       // Правая кнопка мимо выделенного - выделяет строку, по выделенному - берёт весь набор.
       // Фокус - строке (у «Empty folder» - её папке): клавиши после меню идут туда же.
-      if (!selectionOf(projectId).paths.includes(item.path)) {
-        picked.select(projectId, [item.path], { focus: true })
-      } else if (row.hasAttribute(ROW_PATH)) {
+      if (!selectionOf(treeId).paths.includes(item.row)) {
+        picked.select(treeId, [item.row], { focus: true })
+      } else if (row.hasAttribute(ROW_ADDRESS)) {
         row.focus()
       }
 
-      const target = targetOf(selectionOf(projectId).paths, item)
+      const target = targetOf(selectionOf(treeId).paths, item)
 
       return openWhenReleased(event.nativeEvent, () => commands.setMenu({ target, anchor: row }))
     }
 
+    picked.clear(treeId)
+
+    if (!hasRoot) return
+
     const box = event.currentTarget.getBoundingClientRect()
 
-    picked.clear(projectId)
     setPoint({
       left: event.clientX - box.left + event.currentTarget.scrollLeft,
       top: event.clientY - box.top + event.currentTarget.scrollTop,
     })
     openWhenReleased(
       event.nativeEvent,
-      () =>
-        rootAnchor &&
-        commands.setMenu({ target: { at: ROOT_ITEM, paths: [] }, anchor: rootAnchor }),
+      () => rootAnchor && commands.setMenu({ target: ROOT_TARGET, anchor: rootAnchor }),
     )
   }
 

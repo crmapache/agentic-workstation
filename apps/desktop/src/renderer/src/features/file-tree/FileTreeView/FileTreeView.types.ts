@@ -1,9 +1,10 @@
+import type { ReactNode } from 'react'
 import type { LucideIcon } from 'lucide-react'
 
 import type { FileMove, EntryKind } from '@shared/file-ops'
 import type { Project } from '@shared/workspace'
 
-import type { TreeItem, TreeTarget } from '../file-tree.types'
+import type { TreeItem, TreePlace, TreeTarget } from '../file-tree.types'
 import type { REVEAL_LABEL } from '../../../state/reveal.constants'
 
 /** Где открыто меню правой кнопки: над чем действие и у чего встать (строка или точка нажатия). */
@@ -30,6 +31,8 @@ export type TreeCommand =
   | 'rename'
   | 'trash'
   | 'history'
+  | 'favorite'
+  | 'unfavorite'
 
 /** Клавиши дерева без пункта меню: отмена, повтор, выделить всё, снять выделение. */
 export type TreeKeyAction = 'undo' | 'redo' | 'selectAll' | 'deselect'
@@ -53,29 +56,37 @@ export type TrashNoteKey = `fileTree.trash.${'file' | 'folder' | 'many'}Note${''
 
 export type ProjectTreeProps = { project: Project }
 
+export type TreePaneProps = {
+  place: TreePlace
+  header: ReactNode
+  /** Строки дерева - или то, что на их месте, пока их нет. */
+  children: ReactNode
+}
+
 export type TreeHeaderProps = { projectId: string }
+
+export type CollapseAllButtonProps = { treeId: string }
 
 export type TreeMenuProps = {
   projectId: string
   menu: TreeMenuTarget
+  /** Есть ли пункт у этого места. */
+  isAllowed: (command: TreeCommand, target: TreeTarget) => boolean
   onCommand: (command: TreeCommand, target: TreeTarget) => void
   onClose: () => void
 }
 
-/** Проект окна дерева: id для действий, корень - для полного пути. */
-export type TreeProject = Pick<Project, 'id' | 'rootPath'>
-
 export type CreateDialogProps = {
-  project: TreeProject
+  place: TreePlace
   parent: string
   entry: EntryKind
   onClose: () => void
 }
 
-export type RenameDialogProps = { project: TreeProject; item: TreeItem; onClose: () => void }
+export type RenameDialogProps = { place: TreePlace; item: TreeItem; onClose: () => void }
 
 export type MoveDialogProps = {
-  project: TreeProject
+  place: TreePlace
   moves: FileMove[]
   /** Откуда перенос: вставка вырезанного (уходит из буфера) или строки, брошенные мышью. */
   label: 'paste' | 'move'
@@ -83,7 +94,7 @@ export type MoveDialogProps = {
 }
 
 export type TrashDialogProps = {
-  project: TreeProject
+  place: TreePlace
   paths: string[]
   /** Одна папка - «всё внутри уйдёт тоже». */
   isDirectory: boolean

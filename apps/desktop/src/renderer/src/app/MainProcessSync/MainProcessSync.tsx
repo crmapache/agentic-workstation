@@ -24,6 +24,7 @@ import { usePanelsSync } from '../../features/agent-panel/panel.queries'
 import { useClaudeSearchSync } from '../../features/agent-panel/search.queries'
 import { useEditorSync } from '../../features/editor/editor-sync.hooks'
 import { useLocalHistorySync } from '../../features/editor/local-history.queries'
+import { useFavoritesSync } from '../../features/file-tree/favorites.queries'
 import { useDirectorySync } from '../../features/file-tree/file-tree.queries'
 import { useGitHeadSync, useGitLineStatsSync } from '../../features/git/git.queries'
 import { useHarnessSync } from '../../features/harness/harness.queries'
@@ -45,6 +46,7 @@ export const MainProcessSync = () => {
   useAsideSync()
   useClaudeSearchSync()
   useDirectorySync()
+  useFavoritesSync()
   useGitStatusSync()
   useGitChangesSync()
   useGitHeadSync()

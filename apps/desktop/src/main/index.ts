@@ -22,6 +22,7 @@ import { attachGateway, connectorLinks, startProviderPanels } from './provider-p
 import { hostChannel } from './browser/browser-places'
 import { startCliUpdates } from './cli-updates/cli-updates-setup'
 import { startConnectors } from './connectors/connectors-setup'
+import { startFavorites } from './favorites/favorites-setup'
 import { startDiskWatch } from './fs/disk-watch-setup'
 import { createFileOps } from './fs/file-ops-setup'
 import { settleWrites } from './fs/text-write'
@@ -174,16 +175,20 @@ const bootstrap = async () => {
     workspace,
   })
 
+  // Избранное проектов (ADR 0266): до истории и действий дерева - они говорят ему о переносах.
+  const favorites = await startFavorites(userData, workspace)
   // Локальная история файлов (ADR 0045): события - из слежения за диском, записи IDE и ленты
   // агента; окну - у каких файлов история пополнилась.
   const history = await LocalHistory.open({
     dataDir: app.getPath('userData'),
     listFiles: (root) => search.listFiles(root),
-    onChange: (root, paths) => {
+    onChange: (root, paths, moves) => {
       for (const project of workspace.getState().projects) {
         if (project.rootPath === root)
           broadcast('history:changed', { projectId: project.id, paths })
       }
+
+      if (moves.length > 0) void favorites.moved(root, moves)
     },
   })
   // Точные правки агентов из потоков CLI - «до» правки, если снимок истории опоздал.
@@ -248,7 +253,8 @@ const bootstrap = async () => {
     terminals,
     openModels,
     history,
-    files: createFileOps(search, history),
+    favorites,
+    files: createFileOps(search, history, favorites),
     sounds,
     getWindow: () => mainWindow,
   }

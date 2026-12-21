@@ -65,6 +65,32 @@
   @include cap-centered;
 }
 
+// Папка отмеченного в избранном - на остатке после имени: тесно - сначала уходит она, имя режется
+// последним. Длинный путь теряет начало, а не ближнюю к файлу папку, как в списке изменений.
+.place {
+  @include truncate;
+  @include cap-centered;
+
+  flex: 1 1 0;
+  min-width: 0;
+  color: var(--color-fg-subtle);
+  font-size: var(--font-size-sm);
+  direction: rtl;
+  text-align: left;
+}
+
+// Сам путь - слева направо: иначе слеши и точки встали бы по краям наоборот.
+.placeText {
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+
+.star {
+  flex-shrink: 0;
+  margin-left: auto;
+  color: var(--color-fg-disabled);
+}
+
 // Статус git - цветом имени, как в WebStorm; иконка остаётся цветом типа файла.
 // Выбранная строка цвет статуса не теряет: заливка выбора с ним не спорит.
 .modified {

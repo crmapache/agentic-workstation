@@ -1,3 +1,4 @@
+import type { FileMove } from '@shared/file-ops'
 import type { HistoryCause } from '@shared/local-history'
 
 import type { Observation } from './history-observe'
@@ -18,7 +19,7 @@ export type PlannedRevision = {
  * previous - ключи «до», которые надо ещё достать (новое содержимое сверка сохранила сама).
  */
 export type HistoryPlan = {
-  moves: { from: string; to: string }[]
+  moves: FileMove[]
   drops: string[]
   rows: FileRow[]
   revisions: PlannedRevision[]

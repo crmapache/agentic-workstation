@@ -1,6 +1,7 @@
 import { it, expect, describe } from 'vitest'
 
-import { knownFiles, splitLinks, splitPaths, readPathRef, isOpenablePath } from './paths.utils'
+import { isOpenablePath } from './path-form.utils'
+import { knownFiles, splitLinks, splitPaths, readPathRef } from './paths.utils'
 
 /** Запрос файла (не папки) - как его вернёт readPathRef. */
 const file = (path: string, place: object = {}) => ({
@@ -323,6 +324,16 @@ describe('ссылки в тексте: адреса и пути', () => {
     expect(splitLinks('http://localhost:5173/src/App.tsx')).toEqual([
       { kind: 'url', text: 'http://localhost:5173/src/App.tsx' },
     ])
+  })
+
+  it('адрес file:// - путь к файлу, точка фразы - не его часть', () => {
+    expect(splitLinks('Схема: file:///work/docs/flow.html.')).toEqual([
+      { kind: 'text', text: 'Схема: ' },
+      { kind: 'path', text: 'file:///work/docs/flow.html', ...file('/work/docs/flow.html') },
+      { kind: 'text', text: '.' },
+    ])
+    expect(readPathRef('file:///work/My%20Docs/Makefile')).toEqual(file('/work/My Docs/Makefile'))
+    expect(readPathRef('file:///work/docs/')).toEqual(folder('/work/docs/'))
   })
 
   it('чужие схемы - текст', () => {

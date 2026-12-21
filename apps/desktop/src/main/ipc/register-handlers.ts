@@ -7,6 +7,7 @@ import type { CliUpdatesService } from '../cli-updates/cli-updates-service'
 import type { CloudRuntime } from '../cloud/cloud-setup'
 import type { ConnectorsService } from '../connectors/connectors-service'
 import type { DefinitionService } from '../definitions/definition-service'
+import type { FavoritesService } from '../favorites/favorites-service'
 import type { FileOpsService } from '../fs/file-ops-service'
 import type { OutsideWatchers } from '../fs/outside-watchers'
 import type { GitStatusService } from '../git/git-status-service'
@@ -48,6 +49,7 @@ import { createComposerHandlers } from './composer-handlers'
 import { createComputerHandlers } from './computer-handlers'
 import { createConnectorsHandlers } from './connectors-handlers'
 import { createEditorHandlers } from './editor-handlers'
+import { createFavoritesHandlers } from './favorites-handlers'
 import { createFileOpsHandlers } from './file-ops-handlers'
 import { createFsHandlers } from './fs-handlers'
 import { createGitChangesHandlers } from './git-changes-handlers'
@@ -78,6 +80,8 @@ import type { HandlerContext } from './workspace-handlers'
 type Services = HandlerContext & {
   /** Действия с файлами дерева: один сервис на IDE (fs/file-ops-setup.ts). */
   files: FileOpsService
+  /** Избранное проектов (ADR 0266): вид Favorites левой панели. */
+  favorites: FavoritesService
   updates: UpdateService
   search: SearchService
   claude: ClaudeService
@@ -151,6 +155,7 @@ export const createInvokeHandlers = (services: Services): InvokeHandlers => {
     ...createSearchHandlers(workspace, search),
     ...createFsHandlers(workspace, search),
     ...createFileOpsHandlers(workspace, services.files),
+    ...createFavoritesHandlers(workspace, services.favorites),
     ...createLocalHistoryHandlers(workspace, history),
     ...createSoundsHandlers(services.sounds),
     ...createMemorySaverHandlers(services.memorySaver),

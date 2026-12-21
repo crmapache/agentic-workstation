@@ -1,5 +1,5 @@
 import { lazy } from 'react'
-import { Files, FileDiff } from 'lucide-react'
+import { Star, Files, FileDiff } from 'lucide-react'
 
 import { SIDE_VIEW_IDS } from '../../state/layout.constants'
 import type { SideViewId } from '../../state/layout.types'
@@ -26,6 +26,15 @@ const SIDE_VIEW_PARTS: Record<SideViewId, Omit<ViewDescriptor<SideViewId>, 'id'>
     Component: lazy(() =>
       import('../../features/git/ChangesView/ChangesView').then((module) => ({
         default: module.ChangesView,
+      })),
+    ),
+  },
+  favorites: {
+    icon: Star,
+    labelKey: 'sideViews.favorites',
+    Component: lazy(() =>
+      import('../../features/file-tree/FavoritesView/FavoritesView').then((module) => ({
+        default: module.FavoritesView,
       })),
     ),
   },

@@ -2,7 +2,7 @@ import { stat, rename, realpath } from 'node:fs/promises'
 import { join } from 'node:path'
 
 import type { FeedPatch } from '@shared/conversation-feed'
-import type { FileOpOutcome } from '@shared/file-ops'
+import type { FileMove, FileOpOutcome } from '@shared/file-ops'
 import type {
   HistoryList,
   HistoryCause,
@@ -38,8 +38,11 @@ export type LocalHistoryDeps = {
   dataDir: string
   /** Файлы проекта без игнорируемых - тот же список, что у поиска по имени. */
   listFiles: (root: string) => Promise<ProjectFileList>
-  /** В истории проекта появились события у этих путей. */
-  onChange: (root: string, paths: string[]) => void
+  /**
+   * В истории проекта появились события у этих путей. moves - файлы, которые сверка узнала на новом
+   * месте (git mv, перенос агентом, другая ветка); о переносах из дерева говорит само дерево.
+   */
+  onChange: (root: string, paths: string[], moves: readonly FileMove[]) => void
   now?: () => number
   /** Через сколько после открытия проекта его полная сверка (тесты - сразу). */
   firstScanDelayMs?: number
@@ -372,6 +375,6 @@ export class LocalHistory {
     }
 
     // Открытая история перечитывается: ушедшее за срок из неё пропадает.
-    for (const history of this.roots.values()) this.deps.onChange(history.path, [])
+    for (const history of this.roots.values()) this.deps.onChange(history.path, [], [])
   }
 }

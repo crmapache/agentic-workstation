@@ -19,9 +19,9 @@ import { ReferencesSwitch } from './ReferencesSwitch'
  * импортов и ссылок на файл или папку найдено, и переписать ли их вместе с именем (по умолчанию
  * да). Имя с «/» - уже перенос, его делает вырезать и вставить.
  */
-export const RenameDialog = ({ project, item, onClose }: RenameDialogProps) => {
+export const RenameDialog = ({ place, item, onClose }: RenameDialogProps) => {
   const { t } = useTranslation()
-  const { move: moveAction } = useFileActions(project)
+  const { move: moveAction } = useFileActions(place)
   const initial = splitPath(item.path).name
   const [name, setName] = useState(initial)
   const [update, setUpdate] = useState(true)
@@ -78,7 +78,7 @@ export const RenameDialog = ({ project, item, onClose }: RenameDialogProps) => {
           onChange={handleChange}
         />
         <ReferencesSwitch
-          projectId={project.id}
+          projectId={place.id}
           moves={move && [move]}
           checked={update}
           onChange={setUpdate}

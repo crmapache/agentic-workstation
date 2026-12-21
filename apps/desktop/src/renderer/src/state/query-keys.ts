@@ -63,6 +63,8 @@ export const QUERY_KEYS = {
   ],
   /** Все каталоги проекта разом: сбросить дерево после смены ветки. */
   projectDirectories: (projectId: string) => ['fs', 'directory', projectId],
+  /** Избранное проекта (ADR 0266): отмеченные файлы и папки, что есть на диске. */
+  favorites: (projectId: string) => ['favorites', projectId],
   /** Картинка проекта в просмотре Markdown (data URL); все картинки проекта - сбросить разом. */
   projectImage: (projectId: string, relativePath: string) => [
     'fs',

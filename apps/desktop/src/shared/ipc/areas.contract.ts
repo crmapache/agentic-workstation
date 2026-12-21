@@ -27,6 +27,8 @@ import type { ConnectorsEventContract, ConnectorsInvokeContract } from './connec
 import { CONNECTORS_EVENTS, CONNECTORS_CHANNELS } from './connectors.contract'
 import type { EditorEventContract, EditorInvokeContract } from './editor.contract'
 import { EDITOR_EVENTS, EDITOR_CHANNELS } from './editor.contract'
+import type { FavoritesEventContract, FavoritesInvokeContract } from './favorites.contract'
+import { FAVORITES_EVENTS, FAVORITES_CHANNELS } from './favorites.contract'
 import type { FileOpsInvokeContract } from './file-ops.contract'
 import { FILE_OPS_CHANNELS } from './file-ops.contract'
 import type { FsPathsInvokeContract } from './fs-paths.contract'
@@ -88,6 +90,7 @@ export type AreaInvokeContract = AgentInvokeContract &
   ClaudeSearchInvokeContract &
   FsPathsInvokeContract &
   FileOpsInvokeContract &
+  FavoritesInvokeContract &
   LocalHistoryInvokeContract &
   ProjectSyncInvokeContract &
   GitChangesInvokeContract &
@@ -121,6 +124,7 @@ export type AreaEventContract = AgentEventContract &
   ClaudePanelEventContract &
   ClaudeSearchEventContract &
   ProjectSyncEventContract &
+  FavoritesEventContract &
   LocalHistoryEventContract &
   GitChangesEventContract &
   EditorEventContract &
@@ -157,6 +161,7 @@ export const AREA_CHANNELS = {
   ...CLAUDE_SEARCH_CHANNELS,
   ...FS_PATHS_CHANNELS,
   ...FILE_OPS_CHANNELS,
+  ...FAVORITES_CHANNELS,
   ...LOCAL_HISTORY_CHANNELS,
   ...PROJECT_SYNC_CHANNELS,
   ...GIT_CHANGES_CHANNELS,
@@ -193,6 +198,7 @@ export const AREA_EVENTS = {
   ...CLAUDE_PANEL_EVENTS,
   ...CLAUDE_SEARCH_EVENTS,
   ...PROJECT_SYNC_EVENTS,
+  ...FAVORITES_EVENTS,
   ...LOCAL_HISTORY_EVENTS,
   ...GIT_CHANGES_EVENTS,
   ...EDITOR_EVENTS,

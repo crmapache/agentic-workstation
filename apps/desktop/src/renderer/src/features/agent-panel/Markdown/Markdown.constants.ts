@@ -17,7 +17,7 @@ export const ALIGN_CLASS: Record<ColumnAlign, string | null> = {
   right: 'alignRight',
 }
 
-/** Ссылки, которые можно открыть: только сайты. Остальное (file:, javascript:) - текст. */
+/** Ссылки, которые открывает браузер: только сайты. Файл (file:, путь) открывает IDE (FileLink), остальное (javascript:) - текст. */
 export const OPENABLE_LINK = /^https?:\/\//i
 
 /** Маркер пункта маркированного списка - длинное тире, как в ACC. */

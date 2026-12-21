@@ -946,6 +946,7 @@
     "label": "Side panel views",
     "files": "Files",
     "changes": "Changes",
+    "favorites": "Favorites",
     "resize": "Resize side panel"
   },
   "mainViews": {
@@ -983,6 +984,13 @@
     "failed": "The shell didn't start",
     "retry": "Try again"
   },
+  "favorites": {
+    "noProjectText": "Open a folder to see its favorites here.",
+    "emptyTitle": "No favorites yet",
+    "emptyText": "Right-click a file or folder in Files and choose Add to Favorites.",
+    "missingTitle": "Favorites are not on disk",
+    "missingText": "The files you marked are not in the project right now. They show up here again as soon as they are back."
+  },
   "fileTree": {
     "noProjectTitle": "No project open",
     "noProjectText": "Open a folder to see its files here.",
@@ -1007,8 +1015,11 @@
       "rename": "Rename…",
       "delete": "Move to Trash…",
       "deleteWindows": "Move to Recycle Bin…",
-      "history": "Local History"
+      "history": "Local History",
+      "favorite": "Add to Favorites",
+      "unfavorite": "Remove from Favorites"
     },
+    "favorite": "In Favorites",
     "create": {
       "fileTitle": "New File",
       "folderTitle": "New Folder",

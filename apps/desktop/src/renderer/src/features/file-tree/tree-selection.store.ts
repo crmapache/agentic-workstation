@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 
-import { isInsideAny, movedPathOf } from '../../lib/path.utils'
 import type { TreeSelection } from './file-tree.types'
+import { movedRow, rootRowOf, isRowInside } from './tree-rows.utils'
 
 const EMPTY: TreeSelection = { paths: [], lead: null, anchor: null }
 
@@ -20,57 +20,71 @@ type SelectOptions = {
 type TreeSelectionStore = {
   byProject: Record<string, TreeSelection>
   /** Строка, которая возьмёт фокус, как только встанет на страницу. */
-  focusWanted: { projectId: string; path: string } | null
-  select: (projectId: string, paths: readonly string[], options?: SelectOptions) => void
+  focusWanted: { treeId: string; path: string } | null
+  select: (treeId: string, paths: readonly string[], options?: SelectOptions) => void
   /** ⌘-клик: строку в набор или из набора; ведущая и опора - она. */
-  toggle: (projectId: string, path: string) => void
-  clear: (projectId: string) => void
+  toggle: (treeId: string, path: string) => void
+  clear: (treeId: string) => void
   /**
    * Вернуть фокус ведущей строке, а без неё - самому дереву (корню): окно поверх дерева
    * закрылось, клавиши - снова дереву.
    */
-  refocus: (projectId: string) => void
+  refocus: (treeId: string) => void
   focusTaken: () => void
   /** Папку свернули: выделенное внутри скрылось - выделенной становится она сама. */
-  collapsed: (projectId: string, folder: string) => void
-  moved: (projectId: string, from: string, to: string) => void
-  removed: (projectId: string, path: string) => void
+  collapsed: (treeId: string, folder: string) => void
+  moved: (treeId: string, from: string, to: string) => void
+  removed: (treeId: string, path: string) => void
+  /**
+   * В избранном остались только эти отметки (адреса): выделенное в снятых забыть - иначе действие
+   * над набором задело бы и файл, которого в списке уже не видно.
+   */
+  keepFavorites: (treeId: string, roots: readonly string[]) => void
 }
+
+/** Выделение без ушедших строк. */
+const without =
+  (gone: (row: string) => boolean) =>
+  ({ paths, lead, anchor }: TreeSelection): TreeSelection => ({
+    paths: paths.filter((row) => !gone(row)),
+    lead: lead !== null && gone(lead) ? null : lead,
+    anchor: anchor !== null && gone(anchor) ? null : anchor,
+  })
 
 const update = (
   state: TreeSelectionStore,
-  projectId: string,
+  treeId: string,
   change: (selection: TreeSelection) => TreeSelection,
 ) => ({
-  byProject: { ...state.byProject, [projectId]: change(state.byProject[projectId] ?? EMPTY) },
+  byProject: { ...state.byProject, [treeId]: change(state.byProject[treeId] ?? EMPTY) },
 })
 
 /**
- * Выделение строк дерева (ADR 0189): одна сущность на проект, не на окно - у каждого проекта
- * своё, как раскрытые папки. Только этого запуска: переживать перезапуск ему незачем.
+ * Выделение строк дерева (ADR 0189): у каждого проекта своё, как раскрытые папки, а у его
+ * избранного - ещё одно (ADR 0266). Только этого запуска: переживать перезапуск ему незачем.
  */
 export const useTreeSelectionStore = create<TreeSelectionStore>()((set) => ({
   byProject: {},
   focusWanted: null,
-  select: (projectId, paths, options = {}) =>
+  select: (treeId, paths, options = {}) =>
     set((state) => {
       const lead = options.lead === undefined ? (paths[0] ?? null) : options.lead
 
       return {
-        ...update(state, projectId, (selection) => ({
+        ...update(state, treeId, (selection) => ({
           paths: [...new Set(paths)],
           lead,
           anchor: options.keepAnchor ? (selection.anchor ?? lead) : lead,
         })),
-        focusWanted: options.focus && lead !== null ? { projectId, path: lead } : state.focusWanted,
+        focusWanted: options.focus && lead !== null ? { treeId, path: lead } : state.focusWanted,
       }
     }),
-  toggle: (projectId, path) =>
+  toggle: (treeId, path) =>
     set((state) => {
-      const { paths } = state.byProject[projectId] ?? EMPTY
+      const { paths } = state.byProject[treeId] ?? EMPTY
 
       if (!paths.includes(path)) {
-        return update(state, projectId, () => ({
+        return update(state, treeId, () => ({
           paths: [...paths, path],
           lead: path,
           anchor: path,
@@ -82,19 +96,19 @@ export const useTreeSelectionStore = create<TreeSelectionStore>()((set) => ({
       const lead = rest.at(-1) ?? null
 
       return {
-        ...update(state, projectId, () => ({ paths: rest, lead, anchor: lead })),
-        focusWanted: lead === null ? state.focusWanted : { projectId, path: lead },
+        ...update(state, treeId, () => ({ paths: rest, lead, anchor: lead })),
+        focusWanted: lead === null ? state.focusWanted : { treeId, path: lead },
       }
     }),
-  clear: (projectId) => set((state) => update(state, projectId, () => EMPTY)),
-  refocus: (projectId) =>
+  clear: (treeId) => set((state) => update(state, treeId, () => EMPTY)),
+  refocus: (treeId) =>
     set((state) => ({
-      focusWanted: { projectId, path: state.byProject[projectId]?.lead ?? ROOT_FOCUS },
+      focusWanted: { treeId, path: state.byProject[treeId]?.lead ?? ROOT_FOCUS },
     })),
   focusTaken: () => set({ focusWanted: null }),
-  collapsed: (projectId, folder) =>
+  collapsed: (treeId, folder) =>
     set((state) =>
-      update(state, projectId, (selection) => {
+      update(state, treeId, (selection) => {
         const hidden = (path: string) => path.startsWith(`${folder}/`)
 
         if (!selection.paths.some(hidden) && !(selection.lead && hidden(selection.lead))) {
@@ -107,39 +121,47 @@ export const useTreeSelectionStore = create<TreeSelectionStore>()((set) => ({
         return { paths, lead, anchor: lead }
       }),
     ),
-  moved: (projectId, from, to) =>
+  moved: (treeId, from, to) =>
     set((state) =>
-      update(state, projectId, ({ paths, lead, anchor }) => ({
-        paths: paths.map((path) => movedPathOf(path, from, to)),
-        lead: lead === null ? null : movedPathOf(lead, from, to),
-        anchor: anchor === null ? null : movedPathOf(anchor, from, to),
+      update(state, treeId, ({ paths, lead, anchor }) => ({
+        paths: paths.map((row) => movedRow(row, from, to)).filter((row) => row !== null),
+        lead: lead === null ? null : movedRow(lead, from, to),
+        anchor: anchor === null ? null : movedRow(anchor, from, to),
       })),
     ),
-  removed: (projectId, gone) =>
+  removed: (treeId, path) =>
     set((state) =>
-      update(state, projectId, ({ paths, lead, anchor }) => ({
-        paths: paths.filter((path) => !isInsideAny(path, [gone])),
-        lead: lead !== null && isInsideAny(lead, [gone]) ? null : lead,
-        anchor: anchor !== null && isInsideAny(anchor, [gone]) ? null : anchor,
-      })),
+      update(
+        state,
+        treeId,
+        without((row) => isRowInside(row, [path])),
+      ),
+    ),
+  keepFavorites: (treeId, roots) =>
+    set((state) =>
+      update(
+        state,
+        treeId,
+        without((row) => !roots.includes(rootRowOf(row))),
+      ),
     ),
 }))
 
-/** Выделение проекта; ничего не выделено - пустое. */
-export const selectionOf = (projectId: string): TreeSelection =>
-  useTreeSelectionStore.getState().byProject[projectId] ?? EMPTY
+/** Выделение дерева; ничего не выделено - пустое. */
+export const selectionOf = (treeId: string): TreeSelection =>
+  useTreeSelectionStore.getState().byProject[treeId] ?? EMPTY
 
-export const useIsPicked = (projectId: string, path: string) =>
-  useTreeSelectionStore((state) => state.byProject[projectId]?.paths.includes(path) ?? false)
+export const useIsPicked = (treeId: string, path: string) =>
+  useTreeSelectionStore((state) => state.byProject[treeId]?.paths.includes(path) ?? false)
 
-export const useIsLead = (projectId: string, path: string) =>
-  useTreeSelectionStore((state) => state.byProject[projectId]?.lead === path)
+export const useIsLead = (treeId: string, path: string) =>
+  useTreeSelectionStore((state) => state.byProject[treeId]?.lead === path)
 
 /** Есть ли ведущая строка: нет - Tab входит в дерево на первой строке. */
-export const useHasLead = (projectId: string) =>
-  useTreeSelectionStore((state) => (state.byProject[projectId]?.lead ?? null) !== null)
+export const useHasLead = (treeId: string) =>
+  useTreeSelectionStore((state) => (state.byProject[treeId]?.lead ?? null) !== null)
 
-export const useWantsFocus = (projectId: string, path: string) =>
+export const useWantsFocus = (treeId: string, path: string) =>
   useTreeSelectionStore(
-    (state) => state.focusWanted?.projectId === projectId && state.focusWanted.path === path,
+    (state) => state.focusWanted?.treeId === treeId && state.focusWanted.path === path,
   )

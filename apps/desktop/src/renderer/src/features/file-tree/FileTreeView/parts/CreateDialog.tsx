@@ -14,9 +14,9 @@ import { useFileActions } from '../../file-actions.hooks'
  * Новый файл или папка, как в WebStorm: одно поле имени, «/» в имени - подпапки по дороге
  * («ui/Button.tsx»). Отказ (имя занято, не годится) - под полем, окно остаётся.
  */
-export const CreateDialog = ({ project, parent, entry, onClose }: CreateDialogProps) => {
+export const CreateDialog = ({ place, parent, entry, onClose }: CreateDialogProps) => {
   const { t } = useTranslation()
-  const { create } = useFileActions(project)
+  const { create } = useFileActions(place)
   const [name, setName] = useState('')
   const [error, setError] = useState<FileOpCode | null>(null)
   const isFile = entry === 'file'

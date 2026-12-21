@@ -12,9 +12,9 @@ import { IS_MAC } from '../../../../lib/platform'
  * «Move to Trash?» - в корзину системы, а не насовсем: вернуть можно отменой (⌘Z) или из
  * Finder. Набор - числом, одно место - именем.
  */
-export const TrashDialog = ({ project, paths, isDirectory, onClose }: TrashDialogProps) => {
+export const TrashDialog = ({ place, paths, isDirectory, onClose }: TrashDialogProps) => {
   const { t } = useTranslation()
-  const { trash } = useFileActions(project)
+  const { trash } = useFileActions(place)
   const [single] = paths
 
   const handleSubmit = () => {

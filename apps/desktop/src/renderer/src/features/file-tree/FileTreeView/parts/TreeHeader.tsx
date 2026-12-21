@@ -1,4 +1,4 @@
-import { LocateFixed, ChevronsDownUp } from 'lucide-react'
+import { LocateFixed } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
 import { IconButton } from '@agentic-workstation/ui/IconButton'
@@ -8,6 +8,7 @@ import type { TreeHeaderProps } from '../FileTreeView.types'
 import { useFileTreeStore } from '../../file-tree.store'
 import { isOutsidePath } from '../../../../lib/path.utils'
 import { useSelectedPath } from '../../../../state/selection.store'
+import { CollapseAllButton } from './CollapseAllButton'
 
 /**
  * Шапка дерева, как ряд окна Project в WebStorm: «Select Opened File» - раскрыть папки до
@@ -17,18 +18,12 @@ import { useSelectedPath } from '../../../../state/selection.store'
 export const TreeHeader = ({ projectId }: TreeHeaderProps) => {
   const { t } = useTranslation()
   const opened = useSelectedPath(projectId)
-  const hasExpanded = useFileTreeStore(
-    (state) => (state.expandedByProject[projectId]?.length ?? 0) > 0,
-  )
   const revealPath = useFileTreeStore((state) => state.revealPath)
-  const collapseAll = useFileTreeStore((state) => state.collapseAll)
   const inProject = opened !== undefined && !isOutsidePath(opened)
 
   const handleSelectOpened = () => {
     if (opened !== undefined && inProject) revealPath(projectId, opened)
   }
-
-  const handleCollapseAll = () => collapseAll(projectId)
 
   return (
     <PageHeader
@@ -43,13 +38,7 @@ export const TreeHeader = ({ projectId }: TreeHeaderProps) => {
             disabled={!inProject}
             onClick={handleSelectOpened}
           />
-          <IconButton
-            icon={ChevronsDownUp}
-            size="sm"
-            label={t('fileTree.header.collapseAll')}
-            disabled={!hasExpanded}
-            onClick={handleCollapseAll}
-          />
+          <CollapseAllButton treeId={projectId} />
         </>
       }
     />

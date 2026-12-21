@@ -9,7 +9,8 @@ import {
   withoutExpanded,
   droppedTreePaths,
 } from '../file-tree.utils'
-import { ROOT_ITEM } from './FileTreeView.constants'
+import { favoriteRow, isRowInside } from '../tree-rows.utils'
+import { ROOT_TARGET } from './FileTreeView.constants'
 import {
   allows,
   targetOf,
@@ -39,6 +40,18 @@ const key = (
   ctrlKey: false,
   ...mods,
 })
+
+/** Строка дерева проекта: её адрес - сам путь. */
+const itemAt = (path: string, isDirectory: boolean) => ({ row: path, path, isDirectory })
+
+/** Отмеченное избранным: строка верхнего уровня вида Favorites. */
+const favoriteAt = (path: string, isDirectory: boolean) => ({
+  row: favoriteRow(path),
+  path,
+  isDirectory,
+})
+
+const unmarked = () => false
 
 describe('дерево файлов: действия', () => {
   it('клавиши мака - как в Finder и WebStorm', () => {
@@ -103,12 +116,20 @@ describe('дерево файлов: действия', () => {
   })
 
   it('над чем действие: набор, если строка в нём, иначе она сама; вложенное - с папкой', () => {
-    const file = { path: 'src/a.ts', isDirectory: false }
+    const file = itemAt('src/a.ts', false)
 
     expect(topmost(['src', 'src/a.ts', 'srcx', 'lib/b.ts'])).toEqual(['src', 'srcx', 'lib/b.ts'])
-    expect(targetOf(['src', 'src/a.ts', 'lib'], file)).toEqual({ at: file, paths: ['src', 'lib'] })
-    expect(targetOf(['lib'], file)).toEqual({ at: file, paths: ['src/a.ts'] })
-    expect(targetOf(['lib'], null)).toEqual({ at: ROOT_ITEM, paths: [] })
+    expect(targetOf(['src', 'src/a.ts', 'lib'], file)).toEqual({
+      at: file,
+      paths: ['src', 'lib'],
+      picked: ['src', 'src/a.ts', 'lib'],
+    })
+    expect(targetOf(['lib'], file)).toEqual({
+      at: file,
+      paths: ['src/a.ts'],
+      picked: ['src/a.ts'],
+    })
+    expect(targetOf(['lib'], null)).toEqual(ROOT_TARGET)
     expect(rangeOf(['a', 'b', 'c', 'd'], 'c', 'a')).toEqual(['a', 'b', 'c'])
     expect(rangeOf(['a', 'b'], null, 'b')).toEqual(['b'])
     expect(rangeOf(['a', 'b'], 'a', 'gone')).toEqual([])
@@ -117,29 +138,64 @@ describe('дерево файлов: действия', () => {
   it('убрали строки - фокус на следующей за ними, а в конце - на предыдущей', () => {
     const rows = ['src', 'src/a.ts', 'src/ui', 'src/ui/b.ts', 'README.md']
 
-    expect(survivorOf(rows, ['src/ui'])).toBe('README.md')
-    expect(survivorOf(rows, ['README.md'])).toBe('src/ui/b.ts')
-    expect(survivorOf(rows, ['src', 'README.md'])).toBeNull()
-    expect(survivorOf(rows, ['gone.ts'])).toBeNull()
+    const beside = (removed: string[]) => survivorOf(rows, (row) => isRowInside(row, removed))
+
+    expect(beside(['src/ui'])).toBe('README.md')
+    expect(beside(['README.md'])).toBe('src/ui/b.ts')
+    expect(beside(['src', 'README.md'])).toBeNull()
+    expect(beside(['gone.ts'])).toBeNull()
   })
 
   it('создать - и у файла (в его папке); корень не вырезают и не удаляют; имя - у одного', () => {
-    const file = { at: { path: 'src/a.ts', isDirectory: false }, paths: ['src/a.ts'] }
-    const root = { at: ROOT_ITEM, paths: [] }
-    const many = { at: { path: 'src', isDirectory: true }, paths: ['src', 'lib'] }
+    const file = targetOf([], itemAt('src/a.ts', false))
+    const root = ROOT_TARGET
+    const many = targetOf(['src', 'lib'], itemAt('src', true))
 
-    expect(allows('newFile', file)).toBe(true)
-    expect(allows('newFile', root)).toBe(true)
-    expect(allows('rename', root)).toBe(false)
-    expect(allows('trash', file)).toBe(true)
-    expect(allows('trash', root)).toBe(false)
-    expect(allows('duplicate', root)).toBe(false)
-    expect(allows('paste', root)).toBe(true)
-    expect(allows('reveal', root)).toBe(true)
-    expect(allows('rename', many)).toBe(false)
-    expect(allows('history', many)).toBe(false)
-    expect(allows('newFolder', many)).toBe(true)
-    expect(allows('copy', many)).toBe(true)
+    expect(allows('newFile', file, unmarked)).toBe(true)
+    expect(allows('newFile', root, unmarked)).toBe(true)
+    expect(allows('rename', root, unmarked)).toBe(false)
+    expect(allows('trash', file, unmarked)).toBe(true)
+    expect(allows('trash', root, unmarked)).toBe(false)
+    expect(allows('duplicate', root, unmarked)).toBe(false)
+    expect(allows('paste', root, unmarked)).toBe(true)
+    expect(allows('reveal', root, unmarked)).toBe(true)
+    expect(allows('rename', many, unmarked)).toBe(false)
+    expect(allows('history', many, unmarked)).toBe(false)
+    expect(allows('newFolder', many, unmarked)).toBe(true)
+    expect(allows('copy', many, unmarked)).toBe(true)
+  })
+
+  it('избранное: отметить - пока отмечено не всё, снять - когда всё; у корня нет ни того ни другого', () => {
+    const many = targetOf(['src', 'src/a.ts'], itemAt('src', true))
+    const onlyFolder = (path: string) => path === 'src'
+
+    expect(allows('favorite', many, onlyFolder)).toBe(true)
+    expect(allows('unfavorite', many, onlyFolder)).toBe(false)
+    expect(allows('favorite', many, () => true)).toBe(false)
+    expect(allows('unfavorite', many, () => true)).toBe(true)
+    expect(allows('favorite', ROOT_TARGET, unmarked)).toBe(false)
+    expect(allows('unfavorite', ROOT_TARGET, unmarked)).toBe(false)
+  })
+
+  it('в избранном нет действий, чей итог ляжет мимо него; внутри отмеченной папки - все', () => {
+    const file = targetOf([], favoriteAt('src/a.ts', false))
+    const folder = targetOf([], favoriteAt('src', true))
+    const inside = targetOf([], {
+      row: `${favoriteRow('src')}/a.ts`,
+      path: 'src/a.ts',
+      isDirectory: false,
+    })
+
+    expect(file.paths).toEqual(['src/a.ts'])
+    expect(allows('newFile', file, unmarked)).toBe(false)
+    expect(allows('paste', file, unmarked)).toBe(false)
+    expect(allows('duplicate', file, unmarked)).toBe(false)
+    expect(allows('rename', file, unmarked)).toBe(true)
+    expect(allows('trash', file, unmarked)).toBe(true)
+    expect(allows('newFile', folder, unmarked)).toBe(true)
+    expect(allows('duplicate', folder, unmarked)).toBe(false)
+    expect(allows('duplicate', inside, unmarked)).toBe(true)
+    expect(allows('paste', inside, unmarked)).toBe(true)
   })
 
   it('подписи меню: корзина - словами дерева, Finder - общей подписью IDE', () => {
@@ -152,8 +208,8 @@ describe('дерево файлов: действия', () => {
   })
 
   it('вставка у файла - рядом с ним; новое имя - в той же папке; выделено имя без расширения', () => {
-    expect(directoryOf({ path: 'src/a.ts', isDirectory: false })).toBe('src')
-    expect(directoryOf({ path: 'src', isDirectory: true })).toBe('src')
+    expect(directoryOf(itemAt('src/a.ts', false))).toBe('src')
+    expect(directoryOf(itemAt('src', true))).toBe('src')
     expect(renamedPath('src/a.ts', 'b.ts')).toBe('src/b.ts')
     expect(renamedPath('a.ts', 'b.ts')).toBe('b.ts')
     expect(stemLength('Button.module.scss', false)).toBe('Button.module'.length)
@@ -162,9 +218,12 @@ describe('дерево файлов: действия', () => {
   })
 
   it('бросок: в папку под курсором, у файла - в его папку, мимо строк - в корень; чужое - мимо', () => {
-    expect(dropDirectoryOf({ path: 'src/ui', isDirectory: true })).toBe('src/ui')
-    expect(dropDirectoryOf({ path: 'src/a.ts', isDirectory: false })).toBe('src')
-    expect(dropDirectoryOf(null)).toBe('')
+    expect(dropDirectoryOf(itemAt('src/ui', true), true)).toBe('src/ui')
+    expect(dropDirectoryOf(itemAt('src/a.ts', false), true)).toBe('src')
+    expect(dropDirectoryOf(null, true)).toBe('')
+    expect(dropDirectoryOf(null, false)).toBeNull()
+    expect(dropDirectoryOf(favoriteAt('src', true), false)).toBe('src')
+    expect(dropDirectoryOf(favoriteAt('src/a.ts', false), false)).toBeNull()
     expect(dropKindOf(['application/x-agentic-workstation-paths', 'text/plain'])).toBe('tree')
     expect(dropKindOf(['Files'])).toBe('files')
     expect(dropKindOf(['text/plain', 'text/html'])).toBeNull()
@@ -183,7 +242,6 @@ describe('дерево файлов: действия', () => {
       'lib/src',
       'lib/src/ui',
       'srcx',
-      'lib',
     ])
     expect(withoutExpanded(['src', 'src/ui', 'srcx'], 'src')).toEqual(['srcx'])
   })

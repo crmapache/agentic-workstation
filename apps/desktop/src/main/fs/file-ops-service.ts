@@ -33,6 +33,8 @@ export type FileOpsHost = {
   /** Системный буфер обмена (file-clipboard.ts). */
   clipboard: FileClipboardPort
   history?: FileOpsHistory
+  /** Действие (или его отмена) перенесло файлы и папки внутри проекта. */
+  moved?: (root: string, moves: readonly FileMove[]) => void
 }
 
 /** Папка, где лежит путь от корня: '' - корень. */
@@ -270,8 +272,14 @@ export class FileOpsService {
     else batch.done(result)
   }
 
-  private queued<T>(root: string, job: () => Promise<T>): Promise<T> {
-    const run = (this.queues.get(root) ?? Promise.resolve()).then(job, job)
+  private queued(root: string, job: () => Promise<FileOpsOutcome>): Promise<FileOpsOutcome> {
+    const run = (this.queues.get(root) ?? Promise.resolve()).then(job, job).then((outcome) => {
+      if (outcome.ok && outcome.effect.moved.length > 0) {
+        this.host.moved?.(root, outcome.effect.moved)
+      }
+
+      return outcome
+    })
 
     this.queues.set(
       root,

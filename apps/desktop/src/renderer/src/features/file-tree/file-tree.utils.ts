@@ -1,8 +1,9 @@
 import type { DirectoryEntry } from '@shared/fs'
 
-import { isInsideAny, movedPathOf } from '../../lib/path.utils'
+import { isInsideAny } from '../../lib/path.utils'
 import { PROJECT_PATHS_MIME } from '../../lib/project-drag'
-import { ROW_PATH, ROW_DIRECTORY } from './file-tree.constants'
+import { ROW_ADDRESS, ROW_DIRECTORY } from './file-tree.constants'
+import { movedRow, pathOfRow, isRowInside } from './tree-rows.utils'
 
 /** Папки, которые надо раскрыть, чтобы увидеть путь: «a/b/c.ts» - «a» и «a/b». */
 export const ancestorPaths = (relativePath: string): string[] => {
@@ -23,73 +24,69 @@ export const symlinkedFolders = (listings: readonly (DirectoryEntry[] | undefine
         .map(({ relativePath }) => relativePath) ?? [],
   )
 
-/**
- * Раскрытые папки после переноса: сама перенесённая и всё внутри неё - под новым путём, папка,
- * куда перенесли, раскрыта: видно, куда легло.
- */
-export const movedExpanded = (expanded: readonly string[], from: string, to: string): string[] => {
-  const moved = expanded.map((path) => movedPathOf(path, from, to))
-
-  return [...new Set([...moved, ...ancestorPaths(to)])]
-}
+/** Раскрытые папки после переноса: сама перенесённая и всё внутри неё - под новым адресом. */
+export const movedExpanded = (expanded: readonly string[], from: string, to: string): string[] => [
+  ...new Set(expanded.map((row) => movedRow(row, from, to)).filter((row) => row !== null)),
+]
 
 /** Раскрытые папки без убранной в корзину и всего внутри неё. */
 export const withoutExpanded = (expanded: readonly string[], gone: string): string[] =>
-  expanded.filter((path) => !isInsideAny(path, [gone]))
+  expanded.filter((row) => !isRowInside(row, [gone]))
 
 /** Строки дерева сверху вниз - как они стоят на странице (раскрытые папки - со своим). */
 export const rowsOf = (container: Element | null): HTMLElement[] =>
-  container ? [...container.querySelectorAll<HTMLElement>(`[${ROW_PATH}]`)] : []
+  container ? [...container.querySelectorAll<HTMLElement>(`[${ROW_ADDRESS}]`)] : []
 
-/** Путь строки от корня проекта. */
-export const pathOfRow = (row: Element): string => row.getAttribute(ROW_PATH) ?? ''
+/** Адрес строки на странице. */
+export const addressOf = (row: Element): string => row.getAttribute(ROW_ADDRESS) ?? ''
 
-/** Пути строк от опоры до строки включительно, в порядке страницы (⇧-щелчок, ⇧-стрелки). */
-export const rangeOf = (
-  paths: readonly string[],
-  anchor: string | null,
-  path: string,
-): string[] => {
-  const to = paths.indexOf(path)
-  const from = anchor === null ? -1 : paths.indexOf(anchor)
+/** Адреса строк от опоры до строки включительно, в порядке страницы (⇧-щелчок, ⇧-стрелки). */
+export const rangeOf = (rows: readonly string[], anchor: string | null, row: string): string[] => {
+  const to = rows.indexOf(row)
+  const from = anchor === null ? -1 : rows.indexOf(anchor)
 
   if (to < 0) return []
-  if (from < 0) return [path]
+  if (from < 0) return [row]
 
-  return paths.slice(Math.min(from, to), Math.max(from, to) + 1)
+  return rows.slice(Math.min(from, to), Math.max(from, to) + 1)
 }
 
 /**
  * Пути для перетаскивания в поле Claude Code: папка - с «/» на конце, как её ждёт чип. Папка или
  * файл - по строке на странице; строки нет - путь как есть.
  */
-export const draggedPaths = (container: Element | null, paths: readonly string[]): string[] => {
+export const draggedPaths = (container: Element | null, rows: readonly string[]): string[] => {
   const folders = new Set(
     rowsOf(container)
       .filter((row) => row.hasAttribute(ROW_DIRECTORY))
-      .map(pathOfRow),
+      .map(addressOf),
   )
 
-  return paths.map((path) => (folders.has(path) ? `${path}/` : path))
+  return [...new Set(rows.map((row) => (folders.has(row) ? `${pathOfRow(row)}/` : pathOfRow(row))))]
 }
 
 /**
- * Строка, которая остаётся рядом с убранными: следующая за первой убранной, иначе предыдущая.
- * Фокус переходит на неё, как в VS Code, - иначе он ушёл бы со страницы вместе со строкой, и
- * следующая клавиша (⇧⌘Z) до дерева не дошла бы. null - рядом ничего не осталось.
+ * Строка, которая остаётся рядом с убранными: следующая за убранной, иначе предыдущая. Фокус
+ * переходит на неё, как в VS Code, - иначе он ушёл бы со страницы вместе со строкой, и следующая
+ * клавиша (⇧⌘Z) до дерева не дошла бы. rows - адреса строк на странице, gone - какие уходят, lead -
+ * над которой действовали: в избранном файл уходит и из отмеченной папки выше, а сосед нужен
+ * здесь. Её нет среди убранных - счёт от первой из них. null - рядом ничего не осталось.
  */
-export const survivorOf = (paths: readonly string[], removed: readonly string[]): string | null => {
-  const gone = (path: string) => isInsideAny(path, removed)
-  const first = paths.findIndex(gone)
+export const survivorOf = (
+  rows: readonly string[],
+  gone: (row: string) => boolean,
+  lead: string | null = null,
+): string | null => {
+  const first = lead !== null && gone(lead) ? rows.indexOf(lead) : rows.findIndex(gone)
 
   if (first < 0) return null
 
   return (
-    paths.slice(first).find((path) => !gone(path)) ??
-    paths
+    rows.slice(first).find((row) => !gone(row)) ??
+    rows
       .slice(0, first)
       .reverse()
-      .find((path) => !gone(path)) ??
+      .find((row) => !gone(row)) ??
     null
   )
 }

@@ -16,9 +16,9 @@ import { ReferencesSwitch } from './ReferencesSwitch'
  * Вставка вырезанного и строки, брошенные в папку, - перенос, как Move в WebStorm: куда, и переписать ли импорты и ссылки -
  * и на сами файлы, и их собственные пути, ведь они теперь лежат в другой папке.
  */
-export const MoveDialog = ({ project, moves, label, onClose }: MoveDialogProps) => {
+export const MoveDialog = ({ place, moves, label, onClose }: MoveDialogProps) => {
   const { t } = useTranslation()
-  const { move: moveAction } = useFileActions(project)
+  const { move: moveAction } = useFileActions(place)
   const [update, setUpdate] = useState(true)
   const [error, setError] = useState<FileOpCode | null>(null)
   const [first] = moves
@@ -62,7 +62,7 @@ export const MoveDialog = ({ project, moves, label, onClose }: MoveDialogProps) 
       <div className={styles.dialogBody}>
         <p className={styles.dialogNote}>{t('fileTree.move.into', { folder })}</p>
         <ReferencesSwitch
-          projectId={project.id}
+          projectId={place.id}
           moves={moves}
           checked={update}
           onChange={setUpdate}

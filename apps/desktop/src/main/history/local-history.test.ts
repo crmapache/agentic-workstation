@@ -7,6 +7,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { it, expect, describe, afterEach, beforeEach } from 'vitest'
 
 import type { FeedPatch } from '@shared/conversation-feed'
+import type { FileMove } from '@shared/file-ops'
 import { DAY_MS, MINUTE_MS, SECOND_MS } from '@shared/time-units'
 
 import { FileOpsService } from '../fs/file-ops-service'
@@ -34,6 +35,7 @@ let repo = ''
 let dataDir = ''
 let clock = 0
 let history: LocalHistory
+let moved: FileMove[] = []
 
 const keyOf = (text: string) => contentKey(Buffer.from(text))
 
@@ -46,7 +48,7 @@ const openHistory = async () => {
   history = await LocalHistory.open({
     dataDir,
     listFiles: listProjectFiles,
-    onChange: () => undefined,
+    onChange: (_root, _paths, moves) => void moved.push(...moves),
     now: () => clock,
     firstScanDelayMs: 0,
   })
@@ -76,6 +78,7 @@ beforeEach(async () => {
   base = await mkdtemp(join(tmpdir(), 'local-history-'))
   repo = join(base, 'repo')
   dataDir = join(base, 'data')
+  moved = []
   clock = Date.now()
   execFileSync('git', ['init', '-q', '--initial-branch=main', repo])
   await put('.gitignore', 'dist/\n.env\n')
@@ -226,6 +229,11 @@ describe('локальная история', () => {
       ['moved', 'lib/util.ts'],
       ['moved', 'src/util.ts'],
       ['created', null],
+    ])
+    // О переносах вне IDE узнаёт и избранное (ADR 0266).
+    expect(moved).toEqual([
+      { from: 'src/util.ts', to: 'lib/util.ts' },
+      { from: 'lib/util.ts', to: 'pkg/util.ts' },
     ])
   })
 

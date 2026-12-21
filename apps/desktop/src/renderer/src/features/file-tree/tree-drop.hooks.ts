@@ -3,7 +3,6 @@ import type { DragEvent } from 'react'
 
 import type { FileMove, DroppedItem } from '@shared/file-ops'
 import { DROPPED_BYTES_MAX } from '@shared/file-ops'
-import type { Project } from '@shared/workspace'
 
 import { pathForFile } from '../../lib/ipc'
 import { joinRoot, isInsideAny } from '../../lib/path.utils'
@@ -11,6 +10,7 @@ import { IS_MAC } from '../../lib/platform'
 import { readProjectPaths } from '../../lib/project-drag'
 import { useFileActions } from './file-actions.hooks'
 import { useFileTreeStore } from './file-tree.store'
+import type { TreePlace } from './file-tree.types'
 import { dropKindOf, droppedTreePaths } from './file-tree.utils'
 import { SPRING_OPEN_MS } from './FileTreeView/FileTreeView.constants'
 import { itemOf, pastedMoves, dropDirectoryOf } from './FileTreeView/FileTreeView.utils'
@@ -35,13 +35,15 @@ const droppedItems = async (files: readonly File[]): Promise<DroppedItem[]> =>
  * курсором; строки самого дерева - переносом через окно переноса с правкой ссылок, с ⌥ (Ctrl на
  * Windows) - копией. Папка под курсором подсвечена (у файла - его папка, мимо строк - корень),
  * свёрнутая раскрывается, если над ней задержаться. Чужое (текст со страницы) дерево не берёт.
+ * В избранном (ADR 0266) бросают только в папки: мимо строк и на отмеченный файл бросать некуда.
  */
-export const useTreeDrop = (project: Project, onMove: (moves: FileMove[]) => void) => {
-  const actions = useFileActions(project)
-  const projectId = project.id
+export const useTreeDrop = (place: TreePlace, onMove: (moves: FileMove[]) => void) => {
+  const actions = useFileActions(place)
+  const { id: projectId, treeId } = place
+  const hasRoot = treeId === projectId
   // dragenter и dragleave приходят и от каждой строки внутри: счёт держит «несут над деревом».
   const depth = useRef(0)
-  const spring = useRef<{ path: string; timer: number } | null>(null)
+  const spring = useRef<{ row: string; timer: number } | null>(null)
 
   const stopSpring = () => {
     if (spring.current) window.clearTimeout(spring.current.timer)
@@ -56,22 +58,22 @@ export const useTreeDrop = (project: Project, onMove: (moves: FileMove[]) => voi
   }
 
   // Над свёрнутой папкой задержались - раскрыть, как пружинные папки Finder.
-  const springOpen = (path: string | null) => {
-    if (spring.current?.path === path) return
+  const springOpen = (row: string | null) => {
+    if (spring.current?.row === row) return
 
     stopSpring()
 
-    if (path === null) return
+    if (row === null) return
 
     const timer = window.setTimeout(() => {
       const tree = useFileTreeStore.getState()
 
       spring.current = null
 
-      if (!tree.expandedByProject[projectId]?.includes(path)) tree.toggleDirectory(projectId, path)
+      if (!tree.expandedByProject[treeId]?.includes(row)) tree.toggleDirectory(treeId, row)
     }, SPRING_OPEN_MS)
 
-    spring.current = { path, timer }
+    spring.current = { row, timer }
   }
 
   const handleDragEnter = (event: DragEvent<HTMLDivElement>) => {
@@ -91,16 +93,17 @@ export const useTreeDrop = (project: Project, onMove: (moves: FileMove[]) => voi
 
     if (!kind) return
 
-    event.preventDefault()
-    event.dataTransfer.dropEffect = kind === 'files' || copies(event) ? 'copy' : 'move'
-
     const found = itemOf(event.target instanceof Element ? event.target : null)
     const collapsed = found?.row.getAttribute('aria-expanded') === 'false'
+    const path = dropDirectoryOf(found?.item ?? null, hasRoot)
 
-    useFileTreeStore
-      .getState()
-      .setDropTarget({ projectId, path: dropDirectoryOf(found?.item ?? null) })
-    springOpen(found && collapsed ? found.item.path : null)
+    useFileTreeStore.getState().setDropTarget(path === null ? null : { projectId, path })
+    springOpen(found && collapsed ? found.item.row : null)
+
+    if (path === null) return
+
+    event.preventDefault()
+    event.dataTransfer.dropEffect = kind === 'files' || copies(event) ? 'copy' : 'move'
   }
 
   const handleDrop = (event: DragEvent<HTMLDivElement>) => {
@@ -111,18 +114,19 @@ export const useTreeDrop = (project: Project, onMove: (moves: FileMove[]) => voi
     event.preventDefault()
 
     const found = itemOf(event.target instanceof Element ? event.target : null)
-    const toDirectory = dropDirectoryOf(found?.item ?? null)
+    const toDirectory = dropDirectoryOf(found?.item ?? null, hasRoot)
     // Всё из перетаскивания - сейчас: после обработчика браузер его опустошает.
     const paths = droppedTreePaths(readProjectPaths(event.dataTransfer))
     const files = Array.from(event.dataTransfer.files)
 
     finish()
 
+    if (toDirectory === null) return
     if (kind === 'files') return void dropFiles(files, toDirectory)
     if (copies(event)) {
       return actions.importFiles.mutate({
         toDirectory,
-        items: paths.map((path) => ({ kind: 'path', path: joinRoot(project.rootPath, path) })),
+        items: paths.map((path) => ({ kind: 'path', path: joinRoot(place.rootPath, path) })),
       })
     }
     if (paths.some((path) => isInsideAny(toDirectory, [path]))) return actions.fail('intoItself')

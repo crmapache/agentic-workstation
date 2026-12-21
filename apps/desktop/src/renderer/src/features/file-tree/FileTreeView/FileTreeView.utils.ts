@@ -2,14 +2,21 @@ import type { KeyboardEvent } from 'react'
 
 import type { FileMove } from '@shared/file-ops'
 
-import { ROW_NOTE, ROW_PATH, ROW_DIRECTORY } from '../file-tree.constants'
+import { ROW_NOTE, ROW_ADDRESS, ROW_DIRECTORY } from '../file-tree.constants'
 import type { TreeItem, TreeTarget } from '../file-tree.types'
 import { topmost } from '../file-tree.utils'
+import { pathOfRow, isFavoriteRow } from '../tree-rows.utils'
 import { isAltCommand } from '../../../lib/keys'
 import { splitPath } from '../../../lib/path.utils'
 import { IS_MAC } from '../../../lib/platform'
 import { REVEAL_LABEL } from '../../../state/reveal.constants'
-import { ROOT_ITEM, SINGLE_ONLY, COMMAND_LOOK, ON_SELECTION } from './FileTreeView.constants'
+import {
+  BESIDE_FILE,
+  ROOT_TARGET,
+  SINGLE_ONLY,
+  COMMAND_LOOK,
+  ON_SELECTION,
+} from './FileTreeView.constants'
 import type {
   TreeStep,
   TreeCommand,
@@ -25,37 +32,75 @@ type Stroke = Pick<KeyboardEvent, 'key' | 'code' | 'metaKey' | 'altKey' | 'shift
  * вставить в пустую папку - первое, что с ней делают. Не строка - null.
  */
 export const itemOf = (element: Element | null): { item: TreeItem; row: HTMLElement } | null => {
-  const row = element?.closest<HTMLElement>(`[${ROW_PATH}]`)
-  const path = row?.getAttribute(ROW_PATH)
+  const row = element?.closest<HTMLElement>(`[${ROW_ADDRESS}]`)
+  const address = row?.getAttribute(ROW_ADDRESS)
 
-  if (row && path !== null && path !== undefined) {
-    return { item: { path, isDirectory: row.hasAttribute(ROW_DIRECTORY) }, row }
+  if (row && address !== null && address !== undefined) {
+    const isDirectory = row.hasAttribute(ROW_DIRECTORY)
+
+    return { item: { row: address, path: pathOfRow(address), isDirectory }, row }
   }
 
   const note = element?.closest<HTMLElement>(`[${ROW_NOTE}]`)
   const folder = note?.getAttribute(ROW_NOTE)
 
-  return note && folder ? { item: { path: folder, isDirectory: true }, row: note } : null
+  return note && folder
+    ? { item: { row: folder, path: pathOfRow(folder), isDirectory: true }, row: note }
+    : null
 }
 
-/** Над чем действие: выделенный набор, если строка под фокусом в нём, иначе она сама; без строки - корень. */
-export const targetOf = (selected: readonly string[], focused: TreeItem | null): TreeTarget =>
-  focused
-    ? { at: focused, paths: selected.includes(focused.path) ? topmost(selected) : [focused.path] }
-    : { at: ROOT_ITEM, paths: [] }
+/**
+ * Над чем действие: выделенный набор (адреса строк), если строка под фокусом в нём, иначе она сама;
+ * без строки - корень.
+ */
+export const targetOf = (selected: readonly string[], focused: TreeItem | null): TreeTarget => {
+  if (!focused) return ROOT_TARGET
 
-/** Есть ли действие у этого места: корень проекта не вырезают и не удаляют, имя - у одного. */
-export const allows = (command: TreeCommand, { at, paths }: TreeTarget): boolean =>
-  !(ON_SELECTION.has(command) && paths.length === 0) &&
-  !(SINGLE_ONLY.has(command) && paths.length > 1) &&
-  !(command === 'rename' && at.path === '')
+  const rows = selected.includes(focused.row) ? selected : [focused.row]
+  const picked = [...new Set(rows.map(pathOfRow))]
+
+  return { at: focused, paths: topmost(picked), picked }
+}
+
+/**
+ * Ляжет ли итог мимо избранного (ADR 0266): копия отмеченного и новое рядом с отмеченным файлом
+ * встают в его папке, а её в списке нет - человек не увидел бы, что получилось.
+ */
+const landsOutside = (command: TreeCommand, at: TreeItem): boolean =>
+  isFavoriteRow(at.row) &&
+  (command === 'duplicate' || (BESIDE_FILE.has(command) && !at.isDirectory))
+
+/**
+ * Есть ли действие у этого места: корень проекта не вырезают и не удаляют, имя - у одного;
+ * отметить можно, пока отмечено не всё, снять - когда всё (isFavorite - отмечен ли путь).
+ */
+export const allows = (
+  command: TreeCommand,
+  { at, paths, picked }: TreeTarget,
+  isFavorite: (path: string) => boolean,
+): boolean => {
+  if (ON_SELECTION.has(command) && paths.length === 0) return false
+  if (SINGLE_ONLY.has(command) && paths.length > 1) return false
+  if (command === 'rename' && at.path === '') return false
+  if (command === 'favorite') return !picked.every(isFavorite)
+  if (command === 'unfavorite') return picked.every(isFavorite)
+
+  return !landsOutside(command, at)
+}
 
 /** Куда ложится новое и вставленное: в саму папку, а у файла - рядом с ним. */
 export const directoryOf = (item: TreeItem): string =>
   item.isDirectory ? item.path : splitPath(item.path).folder
 
-/** Куда ляжет брошенное мышью: в папку под курсором, у файла - в его папку, мимо строк - в корень. */
-export const dropDirectoryOf = (item: TreeItem | null): string => (item ? directoryOf(item) : '')
+/**
+ * Куда ляжет брошенное мышью: в папку под курсором, у файла - в его папку, мимо строк - в корень.
+ * null - бросать некуда: корня у избранного нет, а папки отмеченного файла в нём не видно.
+ */
+export const dropDirectoryOf = (item: TreeItem | null, hasRoot: boolean): string | null => {
+  if (!item) return hasRoot ? '' : null
+
+  return isFavoriteRow(item.row) && !item.isDirectory ? null : directoryOf(item)
+}
 
 /** Путь с новым именем в той же папке. */
 export const renamedPath = (path: string, name: string): string => {
@@ -139,7 +184,7 @@ export const treeShortcut = (event: Stroke, mac = IS_MAC): TreeCommand | TreeKey
 }
 
 /**
- * Куда ведёт ход со строки at (−1 - фокус не на строке): индекс строки; null - хода нет (→ у
+ * Куда ведёт ход со строки at (−1 - фокус не на строке), paths - адреса строк: индекс строки; null - хода нет (→ у
  * файла и у пустой папки, ← у строки корня).
  */
 export const stepIndex = (

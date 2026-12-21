@@ -20,6 +20,24 @@ describe('путь в адресе ссылки Markdown', () => {
 
   it('кодировка адреса и file:// - путь буквами', () => {
     expect(readLinkPath('file:///tmp/My%20Report.docx')?.request.path).toBe('/tmp/My Report.docx')
+    expect(readLinkPath('file://localhost/tmp/a%23b.md')?.request.path).toBe('/tmp/a#b.md')
+    expect(readLinkPath('file:///C:/work/app.ts')?.request.path).toBe('C:/work/app.ts')
+  })
+
+  it('якорь адреса file:// - строка кода, а раздел страницы - сам файл', () => {
+    expect(readLinkPath('file:///work/a.ts#L4-L9')?.request).toEqual({
+      path: '/work/a.ts',
+      line: 4,
+      endLine: 9,
+    })
+    expect(readLinkPath('file:///work/flow.html#layers')?.request).toEqual({
+      path: '/work/flow.html',
+    })
+  })
+
+  it('чужой компьютер в file:// - не ссылка', () => {
+    expect(readLinkPath('file://attacker.example/share/a.ts')).toBeNull()
+    expect(readLinkPath('file:////attacker.example/share/a.ts')).toBeNull()
   })
 
   it('сайт, якорь, почта и другие схемы - не путь', () => {

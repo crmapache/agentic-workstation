@@ -6,35 +6,35 @@ import { ancestorPaths, movedExpanded, withoutExpanded } from './file-tree.utils
 
 const FILE_TREE_STORAGE_KEY = 'agentic-workstation.file-tree.v1'
 
-/** Последняя просьба показать файл в дереве. Номер растёт на каждую - даже на тот же файл. */
+/** Последняя просьба показать строку в дереве. Номер растёт на каждую - даже на ту же строку. */
 type RevealRequest = {
-  projectId: string
-  relativePath: string
+  treeId: string
+  row: string
   serial: number
 }
 
 type FileTreeStore = {
-  /** Раскрытые папки каждого проекта: пути от корня. */
+  /** Раскрытые папки каждого дерева: адреса строк, у дерева проекта - пути от корня. */
   expandedByProject: Record<string, string[]>
   revealed: RevealRequest | null
-  toggleDirectory: (projectId: string, relativePath: string) => void
+  toggleDirectory: (treeId: string, row: string) => void
   /**
    * Показать файл или папку в дереве: раскрыть все папки над ним и попросить строку
    * прокрутиться к себе. Выбрали не в дереве (поиском, ссылкой в ленте), а видно
    * должно быть. expand - раскрыть и саму папку: показать папку - показать, что в ней.
    */
-  revealPath: (projectId: string, relativePath: string, options?: RevealOptions) => void
-  /** Свернуть все папки проекта (Collapse All). */
-  collapseAll: (projectId: string) => void
+  revealPath: (treeId: string, row: string, options?: RevealOptions) => void
+  /** Свернуть все папки дерева (Collapse All). */
+  collapseAll: (treeId: string) => void
   cut: TreeCut | null
   setCut: (cut: TreeCut | null) => void
   /** Куда бросят перетаскиваемое: папка под курсором ('' - корень); null - ничего не несут. */
   dropTarget: DropTarget | null
   setDropTarget: (target: DropTarget | null) => void
   /** Перенесли или переименовали: раскрытое и вырезанное смотрят на новое место. */
-  moved: (projectId: string, from: string, to: string) => void
+  moved: (treeId: string, from: string, to: string) => void
   /** Убрали в корзину: забыть раскрытое внутри и вырезанное с ним. */
-  removed: (projectId: string, path: string) => void
+  removed: (treeId: string, path: string) => void
 }
 
 type RevealOptions = { expand?: boolean }
@@ -48,41 +48,45 @@ export type TreeCut = { projectId: string; paths: string[] }
 /** Папка проекта, над которой держат перетаскиваемое. */
 export type DropTarget = { projectId: string; path: string }
 
-/** Какие папки раскрыты в дереве. Нужно только дереву, поэтому живёт в его фиче. */
+/**
+ * Какие папки раскрыты в дереве. Нужно только дереву, поэтому живёт в его фиче. Дерево проекта
+ * зовётся id проекта, его избранное - favoritesTreeId: раскрытое у них разное (ADR 0266). Пути from,
+ * to и убранного - от корня проекта, для обоих деревьев одни.
+ */
 export const useFileTreeStore = create<FileTreeStore>()(
   persist(
     (set) => ({
       expandedByProject: {},
       revealed: null,
-      toggleDirectory: (projectId, relativePath) =>
+      toggleDirectory: (treeId, row) =>
         set((state) => {
-          const expanded = state.expandedByProject[projectId] ?? []
-          const next = expanded.includes(relativePath)
-            ? expanded.filter((path) => path !== relativePath)
-            : [...expanded, relativePath]
+          const expanded = state.expandedByProject[treeId] ?? []
+          const next = expanded.includes(row)
+            ? expanded.filter((path) => path !== row)
+            : [...expanded, row]
 
-          return { expandedByProject: { ...state.expandedByProject, [projectId]: next } }
+          return { expandedByProject: { ...state.expandedByProject, [treeId]: next } }
         }),
-      revealPath: (projectId, relativePath, options) =>
+      revealPath: (treeId, row, options) =>
         set((state) => {
-          const expanded = state.expandedByProject[projectId] ?? []
-          const wanted = ancestorPaths(relativePath)
+          const expanded = state.expandedByProject[treeId] ?? []
+          const wanted = ancestorPaths(row)
 
           // Корень проекта ('') - не строка дерева, раскрывать нечего.
-          if (options?.expand && relativePath) wanted.push(relativePath)
+          if (options?.expand && row) wanted.push(row)
 
           const missing = wanted.filter((path) => !expanded.includes(path))
 
           return {
             expandedByProject: {
               ...state.expandedByProject,
-              [projectId]: [...expanded, ...missing],
+              [treeId]: [...expanded, ...missing],
             },
-            revealed: { projectId, relativePath, serial: (state.revealed?.serial ?? 0) + 1 },
+            revealed: { treeId, row, serial: (state.revealed?.serial ?? 0) + 1 },
           }
         }),
-      collapseAll: (projectId) =>
-        set((state) => ({ expandedByProject: { ...state.expandedByProject, [projectId]: [] } })),
+      collapseAll: (treeId) =>
+        set((state) => ({ expandedByProject: { ...state.expandedByProject, [treeId]: [] } })),
       cut: null,
       setCut: (cut) => set({ cut }),
       dropTarget: null,
@@ -93,25 +97,25 @@ export const useFileTreeStore = create<FileTreeStore>()(
             ? {}
             : { dropTarget },
         ),
-      moved: (projectId, from, to) =>
+      moved: (treeId, from, to) =>
         set((state) => ({
           expandedByProject: {
             ...state.expandedByProject,
-            [projectId]: movedExpanded(state.expandedByProject[projectId] ?? [], from, to),
+            [treeId]: movedExpanded(state.expandedByProject[treeId] ?? [], from, to),
           },
           cut:
-            state.cut?.projectId === projectId
+            state.cut?.projectId === treeId
               ? { ...state.cut, paths: state.cut.paths.map((path) => movedPathOf(path, from, to)) }
               : state.cut,
         })),
-      removed: (projectId, path) =>
+      removed: (treeId, path) =>
         set((state) => ({
           expandedByProject: {
             ...state.expandedByProject,
-            [projectId]: withoutExpanded(state.expandedByProject[projectId] ?? [], path),
+            [treeId]: withoutExpanded(state.expandedByProject[treeId] ?? [], path),
           },
           cut:
-            state.cut?.projectId === projectId
+            state.cut?.projectId === treeId
               ? { ...state.cut, paths: state.cut.paths.filter((cut) => !isInsideAny(cut, [path])) }
               : state.cut,
         })),
@@ -124,15 +128,13 @@ export const useFileTreeStore = create<FileTreeStore>()(
   ),
 )
 
-export const useIsExpanded = (projectId: string, relativePath: string) =>
-  useFileTreeStore((state) => state.expandedByProject[projectId]?.includes(relativePath) ?? false)
+export const useIsExpanded = (treeId: string, row: string) =>
+  useFileTreeStore((state) => state.expandedByProject[treeId]?.includes(row) ?? false)
 
 /** Номер последней просьбы показать именно эту строку; 0 - такой просьбы не было. */
-export const useRevealSerial = (projectId: string, relativePath: string) =>
+export const useRevealSerial = (treeId: string, row: string) =>
   useFileTreeStore((state) =>
-    state.revealed?.projectId === projectId && state.revealed.relativePath === relativePath
-      ? state.revealed.serial
-      : 0,
+    state.revealed?.treeId === treeId && state.revealed.row === row ? state.revealed.serial : 0,
   )
 
 /** Вырезан ли путь в буфер: строка тогда бледнее, как в Finder и WebStorm. */

@@ -8,7 +8,6 @@ import type {
   ClipboardMode,
   FileOpsOutcome,
 } from '@shared/file-ops'
-import type { Project } from '@shared/workspace'
 import { useMutation } from '@tanstack/react-query'
 
 import { invoke } from '../../lib/ipc'
@@ -16,10 +15,11 @@ import { joinRoot, isInsideAny } from '../../lib/path.utils'
 import { useActionNoticeStore } from '../../state/action-notice.store'
 import { editorDocuments } from '../../state/editor-documents'
 import { useSelectionStore } from '../../state/selection.store'
+import { useFavoriteMarks } from './favorites.queries'
 import { applyEffect } from './file-effects'
 import { shortfallNotice } from './file-notices.utils'
 import { useFileTreeStore } from './file-tree.store'
-import type { MoveLabel } from './file-tree.types'
+import type { MoveLabel, TreePlace } from './file-tree.types'
 import { useTreeUndoStore } from './tree-undo.store'
 
 type MoveRequest = { moves: FileMove[]; update: boolean; label: MoveLabel }
@@ -31,10 +31,11 @@ type MoveRequest = { moves: FileMove[]; update: boolean; label: MoveLabel }
  * имени показывает его у поля. Исключение главного процесса - в углу окна, кнопки диалога снова
  * доступны.
  */
-export const useFileActions = (project: Pick<Project, 'id' | 'rootPath'>) => {
+export const useFileActions = (place: TreePlace) => {
   const { t } = useTranslation()
   const show = useActionNoticeStore((state) => state.show)
-  const projectId = project.id
+  const projectId = place.id
+  const marks = useFavoriteMarks(projectId)
   const fail = (code: FileOpCode) => show({ tone: 'danger', title: t(`fileTree.errors.${code}`) })
   const failed = () => fail('failed')
 
@@ -46,10 +47,10 @@ export const useFileActions = (project: Pick<Project, 'id' | 'rootPath'>) => {
   }
 
   /** Вышло - окно следом и шаг в историю; не вышло - причину в угол (quiet - нет). */
-  const settle = (outcome: FileOpsOutcome, quiet = false) => {
+  const settle = (outcome: FileOpsOutcome, { quiet = false, expand = false } = {}) => {
     if (!outcome.ok) return quiet ? undefined : fail(outcome.code)
 
-    applyEffect(projectId, outcome.effect)
+    applyEffect(place, outcome.effect, { expand, marks: marks() })
 
     if (outcome.undo) useTreeUndoStore.getState().record(projectId, outcome.undo)
 
@@ -62,14 +63,14 @@ export const useFileActions = (project: Pick<Project, 'id' | 'rootPath'>) => {
     onSuccess: (outcome, { kind }) => {
       if (!outcome.ok) return
 
-      settle(outcome)
+      // Новый файл - сразу открыт вкладкой; новая папка - раскрыта.
+      settle(outcome, { expand: kind === 'directory' })
 
       const [path] = outcome.effect.added
 
-      // Новый файл - сразу открыт вкладкой; новая папка - раскрыта.
-      if (path === undefined) return
-      if (kind === 'file') useSelectionStore.getState().selectFile(projectId, path)
-      else useFileTreeStore.getState().revealPath(projectId, path, { expand: true })
+      if (path !== undefined && kind === 'file') {
+        useSelectionStore.getState().selectFile(projectId, path)
+      }
     },
     onError: failed,
   })
@@ -91,7 +92,7 @@ export const useFileActions = (project: Pick<Project, 'id' | 'rootPath'>) => {
     // Отказ показывает окно переноса у себя. Вставленное вырезанное - прочь из буфера: на старом
     // месте его больше нет, и вторая вставка лишь сказала бы «нет на диске».
     onSuccess: (outcome, { moves, label }) => {
-      settle(outcome, true)
+      settle(outcome, { quiet: true })
 
       if (!outcome.ok || label !== 'paste') return
 
@@ -158,7 +159,7 @@ export const useFileActions = (project: Pick<Project, 'id' | 'rootPath'>) => {
    */
   const copyPath = (paths: readonly string[]) =>
     navigator.clipboard
-      .writeText(paths.map((path) => joinRoot(project.rootPath, path)).join('\n'))
+      .writeText(paths.map((path) => joinRoot(place.rootPath, path)).join('\n'))
       .catch(failed)
 
   /**
@@ -183,7 +184,7 @@ export const useFileActions = (project: Pick<Project, 'id' | 'rootPath'>) => {
 
       if (!outcome.ok) return fail(outcome.code)
 
-      applyEffect(projectId, outcome.effect)
+      applyEffect(place, outcome.effect, { marks: marks() })
 
       if (outcome.undo)
         history.put(projectId, direction === 'undo' ? 'undone' : 'done', outcome.undo)

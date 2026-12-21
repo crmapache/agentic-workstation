@@ -18,3 +18,18 @@ export const assertOneOf = <T extends string>(
 
   return value as T
 }
+
+/** Непустой список строк: набор, над которым действие. */
+export const assertPaths = (paths: unknown, name: string): string[] => {
+  if (!Array.isArray(paths) || paths.length === 0) throw new Error(`Ожидался список в поле ${name}`)
+
+  paths.forEach((path, index) => assertString(path, `${name}[${index}]`))
+
+  return paths as string[]
+}
+
+export const assertFlag = (value: unknown, name: string): boolean => {
+  if (typeof value !== 'boolean') throw new Error(`Ожидалось да или нет в поле ${name}`)
+
+  return value
+}

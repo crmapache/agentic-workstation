@@ -1,5 +1,6 @@
 import { it, expect, describe, beforeEach } from 'vitest'
 
+import { childRow, favoriteRow } from './tree-rows.utils'
 import { ROOT_FOCUS, selectionOf, useTreeSelectionStore } from './tree-selection.store'
 
 /** Выделение дерева (ADR 0189): ⌘-щелчок, свёрнутая папка, перенос и возврат фокуса. */
@@ -18,7 +19,7 @@ describe('выделение дерева', () => {
     store().toggle('p', 'c')
 
     expect(selectionOf('p')).toEqual({ paths: ['a', 'b'], lead: 'b', anchor: 'b' })
-    expect(store().focusWanted).toEqual({ projectId: 'p', path: 'b' })
+    expect(store().focusWanted).toEqual({ treeId: 'p', path: 'b' })
   })
 
   it('свёрнутая папка забирает выделенное внутри себя; перенос и корзина ведут его следом', () => {
@@ -33,14 +34,23 @@ describe('выделение дерева', () => {
     expect(selectionOf('p').paths).toEqual(['lib/src'])
   })
 
+  it('отметку сняли - её строк в выделении избранного больше нет, остальное на месте', () => {
+    const [ui, readme] = [favoriteRow('src/ui'), favoriteRow('README.md')]
+
+    store().select('p', [childRow(ui, 'a.ts'), readme])
+    store().keepFavorites('p', [readme])
+
+    expect(selectionOf('p')).toEqual({ paths: [readme], lead: null, anchor: null })
+  })
+
   it('окно закрылось: фокус ведущей строке, а без неё - самому дереву', () => {
     store().refocus('p')
 
-    expect(store().focusWanted).toEqual({ projectId: 'p', path: ROOT_FOCUS })
+    expect(store().focusWanted).toEqual({ treeId: 'p', path: ROOT_FOCUS })
 
     store().select('p', ['a'])
     store().refocus('p')
 
-    expect(store().focusWanted).toEqual({ projectId: 'p', path: 'a' })
+    expect(store().focusWanted).toEqual({ treeId: 'p', path: 'a' })
   })
 })

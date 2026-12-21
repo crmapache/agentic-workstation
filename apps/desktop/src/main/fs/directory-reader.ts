@@ -1,5 +1,5 @@
 import type { Dirent } from 'node:fs'
-import { stat, readdir } from 'node:fs/promises'
+import { stat, lstat, readdir } from 'node:fs/promises'
 import { join, posix } from 'node:path'
 
 import type { DirectoryEntry, DirectoryEntryKind } from '@shared/fs'
@@ -18,8 +18,11 @@ export const sortEntries = (entries: DirectoryEntry[]): DirectoryEntry[] =>
   })
 
 /** У ссылки kind берётся по цели. Битая ссылка показывается файлом. */
-const resolveKind = async (dirent: Dirent, absolutePath: string): Promise<DirectoryEntryKind> => {
-  if (!dirent.isSymbolicLink()) return dirent.isDirectory() ? 'directory' : 'file'
+const resolveKind = async (
+  found: Pick<Dirent, 'isDirectory' | 'isSymbolicLink'>,
+  absolutePath: string,
+): Promise<DirectoryEntryKind> => {
+  if (!found.isSymbolicLink()) return found.isDirectory() ? 'directory' : 'file'
 
   try {
     return (await stat(absolutePath)).isDirectory() ? 'directory' : 'file'
@@ -57,4 +60,25 @@ export const readDirectory = async (
   )
 
   return sortEntries(entries)
+}
+
+/**
+ * Одна строка дерева по её пути - для списка, где строки из разных папок (избранное). null - на
+ * диске её сейчас нет или путь ведёт за проект.
+ */
+export const readEntry = async (
+  rootPath: string,
+  relativePath: string,
+): Promise<DirectoryEntry | null> => {
+  const absolute = resolveInsideRoot(rootPath, relativePath)
+  const found = absolute && (await lstat(absolute).catch(() => null))
+
+  if (!absolute || !found) return null
+
+  return {
+    name: posix.basename(relativePath),
+    relativePath,
+    kind: await resolveKind(found, absolute),
+    isSymlink: found.isSymbolicLink(),
+  }
 }

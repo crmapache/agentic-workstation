@@ -8,7 +8,7 @@ import type { PanelSide, ProjectViews, ProviderViewId } from './layout.types'
  * удалённый, его не открыть. Тип вида выводится из списка (layout.types.ts), а описание вида -
  * исчерпывающая таблица по видам в workbench/views: вид без описания не соберётся.
  */
-export const SIDE_VIEW_IDS = ['files', 'changes'] as const
+export const SIDE_VIEW_IDS = ['files', 'changes', 'favorites'] as const
 export const MAIN_VIEW_IDS = [
   'file',
   'tracker',
