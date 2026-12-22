@@ -203,3 +203,12 @@
 .reminderAmount {
   width: var(--size-field-min);
 }
+
+// Выбор поясов: рост один при любом числе найденных, прокрутка - здесь, а не у панели. Закрывает
+// поля панели своими: прибитое поле поиска стоит вровень с её краями.
+.zoneMenu {
+  height: min(var(--size-listbox-max), 60vh);
+  margin: calc(-1 * var(--space-1-5));
+  padding: var(--space-1-5);
+  overflow-y: auto;
+}

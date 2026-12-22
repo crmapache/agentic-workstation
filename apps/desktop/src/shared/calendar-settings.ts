@@ -18,6 +18,9 @@ export const REMINDERS_MAX = 3
 /** Дальше недели напоминать о звонке незачем: за неделю его ещё перенесут. */
 export const REMINDER_MINUTES_MAX = 7 * 24 * 60
 
+/** Поясов в панели Time zones - не больше стольких: дальше это список, а не взгляд. */
+export const TIME_ZONES_MAX = 12
+
 export type CalendarSettings = {
   /** Новая накладка впереди - карточкой в уведомлениях IDE. */
   notifyOverlaps: boolean
@@ -28,6 +31,11 @@ export type CalendarSettings = {
   /** За сколько минут до звонка напомнить; пусто - не напоминать. По убыванию, без повторов. */
   reminders: number[]
   morningSync: MorningSync
+  /**
+   * Пояса панели Time zones в шапке календаря (ADR 0270), имена IANA без повторов. Пояс этого
+   * компьютера в ней стоит всегда и без записи сюда.
+   */
+  timeZones: string[]
 }
 
 export const DEFAULT_CALENDAR_SETTINGS: CalendarSettings = {
@@ -36,6 +44,7 @@ export const DEFAULT_CALENDAR_SETTINGS: CalendarSettings = {
   workDays: [1, 2, 3, 4, 5],
   reminders: [10],
   morningSync: 'sync',
+  timeZones: [],
 }
 
 /** Рабочий ли день у местной полуночи midnight. */

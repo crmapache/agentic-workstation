@@ -286,9 +286,7 @@
       "submit": "Send",
       "newWorktree": "New queue in a worktree",
       "newWorktreeHint": "Its work does not touch the project files",
-      "newFolder": "New queue in the project folder",
-      "sent_one": "{{count}} task went to the queue",
-      "sent_other": "{{count}} tasks went to the queue"
+      "newFolder": "New queue in the project folder"
     },
     "comment": {
       "label": "Add a comment",

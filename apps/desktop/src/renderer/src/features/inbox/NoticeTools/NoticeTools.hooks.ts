@@ -22,7 +22,6 @@ export const useNoticeTools = (item: InboxItem) => {
   const { targets, hand } = useChatTargets(() => openProject(item.id))
   const owner = useProjectOwner(item.projectPath)
   const copyChip = useChipLink()
-  // Итог в углу окна не виден из окна прогона - нажатие подтверждает и сама кнопка.
   const { isCopied, copy } = useCopy()
 
   const chipNow = () =>
@@ -37,13 +36,7 @@ export const useNoticeTools = (item: InboxItem) => {
     if (item.readAt === 0) void markRead([item.id])
   }
 
-  const copyLink = () =>
-    copy(
-      copyChip(chipNow(), noticeLink(item.id), {
-        copied: t('inbox.link.copied'),
-        notCopied: t('inbox.link.notCopied'),
-      }),
-    )
+  const copyLink = () => copy(copyChip(chipNow(), noticeLink(item.id), t('inbox.link.notCopied')))
 
   return { targets, canStart: hand !== null, startChat, isCopied, copyLink }
 }

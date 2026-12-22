@@ -56,7 +56,18 @@ const MAIN_VIEW_PARTS: Record<MainViewId, Omit<ViewDescriptor<MainViewId>, 'id'>
   calendar: {
     icon: CalendarDays,
     labelKey: 'mainViews.calendar',
-    keywords: ['calls', 'meetings', 'events', 'schedule', 'overlaps', 'outlook', 'google calendar'],
+    keywords: [
+      'calls',
+      'meetings',
+      'events',
+      'schedule',
+      'overlaps',
+      'outlook',
+      'google calendar',
+      'time zones',
+      'timezone',
+      'world clock',
+    ],
     Component: lazy(() =>
       import('../../features/calendar/CalendarView/CalendarView').then((module) => ({
         default: module.CalendarView,

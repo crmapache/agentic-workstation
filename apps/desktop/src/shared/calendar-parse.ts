@@ -15,6 +15,7 @@ import { AI_WEEKS_MAX, CALENDAR_COLORS, AI_WEEKS_DEFAULT, AI_INSTRUCTIONS_MAX } 
 import type { CalendarSettings } from './calendar-settings'
 import {
   REMINDERS_MAX,
+  TIME_ZONES_MAX,
   MORNING_SYNC_MODES,
   REMINDER_MINUTES_MAX,
   DEFAULT_CALENDAR_SETTINGS,
@@ -22,6 +23,7 @@ import {
 import type { AiChoice } from './ide-prefs'
 import { parseAiChain } from './ide-prefs'
 import { isRecord } from './records'
+import { isTimeZone } from './zone-time'
 
 /** Имя источника и прочие короткие строки: дальше на сетке всё равно не видно. */
 const NAME_MAX = 80
@@ -236,6 +238,14 @@ const remindersOf = (value: unknown, base: number[]): number[] =>
         .slice(0, REMINDERS_MAX)
     : base
 
+/** Пояса панели Time zones: только известные Intl, без повторов; не массив - прежние. */
+const timeZonesOf = (value: unknown, base: string[]): string[] =>
+  Array.isArray(value)
+    ? [...new Set(value)]
+        .filter((zone): zone is string => typeof zone === 'string' && isTimeZone(zone))
+        .slice(0, TIME_ZONES_MAX)
+    : base
+
 /** Настройки поверх base: негодное поле остаётся прежним. */
 export const parseCalendarSettings = (
   value: unknown,
@@ -250,5 +260,6 @@ export const parseCalendarSettings = (
     reminders: remindersOf(input['reminders'], base.reminders),
     morningSync:
       MORNING_SYNC_MODES.find((mode) => mode === input['morningSync']) ?? base.morningSync,
+    timeZones: timeZonesOf(input['timeZones'], base.timeZones),
   }
 }

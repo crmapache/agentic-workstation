@@ -873,7 +873,10 @@ Computer Use (`computer-secret.ts` → `ComputerAgent.typeSecret`, `secret-typin
 `calendar_meeting`: ключ любого дубля, и в спрятанном календаре (`calendar-lookup.ts`). Настройки календаря - Settings → Calendar (`shared/calendar-settings.ts`):
 рабочее время и дни (сетка светлее и темнее), уведомления о накладках, до трёх напоминаний о
 звонке и утренний синк ИИ-источников; их ведут часы календаря `calendar-clock.ts` (раз в полминуты:
-`calendar-reminders.ts`, `calendar-morning.ts`; кнопка `syncCalendar` в карточке). Виды сетки - день,
+`calendar-reminders.ts`, `calendar-morning.ts`; кнопка `syncCalendar` в карточке), и пояса панели Time
+zones ([ADR 0270](adr/0270-calendar-time-zones-panel.md)): кнопка в шапке вида
+(`features/calendar/TimeZones`), время набирают в любом поясе, остальные показывают то же мгновение;
+выбор поясов с поиском - `features/settings/time-zone-options.utils.ts`, данные - из `Intl`. Виды сетки - день,
 неделя (`WeekGrid`) и месяц (`MonthGrid`). Нижний ряд шапки ([ADR 0218](adr/0218-calendar-header-period-navigator.md),
 `CalendarToolbar`) - две части: слева кнопка панели, `ToolbarSeparator` и листание `PeriodNavigator`
 (общее со статистикой), справа накладки периода и день, неделя или месяц. Шапка дней и полоса «весь

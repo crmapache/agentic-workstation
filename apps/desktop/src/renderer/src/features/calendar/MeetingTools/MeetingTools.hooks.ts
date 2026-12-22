@@ -29,10 +29,11 @@ export const useMeetingTools = ({ meeting, sources, clashing, onHanded }: Meetin
 
   const copyLink = () =>
     copy(
-      copyChip(meetingChip(meeting, sources, clashing), meetingLink(meeting.key), {
-        copied: t('calendar.chat.linkCopied'),
-        notCopied: t('calendar.chat.linkNotCopied'),
-      }),
+      copyChip(
+        meetingChip(meeting, sources, clashing),
+        meetingLink(meeting.key),
+        t('calendar.chat.linkNotCopied'),
+      ),
     )
 
   return { targets, canStart: hand !== null, startChat, isCopied, copyLink }

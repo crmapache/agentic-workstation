@@ -20,12 +20,13 @@ import { useCalendar, useSetCalendarSettings } from '../../../../state/calendar.
 import { PickButton } from './PickButton'
 import { ReminderRow } from './ReminderRow'
 import { SettingRow } from './SettingRow'
+import { TimeZonesCard } from './TimeZonesCard'
 import { WorkTimeRows } from './WorkTimeRows'
 
 /**
  * Раздел «Calendar» (ADR 0116): рабочее время и дни (подсветка сетки, начало утреннего синка),
- * уведомления о накладках, до трёх напоминаний о звонке и что делать утром с календарями,
- * которые читает ИИ. Владелец настроек - главный процесс, всё меняется сразу.
+ * уведомления о накладках, до трёх напоминаний о звонке, пояса панели Time zones (ADR 0270) и что
+ * делать утром с календарями, которые читает ИИ. Владелец настроек - главный процесс, всё меняется сразу.
  */
 export const CalendarPane = () => {
   const { t } = useTranslation()
@@ -109,6 +110,10 @@ export const CalendarPane = () => {
           </SettingRow>
         </div>
       </Card>
+      <TimeZonesCard
+        zones={settings.timeZones}
+        onChange={(timeZones) => void save({ timeZones })}
+      />
       <Card title={t('settings.calendar.syncTitle')}>
         <SettingRow
           label={t('settings.calendar.morning')}

@@ -1,0 +1,59 @@
+@use '@agentic-workstation/ui/mixins' as *;
+
+// Поля панели уже есть, свои - чуть, как у карточки встречи.
+.panel {
+  padding: var(--space-1) var(--space-1-5);
+}
+
+.rows {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) 0;
+
+  & + & {
+    border-top: var(--border-width) solid var(--color-border);
+  }
+}
+
+.place {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-0-5);
+  min-width: 0;
+}
+
+.city {
+  @include truncate;
+
+  color: var(--color-fg-strong);
+  font-size: var(--font-size-md);
+}
+
+.note {
+  @include truncate;
+
+  color: var(--color-fg-muted);
+  font-size: var(--font-size-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+// Другой день, чем на своих часах.
+.otherDay {
+  color: var(--color-warning);
+}
+
+// Поля времени - ровным столбцом одной ширины.
+.time {
+  flex: none;
+  width: var(--size-field-min);
+}

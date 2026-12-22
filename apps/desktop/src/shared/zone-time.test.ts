@@ -1,6 +1,6 @@
 import { it, expect, describe } from 'vitest'
 
-import { isTimeZone, wallTimeToUtc } from './zone-time'
+import { isTimeZone, wallClockAt, wallTimeToUtc } from './zone-time'
 
 describe('wall time to UTC', () => {
   it('reads wall time in the given zone, not the machine zone', () => {
@@ -28,6 +28,16 @@ describe('wall time to UTC', () => {
     expect(wallTimeToUtc('2026-11-24T25:00', 'UTC')).toBeNull()
     expect(wallTimeToUtc('2026-11-24T10:00Z', 'UTC')).toBeNull()
     expect(wallTimeToUtc('tomorrow', 'UTC')).toBeNull()
+  })
+})
+
+describe('clock of a zone', () => {
+  it('shows the day and the minutes on the clock of the zone', () => {
+    const moment = Date.UTC(2026, 11, 22, 23, 30)
+
+    expect(wallClockAt(moment, 'America/Costa_Rica')).toEqual({ day: '2026-12-22', minutes: 1050 })
+    expect(wallClockAt(moment, 'Europe/Madrid')).toEqual({ day: '2026-12-23', minutes: 30 })
+    expect(wallClockAt(moment, 'Asia/Calcutta')).toEqual({ day: '2026-12-23', minutes: 300 })
   })
 })
 

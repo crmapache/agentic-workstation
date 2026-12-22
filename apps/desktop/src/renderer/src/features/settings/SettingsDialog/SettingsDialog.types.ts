@@ -77,6 +77,12 @@ export type WorkTimeRowsProps = {
   onChange: (patch: Partial<CalendarSettings>) => void
 }
 
+/** Пояса панели Time zones: карточка со списком и выбор в ней. */
+export type TimeZonesCardProps = {
+  zones: readonly string[]
+  onChange: (zones: string[]) => void
+}
+
 export type ReminderRowProps = {
   /** Место в списке: подпись поля для скринридера. */
   index: number

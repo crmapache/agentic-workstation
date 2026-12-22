@@ -14,6 +14,7 @@ import { periodOf } from '../calendar.utils'
 import { Sidebar } from '../Sidebar/Sidebar'
 import { SourceModal } from '../SourceModal/SourceModal'
 import { failedCount } from '../SourcesPanel/SourcesPanel.utils'
+import { TimeZones } from '../TimeZones/TimeZones'
 import { useNow } from '../../../lib/now.hooks'
 import { useCalendar, useCalendarEvents } from '../../../state/calendar.queries'
 import { useNarrowCalendar } from './CalendarView.hooks'
@@ -74,7 +75,12 @@ export const CalendarView = () => {
             text: t('calendar.help.text'),
             closeLabel: t('common.close'),
           }}
-          actions={hasSources && <SyncButton sources={sources} />}
+          actions={
+            <>
+              <TimeZones />
+              {hasSources && <SyncButton sources={sources} />}
+            </>
+          }
           toolbar={
             hasSources && (
               <CalendarToolbar

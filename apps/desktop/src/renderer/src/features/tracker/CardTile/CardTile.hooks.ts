@@ -45,10 +45,7 @@ const useCardChat = (card: TrackerCard) => {
     if (!card.doing) void apply({ kind: 'card.update', id: card.id, fields: { doing: true } })
   }
   const copyLink = () =>
-    void copy(cardChip(card), cardLink(card.id), {
-      copied: t('tracker.card.linkCopied'),
-      notCopied: t('tracker.card.linkNotCopied'),
-    })
+    void copy(cardChip(card), cardLink(card.id), t('tracker.card.linkNotCopied'))
   const targets: ActionLeaf[] = chat.targets.map(({ provider, missing }) => ({
     key: provider,
     icon: PROVIDER_ICONS[provider],

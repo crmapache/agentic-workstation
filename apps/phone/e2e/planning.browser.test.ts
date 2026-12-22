@@ -5,7 +5,8 @@ import type { Page, Browser } from 'playwright-core'
 import { chromium } from 'playwright-core'
 import { it, expect, afterAll, describe, beforeAll } from 'vitest'
 
-import { PROJECT_PATH } from '../../desktop/src/main/remote/__fixtures__/fake-ide'
+import { fakeDesk } from '../../desktop/src/main/remote/__fixtures__/fake-desk'
+import { QUEUE, PROJECT_PATH } from '../../desktop/src/main/remote/__fixtures__/fake-ide'
 import {
   cardOf,
   boardOf,
@@ -19,9 +20,9 @@ import { SHOTS, IPHONE, shotOf, VIEWPORT } from './phone-page'
 
 /**
  * Календарь и трекер на телефоне насквозь (ADR 0232): вкладки внизу, сетка дня с накладкой,
- * карточка встречи с Join, задачи всех досок по срокам, доска проекта и карточка целиком - через
- * настоящий релей и мост IDE с подделкой календаря и трекера. Встречи и сроки - от сегодняшнего
- * дня прогона: экраны открываются на сегодня.
+ * карточка встречи с Join, задачи всех досок по срокам, доска проекта, карточка целиком и её
+ * отправка в очередь - через настоящий релей и мост IDE с подделкой календаря и трекера. Встречи и
+ * сроки - от сегодняшнего дня прогона: экраны открываются на сегодня.
  */
 
 const DIST = join(import.meta.dirname, '..', 'dist')
@@ -83,13 +84,28 @@ beforeAll(async () => {
         comments: 2,
       }),
       cardOf({ id: 'c-done', number: 410, title: 'Ask Bill for the code', done: true }),
+      cardOf({
+        id: 'c-tidy',
+        number: 413,
+        title: 'Tidy the scripts',
+        scenario: { scenarioId: 'tidy', scope: 'project', provider: null, inputs: {} },
+      }),
     ]),
   )
+  planning.outcomes.send = {
+    ok: true,
+    board: boardOf(PROJECT_PATH, []),
+    queueId: QUEUE.id,
+    sent: ['c-tidy'],
+    placeholders: [],
+  }
   planning.comments.set('c-hours', [
     commentOf({ id: 'm-old', cardId: 'c-hours', text: 'Older note', createdAt: at(8) }),
     commentOf({ id: 'm-new', cardId: 'c-hours', text: 'Newest note', createdAt: at(9) }),
   ])
   ide.ide.ports.planning = { sources: planning.sources }
+  // Со столом (ADR 0259) у карточки есть действия: без него телефон доску только читает.
+  ide.ide.ports.desk = fakeDesk()
   browser = await chromium.launch({ headless: true })
 
   const context = await browser.newContext({
@@ -101,6 +117,7 @@ beforeAll(async () => {
   })
 
   page = await context.newPage()
+  page.setDefaultTimeout(10_000)
 })
 
 afterAll(async () => {
@@ -168,5 +185,13 @@ describe('календарь и трекер на телефоне', () => {
     await page.getByRole('heading', { name: /Friday/ }).waitFor()
     await expect.poll(() => page.getByRole('button', { name: '1 done' }).count()).toBe(1)
     await shot('planning-board')
+
+    // Ушло в очередь - сразу её экран, без уведомления поверх (ADR 0269).
+    await page.getByRole('button', { name: /Tidy the scripts/ }).click()
+    await page.getByRole('button', { name: 'Send to queue' }).click()
+    await page.getByRole('dialog').getByRole('button', { name: 'Send', exact: true }).click()
+    await page.getByRole('heading', { name: QUEUE.name }).waitFor()
+    await shot('planning-sent')
+    expect(await page.getByRole('status').filter({ hasText: /queue/i }).count()).toBe(0)
   }, 120_000)
 })

@@ -39,7 +39,7 @@
       "checking": "Checking…"
     },
     "calendar": {
-      "description": "Working time, call reminders and the morning sync of the call calendar",
+      "description": "Working time, call reminders, time zones and the morning sync of the call calendar",
       "helpLabel": "About calendar settings",
       "help": "Working hours and days shape the grid: working time is lighter, days off are darker, and the grid opens at the start of your day. The morning sync starts with them too.\n\nCall reminders arrive in the IDE notifications, with a Join button when the call has a link. Up to three per call, each any number of minutes, hours or days before. Declined, cancelled, free and all-day events get no reminders.\n\nAt the start of the work day the IDE can read the calendars that AI reads in your browser, so the day starts with fresh calls. AI on the screen is never started by itself: it needs the mouse, so you get a reminder instead.",
       "workTitle": "Working time",
@@ -67,6 +67,14 @@
       "removeReminder": "Remove reminder {{index}}",
       "addReminder": "Add a reminder",
       "noReminders": "No reminders",
+      "zonesTitle": "Time zones",
+      "zonesNote": "Shown under Time zones in the calendar, next to your own time",
+      "noZones": "No time zones yet",
+      "addZone": "Add time zones",
+      "add": "Add",
+      "searchZone": "City, country or time zone",
+      "noZone": "Nothing found",
+      "removeZone": "Remove {{city}}",
       "syncTitle": "Sync",
       "morning": "At the start of the work day",
       "morningNote": "For calendars that AI reads",
@@ -4456,7 +4464,6 @@
       "unread": "New"
     },
     "link": {
-      "copied": "Notification link copied. Paste it into any chat in the IDE.",
       "notCopied": "Could not copy the notification link.",
       "done": "Copied"
     },
@@ -4691,7 +4698,6 @@
       "implementWith": "Implement with",
       "send": "Send to queue",
       "copyLink": "Copy link",
-      "linkCopied": "Card link copied. Paste it into any chat in the IDE.",
       "linkNotCopied": "Could not copy the card link.",
       "moveUp": "Move up",
       "moveDown": "Move down",
@@ -5051,10 +5057,21 @@
     "help": {
       "label": "About the calendar",
       "title": "Call calendar",
-      "text": "All your calls from every calendar you add, on one grid. Working hours are lighter and days off are darker: set them in Settings → Calendar, along with call reminders.\n\nClick a call to see its details. From there you can send it to a new AI chat or copy its link: paste the link into any chat in the IDE, and AI reads the call by it.\n\nMarks on a call:\n- Red outline and a shaded part inside - it overlaps another call. Yellow - one of the two is tentative. Once the overlap is over, the mark goes away.\n- Dashed border with a question mark - tentative: not confirmed by you or by the organizer.\n- Faded and struck through - declined or cancelled.\n\nThe Overlaps tab lists every overlap ahead. Mark one as seen and it stops glowing. Ask AI opens a new chat where AI weighs both calls, looks at how earlier conflicts went and drafts whom to write and what. It only suggests: it never sends anything and never mentions one job's calls to another.\n\nSources:\n- Google Calendar - an account connected in Connectors, read directly.\n- ICS link - a subscription link (Outlook \"Publish calendar\", iCloud, Fastmail, Calendly). Read directly.\n- AI in the browser - for calendars without a connector, such as a work Outlook: AI opens the calendar page in your Chrome, in the profile where you are signed in, and reads the next weeks. It can only open that site and read. With clicking allowed it opens events to get join links, guests and links, but never answers invites or touches other tabs.\n- AI on the screen - AI reads a calendar app through Computer Use. It takes the mouse, so it runs only when you press Sync.\n\nGoogle and ICS sources refresh by themselves every 15 minutes. Sources read by AI refresh when you press Sync and once at the start of your work day; AI on the screen only reminds you, because it needs the mouse.\n\nDuplicates (the same meeting in two calendars) are shown once. Back-to-back calls, all-day events, declined and \"free\" events are not overlaps."
+      "text": "All your calls from every calendar you add, on one grid. Working hours are lighter and days off are darker: set them in Settings → Calendar, along with call reminders.\n\nClick a call to see its details. From there you can send it to a new AI chat or copy its link: paste the link into any chat in the IDE, and AI reads the call by it.\n\nMarks on a call:\n- Red outline and a shaded part inside - it overlaps another call. Yellow - one of the two is tentative. Once the overlap is over, the mark goes away.\n- Dashed border with a question mark - tentative: not confirmed by you or by the organizer.\n- Faded and struck through - declined or cancelled.\n\nThe Overlaps tab lists every overlap ahead. Mark one as seen and it stops glowing. Ask AI opens a new chat where AI weighs both calls, looks at how earlier conflicts went and drafts whom to write and what. It only suggests: it never sends anything and never mentions one job's calls to another.\n\nSources:\n- Google Calendar - an account connected in Connectors, read directly.\n- ICS link - a subscription link (Outlook \"Publish calendar\", iCloud, Fastmail, Calendly). Read directly.\n- AI in the browser - for calendars without a connector, such as a work Outlook: AI opens the calendar page in your Chrome, in the profile where you are signed in, and reads the next weeks. It can only open that site and read. With clicking allowed it opens events to get join links, guests and links, but never answers invites or touches other tabs.\n- AI on the screen - AI reads a calendar app through Computer Use. It takes the mouse, so it runs only when you press Sync.\n\nGoogle and ICS sources refresh by themselves every 15 minutes. Sources read by AI refresh when you press Sync and once at the start of your work day; AI on the screen only reminds you, because it needs the mouse.\n\nTime zones shows the clocks of the zones you picked in Settings → Calendar. Type a time in any of them to see it in the rest: 9:30, 930, 9:30 pm and 21:30 all work.\n\nDuplicates (the same meeting in two calendars) are shown once. Back-to-back calls, all-day events, declined and \"free\" events are not overlaps."
     },
     "actions": {
       "add": "Add source"
+    },
+    "timeZones": {
+      "title": "Time zones",
+      "now": "Now",
+      "settings": "Choose time zones in Settings",
+      "choose": "Choose time zones",
+      "yours": "Your time",
+      "sameTime": "Same time",
+      "shift": "{{hours}} h",
+      "timeIn": "Time in {{city}}",
+      "half": "{{label}}: {{half}}, switch AM and PM"
     },
     "empty": {
       "title": "No calendars yet",
@@ -5104,7 +5121,6 @@
       "noProject": "Open a project to start a chat",
       "copyLink": "Copy link",
       "copied": "Copied",
-      "linkCopied": "Meeting link copied. Paste it into any chat in the IDE.",
       "linkNotCopied": "Could not copy the meeting link."
     },
     "sidebar": {

@@ -32,6 +32,27 @@ export const isTimeZone = (timeZone: string): boolean => {
   }
 }
 
+/** Пояс этого компьютера («America/Costa_Rica»). */
+export const machineTimeZone = (): string =>
+  new Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
+
+/** Смещение пояса от UTC в момент, минуты: Мадрид зимой - 60. */
+export const offsetMinutesAt = (ms: number, timeZone: string): number =>
+  minutesOf(offsetAt(new Date(ms), timeZone))
+
+/** Что показывают часы пояса: день «2026-12-23» и минуты от его полуночи. */
+export type WallClock = { day: string; minutes: number }
+
+/** Часы пояса в момент - обратное к wallTimeToUtc. */
+export const wallClockAt = (ms: number, timeZone: string): WallClock => {
+  const wall = new Date(ms + offsetMinutesAt(ms, timeZone) * MINUTE_MS)
+
+  return {
+    day: wall.toISOString().slice(0, 10),
+    minutes: wall.getUTCHours() * 60 + wall.getUTCMinutes(),
+  }
+}
+
 const WALL_TIME = /^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2}))?$/
 
 /**
