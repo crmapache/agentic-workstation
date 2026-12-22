@@ -7,17 +7,20 @@ import { IconButton } from '@agentic-workstation/ui/IconButton'
 import { usePopover } from '@agentic-workstation/ui/Popover.hooks'
 
 import { ChatMenu } from '../ChatMenu/ChatMenu'
+import { PROVIDER_LABEL_KEYS } from '../../../lib/provider-panels.constants'
+import { chatTriggerProps } from '../../../state/chat-targets.utils'
 import { useMeetingTools } from './MeetingTools.hooks'
 import type { MeetingToolsProps } from './MeetingTools.types'
 
 /**
- * Два значка шапки карточки встречи: «в новый чат» с выбором провайдера и «Copy link» - те же, что
- * у уведомления. Есть у любой встречи, и прошедшей: о ней чаще всего и спрашивают потом.
+ * Два значка шапки карточки встречи: «в новый чат» - сразу к провайдеру, чья панель открыта, иначе
+ * с выбором (ADR 0271) - и «Copy link», те же, что у уведомления. Есть у любой встречи, и
+ * прошедшей: о ней чаще всего и спрашивают потом.
  */
 export const MeetingTools = (props: MeetingToolsProps) => {
   const { t } = useTranslation()
   const popover = usePopover()
-  const { targets, canStart, startChat, isCopied, copyLink } = useMeetingTools(props)
+  const { targets, opened, canStart, startChat, isCopied, copyLink } = useMeetingTools(props)
 
   const handlePick = (provider: ProviderId) => {
     popover.close()
@@ -27,10 +30,14 @@ export const MeetingTools = (props: MeetingToolsProps) => {
   return (
     <>
       <IconButton
-        {...popover.triggerProps}
+        {...chatTriggerProps(opened, popover.triggerProps, startChat)}
         icon={MessageSquarePlus}
         size="sm"
-        label={t('calendar.chat.start')}
+        label={
+          opened
+            ? t('calendar.chat.startIn', { provider: t(PROVIDER_LABEL_KEYS[opened]) })
+            : t('calendar.chat.start')
+        }
       />
       <IconButton
         icon={isCopied ? Check : Link}

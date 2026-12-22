@@ -1,6 +1,6 @@
 # 0116. Календарь: настройки в Settings, накладки на разбор ИИ, утренний синк и ссылки из встреч
 
-- **Статус:** Частично заменено [0177](0177-calendar-instructions-sign-in-screen-fallback.md)
+- **Статус:** Частично заменено [0177](0177-calendar-instructions-sign-in-screen-fallback.md), дополнено [0271](0271-chat-goes-to-the-open-panel.md)
 - **Дата:** 2026-11-23
 
 ## Контекст

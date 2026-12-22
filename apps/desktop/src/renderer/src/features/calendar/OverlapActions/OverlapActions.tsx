@@ -6,21 +6,25 @@ import { IconButton } from '@agentic-workstation/ui/IconButton'
 import { usePopover } from '@agentic-workstation/ui/Popover.hooks'
 
 import { ChatMenu } from '../ChatMenu/ChatMenu'
+import { PROVIDER_LABEL_KEYS } from '../../../lib/provider-panels.constants'
+import { chatTriggerProps } from '../../../state/chat-targets.utils'
 import { useOverlapActions } from './OverlapActions.hooks'
 import styles from './OverlapActions.module.scss'
 import type { OverlapActionsProps } from './OverlapActions.types'
 
 /**
- * Кнопки накладки: «видел» (или «снова подсвечивать») и «Ask AI» с выбором чата. compact -
- * значками в строке списка, иначе - кнопками с подписью в плашке накладки карточки встречи:
- * обе там в тоне плашки (красной, жёлтой или нейтральной), а не серым пятном.
+ * Кнопки накладки: «видел» (или «снова подсвечивать») и «Ask AI» - сразу в новый чат провайдера,
+ * чья панель открыта, иначе с выбором (ADR 0271). compact - значками в строке списка, иначе -
+ * кнопками с подписью в плашке накладки карточки встречи: обе там в тоне плашки (красной, жёлтой
+ * или нейтральной), а не серым пятном.
  */
 export const OverlapActions = ({ overlapKey, seen, compact = false }: OverlapActionsProps) => {
   const { t } = useTranslation()
   const popover = usePopover()
-  const { targets, canAsk, ask, mark } = useOverlapActions(overlapKey)
+  const { targets, opened, canAsk, ask, mark } = useOverlapActions(overlapKey)
   const markLabel = t(seen ? 'calendar.overlaps.unmark' : 'calendar.overlaps.mark')
   const askLabel = t('calendar.overlaps.ask')
+  const askTrigger = chatTriggerProps(opened, popover.triggerProps, ask)
 
   const handleAsk = (provider: (typeof targets)[number]['provider']) => {
     popover.close()
@@ -37,7 +41,16 @@ export const OverlapActions = ({ overlapKey, seen, compact = false }: OverlapAct
             size="xs"
             onClick={() => mark(!seen)}
           />
-          <IconButton {...popover.triggerProps} icon={Sparkles} label={askLabel} size="xs" />
+          <IconButton
+            {...askTrigger}
+            icon={Sparkles}
+            label={
+              opened
+                ? t('calendar.overlaps.askIn', { provider: t(PROVIDER_LABEL_KEYS[opened]) })
+                : askLabel
+            }
+            size="xs"
+          />
         </>
       ) : (
         <>
@@ -48,7 +61,7 @@ export const OverlapActions = ({ overlapKey, seen, compact = false }: OverlapAct
             onClick={() => mark(!seen)}>
             {markLabel}
           </Button>
-          <Button {...popover.triggerProps} variant="tinted" size="sm" icon={Sparkles} menu>
+          <Button {...askTrigger} variant="tinted" size="sm" icon={Sparkles} menu={!opened}>
             {askLabel}
           </Button>
         </>

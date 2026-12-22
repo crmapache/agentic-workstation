@@ -865,7 +865,9 @@ Computer Use (`computer-secret.ts` → `ComputerAgent.typeSecret`, `secret-typin
 подсветку, «Ask AI» кладёт чипом `overlap` в новый чат разбор из `calendar-overlap-brief.ts`: обе
 встречи, повторы, история переносов (`calendar-moves.ts`, замечает синк) и правила - другую работу
 не упоминать, ничего не отправлять. Передача в чат и выбор провайдера - `state/chat-targets.hooks.ts`,
-общий с «Implement» трекера, меню провайдеров календаря - `features/calendar/ChatMenu`. Встреча в чат ИИ
+общий с «Implement» трекера, меню провайдеров календаря - `features/calendar/ChatMenu`. Меню есть,
+только когда панель провайдера закрыта: открытая получает новый чат сразу (`chatTriggerProps` в
+`state/chat-targets.utils.ts`, так же у уведомления, [ADR 0271](adr/0271-chat-goes-to-the-open-panel.md)). Встреча в чат ИИ
 ([ADR 0258](adr/0258-calendar-meeting-link-in-chat.md)): «Send to new chat» и «Copy link» в шапке
 карточки встречи (`features/calendar/MeetingTools`) - чипом `meeting` в активный проект, ссылкой
 `aw://calendar/meeting/<ключ события>` и снимком встречи (`shared/meeting-link.ts`; слова о встрече -

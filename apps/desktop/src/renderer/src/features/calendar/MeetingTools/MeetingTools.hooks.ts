@@ -9,13 +9,13 @@ import { useChipLink } from '../../../state/chip-link.hooks'
 import type { MeetingToolsProps } from './MeetingTools.types'
 
 /**
- * Встреча в чат ИИ (ADR 0258), как карточка трекера и уведомление: чипом в новый чат выбранного
- * провайдера - отправляет человек - и ссылкой в буфер. Календарь ничей, поэтому чат начинается в
- * активном проекте.
+ * Встреча в чат ИИ (ADR 0258), как карточка трекера и уведомление: чипом в новый чат открытого
+ * сбоку или выбранного провайдера - отправляет человек - и ссылкой в буфер. Календарь ничей,
+ * поэтому чат начинается в активном проекте.
  */
 export const useMeetingTools = ({ meeting, sources, clashing, onHanded }: MeetingToolsProps) => {
   const { t } = useTranslation()
-  const { targets, hand } = useChatTargets()
+  const { targets, opened, hand } = useChatTargets()
   const copyChip = useChipLink()
   const { isCopied, copy } = useCopy()
 
@@ -36,5 +36,5 @@ export const useMeetingTools = ({ meeting, sources, clashing, onHanded }: Meetin
       ),
     )
 
-  return { targets, canStart: hand !== null, startChat, isCopied, copyLink }
+  return { targets, opened, canStart: hand !== null, startChat, isCopied, copyLink }
 }

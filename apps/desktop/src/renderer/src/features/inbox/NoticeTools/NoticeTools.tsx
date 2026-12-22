@@ -10,18 +10,20 @@ import { Popover } from '@agentic-workstation/ui/Popover'
 import { usePopover } from '@agentic-workstation/ui/Popover.hooks'
 
 import { PROVIDER_ICONS, PROVIDER_LABEL_KEYS } from '../../../lib/provider-panels.constants'
+import { chatTriggerProps } from '../../../state/chat-targets.utils'
 import { useNoticeTools } from './NoticeTools.hooks'
 import type { NoticeToolsProps } from './NoticeTools.types'
 
 /**
- * Два значка шапки уведомления: «в новый чат» с выбором провайдера и «Copy link». Стоят у
- * открытого и закрытого, в ленте, в окне прогона и в углу окна: сослаться чаще всего нужно на то,
- * на что уже ответили. Кнопок самого уведомления не занимают.
+ * Два значка шапки уведомления: «в новый чат» - сразу к провайдеру, чья панель открыта, иначе с
+ * выбором (ADR 0271) - и «Copy link». Стоят у открытого и закрытого, в ленте, в окне прогона и в
+ * углу окна: сослаться чаще всего нужно на то, на что уже ответили. Кнопок самого уведомления не
+ * занимают.
  */
 export const NoticeTools = ({ item }: NoticeToolsProps) => {
   const { t } = useTranslation()
   const popover = usePopover()
-  const { targets, canStart, startChat, isCopied, copyLink } = useNoticeTools(item)
+  const { targets, opened, canStart, startChat, isCopied, copyLink } = useNoticeTools(item)
 
   const handleStart = (provider: ProviderId) => () => {
     popover.close()
@@ -31,10 +33,14 @@ export const NoticeTools = ({ item }: NoticeToolsProps) => {
   return (
     <>
       <IconButton
-        {...popover.triggerProps}
+        {...chatTriggerProps(opened, popover.triggerProps, startChat)}
         icon={MessageSquarePlus}
         size="sm"
-        label={t('inbox.actions.newChat')}
+        label={
+          opened
+            ? t('inbox.actions.newChatIn', { provider: t(PROVIDER_LABEL_KEYS[opened]) })
+            : t('inbox.actions.newChat')
+        }
       />
       <IconButton
         icon={isCopied ? Check : Link}

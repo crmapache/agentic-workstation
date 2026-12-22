@@ -4421,6 +4421,7 @@
     "actions": {
       "remind": "Remind me",
       "newChat": "Send to new chat",
+      "newChatIn": "Send to new chat in {{provider}}",
       "newChatWith": "New chat with",
       "copyLink": "Copy link",
       "clearDone": "Clear",
@@ -5113,10 +5114,12 @@
       "unmark": "Highlight again",
       "ask": "Ask AI",
       "askWith": "Ask AI in",
+      "askIn": "Ask AI in {{provider}}",
       "gone": "This overlap is gone: one of the calls has moved"
     },
     "chat": {
       "start": "Send to new chat",
+      "startIn": "Send to new chat in {{provider}}",
       "startWith": "New chat with",
       "noProject": "Open a project to start a chat",
       "copyLink": "Copy link",
