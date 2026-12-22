@@ -4,7 +4,7 @@ import type { CliSearch } from '@shared/panel-extras'
 import { modelsFromReply, builtinsFromReply } from '../conversation/cli-replies'
 import { loginShellEnv } from '../../process/shell-env'
 import type { ClaudeCli } from './cli-locator'
-import { locateClaudeCli } from './cli-locator'
+import { readFeatures, locateClaudeCli } from './cli-locator'
 import { checkCliPath, searchedPlaces } from './cli-path'
 import { askCli } from './cli-probe'
 
@@ -20,6 +20,8 @@ export class CliAccess {
   commands: SlashCommand[] = []
   /** Где искали и что с путём, названным руками (экран «Claude Code not found»). */
   search: CliSearch = { path: '', searched: [], rejected: null }
+  /** Найденная версия не знает флага окна контекста: выбор IDE до неё не дойдёт (ADR 0267). */
+  ignoresContextWindow = false
   private lookup: Promise<ClaudeCli | null> | null = null
 
   /** Путь к CLI, названный руками (экран «Claude Code not found»); пусто - искать самой. */
@@ -32,7 +34,7 @@ export class CliAccess {
   ) {}
 
   /** CLI или null. Не нашёлся - следующий вызов ищет заново, а не отдаёт тот же отказ. */
-  locate(): Promise<ClaudeCli | null> {
+  async locate(): Promise<ClaudeCli | null> {
     this.lookup ??= this.find().then((cli) => {
       this.status = cli ? 'found' : 'missing'
       if (!cli) this.lookup = null
@@ -44,7 +46,9 @@ export class CliAccess {
       return cli
     })
 
-    return this.lookup
+    const cli = await this.lookup
+
+    return cli && this.asInstalled(cli)
   }
 
   /**
@@ -71,6 +75,25 @@ export class CliAccess {
 
     this.models = models
     this.onChange()
+  }
+
+  /**
+   * CLI с возможностями той версии, что стоит сейчас: его обновляют, пока IDE открыта, и флаг,
+   * которого версия не знает, не дал бы процессу подняться, а новый не дошёл бы до разговоров.
+   */
+  private async asInstalled(cli: ClaudeCli): Promise<ClaudeCli> {
+    const features = await readFeatures(cli.binary, cli.env).catch(() => null)
+
+    if (!features) return cli
+
+    const ignores = !features.autoCompactWindow
+
+    if (ignores !== this.ignoresContextWindow) {
+      this.ignoresContextWindow = ignores
+      this.onChange()
+    }
+
+    return { ...cli, features }
   }
 
   /** Поиск вместе с тем, что о нём рассказать: где искали и чем не подошёл путь руками. */

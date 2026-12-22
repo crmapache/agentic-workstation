@@ -8,6 +8,7 @@ import type { ClaudeService } from '../../claude/claude-service'
 import type { ClaudeCli } from '../../claude/cli/cli-locator'
 import { CliProcess } from '../../claude/cli/cli-process'
 import { CLI_ENV_OVERRIDES } from '../../claude/cli/cli.constants'
+import { contextWindowEnv } from '../../claude/cli/context-window'
 import type {
   SessionSpec,
   SessionWires,
@@ -87,6 +88,8 @@ export const claudeSessions = (claude: ClaudeService, dataDir: string): ClaudeSe
           return null
         }
 
+        const { contextWindow } = claude
+
         try {
           return new CliProcess(
             {
@@ -98,10 +101,14 @@ export const claudeSessions = (claude: ClaudeService, dataDir: string): ClaudeSe
                   allowedTools: connectors?.allowed,
                 },
                 located.features,
-                settingsFile,
+                { settingsFile, contextWindow },
               ),
               cwd: place.cwd,
-              env: { ...env, ...CLI_ENV_OVERRIDES, ...instructionEnv(spec.instructions) },
+              env: {
+                ...contextWindowEnv(env, contextWindow, located.features),
+                ...CLI_ENV_OVERRIDES,
+                ...instructionEnv(spec.instructions),
+              },
             },
             {
               onMessage: (message) => {

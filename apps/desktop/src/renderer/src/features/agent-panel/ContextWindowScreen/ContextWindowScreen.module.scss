@@ -1,0 +1,17 @@
+// Плашка и поле своего числа - с тем же полем по бокам, что у строк списка.
+.outdated,
+.form {
+  padding: 0 var(--space-2);
+}
+
+// Кнопка - к строке поля, а не к середине поля с ошибкой под ним.
+.form {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+
+.field {
+  flex: 1;
+  min-width: 0;
+}

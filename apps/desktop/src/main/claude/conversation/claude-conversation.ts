@@ -33,6 +33,8 @@ export type ClaudeHost = AgentHost &
      * null. Не записался - отказ: процесс поднимется без них.
      */
     mcpConfig: (projectPath: string) => Promise<ConnectorsLaunch | null>
+    /** Окно контекста, выбранное в Settings (ADR 0267); null - решает сам Claude Code. */
+    contextWindow: () => number | null
   }
 
 /**

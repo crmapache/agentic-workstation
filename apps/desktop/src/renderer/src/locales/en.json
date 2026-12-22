@@ -3355,6 +3355,9 @@
         "shareEditor": {
           "title": "Editor in messages"
         },
+        "contextWindow": {
+          "title": "Context window"
+        },
         "claudeConfig": {
           "title": "Claude Code settings"
         },
@@ -3414,6 +3417,10 @@
           "label": "Open file and selection",
           "sub": "What goes along with each message"
         },
+        "contextWindow": {
+          "label": "Context window",
+          "sub": "When a long chat gets compacted"
+        },
         "claudeConfig": {
           "label": "Claude Code settings",
           "sub": "Its own - what /config changes"
@@ -3428,6 +3435,7 @@
         "off": "Off",
         "none": "None",
         "all": "All",
+        "default": "Default",
         "hidden_one": "{{count}} hidden",
         "hidden_other": "{{count}} hidden",
         "fullColor": "Full colour",
@@ -3504,6 +3512,25 @@
       "fastSub": "Opus up to 2.5× faster, paid from usage credits",
       "fastNoModel": "This model has no fast mode",
       "help": "Up to three buttons to the right of the model, effort and mode under the message box. Each one sets its model, effort and permission mode for the chat in one click, and fast mode too where {{cli}} has it: a preset without it turns it off.\n\nA button stays lit while the chat runs on its model and effort. Changing the mode, with Shift+Tab or when a plan is accepted, keeps it lit, and a click puts the preset's mode back. Pick another model or effort by hand and the button goes dark, unless that matches another preset - then that one lights up.\n\nA new button starts from what the current chat uses. Fewer buttons don't lose the hidden presets: raise the count again and they come back as they were."
+    },
+    "contextWindow": {
+      "help": "Claude Code compacts a chat when it gets close to this size: the older part becomes a summary. A larger window keeps more of the chat as it was, a smaller one compacts sooner and spends fewer tokens.\n\nOne value for every model and project on this computer: chats, scenarios and scheduled tasks. It wins over the window saved in Claude Code's own settings and changes nothing there. A model never gets more than its own window.\n\nOpen chats take the new window and go on from where they were; a busy one takes it when its work is done. Claude Code default leaves the choice to Claude Code.",
+      "default": "Claude Code default",
+      "defaultSub": "Whatever its own settings say",
+      "millionSub": "Keeps the most of a long chat",
+      "compactSub": "Compacts sooner, spends fewer tokens",
+      "custom": "Custom",
+      "customSub": "Your own number of tokens",
+      "customNow": "{{tokens}} tokens",
+      "field": "Tokens",
+      "placeholder": "250000 or 250k",
+      "save": "Save",
+      "problems": {
+        "notNumber": "A number of tokens, like 250000 or 250k",
+        "tooSmall": "At least {{min}} - Claude Code takes no less",
+        "tooBig": "At most {{max}} - no Claude model has more"
+      },
+      "outdated": "This version of Claude Code can't take a window from the IDE, so the choice has no effect yet. It works from version 2.1.221 on."
     },
     "claudeConfig": {
       "help": "Claude Code's own settings - the ones /config changes in a terminal, and they apply there too. Claude Code writes every change itself.",

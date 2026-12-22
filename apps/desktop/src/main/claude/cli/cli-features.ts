@@ -12,6 +12,8 @@ export type CliFeatures = {
   allowSkipPermissions: boolean
   /** Есть `--safe-mode`: служебный процесс без хуков, плагинов и MCP человека. */
   safeMode: boolean
+  /** Есть `--autocompact`: окно контекста можно задать на запуск (с 2.1.221, ADR 0267). */
+  autoCompactWindow: boolean
 }
 
 /** Разбор `claude --help`. Пустая справка (CLI не ответил) - самые осторожные значения. */
@@ -19,4 +21,5 @@ export const parseCliFeatures = (help: string): CliFeatures => ({
   manualMode: /"manual"/.test(help),
   allowSkipPermissions: help.includes('--allow-dangerously-skip-permissions'),
   safeMode: help.includes('--safe-mode'),
+  autoCompactWindow: help.includes('--autocompact'),
 })

@@ -271,6 +271,7 @@ describe('правила провайдера при разборе', () => {
   const codexLike = {
     efforts: ['low', 'high'] as const,
     modes: ['default', 'plan'] as const,
+    contextWindow: false,
     sessionless: true,
   }
 

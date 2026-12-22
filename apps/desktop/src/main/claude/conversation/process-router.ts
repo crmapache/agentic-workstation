@@ -10,7 +10,7 @@ import { mergeCommands, modelsFromReply, commandsFromInit, commandsFromChange } 
 import { COMMAND_RESULT_GRACE_MS, BACKGROUND_WAKE_GRACE_MS } from './conversation.constants'
 import { forgetTitle } from './session-title'
 import { lifecycleOf, isFinalState, isStartupResult } from './turn-command'
-import { usageFromResult, liveContextTokens, usageFromContextReply } from './usage'
+import { modelWindowOf, usageFromResult, liveContextTokens, usageFromContextReply } from './usage'
 import { gateWake, releaseWake } from './wake-gate'
 
 let modelsAsked = false
@@ -52,11 +52,20 @@ const applyInit = (runtime: ConversationRuntime, init: CliMessage) => {
   }
 }
 
-/** Точные цифры контекста у CLI - занятое и окно. Не ответил - остаются прежние. */
+/**
+ * Точные цифры контекста у CLI - занятое и окно. Не ответил - остаются прежние. Ответ процесса,
+ * который уже ушёл на перезапуск, - не в счёт: у следующего окно может быть другим (ADR 0267).
+ */
 const askContext = (runtime: ConversationRuntime) => {
-  claudeOf(runtime)
-    .process?.control({ subtype: 'get_context_usage' })
-    .then((reply) => runtime.update({ usage: usageFromContextReply(reply, runtime.meta.usage) }))
+  const { process } = claudeOf(runtime)
+
+  process
+    ?.control({ subtype: 'get_context_usage' })
+    .then((reply) => {
+      if (claudeOf(runtime).process !== process) return
+
+      runtime.update({ usage: usageFromContextReply(reply, runtime.meta.usage) })
+    })
     .catch(() => undefined)
 }
 
@@ -88,11 +97,11 @@ const closeTurn = (runtime: ConversationRuntime, end: TurnEnd) => {
  */
 const applyResult = (runtime: ConversationRuntime, result: CliMessage): boolean => {
   const { meta } = runtime
-  const { feed } = claudeOf(runtime)
+  const { feed, state } = claudeOf(runtime)
   const interrupted = meta.stopRequestedAt !== null
 
-  if (isStartupResult(result, claudeOf(runtime).state.freshProcess, interrupted)) {
-    claudeOf(runtime).state.settle()
+  if (isStartupResult(result, state.freshProcess, interrupted)) {
+    state.settle()
 
     return false
   }
@@ -106,10 +115,11 @@ const applyResult = (runtime: ConversationRuntime, result: CliMessage): boolean 
 
   if (call) runtime.host.onCall(meta.id, call)
 
+  state.modelWindow = modelWindowOf(result, meta.activeModel) || state.modelWindow
   closeTurn(runtime, {
     interrupted,
     isError,
-    usage: usageFromResult(result, meta.usage, meta.activeModel),
+    usage: usageFromResult(result, meta.usage, meta.activeModel, state.askedWindow),
   })
 
   return true

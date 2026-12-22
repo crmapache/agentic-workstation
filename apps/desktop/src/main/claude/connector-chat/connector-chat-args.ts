@@ -1,5 +1,6 @@
 import { fenceArgs } from '../structured-ask'
 import type { CliFeatures } from '../cli/cli-features'
+import { contextWindowArgs } from '../cli/context-window'
 import { CHAT_TOOLS } from './connector-chat.constants'
 
 export type ChatLaunch = {
@@ -10,6 +11,8 @@ export type ChatLaunch = {
   /** Модель и усилие, выбранные при создании коннектора; пусто - как по умолчанию у CLI. */
   model: string
   effort: string
+  /** Окно контекста, выбранное в Settings (ADR 0267): страницы документации копятся в разговоре. */
+  contextWindow: number | null
   /** Файл правил для ИИ: в аргументе им было бы тесно, и переводы строк там не к месту. */
   instructionsFile: string
 }
@@ -37,6 +40,7 @@ export const connectorChatArgs = (launch: ChatLaunch, features: CliFeatures): st
     'stream-json',
     '--include-partial-messages',
     ...(features.safeMode ? fence : fence.filter((arg) => arg !== '--safe-mode')),
+    ...contextWindowArgs(launch.contextWindow, features),
     '--append-system-prompt-file',
     launch.instructionsFile,
     ...(launch.resume ? ['--resume', launch.sessionId] : ['--session-id', launch.sessionId]),

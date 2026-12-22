@@ -32,6 +32,7 @@ export const SCREEN_HELP: Partial<Record<MenuScreen, ParseKeys>> = {
   calmColors: 'agentPanel.calmColors.help',
   modelLimits: 'agentPanel.modelLimits.help',
   shareEditor: 'agentPanel.shareEditor.help',
+  contextWindow: 'agentPanel.contextWindow.help',
   presets: 'agentPanel.presets.help',
   claudeConfig: 'agentPanel.claudeConfig.help',
 }

@@ -417,6 +417,11 @@ export type AgentPanelState = {
   accounts: AccountsState
   /** Настройки панели: экран Settings бокового меню. */
   prefs: PanelPrefs
+  /**
+   * Найденный CLI не знает флага окна контекста (старая версия): выбор в Settings хранится, но не
+   * действует, и экран так и говорит (ADR 0267). Нет поля - знает или ещё не спрошен.
+   */
+  ignoresContextWindow?: boolean | undefined
   /** Режимы, в которые CLI отказался переходить: Shift+Tab и меню MODE их пропускают. */
   refusedModes: RefusedModes
   /** Чья это панель и что её провайдер умеет: окно показывает только объявленное (ADR 0083). */

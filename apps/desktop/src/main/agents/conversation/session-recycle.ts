@@ -6,14 +6,16 @@ import type { ConversationRuntime } from './conversation-runtime'
 import { IDLE_SLEEP_MS } from './conversation.constants'
 
 /**
- * Когда гасить сессию разговора, не закрывая его: перезапуск (конфиг MCP или аккаунт
- * поменялся, а CLI читает их только на старте) и сон после простоя. Оба ждут свободы:
- * ход, вопросы, откат, фоновые агенты, команды и будильник агента не рвутся. Новая сессия
- * поднимется на следующее сообщение, продолжив разговор.
+ * Когда гасить сессию разговора, не закрывая его: перезапуск (конфиг MCP, аккаунт или
+ * окно контекста поменялись, а CLI читает их только на старте) и сон после простоя. Оба ждут свободы:
+ * ход, вопросы (и вопрос сбоку), откат, фоновые агенты, команды и будильник агента не рвутся.
+ * Новая сессия поднимется на следующее сообщение, продолжив разговор.
  */
 export class SessionRecycle {
   /** Конфиг MCP или аккаунт поменялся: сессия перезапустится, как только освободится. */
   private restartPending = false
+  /** Служебные вопросы живой сессии в пути (/btw): ход они не начинают, но ответа ждут от неё. */
+  private errands = 0
   private idleTimer: NodeJS.Timeout | null = null
 
   /** letGo - снять сессию с разговора: она гаснет, а он остаётся (закрытая функция разговора). */
@@ -36,7 +38,7 @@ export class SessionRecycle {
    */
   applyPending(): void {
     const { runtime } = this
-    const isBusy = !runtime.isFree || runtime.rewinding || this.hasBackground
+    const isBusy = !runtime.isFree || runtime.rewinding || this.errands > 0 || this.hasBackground
 
     if (!this.restartPending || isBusy) return
 
@@ -52,6 +54,19 @@ export class SessionRecycle {
     }
 
     void session?.stop()
+  }
+
+  /**
+   * Сессии задан вопрос мимо хода: до ответа она не перезапускается, иначе вопрос умер бы с ней.
+   * Ответ пришёл или не придёт - вернувшуюся функцию зовут один раз, и отложенный перезапуск идёт.
+   */
+  holdForErrand(): () => void {
+    this.errands += 1
+
+    return () => {
+      this.errands -= 1
+      this.applyPending()
+    }
   }
 
   /**
@@ -81,7 +96,9 @@ export class SessionRecycle {
       // Очередь, которая ждёт человека, - не работа: сессия может уснуть.
       const hasOutgoing = runtime.meta.queue.length > 0 && !runtime.outbox.isHeld
 
-      if (!runtime.isFree || hasOutgoing || this.hasBackground) return this.scheduleSleep()
+      const isBusy = !runtime.isFree || hasOutgoing || this.errands > 0 || this.hasBackground
+
+      if (isBusy) return this.scheduleSleep()
 
       void this.letGo()?.stop()
     }, IDLE_SLEEP_MS)

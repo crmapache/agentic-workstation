@@ -189,6 +189,10 @@ export class AsideDesk {
     if (!process) return this.settle(id, { state: 'failed', failure: 'ended', message: '' })
 
     ask.process = process
+
+    // Перезапуск процесса (сменили окно, коннекторы, аккаунт) ждёт ответа, а не обрывает вопрос.
+    const release = runtime.recycle.holdForErrand()
+
     // По сроку CLI просят остановиться: иначе он доработал бы впустую.
     ask.timer = setTimeout(() => {
       process.cancelControl(id)
@@ -206,6 +210,7 @@ export class AsideDesk {
           : { state: 'failed', failure: 'ended', message: '' },
       )
     } finally {
+      release()
       this.sleepAfter(runtime, process)
     }
   }

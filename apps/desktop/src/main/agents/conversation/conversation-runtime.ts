@@ -58,8 +58,11 @@ export class ConversationRuntime {
   private questions: HeldRequest[] = []
   private active = false
   private links: ConnectorsHandle | null = null
-  /** Перезапуск и сон сессии: когда гасить её, не закрывая разговор. */
-  private readonly recycle = new SessionRecycle(this, () => this.letGo())
+  /**
+   * Перезапуск и сон сессии: когда гасить её, не закрывая разговор. Вопрос сессии мимо хода (/btw)
+   * держит её здесь же (holdForErrand).
+   */
+  readonly recycle = new SessionRecycle(this, () => this.letGo())
   /** Подъём сессии: одна на разговор, сколько бы её ни просили разом. */
   private readonly opener = new SessionOpening(this, this.recycle, (session, accountId) => {
     this.accountId = accountId

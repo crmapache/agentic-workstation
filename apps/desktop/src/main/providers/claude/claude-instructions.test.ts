@@ -14,6 +14,8 @@ import { scenarioArgs } from './claude-scenario-args'
 
 const FEATURES = { allowSkipPermissions: false } as Parameters<typeof scenarioArgs>[1]
 
+const NOTHING = { settingsFile: null, contextWindow: null }
+
 const spec = (instructions?: 'full' | 'project' | 'taskOnly') => ({
   sessionId: '00000000-0000-4000-8000-000000000000',
   resume: false,
@@ -29,11 +31,11 @@ describe('уровни инструкций Claude Code', () => {
   it('полные - как вкладка: ни флагов, ни окружения', () => {
     expect(instructionArgs('full', null)).toEqual([])
     expect(instructionEnv('full')).toEqual({})
-    expect(scenarioArgs(spec(), FEATURES)).not.toContain('--setting-sources')
+    expect(scenarioArgs(spec(), FEATURES, NOTHING)).not.toContain('--setting-sources')
   })
 
   it('только задание - без слоёв настроек, навыков, CLAUDE.md и памяти', () => {
-    expect(scenarioArgs(spec('taskOnly'), FEATURES)).toEqual(
+    expect(scenarioArgs(spec('taskOnly'), FEATURES, NOTHING)).toEqual(
       expect.arrayContaining(['--setting-sources', '', '--disable-slash-commands']),
     )
     expect(instructionEnv('taskOnly')).toEqual({
@@ -43,7 +45,10 @@ describe('уровни инструкций Claude Code', () => {
   })
 
   it('только проектные - настройки проекта и файл с исключениями, без памяти человека', () => {
-    const args = scenarioArgs(spec('project'), FEATURES, '/data/task-instructions/a.json')
+    const args = scenarioArgs(spec('project'), FEATURES, {
+      ...NOTHING,
+      settingsFile: '/data/task-instructions/a.json',
+    })
 
     expect(args).toEqual(
       expect.arrayContaining([

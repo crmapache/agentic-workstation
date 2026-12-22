@@ -5,6 +5,7 @@ import type { PanelPrefs } from '@shared/panel-prefs'
 import { GAUGE_VIVID_CALM, GAUGE_VIVID_FULL } from '@shared/panel-prefs'
 
 import type { SettingsScreen } from '../panel.types'
+import { windowLabel } from '../ContextWindowScreen/ContextWindowScreen.utils'
 
 /**
  * Строка, за которой экран того, чего провайдер не умеет (настройки CLI, свои модели), не видна.
@@ -22,6 +23,8 @@ export const offersRow = (
       return capabilities.config
     case 'customModels':
       return capabilities.customModels
+    case 'contextWindow':
+      return capabilities.contextWindow
     case 'presets':
       return capabilities.presets
     // Окна одной модели бывают только у лимитов подписки (Claude - Fable, Codex - свои корзины).
@@ -60,6 +63,10 @@ export const settingValue = (screen: SettingsScreen, prefs: PanelPrefs, t: TFunc
       return prefs.presetCount > 0
         ? t('agentPanel.settings.values.buttons', { count: prefs.presetCount })
         : t('agentPanel.settings.values.off')
+    case 'contextWindow':
+      return prefs.contextWindow === null
+        ? t('agentPanel.settings.values.default')
+        : windowLabel(prefs.contextWindow)
     case 'customModels':
       return prefs.customModels.length > 0
         ? String(prefs.customModels.length)

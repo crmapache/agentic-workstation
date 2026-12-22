@@ -4,6 +4,7 @@ import { buildLaunchArgs } from '../cli/cli-args'
 import type { ClaudeCli } from '../cli/cli-locator'
 import { CliProcess } from '../cli/cli-process'
 import { CLI_ENV_OVERRIDES, CHECKPOINTS_VARIABLE } from '../cli/cli.constants'
+import { windowFor, contextWindowEnv } from '../cli/context-window'
 import { fileCheckpointing } from '../config/config-files'
 import { findTranscript } from '../history/transcript-paths'
 import { fastModeRequest } from '../panel/fast-mode'
@@ -84,6 +85,7 @@ export const openClaudeSession = async (
 
   const checkpoints = await fileCheckpointing(meta.projectPath)
   const connectors = await connectorsLaunch(runtime)
+  const contextWindow = claude.host.contextWindow()
   let session: ClaudeSession | null = null
 
   try {
@@ -94,6 +96,7 @@ export const openClaudeSession = async (
         model: runtime.meta.model,
         effort: meta.effort,
         permissionMode: meta.permissionMode,
+        contextWindow,
         fork: meta.fork,
         mcpConfig: connectors?.path ?? null,
         allowedTools: connectors?.allowed,
@@ -107,7 +110,7 @@ export const openClaudeSession = async (
         binary: cli.binary,
         args,
         cwd: meta.projectPath,
-        env: conversationEnv(cli.env, checkpoints),
+        env: contextWindowEnv(conversationEnv(cli.env, checkpoints), contextWindow, cli.features),
       },
       {
         onMessage: (message) => session?.handleMessage(message),
@@ -122,6 +125,7 @@ export const openClaudeSession = async (
     )
 
     session = new ClaudeSession(runtime, process)
+    session.state.askedWindow = windowFor(contextWindow, cli.features)
   } catch (error) {
     connectors?.release()
     throw error

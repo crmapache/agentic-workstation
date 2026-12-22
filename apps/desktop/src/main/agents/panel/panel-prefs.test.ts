@@ -1,6 +1,6 @@
 import { it, expect, describe } from 'vitest'
 
-import { CLAUDE_CAPABILITIES } from '@shared/panel-capabilities'
+import { CODEX_CAPABILITIES, CLAUDE_CAPABILITIES } from '@shared/panel-capabilities'
 import type { PanelPrefs, SetupPreset } from '@shared/panel-prefs'
 import { DEFAULT_PANEL_PREFS } from '@shared/panel-prefs'
 
@@ -76,6 +76,30 @@ describe('настройки панели', () => {
     expect(parsePanelPrefs({ cliPath: 'claude' }).cliPath).toBe('')
     expect(parsePanelPrefs({ cliPath: '/a\n/b' }).cliPath).toBe('')
     expect(applyPrefsPatch(DEFAULT_PANEL_PREFS, { cliPath: '' }).cliPath).toBe('')
+  })
+
+  it('окно контекста: число, которое примет CLI, или «как решит Claude Code» (ADR 0267)', () => {
+    expect(parsePanelPrefs({}).contextWindow).toBeNull()
+    expect(parsePanelPrefs({ contextWindow: 500_000 }).contextWindow).toBe(500_000)
+
+    // Негодное не прижимается к пределу: с диска - заводское, из окна - отказ, прежнее на месте.
+    const prefs = { ...DEFAULT_PANEL_PREFS, contextWindow: 500_000 }
+
+    for (const wrong of [99_999, 1_000_001, 250_000.5, Number.NaN, '500000', undefined]) {
+      expect(parsePanelPrefs({ contextWindow: wrong }).contextWindow).toBeNull()
+      expect(() => applyPrefsPatch(prefs, { contextWindow: wrong })).toThrow()
+    }
+
+    expect(applyPrefsPatch(prefs, { contextWindow: 100_000 }).contextWindow).toBe(100_000)
+    expect(applyPrefsPatch(prefs, { contextWindow: null }).contextWindow).toBeNull()
+    expect(applyPrefsPatch(prefs, { shareEditor: false }).contextWindow).toBe(500_000)
+  })
+
+  it('провайдеру, чьё окно задаётся не здесь, поле чужое', () => {
+    expect(parseWith({ contextWindow: 500_000 }, CODEX_CAPABILITIES).contextWindow).toBeNull()
+    expect(() =>
+      applyWith(DEFAULT_PANEL_PREFS, { contextWindow: 500_000 }, CODEX_CAPABILITIES),
+    ).toThrow()
   })
 
   it('патч меняет только названное', () => {
@@ -174,7 +198,11 @@ describe('настройки панели', () => {
     })
 
     it('уровни и режимы - провайдера панели', () => {
-      const rules = { efforts: ['low', 'high'] as const, modes: ['default', 'plan'] as const }
+      const rules = {
+        efforts: ['low', 'high'] as const,
+        modes: ['default', 'plan'] as const,
+        contextWindow: false,
+      }
       const prefs = parseWith(
         { presets: [{ ...fast, mode: 'plan' }, deep, { ...fast, effort: 'medium' }] },
         rules,

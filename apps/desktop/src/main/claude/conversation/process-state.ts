@@ -26,6 +26,13 @@ export class ProcessState {
   discardStray = false
   /** init хода, который CLI начал сам, придержанный до следующей строки (wake-gate.ts). */
   heldWake: CliMessage | null = null
+  /**
+   * Окно контекста, с которым IDE подняла процесс (ADR 0267): null - не просила, undefined -
+   * процесса ещё не было.
+   */
+  askedWindow: number | null | undefined = undefined
+  /** Окно самой модели по итогу последнего хода: больше него CLI окна не даст. 0 - не говорил. */
+  modelWindow = 0
 
   constructor(fresh: boolean) {
     this.fresh = fresh

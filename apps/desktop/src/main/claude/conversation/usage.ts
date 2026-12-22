@@ -15,15 +15,28 @@ export const liveContextTokens = (assistant: CliMessage): number =>
   promptTokens(recordField(recordField(assistant, 'message'), 'usage'))
 
 /**
+ * Окно модели разговора из `result`; 0 - CLI не сказал. modelUsage несёт и модели субагентов, и
+ * у субагента на модели с окном пошире процент считался бы от чужого окна.
+ */
+export const modelWindowOf = (result: CliMessage, model: string | null): number => {
+  const modelUsage = recordField(result, 'modelUsage')
+  const own = model ? numberField(recordField(modelUsage, model), 'contextWindow') : 0
+  const models = Object.values(modelUsage).filter(isRecord)
+
+  return own || Math.max(0, ...models.map((entry) => numberField(entry, 'contextWindow')))
+}
+
+/**
  * Контекст и окно из `result`. Верхние поля usage - сумма по всем шагам хода, поэтому
  * занятый контекст - по последнему шагу (iterations); шагов нет, а их было несколько -
- * верхним полям не верим. Окно - модели разговора: modelUsage несёт и модели субагентов,
- * и у субагента на модели с окном пошире процент считался бы от чужого окна.
+ * верхним полям не верим. Окно - модели разговора, но не шире того, с которым процесс подняла
+ * IDE (asked, ADR 0267): сожмёт он по нему.
  */
 export const usageFromResult = (
   result: CliMessage,
   previous: ConversationUsage,
   model: string | null,
+  asked: number | null = null,
 ): ConversationUsage => {
   const usage = recordField(result, 'usage')
   const iterations = recordsField(usage, 'iterations')
@@ -34,15 +47,11 @@ export const usageFromResult = (
     : turns <= 1
       ? promptTokens(usage)
       : previous.contextTokens
-  const modelUsage = recordField(result, 'modelUsage')
-  const own = model ? numberField(recordField(modelUsage, model), 'contextWindow') : 0
-  const models = Object.values(modelUsage).filter(isRecord)
-  const contextWindow =
-    own || Math.max(0, ...models.map((entry) => numberField(entry, 'contextWindow')))
+  const modelWindow = modelWindowOf(result, model)
 
   return {
     contextTokens: contextTokens || previous.contextTokens,
-    contextWindow: contextWindow || previous.contextWindow,
+    contextWindow: Math.min(modelWindow, asked ?? modelWindow) || previous.contextWindow,
   }
 }
 

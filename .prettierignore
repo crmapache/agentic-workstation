@@ -7,3 +7,6 @@ pnpm-lock.yaml
 bench/*/results.json
 # Строка на логотип: так список читается и правится, prettier развернул бы его в тысячи строк.
 packages/ui/scripts/service-icons.json
+# Локальные отчёты аудитов: git их не видит (.git/info/exclude), а prettier читал бы и падал.
+.claude/reports
+ARCH-AUDIT.md

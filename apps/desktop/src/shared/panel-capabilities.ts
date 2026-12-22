@@ -41,6 +41,8 @@ export type PanelCapabilities = {
   plugins: boolean
   config: boolean
   customModels: boolean
+  /** Окно, при котором CLI сжимает разговор, задаёт IDE (ADR 0267): экран в Settings. */
+  contextWindow: boolean
   /** Чьи аккаунты: экран аккаунтов, вход, кольца лимитов. */
   /** acp - один вход агента ACP силами его CLI (ADR 0092): экран входа, а не список. */
   accounts: 'claude' | 'codex' | 'acp' | 'none'
@@ -90,6 +92,7 @@ export const CLAUDE_CAPABILITIES: PanelCapabilities = {
   plugins: true,
   config: true,
   customModels: true,
+  contextWindow: true,
   accounts: 'claude',
   cliPath: true,
   connections: false,
@@ -123,6 +126,7 @@ export const CODEX_CAPABILITIES: PanelCapabilities = {
   plugins: false,
   config: false,
   customModels: false,
+  contextWindow: false,
   accounts: 'codex',
   cliPath: false,
   connections: false,
@@ -157,6 +161,7 @@ export const OPENCODE_CAPABILITIES: PanelCapabilities = {
   plugins: false,
   config: false,
   customModels: false,
+  contextWindow: false,
   accounts: 'none',
   cliPath: false,
   connections: true,
@@ -188,6 +193,7 @@ const ACP_BASE: Omit<PanelCapabilities, 'provider' | 'modes' | 'efforts'> = {
   plugins: false,
   config: false,
   customModels: false,
+  contextWindow: false,
   accounts: 'acp',
   cliPath: false,
   connections: false,

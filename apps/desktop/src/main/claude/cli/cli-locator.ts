@@ -11,14 +11,29 @@ import { CLAUDE_COMMAND } from './cli.constants'
 /** Где нашёлся CLI, с каким окружением его запускать и что он умеет. */
 export type ClaudeCli = { binary: string; env: Environment; features: CliFeatures }
 
-const featuresByBinary = new Map<string, Promise<CliFeatures>>()
+const featuresByBinary = new Map<string, Promise<CliFeatures | null>>()
 
-const readFeatures = async (binary: string, env: Environment) => {
+/**
+ * Что умеет версия, которая стоит по этому пути сейчас; null - на `--help` не ответила. Справка
+ * читается раз на файл и его дату: повторный вопрос стоит одного stat, а обновлённая программа
+ * спрашивается заново. Молчание не запоминается: первый запуск после обновления бывает дольше
+ * срока, и старые «осторожные» возможности остались бы до выхода из IDE.
+ */
+export const readFeatures = async (
+  binary: string,
+  env: Environment,
+): Promise<CliFeatures | null> => {
   const key = `${binary}:${(await stat(binary)).mtimeMs}`
   let features = featuresByBinary.get(key)
 
   if (!features) {
-    features = runQuiet(binary, ['--help'], env).then(parseCliFeatures)
+    features = runQuiet(binary, ['--help'], env).then((help) => {
+      if (help) return parseCliFeatures(help)
+
+      featuresByBinary.delete(key)
+
+      return null
+    })
     featuresByBinary.set(key, features)
   }
 
@@ -41,5 +56,5 @@ export const locateClaudeCli = async (configured = ''): Promise<ClaudeCli | null
 
   if (!binary) return null
 
-  return { binary, env, features: await readFeatures(binary, env) }
+  return { binary, env, features: (await readFeatures(binary, env)) ?? parseCliFeatures('') }
 }

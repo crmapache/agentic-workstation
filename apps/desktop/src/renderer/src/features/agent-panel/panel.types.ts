@@ -60,6 +60,7 @@ export type SettingsScreen =
   | 'preset2'
   | 'preset3'
   | 'shareEditor'
+  | 'contextWindow'
   | 'claudeConfig'
   | 'customModels'
 

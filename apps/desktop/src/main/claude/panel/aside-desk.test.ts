@@ -32,6 +32,7 @@ const fakeProcess = () => {
 const setup = (ready: Promise<unknown>) => {
   const views: AsideView[] = []
   let sleeps = 0
+  let holds = 0
   const runtime = {
     meta: { id: 'c1' },
     isFree: true,
@@ -48,6 +49,13 @@ const setup = (ready: Promise<unknown>) => {
         return session
       }),
     scheduleSleep: () => (sleeps += 1),
+    recycle: {
+      holdForErrand: () => {
+        holds += 1
+
+        return () => (holds -= 1)
+      },
+    },
   }
   const host = { onFeedPatch: () => undefined, thumbnail: () => '' } as unknown as ClaudeHost
   const claude = attachClaude(runtime as unknown as ConversationRuntime, host)
@@ -55,7 +63,7 @@ const setup = (ready: Promise<unknown>) => {
 
   desk.onChange = (view) => views.push(view)
 
-  return { desk, views, sleeps: () => sleeps }
+  return { desk, views, sleeps: () => sleeps, holds: () => holds }
 }
 
 /** Последний вопрос цепочки вкладки. */
@@ -136,6 +144,25 @@ describe('вопрос сбоку', () => {
 
     expect(lastAsk(desk)?.state).toBe('cancelled')
     expect(views.filter((view) => view.conversationId === 'c1')).toHaveLength(seen + 1)
+  })
+
+  it('пока ответа нет, сессию держит: перезапуск оборвал бы вопрос; любой конец отпускает', async () => {
+    const { process, replies } = fakeProcess()
+    const { desk, holds } = setup(Promise.resolve(process))
+
+    desk.ask('c1', 'q', null)
+    await flush()
+    expect(holds()).toBe(1)
+
+    replies.get(lastAsk(desk)?.id ?? '')?.resolve({ response: 'a' })
+    await flush()
+    expect(holds()).toBe(0)
+
+    desk.ask('c1', 'q2', null)
+    await flush()
+    desk.cancel('c1', lastAsk(desk)?.id ?? '')
+    await flush()
+    expect(holds()).toBe(0)
   })
 
   it('вопрос с телефона: свой id, итог - тому, кто ждёт, карточка на столе не открывается', async () => {

@@ -145,6 +145,7 @@ export type ParseRules = PrefsRules & { sessionless: boolean }
 export const panelRules = (capabilities: PanelCapabilities, sessionless: boolean): ParseRules => ({
   efforts: capabilities.efforts,
   modes: capabilities.modes,
+  contextWindow: capabilities.contextWindow,
   sessionless,
 })
 

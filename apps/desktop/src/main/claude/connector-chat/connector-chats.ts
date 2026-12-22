@@ -3,6 +3,7 @@ import { join, dirname } from 'node:path'
 
 import type { ClaudeService } from '../claude-service'
 import { CliProcess } from '../cli/cli-process'
+import { contextWindowEnv } from '../cli/context-window'
 import { localTimeBriefing } from '../../agents/conversation/local-time-briefing'
 import { makeThumbnail } from '../../agents/images/thumbnail'
 import type { OpenAiChat } from '../../connectors/ai/ai-chat'
@@ -43,12 +44,14 @@ export const connectorChats =
 
             if (!wanted()) return null
 
+            const { contextWindow } = claude
             const launch = {
               sessionId: options.sessionId,
               resume,
               schema: options.schema,
               model: options.model,
               effort: options.effort,
+              contextWindow,
               instructionsFile,
             }
 
@@ -57,7 +60,7 @@ export const connectorChats =
                 binary: cli.binary,
                 args: connectorChatArgs(launch, cli.features),
                 cwd,
-                env: cli.env,
+                env: contextWindowEnv(cli.env, contextWindow, cli.features),
               },
               wires,
             )

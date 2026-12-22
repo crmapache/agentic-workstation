@@ -87,6 +87,11 @@ export type PanelPrefs = {
    * что терминал. Пусто - искать самой; путь, который не отвечает как Claude Code, не берётся.
    */
   cliPath: string
+  /**
+   * При скольких токенах Claude Code сжимает разговор (ADR 0267); null - IDE ничего не просит,
+   * решают настройки самого Claude Code. Одно на машину: на все модели, проекты, чаты и задания.
+   */
+  contextWindow: number | null
   /** Сколько кнопок пресетов стоит под полем, 0 - ни одной (ADR 0096). */
   presetCount: number
   /**
@@ -107,6 +112,7 @@ export const DEFAULT_PANEL_PREFS: PanelPrefs = {
   modelLimits: true,
   customModels: [],
   cliPath: '',
+  contextWindow: null,
   presetCount: 0,
   presets: [],
 }

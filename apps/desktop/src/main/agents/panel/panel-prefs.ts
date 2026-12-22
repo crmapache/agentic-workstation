@@ -1,5 +1,6 @@
 import { isAbsolute } from 'node:path'
 
+import { contextWindowProblem } from '@shared/context-window'
 import type { EffortLevel, PermissionMode } from '@shared/conversation'
 import type { PanelPrefs, SetupPreset, PanelPrefsPatch } from '@shared/panel-prefs'
 import {
@@ -78,10 +79,26 @@ const pinned = <T extends string>(value: unknown, options: readonly T[]): T | nu
   value === null ? null : oneOf(value, options)
 
 /**
- * Что провайдер панели принимает в настройках: его уровни усилия и режимы (ADR 0083). Умолчания
- * нет: правила называет код провайдера, общий разбор ни за кого не подставляет правила Claude.
+ * Что провайдер панели принимает в настройках: его уровни усилия и режимы (ADR 0083), задаёт ли
+ * IDE его окно контекста (ADR 0267). Умолчания нет: правила называет код провайдера, общий разбор
+ * ни за кого не подставляет правила Claude.
  */
-export type PrefsRules = { efforts: readonly EffortLevel[]; modes: readonly PermissionMode[] }
+export type PrefsRules = {
+  efforts: readonly EffortLevel[]
+  modes: readonly PermissionMode[]
+  contextWindow: boolean
+}
+
+/**
+ * Окно контекста: число, которое примет CLI, или null - «как решит CLI». Негодное не прижимается к
+ * пределу, как ползунок: человек увидел бы не то, что набрал. Провайдеру без своего окна поле чужое.
+ */
+const contextWindow = (value: unknown, rules: PrefsRules): number | null | undefined => {
+  if (!rules.contextWindow) return undefined
+  if (value === null) return null
+
+  return typeof value === 'number' && contextWindowProblem(value) === null ? value : undefined
+}
 
 /**
  * Один пресет или null, если он негоден: имя - короткая строка, модель - пусто или имя для
@@ -163,6 +180,7 @@ const parseFields = (value: unknown, rules: PrefsRules): PanelPrefsPatch => {
         ].slice(0, MAX_CUSTOM_MODELS)
       : undefined,
     cliPath: cliPath(input['cliPath']),
+    contextWindow: contextWindow(input['contextWindow'], rules),
     presetCount: clamp(input['presetCount'], 0, MAX_SETUP_PRESETS),
     presets: parsePresets(input['presets'], rules),
   }

@@ -98,6 +98,13 @@ export const useRefusedModes = (): RefusedModes =>
   useQuery({ ...panelStateQuery(usePanelProvider()), select: (state) => state.refusedModes })
     .data ?? NO_REFUSALS
 
+/** Найденный CLI не знает флага окна контекста: выбор хранится, но не действует (ADR 0267). */
+export const useIgnoresContextWindow = (): boolean =>
+  useQuery({
+    ...panelStateQuery(usePanelProvider()),
+    select: (state) => state.ignoresContextWindow === true,
+  }).data ?? false
+
 /** Чего не хватает найденному CLI (Git Bash у Kimi на Windows); null - не нашёлся сам CLI. */
 export const useCliNeed = (): CliNeed | null =>
   useQuery({ ...panelStateQuery(usePanelProvider()), select: (state) => state.cliNeed ?? null })

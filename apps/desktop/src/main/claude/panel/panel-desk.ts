@@ -17,6 +17,7 @@ import { writeTerminalCommand } from '../accounts/design-login'
 import type { CliMessage } from '../cli/cli-messages'
 import type { CliProcess } from '../cli/cli-process'
 import { claudeOf } from '../conversation/claude-conversation'
+import { showNextWindow, showWindowAfterExit } from '../conversation/next-window'
 import { NO_REFUSALS, withRefusal } from '../settings/mode-refusals'
 import type { ConversationRuntime } from '../../agents/conversation/conversation-runtime'
 import { AccountFollowers } from '../../agents/panel/account-followers'
@@ -154,6 +155,20 @@ export class PanelDesk implements PanelHooks {
     // Моды живут в процессе: он ушёл - строки «мод держит окно» говорили бы о коде, которого нет.
     if (runtime.meta.mods && this.modsOwner.get(runtime) === process)
       runtime.update({ mods: undefined })
+
+    showWindowAfterExit(runtime)
+  }
+
+  /**
+   * Окно контекста поменяли в Settings (ADR 0267). Живому процессу его не передать: на
+   * `apply_flag_settings` CLI отвечает согласием, а окно не меняет (2.1.355), - поэтому процессы
+   * поднимаются заново на том же разговоре, каждый, как освободится.
+   */
+  contextWindowChanged(): void {
+    for (const runtime of this.runtimes()) {
+      runtime.restartSession()
+      showNextWindow(runtime)
+    }
   }
 
   /** Отказ CLI перейти в режим - в память панели: модель - та, на которой отказали. */

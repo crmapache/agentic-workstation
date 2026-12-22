@@ -133,14 +133,27 @@ export class ClaudeService extends AgentPanel {
       cli: this.cli.status,
       accounts: { ...this.accounts.view, usage: this.usage.view, ...this.panel.accountFacts() },
       prefs: this.settings.prefs,
+      ignoresContextWindow: this.cli.ignoresContextWindow,
       refusedModes: this.panel.refusedModes,
       capabilities: CLAUDE_CAPABILITIES,
     }
   }
 
+  /**
+   * Окно контекста, с которым IDE поднимает Claude Code для работы (ADR 0267): чаты, сценарии,
+   * задания, разговор о коннекторе. null - не выбрано или этот CLI флага не знает.
+   */
+  get contextWindow(): number | null {
+    return this.cli.ignoresContextWindow ? null : this.settings.prefs.contextWindow
+  }
+
   /** Настройки панели: патч поверх текущих, негодное поле - отказ целиком. */
   setPrefs(patch: unknown): AgentPanelState {
+    const before = this.contextWindow
+
     this.settings.apply(patch)
+
+    if (this.contextWindow !== before) this.panel.contextWindowChanged()
 
     return this.getState()
   }
@@ -331,6 +344,7 @@ export class ClaudeService extends AgentPanel {
     },
     onCall: (conversationId, reason, key) => this.calls.add(conversationId, reason, key),
     mcpConfig: (projectPath) => this.connectors.configFor(projectPath),
+    contextWindow: () => this.contextWindow,
     panel: this.panel,
   }
 

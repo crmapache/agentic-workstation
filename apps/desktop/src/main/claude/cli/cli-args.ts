@@ -2,6 +2,7 @@ import type { EffortLevel, PermissionMode } from '@shared/conversation'
 
 import type { CliFeatures } from './cli-features'
 import { PANEL_BRIEFING } from './cli.constants'
+import { contextWindowArgs } from './context-window'
 
 /** С чем поднять процесс разговора. */
 export type LaunchOptions = {
@@ -11,6 +12,8 @@ export type LaunchOptions = {
   model: string | null
   effort: EffortLevel | null
   permissionMode: PermissionMode
+  /** Окно контекста, выбранное в IDE (ADR 0267); null - решает сам CLI. */
+  contextWindow: number | null
   /**
    * Форк, который ещё не родился: поднять его от источника (`--fork-session`) до строки
    * `at` под нашим id. Родившийся форк продолжается своим транскриптом.
@@ -85,6 +88,7 @@ export const buildLaunchArgs = (options: LaunchOptions, features: CliFeatures): 
   ...(features.allowSkipPermissions ? ['--allow-dangerously-skip-permissions'] : []),
   ...(options.model ? ['--model', options.model] : []),
   ...(options.effort ? ['--effort', options.effort] : []),
+  ...contextWindowArgs(options.contextWindow, features),
   // MCP у Claude в IDE - только коннекторы IDE (ADR 0029): их входы не зависят от аккаунта
   // Claude, а серверы из конфига человека и плагинов ломались бы на каждой смене аккаунта.
   '--strict-mcp-config',

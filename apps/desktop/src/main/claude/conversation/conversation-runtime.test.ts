@@ -3,9 +3,11 @@ import { join } from 'node:path'
 
 import { it, vi, expect, describe, afterEach, beforeEach } from 'vitest'
 
+import type { ClaudeService } from '../claude-service'
 import type { CliProcess } from '../cli/cli-process'
 import { AccountMoves } from '../panel/account-moves'
 import { CarryOnDesk } from '../panel/carry-on-desk'
+import { PanelDesk } from '../panel/panel-desk'
 import { ConversationRuntime } from '../../agents/conversation/conversation-runtime'
 import { IDLE_SLEEP_MS } from '../../agents/conversation/conversation.constants'
 import { freshConversation } from '../../agents/panel/panel-state'
@@ -71,8 +73,14 @@ const fakeProcess = () => {
 
 type FakeProcess = ReturnType<typeof fakeProcess>
 
-/** installed - стоит ли CLI: без него разговор не начинается (причина cli-not-found). */
-const makeRuntime = (installed: { value: boolean }) => {
+/**
+ * installed - стоит ли CLI: без него разговор не начинается (причина cli-not-found). chosen - окно
+ * контекста из Settings, тест меняет его на ходу.
+ */
+const makeRuntime = (
+  installed: { value: boolean },
+  chosen: { window: number | null } = { window: null },
+) => {
   const host: ClaudeHost = {
     driver: claudeDriver(() => host),
     cli: () =>
@@ -85,6 +93,7 @@ const makeRuntime = (installed: { value: boolean }) => {
                 manualMode: true,
                 allowSkipPermissions: true,
                 safeMode: true,
+                autoCompactWindow: true,
               },
             }
           : null,
@@ -99,6 +108,7 @@ const makeRuntime = (installed: { value: boolean }) => {
     onUsageHint: () => undefined,
     onCall: () => undefined,
     mcpConfig: () => Promise.resolve(null),
+    contextWindow: () => chosen.window,
   }
   const runtime = new ConversationRuntime(
     freshConversation({
@@ -637,6 +647,166 @@ describe('отложенный перезапуск', () => {
 
     expect(runtime.meta.status).toBe('idle')
     expect(claudeOf(runtime).process).toBe(second)
+  })
+})
+
+describe('окно контекста поменяли в Settings (ADR 0267)', () => {
+  const FULL = 1_000_000
+  const HALF = 500_000
+
+  /** Итог хода, в котором CLI назвал окно модели. */
+  const turnEnd = (model: number) => ({
+    type: 'result',
+    num_turns: 1,
+    result: 'done',
+    total_cost_usd: 0,
+    usage: { iterations: [{ input_tokens: 40_000 }] },
+    modelUsage: { m: { contextWindow: model } },
+  })
+
+  /** Разговор, прошедший ход на окне в миллион, и пульт, которым меняют настройку. */
+  const talked = async (model = FULL) => {
+    const chosen = { window: FULL as number | null }
+    const runtime = makeRuntime({ value: true }, chosen)
+    const first = fakeProcess()
+    const second = fakeProcess()
+    const desk = new PanelDesk(
+      {
+        runtime: () => runtime,
+        getState: () => ({ conversations: [runtime.meta], models: [] }),
+      } as unknown as ClaudeService,
+      () => Promise.resolve(''),
+    )
+
+    first.replies['get_context_usage'] = { totalTokens: 40_000, maxTokens: Math.min(FULL, model) }
+    nextProcess(first)
+    nextProcess(second)
+    await runtime.send(msg('hello'))
+    sessionOf(first).state.askedWindow = FULL
+    // Процесс, который гасят, закрывается чуть позже - как настоящий.
+    first.stop.mockImplementationOnce(async () => {
+      await Promise.resolve()
+      desk.exited(runtime, first as unknown as CliProcess)
+    })
+
+    const pick = (window: number | null) => {
+      chosen.window = window
+      desk.contextWindowChanged()
+    }
+
+    return {
+      runtime,
+      first,
+      second,
+      desk,
+      pick,
+      end: () => receive(runtime, first, turnEnd(model)),
+    }
+  }
+
+  const windowOf = (runtime: ConversationRuntime) => runtime.meta.usage.contextWindow
+
+  it('свободный чат меняет процесс сразу, счётчик - тоже, разговор тот же', async () => {
+    const { runtime, first, second, pick, end } = await talked()
+
+    end()
+    await vi.waitFor(() => expect(windowOf(runtime)).toBe(FULL))
+    pick(HALF)
+
+    expect(first.stop).toHaveBeenCalledTimes(1)
+    expect(windowOf(runtime)).toBe(HALF)
+
+    await runtime.send(msg('go on'))
+
+    expect(second.texts).toEqual(['go on'])
+    expect(runtime.meta.sessionId).toBe('s1')
+  })
+
+  it('идущий ход не рвётся: процесс меняется после него, поздний ответ старого - не в счёт', async () => {
+    const { runtime, first, second, pick, end } = await talked()
+
+    pick(HALF)
+    expect(first.stop).not.toHaveBeenCalled()
+
+    end()
+    expect(first.stop).toHaveBeenCalledTimes(1)
+    await vi.waitFor(() => expect(windowOf(runtime)).toBe(HALF))
+    await Promise.resolve()
+    expect(windowOf(runtime)).toBe(HALF)
+
+    await runtime.send(msg('go on'))
+    expect(second.texts).toEqual(['go on'])
+  })
+
+  it('вопрос к человеку и фоновая команда держат процесс, пока не кончатся', async () => {
+    const { runtime, first, pick } = await talked()
+
+    startBackgroundCommand(runtime, first)
+    askPermission(runtime, first, 'r1')
+    finishTurn(runtime)
+    pick(HALF)
+    expect(first.stop).not.toHaveBeenCalled()
+
+    runtime.respond('r1', { kind: 'permission', decision: { behavior: 'allow' } })
+    expect(first.stop).not.toHaveBeenCalled()
+
+    receive(runtime, first, {
+      type: 'system',
+      subtype: 'task_notification',
+      task_id: 'sh-1',
+      tool_use_id: 'b1',
+      status: 'completed',
+    })
+    finishTurn(runtime)
+    expect(first.stop).toHaveBeenCalledTimes(1)
+  })
+
+  it('вопрос сбоку держит процесс до ответа', async () => {
+    const { runtime, first, pick, end } = await talked()
+
+    end()
+
+    const release = runtime.recycle.holdForErrand()
+
+    pick(HALF)
+    expect(first.stop).not.toHaveBeenCalled()
+
+    release()
+    expect(first.stop).toHaveBeenCalledTimes(1)
+  })
+
+  it('счётчик не обещает больше окна модели, а «как решит Claude Code» заранее не угадывает', async () => {
+    const { runtime, pick, end } = await talked(200_000)
+
+    end()
+    await vi.waitFor(() => expect(windowOf(runtime)).toBe(200_000))
+    pick(HALF)
+    expect(windowOf(runtime)).toBe(200_000)
+    pick(150_000)
+    expect(windowOf(runtime)).toBe(150_000)
+    pick(null)
+    expect(windowOf(runtime)).toBe(150_000)
+  })
+
+  it('итог хода не раздвигает счётчик до окна модели, если выбрано меньше', async () => {
+    const { runtime, first, end } = await talked()
+
+    sessionOf(first).state.askedWindow = HALF
+    first.replies['get_context_usage'] = {}
+    end()
+
+    expect(windowOf(runtime)).toBe(HALF)
+  })
+
+  it('сон ничего не меняет: цифру CLI наша не перебивает, пока настройка прежняя', async () => {
+    const { runtime, first, desk, end } = await talked()
+
+    first.replies['get_context_usage'] = { totalTokens: 40_000, maxTokens: 250_000 }
+    end()
+    await vi.waitFor(() => expect(windowOf(runtime)).toBe(250_000))
+    desk.exited(runtime, first as unknown as CliProcess)
+
+    expect(windowOf(runtime)).toBe(250_000)
   })
 })
 

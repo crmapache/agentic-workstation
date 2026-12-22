@@ -6,12 +6,14 @@ const features = {
   manualMode: true,
   allowSkipPermissions: false,
   safeMode: true,
+  autoCompactWindow: true,
 }
 const base = {
   sessionId: 'new',
   model: null,
   effort: null,
   permissionMode: 'default' as const,
+  contextWindow: null,
   fork: null,
   mcpConfig: null,
 }
@@ -80,6 +82,15 @@ describe('аргументы запуска', () => {
         '--allowedTools',
       ),
     ).toBe('mcp__notifications,mcp__x')
+  })
+
+  it('окно контекста - флагом; не выбрано или CLI его не знает - запуск как раньше (ADR 0267)', () => {
+    const chosen = { ...base, resume: true, contextWindow: 500_000 }
+    const old = { ...features, autoCompactWindow: false }
+
+    expect(valueOf(buildLaunchArgs(chosen, features), '--autocompact')).toBe('500000')
+    expect(buildLaunchArgs({ ...base, resume: true }, features)).not.toContain('--autocompact')
+    expect(buildLaunchArgs(chosen, old)).toEqual(buildLaunchArgs({ ...base, resume: true }, old))
   })
 
   it('adds the released head briefing after the panel one, on one line', () => {
