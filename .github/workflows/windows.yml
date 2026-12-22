@@ -44,9 +44,8 @@ jobs:
           echo "${tags[1]} -> ${tags[0]}"
 
       - name: Update on real Windows
-        shell: bash
         working-directory: apps/desktop
         env:
           AGENTIC_WORKSTATION_WINDOWS_OLD_INSTALLER: ${{ github.workspace }}\old.exe
           AGENTIC_WORKSTATION_WINDOWS_NEW_INSTALLER: ${{ github.workspace }}\new.exe
-        run: npx vitest run .windows.test.ts
+        run: pnpm exec vitest run .windows.test.ts
