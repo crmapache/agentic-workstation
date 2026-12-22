@@ -107,4 +107,36 @@ describe('пустые вкладки панели', () => {
 
     expect(tabsOf(again.getState(), '/p/arena').map((one) => one.spare)).toEqual([true])
   })
+
+  it('окно просит убрать запасную - уходит, а о ней не помнят', async () => {
+    const tabs = await loadPanel()
+    const spare = tabsOf(await tabs.ensureConversation('/p/arena'), '/p/arena')[0]
+    const agentTab = await tabs.openConversation('/p/arena', {})
+    const state = await tabs.dropSpare(spare?.id ?? '')
+
+    expect(tabsOf(state, '/p/arena').map((one) => one.id)).toEqual([agentTab])
+    expect(state.closedByProject['/p/arena'] ?? []).toEqual([])
+  })
+
+  it('в запасной уже начался разговор - просьба окна опоздала, вкладка и сообщение на месте', async () => {
+    const tabs = await loadPanel()
+    const spare = tabsOf(await tabs.ensureConversation('/p/arena'), '/p/arena')[0]
+    const id = spare?.id ?? ''
+
+    await tabs.openConversation('/p/arena', {})
+    await tabs.actions.send(id, { text: 'Fix the buttons', images: [] })
+
+    const kept = tabsOf(await tabs.dropSpare(id), '/p/arena').find((one) => one.id === id)
+
+    expect(kept).toBeDefined()
+    expect(kept?.spare).toBeUndefined()
+  })
+
+  it('не запасную и уже ушедшую просьба окна не трогает', async () => {
+    const tabs = await loadPanel()
+    const asked = await tabs.openConversation('/p/arena', {})
+
+    expect(tabsOf(await tabs.dropSpare(asked), '/p/arena').map((one) => one.id)).toEqual([asked])
+    expect(tabsOf(await tabs.dropSpare('gone'), '/p/arena').map((one) => one.id)).toEqual([asked])
+  })
 })

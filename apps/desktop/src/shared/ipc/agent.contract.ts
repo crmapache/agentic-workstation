@@ -87,6 +87,14 @@ export type AgentInvokeContract = {
     request: PanelRequest & ProjectRequest
     response: AgentPanelState
   }
+  /**
+   * Рядом с запасной вкладкой встал настоящий разговор - убрать её. Запасная ли она ещё, решает
+   * главный процесс: окно судит по снимку, а в ней уже мог начаться разговор.
+   */
+  'agent:dropSpare': {
+    request: PanelRequest & ConversationRequest
+    response: AgentPanelState
+  }
   'agent:activateConversation': {
     request: PanelRequest & ConversationRequest
     response: AgentPanelState
@@ -321,6 +329,7 @@ export const AGENT_CHANNELS = {
   'agent:newConversation': true,
   'agent:startChat': true,
   'agent:ensureConversation': true,
+  'agent:dropSpare': true,
   'agent:activateConversation': true,
   'agent:send': true,
   'agent:enqueue': true,

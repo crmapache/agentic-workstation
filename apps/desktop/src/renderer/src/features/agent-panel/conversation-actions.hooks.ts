@@ -51,6 +51,9 @@ export const useConversationActions = () => {
       /** Пустая запасная вкладка - только если у проекта правда нет ни одной (решает главный). */
       ensureConversation: (projectId: string) =>
         run(invoke('agent:ensureConversation', { provider, projectId })),
+      /** Убрать запасную вкладку - только если она и сейчас запасная (решает главный). */
+      dropSpare: (conversationId: string) =>
+        run(invoke('agent:dropSpare', { provider, conversationId })),
       /** Закрыть вкладку; hasDraft - в поле что-то написано, вкладку стоит помнить. */
       closeConversation: (conversationId: string, hasDraft = false) =>
         run(invoke('agent:closeConversation', { provider, conversationId, hasDraft })),

@@ -30,7 +30,7 @@ import type { StoredPanel } from './panel-state'
 import { toOpenStored, freshConversation } from './panel-state'
 import { SHUTDOWN_MAX_MS } from './panel.constants'
 import { ProjectCommands } from './project-commands'
-import { markSpares } from './spare-tabs'
+import { isSpare, markSpares } from './spare-tabs'
 import { TabStrip } from './tab-strip'
 
 /**
@@ -273,6 +273,19 @@ export abstract class AgentPanel {
     if (runtimes.some((runtime) => runtime.meta.projectPath === projectPath)) return
 
     this.unasked.add(await this.addRuntime(projectPath, this.driver.newSessionId(), null))
+  }
+
+  /**
+   * Убрать запасную вкладку: окно увидело рядом настоящий разговор. Просьба окна - по его снимку,
+   * а сообщение (из поля, с телефона, от агента) могло прийти раньше неё: вкладка, где разговор
+   * уже начался, остаётся.
+   */
+  async dropSpare(conversationId: string): Promise<AgentPanelState> {
+    const meta = this.runtimes.get(conversationId)?.meta
+
+    return meta && isSpare(meta, this.unasked)
+      ? this.tabs.close(conversationId, false)
+      : this.getState()
   }
 
   /**

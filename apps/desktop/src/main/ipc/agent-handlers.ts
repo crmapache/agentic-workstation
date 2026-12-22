@@ -79,6 +79,8 @@ export const createAgentHandlers = (
     },
     'agent:ensureConversation': ({ provider, projectId }) =>
       panels.get(provider).ensureConversation(root(projectId)),
+    'agent:dropSpare': ({ provider, conversationId }) =>
+      panels.get(provider).dropSpare(id(conversationId)),
     'agent:activateConversation': ({ provider, conversationId }) =>
       panels.get(provider).activateConversation(id(conversationId)),
     'agent:send': ({ provider, conversationId, ...message }) =>
