@@ -13,6 +13,7 @@ import { useCalendarStore } from '../calendar.store'
 import { periodOf } from '../calendar.utils'
 import { Sidebar } from '../Sidebar/Sidebar'
 import { SourceModal } from '../SourceModal/SourceModal'
+import { failedCount } from '../SourcesPanel/SourcesPanel.utils'
 import { useNow } from '../../../lib/now.hooks'
 import { useCalendar, useCalendarEvents } from '../../../state/calendar.queries'
 import { useNarrowCalendar } from './CalendarView.hooks'
@@ -81,6 +82,7 @@ export const CalendarView = () => {
                 now={now}
                 overlaps={active.length}
                 upcoming={state?.nextOverlaps ?? []}
+                failed={failedCount(sources)}
               />
             )
           }

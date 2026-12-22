@@ -750,8 +750,10 @@ xterm.js (`features/terminal`), место в колонке - `workbench/Termin
   комментарий - запись `comment` под карточкой, файл - запись `file` под комментарием (под id
   положенного файла), правки `comment.*` (`tracker-comment-ops.ts`), вид - `tracker-comments-view.ts`;
   в доску лог не входит (у карточки только `comments`), окно читает его каналом `tracker:comments`
-  (`features/tracker/CardComments`: лог, поле с файлами, вставкой скриншота и броском из Finder или
-  дерева, правка и удаление с «Undo»). Файлы лежат в `userData/tracker-files/<id>/<имя>`
+  (`features/tracker/CardComments`: поле с файлами, вставкой скриншота и броском из Finder или
+  дерева, под ним лог, свежие сверху, правка и удаление с «Undo»). У карточки с комментариями длинное
+  описание свёрнуто до первых строк (`Fold`), чтобы последние были видны сразу, в окне и на телефоне
+  ([ADR 0268](adr/0268-tracker-log-newest-first.md)). Файлы лежат в `userData/tracker-files/<id>/<имя>`
   (`tracker-files.ts`), в облако уходят частями шифром и качаются по первому взгляду, удалённые
   уходят через 30 дней (`tracker-file-sync.ts`); показать и открыть - `tracker-file-desk.ts`. ИИ
   пишет новости по карточке `tracker_comment`, а не правит описание (пояснение сервера и описания

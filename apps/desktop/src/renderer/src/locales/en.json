@@ -5136,7 +5136,9 @@
       "countOverlaps": "Count in overlaps",
       "remove": "Remove",
       "hide": "Hide sources",
-      "showPanel": "Show sources"
+      "showPanel": "Show sources",
+      "withFailed_one": "{{action}} - {{count}} calendar did not sync",
+      "withFailed_other": "{{action}} - {{count}} calendars did not sync"
     },
     "days": {
       "today": "Today",

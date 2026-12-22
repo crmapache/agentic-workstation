@@ -26,3 +26,10 @@ export const sourceStatus = (source: CalendarSourceView): SourceStatus => {
     ? { key: 'calendar.status.never', tone: 'muted' }
     : { key: 'calendar.status.synced', values: { count: sync.count }, tone: 'muted' }
 }
+
+/**
+ * Сколько календарей не прочиталось: точка на кнопке панели горит ровно тогда, когда в списке есть
+ * красная строка. Пока календарь читается заново, он не сбойный.
+ */
+export const failedCount = (sources: readonly CalendarSourceView[]): number =>
+  sources.filter((source) => sourceStatus(source).tone === 'danger').length

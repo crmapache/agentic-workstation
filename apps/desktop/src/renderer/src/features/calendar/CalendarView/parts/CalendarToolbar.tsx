@@ -19,10 +19,17 @@ import { fullDayLabel, weekdayNames, monthYearLabel } from '../../../../lib/date
 
 /**
  * Нижний ряд шапки - две части по краям (ADR 0218). Слева «где я»: кнопка панели источников,
- * черта и листание периода («Today», стрелки, период с календарём). Справа «как смотрю»:
+ * черта и листание периода («Today», стрелки, период с календарём). Не прочитался календарь - на
+ * кнопке панели красная точка, и подпись говорит, сколько их: панель бывает закрыта. Справа «как смотрю»:
  * непросмотренные накладки периода с переходом к следующей и день, неделя или месяц.
  */
-export const CalendarToolbar = ({ period, now, overlaps, upcoming }: CalendarToolbarProps) => {
+export const CalendarToolbar = ({
+  period,
+  now,
+  overlaps,
+  upcoming,
+  failed,
+}: CalendarToolbarProps) => {
   const { t } = useTranslation()
   const mode = useCalendarStore((store) => store.mode)
   const anchor = useCalendarStore((store) => store.anchor)
@@ -31,6 +38,7 @@ export const CalendarToolbar = ({ period, now, overlaps, upcoming }: CalendarToo
   // Панель видна: рядом с сеткой или, в узком виде, поверх неё.
   const sidebarShown = useCalendarStore((store) => (store.narrow ? store.peek : store.sourcesOpen))
   const toggleSources = useCalendarStore((store) => store.toggleSources)
+  const panelAction = t(sidebarShown ? 'calendar.sources.hide' : 'calendar.sources.showPanel')
   const today = startOfDay(now)
   // У месяца сетка шире самого месяца: «сегодня» на экране, только если это его месяц.
   const showsToday =
@@ -49,8 +57,13 @@ export const CalendarToolbar = ({ period, now, overlaps, upcoming }: CalendarToo
       <div className={styles.toolbarPart}>
         <IconButton
           icon={PanelLeft}
-          label={t(sidebarShown ? 'calendar.sources.hide' : 'calendar.sources.showPanel')}
+          label={
+            failed > 0
+              ? t('calendar.sources.withFailed', { action: panelAction, count: failed })
+              : panelAction
+          }
           size="md"
+          mark={failed > 0 ? 'danger' : undefined}
           active={sidebarShown}
           onClick={toggleSources}
         />

@@ -10,6 +10,7 @@ import {
   cardOf,
   boardOf,
   eventOf,
+  commentOf,
   fakePlanning,
 } from '../../desktop/src/main/remote/__fixtures__/fake-planning'
 import type { Harness } from './ide-harness'
@@ -78,10 +79,16 @@ beforeAll(async () => {
         title: 'Enter the hours',
         due: { date: dayOf(yesterday), time: null },
         unblocks: [{ id: 'c-timesheet', number: 412, title: 'Send the timesheet', done: false }],
+        description: Array.from({ length: 8 }, (_, line) => `Step ${line + 1}`).join('\n\n'),
+        comments: 2,
       }),
       cardOf({ id: 'c-done', number: 410, title: 'Ask Bill for the code', done: true }),
     ]),
   )
+  planning.comments.set('c-hours', [
+    commentOf({ id: 'm-old', cardId: 'c-hours', text: 'Older note', createdAt: at(8) }),
+    commentOf({ id: 'm-new', cardId: 'c-hours', text: 'Newest note', createdAt: at(9) }),
+  ])
   ide.ide.ports.planning = { sources: planning.sources }
   browser = await chromium.launch({ headless: true })
 
@@ -144,6 +151,12 @@ describe('календарь и трекер на телефоне', () => {
     await expect.poll(() => page.locator('strong', { hasText: 'Huron' }).count()).toBe(1)
     await page.getByRole('list', { name: 'Waits for' }).getByRole('button').click()
     await page.getByRole('heading', { name: 'Enter the hours' }).waitFor()
+
+    // Свежий комментарий - первым, а длинное описание над ним свёрнуто (ADR 0268).
+    await expect
+      .poll(() => page.getByText(/^(Older|Newest) note$/).allInnerTexts())
+      .toEqual(['Newest note', 'Older note'])
+    await expect.poll(() => page.getByRole('button', { name: 'Show more' }).count()).toBe(1)
     await shot('planning-card')
 
     // Вкладки - только у верхних экранов: из карточки назад к задачам.

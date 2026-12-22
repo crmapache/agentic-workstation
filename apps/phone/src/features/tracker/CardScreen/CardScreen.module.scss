@@ -95,7 +95,7 @@
   user-select: text;
 }
 
-// Старшие комментарии, что остались в IDE, - тихой строкой над логом.
+// Старшие комментарии, что остались в IDE, - тихой строкой под логом.
 .earlier {
   margin: 0;
   padding-block: var(--space-3);
@@ -111,7 +111,7 @@
   padding-block: var(--space-3);
 }
 
-.earlier + .comment,
+.comment + .earlier,
 .comment + .comment {
   border-top: var(--border-width) solid var(--color-border);
 }

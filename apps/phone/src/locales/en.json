@@ -48,7 +48,9 @@
     "cancel": "Cancel",
     "close": "Close",
     "dismiss": "Dismiss",
-    "save": "Save"
+    "save": "Save",
+    "showMore": "Show more",
+    "showLess": "Show less"
   },
   "link": {
     "online": "Online",

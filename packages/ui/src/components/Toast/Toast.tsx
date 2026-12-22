@@ -3,9 +3,11 @@ import clsx from 'clsx'
 
 import { Avatar } from '../Avatar/Avatar'
 import { letterCase } from '../Badge/Badge.utils'
+import { useFold } from '../Fold/Fold.hooks'
+import { clampedHeight } from '../Fold/Fold.utils'
 import { ProgressBar } from '../ProgressBar/ProgressBar'
 import { ALARM_ALIGN_IGNORE } from './Toast.constants'
-import { useFold, useCountdown } from './Toast.hooks'
+import { useCountdown } from './Toast.hooks'
 import styles from './Toast.module.scss'
 import type { ToastProps } from './Toast.types'
 import { ToastTools } from './parts/ToastTools'
@@ -32,7 +34,11 @@ export const Toast = ({
   close,
 }: ToastProps) => {
   const textId = useId()
-  const { textRef, isExpanded, canFold, toggle } = useFold(description, more !== undefined)
+  const { textRef, isExpanded, canFold, toggle } = useFold(
+    description,
+    more !== undefined,
+    clampedHeight,
+  )
   // Раскрыл длинное - значит, читает: раскрытая карточка сама не уходит, а свёрнутая снова
   // отсчитывает с начала.
   const autoCloseMs = isExpanded ? undefined : close?.autoCloseMs

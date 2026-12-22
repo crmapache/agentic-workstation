@@ -15,8 +15,8 @@ import { commentTime, commentAuthor } from '../CardScreen.utils'
 import { CommentItem } from './CommentItem'
 
 /**
- * Лог карточки под описанием (ADR 0236), только чтение: старые сверху, как в окне. Старшие, что
- * не уехали на телефон, - строкой над ними (открытые пункты IDE не оставляет за ней никогда, ADR
+ * Лог карточки под описанием (ADR 0236), только чтение: свежие сверху, как в окне (ADR 0268).
+ * Старшие, что не уехали на телефон, - строкой под ними (открытые пункты IDE не оставляет за ней никогда, ADR
  * 0237). Картинка по нажатию - крупно, но это миниатюра, и подпись говорит, что оригинал в IDE.
  * IDE старше лога комментариев не шлёт - раздела нет.
  */
@@ -33,7 +33,7 @@ export const CardComments = ({
   const [shown, setShown] = useState<TrackerFileWire | null>(null)
   // Открытость - отдельно от картинки: закрываясь, окно держит её, а не мигает «загружается».
   const [isShown, setIsShown] = useState(false)
-  const comments = card.comments ?? []
+  const comments = (card.comments ?? []).toReversed()
   const earlier = card.earlierComments ?? 0
   const words: CommentWords = {
     author: (author, via) => commentAuthor(t, author, via, providers),
@@ -51,9 +51,6 @@ export const CardComments = ({
     <>
       <Section size="sm" title={t('tracker.comments.title')} count={comments.length + earlier}>
         <div className={styles.log}>
-          {earlier > 0 && (
-            <p className={styles.earlier}>{t('tracker.comments.earlier', { count: earlier })}</p>
-          )}
           {comments.map((comment) => (
             <CommentItem
               key={comment.id}
@@ -64,6 +61,9 @@ export const CardComments = ({
               onOpen={handleOpen}
             />
           ))}
+          {earlier > 0 && (
+            <p className={styles.earlier}>{t('tracker.comments.earlier', { count: earlier })}</p>
+          )}
         </div>
       </Section>
       <Lightbox

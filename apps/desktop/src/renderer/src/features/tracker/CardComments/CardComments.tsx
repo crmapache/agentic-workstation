@@ -14,7 +14,8 @@ import { CommentComposer } from './parts/CommentComposer'
 import { CommentItem } from './parts/CommentItem'
 
 /**
- * Лог карточки под описанием (ADR 0236): комментарии по времени, старые сверху, и поле нового.
+ * Лог карточки под описанием (ADR 0236): поле нового комментария и под ним комментарии по времени,
+ * свежие сверху (ADR 0268) - открыл карточку и видишь последнее, не листая.
  * Описание - исходная задача, а всё, что случилось потом, человек и ИИ дописывают сюда текстом,
  * скриншотами и файлами; то, что надо проверить к сроку, - открытым пунктом (ADR 0237).
  * «Open only» показывает одни открытые пункты: ждущее видно, не листая лог.
@@ -29,7 +30,7 @@ export const CardComments = ({ card }: CardCommentsProps) => {
   const [openOnly, setOpenOnly] = useState(false)
   const actions = useCommentActions(card.id)
   const openCount = comments.filter((one) => one.status === 'open').length
-  const shown = openOnly ? comments.filter((one) => one.status === 'open') : comments
+  const shown = comments.filter((one) => !openOnly || one.status === 'open').toReversed()
   const handleSave = async (id: string, edit: CommentEdit) => {
     if ((await actions.update(id, edit)).ok) setEditing(null)
   }
@@ -52,6 +53,7 @@ export const CardComments = ({ card }: CardCommentsProps) => {
           />
         )}
       </div>
+      <CommentComposer cardId={card.id} today={today} />
       {shown.length > 0 && (
         <ol className={styles.list}>
           {shown.map((comment) => (
@@ -74,7 +76,6 @@ export const CardComments = ({ card }: CardCommentsProps) => {
           ))}
         </ol>
       )}
-      <CommentComposer cardId={card.id} today={today} />
     </section>
   )
 }

@@ -4,13 +4,11 @@ import { useTranslation } from 'react-i18next'
 
 import { Badge } from '@agentic-workstation/ui/Badge'
 import { EmptyState } from '@agentic-workstation/ui/EmptyState'
-import { Section } from '@agentic-workstation/ui/Section'
 
 import type { RouteOf } from '../../../lib/route.types'
 import { CommandError } from '../../../state/command-error'
 import { LinkWait } from '../../../shell/LinkWait/LinkWait'
 import { LoadFailed } from '../../../shell/LoadFailed/LoadFailed'
-import { Markdown } from '../../../shell/Markdown/Markdown'
 import { Screen } from '../../../shell/Screen/Screen'
 import { TaskMark } from '../../../shell/TaskRow/parts/TaskMark'
 import { TaskMeta } from '../../../shell/TaskRow/parts/TaskMeta'
@@ -18,13 +16,15 @@ import { useCardScreen } from './CardScreen.hooks'
 import styles from './CardScreen.module.scss'
 import { CardActions } from './parts/CardActions'
 import { CardComments } from './parts/CardComments'
+import { CardDescription } from './parts/CardDescription'
 import { CardFacts } from './parts/CardFacts'
 import { CardRefs } from './parts/CardRefs'
 import { CommentForm } from './parts/CommentForm'
 
 /**
  * Карточка трекера целиком (ADR 0232): состояние, номер и заголовок, метки, где лежит, повтор и
- * сценарий, кого ждёт и кого держит, описание разметкой и лог комментариев (ADR 0236). У IDE, что
+ * сценарий, кого ждёт и кого держит, описание разметкой, поле новой записи и лог комментариев,
+ * свежие сверху (ADR 0236, 0268); есть комментарии - длинное описание свёрнуто. У IDE, что
  * принимает правку с телефона (ADR 0259), - сделано, правка, перенос, очередь и запись в лог.
  */
 export const CardScreen = ({ route }: { route: RouteOf<'card'> }) => {
@@ -87,16 +87,16 @@ export const CardScreen = ({ route }: { route: RouteOf<'card'> }) => {
             onOpen={handleOpen}
           />
           {card.description && (
-            <Section size="sm" title={t('tracker.description')}>
-              <div className={styles.description}>
-                <Markdown text={card.description} />
-              </div>
-            </Section>
+            <CardDescription
+              key={card.id}
+              text={card.description}
+              hasLog={(card.comments?.length ?? 0) + (card.earlierComments ?? 0) > 0}
+            />
           )}
-          <CardComments card={card} providers={providers} today={today} />
           {editable && (
             <CommentForm agentId={route.agentId} projectKey={route.projectKey} cardId={card.id} />
           )}
+          <CardComments card={card} providers={providers} today={today} />
         </>
       )}
     </Screen>

@@ -143,6 +143,7 @@
     "periodNavigator": "Period navigator: Today, arrows in a pair and the period with a calendar. Today is grey while today is on screen, an arrow is grey where there is nothing to page to",
     "periodToolbar": "Page header row in two parts: panel toggle, separator and period on the left, overlaps and view on the right",
     "foldSections": "Sections that fold: a level and kind rows",
+    "fold": "Fold: long text stands at its first six lines, short text has no button, touch size stands at three",
     "menuChevron": "Arrow of a list button: closed and open"
   },
   "samples": {
@@ -311,6 +312,8 @@
     "toastCopyLink": "Copy link",
     "toastLongTitle": "Committed and pushed",
     "toastLongText": "feat: notifications fold long text to six lines, the arrow by the close button shows all of it, the stack never grows past the window\n\nThe commit notice carried the whole message the AI wrote, and a failed hook carried all of its output, so one card covered the editor from top to bottom.\n\n- Toast folds a long description and shows an ellipsis at the cut\n- the open text stops at about twenty lines and scrolls inside the card\n- an open card does not close by itself\n- the stack shrinks the open card when the window is short\n\nMessage by Claude Code",
+    "foldLong": "The export builds one file per month. For every month it takes the paid orders, groups them by store and writes a row per store with the total, the fees and the payout. It runs at night, after the bank statement has arrived. If the statement is late, the export waits for it and tries again every half an hour. The file goes to the shared folder, and a link to it is posted in the finance channel. What to change: add a column with the currency, and keep the months that were already sent as they are. How to check: run the export for October and compare its totals with the statement. When it is done, tell the finance team that the new column is there.",
+    "foldShort": "Two short lines need no button: everything is on the screen.",
     "toastShowMore": "Show more",
     "toastShowLess": "Show less",
     "update": "Update",

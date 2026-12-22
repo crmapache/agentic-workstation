@@ -43,6 +43,7 @@ export const CommentForm = ({
     <div className={styles.commentForm}>
       <TextArea
         label={t('cardEdit.comment.label')}
+        hideLabel
         placeholder={t('cardEdit.comment.placeholder')}
         value={text}
         maxLength={COMMENT_MAX}

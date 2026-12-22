@@ -10,6 +10,8 @@ export type CalendarToolbarProps = {
   overlaps: number
   /** Начала накладок впереди - «следующая» листает к ближайшей после периода. */
   upcoming: readonly number[]
+  /** Сколько календарей не прочиталось: красная точка на кнопке панели. */
+  failed: number
 }
 
 export type SyncButtonProps = {

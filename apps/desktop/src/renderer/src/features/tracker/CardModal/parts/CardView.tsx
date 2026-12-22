@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { clsx } from 'clsx'
 import { Lock } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
@@ -6,6 +7,7 @@ import { numberedTitle } from '@shared/tracker-link'
 
 import { letterCase } from '@agentic-workstation/ui/Badge.utils'
 import { ChoiceMark } from '@agentic-workstation/ui/ChoiceMark'
+import { Fold } from '@agentic-workstation/ui/Fold'
 
 import styles from '../CardModal.module.scss'
 import type { CardViewProps } from '../CardModal.types'
@@ -17,12 +19,16 @@ import { CardFacts } from './CardFacts'
 /**
  * Карточка на чтение (окно открывается так): слева галочка «сделано» с номером (ADR 0229),
  * заголовком и подзаголовком, под ними описание ровным текстом шириной для чтения и лог
- * комментариев с полем нового (ADR 0236), справа - свойства. Галочка работает и здесь, как на плитке, и у закрытой карточки тоже: «сделано» ей
- * можно (ADR 0110). У ждущей (ADR 0230) на её месте замок, а над заголовком - кого она ждёт и что
+ * комментариев с полем нового (ADR 0236), справа - свойства. Есть комментарии - длинное описание
+ * свёрнуто до первых строк, чтобы последние из них были видны сразу (ADR 0268). Галочка работает и
+ * здесь, как на плитке, и у закрытой карточки тоже: «сделано» ей можно (ADR 0110). У ждущей (ADR 0230) на её месте замок, а над заголовком - кого она ждёт и что
  * ей пока нельзя. Остальное правится кнопкой Edit.
  */
 export const CardView = ({ card, today, onToggleDone }: CardViewProps) => {
   const { t } = useTranslation()
+  // Решается при открытии: первый комментарий, отправленный отсюда, не сворачивает описание, которое
+  // человек читает.
+  const [folds] = useState(card.comments > 0)
   const waits = card.blockers.filter((one) => !one.done)
 
   return (
@@ -64,7 +70,13 @@ export const CardView = ({ card, today, onToggleDone }: CardViewProps) => {
             {card.subtitle && <p className={styles.viewSubtitle}>{card.subtitle}</p>}
           </div>
         </div>
-        <CardDescription text={card.description} />
+        {folds ? (
+          <Fold showLabel={t('common.showMore')} hideLabel={t('common.showLess')}>
+            <CardDescription text={card.description} />
+          </Fold>
+        ) : (
+          <CardDescription text={card.description} />
+        )}
         <CardComments card={card} />
       </div>
       <CardFacts card={card} today={today} />

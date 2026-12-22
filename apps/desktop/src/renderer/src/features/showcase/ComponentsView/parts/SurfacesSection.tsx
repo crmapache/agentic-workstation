@@ -24,13 +24,14 @@ import { ShowcaseSection } from '../../ShowcaseSection/ShowcaseSection'
 import { Specimen } from '../../Specimen/Specimen'
 import { CardSpecimen } from './CardSpecimen'
 import { FoldSectionsSpecimen } from './FoldSectionsSpecimen'
+import { FoldSpecimen } from './FoldSpecimen'
 import { PageSpecimen } from './PageSpecimen'
 import { PageToolbarSpecimen } from './PageToolbarSpecimen'
 import { PanelHeaderSpecimen } from './PanelHeaderSpecimen'
 
 /**
  * Раздел «Поверхности»: вид с шапкой и разделами, шапка с нижним рядом вкладок, разделы со
- * свёрткой, карточка (и свёрнутая до шапки), плитки сеткой, пустое состояние и меню вне
+ * свёрткой, длинный текст, свёрнутый до первых строк, карточка (и свёрнутая до шапки), плитки сеткой, пустое состояние и меню вне
  * всплывающей панели.
  */
 export const SurfacesSection = () => {
@@ -41,6 +42,7 @@ export const SurfacesSection = () => {
       <PageSpecimen />
       <PageToolbarSpecimen />
       <FoldSectionsSpecimen />
+      <FoldSpecimen />
       <PanelHeaderSpecimen />
 
       <CardSpecimen />

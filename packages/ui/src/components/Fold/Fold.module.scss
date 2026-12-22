@@ -1,0 +1,36 @@
+.fold {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+// Строка потолка (lh) - основного текста: им набраны описание и ответ, которые сюда кладут.
+.text {
+  width: 100%;
+  min-width: 0;
+  font-size: var(--font-size-md);
+  line-height: var(--line-height-normal);
+}
+
+// Потолок строк (FOLD_LINES) до замера; по нему текст ложится на высоту целых строк.
+.foldedSm {
+  max-height: 6lh;
+  overflow: hidden;
+}
+
+.foldedTouch {
+  max-height: 3lh;
+  overflow: hidden;
+}
+
+// Подпись кнопки - от края текста: поле тихой кнопки уходит за него.
+.toggleSm {
+  margin-inline-start: calc(-1 * (var(--space-2) + var(--border-width)));
+}
+
+// У кнопки под палец поле шире, чем у листа вокруг текста: целиком за край оно вышло бы и за рамку.
+.toggleTouch {
+  margin-inline-start: calc(-1 * var(--space-2));
+}
