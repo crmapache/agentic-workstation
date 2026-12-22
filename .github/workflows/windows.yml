@@ -1,0 +1,52 @@
+# Проверка того, чего с мака не увидеть: PowerShell, который переживает IDE, и обновление целиком на
+# настоящей Windows (ADR 0272). Обновление Windows дважды выпускалось сломанным, потому что на
+# Windows его никто не запускал.
+name: Windows
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/windows.yml'
+      - 'apps/desktop/src/main/updates/**'
+      - 'apps/desktop/src/main/windows/**'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  update:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile --filter "@agentic-workstation/desktop..."
+
+      # Две последние выпущенные версии: старая встаёт на машину, сторож обновляет её до новой.
+      - name: Download the last two releases
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          repo=$(node -p "require('./apps/desktop/package.json').agenticWorkstation.releasesRepo")
+          mapfile -t tags < <(gh release list --repo "$repo" --limit 2 --json tagName --jq '.[].tagName')
+          gh release download "${tags[1]}" --repo "$repo" --pattern agentic-workstation-win-x64.exe --output old.exe
+          gh release download "${tags[0]}" --repo "$repo" --pattern agentic-workstation-win-x64.exe --output new.exe
+          echo "${tags[1]} -> ${tags[0]}"
+
+      - name: Update on real Windows
+        shell: bash
+        working-directory: apps/desktop
+        env:
+          AGENTIC_WORKSTATION_WINDOWS_OLD_INSTALLER: ${{ github.workspace }}\old.exe
+          AGENTIC_WORKSTATION_WINDOWS_NEW_INSTALLER: ${{ github.workspace }}\new.exe
+        run: npx vitest run .windows.test.ts

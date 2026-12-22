@@ -1,5 +1,6 @@
 import { execFile } from 'node:child_process'
-import { win32 } from 'node:path'
+
+import { windowsPowerShell } from './powershell'
 
 /** Сколько ждать PATH из реестра: холодный запуск Windows PowerShell бывает в пару секунд. */
 const REGISTRY_PATH_TIMEOUT_MS = 5_000
@@ -30,15 +31,8 @@ export const registryPathOf = (output: string): string =>
  */
 export const readRegistryPath = (): Promise<string> =>
   new Promise((resolve) => {
-    const powershell = win32.join(
-      process.env['SystemRoot'] || 'C:\\Windows',
-      'System32',
-      'WindowsPowerShell',
-      'v1.0',
-      'powershell.exe',
-    )
     const child = execFile(
-      powershell,
+      windowsPowerShell(),
       ['-NoLogo', '-NoProfile', '-NonInteractive', '-Command', SCRIPT],
       { timeout: REGISTRY_PATH_TIMEOUT_MS, windowsHide: true, encoding: 'utf8' },
       (_error, stdout) => resolve(registryPathOf(stdout)),

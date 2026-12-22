@@ -18,7 +18,7 @@ export type DebugBarPorts = {
   /** Номер своего процесса: им IDE помечает перезапуск, который ждёт сама. */
   self: number
   /** IDE выходит посреди ожидания: ждать дальше отдельному процессу; его номер или null. */
-  handOff: (browser: BrowserProcess, untilMs: number) => number | null
+  handOff: (browser: BrowserProcess, untilMs: number) => Promise<number | null>
   changed: () => void
 }
 
@@ -251,7 +251,7 @@ export class DebugBarControl {
     if (!restart || restart.step === 'opening') return
 
     const left = this.timing.deadlineMs - (this.now() - restart.since)
-    const waiter = left > 0 ? this.ports.handOff(restart.browser, left) : null
+    const waiter = left > 0 ? await this.ports.handOff(restart.browser, left) : null
 
     await this.letGo(restart, waiter)
   }

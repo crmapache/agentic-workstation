@@ -247,6 +247,9 @@ export class UpdateService {
       await log(`downloading the installer to ${installer}`)
       await downloadAsset(asset, installer, (fraction) => this.reportProgress(version, fraction))
       await log(`downloaded and checked (${asset.size} bytes), starting the install watcher`)
+      // Сторож поднимается секунды (два PowerShell подряд) - человек видит «ставится», а не
+      // застывшие 100%.
+      this.setStatus({ kind: 'installing', version })
 
       const watcher = await watchInstaller({
         version,
@@ -259,8 +262,7 @@ export class UpdateService {
         hostKeys: browserHostKeys(browserHostName),
       })
 
-      await log(`install watcher started (pid ${watcher ?? '?'}), the IDE quits`)
-      this.setStatus({ kind: 'installing', version })
+      await log(`install watcher is running (pid ${watcher}), the IDE quits`)
       this.options.quit()
     } catch (error) {
       await rm(installer, { force: true }).catch(() => undefined)

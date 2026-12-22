@@ -1,9 +1,9 @@
-import { spawn } from 'node:child_process'
 import { verify } from 'node:crypto'
 
+import { startLastingPowerShell } from '../windows/lasting-powershell'
 import { UpdateError } from './update-error'
 import type { UpdateAsset } from './update-manifest'
-import { WINDOWS_ASSET_KEY, WINDOWS_UPDATE_PUBLIC_KEY } from './update.constants'
+import { WATCHER_READY_MS, WINDOWS_ASSET_KEY, WINDOWS_UPDATE_PUBLIC_KEY } from './update.constants'
 import { installWatchScript } from './win-install-watch'
 import type { InstallWatchPlan } from './win-install-watch'
 
@@ -50,23 +50,19 @@ export const verifyInstaller = (asset: UpdateAsset, version: string): void => {
 
 /**
  * Поднимает сторожа установки (win-install-watch.ts) отдельным процессом, который переживёт выход
- * IDE. Рабочая папка - временная: унаследуй он папку IDE (ярлык открывает её в папке установки),
- * он держал бы её занятой всё время установки. Сбывается номером процесса, когда сторож запущен;
- * не запустился - ошибка, и IDE не выходит впустую.
+ * IDE (startLastingPowerShell). Рабочая папка - временная: унаследуй он папку IDE (ярлык открывает
+ * её в папке установки), он держал бы её занятой всё время установки. Сбывается номером процесса,
+ * когда сторож уже выполняется; не пошёл - ошибка, и IDE не выходит впустую.
  */
-export const watchInstaller = (plan: InstallWatchPlan): Promise<number | undefined> =>
-  new Promise((resolve, reject) => {
-    const child = spawn(
-      'powershell.exe',
-      ['-NoProfile', '-NonInteractive', '-Command', installWatchScript(plan)],
-      { detached: true, stdio: 'ignore', cwd: plan.workDir },
+export const watchInstaller = (plan: InstallWatchPlan): Promise<number> =>
+  startLastingPowerShell({
+    name: 'agentic-workstation-update',
+    script: installWatchScript(plan),
+    dir: plan.workDir,
+    readyMs: WATCHER_READY_MS,
+  }).catch((error: unknown) => {
+    throw new UpdateError(
+      'install',
+      `Не запустился сторож установки обновления: ${error instanceof Error ? error.message : String(error)}`,
     )
-
-    child.once('error', () =>
-      reject(new UpdateError('install', 'Не запустился сторож установки обновления')),
-    )
-    child.once('spawn', () => {
-      child.unref()
-      resolve(child.pid)
-    })
   })

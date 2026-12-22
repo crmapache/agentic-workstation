@@ -1,9 +1,11 @@
 import { spawn, execFile } from 'node:child_process'
 import type { SpawnOptions } from 'node:child_process'
+import { tmpdir } from 'node:os'
 import { promisify } from 'node:util'
 
 import { IS_MAC } from '../platform'
 import { SHOWS_WINDOW } from '../windows/console-hide'
+import { startLastingPowerShell } from '../windows/lasting-powershell'
 import { psQuote } from '../windows/powershell'
 import { macAppOf, relaunchArgs } from './debug-bar'
 import type { BrowserProcess } from './debug-bar'
@@ -110,20 +112,37 @@ const windowsWaiter = (browser: BrowserProcess, seconds: number): string => {
   ].join('\n')
 }
 
+/** Сколько ждать помощника на Windows: IDE в это время уже выходит. */
+const WAITER_READY_MS = 15_000
+
 /**
  * IDE выходит посреди перезапуска: браузер уже попросили выйти (или человек выходит сам), и
  * запустить его снова некому. Ждать выхода остаётся отдельный процесс без IDE - тот же срок, тот
  * же запуск. Ответ - номер этого процесса (он теперь ждёт за IDE); не запустился - null.
  */
-export const handOffRelaunch = (browser: BrowserProcess, untilMs: number): number | null => {
+export const handOffRelaunch = async (
+  browser: BrowserProcess,
+  untilMs: number,
+): Promise<number | null> => {
   const seconds = Math.max(1, Math.ceil(untilMs / 1000))
-  const child = IS_MAC
-    ? spawn('/bin/sh', ['-c', macWaiter(browser, seconds)], { detached: true, stdio: 'ignore' })
-    : spawn(
-        'powershell.exe',
-        ['-NoProfile', '-NonInteractive', '-Command', windowsWaiter(browser, seconds)],
-        { detached: true, stdio: 'ignore' },
-      )
+
+  if (!IS_MAC) {
+    return startLastingPowerShell({
+      name: 'agentic-workstation-browser',
+      script: windowsWaiter(browser, seconds),
+      dir: tmpdir(),
+      readyMs: WAITER_READY_MS,
+    }).catch((error: unknown) => {
+      console.warn('[browser] помощник перезапуска не запустился', error)
+
+      return null
+    })
+  }
+
+  const child = spawn('/bin/sh', ['-c', macWaiter(browser, seconds)], {
+    detached: true,
+    stdio: 'ignore',
+  })
 
   child.once('error', (error) =>
     console.warn('[browser] помощник перезапуска не запустился', error),

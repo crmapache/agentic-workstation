@@ -72,7 +72,7 @@ const setup = (
     handOff: (browser, untilMs) => {
       handedOff.push([browser, untilMs])
 
-      return 4242
+      return Promise.resolve(4242)
     },
     changed,
   }
