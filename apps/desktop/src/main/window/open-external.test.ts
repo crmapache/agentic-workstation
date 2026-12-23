@@ -1,8 +1,10 @@
 import { it, vi, expect, describe } from 'vitest'
 
-import { isExternalWebUrl } from './open-external'
+import { openPersonLink, isExternalWebUrl } from './open-external'
 
-vi.mock('electron', () => ({ shell: { openExternal: vi.fn() } }))
+const openExternal = vi.hoisted(() => vi.fn())
+
+vi.mock('electron', () => ({ shell: { openExternal } }))
 
 describe('адрес наружу', () => {
   it('сайт открывается, файл, шара и чужая схема - нет', () => {
@@ -13,5 +15,12 @@ describe('адрес наружу', () => {
     expect(isExternalWebUrl('vscode://open')).toBe(false)
     expect(isExternalWebUrl('HTTPS://EXAMPLE.COM')).toBe(true)
     expect(isExternalWebUrl('not a url')).toBe(false)
+  })
+
+  it('письмо открывает только нажатие человека, чужая схема - никогда', () => {
+    expect(openPersonLink('mailto:max@example.com?subject=Hi')).toBe(true)
+    expect(openExternal).toHaveBeenCalledTimes(1)
+    expect(openPersonLink('file:///etc/passwd')).toBe(false)
+    expect(openExternal).toHaveBeenCalledTimes(1)
   })
 })

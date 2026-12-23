@@ -1,5 +1,7 @@
 import { z } from 'zod'
 
+import type { PairRequest } from './account-api.ts'
+
 /**
  * API облака IDE (ADR 0102): сервер хранит записи аккаунта шифром и ничего в них не читает.
  * Запись - id и непрозрачный blob; версия (rev) - счётчик аккаунта, растёт с каждой принятой
@@ -39,12 +41,6 @@ export const MAX_WAIT_SECONDS = 25
 export const MAX_ACCOUNT_RECORDS = 50_000
 
 /**
- * Потолок шифра одного аккаунта (сумма длин blob): без него 50 000 записей по 96 КиБ - почти
- * 5 ГиБ на один бесплатный ключ. Доске с тысячами карточек хватает с большим запасом.
- */
-export const MAX_ACCOUNT_BYTES = 64 * 1024 * 1024
-
-/**
  * Файлы комментариев трекера (ADR 0236) лежат в облаке частями отдельно от записей: запись
  * держит до 96 КиБ, а скриншот - мегабайты. Часть - байты шифром ключа аккаунта под id
  * `<id файла>.<номер части>`; сервер видит только id и размер. Записи ссылаются на файл, части
@@ -69,10 +65,12 @@ export const MAX_PART_BYTES = FILE_PART_BYTES + 29
 export const MAX_FILE_BYTES = 50 * 1024 * 1024
 
 /**
- * Потолок частей одного аккаунта (сумма длин шифра): место сервера общее, а ключ бесплатен.
- * Удалённые файлы через 30 дней уходят из облака сами и место освобождают.
+ * Чьё место занимает часть: файл комментария или артефакт. Содержимого сервер не читает - вид
+ * называет сама IDE, и нужен он только, чтобы показать человеку, на что ушло место.
  */
-export const MAX_ACCOUNT_PART_BYTES = 2 * 1024 * 1024 * 1024
+export const PART_POOLS = ['files', 'artifacts'] as const
+
+export type PartPool = (typeof PART_POOLS)[number]
 
 /** Сколько частей удаляет один запрос. */
 export const MAX_DELETE_PARTS = 500
@@ -117,7 +115,20 @@ export type PushResponse = { rev: number; results: PushResult[] }
 export type PulledRecord = { id: string; rev: number; blob: string }
 
 /** Страница забора: записи с версией больше since по порядку; more - есть ещё страница. */
-export type PullResponse = { rev: number; records: PulledRecord[]; more: boolean }
+export type PullResponse = {
+  rev: number
+  records: PulledRecord[]
+  more: boolean
+  /** Новый компьютер просит ключ аккаунта (ADR 0276); у прежнего сервера поля нет. */
+  pairing?: PairRequest | null
+  /** Что IDE пришлёт в следующем заборе (`pairing=`), чтобы её разбудили только новостью. */
+  pairingStamp?: string
+  /**
+   * Счётчик комментариев к публичным страницам аккаунта (ADR 0279): вырос - ветки перечитывают.
+   * Приходит, только если IDE назвала свой (`pages=`).
+   */
+  pagesRevision?: number
+}
 
 /** Сведения сервера: проверка, что адрес - наше облако, и версия протокола. */
 export type CloudInfo = { service: 'agentic-workstation-cloud'; protocol: 1 }
@@ -125,7 +136,8 @@ export type CloudInfo = { service: 'agentic-workstation-cloud'; protocol: 1 }
 /**
  * Коды отказа. account-full (507) - место аккаунта кончилось, повтор той же пачки не поможет;
  * server-full (507) - кончился диск сервера, это не вина аккаунта, повторить позже; server -
- * 500 при сбое и 503, когда сервер перегружен (повторить позже).
+ * 500 при сбое и 503, когда сервер перегружен (повторить позже). records-full (507) - записей больше
+ * MAX_ACCOUNT_RECORDS: чистка файлов от этого не помогает.
  */
 export type CloudErrorCode =
   | 'bad-request'
@@ -135,9 +147,19 @@ export type CloudErrorCode =
   | 'method-not-allowed'
   | 'too-large'
   | 'account-full'
+  | 'records-full'
   | 'server-full'
   | 'rate-limited'
   | 'server'
+  // Аккаунт по почте (ADR 0276): вход устарел; у почты другой аккаунт; компьютер убрали из списка;
+  // аккаунту нужен ключ устройства, а его нет или он незнаком; аккаунт удалён - навсегда.
+  | 'signed-out'
+  | 'email-taken'
+  | 'device-removed'
+  | 'device-unknown'
+  | 'account-deleted'
+  // Публичная страница открыта из другого аккаунта (ADR 0279): закрыть её может только он.
+  | 'other-account'
 
 /** Ошибка API: код для IDE и слова для журнала. */
 export type CloudError = { error: CloudErrorCode; message: string }

@@ -12,6 +12,9 @@ import { JsonFile } from '../storage/json-file'
  * смена провайдера действует со следующего вопроса, без перезапуска.
  */
 export class ServiceAiService {
+  /** Кому, кроме окна, нужна каждая правка: синхронизация настроек (ADR 0280). */
+  onChanged: () => void = () => undefined
+
   private constructor(
     private current: ServiceAi,
     private readonly file: JsonFile<ServiceAi>,
@@ -48,6 +51,7 @@ export class ServiceAiService {
     await this.file.write(next)
     this.current = next
     this.onChange(next)
+    this.onChanged()
 
     return next
   }

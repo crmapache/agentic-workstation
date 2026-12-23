@@ -16,6 +16,7 @@
     "src/shared/**/*",
     "src/native-host/**/*",
     "electron.vite.config.ts",
+    "artifact-page.vite.ts",
     "native-host.vite.ts",
     "pdfjs-assets.vite.ts",
     "vitest.config.mts"

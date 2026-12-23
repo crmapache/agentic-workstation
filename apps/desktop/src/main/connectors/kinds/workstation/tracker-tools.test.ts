@@ -15,7 +15,7 @@ import type { Scenario } from '@shared/scenarios'
 import type { WorkspaceState } from '@shared/workspace'
 
 import type { SourceLaunch } from '../../connector-source'
-import { TrackerFileStore } from '../../../tracker/tracker-files'
+import { FileStore } from '../../../cloud/file-store'
 import { TrackerRuns } from '../../../tracker/tracker-runs'
 import { trackerKit } from '../../../tracker/tracker-test-kit'
 import { WorkstationLink } from '../../../workstation/workstation-link'
@@ -81,7 +81,7 @@ type Json = Record<string, unknown> & { id: string }
  */
 const ideOf = async (allowed?: (path: string) => boolean) => {
   const filesRoot = await mkdtemp(join(tmpdir(), 'aw-tool-files-'))
-  const store = new TrackerFileStore(filesRoot)
+  const store = new FileStore(filesRoot)
   const kit = await trackerKit({ files: store })
   const shelf = [scenario('plan', ['card']), scenario('review', ['card', 'focus'])]
   const queues: ScenarioQueue[] = []
@@ -186,6 +186,9 @@ const ideOf = async (allowed?: (path: string) => boolean) => {
     calendar: () => null,
     updates: {} as UpdatesPort,
     harness: () => null,
+    artifacts: () => {
+      throw new Error('артефактов в этой проверке нет')
+    },
   }
   const link = new WorkstationLink()
 

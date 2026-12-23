@@ -2,10 +2,10 @@ import type { TrackerDue } from '@shared/tracker'
 import type { TrackerFile, TrackerChecks, TrackerComment } from '@shared/tracker-comments'
 import { dueKey } from '@shared/tracker-repeat'
 
+import type { FileFacts } from '../cloud/file-sync'
 import { authorOf, resolutionOf } from './tracker-authors'
 import { statusOf } from './tracker-comment-ops'
-import { uploadedTo } from './tracker-file-parts'
-import type { FileFacts } from './tracker-file-sync'
+import { isErased, uploadedTo } from './tracker-file-parts'
 import type { TrackerRecord } from './tracker-records'
 import { textOf, valueOf, numberOf } from './tracker-records'
 import type { TrackerTree } from './tracker-tree'
@@ -13,7 +13,8 @@ import { dueValue } from './tracker-view'
 
 /** Файл комментария для окна и модели: где его байты сейчас и что мешает своему уйти. */
 export const fileOf = (record: TrackerRecord, facts: FileFacts): TrackerFile => {
-  const local = facts.present(record.id)
+  const erased = isErased(record)
+  const local = !erased && facts.present(record.id)
   const inCloud = facts.account !== null && uploadedTo(record) === facts.account
 
   return {
@@ -21,8 +22,8 @@ export const fileOf = (record: TrackerRecord, facts: FileFacts): TrackerFile => 
     name: textOf(record, 'name') || 'file',
     size: numberOf(record, 'size') ?? 0,
     type: textOf(record, 'type') || 'application/octet-stream',
-    state: local ? 'local' : inCloud ? 'cloud' : 'pending',
-    uploading: local && !inCloud,
+    state: erased ? 'erased' : local ? 'local' : inCloud ? 'cloud' : 'pending',
+    uploading: local && !inCloud && !facts.stays(record.id),
     problem: local && !inCloud ? facts.problem(record.id) : null,
   }
 }

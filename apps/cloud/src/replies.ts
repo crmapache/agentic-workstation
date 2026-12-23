@@ -1,11 +1,4 @@
-import type {
-  CloudError,
-  PullResponse,
-  PushResponse,
-  CloudErrorCode,
-  PutPartResponse,
-  DeletePartsResponse,
-} from '@agentic-workstation/cloud-protocol/api'
+import type { CloudError, CloudErrorCode } from '@agentic-workstation/cloud-protocol/api'
 
 import type { Take } from './rate-limit.ts'
 
@@ -26,6 +19,14 @@ const STATUS: Record<CloudErrorCode, number> = {
   'too-large': 413,
   'rate-limited': 429,
   server: 500,
+  'signed-out': 401,
+  'email-taken': 409,
+  'device-removed': 403,
+  'device-unknown': 403,
+  // Gone: аккаунт удалён навсегда, повтор ничего не изменит.
+  'account-deleted': 410,
+  'other-account': 409,
+  'records-full': 507,
   // Insufficient Storage: место аккаунта кончилось, повтор той же пачки не поможет.
   'account-full': 507,
   // Тот же статус, но кончился диск сервера - не вина аккаунта; IDE различает по коду.
@@ -42,9 +43,8 @@ export const failure = (
   status: number = STATUS[error],
 ): CloudResponse => ({ status, json: { error, message } satisfies CloudError })
 
-export const ok = (
-  json: PushResponse | PullResponse | PutPartResponse | DeletePartsResponse,
-): CloudResponse => ({ status: 200, json })
+/** Удачный ответ: тип тела называет маршрут, чтобы разошедшийся с протоколом не собрался. */
+export const ok = <T extends object>(json: T): CloudResponse => ({ status: 200, json })
 
 /** Байты части файла: 200 с телом как есть. */
 export const octets = (bytes: Buffer): CloudResponse => ({ status: 200, bytes })

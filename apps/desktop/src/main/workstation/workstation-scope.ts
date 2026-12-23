@@ -5,6 +5,7 @@ import type {
   TasksPort,
   TrackerPort,
   ProjectsPort,
+  ArtifactsPort,
   WorkstationPorts,
   ScopedScenariosPort,
 } from './workstation-link'
@@ -224,6 +225,41 @@ const scopedPanel = (port: PanelPort, allowed: (path: string) => boolean): Panel
 }
 
 /**
+ * Артефакты - страниц разрешённых проектов: сделанная в закрытом проекте не видна и по id. Страница
+ * вне проекта и с другого компьютера (там пути свои) открыта: закрывать её не от кого.
+ */
+const scopedArtifacts = (
+  port: ArtifactsPort,
+  allowed: (path: string) => boolean,
+): ArtifactsPort => {
+  const isOpen = (id: string) => {
+    const path = port.projectOf(id)
+
+    return path === null || allowed(path)
+  }
+  const check = (id: string) => {
+    if (!isOpen(id)) throw closed(port.projectOf(id) ?? id)
+  }
+
+  return {
+    has: (id) => port.has(id) && isOpen(id),
+    projectOf: (id) => port.projectOf(id),
+    card: (id) => (isOpen(id) ? port.card(id) : null),
+    list: (path) => port.list(path).filter((card) => isOpen(card.id)),
+    save: (request) => {
+      if (request.id !== null) check(request.id)
+      if (request.project && !allowed(request.project.path)) throw closed(request.project.path)
+
+      return port.save(request)
+    },
+    read: (id) => (check(id), port.read(id)),
+    threads: (id) => (check(id), port.threads(id)),
+    reply: (id, ...rest) => (check(id), port.reply(id, ...rest)),
+    share: (id, access) => (check(id), port.share(id, access)),
+  }
+}
+
+/**
  * Порты самой IDE в пределах проектов, где человек оставил коннектор (ADR 0090): сужение по
  * проектам - не только видимость сервера, но и граница того, чем разговор управляет. Разговор
  * проекта A не трогает очереди, задания, доску трекера и разговоры проекта B, где коннектор
@@ -238,6 +274,7 @@ export const scopedPorts = (
   tasks: scopedTasks(ports.tasks, allowed),
   tracker: scopedTracker(ports.tracker, allowed),
   panels: () => ports.panels().map((port) => scopedPanel(port, allowed)),
+  artifacts: () => scopedArtifacts(ports.artifacts(), allowed),
   // Календарь и обновление - на всю IDE, а не на проект: сужать нечего.
   calendar: ports.calendar,
   updates: ports.updates,

@@ -387,7 +387,7 @@ describe('облако: пределы и неверные запросы', () =
     expect(reply).toMatchObject({ status: 413, json: { error: 'too-large' } })
   })
 
-  it('аккаунт полон - 507 account-full, пачка не записана; правки старого идут', async () => {
+  it('записей больше потолка - 507 records-full, пачка не записана; правки старого идут', async () => {
     await start({ maxAccountRecords: 3 })
 
     expect((await push(laptop, fresh(laptop, 1, 2))).json.rev).toBe(2)
@@ -397,7 +397,7 @@ describe('облако: пределы и неверные запросы', () =
       ...fresh(laptop, 3, 2),
     ])
 
-    expect(full).toMatchObject({ status: 507, json: { error: 'account-full' } })
+    expect(full).toMatchObject({ status: 507, json: { error: 'records-full' } })
     expect((await pull(laptop, '?since=0')).json).toMatchObject({ rev: 2 })
 
     expect((await push(laptop, fresh(laptop, 3, 1))).json.rev).toBe(3)

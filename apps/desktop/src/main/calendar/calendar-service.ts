@@ -21,14 +21,14 @@ import { MINUTE_MS } from '@shared/time-units'
 
 import { findMeeting } from './calendar-lookup'
 import type { FoundMeeting } from './calendar-lookup'
-import { keepMoves, movesBetween } from './calendar-moves'
+import { clashedIn, keepMoves, movesBetween } from './calendar-moves'
 import { overlapCard, overlapNews } from './calendar-notify'
 import { overlapBrief } from './calendar-overlap-brief'
 import type { SourceResult } from './calendar-snapshot'
 import { syncAfter, replaceCovered, isSuspiciousEmpty } from './calendar-snapshot'
 import { sourceOfDraft } from './calendar-source-draft'
 import type { StoredEvents, CalendarStore, StoredCalendar } from './calendar-store'
-import { icsSecretKey } from './calendar-store'
+import { withSource, icsSecretKey, withoutSources } from './calendar-store'
 import { touches, keptWindow, directWindow } from './calendar-window'
 
 /** Сколько начал накладок впереди отдавать окну: дальше листать к ним незачем. */
@@ -97,6 +97,16 @@ export class CalendarService {
 
   get sources(): readonly CalendarSource[] {
     return this.calendar.sources
+  }
+
+  /** Приехавшие, которых здесь не захотели: на других компьютерах они остаются. */
+  get hidden(): readonly string[] {
+    return this.calendar.hidden
+  }
+
+  /** Источники, которые здесь можно читать: приехавшим (ADR 0280) ещё не дали входа. */
+  get readable(): readonly CalendarSource[] {
+    return this.calendar.sources.filter((source) => !source.needsSetup)
   }
 
   /** Формат часов IDE на момент карточки: правка в Settings действует со следующей. */
@@ -232,10 +242,7 @@ export class CalendarService {
     const { source, changed } = result
 
     this.calendar = {
-      ...this.calendar,
-      sources: previous
-        ? this.calendar.sources.map((one) => (one.id === id ? source : one))
-        : [...this.calendar.sources, source],
+      ...withSource(this.calendar, source),
       sync: changed ? { ...this.calendar.sync, [id]: IDLE_SYNC } : this.calendar.sync,
     }
 
@@ -245,11 +252,16 @@ export class CalendarService {
     return { outcome: { ok: true, state: this.state(), id }, changed }
   }
 
+  /** Источник, каким он стал на другом компьютере аккаунта; входа и адреса он не меняет. */
+  async adopt(source: CalendarSource): Promise<void> {
+    this.calendar = withSource(this.calendar, source)
+    await this.persist()
+  }
+
   async patch(id: string, patch: CalendarSourcePatch): Promise<CalendarState> {
-    this.calendar = {
-      ...this.calendar,
-      sources: this.calendar.sources.map((one) => (one.id === id ? { ...one, ...patch } : one)),
-    }
+    const source = this.source(id)
+
+    if (source) this.calendar = withSource(this.calendar, { ...source, ...patch })
     this.revision += 1
     this.upcoming = this.upcomingStarts()
     await this.persist()
@@ -257,20 +269,29 @@ export class CalendarService {
     return this.state()
   }
 
+  /**
+   * Человек убрал источник. Приехавший с другого компьютера и здесь не подключённый - только отсюда:
+   * там он работает (ADR 0280).
+   */
   async remove(id: string): Promise<CalendarState> {
-    const { [id]: _gone, ...sync } = this.calendar.sync
-
-    this.calendar = {
-      ...this.calendar,
-      sources: this.calendar.sources.filter((one) => one.id !== id),
-      sync,
-    }
-    this.phases.delete(id)
-    await this.deps.store.vault.set(icsSecretKey(id), null).catch(() => undefined)
-    await this.replaceEvents(id, null)
-    await this.persist()
+    if (this.source(id)?.needsSetup)
+      this.calendar = { ...this.calendar, hidden: [...this.calendar.hidden, id] }
+    await this.drop([id])
 
     return this.state()
+  }
+
+  /** Источники уходят со входом и снимком. */
+  async drop(ids: readonly string[]): Promise<void> {
+    if (ids.length === 0) return
+
+    this.calendar = withoutSources(this.calendar, ids)
+    for (const id of ids) {
+      this.phases.delete(id)
+      await this.deps.store.vault.set(icsSecretKey(id), null).catch(() => undefined)
+      await this.replaceEvents(id, null)
+    }
+    await this.persist()
   }
 
   async setSettings(patch: Partial<CalendarSettings>): Promise<CalendarState> {
@@ -321,7 +342,7 @@ export class CalendarService {
             covered: result.covered,
             now,
             byTitle: isAiSourceKind(source.kind),
-            clashed: this.clashedAt(now),
+            clashed: clashedIn(this.overlapsAhead().filter((view) => view.end > now)),
           })
         : []
 
@@ -338,21 +359,6 @@ export class CalendarService {
 
     this.announce(now)
     await this.persist()
-  }
-
-  /** Стояло ли событие в накладке до этого чтения: встреча его источника, то же время и название. */
-  private clashedAt(now: number): (event: CalendarEvent) => boolean {
-    const clashing = this.overlapsAhead()
-      .filter((view) => view.end > now)
-      .flatMap((view) => [view.a, view.b])
-
-    return (event) =>
-      clashing.some(
-        (meeting) =>
-          meeting.sourceIds.includes(event.sourceId) &&
-          Math.abs(meeting.event.start - event.start) < MINUTE_MS &&
-          normalTitle(meeting.event.title) === normalTitle(event.title),
-      )
   }
 
   /** Начала непросмотренных накладок впереди, по порядку. */

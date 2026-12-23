@@ -91,7 +91,7 @@ export class CalendarSync {
 
   /** Синк источника или всех; withAi - и тех, что читает ИИ. */
   sync(sourceId: string | null, withAi: boolean): void {
-    for (const source of this.service.sources) {
+    for (const source of this.service.readable) {
       if (sourceId !== null && source.id !== sourceId) continue
       if (isAi(source)) {
         if (withAi || sourceId !== null) this.enqueueAi(source, BY_PERSON)
@@ -108,7 +108,7 @@ export class CalendarSync {
   syncFromAi(withAi: boolean): number {
     let started = 0
 
-    for (const source of this.service.sources) {
+    for (const source of this.service.readable) {
       if (!isAi(source)) {
         void this.runDirect(source)
         started += 1
@@ -209,7 +209,7 @@ export class CalendarSync {
   private syncDirect(staleMs: number): void {
     const now = this.now()
 
-    for (const source of this.service.sources) {
+    for (const source of this.service.readable) {
       const lastOk = this.service.lastOkAt(source.id)
 
       if (!isAi(source) && (staleMs === 0 || lastOk === null || now - lastOk > staleMs)) {

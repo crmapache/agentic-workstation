@@ -1,5 +1,9 @@
+import type { AccountEventContract, AccountInvokeContract } from './account.contract'
+import { ACCOUNT_EVENTS, ACCOUNT_CHANNELS } from './account.contract'
 import type { AgentEventContract, AgentInvokeContract } from './agent.contract'
 import { AGENT_EVENTS, AGENT_CHANNELS } from './agent.contract'
+import type { ArtifactsEventContract, ArtifactsInvokeContract } from './artifacts.contract'
+import { ARTIFACTS_EVENTS, ARTIFACTS_CHANNELS } from './artifacts.contract'
 import type { CalendarEventContract, CalendarInvokeContract } from './calendar.contract'
 import { CALENDAR_EVENTS, CALENDAR_CHANNELS } from './calendar.contract'
 import type { ClaudeComposerInvokeContract } from './claude-composer.contract'
@@ -60,6 +64,11 @@ import type { SecretsEventContract, SecretsInvokeContract } from './secrets.cont
 import { SECRETS_EVENTS, SECRETS_CHANNELS } from './secrets.contract'
 import type { ServiceAiEventContract, ServiceAiInvokeContract } from './service-ai.contract'
 import { SERVICE_AI_EVENTS, SERVICE_AI_CHANNELS } from './service-ai.contract'
+import type {
+  SettingsSyncEventContract,
+  SettingsSyncInvokeContract,
+} from './settings-sync.contract'
+import { SETTINGS_SYNC_EVENTS, SETTINGS_SYNC_CHANNELS } from './settings-sync.contract'
 import type { SoundsEventContract, SoundsInvokeContract } from './sounds.contract'
 import { SOUNDS_EVENTS, SOUNDS_CHANNELS } from './sounds.contract'
 import type { StatisticsEventContract, StatisticsInvokeContract } from './statistics.contract'
@@ -113,9 +122,12 @@ export type AreaInvokeContract = AgentInvokeContract &
   InboxInvokeContract &
   OpenModelsInvokeContract &
   TrackerInvokeContract &
+  AccountInvokeContract &
+  ArtifactsInvokeContract &
   CloudInvokeContract &
   CalendarInvokeContract &
   SecretsInvokeContract &
+  SettingsSyncInvokeContract &
   HarnessInvokeContract &
   CliUpdatesInvokeContract
 
@@ -145,9 +157,12 @@ export type AreaEventContract = AgentEventContract &
   InboxEventContract &
   OpenModelsEventContract &
   TrackerEventContract &
+  AccountEventContract &
+  ArtifactsEventContract &
   CloudEventContract &
   CalendarEventContract &
   SecretsEventContract &
+  SettingsSyncEventContract &
   HarnessEventContract &
   CliUpdatesEventContract
 
@@ -184,9 +199,12 @@ export const AREA_CHANNELS = {
   ...INBOX_CHANNELS,
   ...OPEN_MODELS_CHANNELS,
   ...TRACKER_CHANNELS,
+  ...ACCOUNT_CHANNELS,
+  ...ARTIFACTS_CHANNELS,
   ...CLOUD_CHANNELS,
   ...CALENDAR_CHANNELS,
   ...SECRETS_CHANNELS,
+  ...SETTINGS_SYNC_CHANNELS,
   ...HARNESS_CHANNELS,
   ...CLI_UPDATES_CHANNELS,
 } satisfies Record<keyof AreaInvokeContract, true>
@@ -219,9 +237,12 @@ export const AREA_EVENTS = {
   ...INBOX_EVENTS,
   ...OPEN_MODELS_EVENTS,
   ...TRACKER_EVENTS,
+  ...ACCOUNT_EVENTS,
+  ...ARTIFACTS_EVENTS,
   ...CLOUD_EVENTS,
   ...CALENDAR_EVENTS,
   ...SECRETS_EVENTS,
+  ...SETTINGS_SYNC_EVENTS,
   ...HARNESS_EVENTS,
   ...CLI_UPDATES_EVENTS,
 } satisfies Record<keyof AreaEventContract, true>

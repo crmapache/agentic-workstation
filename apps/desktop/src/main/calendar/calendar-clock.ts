@@ -94,7 +94,7 @@ export class CalendarClock {
 
     const { read, remind } = morningPlan(
       settings,
-      this.service.sources,
+      this.service.readable,
       (id) => this.service.lastOkAt(id),
       now,
     )
@@ -158,7 +158,7 @@ export class CalendarClock {
 
     const left = this.service
       .state()
-      .sources.filter((source) => leftForScreen(source, now))
+      .sources.filter((source) => !source.needsSetup && leftForScreen(source, now))
       .map((source) => source.id)
     const card = this.notices.openId(`${AWAY_CARD}${localDay(now)}:`)
 

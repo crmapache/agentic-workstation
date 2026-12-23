@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Search, CaseSensitive } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
+import { CodeField } from '@agentic-workstation/ui/CodeField'
 import { CodeSnippet } from '@agentic-workstation/ui/CodeSnippet'
 import { IconButton } from '@agentic-workstation/ui/IconButton'
 import { ProgressBar } from '@agentic-workstation/ui/ProgressBar'
@@ -31,6 +32,7 @@ export const FieldsSection = () => {
   const [chatQuery, setChatQuery] = useState('')
   const [branch, setBranch] = useState('main')
   const [note, setNote] = useState('')
+  const [code, setCode] = useState('482')
 
   return (
     <ShowcaseSection title={t('sections.fields')}>
@@ -71,6 +73,12 @@ export const FieldsSection = () => {
           error={t('samples.fieldError')}
           onChange={setBranch}
         />
+      </Specimen>
+
+      <Specimen label={t('specimens.codeField')} layout="column">
+        <CodeField label={t('samples.codeField')} value={code} onChange={setCode} />
+        <CodeField label={t('samples.codeField')} value={code} invalid onChange={setCode} />
+        <CodeField label={t('samples.codeField')} value="482916" disabled onChange={setCode} />
       </Specimen>
 
       <Specimen label={t('specimens.textArea')} layout="column">

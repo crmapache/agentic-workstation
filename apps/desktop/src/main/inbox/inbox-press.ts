@@ -12,7 +12,7 @@ import type { TaskOutcome } from '@shared/tasks'
 import { pressedNote, runPressNote } from '../tasks/task-briefing'
 import type { TaskAnswer } from '../tasks/task-desk'
 import type { TaskService } from '../tasks/task-service'
-import { isCardReference } from './inbox-cards'
+import { isCardReference, isArtifactReference } from './inbox-cards'
 import type { InboxCards } from './inbox-cards'
 
 /** Разговор панели, приславший уведомление: куда вернуть нажатие кнопки. */
@@ -184,6 +184,12 @@ export class InboxPress {
       await cards.reveal(card)
 
       return this.ok()
+    }
+
+    if (isArtifactReference(target)) {
+      host.markRead([item.id])
+
+      return host.cards()?.openArtifact(target) ? this.ok() : { ok: false, code: 'openFailed' }
     }
 
     const opened = /^https?:\/\//i.test(target)

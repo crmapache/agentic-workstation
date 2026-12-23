@@ -5,7 +5,10 @@ export type CloudBook = SyncCollection & {
   /** Виды записей книги в аккаунте: у двух книг одного аккаунта они не пересекаются. */
   readonly kinds: readonly string[]
   readonly account: string | null
-  switchAccount: (account: string) => void
+  /** Живёт ли книга в этом аккаунте; новая книга - ни в каком. */
+  belongsTo: (account: string) => boolean
+  /** keepHere - прежние записи каких книг остаются только на этом компьютере (ADR 0276). */
+  switchAccount: (account: string, keepHere?: (book: CloudBook) => boolean) => void
   /** Подписка на перемены: local - своя правка, её надо отправить. Возвращает отписку. */
   onChange: (listener: (change: string) => void) => () => void
 }
@@ -40,9 +43,18 @@ export class CloudBooks implements CloudBook {
     return this.books.find((book) => book.account !== null)?.account ?? null
   }
 
+  /**
+   * Принадлежность - у каждой книги своя: книга, добавленная в IDE позже остальных, ещё ни в каком
+   * аккаунте, и по «первому известному» она так и осталась бы без облака.
+   */
+  belongsTo(account: string): boolean {
+    return this.books.every((book) => book.belongsTo(account))
+  }
+
   /** Другой аккаунт - только тем книгам, что жили не в нём: остальным заново слать нечего. */
-  switchAccount(account: string) {
-    for (const book of this.books) if (book.account !== account) book.switchAccount(account)
+  switchAccount(account: string, keepHere?: (book: CloudBook) => boolean) {
+    for (const book of this.books)
+      if (!book.belongsTo(account)) book.switchAccount(account, keepHere)
   }
 
   onChange(listener: (change: string) => void): () => void {

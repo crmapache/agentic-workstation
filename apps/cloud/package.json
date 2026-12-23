@@ -18,6 +18,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@agentic-workstation/artifact-kit": "workspace:*",
     "@agentic-workstation/cloud-protocol": "workspace:*",
     "zod": "4.6.7"
   },

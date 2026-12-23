@@ -4,6 +4,7 @@ import type { ProviderId } from '@shared/providers'
 
 import type { CloudFiles } from '../cloud/cloud-parts'
 import type { CloudWatcher } from '../cloud/cloud-setup'
+import { FileStore } from '../cloud/file-store'
 import type { IdePrefsService } from '../ide-prefs/ide-prefs-service'
 import { broadcast } from '../ipc/broadcast'
 import { askProviderOf } from '../providers/ask-provider'
@@ -15,11 +16,11 @@ import type { StoredTracker } from './tracker-book'
 import { TrackerBook } from './tracker-book'
 import { TrackerFileDesk } from './tracker-file-desk'
 import { TrackerFileSync } from './tracker-file-sync'
-import { TrackerFileStore } from './tracker-files'
 import { TrackerRuns } from './tracker-runs'
 import { TrackerService } from './tracker-service'
 import type { TrackerSorts } from './tracker-sorts'
 import { trackerSorts } from './tracker-sorts'
+import { TrackerTree } from './tracker-tree'
 
 export type TrackerRuntime = {
   tracker: TrackerService
@@ -32,6 +33,12 @@ export type TrackerRuntime = {
   watcher: CloudWatcher
   /** Файлы комментариев (ADR 0236): окну и модели - положить, скачать, показать, открыть. */
   files: TrackerFileDesk
+  /** Сколько проектов держат на доске хотя бы одну живую карточку. */
+  boardCount: () => number
+  /** Убрать удалённые файлы из облака и с диска сейчас, а не со следующим обходом. */
+  purgeFiles: () => Promise<void>
+  /** Скачать файлы комментариев, которых здесь нет (перед сменой аккаунта); сколько не вышло. */
+  gatherFiles: () => Promise<number>
   /** Части файлов в облаке: проводка IDE подключает облако, когда оно поднялось. */
   connectFiles: (cloud: () => CloudFiles | null) => void
   /**
@@ -67,7 +74,7 @@ export const startTracker = async (setup: {
     new JsonFile<StoredTracker>(join(setup.dataDir, 'tracker.json'), { mode: 0o600 }),
   )
   let changed: (() => void) | null = null
-  const store = new TrackerFileStore(join(setup.dataDir, 'tracker-files'))
+  const store = new FileStore(join(setup.dataDir, 'tracker-files'))
 
   await store.scan()
 
@@ -151,6 +158,9 @@ export const startTracker = async (setup: {
       },
     },
     files: new TrackerFileDesk(tracker, store, fileSync),
+    boardCount: () => new TrackerTree(book.records()).busySpaces(),
+    purgeFiles: () => (tracker.isSynced ? fileSync.purge() : Promise.resolve()),
+    gatherFiles: () => fileSync.gather(),
     connectFiles: (cloud) => fileSync.connect(cloud),
     onChanged: (listener) => {
       changed = listener

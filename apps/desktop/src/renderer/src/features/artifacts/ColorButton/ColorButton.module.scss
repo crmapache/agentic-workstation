@@ -1,0 +1,45 @@
+@use '@agentic-workstation/ui/mixins' as *;
+
+.button {
+  @include button-reset;
+
+  display: grid;
+  flex: none;
+  place-content: center;
+  width: var(--size-control-md);
+  height: var(--size-control-md);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  transition: background-color var(--duration-normal) var(--easing-standard);
+
+  &[aria-expanded='true'] {
+    background: var(--color-bg-hover);
+  }
+
+  @media (hover: hover) {
+    &:hover {
+      background: var(--color-bg-hover);
+    }
+  }
+}
+
+.swatch {
+  display: block;
+  width: var(--size-icon-md);
+  height: var(--size-icon-md);
+  border-radius: var(--radius-full);
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+}
+
+.name {
+  padding-left: var(--space-1);
+  color: var(--color-fg-strong);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+}

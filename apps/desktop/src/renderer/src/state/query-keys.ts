@@ -37,7 +37,14 @@ export const QUERY_KEYS = {
   secrets: (projectPath: string) => ['secrets', projectPath],
   harness: (projectPath: string | null) => ['harness', projectPath ?? ''],
   /** Облако IDE (ADR 0102): синхронизация доски, аккаунт. */
+  accountState: ['account', 'state'],
   cloudState: ['cloud', 'state'],
+  /** Артефакты (ADR 0278): полка и страницы, которые пишет ИИ. */
+  artifacts: ['artifacts', 'state'],
+  settingsSync: ['settings-sync'] as const,
+  bigItems: ['big-items'] as const,
+  /** Версии артефакта; показанная - в ключе: вернули другую - список свежий. */
+  artifactVersions: (id: string, shown: string) => ['artifacts', 'versions', id, shown],
   /** Календарь звонков (ADR 0114): источники и синк. */
   calendar: ['calendar', 'state'],
   /** События календаря за период; ревизия - перечитать после перемены. */

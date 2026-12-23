@@ -121,6 +121,17 @@ export const accountOf = (secret: Buffer): CloudAccount => {
   return { secret, publicKey, signingKey, sealKey: derive(secret, 'seal') }
 }
 
+/** Ключ устройства (ADR 0276): своя пара у каждого компьютера, с ключом аккаунта не связана. */
+export const deviceOf = (seed: Buffer): Pick<CloudAccount, 'publicKey' | 'signingKey'> => {
+  const signingKey = createPrivateKey({
+    key: Buffer.concat([ED25519_PKCS8, derive(seed, 'device')]),
+    format: 'der',
+    type: 'pkcs8',
+  })
+
+  return { publicKey: String(createPublicKey(signingKey).export({ format: 'jwk' }).x), signingKey }
+}
+
 /** Короткий id аккаунта для журнала и людей: начало отпечатка открытого ключа. */
 export const accountIdOf = (publicKey: string): string =>
   createHash('sha256').update(publicKey).digest('base64url').slice(0, 12)

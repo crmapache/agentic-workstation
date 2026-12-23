@@ -39,7 +39,7 @@ export type CalendarRuntime = {
    * Телефон (ADR 0232) по нему перечитывает открытый календарь.
    */
   revision: () => number
-  /** Слушатель перемены состояния - один, его ставит проводка IDE (телефон). */
+  /** Слушатели перемены состояния: телефон и синхронизация настроек. */
   onChanged: (listener: () => void) => void
   shutdown: () => void
 }
@@ -114,14 +114,14 @@ export const startCalendar = async (setup: {
 }): Promise<CalendarRuntime> => {
   const vault = await Vault.load(join(setup.dataDir, 'calendar.vault'), ELECTRON_CIPHER)
   let revision = 0
-  let changed: (() => void) | null = null
+  const listeners = new Set<() => void>()
   const service = await CalendarService.load({
     store: CalendarStore.inDir(setup.dataDir, vault),
     now: () => Date.now(),
     onState: (state) => {
       revision += 1
       broadcast('calendar:changed', state)
-      changed?.()
+      for (const listener of listeners) listener()
     },
     post: (item) => setup.inbox.post(item),
     zone: machineZone,
@@ -184,9 +184,7 @@ export const startCalendar = async (setup: {
     },
     signIns: () => signInOptions(setup.secrets),
     revision: () => revision,
-    onChanged: (listener) => {
-      changed = listener
-    },
+    onChanged: (listener) => void listeners.add(listener),
     shutdown: () => {
       unsubscribe()
       powerMonitor.off('resume', resumed)

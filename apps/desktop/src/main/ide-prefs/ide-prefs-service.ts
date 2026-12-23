@@ -12,6 +12,9 @@ import { JsonFile } from '../storage/json-file'
  * Работы спрашивают значение в момент работы: правка действует сразу, без перезапуска.
  */
 export class IdePrefsService {
+  /** Кому, кроме окна, нужна каждая правка: синхронизация настроек (ADR 0280). */
+  onChanged: () => void = () => undefined
+
   private constructor(
     private current: IdePrefs,
     private readonly file: JsonFile<IdePrefs>,
@@ -66,6 +69,7 @@ export class IdePrefsService {
     await this.file.write(next)
     this.current = next
     this.onChange(next)
+    this.onChanged()
 
     return next
   }

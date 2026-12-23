@@ -32,23 +32,62 @@ export const toolKind = (action: ToolAction): ToolKind => {
 /** Вызов ждёт ответа человека или уже ответил: вопрос, на который ещё не ответили, - над полем. */
 const isAnswered = (tool: ToolFeedItem) => tool.status !== 'running'
 
+const PAGE_LINK = /aw:\/\/artifact\/([\w-]+)/
+const PAGE_SAVED = /"saved":\s*true/
+
+/**
+ * Страница, которую сохранил этот вызов (artifact_save, ADR 0278); null - вызов о другом. Узнаётся по
+ * ответу, а не по имени: у провайдеров оно пишется по-разному.
+ */
+export const savedPageId = (tool: ToolFeedItem): string | null => {
+  const { action, status, result } = tool
+  if ((action.kind !== 'mcp' && action.kind !== 'other') || status !== 'done' || !result)
+    return null
+
+  return PAGE_SAVED.test(result.text) ? (PAGE_LINK.exec(result.text)?.[1] ?? null) : null
+}
+
+/** Последнее сохранение каждой страницы: карточка стоит у него, а не у каждой правки. */
+const lastSaves = (items: readonly FeedItem[]): Map<string, string> => {
+  const saves = new Map<string, string>()
+
+  for (const item of items) {
+    const page = item.kind === 'tool' ? savedPageId(item) : null
+    if (page) saves.set(page, item.id)
+  }
+
+  return new Map([...saves].map(([page, id]) => [id, page]))
+}
+
 /**
  * Лента для отрисовки, как в ACC. Подряд идущие вызовы складываются в одну группу, а
  * мысли между ними - в одну карточку THINK, стоящую там, где была первая мысль: «пачка»
  * работы читается двумя строками, а не простынёй. Текст ответа, сообщение, правка,
  * субагент, план разрывают пачку. Скрытые мысли (без текста) не рисуются - о них
- * говорит строка статуса. То, что делал субагент, лежит в его карточке.
+ * говорит строка статуса. То, что делал субагент, лежит в его карточке, а страница, которую он
+ * сохранил, - под ней: её ждёт человек.
  */
 export const buildFeedRows = (items: readonly FeedItem[]): FeedRow[] => {
   const ids = new Set(items.map((item) => item.id))
   const children = new Map<string, FeedItem[]>()
   const rows: FeedRow[] = []
+  const saves = lastSaves(items)
   let tools: ToolFeedItem[] | null = null
   let thoughts: ThinkingFeedItem[] | null = null
 
   const breakBurst = () => {
     tools = null
     thoughts = null
+  }
+  const showPages = (item: ToolFeedItem) => {
+    const artifactId = saves.get(item.id)
+
+    if (artifactId) {
+      breakBurst()
+      rows.push({ kind: 'page', id: `page:${artifactId}`, item, artifactId })
+    }
+
+    for (const child of children.get(item.id) ?? []) if (child.kind === 'tool') showPages(child)
   }
 
   for (const item of items) {
@@ -84,6 +123,7 @@ export const buildFeedRows = (items: readonly FeedItem[]): FeedRow[] => {
           rows.push({ kind: 'tools', id: `group:${item.id}`, items: tools })
         }
 
+        showPages(item)
         continue
       }
 
@@ -91,6 +131,7 @@ export const buildFeedRows = (items: readonly FeedItem[]): FeedRow[] => {
 
       if (kind === 'agent') {
         rows.push({ kind, id: item.id, item, children: children.get(item.id) ?? [] })
+        showPages(item)
       } else if (kind !== 'question' || isAnswered(item)) {
         rows.push({ kind, id: item.id, item })
       }

@@ -1,0 +1,97 @@
+import { randomUUID } from 'node:crypto'
+import { mkdir, writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
+
+import { OWNER } from '@agentic-workstation/artifact-kit/comments/thread'
+import type { ArtifactDoc } from '@agentic-workstation/artifact-kit/schema/document'
+import { filesOf } from '@agentic-workstation/artifact-kit/schema/files'
+
+import type { ReadArtifact, ArtifactsPort } from '../workstation/workstation-link'
+import type { ArtifactConfirm } from './artifact-confirm'
+import type { ArtifactsRuntime } from './artifact-setup'
+
+/** Куда кладётся страница для правки: папка IDE, а не проект - в git человека она не попадёт. */
+const WORK_DIR = 'artifact-work'
+
+/** Страница глазами агента: без того, что добавляет сама IDE (описания файлов, контуры карт). */
+const editable = ({ assets: _assets, maps: _maps, ...page }: ArtifactDoc) => page
+
+/**
+ * Артефакты для инструментов агентов (ADR 0278) - той же службой, что у окна. Наружу (ссылка всем,
+ * ответ гостю) уходит только подтверждённое человеком.
+ */
+export const artifactsPort = (
+  runtime: ArtifactsRuntime,
+  confirm: ArtifactConfirm,
+  dataDir: string,
+): ArtifactsPort => {
+  const { service, contents } = runtime
+  const card = (id: string) => runtime.state().items.find((one) => one.id === id) ?? null
+
+  const read = async (id: string): Promise<ReadArtifact | null> => {
+    const row = service.row(id)
+    const page = row && (await service.page(id))
+    if (!row || !page) return null
+    const dir = join(dataDir, WORK_DIR)
+    const file = join(dir, `${id}.json`)
+    await mkdir(dir, { recursive: true })
+    await writeFile(file, JSON.stringify(editable(page), null, 2), { mode: 0o600 })
+    const sources = [...new Set(filesOf(page.blocks).map(({ src }) => src))]
+    const pictures = await Promise.all(
+      sources.map(async (src) => {
+        const found = await contents.asset(row.version, src)
+
+        return found && { src, name: found.asset.name, path: found.path }
+      }),
+    )
+
+    return { file, pictures: pictures.filter((one) => one !== null) }
+  }
+
+  return {
+    has: (id) => service.row(id) !== null,
+    projectOf: (id) => service.row(id)?.projectPath ?? null,
+    card,
+    list: (path) => {
+      const own = new Set(
+        service
+          .rows()
+          .flatMap((row) => (path === null || row.projectPath === path ? [row.id] : [])),
+      )
+
+      return runtime.state().items.filter((item) => own.has(item.id))
+    },
+    save: (request) => service.save(request),
+    read,
+    threads: (id) => service.threads(id),
+    reply: async (id, threadId, text, resolve) => {
+      const thread = service.threads(id).find((one) => one.id === threadId)
+      // Заметка автора к своей странице наружу не уходит: её подтверждать нечего.
+      if (text && !thread?.mine && !(await confirm.reply(service.row(id)?.title ?? '', text)))
+        return false
+      if (text) {
+        const message = { id: randomUUID(), uid: OWNER, by: '', time: Date.now(), text }
+        await service.act(id, { act: 'reply', threadId, message })
+      }
+      if (resolve) await service.act(id, { act: 'resolve', threadId, resolved: true })
+
+      return true
+    },
+    share: async (id, access) => {
+      const row = service.row(id)
+      if (!row) return { ok: false, code: 'coming' }
+      if (access === 'public' && row.access !== 'public') {
+        // «Да» сказано той версии, о которой спросили: пока окно висело, агент мог её сменить.
+        for (let asked = ''; asked !== service.row(id)?.version;) {
+          const now = service.row(id)
+          if (!now) return { ok: false, code: 'coming' }
+          asked = now.version
+          if (!(await confirm.share(now.title, contents.assetNames(asked))))
+            return { ok: false, code: 'cancelled' }
+        }
+      }
+
+      return runtime.share(id, access, row.guests)
+    },
+  }
+}

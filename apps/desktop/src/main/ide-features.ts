@@ -9,11 +9,13 @@ import { isWalkthroughReady } from '@shared/walkthrough'
 
 import { eraseChatTraces } from './chat-traces'
 import { startServiceDesks } from './service-desks'
+import { startSyncedBooks } from './synced-books'
+import type { SyncedBooks } from './synced-books'
+import { artifactConfirm } from './artifacts/artifact-confirm'
+import { artifactsPort } from './artifacts/artifact-port'
 import type { CalendarRuntime } from './calendar/calendar-setup'
 import { startCalendar } from './calendar/calendar-setup'
 import type { ClaudeService } from './claude/claude-service'
-import type { CloudRuntime } from './cloud/cloud-setup'
-import { startCloud } from './cloud/cloud-setup'
 import { wireComputerChats } from './computer/computer-chats'
 import type { ConnectorsService } from './connectors/connectors-service'
 import type { DefinitionService } from './definitions/definition-service'
@@ -36,8 +38,6 @@ import type { ScenarioService } from './scenarios/scenario-service'
 import type { ScenarioTaps } from './scenarios/scenarios-setup'
 import { startScenarios } from './scenarios/scenarios-setup'
 import { wireSecretCapsule } from './secrets/secret-capsule'
-import type { SecretsRuntime } from './secrets/secrets-setup'
-import { startSecrets } from './secrets/secrets-setup'
 import type { ServiceAiService } from './service-ai/service-ai-service'
 import type { Statistics } from './statistics/statistics-wiring'
 import { startStatistics } from './statistics/statistics-wiring'
@@ -45,11 +45,11 @@ import type { TaskService } from './tasks/task-service'
 import type { TaskWritings } from './tasks/task-writings'
 import { startTasks } from './tasks/tasks-setup'
 import type { TrackerRuntime } from './tracker/tracker-setup'
-import { startTracker } from './tracker/tracker-setup'
 import type { UpdateService } from './updates/update-service'
 import type { VoiceRuntime } from './voice/voice-setup'
 import { startVoice } from './voice/voice-setup'
 import { wireWalkthrough } from './walkthrough/walkthrough-wiring'
+import { raiseWindow } from './window/raise-window'
 import type { WorkspaceService } from './workspace/workspace-service'
 import { workstationPorts } from './workstation/workstation-ports'
 import type { PanelRegistry } from './agents/panel/panel-registry'
@@ -100,16 +100,14 @@ export type IdeFeatures = {
   projectsChanged: () => void
   /** Трекер задач (ADR 0101) с облаком (ADR 0102) и карточками в очередях сценариев. */
   tracker: TrackerRuntime
-  /** Облако IDE (ADR 0102, 0208): трекер и хранилище одним аккаунтом. */
-  cloud: CloudRuntime
   /** Голосовой режим (ADR 0104): звонок из панели и с телефона. */
   voice: VoiceRuntime
   /** Календарь звонков (ADR 0114): источники, синк, накладки. */
   calendar: CalendarRuntime
-  /** Хранилище секретов (ADR 0168): записи проектов, доступ ИИ по ссылкам. */
-  secrets: SecretsRuntime
   /** Харнесс провайдеров (ADR 0185): скан с диска и карточки от служебного ИИ. */
   harness: HarnessService
+  /** Книги облачного аккаунта: хранилище, артефакты, настройки и само облако. */
+  synced: SyncedBooks
   /** Выход из IDE: связь с телефонами гаснет, прогоны пишутся остановленными, база закрывается. */
   shutdown: () => Promise<void>
 }
@@ -206,17 +204,9 @@ export const startIdeFeatures = async (setup: {
   })
 
   voice.changed = () => remote.voiceChanged()
-  const secrets = await startSecrets({ ...setup, link: setup.connectors.secrets })
-  const tracker = await startTracker({ ...setup, scenarios, idePrefs })
-  // Облако синхронизирует обе книги одним заходом (ADR 0168, 0208).
-  const cloud = await startCloud({
-    ...setup,
-    books: [tracker.book, secrets.book],
-    watcher: tracker.watcher,
-  })
-
-  // Файлы комментариев трекера идут через тот же аккаунт облака частями (ADR 0236).
-  tracker.connectFiles(() => cloud.cloud.files())
+  // Трекер, хранилище и артефакты - книги одного облачного аккаунта.
+  const synced = await startSyncedBooks({ ...setup, scenarios, idePrefs })
+  const { secrets, tracker, artifacts } = synced
   // Задания и уведомления - после статистики: прогон заданий в ней - сессия IDE, а не человек.
   const automation = await startTasks({
     claude,
@@ -235,7 +225,7 @@ export const startIdeFeatures = async (setup: {
     onInboxChanged: () => remote.inboxChanged(),
   })
 
-  secrets.connectInbox(automation.inbox)
+  synced.connectInbox(automation.inbox)
   wireSecretCapsule(secrets, computer, automation.inbox)
   const { definitions, memorySaver } = await createEditorServices(setup.dataDir, (state) =>
     broadcast('memorySaver:changed', state),
@@ -265,18 +255,22 @@ export const startIdeFeatures = async (setup: {
     tracker,
     calendar,
     harness,
+    artifacts: artifactsPort(artifacts, artifactConfirm(setup.getWindow), setup.dataDir),
   })
 
   setup.connectors.workstation.ports = ports
   // Кнопки уведомлений открывают карточку трекера и шлют её в очередь (ADR 0243).
-  automation.inbox.cards = inboxCards(ports, (card) => {
-    const window = setup.getWindow()
-
-    if (window?.isMinimized()) window.restore()
-    window?.show()
-    window?.focus()
-    broadcast('tracker:reveal', card)
-  })
+  automation.inbox.cards = inboxCards(
+    ports,
+    (card) => {
+      raiseWindow(setup.getWindow())
+      broadcast('tracker:reveal', card)
+    },
+    (id) => {
+      raiseWindow(setup.getWindow())
+      broadcast('artifacts:reveal', { id, comments: true })
+    },
+  )
   // Прогоны, поднятые до этой строки (наверстывание при старте), телефон узнаёт сразу.
   taskRuns.runs = () => automation.tasks.view().runs
   remote.tasksChanged()
@@ -314,11 +308,10 @@ export const startIdeFeatures = async (setup: {
     idePrefs,
     commitPush,
     tracker,
-    cloud,
     voice,
     calendar,
-    secrets,
     harness,
+    synced,
     observeState: (provider, state) => {
       secrets.observe(provider, state)
       voice.service.state(provider, state)
@@ -364,11 +357,7 @@ export const startIdeFeatures = async (setup: {
         await harness.dispose().catch(warnShutdown)
         await automation.shutdown().catch(warnShutdown)
         await remote.shutdown().catch(warnShutdown)
-        // Запуск в срок - до облака, облако - до книг: его последний заход ещё пишет в них.
-        await tracker.stopAutoRuns().catch(warnShutdown)
-        await cloud.shutdown().catch(warnShutdown)
-        await tracker.shutdown().catch(warnShutdown)
-        await secrets.shutdown().catch(warnShutdown)
+        await synced.shutdown(warnShutdown)
         await scenarios.shutdown().catch(warnShutdown)
         await statistics.stats.close().catch(warnShutdown)
         await editor

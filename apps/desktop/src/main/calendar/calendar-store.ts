@@ -15,6 +15,8 @@ import { eventFormatOf } from './sources/event-format'
 export type StoredCalendar = {
   version: 1
   sources: CalendarSource[]
+  /** Приехавшие с других компьютеров, которых человек здесь не захотел (ADR 0280). */
+  hidden: string[]
   sync: Record<string, SourceSync>
   settings: CalendarSettings
   /** Ключ накладки → конец её общего отрезка: объявленные один раз, забываются после конца. */
@@ -35,6 +37,7 @@ export type StoredEvents = { version: 1; bySource: Record<string, CalendarEvent[
 const EMPTY_CALENDAR: StoredCalendar = {
   version: 1,
   sources: [],
+  hidden: [],
   sync: {},
   settings: DEFAULT_CALENDAR_SETTINGS,
   notified: {},
@@ -111,6 +114,9 @@ export const parseStoredCalendar = (value: unknown): StoredCalendar => {
   return {
     version: 1,
     sources,
+    hidden: (Array.isArray(value['hidden']) ? value['hidden'] : []).filter(
+      (id) => typeof id === 'string',
+    ),
     sync: Object.fromEntries(sources.map((source) => [source.id, syncOf(sync[source.id])])),
     settings: parseCalendarSettings(value['settings']),
     notified: numbersOf(value['notified']),
@@ -188,6 +194,27 @@ export const parseStoredEvents = (value: unknown, sourceIds: readonly string[]):
     ),
   }
 }
+
+/** Источник в списке: свой - на прежнем месте, новый - последним. */
+export const withSource = (calendar: StoredCalendar, source: CalendarSource): StoredCalendar => {
+  const isKnown = calendar.sources.some((one) => one.id === source.id)
+
+  return {
+    ...calendar,
+    sources: isKnown
+      ? calendar.sources.map((one) => (one.id === source.id ? source : one))
+      : [...calendar.sources, source],
+  }
+}
+
+export const withoutSources = (
+  calendar: StoredCalendar,
+  ids: readonly string[],
+): StoredCalendar => ({
+  ...calendar,
+  sources: calendar.sources.filter((source) => !ids.includes(source.id)),
+  sync: Object.fromEntries(Object.entries(calendar.sync).filter(([id]) => !ids.includes(id))),
+})
 
 /** Ключ полной ссылки ICS в хранилище секретов календаря. */
 export const icsSecretKey = (sourceId: string): string => `ics:${sourceId}`

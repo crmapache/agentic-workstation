@@ -12,6 +12,7 @@ export const SIDE_VIEW_IDS = ['files', 'changes', 'favorites'] as const
 export const MAIN_VIEW_IDS = [
   'file',
   'tracker',
+  'artifacts',
   'scenarios',
   'calendar',
   'statistics',

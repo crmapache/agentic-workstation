@@ -1,0 +1,50 @@
+@use '@agentic-workstation/ui/mixins' as *;
+
+.meter {
+  @include button-reset;
+
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+  height: var(--size-control-md);
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-md);
+  color: var(--color-fg-muted);
+  cursor: pointer;
+  transition: background-color var(--duration-normal) var(--easing-standard);
+
+  @media (hover: hover) {
+    &:hover {
+      background: var(--color-bg-hover);
+      color: var(--color-fg);
+    }
+  }
+
+  @container (max-width: 420px) {
+    display: none;
+  }
+}
+
+.tight {
+  color: var(--color-warning);
+}
+
+.bar {
+  display: flex;
+  align-items: center;
+  width: calc(var(--space-8) * 2);
+
+  // В узкой середине название раздела важнее полосы: остаётся число.
+  @container (max-width: 620px) {
+    display: none;
+  }
+}
+
+.count {
+  @include cap-centered;
+
+  font-size: var(--font-size-xs);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}

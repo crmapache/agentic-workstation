@@ -105,6 +105,11 @@ export type CalendarSourceBase = {
   visible: boolean
   /** Учитывать в накладках: календарь праздников, например, - нет. */
   inOverlaps: boolean
+  /**
+   * Приехал с другого компьютера аккаунта (ADR 0280): вход, ссылка или профиль Chrome у каждого
+   * компьютера свои, и пока их здесь не дали, источник стоит с кнопкой «Connect» и не читается.
+   */
+  needsSetup?: true
 }
 
 export type CalendarSource = CalendarSourceBase & CalendarSourceSpec

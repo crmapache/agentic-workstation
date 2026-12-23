@@ -1,6 +1,7 @@
 import type { CloudFailure } from '@shared/cloud'
 
-import type { PushRecord } from '@agentic-workstation/cloud-protocol/api'
+import type { PairRequest } from '@agentic-workstation/cloud-protocol/account-api'
+import type { PushRecord, PullResponse } from '@agentic-workstation/cloud-protocol/api'
 import {
   MAX_BLOB_LENGTH,
   MAX_PUSH_RECORDS,
@@ -54,12 +55,22 @@ export type CloudSyncOptions = {
   transport: CloudTransport
   seal: RecordSeal
   onReport: (report: SyncReport) => void
+  /** Новый компьютер просит ключ аккаунта (ADR 0276); null - просьба кончилась. */
+  onPairing?: (request: PairRequest | null) => void
+  /** Счётчик комментариев к публичным страницам вырос (ADR 0279): ветки пора перечитать. */
+  onPages?: (revision: number) => void
   now?: () => number
   /** Сколько сервер держит забор без перемен; в тестах - 0. */
   waitSeconds?: number
   /** Паузы после сбоя по очереди: дальше последней не растут. */
   backoffMs?: readonly number[]
 }
+
+/**
+ * Отказы навсегда: компьютер убрали, аккаунт удалён или ждёт входа. Повторять нечего - синхронизация
+ * встаёт до нового входа, а данные остаются на компьютере.
+ */
+const FINAL: ReadonlySet<CloudFailure | 'offline'> = new Set(['removed', 'unknown', 'deleted'])
 
 const BACKOFF_MS = [2_000, 5_000, 15_000, 30_000, 60_000] as const
 /** Сколько кругов «записать - забрать спорное - записать» за один заход. */
@@ -117,6 +128,9 @@ export class CloudSync {
   private finished: Promise<void> = Promise.resolve()
   private failures = 0
   private lastSyncAt: number | null = null
+  /** Последняя известная просьба нового компьютера - словом сервера. */
+  private pairingStamp = ''
+  private pagesRevision = -1
   private readonly now: () => number
 
   constructor(private readonly options: CloudSyncOptions) {
@@ -234,9 +248,13 @@ export class CloudSync {
         since,
         wait,
         signal ? AbortSignal.any([this.life.signal, signal]) : this.life.signal,
+        this.pairingStamp,
+        this.pagesRevision,
       )
 
       this.alive()
+      got = this.pairing(page) || got
+      got = this.pages(page) || got
 
       // Облако позади своего курсора - его подняли из бэкапа: всё своё туда заново, забор с нуля.
       if (page.rev < since && !restarted) {
@@ -261,6 +279,28 @@ export class CloudSync {
 
       if (!page.more) return got
     }
+  }
+
+  /** Просьба нового компьютера приезжает с забором; true - она новая. */
+  private pairing(page: PullResponse): boolean {
+    const stamp = page.pairingStamp ?? ''
+
+    if (stamp === this.pairingStamp) return false
+
+    this.pairingStamp = stamp
+    this.options.onPairing?.(page.pairing ?? null)
+
+    return true
+  }
+
+  /** Гости написали к публичным страницам; true - счётчик новый. Прежний сервер его не шлёт. */
+  private pages({ pagesRevision }: PullResponse): boolean {
+    if (pagesRevision === undefined || pagesRevision === this.pagesRevision) return false
+
+    this.pagesRevision = pagesRevision
+    this.options.onPages?.(pagesRevision)
+
+    return true
   }
 
   private report(failure: CloudFailure | null, online: boolean, startedAt: number | null = null) {
@@ -303,6 +343,8 @@ export class CloudSync {
         if (!(error instanceof CloudFault)) console.warn('[cloud] сбой синхронизации', error)
 
         this.report(failure === 'offline' ? null : failure, false)
+        if (FINAL.has(failure)) break
+
         await sleep(backoff[Math.min(this.failures, backoff.length - 1)] ?? 0, this.wake.signal)
         this.failures += 1
       }

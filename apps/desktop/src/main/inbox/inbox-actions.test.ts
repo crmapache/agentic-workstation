@@ -129,6 +129,7 @@ describe('кнопка run (ADR 0243)', () => {
       find: vi.fn(() => Promise.resolve(reveal)),
       reveal: vi.fn(() => Promise.resolve()),
       send: vi.fn(() => Promise.resolve(true as const)),
+      openArtifact: () => false,
     }
 
     inbox.cards = cards

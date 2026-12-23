@@ -1,5 +1,6 @@
 import type { CloudState, CloudKeyOutcome } from '@shared/cloud'
 
+import type { PairRequest } from '@agentic-workstation/cloud-protocol/account-api'
 import type { CloudAccount } from '@agentic-workstation/cloud-protocol/node-account'
 import {
   accountOf,
@@ -9,11 +10,13 @@ import {
   newAccountSecret,
 } from '@agentic-workstation/cloud-protocol/node-account'
 import { openRecord, sealRecord } from '@agentic-workstation/cloud-protocol/node-seal'
+import type { SigningPair } from '@agentic-workstation/cloud-protocol/node-signer'
 
 import type { JsonFile } from '../storage/json-file'
-import type { Vault } from '../storage/vault'
 import type { CloudBook } from './cloud-books'
-import type { CloudTransport } from './cloud-client'
+import type { CloudSigner, CloudTransport } from './cloud-client'
+import type { CloudKeys } from './cloud-keys'
+import type { CloudPages } from './cloud-pages'
 import type { CloudFiles, PartTransport } from './cloud-parts'
 import { cloudFilesOf } from './cloud-parts'
 import type { SyncReport } from './cloud-sync'
@@ -23,15 +26,17 @@ import { CloudSync } from './cloud-sync'
 export type StoredCloud = { enabled: boolean; keySaved: boolean }
 
 export type CloudServiceOptions = {
-  vault: Vault
+  keys: CloudKeys
   file: JsonFile<StoredCloud>
   /** Книги одним аккаунтом: трекер и хранилище секретов (CloudBooks). */
   book: CloudBook
-  transportFor: (account: CloudAccount) => CloudTransport
+  transportFor: (signer: CloudSigner) => CloudTransport
   /** Части файлов комментариев (ADR 0236); без них файлы остаются на этом компьютере. */
-  partsFor?: (account: CloudAccount) => PartTransport
+  partsFor?: (signer: CloudSigner) => PartTransport
+  /** Публичные страницы артефактов (ADR 0279). */
+  pagesFor?: (signer: CloudSigner) => CloudPages
   onState: (state: CloudState) => void
-  /** Показать ключ человеку окном главного процесса; true - он его скопировал. */
+  /** Показать ключ человеку окном главного процесса; true - он сказал, что сохранил его. */
   revealKey: (key: string) => Promise<boolean>
   /** Спросить человека, переходить ли на другой аккаунт (from null - старого ключа нет). */
   confirmSwitch: (from: string | null, to: string) => Promise<boolean>
@@ -46,13 +51,20 @@ export type CloudServiceOptions = {
   onStale?: () => void
   /** Облако выключено или не может работать (нет ключа): сверяться не с чем, своя книга - правда. */
   onLocal?: () => void
+  /** К публичным страницам аккаунта новые слова: счётчик комментариев. */
+  onPages?: (revision: number) => void
   /** Паузы и ожидание синхронизации - тестам покороче. */
   sync?: { waitSeconds?: number; backoffMs?: readonly number[] }
 }
 
-const SECRET_KEY = 'cloud:account-secret'
-/** Прежний ключ после смены: ошибочная смена не теряет его насовсем. */
-const PREVIOUS_KEY = 'cloud:previous-secret'
+/**
+ * Поднятое подключение: аккаунт, ключ этого компьютера и жизнь. Служба аккаунта (account-service.ts)
+ * узнаёт о нём, чтобы назвать компьютер и отвечать новым.
+ */
+export type CloudConnection = { account: CloudAccount; device: SigningPair | null }
+
+/** Как перейти в другой аккаунт: какие книги отдать ему, а какие оставить только здесь (ADR 0276). */
+export type JoinChoice = (book: CloudBook) => boolean
 
 /**
  * Облако IDE (ADR 0102): ключ аккаунта создаётся сам при первом запуске, и доска сразу
@@ -64,6 +76,13 @@ const PREVIOUS_KEY = 'cloud:previous-secret'
  */
 export class CloudService {
   private account: CloudAccount | null = null
+  private device: SigningPair | null = null
+  /** Жизнь подключения: смена аккаунта обрывает и запросы записей, и начатую отправку файлов. */
+  private life = new AbortController()
+  private readonly followers = new Set<{
+    onConnect: (connection: CloudConnection | null) => void
+    onPairing: (request: PairRequest | null) => void
+  }>()
   private sync: CloudSync | null = null
   private report: SyncReport = {
     online: false,
@@ -148,7 +167,7 @@ export class CloudService {
     const secret = parseAccountKey(text)
 
     if (!secret) return { ok: false, code: 'badKey' }
-    if (!this.options.vault.available) return { ok: false, code: 'noKeychain' }
+    if (!this.options.keys.available) return { ok: false, code: 'noKeychain' }
 
     const to = accountIdOf(accountOf(secret).publicKey)
     const from = this.account ? accountIdOf(this.account.publicKey) : null
@@ -156,27 +175,64 @@ export class CloudService {
     if (from === to) return { ok: true, state: this.state() }
     if (!(await this.options.confirmSwitch(from, to))) return { ok: false, code: 'cancelled' }
 
-    await this.replaceSecret(secret)
-    await this.savePrefs({ keySaved: true, enabled: true })
-    await this.connect()
-
-    return { ok: true, state: this.state() }
+    return { ok: true, state: await this.join(secret, { keySaved: true }) }
   }
 
   /** Ключ пропал, и вернуть его нечем: новый аккаунт, доска этой машины уйдёт в него. */
   async startOver(): Promise<CloudKeyOutcome> {
-    if (!this.options.vault.available) return { ok: false, code: 'noKeychain' }
+    if (!this.options.keys.available) return { ok: false, code: 'noKeychain' }
 
     const secret = newAccountSecret()
 
     if (!(await this.options.confirmSwitch(null, accountIdOf(accountOf(secret).publicKey))))
       return { ok: false, code: 'cancelled' }
 
-    await this.replaceSecret(secret)
-    await this.savePrefs({ keySaved: false, enabled: true })
-    await this.connect()
+    return { ok: true, state: await this.join(secret, { keySaved: false }) }
+  }
 
-    return { ok: true, state: this.state() }
+  /**
+   * Перейти в аккаунт с этим ключом. keep говорит, какие книги остаются только здесь; без него своё
+   * уходит в новый аккаунт целиком. Вопрос человеку уже задан тем, кто зовёт.
+   */
+  async join(
+    secret: Buffer,
+    prefs: { keySaved: boolean },
+    keepHere?: JoinChoice,
+  ): Promise<CloudState> {
+    // Прежняя синхронизация и отправка файлов гаснут до смены ключа: их ответы - старому аккаунту.
+    await this.close()
+    await this.options.keys.replace(secret)
+    await this.savePrefs({ ...prefs, enabled: true })
+    await this.connect(keepHere)
+
+    return this.state()
+  }
+
+  /** Новый пустой ключ вместо мёртвого (аккаунт удалён); синхронизация остаётся выключенной. */
+  async forgetAccount(): Promise<void> {
+    await this.close()
+    await this.options.keys.replace(newAccountSecret())
+    await this.savePrefs({ keySaved: false, enabled: false })
+    await this.connect()
+  }
+
+  /** Книги этого компьютера уже живут в аккаунте с этим ключом: сводить нечего. */
+  isHome(secret: Buffer): boolean {
+    return this.options.book.belongsTo(accountIdOf(accountOf(secret).publicKey))
+  }
+
+  /** Подключение сейчас; null - облако выключено или без ключа. */
+  get connection(): CloudConnection | null {
+    return this.account && this.sync ? { account: this.account, device: this.device } : null
+  }
+
+  /** Следить за подключениями и просьбами новых компьютеров: одна служба аккаунта. */
+  follow(follower: {
+    onConnect: (connection: CloudConnection | null) => void
+    onPairing: (request: PairRequest | null) => void
+  }) {
+    this.followers.add(follower)
+    follower.onConnect(this.connection)
   }
 
   async setEnabled(enabled: boolean): Promise<CloudState> {
@@ -200,9 +256,16 @@ export class CloudService {
    */
   files(): CloudFiles | null {
     const { account, sync } = this
-    const parts = account && sync ? this.options.partsFor?.(account) : undefined
+    const parts = account && sync ? this.options.partsFor?.(this.signer(account)) : undefined
 
     return account && parts ? cloudFilesOf(account, parts) : null
+  }
+
+  /** Публичные страницы текущего аккаунта; null - облако выключено или без ключа. */
+  pages(): CloudPages | null {
+    const { account, sync } = this
+
+    return account && sync ? (this.options.pagesFor?.(this.signer(account)) ?? null) : null
   }
 
   /** Погасить синхронизацию и дождаться конца её захода. */
@@ -210,12 +273,18 @@ export class CloudService {
     const sync = this.sync
 
     this.sync = null
+    this.life.abort()
     await sync?.stop()
   }
 
+  private signer(account: CloudAccount): CloudSigner {
+    return { account, life: this.life.signal, ...(this.device && { device: this.device }) }
+  }
+
   /** Поднять синхронизацию с текущим ключом (или погасить, если облако выключено). */
-  private async connect() {
+  private async connect(keepHere?: JoinChoice) {
     await this.close()
+    this.life = new AbortController()
     this.account = null
     this.lost = false
     this.report = { online: false, failure: null, lastSyncAt: null, startedAt: null }
@@ -227,12 +296,14 @@ export class CloudService {
       if (account) {
         const accountId = accountIdOf(account.publicKey)
 
-        if (this.options.book.account !== accountId) this.options.book.switchAccount(accountId)
+        if (!this.options.book.belongsTo(accountId))
+          this.options.book.switchAccount(accountId, keepHere)
 
         this.account = account
+        this.device = await this.options.keys.device()
         this.sync = new CloudSync({
           collection: this.options.book,
-          transport: this.options.transportFor(account),
+          transport: this.options.transportFor(this.signer(account)),
           seal: {
             seal: (id, text) => sealRecord(account.sealKey, id, text),
             open: (id, blob) => openRecord(account.sealKey, id, blob),
@@ -246,6 +317,10 @@ export class CloudService {
             this.tried = true
             this.emit()
           },
+          onPairing: (request) => {
+            for (const follower of this.followers) follower.onPairing(request)
+          },
+          onPages: (revision) => this.options.onPages?.(revision),
           ...this.options.sync,
         })
         // Устаревшей копия становится до начала первого захода: его удача её и откроет.
@@ -256,38 +331,26 @@ export class CloudService {
 
     if (!this.sync) this.options.onLocal?.()
 
+    for (const follower of this.followers) follower.onConnect(this.connection)
+
     this.emit()
   }
 
   private async loadAccount(): Promise<CloudAccount | null> {
-    const { vault, book } = this.options
-    const stored = vault.get(SECRET_KEY)
+    const { keys, book } = this.options
+    const account = keys.account()
 
-    if (stored) return accountOf(Buffer.from(stored, 'base64url'))
-    if (!vault.available) return null
+    if (account) return account
+    if (!keys.available) return null
 
     // Книга уже жила в аккаунте или хранилище пришлось отложить - ключ потерян, а не новый.
-    if (book.account !== null || vault.wasReset) {
+    if (book.account !== null || keys.wasReset) {
       this.lost = true
 
       return null
     }
 
-    const secret = newAccountSecret()
-
-    await vault.set(SECRET_KEY, secret.toString('base64url'))
-
-    return accountOf(secret)
-  }
-
-  /** Новый ключ на место текущего; текущий - рядом, на случай ошибочной смены. */
-  private async replaceSecret(secret: Buffer) {
-    const { vault } = this.options
-    const current = vault.get(SECRET_KEY)
-
-    if (current) await vault.set(PREVIOUS_KEY, current)
-
-    await vault.set(SECRET_KEY, secret.toString('base64url'))
+    return keys.create()
   }
 
   private async savePrefs(change: Partial<StoredCloud>) {

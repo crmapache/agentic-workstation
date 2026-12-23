@@ -118,6 +118,9 @@ const ideOf = ({
     // Проверку обновления - update-tools.test.ts.
     updates: {} as UpdatesPort,
     harness: () => null,
+    artifacts: () => {
+      throw new Error('артефактов в этой проверке нет')
+    },
   }
   const link = new WorkstationLink()
 

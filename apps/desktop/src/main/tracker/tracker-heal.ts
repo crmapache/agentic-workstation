@@ -8,7 +8,7 @@ import { TrackerTree } from './tracker-tree'
  * облака или убран (ADR 0236). Они не работа - иначе отправка файла, дошедшая после удаления
  * карточки на другом компьютере, вернула бы карточку.
  */
-const SERVICE_FIELDS: ReadonlySet<string> = new Set(['uploadedTo', 'purged'])
+const SERVICE_FIELDS: ReadonlySet<string> = new Set(['uploadedTo', 'purged', 'erasedAt'])
 
 const workStamps = (record: TrackerRecord): string[] =>
   Object.entries(record.fields)

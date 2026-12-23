@@ -3,7 +3,7 @@ import { join, basename } from 'node:path'
 import type { HarnessLevel, HarnessInactive } from '@shared/harness'
 import type { ProviderId } from '@shared/providers'
 
-import { SKILL_MARK } from '../../walkthrough/walkthrough-skill'
+import { SKILL_MARK } from '../../skills/ide-skill'
 import type { FoundItem } from './found-item'
 import { foundItem } from './found-item'
 import { realOf, filesIn, readText, folderNames, folderFingerprint } from './harness-files'

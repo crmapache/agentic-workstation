@@ -1,6 +1,6 @@
 import type { CalendarEvent } from '@shared/calendar'
 import { normalTitle } from '@shared/calendar-overlaps'
-import type { MoveKind, MoveRecord } from '@shared/calendar-review'
+import type { MoveKind, MoveRecord, OverlapView } from '@shared/calendar-review'
 import { DAY_MS, MINUTE_MS } from '@shared/time-units'
 
 import type { SyncWindow } from './calendar-window'
@@ -115,3 +115,16 @@ export const keepMoves = (
   now: number,
 ): MoveRecord[] =>
   [...fresh, ...history].filter((move) => now - move.at < MOVES_KEEP_MS).slice(0, MOVES_MAX)
+
+/** Стояло ли событие в накладке до этого чтения: встреча его источника, то же время и название. */
+export const clashedIn = (views: readonly OverlapView[]): ((event: CalendarEvent) => boolean) => {
+  const clashing = views.flatMap((view) => [view.a, view.b])
+
+  return (event) =>
+    clashing.some(
+      (meeting) =>
+        meeting.sourceIds.includes(event.sourceId) &&
+        Math.abs(meeting.event.start - event.start) < MINUTE_MS &&
+        normalTitle(meeting.event.title) === normalTitle(event.title),
+    )
+}

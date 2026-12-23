@@ -40,6 +40,8 @@ export type FeedRow =
   | { kind: 'plan'; id: string; item: ToolFeedItem }
   /** Артефакт агента (Antigravity: план, отчёт) - своей карточкой с документом. */
   | { kind: 'artifact'; id: string; item: ToolFeedItem }
+  /** Страница, которую агент сохранил (ADR 0278): карточка с обложкой у последнего сохранения. */
+  | { kind: 'page'; id: string; item: ToolFeedItem; artifactId: string }
   | { kind: 'question'; id: string; item: ToolFeedItem }
   | { kind: 'turn'; id: string; item: TurnFeedItem }
   | { kind: 'notice'; id: string; item: NoticeFeedItem }

@@ -10,6 +10,9 @@ import { writeMcpConfig, claudeMcpConfig } from '../../connectors/gateway/mcp-co
 /** Веб разового вопроса: страница сайта и поиск. Браузер человека - нет: он не для фона. */
 const ASK_WEB = ['WebFetch', 'WebSearch']
 
+/** Чтение проекта: ни команд, ни правок - только посмотреть файлы. */
+const ASK_READ = ['Read', 'Glob', 'Grep']
+
 /** Конфиг шлюза для `--mcp-config` и инструменты из него, разрешённые поимённо. */
 type AskMcp = { config: string; tools: readonly string[]; done: () => Promise<void> }
 
@@ -51,8 +54,8 @@ const mcpOf = async (claude: ClaudeService, ask: AskOnce): Promise<AskMcp | null
 /**
  * Разовый вопрос Claude Code (ADR 0093: развилка провайдера - в его же коде): `claude -p` с
  * ответом по схеме, на аккаунте панели - его он и оплачивает, в своей пустой папке. Веб -
- * WebFetch и WebSearch, коннекторы - поимённо из допуска или чтения проекта, всё прочее модели
- * отказано. Цену называет (бюджет поручения), отсутствие CLI - признаком missing.
+ * WebFetch и WebSearch, чтение проекта - Read, Glob и Grep, коннекторы - поимённо из допуска или
+ * чтения проекта, всё прочее модели отказано. Цену называет (бюджет поручения), отсутствие CLI - признаком missing.
  */
 export const claudeAskOnce =
   (claude: ClaudeService) =>
@@ -61,12 +64,6 @@ export const claudeAskOnce =
 
     if (!cli) return { error: 'Claude Code is not found on this machine.', missing: true }
     if (!ask.schema) return { error: 'Claude Code answers a one-off question only by a schema.' }
-    // Черновик сценария у Claude пишет свой автор (claude-scenario-author.ts), а не разовый вопрос.
-    if (ask.system || ask.readProject) {
-      return {
-        error: 'Claude Code takes no system prompt or project reading in a one-off question.',
-      }
-    }
 
     await mkdir(ask.cwd, { recursive: true })
 
@@ -75,9 +72,10 @@ export const claudeAskOnce =
 
     try {
       const result = await askStructured(cli, {
-        prompt: ask.prompt,
+        // Своих системных указаний у вопроса со схемой нет: указания автора едут началом промпта.
+        prompt: ask.system ? `${ask.system}\n\n${ask.prompt}` : ask.prompt,
         schema: ask.schema,
-        tools: ask.tools?.web ? ASK_WEB : [],
+        tools: [...(ask.readProject ? ASK_READ : []), ...(ask.tools?.web ? ASK_WEB : [])],
         ...(ask.model && { model: ask.model }),
         ...(ask.effort && { effort: ask.effort }),
         ...(mcp && { mcpConfig: mcp.config, mcpTools: mcp.tools }),

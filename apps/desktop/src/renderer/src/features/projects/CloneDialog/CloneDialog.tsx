@@ -6,6 +6,7 @@ import { TextField } from '@agentic-workstation/ui/TextField'
 
 import { displayPath } from '../../../lib/path.utils'
 import { useAppInfo } from '../../../state/app-info.queries'
+import { settingsSyncActions } from '../../../state/settings-sync.queries'
 import { useCloneForm } from './CloneDialog.hooks'
 import styles from './CloneDialog.module.scss'
 import type { CloneDialogProps } from './CloneDialog.types'
@@ -13,7 +14,8 @@ import type { CloneDialogProps } from './CloneDialog.types'
 /**
  * Клонирование репозитория: адрес и папка, куда положить. Клон появляется в новой
  * папке с именем репозитория и сразу открывается вкладкой. Ошибку git - нет доступа,
- * папка занята - показывает под адресом.
+ * папка занята - показывает под адресом. Проект с другого компьютера (ADR 0280) приходит со своим
+ * адресом, и здесь же его можно больше не предлагать.
  */
 export const CloneDialog = ({ open, onClose }: CloneDialogProps) => {
   const { t } = useTranslation()
@@ -25,8 +27,20 @@ export const CloneDialog = ({ open, onClose }: CloneDialogProps) => {
     onClose()
   }
 
+  const handleForget = () => {
+    if (form.cloning) void settingsSyncActions.forgetProject(form.cloning.key)
+    handleClose()
+  }
+
   const actions = (
     <>
+      {form.cloning && (
+        <div className={styles.forget}>
+          <Button variant="ghost" onClick={handleForget}>
+            {t('clone.forget')}
+          </Button>
+        </div>
+      )}
       <Button variant="ghost" onClick={handleClose}>
         {t('common.cancel')}
       </Button>

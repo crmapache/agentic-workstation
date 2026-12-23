@@ -2,6 +2,7 @@ import { NativeSource, ArgumentError } from '../native-tools'
 import type { NativeTool } from '../native-tools'
 import type { WorkstationLink, WorkstationPorts } from '../../../workstation/workstation-link'
 import { scopedPorts } from '../../../workstation/workstation-scope'
+import { ARTIFACT_TOOLS } from './artifact-tools'
 import { CALENDAR_TOOLS } from './calendar-tools'
 import { CONVERSATION_TOOLS } from './conversation-tools'
 import { HARNESS_TOOLS } from './harness-tools'
@@ -16,7 +17,8 @@ import { isOutside } from './workstation-args'
 
 /**
  * Инструменты самой IDE (ADR 0090): то, что окно делает с проектами, сценариями, очередями,
- * заданиями, трекером задач, разговорами, обновлением и харнессом провайдеров, - теми же сервисами, без мыши. Ступени: чтение и
+ * заданиями, трекером задач, разговорами, обновлением, харнессом провайдеров и артефактами, - теми же
+ * сервисами, без мыши. Ступени: чтение и
  * запись; людям ничего не отправляется - outbound нет.
  */
 export const WORKSTATION_TOOLS: NativeTool<WorkstationPorts>[] = [
@@ -30,6 +32,7 @@ export const WORKSTATION_TOOLS: NativeTool<WorkstationPorts>[] = [
   ...CALENDAR_TOOLS,
   ...UPDATE_TOOLS,
   ...HARNESS_TOOLS,
+  ...ARTIFACT_TOOLS,
 ]
 
 /** Инструменты на чтение: шлюз разрешает их CLI без вопроса человеку. */

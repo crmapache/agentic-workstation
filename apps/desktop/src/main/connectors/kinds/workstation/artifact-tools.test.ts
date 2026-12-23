@@ -1,0 +1,177 @@
+import { readFile, writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
+
+import { it, vi, expect, describe, afterEach } from 'vitest'
+
+import type { ArtifactsState } from '@shared/artifacts'
+
+import type { SourceLaunch } from '../../connector-source'
+import { artifactsPort } from '../../../artifacts/artifact-port'
+import type { ArtifactsRuntime } from '../../../artifacts/artifact-setup'
+import type { ArtifactKit } from '../../../artifacts/artifact-test-kit'
+import { textPage, artifactKit } from '../../../artifacts/artifact-test-kit'
+import { WorkstationLink } from '../../../workstation/workstation-link'
+import type { WorkstationPorts } from '../../../workstation/workstation-link'
+import { createWorkstationSource } from './workstation-tools'
+
+const APP = '/work/app'
+const SITE = '/work/site'
+const IN_APP: SourceLaunch = { id: 'l1', projectPath: APP, workDir: APP, conversationId: null }
+const IN_SITE: SourceLaunch = { id: 'l2', projectPath: SITE, workDir: SITE, conversationId: null }
+
+const kits: ArtifactKit[] = []
+afterEach(() => Promise.all(kits.splice(0).map((kit) => kit.dispose())))
+
+/** IDE с настоящими артефактами; остального инструментам страниц не нужно. */
+const ideOf = async (allowed?: (path: string) => boolean) => {
+  const kit = await artifactKit()
+  kits.push(kit)
+  const state = (): ArtifactsState => ({ isReady: true, items: kit.service.cards(), writings: [] })
+  const share = vi.fn(() => Promise.resolve({ ok: true as const, link: 'https://pages.test/k' }))
+  const confirm = {
+    share: vi.fn(() => Promise.resolve(true)),
+    reply: vi.fn(() => Promise.resolve(true)),
+  }
+  const runtime = {
+    service: kit.service,
+    contents: kit.contents,
+    state,
+    share,
+  } as unknown as ArtifactsRuntime
+  const port = artifactsPort(runtime, confirm, kit.dir)
+  const link = new WorkstationLink()
+  link.ports = {
+    projects: {
+      state: () => ({
+        projects: [APP, SITE].map((rootPath) => ({
+          id: rootPath,
+          name: rootPath.slice(6),
+          rootPath,
+        })),
+        activeProjectId: APP,
+        recentProjects: [],
+      }),
+    },
+    panels: () => [],
+    tasks: { view: () => ({ runs: [] }) },
+    scenarios: { queuesView: () => ({ live: [] }) },
+    artifacts: () => port,
+  } as unknown as WorkstationPorts
+  const source = createWorkstationSource(link, allowed)
+  const call = async (name: string, args: object, launch = IN_APP) => {
+    const result = await source.callTool(name, args as Record<string, unknown>, undefined, launch)
+    const [part] = result.content
+    const text = part?.type === 'text' ? part.text : ''
+
+    return {
+      text,
+      isError: result.isError === true,
+      json: () => JSON.parse(text) as Record<string, unknown>,
+    }
+  }
+
+  return { kit, call, share, confirm }
+}
+
+describe('инструменты артефактов', () => {
+  it('страница из файла встаёт на полку проекта разговора', async () => {
+    const { kit, call } = await ideOf()
+    const file = join(kit.dir, 'page.json')
+    await writeFile(file, JSON.stringify(textPage('Week')))
+    const saved = (await call('artifact_save', { file })).json()
+
+    expect(saved).toMatchObject({
+      title: 'Week',
+      saved: true,
+      link: `aw://artifact/${String(saved['id'])}`,
+    })
+    expect(kit.service.cards()).toMatchObject([{ title: 'Week', project: 'app' }])
+  })
+
+  it('ошибка в странице - список мест, а не «неверный ввод»', async () => {
+    const { call } = await ideOf()
+    const reply = await call('artifact_save', {
+      page: { title: 'x', blocks: [{ type: 'staats' }] },
+    })
+
+    expect(reply.isError).toBe(true)
+    expect(reply.text).toContain('Nothing was saved')
+    expect(reply.text).toContain('did you mean "stats"?')
+  })
+
+  it('прочитал в файл, поправил, сохранил - та же страница, новая версия', async () => {
+    const { kit, call } = await ideOf()
+    const { id } = (await call('artifact_save', { page: textPage('One') })).json()
+    const read = (await call('artifact_read', { id: `aw://artifact/${String(id)}` })).json()
+    const file = String(read['file'])
+    const page = JSON.parse(await readFile(file, 'utf8')) as Record<string, unknown>
+    await writeFile(file, JSON.stringify({ ...page, title: 'Two' }))
+    await call('artifact_save', { id, file, note: 'title' })
+
+    expect(kit.service.cards()).toMatchObject([{ id, title: 'Two' }])
+    expect(kit.service.versions(String(id))).toHaveLength(2)
+    expect(page).not.toHaveProperty('assets')
+  })
+
+  it('страницу другого проекта закрытый проект не читает и не правит', async () => {
+    const open = new Set([APP, SITE])
+    const { call } = await ideOf((path) => open.has(path))
+    const { id } = (await call('artifact_save', { page: textPage('Site') }, IN_SITE)).json()
+    open.delete(SITE)
+
+    expect((await call('artifact_read', { id })).isError).toBe(true)
+    expect((await call('artifact_save', { id, page: textPage('x') })).isError).toBe(true)
+    expect((await call('artifact_list', { all_projects: true })).json()['artifacts']).toEqual([])
+  })
+
+  it('ссылка всем - только после «да» человека', async () => {
+    const { call, share, confirm } = await ideOf()
+    const { id } = (await call('artifact_save', { page: textPage('Open') })).json()
+    confirm.share.mockResolvedValueOnce(false)
+    const refused = await call('artifact_share', { id, access: 'public' })
+
+    expect(refused.isError).toBe(true)
+    expect(share).not.toHaveBeenCalled()
+    expect((await call('artifact_share', { id, access: 'public' })).json()).toMatchObject({
+      public_link: 'https://pages.test/k',
+    })
+  })
+
+  it('справка: правила, а по именам - поля блоков', async () => {
+    const { call } = await ideOf()
+
+    expect(String((await call('artifact_guide', {})).json()['guide'])).toContain('How to make one')
+    expect(String((await call('artifact_guide', { blocks: ['stats'] })).json()['guide'])).toContain(
+      '### stats',
+    )
+  })
+
+  it('заметку автора к своей странице агент читает и закрывает без вопросов', async () => {
+    const { kit, call, confirm } = await ideOf()
+    const { id } = (await call('artifact_save', { page: textPage('Notes') })).json()
+    const thread = '0f8fad5b-d9cb-469f-a165-70867728950e'
+    const message = {
+      id: '0f8fad5b-d9cb-469f-a165-70867728950f',
+      uid: '',
+      by: '',
+      time: 0,
+      text: 'shorter',
+    }
+    await kit.service.act(String(id), {
+      act: 'add',
+      thread: { id: thread, at: { block: 'One' }, message },
+    })
+
+    expect((await call('artifact_comments', { id })).json()['threads']).toMatchObject([
+      {
+        thread_id: thread,
+        about: { block: 'One' },
+        private: true,
+        messages: [{ from: 'Max (the user)', text: 'shorter' }],
+      },
+    ])
+    await call('artifact_reply', { id, thread, text: 'Done', resolve: true })
+    expect(confirm.reply).not.toHaveBeenCalled()
+    expect((await call('artifact_comments', { id })).json()['threads']).toEqual([])
+  })
+})

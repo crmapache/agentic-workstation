@@ -4,6 +4,7 @@ import {
   Palette,
   Volume2,
   AudioLines,
+  CircleUser,
   CalendarDays,
   SquareKanban,
   CircleArrowUp,
@@ -13,6 +14,7 @@ import {
 import type { LucideIcon } from 'lucide-react'
 
 import type { SettingsSection } from '../settings.types'
+import { AccountPane } from '../AccountPane/AccountPane'
 import { AppearancePane } from './parts/AppearancePane'
 import { CalendarPane } from './parts/CalendarPane'
 import { ChatPane } from './parts/ChatPane'
@@ -28,6 +30,7 @@ import { VoicePane } from './parts/VoicePane'
  * без строки здесь не соберётся. Порядок меню - у списка.
  */
 export const SECTIONS: Record<SettingsSection, { icon: LucideIcon; Pane: ComponentType }> = {
+  account: { icon: CircleUser, Pane: AccountPane },
   appearance: { icon: Palette, Pane: AppearancePane },
   chat: { icon: MessageSquare, Pane: ChatPane },
   sounds: { icon: Volume2, Pane: SoundsPane },

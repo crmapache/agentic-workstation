@@ -14,12 +14,13 @@ import { JsonFile } from '../storage/json-file'
 import type { VaultCipher } from '../storage/vault'
 import { Vault } from '../storage/vault'
 import { TrackerFileSync } from '../tracker/tracker-file-sync'
-import { TrackerFileStore } from '../tracker/tracker-files'
 import { PLACE, trackerKit } from '../tracker/tracker-test-kit'
 import { httpTransport } from './cloud-client'
+import { CloudKeys } from './cloud-keys'
 import { httpParts } from './cloud-parts'
 import type { StoredCloud } from './cloud-service'
 import { CloudService } from './cloud-service'
+import { FileStore } from './file-store'
 
 /** Шифр хранилища без связки ключей: в проверке секрет живёт открытым во временной папке. */
 const PLAIN: VaultCipher = {
@@ -67,13 +68,13 @@ const serverAt = async (): Promise<string> => {
 /** Компьютер: трекер и облако на своих папках, общий сервер. */
 const machine = async (url: string, answer = true, dir?: string) => {
   const home = dir ?? (await mkdtemp(join(tmpdir(), 'aw-machine-')))
-  const store = new TrackerFileStore(join(home, 'tracker-files'))
+  const store = new FileStore(join(home, 'tracker-files'))
   const kit = await trackerKit({ remote: 'github.com/me/app', files: store })
   const states: CloudState[] = []
   const signals: string[] = []
   let clipboard = ''
   const cloud = await CloudService.load({
-    vault: await Vault.load(join(home, 'cloud.vault'), PLAIN),
+    keys: new CloudKeys(await Vault.load(join(home, 'cloud.vault'), PLAIN)),
     file: new JsonFile<StoredCloud>(join(home, 'cloud.json')),
     book: kit.book,
     transportFor: (account) => httpTransport(url, account),
@@ -234,7 +235,7 @@ describe('облако на настоящем сервере', () => {
     // Та же книга, хранилище ключей пустое (связку ключей сменили).
     const fresh = await mkdtemp(join(tmpdir(), 'aw-machine-'))
     const lost = await CloudService.load({
-      vault: await Vault.load(join(fresh, 'cloud.vault'), PLAIN),
+      keys: new CloudKeys(await Vault.load(join(fresh, 'cloud.vault'), PLAIN)),
       file: new JsonFile<StoredCloud>(join(fresh, 'cloud.json')),
       book: mac.book,
       transportFor: (account) => httpTransport(url, account),

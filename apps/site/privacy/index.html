@@ -33,7 +33,7 @@
 
     <main class="legal">
       <h1 class="legalTitle">Privacy policy</h1>
-      <p class="legalDate">Effective December 22, 2026.</p>
+      <p class="legalDate">Effective December 23, 2026.</p>
 
       <p>
         Agentic Workstation is a desktop app for macOS and Windows. It runs on your computer and
@@ -68,8 +68,35 @@
         environment variables or headers.
       </p>
       <p>
-        The app does not send your code, files or conversations to the developer. Statistics, local
-        file history and settings are stored only on your computer.
+        The app does not send your code, files or conversations to the developer. What it stores in
+        the developer's cloud is described below: encrypted data that the cloud cannot read, and the
+        pages you make public. Statistics and local file history are stored only on your computer.
+      </p>
+
+      <h2>Account</h2>
+      <p>
+        You can sign in with an email to use the same data on several computers. Signing in is
+        optional. The cloud at agentic-workstation-cloud.mzpizote.com then stores your email, and
+        for each computer its name, system, app version and when it was last seen. It uses them to
+        sign you in and to show you the list of your computers, and for nothing else.
+      </p>
+      <p>
+        There is no password. The app asks for a six-digit code, and the letter with it is sent
+        through Courier and the developer's Gmail account, so both of them handle your email
+        address, the code and the name of the computer that asked. Until you enter a correct code,
+        the cloud keeps the address in memory only and forgets it within minutes.
+      </p>
+      <p>
+        Your email opens the account, but not your data. The key that decrypts it never reaches the
+        cloud: a new computer gets it from one you already use, encrypted so that the cloud cannot
+        open it, or from a recovery key that you keep yourself. If you lose all your computers and
+        the recovery key, nobody can restore the data.
+      </p>
+      <p>
+        Delete account in Settings → Account erases your email, the list of computers and all stored
+        data from the cloud at once, and from backups within 30 days. The cloud keeps only the
+        public part of the deleted account's signing key, so that an old computer cannot upload the
+        data again. What is already on your computers stays there.
       </p>
 
       <h2>Task tracker and cloud sync</h2>
@@ -86,23 +113,73 @@
         knows your account only by the public part of that signing key. The cloud sees the IP
         address of each request and does not keep it in its database. Without the account key your
         boards cannot be read or restored, by you or by the developer. You can turn sync off in the
-        tracker; the boards then stay only on your computer.
+        app; the boards then stay only on your computer.
       </p>
       <p>
         Comments on tracker cards can carry files: screenshots, photos and documents that you or an
         AI agent attach. Each file is copied into the app's folder on your computer and, while sync
         is on, uploaded to the same cloud in parts, encrypted with your account key in the same way
         as the boards. The cloud stores those encrypted parts with a random id and their size, and
-        cannot read them. Another computer with the same account key downloads a file only when you
-        or an agent open it. A file from a deleted comment is removed from the cloud and from your
-        computer 30 days after it was deleted. Each account can keep up to 2 GB of files in the
-        cloud, up to 50 MB per file.
+        cannot read them. It keeps them on its own server and with Backblaze, a storage provider in
+        the United States, which gets the same encrypted parts and no key. Another computer with the
+        same account key downloads a file only when you or an agent open it. A file from a deleted
+        comment is removed from the cloud and from your computer 30 days after it was deleted, or at
+        once if you delete it for good in Settings → Account. One file can be up to 50 MB. An
+        account has 500 MB in the cloud for everything it keeps there.
       </p>
       <p>
         Sort with AI in the menu of a task group sends the open tasks of that group to the AI you
         pick in Settings → Tracker: their titles, descriptions, dates, priorities, what they wait
         for and the latest comments, along with the names of the done ones and of the project they
         belong to. It happens only when you press it, and only for that group.
+      </p>
+
+      <h2>Settings on several computers</h2>
+      <p>
+        After you sign in with an email, your computers also share settings: the look of the window,
+        sounds and voice options, model presets, the name you use in comments, the names and
+        addresses of your projects' repositories, the paths of favorite files, and calendar sources
+        with their names, page addresses and your notes for the AI. They are encrypted with your
+        account key like the boards, and the cloud cannot read them. A user name or password inside
+        a repository address is removed first. Sign-ins, keys, calendar subscription links, calendar
+        events and the choice of microphone stay on each computer. You can turn off each group in
+        Settings → Account.
+      </p>
+
+      <h2>Artifacts and public pages</h2>
+      <p>
+        An artifact is a page that the AI makes from your conversation, such as a report or a plan.
+        A private artifact, its pictures and your notes on it are stored on your computer and synced
+        to the cloud encrypted with your account key, so the cloud cannot read them. When you ask
+        for a page with the New artifact button, your request and the files the AI reads in the open
+        project go to the AI provider you picked in Settings → AI.
+      </p>
+      <p>
+        When you make an artifact public, the app uploads a readable copy of its current version to
+        agentic-workstation-pages.mzpizote.com: the title, text, pictures and files on the page, the
+        name of the project and the date. Anyone with the link can open it. The link is long and
+        random, and search engines are asked not to index it. The app updates the copy when the page
+        changes. Pictures and files of the copy are also kept with Backblaze.
+      </p>
+      <p>
+        Guests can leave comments without an account, unless you turn comments off. For each comment
+        the server stores the name the guest typed, the text, the part of the page it is about, the
+        time and a random mark that lets the same browser delete its own comments. That mark cannot
+        be linked between different pages. The guest's name, language and unfinished text are kept
+        in the guest's browser. The server uses the IP address of a request only to limit how often
+        someone can write, keeps it in memory and does not store it. Public pages have no cookies,
+        no analytics and no view counter.
+      </p>
+      <p>
+        If you send comments to a chat, the names and words of the guests go to your AI provider
+        with your message. A guest can report a page: the reason and the link are emailed to the
+        developer through Courier and Gmail, and the developer can take the page down.
+      </p>
+      <p>
+        When you make the page private again or delete it, the copy and its comments are erased from
+        the cloud at once, and from backups within 30 days. The comments stay with you as private
+        notes unless you deleted the artifact. What someone has already saved or still has open
+        cannot be taken back.
       </p>
 
       <h2>Vault</h2>

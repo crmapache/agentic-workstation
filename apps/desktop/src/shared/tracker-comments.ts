@@ -35,12 +35,13 @@ export type TrackerResolution = { by: TrackerAuthor; at: number; text: string }
 /**
  * Где файл сейчас. local - байты на этом компьютере (можно смотреть и открывать); cloud - в облаке,
  * скачается по первому взгляду; pending - его приложили на другом компьютере, и в облако он ещё
- * не доехал.
+ * не доехал. erased - байтов больше нет нигде: файл удалили навсегда ради места (ADR 0277), в логе
+ * осталась строка о нём.
  */
-export type TrackerFileState = 'local' | 'cloud' | 'pending'
+export type TrackerFileState = 'local' | 'cloud' | 'pending' | 'erased'
 
 /**
- * Почему свой файл не уходит в облако: accountFull - место аккаунта кончилось (2 ГиБ), unreadable -
+ * Почему свой файл не уходит в облако: accountFull - место аккаунта кончилось (ADR 0276), unreadable -
  * файл здесь не читается или короче своей записи. Такой файл пробуется снова через час.
  */
 export type TrackerFileProblem = 'accountFull' | 'unreadable'

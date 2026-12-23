@@ -2,6 +2,7 @@ import { isRecord } from '@shared/records'
 import type { TrackerSendCode } from '@shared/tracker'
 
 import { nodeOf } from '../cloud/edit-clock'
+import type { UploadLink } from '../cloud/file-sync'
 import { SyncBook } from '../cloud/sync-book'
 import type { SyncEntry } from '../cloud/sync-book'
 import type { RecordField } from '../cloud/sync-records'
@@ -35,17 +36,13 @@ export type AutoRunLink = {
   failure: TrackerSendCode | null
 }
 
-/**
- * Отправка файла комментария в облако с этого компьютера (ADR 0236): в какой аккаунт и сколько
- * частей уже принято. Оборванная отправка продолжается со следующей части; другой аккаунт - заново.
- */
-export type UploadLink = { account: string; sent: number }
-
 export type StoredEntry = {
   k: RecordKind
   f: Record<string, RecordField>
   rev: number
   dirty: boolean
+  /** Оставлена только на этом компьютере (ADR 0276). */
+  here?: true
 }
 
 /**
@@ -200,6 +197,7 @@ export class TrackerBook extends SyncBook<RecordKind, TrackerState> {
         f: entry.record.fields,
         rev: entry.rev,
         dirty: entry.dirty,
+        ...(entry.here && { here: true }),
       }
     }
 

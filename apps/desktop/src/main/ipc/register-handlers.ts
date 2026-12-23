@@ -1,6 +1,8 @@
 import { shell } from 'electron'
 
 import type { ApplicationMenu } from '../menu'
+import type { SyncedBooks } from '../synced-books'
+import type { ArtifactsRuntime } from '../artifacts/artifact-setup'
 import type { CalendarRuntime } from '../calendar/calendar-setup'
 import type { ClaudeService } from '../claude/claude-service'
 import type { CliUpdatesService } from '../cli-updates/cli-updates-service'
@@ -22,6 +24,7 @@ import type { ScenarioService } from '../scenarios/scenario-service'
 import type { SearchService } from '../search/search-service'
 import type { SecretsRuntime } from '../secrets/secrets-setup'
 import type { ServiceAiService } from '../service-ai/service-ai-service'
+import type { SettingsRuntime } from '../settings-sync/settings-sync-setup'
 import type { SoundsService } from '../sounds/sounds-service'
 import type { StatsService } from '../statistics/stats-service'
 import type { TaskService } from '../tasks/task-service'
@@ -34,8 +37,10 @@ import type { VoiceRuntime } from '../voice/voice-setup'
 import type { PanelRegistry } from '../agents/panel/panel-registry'
 import type { SearchDesk } from '../claude/search/search-desk'
 import type { CommitPushDesk } from '../git/commit-push/commit-push'
+import { createAccountHandlers } from './account-handlers'
 import { createAccountsHandlers } from './accounts-handlers'
 import { createAgentHandlers } from './agent-handlers'
+import { createArtifactsHandlers } from './artifacts-handlers'
 import { createCalendarHandlers } from './calendar-handlers'
 import { createClaudeHandlers } from './claude-handlers'
 import { createClaudePanelHandlers } from './claude-panel-handlers'
@@ -67,6 +72,7 @@ import { createScenariosHandlers } from './scenarios-handlers'
 import { createSearchHandlers } from './search-handlers'
 import { createSecretsHandlers } from './secrets-handlers'
 import { createServiceAiHandlers } from './service-ai-handlers'
+import { createSettingsSyncHandlers } from './settings-sync-handlers'
 import { createSoundsHandlers } from './sounds-handlers'
 import { createStatisticsHandlers } from './statistics-handlers'
 import { createTasksHandlers } from './tasks-handlers'
@@ -138,8 +144,19 @@ type Services = HandlerContext & {
   secrets: SecretsRuntime
   /** Харнесс провайдеров (ADR 0185): скан и карточки вида Harness. */
   harness: HarnessService
+  /** Артефакты (ADR 0278): полка, версии, доступ, комментарии. */
+  artifacts: ArtifactsRuntime
+  settingsSync: SettingsRuntime
+  space: Pick<SyncedBooks, 'bigItems' | 'freeUp'>
   /** Меню приложения: кнопки полос окна в View (ADR 0112). */
   menu: ApplicationMenu
+}
+
+/** Проект, который IDE знает: открытый вкладкой или недавний. Чужому пути из окна не верим. */
+const isKnownProject = (workspace: HandlerContext['workspace'], path: string): boolean => {
+  const { projects, recentProjects } = workspace.getState()
+
+  return [...projects, ...recentProjects].some((project) => project.rootPath === path)
 }
 
 /**
@@ -169,9 +186,16 @@ export const createInvokeHandlers = (services: Services): InvokeHandlers => {
     ...createTasksHandlers(services.tasks, services.taskWritings),
     ...createInboxHandlers(services.inbox, services.workspace),
     ...createTrackerHandlers(workspace, services.tracker, services.getWindow),
+    ...createAccountHandlers(services.cloud.account, services.space),
+    ...createArtifactsHandlers(
+      services.artifacts,
+      (path) => isKnownProject(workspace, path),
+      services.getWindow,
+    ),
     ...createCloudHandlers(services.cloud.cloud),
     ...createCalendarHandlers(services.calendar),
     ...createSecretsHandlers(workspace, services.secrets.service),
+    ...createSettingsSyncHandlers(services.settingsSync),
     ...createHarnessHandlers(workspace, services.harness),
     ...createOpenModelsHandlers(services.openModels),
     ...createEditorHandlers(workspace, history, services.definitions),

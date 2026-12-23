@@ -1,3 +1,4 @@
+import type { ArtifactCard, ArtifactAccess, ArtifactShareOutcome } from '@shared/artifacts'
 import type { CalendarState } from '@shared/calendar'
 import type { CalendarMeeting, CalendarOverlap } from '@shared/calendar-overlaps'
 import type {
@@ -10,6 +11,9 @@ import type {
 import type { TrackerAuthor, TrackerComment } from '@shared/tracker-comments'
 import type { WorkspaceState } from '@shared/workspace'
 
+import type { Thread } from '@agentic-workstation/artifact-kit/comments/thread'
+
+import type { SaveOutcome, SaveRequest } from '../artifacts/artifact-service'
 import type { FoundMeeting } from '../calendar/calendar-lookup'
 import type { HarnessService } from '../harness/harness-service'
 import type { TaskService } from '../tasks/task-service'
@@ -120,6 +124,31 @@ export type WorkstationPorts = {
   updates: UpdatesPort
   /** Харнесс провайдеров проекта (ADR 0185): то же, что на виде Harness. */
   harness: () => HarnessPort | null
+  /** Артефакты IDE (ADR 0278): страницы, их комментарии и доступ. */
+  artifacts: () => ArtifactsPort
+}
+
+/** Прочитанная страница: файл, который агент правит, и картинки, которые можно посмотреть. */
+export type ReadArtifact = { file: string; pictures: { src: string; name: string; path: string }[] }
+
+/**
+ * Артефакты для ИИ в разговорах. Человек подтверждает системным окном всё, что увидят другие: ссылку
+ * для всех и ответ гостю.
+ */
+export type ArtifactsPort = {
+  has: (id: string) => boolean
+  /** Папка проекта, где страницу сделали; null - вне проекта или на другом компьютере. */
+  projectOf: (id: string) => string | null
+  card: (id: string) => ArtifactCard | null
+  /** Полка: одного проекта или вся (null). */
+  list: (projectPath: string | null) => ArtifactCard[]
+  save: (request: SaveRequest) => Promise<SaveOutcome>
+  /** null - байтов страницы пока нет на этом компьютере. */
+  read: (id: string) => Promise<ReadArtifact | null>
+  threads: (id: string) => Thread[]
+  /** false - человек ответ не подтвердил. */
+  reply: (id: string, threadId: string, text: string, resolve: boolean) => Promise<boolean>
+  share: (id: string, access: ArtifactAccess) => Promise<ArtifactShareOutcome>
 }
 
 /** Харнесс для ИИ в разговорах: состояние проекта со свежим сканом и карточками из кэша. */

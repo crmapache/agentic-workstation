@@ -1,0 +1,218 @@
+@use '@agentic-workstation/ui/mixins' as *;
+@include breathing-keyframes;
+
+.view {
+  @include view-frame;
+
+  container-type: inline-size;
+}
+
+.scroller {
+  @include view-scroller;
+}
+
+.page {
+  @include view-page(var(--space-6));
+}
+
+// Поиск рядом с вкладками ужимается первым: в узкой середине ряд остаётся одним.
+.search {
+  flex: 1 1 calc(var(--space-10) * 3);
+  min-width: 0;
+  max-width: calc(var(--space-10) * 5);
+  margin-left: auto;
+}
+
+.day {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.dayName {
+  margin: 0;
+  color: var(--color-fg-muted);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(calc(var(--space-10) * 4.5), 1fr));
+  gap: var(--space-5) var(--space-4);
+}
+
+.tile {
+  @include enter-transition;
+
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.cover {
+  @include button-reset;
+
+  display: block;
+  border-radius: var(--radius-sm);
+  outline: var(--border-width) solid var(--color-border-strong);
+  outline-offset: calc(-1 * var(--border-width));
+  cursor: pointer;
+  transition: outline-color var(--duration-normal) var(--easing-standard);
+
+  &:focus-visible {
+    outline-color: var(--color-accent);
+  }
+
+  @media (hover: hover) {
+    &:hover {
+      outline-color: var(--color-accent-border);
+    }
+  }
+}
+
+// Действия стоят на светлой обложке, поэтому у них своя тёмная подложка.
+.tileActions {
+  position: absolute;
+  top: var(--space-1-5);
+  right: var(--space-1-5);
+  display: flex;
+  gap: var(--space-0-5);
+  padding: var(--space-0-5);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-raised);
+  opacity: 0;
+  transition: opacity var(--duration-normal) var(--easing-standard);
+
+  .tile:hover &,
+  &:focus-within,
+  &:has([aria-expanded='true']) {
+    opacity: 1;
+  }
+}
+
+.name {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.title {
+  @include truncate;
+  @include cap-centered;
+
+  flex: 1;
+  min-width: 0;
+  color: var(--color-fg-strong);
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-medium);
+}
+
+.meta {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.owner {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  min-width: 0;
+}
+
+.project {
+  @include truncate;
+  @include cap-centered;
+
+  color: var(--color-fg-muted);
+  font-size: var(--font-size-xs);
+}
+
+.access {
+  display: flex;
+  flex: none;
+  margin-left: auto;
+}
+
+// Место страницы, которой ещё нет: тех же пропорций, что обложка.
+.blank {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  aspect-ratio: 16 / 10;
+  padding: var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-raised);
+  text-align: center;
+}
+
+.writingIcon {
+  @include breathing;
+
+  width: var(--space-6);
+  height: var(--space-6);
+  color: var(--color-fg-accent);
+}
+
+.failedIcon {
+  width: var(--space-6);
+  height: var(--space-6);
+  color: var(--color-danger);
+}
+
+.writingText {
+  color: var(--color-fg);
+  font-size: var(--font-size-sm);
+}
+
+.clock {
+  color: var(--color-fg-muted);
+  font-size: var(--font-size-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.wish {
+  @include truncate;
+
+  flex: 1;
+  min-width: 0;
+  color: var(--color-fg-muted);
+  font-size: var(--font-size-md);
+}
+
+.ghost {
+  @include glass-overlay;
+
+  position: fixed;
+  z-index: var(--z-overlay);
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  max-width: calc(var(--space-10) * 6);
+  padding: var(--space-2) var(--space-3);
+  border: var(--border-width) solid var(--color-accent-border);
+  border-radius: var(--radius-md);
+  pointer-events: none;
+  translate: var(--space-2) var(--space-2);
+}
+
+.ghostIcon {
+  flex: none;
+  width: var(--size-icon-sm);
+  height: var(--size-icon-sm);
+  color: var(--color-fg-accent);
+}
+
+.ghostTitle {
+  @include truncate;
+
+  color: var(--color-fg);
+  font-size: var(--font-size-sm);
+}

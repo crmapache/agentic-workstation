@@ -4,6 +4,7 @@
  * нет здесь, нет и в типе, а раздел без вида не соберётся.
  */
 export const SETTINGS_SECTION_IDS = [
+  'account',
   'appearance',
   'chat',
   'sounds',

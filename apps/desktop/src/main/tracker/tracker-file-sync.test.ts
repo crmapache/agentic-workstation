@@ -8,9 +8,10 @@ import { FILE_PART_BYTES } from '@agentic-workstation/cloud-protocol/api'
 
 import { CloudFault } from '../cloud/cloud-client'
 import type { CloudFiles } from '../cloud/cloud-parts'
-import { partIdsOf, uploadedTo } from './tracker-file-parts'
+import { partIdsOf } from '../cloud/file-parts'
+import { FileStore, safeFileName } from '../cloud/file-store'
+import { uploadedTo } from './tracker-file-parts'
 import { TrackerFileSync } from './tracker-file-sync'
-import { safeFileName, TrackerFileStore } from './tracker-files'
 import { healOrphans } from './tracker-heal'
 import { flagOf } from './tracker-records'
 import { PLACE, trackerKit } from './tracker-test-kit'
@@ -35,6 +36,7 @@ const fakeParts = () => {
       return Promise.resolve()
     },
     get: (id) => Promise.resolve(parts.get(id) ?? null),
+    reserve: () => Promise.resolve(Number.MAX_SAFE_INTEGER),
     remove: (ids) => {
       for (const id of ids) parts.delete(id)
 
@@ -54,7 +56,7 @@ afterEach(async () => {
 const syncKit = async () => {
   let clock = 10 * DAY
   const dir = await mkdtemp(join(tmpdir(), 'aw-file-sync-'))
-  const store = new TrackerFileStore(join(dir, 'files'))
+  const store = new FileStore(join(dir, 'files'))
   const kit = await trackerKit({ files: store, now: () => clock })
 
   kits.push(kit)
@@ -176,7 +178,7 @@ describe('файлы комментариев и облако (ADR 0236)', () =>
   it('другой компьютер качает файл по первому взгляду и только из своего аккаунта', async () => {
     const kit = await syncKit()
     const { fileId } = await kit.attach(Buffer.from('скриншот'))
-    const other = new TrackerFileStore(join(kit.dir, 'other'))
+    const other = new FileStore(join(kit.dir, 'other'))
     const otherSync = new TrackerFileSync(kit.book, other, () => undefined)
 
     otherSync.connect(() => kit.cloud.cloud)

@@ -3,6 +3,7 @@ import {
   Bell,
   Plug,
   Layers,
+  Shapes,
   FileCode,
   KeyRound,
   Workflow,
@@ -18,7 +19,7 @@ import type { ViewDescriptor } from './views.types'
 
 /**
  * Виды середины окна (зона 6) в порядке иконок полосы слева от неё. Файл - то, что
- * открыли из левой панели; трекер задач (ADR 0101), сценарии, задания по расписанию, статистика, коннекторы (ADR 0029) и
+ * открыли из левой панели; трекер задач (ADR 0101), артефакты (ADR 0278), сценарии, задания по расписанию, статистика, коннекторы (ADR 0029) и
  * уведомления (ADR 0069), хранилище секретов (ADR 0168), харнесс провайдеров (ADR 0185) - возможности всей IDE, а не одного провайдера LLM. Новый вид: id в MAIN_VIEW_IDS (порядок полосы, из
  * него тип), компонент в своей фиче, строка в этой таблице - без неё не соберётся. Задания, коннекторы, харнесс, уведомления и хранилище открывают реже - их
  * кнопки прижаты к низу полосы: задания - первыми в нижней группе, хранилище - сразу под
@@ -41,6 +42,16 @@ const MAIN_VIEW_PARTS: Record<MainViewId, Omit<ViewDescriptor<MainViewId>, 'id'>
     Component: lazy(() =>
       import('../../features/tracker/TrackerView/TrackerView').then((module) => ({
         default: module.TrackerView,
+      })),
+    ),
+  },
+  artifacts: {
+    icon: Shapes,
+    labelKey: 'mainViews.artifacts',
+    keywords: ['pages', 'reports', 'documents', 'share', 'publish', 'link', 'comments'],
+    Component: lazy(() =>
+      import('../../features/artifacts/ArtifactsView/ArtifactsView').then((module) => ({
+        default: module.ArtifactsView,
       })),
     ),
   },

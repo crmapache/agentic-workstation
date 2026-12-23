@@ -1,7 +1,7 @@
 {
   "name": "@agentic-workstation/desktop",
   "productName": "Agentic Workstation",
-  "version": "0.1.101",
+  "version": "0.1.102",
   "private": true,
   "author": "crmapache",
   "description": "Лёгкая IDE для macOS: проекты, файлы, редактор и GUI провайдеров LLM",
@@ -29,6 +29,7 @@
   },
   "devDependencies": {
     "@agentclientprotocol/sdk": "2.8.0",
+    "@agentic-workstation/artifact-kit": "workspace:*",
     "@agentic-workstation/browser-protocol": "workspace:*",
     "@agentic-workstation/cloud": "workspace:*",
     "@agentic-workstation/cloud-protocol": "workspace:*",
@@ -70,6 +71,7 @@
     "typescript": "6.0.3",
     "vite": "8.3.4",
     "vitest": "5.0.5",
+    "world-atlas": "2.0.2",
     "yaml": "^2.9.1",
     "zod": "4.6.7",
     "zustand": "5.0.15"

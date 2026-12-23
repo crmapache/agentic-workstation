@@ -785,25 +785,59 @@ xterm.js (`features/terminal`), место в колонке - `workbench/Termin
 (agentic-workstation-cloud.mzpizote.com), протокол `packages/cloud-protocol`, в IDE -
 `main/cloud/`: свой запуск (`cloud-setup.ts`, книги приходят готовыми, о сверке узнаёт трекер)
 и свои каналы `cloud:*` (`shared/ipc/cloud.contract.ts`, [ADR 0208](adr/0208-cloud-own-home.md)).
-Книги (трекер, хранилище секретов) - наследники общей книги облака `cloud/sync-book.ts`: записи с
+Книги (трекер, хранилище секретов, артефакты, настройки) - наследники общей книги облака `cloud/sync-book.ts`: записи с
 отметками часов, отправка, приём со слиянием по полю, перебазирование и смена аккаунта - одни на
 все книги; книга держит только свои виды, формат файла и данные этого компьютера. Запись с тем же
 id другого вида книга пропускает. Синхронизируются записи, зашифрованные ключом аккаунта: сервер
 хранит id, версию и шифр и ничего не читает. Файлы комментариев трекера - отдельно от записей,
 частями по 1 МиБ тем же ключом (id части - в доп. данных): `POST/GET /v1/part`,
-`POST /v1/parts/delete`, байты - в томе сервера `parts/`, в базе - id и размер, потолок 2 ГиБ на
-аккаунт (`apps/cloud/src/parts.ts`, в IDE - `cloud/cloud-parts.ts`, `CloudService.files`,
-[ADR 0236](adr/0236-tracker-card-comments-log.md)). Ключ аккаунта создаётся сам при первом запуске и лежит в
+`POST /v1/parts/delete`, байты - в томе сервера `parts/`, в базе - id и размер
+(`apps/cloud/src/parts.ts`), копия следом - в бакете Backblaze `mz-aw-cloud` (`mirror.ts`, `bucket.ts`,
+[ADR 0277](adr/0277-files-in-backblaze.md)); в IDE - `cloud/cloud-parts.ts`, `CloudService.files`
+([ADR 0236](adr/0236-tracker-card-comments-log.md)). Ключ аккаунта создаётся сам при первом запуске и лежит в
 `cloud.vault` (safeStorage); из него выводятся ключ подписи Ed25519 (личность на сервере) и ключ
-AES-256-GCM (шифр записей, id - в доп. данных). Окно ключа не видит: «Show account key» показывает его
-системным окном главного процесса (`cloud-dialogs.ts`, «Copy» - в буфер на минуту), «Use another
-key» подключает второй компьютер после «да» в системном окне; пропавший ключ - `keyLost`, а не
+AES-256-GCM (шифр записей, id - в доп. данных). Окно ключа не видит: «Show key» показывает его системным окном
+главного процесса (`cloud-dialogs.ts`); пропавший ключ - `keyLost`, а не
 новый аккаунт. Встречные правки двух машин сводятся после забора (`tracker-heal.ts`,
 `mergeTwinSpaces`, номера карточек - `healNumbers`). Синхронизация
 (`cloud-sync.ts`): забрать новое, записать своё (принимается только на ту версию, что на
 сервере; иначе - забрать, слить по полю, записать снова), ждать перемен долгим забором; своя
-правка прерывает ожидание. Значок облака с окном аккаунта (`features/cloud`) - в шапках трекера и
-хранилища: один аккаунт на обе книги, значок кладёт workbench (`state/cloud-button.context.ts`).
+правка прерывает ожидание. Значок облака (`features/cloud`) - в шапках трекера и хранилища, ведёт в
+Settings → Account; кладёт его workbench (`state/cloud-button.context.ts`).
+
+**Артефакты** ([ADR 0278](adr/0278-artifacts-pages-from-blocks.md)) - страницы, которые ИИ собирает из
+разговоров. Содержание - JSON блоками, всё о нём знает пакет `packages/artifact-kit`: схема и проверка,
+отрисовка, стили, поведение, комментарии, языки. Одна его сборка открывается и в IDE, и по ссылке. Главный
+процесс - `main/artifacts/`: служба (`artifact-service.ts`), полка из записей книги (`artifact-shelf.ts`),
+содержание и картинки файлами (`artifact-contents.ts`, `artifact-import.ts`), сведение встречных правок двух
+компьютеров (`artifact-heal.ts`), адрес `aw-page://` со своей CSP
+(`artifact-pages.ts`), просьба без чата в фоне (`artifact-writer.ts`), скилл (`artifact-skill.ts`). Инструменты
+агента - `artifact_*` коннектора `workstation`. Окно - `features/artifacts`: полка, открытая страница во фрейме
+(`PageFrame`, обмен сообщениями из `artifact-kit/page/messages`), карточка в ленте чата (её кладёт workbench,
+`state/artifact-card.context.ts`). Чип `aw://artifact/<id>` - `shared/artifact-link.ts`. Публичная сторона
+([ADR 0279](adr/0279-public-artifact-pages.md)) - `artifact-site.ts` в IDE и `apps/cloud/src/page*.ts` на
+сервере: второй домен того же приложения, маршрут выбирается по `Host`.
+
+**Настройки между компьютерами** ([ADR 0280](adr/0280-settings-travel-between-computers.md)) -
+`main/settings-sync/`: книга `settings-book.ts` (запись на имя), сверка трёх значений `settings-sync.ts`, на чём
+сошлись - `settings-agreement.ts`, источники по группам в `sources/`. Размер текста и кнопки полос живут в самом окне: оно говорит, что стоит, и
+ставит пришедшее (`state/settings-sync.queries.ts`). Источник календаря с другого компьютера стоит с
+`needsSetup`, пока его не подключат здесь.
+
+Отправка файлов частями общая у трекера и артефактов: `cloud/file-sync.ts`, `file-store.ts`; простая книга без
+своих правил - `cloud/record-book.ts`. Удаление крупного навсегда - `main/account-space.ts`.
+
+**Аккаунт по почте** ([ADR 0276](adr/0276-account-by-email.md)) - вход кодом из письма поверх ключа
+аккаунта. Сервер: `sign-in.ts` (коды и входы в памяти), `accounts.ts` (почта, компьютеры, строгий
+аккаунт, отметка удаления), `pairings.ts` (передача ключа новому компьютеру), `space.ts` (одно место на
+записи, файлы и артефакты, обещания загрузкам), `mail.ts` (Courier). Протокол - `account-api.ts`, шифр
+передачи - `node-pairing.ts`. В IDE - `main/cloud/`: `cloud-keys.ts` (ключ аккаунта и ключ устройства),
+`account-service.ts` (список, выход, удаление, ответ новым компьютерам через `pairing-host.ts`),
+`account-sign-in.ts` (ход входа, `pairing-guest.ts`), `account-desk.ts` (состояние для окна). Просьба
+нового компьютера приезжает вместе с забором записей. Каналы `account:*`
+(`shared/ipc/account.contract.ts`), окно - `features/settings/AccountPane`: рисует шаг, ход ведёт главный
+процесс. При входе в аккаунт с другим ключом своё можно оставить здесь: `here` у записей книги
+(`SyncBook.isLocal`).
 
 **Харнесс провайдеров** ([ADR 0185](adr/0185-harness-view.md)) - вид середины окна
 `features/harness` в нижней группе полосы рядом с Connectors, главный процесс - `main/harness/`.
@@ -1378,7 +1412,8 @@ Computer Use (везде, Chrome тоже; Browser - только прочита
 | `phone-e2e`         | `apps/phone/e2e`                | `phone`, `main`, `shared`, `relay`, `remote-protocol`: настоящая IDE в тесте                          |
 | `site`              | `apps/site/src`                 | себя и `ui` (только стили). Статическая страница, к IDE - ничего                                      |
 | `cloud-protocol`    | `packages/cloud-protocol/src`   | только себя. Node без Electron: едет в главный процесс и в сервер облака                              |
-| `cloud`             | `apps/cloud/src`                | себя и `cloud-protocol`. Свой сервер облака IDE на Node, хранит только шифр                           |
+| `cloud`             | `apps/cloud/src`                | себя, `cloud-protocol` и `artifact-kit`. Свой сервер облака IDE на Node: шифр и публичные страницы    |
+| `artifact-kit`      | `packages/artifact-kit/src`     | только себя. DOM без библиотек: едет в главный процесс, фичи окна, облако и на публичную страницу     |
 
 Отсюда два следствия, которые чаще всего забывают:
 

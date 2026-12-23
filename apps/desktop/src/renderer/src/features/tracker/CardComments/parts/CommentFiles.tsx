@@ -3,6 +3,7 @@ import { TriangleAlert } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
 import { isPictureFile } from '@shared/tracker-comments'
+import type { TrackerFile } from '@shared/tracker-comments'
 
 import { Lightbox } from '@agentic-workstation/ui/Lightbox'
 
@@ -24,8 +25,10 @@ export const CommentFiles = ({ files, onRemove }: CommentFilesProps) => {
   const project = useActiveProject()
   const [shown, setShown] = useState<string | null>(null)
   const whole = useTrackerFilePreview(project, shown ?? '', true, shown !== null)
-  const pictures = files.filter(isPictureFile)
-  const others = files.filter((file) => !isPictureFile(file))
+  // От картинки, удалённой навсегда, осталось только имя: ей место среди плашек.
+  const isShown = (file: TrackerFile) => isPictureFile(file) && file.state !== 'erased'
+  const pictures = files.filter(isShown)
+  const others = files.filter((file) => !isShown(file))
   const shownFile = files.find((file) => file.id === shown)
   // Почему свои файлы не уходят в облако - строкой под файлами, по одной на причину.
   const problems = [...new Set(files.flatMap((file) => (file.problem ? [file.problem] : [])))]

@@ -1,0 +1,19 @@
+@import '@fontsource-variable/onest';
+@import '@fontsource-variable/jetbrains-mono';
+@import './kit.css';
+@import './charts.css';
+@import './blocks.css';
+@import './comments.css';
+@import './page.css';
+
+/* Прокрутка листа - обычными свойствами: во фрейме IDE Chromium не рисует корню полосу,
+   описанную через ::-webkit-scrollbar, и на её месте видно тёмное окно. Остальным - своя. */
+html {
+  background: #fff;
+  scrollbar-color: rgb(196 197 204) #fff;
+  scrollbar-width: thin;
+}
+body {
+  scrollbar-color: auto;
+  scrollbar-width: auto;
+}

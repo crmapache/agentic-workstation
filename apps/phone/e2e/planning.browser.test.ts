@@ -71,7 +71,9 @@ beforeAll(async () => {
         due: { date: dayOf(today), time: null },
         priority: 1,
         description: 'Copy the **Huron** hours into the Improving timesheet.',
-        blockers: [{ id: 'c-hours', number: 411, title: 'Enter the hours', done: false }],
+        blockers: [
+          { id: 'c-hours', number: 411, title: 'Enter the hours', done: false, queueId: null },
+        ],
         obstacles: [
           { id: 'o-bill', text: 'A reply from Bill about the project code', done: false },
           { id: 'o-login', text: 'Access to the timesheet site', done: true },

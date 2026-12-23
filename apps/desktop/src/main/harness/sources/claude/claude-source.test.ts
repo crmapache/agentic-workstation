@@ -6,7 +6,7 @@ import { it, expect, afterAll, describe, beforeAll } from 'vitest'
 
 import type { ScanContext } from '../../scan/found-item'
 import { applyRank } from '../../scan/harness-scan'
-import { SKILL_MARK } from '../../../walkthrough/walkthrough-skill'
+import { SKILL_MARK } from '../../../skills/ide-skill'
 import { CLAUDE_SOURCE } from './claude-source'
 
 const root = mkdtempSync(join(tmpdir(), 'harness-claude-'))

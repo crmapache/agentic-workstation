@@ -1,9 +1,10 @@
 import { isRecord } from '@shared/records'
 import type { TrackerSendCode } from '@shared/tracker'
 
+import type { UploadLink } from '../cloud/file-sync'
 import type { SyncEntry } from '../cloud/sync-book'
 import { fieldsOf } from '../cloud/sync-records'
-import type { RunLink, UploadLink, AutoRunLink } from './tracker-book'
+import type { RunLink, AutoRunLink } from './tracker-book'
 import type { RecordKind } from './tracker-records'
 import { isTrackerKind } from './tracker-records'
 
@@ -24,6 +25,7 @@ export const entriesOf = (value: unknown): Map<string, SyncEntry<RecordKind>> =>
       record: { id, kind: raw.k, fields: fieldsOf(raw.f) },
       rev: typeof raw.rev === 'number' && raw.rev >= 0 ? raw.rev : 0,
       dirty: raw.dirty !== false,
+      ...(raw.here === true && { here: true }),
     })
   }
 

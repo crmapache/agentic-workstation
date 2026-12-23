@@ -22,11 +22,18 @@ export const normalizeRemote = (url: string): string | null => {
   return path.replace(/\/+$/, '').replace(/\.git$/, '') || null
 }
 
-/** Адрес origin проекта или null (не git, нет origin, git не ответил). */
-export const readRemote = async (rootPath: string): Promise<string | null> => {
+/** Репозиторий проекта: key - адрес без способа доступа, url - как он записан у git; null - нет origin. */
+export const gitRepo = async (rootPath: string): Promise<{ key: string; url: string } | null> => {
   try {
-    return normalizeRemote((await git(rootPath, ['remote', 'get-url', 'origin'])).stdout)
+    const url = (await git(rootPath, ['remote', 'get-url', 'origin'])).stdout.trim()
+    const key = normalizeRemote(url)
+
+    return key ? { key, url } : null
   } catch {
     return null
   }
 }
+
+/** Адрес origin проекта или null (не git, нет origin, git не ответил). */
+export const readRemote = async (rootPath: string): Promise<string | null> =>
+  (await gitRepo(rootPath))?.key ?? null

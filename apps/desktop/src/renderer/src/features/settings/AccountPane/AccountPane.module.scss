@@ -1,0 +1,225 @@
+@use '@agentic-workstation/ui/mixins' as *;
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+
+  > * {
+    @include enter-transition;
+  }
+}
+
+// Шаг входа: одна колонка по середине карточки - значок, заголовок, пояснение, действие.
+.step {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  max-width: var(--size-dialog);
+  margin: 0 auto;
+  padding: var(--space-6) 0;
+  text-align: center;
+}
+
+.stepIcon {
+  width: var(--size-control-lg);
+  height: var(--size-control-lg);
+  color: var(--color-fg-accent);
+  stroke-width: 1.5;
+}
+
+.title {
+  margin: 0;
+  color: var(--color-fg-strong);
+  font-size: var(--font-size-xl);
+  font-weight: var(--font-weight-semibold);
+}
+
+.text {
+  margin: 0;
+  color: var(--color-fg-muted);
+  font-size: var(--font-size-md);
+  text-wrap: balance;
+}
+
+.bad {
+  margin: 0;
+  color: var(--color-danger);
+  font-size: var(--font-size-sm);
+}
+
+// Поле с кнопкой в ряд; кнопки без поля - по середине.
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: center;
+  gap: var(--space-2);
+  width: 100%;
+  margin-top: var(--space-1);
+}
+
+.field {
+  flex: 1;
+  min-width: var(--size-setting-control);
+  text-align: left;
+}
+
+// Число сверки: крупно и моноширинным - его сравнивают глазами с другим экраном.
+.number {
+  @include code-font;
+
+  margin: 0;
+  color: var(--color-fg-strong);
+  font-size: var(--font-size-3xl);
+  letter-spacing: var(--letter-spacing-code);
+}
+
+.waiting {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--size-control-lg);
+  color: var(--color-fg-muted);
+  font-size: var(--font-size-md);
+}
+
+.or {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  margin-top: var(--space-2);
+  color: var(--color-fg-subtle);
+  font-size: var(--font-size-sm);
+
+  &::before,
+  &::after {
+    flex: 1;
+    border-top: var(--border-width) solid var(--color-border);
+    content: '';
+  }
+}
+
+.choices {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-2);
+  width: 100%;
+  margin-top: var(--space-2);
+}
+
+// Кто вошёл: значок по середине двух строк.
+.me {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.meText {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.email {
+  @include truncate;
+
+  max-width: 100%;
+  color: var(--color-fg-strong);
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-medium);
+}
+
+.line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+
+.lineEnd {
+  margin-left: auto;
+}
+
+.here {
+  color: var(--color-fg-subtle);
+}
+
+.column {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.quiet {
+  margin: 0;
+  color: var(--color-fg-muted);
+  font-size: var(--font-size-sm);
+}
+
+// Крупное в аккаунте: отметка, имя, что это, когда и сколько весит - ровными столбцами.
+.big {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.bigRow {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto calc(var(--space-10) * 1.75);
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) 0;
+  border-bottom: var(--border-width) solid var(--color-border);
+  cursor: pointer;
+
+  &:has(:focus-visible) {
+    outline: var(--border-width) solid var(--color-accent-border);
+  }
+}
+
+.bigCheck {
+  @include visually-hidden;
+}
+
+.bigName {
+  @include truncate;
+  @include cap-centered;
+
+  color: var(--color-fg);
+  font-size: var(--font-size-md);
+}
+
+.bigFact {
+  @include cap-centered;
+
+  color: var(--color-fg-muted);
+  font-size: var(--font-size-sm);
+}
+
+.bigSize {
+  @include cap-centered;
+
+  color: var(--color-fg);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.bigFoot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}

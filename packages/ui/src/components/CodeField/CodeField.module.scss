@@ -1,0 +1,60 @@
+@use '../../styles/mixins' as *;
+
+.codeField {
+  position: relative;
+  display: inline-flex;
+  gap: var(--space-2);
+}
+
+// Поле поверх клеток: нажатие в любую ставит курсор в код, а рисуют его клетки.
+.input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  border: none;
+  opacity: 0;
+  cursor: text;
+
+  &:disabled {
+    cursor: default;
+  }
+}
+
+.cell {
+  @include code-font;
+
+  pointer-events: none;
+  display: grid;
+  place-content: center;
+  width: var(--size-code-cell);
+  height: calc(var(--size-code-cell) * 1.2);
+  border: var(--border-width) solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-sunken);
+  color: var(--color-fg-strong);
+  font-size: var(--font-size-2xl);
+  transition:
+    border-color var(--duration-fast) var(--easing-standard),
+    background-color var(--duration-fast) var(--easing-standard);
+
+  &:not(:empty) {
+    background: var(--color-surface-raised);
+  }
+}
+
+.split {
+  margin-left: var(--space-3);
+}
+
+// Клетка, куда встанет следующая цифра, - рамкой фокуса, как у обычного поля.
+.input:focus ~ .current {
+  border-color: var(--color-accent);
+}
+
+.invalid .cell {
+  border-color: var(--color-danger);
+}
+
+.disabled .cell {
+  opacity: var(--opacity-muted);
+}

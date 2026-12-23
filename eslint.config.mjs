@@ -64,6 +64,9 @@ const ELEMENTS = [
   // формулы KaTeX, пресеты, команды на «/», часы прогона - одни у окна IDE и телефона. Без
   // React: компоненты у каждой стороны свои.
   { type: 'feed-rules', pattern: 'packages/feed-rules/src/**', partialMatch: false },
+  // Кит артефактов (ADR 0278): схема и проверка - IDE и облаку, отрисовка и поведение - странице,
+  // обложка и палитры - окну. React и Electron не знает.
+  { type: 'artifact-kit', pattern: 'packages/artifact-kit/src/**', partialMatch: false },
   { type: 'phone-e2e', pattern: 'apps/phone/e2e/**', partialMatch: false },
   // Сайт продукта (ADR 0068): статическая страница. Из общего - только стили дизайн-системы.
   { type: 'site', pattern: 'apps/site/src/**', partialMatch: false },
@@ -121,7 +124,15 @@ const INTERFACE_SYNTAX = [
 export default defineConfig(
   {
     // bench/ - отдельные стенды со своими зависимостями, вне workspace и вне tsconfig.
-    ignores: ['**/node_modules/**', '**/out/**', '**/dist/**', '**/coverage/**', 'bench/**'],
+    ignores: [
+      '**/node_modules/**',
+      '**/out/**',
+      '**/dist/**',
+      '**/coverage/**',
+      'bench/**',
+      // Собранная страница артефакта (apps/cloud/scripts/build-page.sh).
+      'apps/cloud/page/**',
+    ],
   },
 
   js.configs.recommended,
@@ -195,6 +206,7 @@ export default defineConfig(
       'apps/phone/e2e/**/*.ts',
       'packages/voice-audio/src/**/*.ts',
       'packages/feed-rules/src/**/*.ts',
+      'packages/artifact-kit/src/**/*.ts',
       'apps/site/src/**/*.ts',
       'packages/cloud-protocol/src/**/*.ts',
       'apps/cloud/src/**/*.ts',
@@ -214,6 +226,7 @@ export default defineConfig(
         'apps/phone/e2e/**/*',
         'packages/voice-audio/src/**/*',
         'packages/feed-rules/src/**/*',
+        'packages/artifact-kit/src/**/*',
         'apps/site/src/**/*',
         'packages/cloud-protocol/src/**/*',
         'apps/cloud/src/**/*',
@@ -233,6 +246,7 @@ export default defineConfig(
             'apps/phone/tsconfig.node.json',
             'packages/voice-audio/tsconfig.json',
             'packages/feed-rules/tsconfig.json',
+            'packages/artifact-kit/tsconfig.json',
             'apps/site/tsconfig.json',
             'packages/cloud-protocol/tsconfig.json',
             'apps/cloud/tsconfig.json',
@@ -265,10 +279,14 @@ export default defineConfig(
                 'browser-protocol',
                 'remote-protocol',
                 'cloud-protocol',
+                'artifact-kit',
               ),
             },
             { from: { element: { type: 'cloud-protocol' } }, allow: allowTo('cloud-protocol') },
-            { from: { element: { type: 'cloud' } }, allow: allowTo('cloud', 'cloud-protocol') },
+            {
+              from: { element: { type: 'cloud' } },
+              allow: allowTo('cloud', 'cloud-protocol', 'artifact-kit'),
+            },
             { from: { element: { type: 'remote-protocol' } }, allow: allowTo('remote-protocol') },
             { from: { element: { type: 'relay' } }, allow: allowTo('relay') },
             // Релей своё содержимое не читает и протокола не знает; тесты сверяют его конверт с
@@ -288,6 +306,7 @@ export default defineConfig(
             },
             { from: { element: { type: 'voice-audio' } }, allow: allowTo('voice-audio') },
             { from: { element: { type: 'feed-rules' } }, allow: allowTo('feed-rules') },
+            { from: { element: { type: 'artifact-kit' } }, allow: allowTo('artifact-kit') },
             // Сквозная проверка телефона: настоящий релей, RemoteService главного процесса с
             // подделками сервисов IDE (их общий контракт - shared) и ядро телефона.
             // Сайт: себя и стили дизайн-системы (токены), к IDE и её частям - ничего.
@@ -327,6 +346,7 @@ export default defineConfig(
                 'locales',
                 'voice-audio',
                 'feed-rules',
+                'artifact-kit',
               ),
             },
             {
@@ -442,9 +462,10 @@ export default defineConfig(
     },
   },
   // Правила ленты (ADR 0207) едут в окно и в телефон: без React, Node и Electron - отрисовка у
-  // каждой стороны своя, а правила одни.
+  // каждой стороны своя, а правила одни. Кит артефактов (ADR 0278) - в окно, на сервер и в браузер
+  // гостя: рисует сам, без React.
   {
-    files: ['packages/feed-rules/src/**/*.ts'],
+    files: ['packages/feed-rules/src/**/*.ts', 'packages/artifact-kit/src/**/*.ts'],
     ignores: ['**/*.test.ts'],
     rules: {
       'no-restricted-imports': [

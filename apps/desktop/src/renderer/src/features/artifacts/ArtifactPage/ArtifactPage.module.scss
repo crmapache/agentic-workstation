@@ -1,0 +1,58 @@
+@use '@agentic-workstation/ui/mixins' as *;
+
+.view {
+  @include view-frame;
+
+  container-type: inline-size;
+}
+
+.head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: calc(var(--size-control-md) + 2 * var(--space-1-5));
+  padding: var(--space-1-5) var(--size-panel-gutter);
+  background-color: var(--color-surface-panel);
+}
+
+// Черта под полосой, а не её рамка: середина полосы - по ряду кнопок, как у шапок видов (ADR 0228).
+.divider {
+  flex: none;
+  border-top: var(--border-width) solid var(--color-border);
+}
+
+.title {
+  @include truncate;
+  @include cap-centered;
+
+  margin: 0;
+  color: var(--color-fg-strong);
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-semibold);
+}
+
+.actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+  margin-left: auto;
+}
+
+// Плашка о неотпущенной правке - на подложке шапки, до самой страницы.
+.behind {
+  flex: none;
+  padding: var(--space-2) var(--size-panel-gutter);
+  border-bottom: var(--border-width) solid var(--color-border);
+  background-color: var(--color-surface-panel);
+}
+
+// Узкой середине нужнее имя страницы: «в чат» остаётся в меню.
+.toChat {
+  display: flex;
+
+  @container (max-width: 560px) {
+    display: none;
+  }
+}

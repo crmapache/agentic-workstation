@@ -8,13 +8,17 @@ import {
   PUBLIC_KEY,
   signingText,
   CLOUD_HEADERS,
+  deviceSigningText,
   SIGNATURE_WINDOW_MS,
 } from '@agentic-workstation/cloud-protocol/signing'
 
 import { NonceBook } from './nonces.ts'
 
-/** Кто подписал запрос: открытый ключ аккаунта (base64url) и короткий id для журнала. */
-export type Signer = { key: string; id: string }
+/**
+ * Кто подписал запрос: открытый ключ аккаунта (base64url), короткий id для журнала и ключ
+ * устройства (ADR 0276); null - прежняя версия IDE, у неё его нет.
+ */
+export type Signer = { key: string; id: string; device: string | null }
 
 /** Отказ: без подписи, подпись не та (или повтор), книга разовых чисел полна (сервер занят). */
 export type SignatureRefusal = { ok: false; error: 'unsigned' | 'bad-signature' | 'overloaded' }
@@ -33,7 +37,28 @@ export type SignedHead = {
   headers: Record<string, string | string[] | undefined>
 }
 
-type Parts = { key: string; time: string; nonce: string; signature: string }
+type Parts = {
+  key: string
+  time: string
+  nonce: string
+  signature: string
+  device: string
+  deviceSignature: string
+}
+
+/** Подпись Ed25519 открытым ключом base64url; кривой ключ - та же «не сошлась». */
+const isSigned = (key: string, text: string, signature: string): boolean => {
+  try {
+    const publicKey = createPublicKey({
+      key: { kty: 'OKP', crv: 'Ed25519', x: key },
+      format: 'jwk',
+    })
+
+    return verify(null, Buffer.from(text), publicKey, Buffer.from(signature, 'base64url'))
+  } catch {
+    return false
+  }
+}
 
 /**
  * Проверка подписи запроса (cloud-protocol/signing): ключ Ed25519, время в окне, разовое число
@@ -77,21 +102,20 @@ export class SignatureDesk {
       bodyHash: createHash('sha256').update(body).digest('hex'),
     })
 
-    try {
-      const publicKey = createPublicKey({
-        key: { kty: 'OKP', crv: 'Ed25519', x: parts.key },
-        format: 'jwk',
-      })
-
-      if (!verify(null, Buffer.from(text), publicKey, Buffer.from(parts.signature, 'base64url')))
-        return { ok: false, error: 'bad-signature' }
-    } catch {
+    if (
+      !isSigned(parts.key, text, parts.signature) ||
+      // Подпись устройства либо есть и верна, либо её нет: кривая - не «прежняя версия».
+      (parts.device !== '' &&
+        !isSigned(parts.device, deviceSigningText(parts.key, text), parts.deviceSignature))
+    )
       return { ok: false, error: 'bad-signature' }
-    }
 
     this.nonces.add(parts.nonce, now)
 
-    return { ok: true, signer: { key: parts.key, id: accountIdOf(parts.key) } }
+    return {
+      ok: true,
+      signer: { key: parts.key, id: accountIdOf(parts.key), device: parts.device || null },
+    }
   }
 
   private partsOf(head: SignedHead, now: number): Parts | SignatureRefusal {
@@ -105,6 +129,8 @@ export class SignatureDesk {
       time: header(CLOUD_HEADERS.time),
       nonce: header(CLOUD_HEADERS.nonce),
       signature: header(CLOUD_HEADERS.signature),
+      device: header(CLOUD_HEADERS.device),
+      deviceSignature: header(CLOUD_HEADERS.deviceSignature),
     }
 
     if (!parts.key || !parts.time || !parts.nonce || !parts.signature)
@@ -115,6 +141,8 @@ export class SignatureDesk {
       !NONCE.test(parts.nonce) ||
       !TIME.test(parts.time) ||
       !SIGNATURE.test(parts.signature) ||
+      ((parts.device !== '' || parts.deviceSignature !== '') &&
+        (!PUBLIC_KEY.test(parts.device) || !SIGNATURE.test(parts.deviceSignature))) ||
       Math.abs(now - Number(parts.time)) > SIGNATURE_WINDOW_MS ||
       // Разовое число помнится без ключа: у IDE оно - 18 случайных байт, совпасть у двух
       // аккаунтов не может, а память на запись вдвое меньше.

@@ -1,35 +1,18 @@
-import { createHash } from 'node:crypto'
-import { rmSync, mkdirSync, renameSync, readFileSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
 import type { DatabaseSync, StatementSync } from 'node:sqlite'
 
-import type { PutPartResponse } from '@agentic-workstation/cloud-protocol/api'
+import { FILE_PART_BYTES } from '@agentic-workstation/cloud-protocol/api'
+import type { PartPool, PutPartResponse } from '@agentic-workstation/cloud-protocol/api'
 
+import type { Bucket } from './bucket.ts'
 import type { Row } from './db.ts'
 import { num } from './db.ts'
+import type { PartFiles } from './part-files.ts'
+import { pathOf } from './part-files.ts'
 import { Refusal } from './replies.ts'
+import type { Space } from './space.ts'
 
-/**
- * Папка частей в папке данных. Снимок базы (backup.ts) её не берёт: скрипт бэкапа на сервере
- * копирует её сам, байты в ней уже шифр.
- */
-export const PARTS_DIR = 'parts'
-
-/**
- * Папка частей аккаунта - 32 знака hex от sha256 ключа: ключ аккаунта в пути не лежит (имена
- * папок видны в листинге и в бэкапе), а base64url ключа на диске без учёта регистра (том на
- * macOS в разработке) склеил бы два аккаунта в одну папку.
- */
-export const accountDirOf = (key: string): string =>
-  createHash('sha256').update(key).digest('hex').slice(0, 32)
-
-export type PartLimits = {
-  /** Потолок суммы длин частей одного аккаунта. */
-  maxAccountPartBytes: number
-}
-
-const isMissing = (error: unknown): boolean =>
-  error instanceof Error && 'code' in error && error.code === 'ENOENT'
+/** id файла из id его части: `<файл>.<номер>`. */
+export const fileOf = (part: string): string => part.slice(0, part.lastIndexOf('.'))
 
 /**
  * Части файлов аккаунтов (ADR 0236): байты шифром файлами на диске, а id и размер - в базе. Части
@@ -37,35 +20,53 @@ const isMissing = (error: unknown): boolean =>
  * меняется, поэтому повторная часть с тем же id - повтор отправки после обрыва, а не правка.
  *
  * База и диск держатся вместе так: при записи сначала файл, потом строка в той же транзакции -
- * не принятая база убирает новый файл; при удалении сначала строка, потом файл. Строка без файла
- * (база и папка частей подняты из бэкапов разного часа) читается как «части нет».
+ * не принятая база убирает новый файл; при удалении сначала строка, потом файл. Копию в бакет
+ * (ADR 0277) кладёт следом Mirror: запись от него не зависит, а чтение идёт в бакет, когда части на
+ * диске уже нет. Строка без файла и без копии читается как «части нет».
  *
  * Части заводят только аккаунты с записями: аккаунт появляется с первой принятой записью
  * (records.ts), и ключ без досок не займёт место сервера скриншотами.
  */
 export class Parts {
   private readonly db: DatabaseSync
-  private readonly root: string
-  private readonly limits: PartLimits
+  private readonly files: PartFiles
+  private readonly bucket: Bucket | null
+  private readonly space: Space
   private readonly now: () => number
   private readonly account: StatementSync
   private readonly sizeOf: StatementSync
   private readonly upsert: StatementSync
   private readonly drop: StatementSync
   private readonly grow: StatementSync
+  private readonly partsOf: StatementSync
+  private readonly toTrash: StatementSync
 
-  constructor(db: DatabaseSync, dataDir: string, limits: PartLimits, now = Date.now) {
+  constructor(
+    db: DatabaseSync,
+    files: PartFiles,
+    space: Space,
+    now = Date.now,
+    bucket: Bucket | null = null,
+  ) {
     this.db = db
-    this.root = join(dataDir, PARTS_DIR)
-    this.limits = limits
+    this.files = files
+    this.bucket = bucket
+    this.space = space
     this.now = now
-    this.account = db.prepare('SELECT part_bytes FROM accounts WHERE key = ?')
-    this.sizeOf = db.prepare('SELECT size FROM parts WHERE account = ? AND id = ?')
+    this.account = db.prepare('SELECT 1 AS found FROM accounts WHERE key = ?')
+    this.sizeOf = db.prepare('SELECT size, pool, remote FROM parts WHERE account = ? AND id = ?')
     this.upsert = db.prepare(
-      'INSERT INTO parts (account, id, size, created_at) VALUES (?, ?, ?, ?) ON CONFLICT (account, id) DO UPDATE SET size = excluded.size',
+      'INSERT INTO parts (account, id, size, pool, created_at) VALUES (?, ?, ?, ?, ?) ON CONFLICT (account, id) DO UPDATE SET size = excluded.size, created_at = excluded.created_at, remote = 0, local = 1',
     )
     this.drop = db.prepare('DELETE FROM parts WHERE account = ? AND id = ?')
-    this.grow = db.prepare('UPDATE accounts SET part_bytes = part_bytes + ? WHERE key = ?')
+    this.grow = db.prepare(
+      'UPDATE accounts SET part_bytes = part_bytes + ?, artifact_bytes = artifact_bytes + ? WHERE key = ?',
+    )
+    this.toTrash = db.prepare('INSERT OR IGNORE INTO part_trash (path, added_at) VALUES (?, ?)')
+    // id части - `<файл>.<номер>`: от «файл.» до следующего за точкой знака, без LIKE с его «_».
+    this.partsOf = db.prepare(
+      "SELECT id, size FROM parts WHERE account = ? AND id >= ? || '.' AND id < ? || '/'",
+    )
   }
 
   /**
@@ -73,12 +74,8 @@ export class Parts {
    * повтор отправки той же части полный аккаунт не упирает в потолок. Нет аккаунта - not-found,
    * сверх потолка - account-full; в обоих случаях на диске ничего не остаётся.
    */
-  put(key: string, id: string, bytes: Buffer): PutPartResponse {
-    const dir = join(this.root, accountDirOf(key))
-    const file = join(dir, id)
-    // Рядом с частью, в той же папке: rename там атомарен, читатель видит прежнюю часть или
-    // новую целиком. Точка в начале - имя не по форме id, за часть его не примут.
-    const temp = join(dir, `.${id}.tmp`)
+  put(key: string, id: string, bytes: Buffer, pool: PartPool = 'files'): PutPartResponse {
+    const owner = fileOf(id)
     // Что успело случиться до сбоя: замыкание транзакции правит поля, а не переменные.
     const done = { existed: false, placed: false }
 
@@ -92,19 +89,19 @@ export class Parts {
         const grown = bytes.length - num(held, 'size')
 
         done.existed = held !== undefined
-        this.checkRoom(num(account, 'part_bytes'), grown)
-        mkdirSync(dir, { recursive: true })
-        writeFileSync(temp, bytes)
-        this.upsert.run(key, id, bytes.length, this.now())
-        this.grow.run(grown, key)
-        renameSync(temp, file)
+        this.space.check(key, 'parts', grown, this.space.promisedTo(key, owner))
+        this.files.write(key, id, bytes, () => {
+          this.upsert.run(key, id, bytes.length, pool, this.now())
+          // Повтор части чужим видом учёт не путает: вид задаёт первая запись части.
+          this.addBytes(key, grown, held?.['pool'] ?? pool)
+          this.space.spend(key, owner, grown)
+        })
         done.placed = true
       })
     } catch (error) {
-      rmSync(temp, { force: true })
       // База не приняла новую часть, а файл уже на месте - убрать, иначе он лежал бы мимо учёта
       // места. Заменённую часть не вернуть, но это повтор той же части: размер тот же.
-      if (done.placed && !done.existed) rmSync(file, { force: true })
+      if (done.placed && !done.existed) this.files.remove(key, id)
 
       throw error
     }
@@ -112,17 +109,14 @@ export class Parts {
     return { id, size: bytes.length }
   }
 
-  /** Байты части; null - у этого аккаунта такой нет (чужие части отсюда не видны). */
-  get(key: string, id: string): Buffer | null {
+  /**
+   * Байты части; null - у этого аккаунта такой нет (чужие части отсюда не видны). Сначала диск
+   * сервера, старые части - из бакета.
+   */
+  async get(key: string, id: string): Promise<Buffer | null> {
     if (this.sizeOf.get(key, id) === undefined) return null
 
-    try {
-      return readFileSync(join(this.root, accountDirOf(key), id))
-    } catch (error) {
-      if (isMissing(error)) return null
-
-      throw error
-    }
+    return this.files.read(key, id) ?? (await this.bucket?.get(pathOf(key, id))) ?? null
   }
 
   /**
@@ -133,27 +127,104 @@ export class Parts {
     const gone: string[] = []
 
     this.transaction(() => {
-      let freed = 0
-
       for (const id of ids) {
         const held = this.sizeOf.get(key, id) as Row | undefined
 
         if (!held) continue
 
         this.drop.run(key, id)
-        freed += num(held, 'size')
+        if (num(held, 'remote') === 1) this.toTrash.run(pathOf(key, id), this.now())
+        this.addBytes(key, -num(held, 'size'), held['pool'])
         gone.push(id)
       }
-
-      if (freed > 0) this.grow.run(-freed, key)
     })
 
     // Файлы - после базы: сбой посреди удаления оставит лишний файл, а не строку без файла.
-    const dir = join(this.root, accountDirOf(key))
-
-    for (const id of gone) rmSync(join(dir, id), { force: true })
+    for (const id of gone) this.files.remove(key, id)
 
     return gone.length
+  }
+
+  /**
+   * Занять место под файл до первой части. Файл, начатый раньше и брошенный, считается с тем, что
+   * уже лежит: догрузить его можно с места обрыва. Ответ - сколько байт уже здесь.
+   */
+  reserve(key: string, file: string, bytes: number): number {
+    let held = 0
+
+    this.transaction(() => {
+      if (!this.account.get(key))
+        throw new Refusal('not-found', 'No such account: push a record first.')
+
+      held = this.filesParts(key, file).reduce((sum, part) => sum + part.size, 0)
+      this.space.reserve(key, file, bytes, held)
+    })
+
+    return held
+  }
+
+  /**
+   * Лежит ли файл целиком и ровными частями: публичный файл отдаётся по смещению, и часть длиннее
+   * положенного выдала бы гостю больше байт, чем обещано в заголовке.
+   */
+  isWhole(key: string, file: string, size: number): boolean {
+    const held = new Map(this.filesParts(key, file).map((part) => [part.id, part.size]))
+    const count = Math.max(1, Math.ceil(size / FILE_PART_BYTES))
+
+    return (
+      held.size === count &&
+      Array.from({ length: count }, (_, index) => index).every(
+        (index) =>
+          held.get(`${file}.${index}`) ===
+          Math.min(FILE_PART_BYTES, size - index * FILE_PART_BYTES),
+      )
+    )
+  }
+
+  /** Части, чьи id начинаются так: всё, что принадлежит одной публичной странице. */
+  idsWith(key: string, prefix: string): string[] {
+    return this.db
+      .prepare('SELECT id FROM parts WHERE account = ? AND substr(id, 1, ?) = ?')
+      .all(key, prefix.length, prefix)
+      .map((row) => String(row['id']))
+  }
+
+  /** Убрать файлы, которые не догрузились в срок: их место возвращается человеку целиком. */
+  sweep(): number {
+    const late = this.space.expired()
+
+    for (const { account, file } of late) {
+      this.remove(
+        account,
+        this.filesParts(account, file).map((part) => part.id),
+      )
+      this.space.release(account, file)
+    }
+
+    return late.length
+  }
+
+  /**
+   * Все части аккаунта, который удаляют: с диска сразу, из бакета - следом. Зовётся до удаления
+   * строк: пути частей в бакете знает только база.
+   */
+  forget(key: string): void {
+    this.db
+      .prepare('SELECT id FROM parts WHERE account = ? AND remote = 1')
+      .all(key)
+      .forEach((row) => this.toTrash.run(pathOf(key, String(row['id'])), this.now()))
+    this.files.removeAll(key)
+  }
+
+  private filesParts(key: string, file: string): { id: string; size: number }[] {
+    return (this.partsOf.all(key, file, file) as Row[]).map((row) => ({
+      id: String(row['id']),
+      size: num(row, 'size'),
+    }))
+  }
+
+  private addBytes(key: string, bytes: number, pool: unknown) {
+    if (bytes !== 0) this.grow.run(bytes, pool === 'artifacts' ? bytes : 0, key)
   }
 
   private transaction(work: () => void) {
@@ -167,18 +238,6 @@ export class Parts {
       if (this.db.isTransaction) this.db.exec('ROLLBACK')
 
       throw error
-    }
-  }
-
-  /** Потолок частей. Часть, которая не растит аккаунт, проходит и у полного. */
-  private checkRoom(bytes: number, grown: number) {
-    const max = this.limits.maxAccountPartBytes
-
-    if (grown > 0 && bytes + grown > max) {
-      throw new Refusal(
-        'account-full',
-        `The account holds ${bytes} of ${max} bytes of files; this part adds ${grown} more.`,
-      )
     }
   }
 }

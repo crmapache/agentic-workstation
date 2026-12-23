@@ -33,6 +33,8 @@ type StoredEntry = {
   f: Record<string, RecordField>
   rev: number
   dirty: boolean
+  /** Оставлена только на этом компьютере (ADR 0276). */
+  here?: true
   k?: typeof FOLDER_RECORD_KIND
 }
 
@@ -66,6 +68,7 @@ const entriesOf = (raw: unknown): Map<string, SyncEntry<SecretRecordKind>> => {
       record: { id, kind, fields: fieldsOf(stored['f']) },
       rev: typeof stored['rev'] === 'number' ? stored['rev'] : 0,
       dirty: stored['dirty'] === true,
+      ...(stored['here'] === true && { here: true }),
     })
   }
 
@@ -142,6 +145,11 @@ export class SecretBook extends SyncBook<SecretRecordKind, SecretState, UsesChan
     return this.records(SECRET_RECORD_KIND).map(entryOf)
   }
 
+  /** Сколько живых записей хранилища на этом компьютере. */
+  get aliveCount(): number {
+    return this.all().filter((entry) => !entry.deleted).length
+  }
+
   /** Все папки, удалённые тоже. */
   folders(): SecretFolder[] {
     return this.records(FOLDER_RECORD_KIND).map(folderOf)
@@ -190,6 +198,7 @@ export class SecretBook extends SyncBook<SecretRecordKind, SecretState, UsesChan
         f: entry.record.fields,
         rev: entry.rev,
         dirty: entry.dirty,
+        ...(entry.here && { here: true }),
         ...(entry.record.kind === FOLDER_RECORD_KIND ? { k: FOLDER_RECORD_KIND } : {}),
       }
     }

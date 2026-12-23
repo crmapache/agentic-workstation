@@ -28,3 +28,15 @@ export const openExternalWeb = (url: string): boolean => {
 
   return true
 }
+
+/**
+ * Ссылка, которую нажал сам человек: сайт или письмо (`mailto:` на странице артефакта, в ответе модели).
+ * Письмо откроется черновиком в его почте - отправляет он.
+ */
+export const openPersonLink = (url: string): boolean => {
+  if (!/^mailto:[^\s]+$/i.test(url)) return openExternalWeb(url)
+
+  void shell.openExternal(url)
+
+  return true
+}

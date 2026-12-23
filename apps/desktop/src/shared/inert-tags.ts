@@ -14,6 +14,7 @@ export const inertTags = (text: string, tags: readonly string[]): string =>
  * вырезает - вместе с остатком чипа.
  */
 const FRAME_TAGS = [
+  'artifact',
   'ide-notification',
   'tracker-card',
   'tracker-group',

@@ -88,7 +88,7 @@ const commentView = async (
   const files = await Promise.all(
     comment.files.map(async (file) => {
       const path =
-        file.state === 'pending'
+        file.state === 'pending' || file.state === 'erased'
           ? null
           : await pathBy(ports.tracker.localPath(place, file.id), deadline)
 
@@ -98,9 +98,11 @@ const commentView = async (
         size: file.size,
         ...(path
           ? { path }
-          : file.state === 'pending'
-            ? { pending: true }
-            : { not_downloaded: true }),
+          : file.state === 'erased'
+            ? { deleted_for_good: true }
+            : file.state === 'pending'
+              ? { pending: true }
+              : { not_downloaded: true }),
       }
     }),
   )

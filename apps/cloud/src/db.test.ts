@@ -50,7 +50,7 @@ it('база прежнего сервера догоняет схему: сум
     expect(db.prepare('SELECT key, bytes, part_bytes FROM accounts').all()).toEqual([
       { key: 'used', bytes: 10, part_bytes: 0 },
     ])
-    expect(db.prepare('PRAGMA user_version').get()).toEqual({ user_version: 2 })
+    expect(db.prepare('PRAGMA user_version').get()).toEqual({ user_version: 5 })
     db.close()
   }
 })
@@ -96,12 +96,18 @@ it('база версии 1 получает части файлов: запис
       { key: 'used', rev: 1, bytes: 4, part_bytes: 0 },
     ])
     expect(db.prepare('SELECT COUNT(*) AS n FROM records').get()).toEqual({ n: 1 })
-    expect(db.prepare('PRAGMA user_version').get()).toEqual({ user_version: 2 })
+    expect(db.prepare('PRAGMA user_version').get()).toEqual({ user_version: 5 })
 
     // Таблица частей заведена и держит только части существующих аккаунтов.
-    db.prepare("INSERT INTO parts VALUES ('used', 'file-0001.' || ?, 10, 1)").run(round)
+    db.prepare(
+      "INSERT INTO parts (account, id, size, created_at) VALUES ('used', 'file-0001.' || ?, 10, 1)",
+    ).run(round)
     expect(() =>
-      db.prepare("INSERT INTO parts VALUES ('nobody', 'file-0001.0', 10, 1)").run(),
+      db
+        .prepare(
+          "INSERT INTO parts (account, id, size, created_at) VALUES ('nobody', 'file-0001.0', 10, 1)",
+        )
+        .run(),
     ).toThrow(/FOREIGN KEY/)
     db.close()
   }

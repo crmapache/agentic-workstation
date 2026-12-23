@@ -118,7 +118,7 @@ describe('облако: часть без права на место', () => {
   })
 
   it('сверх места частей аккаунта - 507 account-full, ничего не легло', async () => {
-    await start({ maxAccountPartBytes: 3000 })
+    await start({ maxAccountBytes: 1_003_000, coreReserveBytes: 1_000_000 })
     await withAccount(laptop)
 
     expect((await putPart(laptop, PART, Buffer.alloc(2000, 1))).status).toBe(200)
@@ -129,13 +129,13 @@ describe('облако: часть без права на место', () => {
     expect((await getPart(laptop, OTHER)).status).toBe(404)
     expect(partFiles()).toEqual([cloud.partFileOf(laptop, PART)])
     expect(cloud.partBytesOf(laptop)).toBe(2000)
-    // Место частей своё: записи его не тратят.
+    // Место записей держится отдельно: файлы его не занимают, и записи у полного файлами идут.
     expect((await push(laptop, fresh(laptop, 2, 5))).status).toBe(200)
     expect((await putPart(laptop, OTHER, Buffer.alloc(1000, 2))).status).toBe(200)
   })
 
   it('замена части считает место разницей: растёт на разницу, повтор и укорачивание проходят', async () => {
-    await start({ maxAccountPartBytes: 3000 })
+    await start({ maxAccountBytes: 1_003_000, coreReserveBytes: 1_000_000 })
     await withAccount(laptop)
     await putPart(laptop, PART, Buffer.alloc(2000, 1))
 
@@ -184,7 +184,7 @@ describe('облако: часть без права на место', () => {
 
 describe('облако: удаление частей', () => {
   it('файл уходит, место свободно; чужая часть с тем же id цела; повтор - не ошибка', async () => {
-    await start({ maxAccountPartBytes: 3000 })
+    await start({ maxAccountBytes: 1_003_000, coreReserveBytes: 1_000_000 })
     await withAccount(laptop, stranger)
 
     const theirs = Buffer.alloc(2000, 2)

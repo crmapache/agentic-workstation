@@ -7,6 +7,7 @@ import {
   MEETING_MARKUP,
   OVERLAP_MARKUP,
   SNIPPET_MARKUP,
+  ARTIFACT_MARKUP,
 } from '@shared/message-markup'
 
 import {
@@ -226,6 +227,11 @@ const attachedIn = (text: string): { index: number; length: number; chip: DraftC
       index: match.index,
       length: match[0].length,
       chip: { kind: 'notice' as const, value: match[1] ?? '', text: match[2] ?? '' },
+    })),
+    ...[...text.matchAll(ARTIFACT_MARKUP)].map((match) => ({
+      index: match.index,
+      length: match[0].length,
+      chip: { kind: 'artifact' as const, value: match[1] ?? '', text: match[2] ?? '' },
     })),
   ].sort((a, b) => a.index - b.index)
 

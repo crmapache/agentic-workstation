@@ -10,6 +10,7 @@ import type { SourceStatus } from './SourcesPanel.types'
 export const sourceStatus = (source: CalendarSourceView): SourceStatus => {
   const { sync } = source
 
+  if (source.needsSetup) return { key: 'calendar.status.needsSetup', tone: 'warning' }
   if (sync.phase === 'running') {
     return {
       key: isAiSourceKind(source.kind) ? 'calendar.status.reading' : 'calendar.status.syncing',

@@ -19,6 +19,7 @@ import { startIdeFeatures } from './ide-features'
 import { installApplicationMenu } from './menu'
 import { IS_MAC, IS_WINDOWS, WINDOWS_APP_ID } from './platform'
 import { attachGateway, connectorLinks, startProviderPanels } from './provider-panels'
+import { declarePageScheme } from './artifacts/artifact-pages'
 import { hostChannel } from './browser/browser-places'
 import { startCliUpdates } from './cli-updates/cli-updates-setup'
 import { startConnectors } from './connectors/connectors-setup'
@@ -37,6 +38,7 @@ import { connectorChatsOf } from './providers/run-chats'
 import { runProviders } from './providers/run-providers'
 import { SearchService } from './search/search-service'
 import { ServiceAiService } from './service-ai/service-ai-service'
+import { connectSettings } from './settings-sync/settings-sync-setup'
 import { SoundsService } from './sounds/sounds-service'
 import { JsonFile } from './storage/json-file'
 import { createTerminalService } from './terminal/terminal-setup'
@@ -57,6 +59,9 @@ import { startConversationSearch } from './claude/search/search-setup'
 const RENDERER_URL = app.isPackaged ? undefined : process.env['ELECTRON_RENDERER_URL']
 
 const PROFILE_DIR = applyAppProfile()
+
+// Адрес страниц артефактов (ADR 0278) объявляется до готовности приложения - позже нельзя.
+declarePageScheme()
 
 // Порт отладки окна в dev: через него агент снимает скриншоты и кликает
 // (scripts/cdp.mjs). В собранном приложении порт открывают флагом запуска.
@@ -221,7 +226,19 @@ const bootstrap = async () => {
     gitStatus,
   })
 
-  observeState = features.observeState
+  const settings = connectSettings(features.synced.settings, {
+    ...features,
+    serviceAi,
+    sounds,
+    panels,
+    favorites,
+    workspace,
+  })
+
+  observeState = (provider, state) => {
+    features.observeState(provider, state)
+    settings.panelChanged(provider, state)
+  }
   observeFeed = (patch) => {
     history.agentFeed(patch)
     features.observeFeed(patch)
@@ -232,6 +249,7 @@ const bootstrap = async () => {
   watchProjects()
   onWorkspace = () => {
     features.projectsChanged()
+    settings.projectsChanged()
     searchProjects()
     watchProjects()
     terminals.keepProjects(workspace.getState().projects.map((project) => project.id))

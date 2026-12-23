@@ -157,7 +157,8 @@ export const mergeTwinSpaces = (book: TrackerBook): boolean => {
   let changed = false
 
   for (const space of tree.all('space')) {
-    const key = textOf(space, 'key')
+    // Доска, оставленная только здесь, с доской аккаунта не сливается: слияние увезло бы её туда.
+    const key = `${textOf(space, 'key')}${book.isLocal(space.id) ? '\nhere' : ''}`
     const group = groups.get(key) ?? { alive: [], all: [] }
 
     group.all.push(space.id)

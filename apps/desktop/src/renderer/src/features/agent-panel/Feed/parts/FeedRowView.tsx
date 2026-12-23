@@ -7,6 +7,7 @@ import { ArtifactCard } from '../../ArtifactCard/ArtifactCard'
 import { AssistantMessage } from '../../AssistantMessage/AssistantMessage'
 import { EditCard } from '../../EditCard/EditCard'
 import { NoticeRow } from '../../NoticeRow/NoticeRow'
+import { PageRow } from '../../PageRow/PageRow'
 import { PlanCard } from '../../PlanCard/PlanCard'
 import { QuestionCard } from '../../QuestionCard/QuestionCard'
 import { ShellCard } from '../../ShellCard/ShellCard'
@@ -38,6 +39,8 @@ export const FeedRowView = memo(
         return <PlanCard tool={row.item} />
       case 'artifact':
         return <ArtifactCard tool={row.item} />
+      case 'page':
+        return <PageRow artifactId={row.artifactId} />
       case 'question':
         return <QuestionCard tool={row.item} />
       case 'turn':

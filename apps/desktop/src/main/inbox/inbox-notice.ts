@@ -5,7 +5,7 @@ import type { InboxTone, InboxLevel, InboxAction, InboxRunTarget } from '@shared
 import { DAY_MS, MINUTE_MS } from '@shared/time-units'
 import { cardLink } from '@shared/tracker-link'
 
-import { isCardReference } from './inbox-cards'
+import { isCardReference, isArtifactReference } from './inbox-cards'
 import { action } from './inbox-items'
 
 /**
@@ -103,7 +103,7 @@ export const parseWhen = (value: string, now: number): number => {
 }
 
 /**
- * Что открыть: адрес сайта, карточку трекера (ссылка `aw://tracker/card/<id>` или номер `#412` -
+ * Что открыть: адрес сайта, артефакт IDE (`aw://artifact/<id>`), карточку трекера (ссылка `aw://tracker/card/<id>` или номер `#412` -
  * окном карточки, ADR 0243) или путь на машине (~ - домашняя папка).
  */
 const openTarget = (value: string, targets: NoticeTargets): string => {
@@ -116,6 +116,8 @@ const openTarget = (value: string, targets: NoticeTargets): string => {
 
     return cardLink(cardId)
   }
+
+  if (isArtifactReference(said)) return said
 
   if (/^https?:\/\//i.test(said)) {
     try {
@@ -130,7 +132,7 @@ const openTarget = (value: string, targets: NoticeTargets): string => {
 
   if (!isAbsolute(path)) {
     throw new NoticeError(
-      'an "open" button needs an http(s) link, a tracker card (aw://tracker/card/<id> or #412) or an absolute path in "value"',
+      'an "open" button needs an http(s) link, a tracker card (aw://tracker/card/<id> or #412), an artifact (aw://artifact/<id>) or an absolute path in "value"',
     )
   }
 

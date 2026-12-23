@@ -2,12 +2,12 @@ import type { TrackerOp, TrackerBoard, TrackerOutcome } from '@shared/tracker'
 import type { TrackerAuthor, TrackerComment } from '@shared/tracker-comments'
 import type { TrackerSearchResult } from '@shared/tracker-search'
 
+import type { FileStore } from '../cloud/file-store'
+import type { FileFacts } from '../cloud/file-sync'
 import { readRemote } from '../git/git-origin'
 import type { TrackerBook } from './tracker-book'
 import { logText, commentsOf } from './tracker-comments-view'
 import { TrackerError } from './tracker-fields'
-import type { FileFacts } from './tracker-file-sync'
-import type { TrackerFileStore } from './tracker-files'
 import { healFollowUps } from './tracker-follow-ups'
 import { healOrphans } from './tracker-heal'
 import { healNumbers, cardWithNumber } from './tracker-numbers'
@@ -42,7 +42,7 @@ export type TrackerOptions = {
    */
   waitForSync?: boolean
   /** Папка файлов комментариев (ADR 0236); без неё комментарий с файлами не создаётся. */
-  files?: TrackerFileStore
+  files?: FileStore
 }
 
 /** Человек в окне IDE: автор правки по умолчанию. */
@@ -67,6 +67,7 @@ export class TrackerService {
     present: (id) => this.options.files?.has(id) ?? false,
     account: this.book.account,
     problem: () => null,
+    stays: this.book.locality(),
   })
   private redraw: ReturnType<typeof setTimeout> | null = null
   private readonly purging: ReturnType<typeof setInterval>

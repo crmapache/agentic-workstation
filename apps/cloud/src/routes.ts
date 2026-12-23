@@ -1,14 +1,20 @@
-import { MAX_WAIT_SECONDS, pushRequestSchema } from '@agentic-workstation/cloud-protocol/api'
-
+import { createAccountRoutes } from './account-routes.ts'
+import type { Accounts } from './accounts.ts'
 import type { SignatureDesk, SignatureRefusal } from './auth.ts'
+import type { Mailer } from './mail.ts'
+import { ACT_BODY_BYTES, createPageRoutes, PUBLISH_BODY_BYTES } from './page-routes.ts'
+import type { Pages } from './pages.ts'
+import { createPairRoutes } from './pair-routes.ts'
+import type { Pairings } from './pairings.ts'
 import { createPartRoutes, DELETE_BODY_BYTES } from './part-routes.ts'
 import type { Parts } from './parts.ts'
 import type { Take } from './rate-limit.ts'
+import { createRecordRoutes } from './record-routes.ts'
 import type { Records } from './records.ts'
 import type { CloudResponse } from './replies.ts'
-import { ok, busy, failure, Refusal, limitRefusal } from './replies.ts'
+import { busy, failure, Refusal, limitRefusal } from './replies.ts'
 import type { Reply, Handler, CloudHead } from './request.ts'
-import { bodyOf } from './request.ts'
+import type { SignIn } from './sign-in.ts'
 import type { Waiters } from './waiters.ts'
 
 /**
@@ -28,11 +34,25 @@ type Route = {
   maxBody: number
   /** Своя проверка по голове до чтения тела (id части в адресе). */
   check?: (head: CloudHead) => CloudResponse | null
+  /**
+   * Кто может звать: 'member' - компьютер аккаунта (так по умолчанию), 'anyone' - любой подписавший:
+   * вход и передача ключа, где аккаунта у компьютера ещё нет, и привязка почты, которую доказывает
+   * вход, а не список компьютеров.
+   */
+  open?: 'anyone'
 }
+
+/** Тела маршрутов аккаунта - короткий JSON: имена, коды, ключи. */
+const SMALL_BODY_BYTES = 4 * 1024
 
 export type RouteDeps = {
   records: Records
   parts: Parts
+  accounts: Accounts
+  signIn: SignIn
+  pairings: Pairings
+  pages: Pages
+  mailer: Mailer
   signatures: SignatureDesk
   waiters: Waiters
   /** Потолок тела пачки записей. */
@@ -50,27 +70,6 @@ export type RouteDeps = {
   log: (line: string) => void
 }
 
-/**
- * Целое из параметра запроса: нет параметра - fallback; не целое из [0, max] - null. Не
- * подрезаем молча: IDE со сломанным счётчиком должна узнать об этом отказом, а не странной
- * страницей.
- */
-const intParam = (
-  query: URLSearchParams,
-  name: string,
-  max: number,
-  fallback: number,
-): number | null => {
-  const value = query.get(name)
-
-  if (value === null) return fallback
-  if (!/^\d{1,16}$/.test(value)) return null
-
-  const parsed = Number(value)
-
-  return parsed <= max ? parsed : null
-}
-
 const signatureFailure = (refusal: SignatureRefusal): CloudResponse =>
   refusal.error === 'overloaded'
     ? busy()
@@ -86,76 +85,49 @@ const signatureFailure = (refusal: SignatureRefusal): CloudResponse =>
  * шанс пройти.
  */
 export const createRoutes = (deps: RouteDeps): ((head: CloudHead) => Admission) => {
-  const push: Handler = (head, body, signer) => {
-    const { records } = bodyOf(pushRequestSchema, body)
-
-    try {
-      const { response, created } = deps.records.push(signer.key, records, () => {
-        const take = deps.newAccount(head.caller)
-
-        if (take !== 'ok')
-          throw limitRefusal(take, 'Too many new accounts from this address, try later.')
-      })
-
-      if (created) deps.log(`новый аккаунт ${signer.id}`)
-      if (response.results.some((result) => result.ok)) deps.waiters.wake(signer.key)
-
-      return ok(response)
-    } catch (error) {
-      if (error instanceof Refusal && error.code === 'account-full')
-        deps.log(`аккаунт ${signer.id} полон: ${error.message}`)
-
-      throw error
-    }
-  }
-
-  const pull: Handler = async (head, _body, signer) => {
-    const since = intParam(head.query, 'since', Number.MAX_SAFE_INTEGER, 0)
-    const wait = intParam(head.query, 'wait', MAX_WAIT_SECONDS, 0)
-
-    if (since === null || wait === null) {
-      return failure(
-        'bad-request',
-        `since is a whole number from 0, wait - a whole number of seconds from 0 to ${MAX_WAIT_SECONDS}.`,
-      )
-    }
-
-    const page = deps.records.pull(signer.key, since)
-
-    // IDE впереди сервера (база поднята из бэкапа) - ждать нечего: пусть сразу увидит меньшую
-    // версию и заберёт всё заново.
-    if (page.records.length > 0 || wait === 0 || since > page.rev) return ok(page)
-
-    const woken = deps.waiters.wait(signer.key, head.caller, wait * 1000, head.signal)
-
-    // Мест ждать нет - отвечаем пустой страницей сразу, IDE спросит снова.
-    if (!woken) return ok(page)
-
-    await woken
-
-    return head.signal.aborted ? null : ok(deps.records.pull(signer.key, since))
-  }
-
+  const records = createRecordRoutes(deps)
+  const account = createAccountRoutes(deps)
+  const pair = createPairRoutes(deps)
   const parts = createPartRoutes(deps)
+  const pages = createPageRoutes(deps)
+  const get = (handler: Handler, more: Partial<Route> = {}): Map<string, Route> =>
+    new Map([['GET', { handler, writes: false, maxBody: 0, ...more }]])
+  const post = (handler: Handler, more: Partial<Route> = {}): Map<string, Route> =>
+    new Map([['POST', { handler, writes: false, maxBody: SMALL_BODY_BYTES, ...more }]])
   /** Адрес → его методы: у /v1/part два - отдать часть и положить её. */
   const routes = new Map<string, Map<string, Route>>([
-    ['/v1/push', new Map([['POST', { handler: push, writes: true, maxBody: deps.maxBodyBytes }]])],
-    ['/v1/pull', new Map([['GET', { handler: pull, writes: false, maxBody: 0 }]])],
+    ['/v1/push', post(records.push, { writes: true, maxBody: deps.maxBodyBytes })],
+    ['/v1/pull', get(records.pull)],
     [
       '/v1/part',
-      new Map<string, Route>([
-        ['GET', { handler: parts.get, writes: false, maxBody: 0, check: parts.checkId }],
-        [
-          'POST',
-          { handler: parts.put, writes: true, maxBody: deps.maxPartBytes, check: parts.checkId },
-        ],
+      new Map([
+        ...get(parts.get, { check: parts.checkId }),
+        ...post(parts.put, { writes: true, maxBody: deps.maxPartBytes, check: parts.checkId }),
       ]),
     ],
     // Удаление освобождает место: на полном диске отказывать ему - держать диск полным.
+    ['/v1/parts/delete', post(parts.remove, { maxBody: DELETE_BODY_BYTES })],
+    ['/v1/reserve', post(parts.reserve, { writes: true })],
+    // Аккаунт по почте (ADR 0276).
+    ['/v1/sign-in/code', post(account.sendCode, { open: 'anyone' })],
+    ['/v1/sign-in/check', post(account.checkCode, { open: 'anyone' })],
+    ['/v1/account', get(account.info)],
+    ['/v1/account/claim', post(account.claim, { writes: true, open: 'anyone' })],
+    ['/v1/account/delete', post(account.deleteAccount)],
+    ['/v1/devices/hello', post(account.hello, { writes: true })],
+    ['/v1/devices/remove', post(account.removeDevice)],
     [
-      '/v1/parts/delete',
-      new Map([['POST', { handler: parts.remove, writes: false, maxBody: DELETE_BODY_BYTES }]]),
+      '/v1/pair',
+      new Map([...get(pair.status, { open: 'anyone' }), ...post(pair.start, { open: 'anyone' })]),
     ],
+    // Публичные страницы (ADR 0279): гость ходит не сюда, а на их домен (page-site.ts).
+    ['/v1/page', post(pages.publish, { writes: true, maxBody: PUBLISH_BODY_BYTES })],
+    ['/v1/page/delete', post(pages.remove)],
+    ['/v1/page/act', post(pages.act, { writes: true, maxBody: ACT_BODY_BYTES })],
+    ['/v1/pages/threads', get(pages.threads)],
+    ['/v1/pair/reveal', post(pair.reveal, { open: 'anyone' })],
+    ['/v1/pair/offer', post(pair.offer)],
+    ['/v1/pair/answer', post(pair.answer)],
   ])
 
   /** С прочитанным телом: подпись целиком, предел аккаунта, обработчик. */
@@ -172,9 +144,11 @@ export const createRoutes = (deps: RouteDeps): ((head: CloudHead) => Admission) 
       if (take !== 'ok')
         return limitRefusal(take, 'Too many requests for this account, try later.').reply
 
-      deps.records.see(check.signer.key)
-
       try {
+        if (route.open !== 'anyone') deps.accounts.admit(check.signer)
+
+        deps.records.see(check.signer.key)
+
         return await route.handler(head, body, check.signer)
       } catch (error) {
         if (error instanceof Refusal) return error.reply

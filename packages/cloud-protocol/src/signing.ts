@@ -10,6 +10,9 @@ export const CLOUD_HEADERS = {
   time: 'x-aw-time',
   nonce: 'x-aw-nonce',
   signature: 'x-aw-signature',
+  /** Ключ устройства и его подпись под тем же запросом (ADR 0276); у прежних версий IDE их нет. */
+  device: 'x-aw-device',
+  deviceSignature: 'x-aw-device-signature',
 } as const
 
 /** Насколько часы IDE и сервера могут расходиться. */
@@ -38,6 +41,13 @@ export const signingText = (parts: {
     parts.nonce,
     parts.bodyHash,
   ].join('\n')
+
+/**
+ * Что подписывает устройство: тот же текст запроса и ключ аккаунта под своей меткой. Подпись
+ * устройства без запроса или под другим аккаунтом не годится.
+ */
+export const deviceSigningText = (account: string, requestText: string): string =>
+  ['aw-cloud-device/v1', account, requestText].join('\n')
 
 /** Публичный ключ - 32 байта Ed25519 в base64url: 43 знака. */
 export const PUBLIC_KEY = /^[A-Za-z0-9_-]{43}$/

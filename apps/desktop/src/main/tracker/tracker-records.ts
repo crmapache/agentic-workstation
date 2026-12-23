@@ -25,31 +25,4 @@ export type TrackerRecord = SyncRecord<RecordKind>
 export const isTrackerKind = (value: unknown): value is RecordKind =>
   typeof value === 'string' && (RECORD_KINDS as readonly string[]).includes(value)
 
-/** Значение поля как есть. */
-export const valueOf = (record: TrackerRecord, name: string): unknown => record.fields[name]?.[0]
-
-export const textOf = (record: TrackerRecord, name: string): string => {
-  const value = valueOf(record, name)
-
-  return typeof value === 'string' ? value : ''
-}
-
-/** id-ссылка (родитель, пространство): пустая строка и не строка - null. */
-export const refOf = (record: TrackerRecord, name: string): string | null => {
-  const value = valueOf(record, name)
-
-  return typeof value === 'string' && value ? value : null
-}
-
-export const numberOf = (record: TrackerRecord, name: string): number | null => {
-  const value = valueOf(record, name)
-
-  return typeof value === 'number' && Number.isFinite(value) ? value : null
-}
-
-export const flagOf = (record: TrackerRecord, name: string): boolean =>
-  valueOf(record, name) === true
-
-/** Жива ли запись: удалённая остаётся отметкой и в доску не попадает. */
-export const isAlive = (record: TrackerRecord | undefined): record is TrackerRecord =>
-  record !== undefined && !flagOf(record, 'deleted')
+export { flagOf, isAlive, numberOf, refOf, textOf, valueOf } from '../cloud/record-fields'

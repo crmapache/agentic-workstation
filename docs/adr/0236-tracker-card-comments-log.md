@@ -1,6 +1,6 @@
 # 0236. Комментарии карточки трекера - лог под описанием; файлы - частями шифром в облаке IDE; ИИ пишет новости комментарием
 
-- **Статус:** Принято, дополнено [0237](0237-tracker-open-comments-with-checks.md), [0268](0268-tracker-log-newest-first.md)
+- **Статус:** Принято, дополнено [0237](0237-tracker-open-comments-with-checks.md), [0268](0268-tracker-log-newest-first.md), [0276](0276-account-by-email.md), [0277](0277-files-in-backblaze.md)
 - **Дата:** 2026-12-18
 
 ## Контекст

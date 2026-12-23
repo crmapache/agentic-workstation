@@ -13,11 +13,12 @@ import type { CommentFileChipProps } from '../CardComments.types'
 /**
  * Файл комментария плашкой: значок по имени, имя и размер; нажатие открывает его своей
  * программой (скачав из облака, если его здесь нет). Ещё едущий с другого компьютера - тихий и
- * не нажимается. Крестик - убрать из комментария (правка, новое поле).
+ * не нажимается, как и удалённый навсегда ради места. Крестик - убрать из комментария (правка, новое поле).
  */
 export const CommentFileChip = ({ file, onOpen, onRemove }: CommentFileChipProps) => {
   const { t } = useTranslation()
-  const pending = file.state === 'pending'
+  const erased = file.state === 'erased'
+  const pending = file.state === 'pending' || erased
   // Подписи плашки ровняются по имени файла: «trace.log» - по строчным, «README.md» - по заглавным.
   const textCase = letterCase(file.name)
   const body = (
@@ -27,7 +28,7 @@ export const CommentFileChip = ({ file, onOpen, onRemove }: CommentFileChipProps
       <span
         className={styles.fileSize}
         data-align-ignore="size follows the file name baseline: labels of one row share it (ADR 0184)">
-        {formatBytes(file.size)}
+        {erased ? t('tracker.comments.erased') : formatBytes(file.size)}
       </span>
     </>
   )
@@ -41,7 +42,14 @@ export const CommentFileChip = ({ file, onOpen, onRemove }: CommentFileChipProps
           </button>
         </Tooltip>
       ) : (
-        <Tooltip label={pending ? t('tracker.comments.pending') : file.name}>
+        <Tooltip
+          label={
+            erased
+              ? t('tracker.comments.erasedHint')
+              : pending
+                ? t('tracker.comments.pending')
+                : file.name
+          }>
           <span className={styles.fileOpen} data-case={textCase}>
             {body}
           </span>

@@ -95,8 +95,10 @@ const screenOf = (value: unknown): ScreenFallback | null => {
 }
 
 /** Поля вида, общие форме и диску: всё, кроме ICS. */
-const sharedSpecOf = (input: Record<string, unknown>): SharedSpec | null => {
+const sharedSpecOf = (input: Record<string, unknown>, needsSetup = false): SharedSpec | null => {
   const connectorId = text(input['connectorId'], NAME_MAX * 2)
+  // Приехавшему источнику (ADR 0280) коннектор и профиль ещё предстоит выбрать здесь.
+  const isPlaced = connectorId !== '' || needsSetup
   // До ADR 0177 инструкции звались подсказками: старый calendar.json читается как есть.
   const instructions = text(input['instructions'] ?? input['hints'], AI_INSTRUCTIONS_MAX)
   const ai = parseAiChain(input['ai']) ?? DEFAULT_AI
@@ -109,13 +111,13 @@ const sharedSpecOf = (input: Record<string, unknown>): SharedSpec | null => {
         CALENDARS_MAX,
       )
 
-      return connectorId ? { kind: 'google', connectorId, calendarIds } : null
+      return isPlaced ? { kind: 'google', connectorId, calendarIds } : null
     }
     case 'ai-browser': {
       const url = webUrl(input['url'])
       const profile = text(input['profile'], NAME_MAX * 2)
 
-      return connectorId && url && profile
+      return isPlaced && url && (profile || needsSetup)
         ? {
             kind: 'ai-browser',
             connectorId,
@@ -133,7 +135,7 @@ const sharedSpecOf = (input: Record<string, unknown>): SharedSpec | null => {
     case 'ai-screen': {
       const app = text(input['app'], NAME_MAX)
 
-      return connectorId && app
+      return isPlaced && app
         ? {
             kind: 'ai-screen',
             connectorId,
@@ -160,7 +162,7 @@ const draftSpecOf = (input: Record<string, unknown>): CalendarDraftSpec | null =
 
 /** Вид источника с диска: у ICS только маска, адрес - в хранилище. */
 const storedSpecOf = (input: Record<string, unknown>): CalendarSourceSpec | null => {
-  if (input['kind'] !== 'ics') return sharedSpecOf(input)
+  if (input['kind'] !== 'ics') return sharedSpecOf(input, input['needsSetup'] === true)
 
   const urlMask = text(input['urlMask'], URL_MAX)
 
@@ -186,7 +188,9 @@ export const parseStoredSource = (value: unknown): CalendarSource | null => {
   const spec = storedSpecOf(value)
   const id = text(value['id'], NAME_MAX)
 
-  return base && spec && id ? { ...base, id, ...spec } : null
+  return base && spec && id
+    ? { ...base, ...(value['needsSetup'] === true && { needsSetup: true as const }), id, ...spec }
+    : null
 }
 
 export const parseSourcePatch = (value: unknown): CalendarSourcePatch => {

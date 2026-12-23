@@ -1,0 +1,225 @@
+import { userInfo } from 'node:os'
+import { join } from 'node:path'
+
+import type { ArtifactAccess, ArtifactsState, ArtifactShareOutcome } from '@shared/artifacts'
+
+import { pageLink, PAGES_URL } from '@agentic-workstation/cloud-protocol/pages-api'
+
+import type { CloudPages } from '../cloud/cloud-pages'
+import type { CloudFiles } from '../cloud/cloud-parts'
+import { FileStore } from '../cloud/file-store'
+import { CloudFileSync } from '../cloud/file-sync'
+import { RecordBook } from '../cloud/record-book'
+import type { StoredBook } from '../cloud/record-book'
+import { broadcast } from '../ipc/broadcast'
+import { JsonFile } from '../storage/json-file'
+import { ArtifactContents } from './artifact-contents'
+import { pageDataOf } from './artifact-page-data'
+import { servePages } from './artifact-pages'
+import { ARTIFACT_KINDS } from './artifact-records'
+import type { ArtifactBook, ArtifactRecordKind } from './artifact-records'
+import { ArtifactService } from './artifact-service'
+import { fileShelfOf } from './artifact-shelf'
+import { ArtifactSiteDesk } from './artifact-site'
+import type { GuestWords, StoredSite } from './artifact-site'
+import { artifactWriter } from './artifact-writer'
+import type { ArtifactWriter, ArtifactWriterHost } from './artifact-writer'
+
+/** Пачка перемен (файл дошёл до облака, версия, обложка) - одним событием окну. */
+const TELL_MS = 60
+
+export type ArtifactsRuntime = {
+  service: ArtifactService
+  contents: ArtifactContents
+  writer: ArtifactWriter
+  /** Книга артефактов - облаку вместе с трекером и хранилищем. */
+  book: ArtifactBook
+  state: () => ArtifactsState
+  /** Открыть страницу всем, закрыть или поменять, пишут ли гости (ADR 0279). */
+  share: (id: string, access: ArtifactAccess, guests: boolean) => Promise<ArtifactShareOutcome>
+  /** Облако поднялось: файлы и публичные страницы идут через него. */
+  connect: (cloud: ArtifactCloud) => void
+  /** Книга сверена с облаком на момент startedAt. */
+  synced: (startedAt: number) => void
+  /** Копия книги могла устареть: до новой сверки публичные страницы не трогаются. */
+  stale: () => void
+  /** Скачать содержание и картинки, которых здесь нет, - перед сменой аккаунта; сколько не вышло. */
+  gatherFiles: () => Promise<number>
+  /** Убрать удалённое из облака сейчас: человек освобождает место. */
+  purge: () => Promise<void>
+  /** Гости написали: счётчик комментариев от облака. */
+  guestsWrote: (revision: number) => void
+  shutdown: () => Promise<void>
+}
+
+/** Что артефактам нужно от облака: части файлов, публичные страницы и вход по почте. */
+export type ArtifactCloud = {
+  files: () => CloudFiles | null
+  pages: () => CloudPages | null
+  hasEmail: () => boolean
+}
+
+/** Адрес публичных страниц: проверки подставляют свой сервер. */
+const pagesUrl = () => process.env.AGENTIC_WORKSTATION_PAGES_URL || PAGES_URL
+
+/**
+ * Артефакты IDE (ADR 0278): книга облака, файлы страниц, служба, фоновая запись и адрес страниц для
+ * окна. Публичная сторона подключается отдельно (artifact-site.ts).
+ */
+export const startArtifacts = async (setup: {
+  dataDir: string
+  ask: ArtifactWriterHost['ask']
+  /** Имя автора в комментариях из настроек; пусто - имя из системы. */
+  authorName: () => string
+  /** Гость написал к публичной странице: одно уведомление на страницу. */
+  onGuestWords: (words: GuestWords) => void
+  /** У каких страниц ещё есть непрочитанные слова: уведомления об остальных больше не нужны. */
+  onFresh: (ids: ReadonlySet<string>) => void
+}): Promise<ArtifactsRuntime> => {
+  const book = await RecordBook.load<ArtifactRecordKind>({
+    file: new JsonFile<StoredBook<ArtifactRecordKind>>(join(setup.dataDir, 'artifacts.json'), {
+      mode: 0o600,
+    }),
+    kinds: ARTIFACT_KINDS,
+    label: 'artifacts',
+    parentField: 'artifact',
+  })
+  const store = new FileStore(join(setup.dataDir, 'artifact-files'))
+  await store.scan()
+
+  const linkOf = (slug: string) => pageLink(slug, pagesUrl())
+  const link: { cloud: ArtifactCloud | null; revision: number | null } = {
+    cloud: null,
+    revision: null,
+  }
+  let telling: ReturnType<typeof setTimeout> | null = null
+  const tell = () => {
+    telling ??= setTimeout(() => {
+      telling = null
+      const now = state()
+      broadcast('artifacts:changed', now)
+      setup.onFresh(new Set(now.items.filter((card) => card.fresh).map((card) => card.id)))
+    }, TELL_MS)
+  }
+  const sync = new CloudFileSync({
+    shelf: fileShelfOf(book),
+    store,
+    onChange: tell,
+    keepMs: 0,
+    pool: 'artifacts',
+    label: 'artifacts',
+  })
+  const contents = new ArtifactContents(book, store, sync)
+  const service = new ArtifactService({
+    book,
+    contents,
+    facts: { problem: (id) => sync.facts().problem(id), linkOf },
+    ownerName: () => setup.authorName() || systemName,
+    purge: () => {
+      sync.purge().catch((error: unknown) => console.warn('[artifacts] файлы не убрались:', error))
+    },
+    onChange: tell,
+  })
+  const site = await ArtifactSiteDesk.load({
+    service,
+    contents,
+    file: new JsonFile<StoredSite>(join(setup.dataDir, 'artifact-pages.json'), { mode: 0o600 }),
+    pages: () => link.cloud?.pages() ?? null,
+    account: () => book.account,
+    hasEmail: () => link.cloud?.hasEmail() ?? false,
+    onChange: tell,
+    onGuestWords: setup.onGuestWords,
+  })
+
+  service.connectSite(site)
+  // Счётчик приходит с первым же забором, раньше уведомлений и страниц: он ждёт их здесь.
+  const readGuests = () => {
+    if (link.cloud === null || link.revision === null) return
+
+    site
+      .refresh(link.revision)
+      .catch((error: unknown) => console.warn('[artifacts] комментарии гостей не пришли:', error))
+  }
+  const writer = artifactWriter({
+    service,
+    ask: setup.ask,
+    dataDir: setup.dataDir,
+    onChange: tell,
+    now: Date.now,
+  })
+  const state = (): ArtifactsState => ({
+    isReady: true,
+    items: service.cards(),
+    writings: writer.view(),
+  })
+
+  book.onChange((change) => {
+    if (change === 'local') void sync.kick()
+  })
+  servePages({
+    root: join(__dirname, '../artifact-page'),
+    page: (id, version) => pageDataOf(service, contents, id, version),
+    file: async (id, version, src) => {
+      const found = service.row(id) ? await contents.asset(version, src) : null
+
+      return found && { path: found.path, type: found.asset.type }
+    },
+  })
+  void sync.sweep().catch((error: unknown) => console.warn('[artifacts] папка файлов:', error))
+
+  return {
+    service,
+    contents,
+    writer,
+    book,
+    state,
+    share: async (id, access, guests) => {
+      const shared = await site.share(id, access, guests)
+
+      return shared.ok && shared.link ? { ok: true, link: linkOf(shared.link) } : shared
+    },
+    connect: (cloud) => {
+      link.cloud = cloud
+      sync.connect(() => cloud.files())
+      site.kick()
+      readGuests()
+    },
+    guestsWrote: (revision) => {
+      link.revision = revision
+      readGuests()
+    },
+    synced: (startedAt) => {
+      void service
+        .heal()
+        .catch((error: unknown) => console.warn('[artifacts] сведение не удалось:', error))
+      site.synced(startedAt)
+      // Ветки не прочитались в прошлый раз (сеть моргнула) - ещё раз, счётчик тот же.
+      readGuests()
+      void sync.kick()
+      void sync
+        .purge()
+        .catch((error: unknown) => console.warn('[artifacts] файлы не убрались:', error))
+    },
+    stale: () => site.stale(),
+    purge: () => sync.purge(),
+    gatherFiles: () => sync.gather(),
+    shutdown: async () => {
+      if (telling) clearTimeout(telling)
+      writer.stopAll()
+      sync.stop()
+      await site.stop()
+      await book.flush()
+    },
+  }
+}
+
+/** Как автор подписан в комментариях, пока не назвался сам: имя из системы, а не адрес почты аккаунта. */
+const systemName = (() => {
+  try {
+    const { username } = userInfo()
+
+    return username ? username.charAt(0).toUpperCase() + username.slice(1) : 'Author'
+  } catch {
+    return 'Author'
+  }
+})()

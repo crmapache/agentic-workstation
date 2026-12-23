@@ -88,3 +88,48 @@ describe('книга облака', () => {
     expect(book.outgoing()).toEqual([expect.objectContaining({ id, baseRev: 0 })])
   })
 })
+
+describe('книга в другом аккаунте', () => {
+  it('своё остаётся здесь: в новый аккаунт уходит только заведённое после', () => {
+    const book = new MemoryBook()
+    const old = book.create('flow', { title: 'Старая доска' })
+    const card = book.create('card', { title: 'Старая карточка', flow: old })
+
+    book.switchAccount('account-b', () => true)
+
+    const fresh = book.create('flow', { title: 'Новая доска' })
+    // Новая карточка на оставленной доске остаётся с ней.
+    const inOld = book.create('card', { title: 'Ещё одна', flow: old })
+
+    expect(book.outgoing().map((record) => record.id)).toEqual([fresh])
+    expect(book.pending).toBe(1)
+    expect([old, card, inOld, fresh].map((id) => book.isLocal(id))).toEqual([
+      true,
+      true,
+      true,
+      false,
+    ])
+
+    // Перенесли на доску аккаунта - уехала и карточка.
+    book.write(card, { flow: fresh })
+    expect(
+      book
+        .outgoing()
+        .map((record) => record.id)
+        .sort(),
+    ).toEqual([card, fresh].sort())
+  })
+
+  it('без просьбы оставить уходит всё, а круг ссылок никого не держит', () => {
+    const book = new MemoryBook()
+    const one = book.create('card', { title: 'Первая' })
+    const two = book.create('card', { title: 'Вторая', next: one })
+
+    book.write(one, { next: two })
+    book.switchAccount('account-b')
+
+    expect(book.pending).toBe(2)
+    expect(book.belongsTo('account-b')).toBe(true)
+    expect(book.belongsTo('account-a')).toBe(false)
+  })
+})

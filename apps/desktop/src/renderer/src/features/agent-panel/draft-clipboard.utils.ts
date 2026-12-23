@@ -1,3 +1,4 @@
+import { artifactLink } from '@shared/artifact-link'
 import { meetingLink } from '@shared/meeting-link'
 import type { DraftChip, DraftToken } from '@shared/message-draft'
 import { CHIP_KINDS, isPastedImage } from '@shared/message-draft'
@@ -33,6 +34,7 @@ export const clipboardText = (token: DraftToken): string => {
   if (chip.kind === 'group') return groupLink(chip.value)
   if (chip.kind === 'meeting') return meetingLink(chip.value)
   if (chip.kind === 'notice') return noticeLink(chip.value)
+  if (chip.kind === 'artifact') return artifactLink(chip.value)
   if (chip.kind === 'ref') {
     const place = chip.range ? `${chip.value} (${chip.range})` : chip.value
 

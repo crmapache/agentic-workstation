@@ -1,3 +1,4 @@
+import { artifactLink, ARTIFACT_REFERENCE_NOTE } from './artifact-link'
 import { OVERLAP_TAG } from './calendar-review'
 import { meetingLink, MEETING_REFERENCE_NOTE } from './meeting-link'
 import type { DraftChip } from './message-draft'
@@ -73,6 +74,13 @@ export const noticeReferenceText = (chip: DraftChip): string =>
   `<ide-notification link="${noticeLink(chip.value)}">\n${NOTICE_REFERENCE_NOTE}\n${chip.text ?? ''}\n</ide-notification>\n`
 
 /**
+ * Артефакт или комментарии к нему (ADR 0278): ссылка, первой строкой - что это страница и чем её
+ * править, дальше - что о ней известно или сами ветки.
+ */
+export const artifactReferenceText = (chip: DraftChip): string =>
+  `<artifact link="${artifactLink(chip.value)}">\n${ARTIFACT_REFERENCE_NOTE}\n${chip.text ?? ''}\n</artifact>\n`
+
+/**
  * Кусок файла с текстом, как его пишет referenceText: «@путь (L3-L7):», ограда, текст, та же
  * ограда. Разбирается раньше кавычек: кавычки внутри кода - не цитата.
  */
@@ -111,6 +119,10 @@ export const MEETING_MARKUP =
 export const NOTICE_MARKUP =
   /<ide-notification link="aw:\/\/notification\/([^"\s]+)">\n(?:A notification of Agentic Workstation[^\n]*\n)?([\s\S]*?)\n<\/ide-notification>(?:\n|$)/g
 
+/** Артефакт, как его пишет artifactReferenceText: тег со ссылкой, строка для модели, текст чипа. */
+export const ARTIFACT_MARKUP =
+  /<artifact link="aw:\/\/artifact\/([^"\s]+)">\n(?:An artifact of Agentic Workstation[^\n]*\n)?([\s\S]*?)\n<\/artifact>(?:\n|$)/g
+
 /**
  * Тег вложения, оборванный вместе с текстом (начало сообщения в списке истории, старое имя
  * вкладки): до конца текста закрывающего нет. Подпись - первая строка за тегом (у группы,
@@ -118,14 +130,14 @@ export const NOTICE_MARKUP =
  * несёт.
  */
 const CUT_MARKUP =
-  /<(?:tracker-card link|tracker-group link|calendar-overlap key|calendar-meeting link|ide-notification link)="(?:[^>\n]*>\n(?:(?:A whole group \(column\)|A meeting from the calendar of Agentic Workstation|A notification of Agentic Workstation)[^\n]*(?:\n|$))?([^\n]*))?[\s\S]*$/
+  /<(?:tracker-card link|tracker-group link|calendar-overlap key|calendar-meeting link|ide-notification link|artifact link)="(?:[^>\n]*>\n(?:(?:A whole group \(column\)|A meeting from the calendar of Agentic Workstation|A notification of Agentic Workstation|An artifact of Agentic Workstation)[^\n]*(?:\n|$))?([^\n]*))?[\s\S]*$/
 
 /**
  * Начало любого тега вложения - вместе с атрибутом: по нему видно, что строка - не слова
  * человека. Слово «<tracker-card>», набранное руками, тегом не считается.
  */
 const MARKUP_START =
-  /<(?:tracker-card link|tracker-group link|calendar-overlap key|calendar-meeting link|ide-notification link)="/
+  /<(?:tracker-card link|tracker-group link|calendar-overlap key|calendar-meeting link|ide-notification link|artifact link)="/
 
 /**
  * Подпись карточки, группы, накладки, встречи и уведомления - первая строка текста внутри тега: «#412
@@ -146,6 +158,7 @@ export const hasMarkup = (text: string): boolean => MARKUP_START.test(text)
 export const spokenText = (text: string): string =>
   text
     .replace(NOTICE_MARKUP, (_whole, _id, body: string) => `${attachedTitle(body)}\n`)
+    .replace(ARTIFACT_MARKUP, (_whole, _id, body: string) => `${attachedTitle(body)}\n`)
     .replace(CARD_MARKUP, (_whole, _id, body: string) => `${attachedTitle(body)}\n`)
     .replace(GROUP_MARKUP, (_whole, _id, body: string) => `${attachedTitle(body)}\n`)
     .replace(OVERLAP_MARKUP, (_whole, _key, body: string) => `${attachedTitle(body)}\n`)

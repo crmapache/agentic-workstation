@@ -5,10 +5,10 @@ import { join } from 'node:path'
 import type { Scenario } from '@shared/scenarios'
 import type { TrackerOp, TrackerBoard, TrackerOutcome, TrackerScenario } from '@shared/tracker'
 
+import type { FileStore } from '../cloud/file-store'
 import { JsonFile } from '../storage/json-file'
 import type { StoredTracker } from './tracker-book'
 import { TrackerBook } from './tracker-book'
-import type { TrackerFileStore } from './tracker-files'
 import { TrackerRuns } from './tracker-runs'
 import { scenariosFake } from './tracker-scenarios-fake'
 import { TrackerService } from './tracker-service'
@@ -36,7 +36,7 @@ export const trackerKit = async (
     /** true - срок архива и запуск в срок ждут markSynced, как у машины с облаком. */
     waitForSync?: boolean
     /** Папка файлов комментариев (ADR 0236). */
-    files?: TrackerFileStore
+    files?: FileStore
   } = {},
 ) => {
   const book = options.book ?? (await bookIn(options.now))

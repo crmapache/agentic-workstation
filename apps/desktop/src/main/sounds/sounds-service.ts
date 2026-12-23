@@ -9,6 +9,9 @@ import { parseSoundPrefs, legacySoundPrefs } from './sound-prefs'
  * доходит до окна ни звуком, ни светом вкладки.
  */
 export class SoundsService {
+  /** Кому, кроме окна, нужна каждая правка: синхронизация настроек (ADR 0280). */
+  onChanged: () => void = () => undefined
+
   private constructor(
     private current: SoundPrefs,
     private readonly file: JsonFile<SoundPrefs>,
@@ -57,6 +60,7 @@ export class SoundsService {
     this.current = next
     await this.file.write(next)
     this.onChange(next)
+    this.onChanged()
 
     return next
   }

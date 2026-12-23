@@ -70,12 +70,15 @@ const fakeReader = (person: { away: boolean }) => {
 
 describe('CalendarSync and the screen that waits for the person (ADR 0177)', () => {
   let dir = ''
+  /** Прочитанное ещё пишется на диск, когда проверка уже кончилась: папку убирают после него. */
+  const writes: Promise<void>[] = []
 
   beforeEach(async () => {
     dir = await mkdtemp(join(tmpdir(), 'aw-calendar-away-'))
   })
 
   afterEach(async () => {
+    await Promise.all(writes.splice(0))
     await rm(dir, { recursive: true, force: true })
   })
 
@@ -88,6 +91,16 @@ describe('CalendarSync and the screen that waits for the person (ADR 0177)', () 
       zone: () => 'UTC',
       clockFormat: () => '24h',
     })
+    const applyRead = service.applyRead.bind(service)
+
+    service.applyRead = (...read) => {
+      const write = applyRead(...read)
+
+      writes.push(write)
+
+      return write
+    }
+
     const reader = fakeReader(person)
     const sync = new CalendarSync(
       service,

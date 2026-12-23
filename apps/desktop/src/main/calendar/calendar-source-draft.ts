@@ -12,6 +12,7 @@ const specKey = (source: CalendarSource | CalendarSourceDraft): string => {
     color: _color,
     visible: _visible,
     inOverlaps: _in,
+    needsSetup: _setup,
     ...spec
   } = source
 
@@ -37,7 +38,7 @@ export const sourceOfDraft = async (
   if (draft.kind === 'ics') {
     const url = draft.url ? icsUrl(draft.url) : null
 
-    if (!url && !previous) return { ok: false, code: 'invalid' }
+    if (!url && (!previous || previous.needsSetup)) return { ok: false, code: 'invalid' }
     if (url && !vault.available) return { ok: false, code: 'vault-unavailable' }
     if (url) await vault.set(icsSecretKey(id), url.href)
 
@@ -56,6 +57,7 @@ export const sourceOfDraft = async (
     source,
     changed:
       !previous ||
+      previous.needsSetup === true ||
       specKey(previous) !== specKey(source) ||
       (draft.kind === 'ics' && draft.url !== ''),
   }

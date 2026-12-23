@@ -12,6 +12,7 @@ import { PULL_PAGE } from '@agentic-workstation/cloud-protocol/api'
 import type { Row } from './db.ts'
 import { num } from './db.ts'
 import { Refusal } from './replies.ts'
+import type { Space } from './space.ts'
 
 const str = (row: Row, column: string): string => {
   const value = row[column]
@@ -28,8 +29,6 @@ const SEEN_STEP_MS = 10 * 60_000
 export type RecordLimits = {
   /** Потолок записей аккаунта. */
   maxAccountRecords: number
-  /** Потолок суммы длин шифра аккаунта. */
-  maxAccountBytes: number
   /** Сколько знаков шифра в одной странице забора. */
   pullPageBytes: number
 }
@@ -50,6 +49,7 @@ type Held = { rev: number; size: number }
 export class Records {
   private readonly db: DatabaseSync
   private readonly limits: RecordLimits
+  private readonly space: Space
   private readonly now: () => number
   private readonly insertAccount: StatementSync
   private readonly seeAccount: StatementSync
@@ -59,15 +59,16 @@ export class Records {
   private readonly upsert: StatementSync
   private readonly page: StatementSync
 
-  constructor(db: DatabaseSync, limits: RecordLimits, now = Date.now) {
+  constructor(db: DatabaseSync, space: Space, limits: RecordLimits, now = Date.now) {
     this.db = db
+    this.space = space
     this.limits = limits
     this.now = now
     this.insertAccount = db.prepare(
       'INSERT INTO accounts (key, created_at, seen_at) VALUES (?, ?, ?)',
     )
     this.seeAccount = db.prepare('UPDATE accounts SET seen_at = ? WHERE key = ? AND seen_at < ?')
-    this.account = db.prepare('SELECT rev, records, bytes FROM accounts WHERE key = ?')
+    this.account = db.prepare('SELECT rev, records FROM accounts WHERE key = ?')
     this.advance = db.prepare(
       'UPDATE accounts SET rev = ?, records = records + ?, bytes = bytes + ?, seen_at = ? WHERE key = ?',
     )
@@ -184,7 +185,8 @@ export class Records {
     // Ничего не принято - писать нечего, и аккаунт (если его нет) не заводится.
     if (writes.length === 0) return { response, created: false }
 
-    this.checkRoom(num(account, 'records'), added, num(account, 'bytes'), grown)
+    this.checkCount(num(account, 'records'), added)
+    this.space.check(key, 'records', grown)
 
     const created = account === undefined
 
@@ -206,25 +208,14 @@ export class Records {
     return { rev: num(row, 'rev'), size: num(row, 'size') }
   }
 
-  /**
-   * Потолки аккаунта. Отказ - только если пачка растит аккаунт за потолок: правка, которая не
-   * добавляет записей и не удлиняет шифр, проходит и у полного аккаунта (иначе он застыл бы).
-   */
-  private checkRoom(records: number, added: number, bytes: number, grown: number) {
-    const { maxAccountRecords, maxAccountBytes } = this.limits
+  /** Потолок числа записей - свой отказ: чистка файлов от него не помогает. */
+  private checkCount(records: number, added: number) {
+    const { maxAccountRecords } = this.limits
 
-    if (added > 0 && records + added > maxAccountRecords) {
+    if (added > 0 && records + added > maxAccountRecords)
       throw new Refusal(
-        'account-full',
+        'records-full',
         `The account holds ${records} of ${maxAccountRecords} records; this push adds ${added} more.`,
       )
-    }
-
-    if (grown > 0 && bytes + grown > maxAccountBytes) {
-      throw new Refusal(
-        'account-full',
-        `The account holds ${bytes} of ${maxAccountBytes} bytes; this push adds ${grown} more.`,
-      )
-    }
   }
 }

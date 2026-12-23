@@ -43,6 +43,7 @@
   height: var(--size-plaque-lg);
   border-radius: var(--radius-lg);
   font-size: var(--font-size-md);
+  text-box: trim-both cap alphabetic;
 }
 
 .tone0 {

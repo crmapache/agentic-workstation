@@ -40,6 +40,9 @@ export type AiChoice = { provider: ProviderId; model: string; effort: EffortLeve
 /** Основной и до трёх запасных: дальше человек всё равно не станет ждать. */
 export const AI_CHAIN_MAX = 4
 
+/** Длиннее имя в комментарии не помещается - тот же предел, что у гостя. */
+export const AUTHOR_NAME_MAX = 40
+
 export type IdePrefs = {
   /** С какого числа строк вставка в поле разговора любого провайдера сворачивается в чип. */
   pasteCollapse: number
@@ -59,6 +62,8 @@ export type IdePrefs = {
   returnAfterComputer: boolean
   /** Часы во всём окне и в уведомлениях: «2:05 PM» или «14:05» (ADR 0206). */
   clockFormat: ClockFormat
+  /** Как человек подписан в комментариях к своим страницам (ADR 0278); пусто - имя из системы. */
+  authorName: string
 }
 
 export type IdePrefsPatch = Partial<IdePrefs>
@@ -70,6 +75,7 @@ export const DEFAULT_IDE_PREFS: IdePrefs = {
   trackerSortAi: [{ provider: 'claude', model: 'opus', effort: 'xhigh' }],
   returnAfterComputer: true,
   clockFormat: DEFAULT_CLOCK_FORMAT,
+  authorName: '',
 }
 
 const lines = (value: unknown): number | undefined =>
@@ -119,6 +125,10 @@ export const parseIdePrefs = (value: unknown, base: IdePrefs = DEFAULT_IDE_PREFS
         ? input['returnAfterComputer']
         : base.returnAfterComputer,
     clockFormat: isClockFormat(input['clockFormat']) ? input['clockFormat'] : base.clockFormat,
+    authorName:
+      typeof input['authorName'] === 'string'
+        ? input['authorName'].trim().slice(0, AUTHOR_NAME_MAX)
+        : base.authorName,
   }
 }
 

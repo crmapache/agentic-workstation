@@ -18,6 +18,7 @@
     "open": "Settings ({{key}})",
     "sectionsLabel": "Settings sections",
     "sections": {
+      "account": "Account",
       "appearance": "Appearance",
       "chat": "Chat",
       "sounds": "Sounds",
@@ -958,7 +959,9 @@
     "newProject": "New Project…",
     "cloneRepository": "Clone Repository…",
     "openProjects": "Open Projects",
-    "recentProjects": "Recent Projects"
+    "recentProjects": "Recent Projects",
+    "elsewhere": "On your other computers",
+    "cloneIt": "Clone"
   },
   "sideViews": {
     "label": "Side panel views",
@@ -971,6 +974,7 @@
     "label": "Main area views",
     "file": "File",
     "tracker": "Tracker",
+    "artifacts": "Artifacts",
     "scenarios": "Scenarios",
     "tasks": "Tasks",
     "calendar": "Calendar",
@@ -3895,7 +3899,8 @@
     "folder": "Clone into folder",
     "browse": "Browse…",
     "clone": "Clone",
-    "cloning": "Cloning…"
+    "cloning": "Cloning…",
+    "forget": "Don't offer it again"
   },
   "searchEverywhere": {
     "label": "Search everywhere",
@@ -4997,7 +5002,7 @@
       "pictureLoading": "Loading the picture",
       "pictureMissing": "The picture is not here yet: it is still uploading from another computer, or the cloud is off.",
       "problem": {
-        "accountFull": "Not in the cloud yet: the account has no room left (2 GB). Files of deleted comments free it 30 days later.",
+        "accountFull": "Not in the cloud yet: storage is full. Free up space in Settings → Account; files of deleted comments free it 30 days later.",
         "unreadable": "Not in the cloud yet: the file can no longer be read on this computer."
       },
       "open": "Open",
@@ -5010,7 +5015,9 @@
       "makeOpen": "Make it an open item",
       "makeLog": "Make it a log entry",
       "openItem": "Open item",
-      "openOnly": "Open only · {{count}}"
+      "openOnly": "Open only · {{count}}",
+      "erased": "deleted",
+      "erasedHint": "Deleted for good to free up storage"
     }
   },
   "voice": {
@@ -5184,10 +5191,16 @@
       "edit": "Edit",
       "countOverlaps": "Count in overlaps",
       "remove": "Remove",
+      "removeHere": "Remove from this computer",
+      "removeAll": {
+        "title": "Remove this calendar from all your computers?",
+        "note": "Settings sync takes it away on the others too. To hide it only here, turn off its switch."
+      },
       "hide": "Hide sources",
       "showPanel": "Show sources",
       "withFailed_one": "{{action}} - {{count}} calendar did not sync",
-      "withFailed_other": "{{action}} - {{count}} calendars did not sync"
+      "withFailed_other": "{{action}} - {{count}} calendars did not sync",
+      "connect": "Connect"
     },
     "days": {
       "today": "Today",
@@ -5202,7 +5215,9 @@
       "suspiciousEmpty": "AI found no events where there were some; check the page",
       "never": "Not synced yet",
       "synced_one": "{{count}} event · {{when}}",
-      "synced_other": "{{count}} events · {{when}}"
+      "synced_other": "{{count}} events · {{when}}",
+      "needsSetup": "Not connected",
+      "needsSetupHint": "This calendar is on your other computer. Connect it to see it here."
     },
     "failures": {
       "signed-out": "Signed out: sign in again in Connectors",
@@ -5382,14 +5397,318 @@
       "weeksN_other": "{{count}} weeks"
     }
   },
+  "artifacts": {
+    "title": "Artifacts",
+    "filter": "Access",
+    "filters": {
+      "all": "All",
+      "private": "Private",
+      "public": "Public"
+    },
+    "search": "Search artifacts",
+    "searchHint": "Search",
+    "nothing": "Nothing found",
+    "open": "Open",
+    "openNamed": "Open {{title}}",
+    "back": "Back to artifacts",
+    "toChat": "To chat",
+    "color": "Color",
+    "colorIs": "Color: {{name}}",
+    "notCopied": "The link was not copied.",
+    "help": {
+      "label": "About artifacts",
+      "text": "Pages the AI makes from your chats: reports, plans, explainers. Say \"make an artifact\" in any chat.\n\nDrag one into a chat to change it or to refer to it. The AI updates the same page. If the page is public, people with the link see the change after you press Update the link.\n\nA private artifact is encrypted and opens only in the IDE on your computers. A public one opens for anyone with the link. Make it private again and the link stops opening; the comments stay with you. A page someone already has open or saved stays with them."
+    },
+    "empty": {
+      "title": "No artifacts yet",
+      "text": "Say \"make an artifact\" in any chat, and the page appears here."
+    },
+    "kinds": {
+      "report": "Report",
+      "plan": "Plan",
+      "explainer": "Explainer",
+      "article": "Article",
+      "notes": "Notes",
+      "design": "Design",
+      "trip": "Trip",
+      "reference": "Reference"
+    },
+    "access": {
+      "private": "Private",
+      "public": "Public",
+      "waiting": "Only here",
+      "behind": "Link not updated"
+    },
+    "comments": {
+      "fresh": "New comments",
+      "open": "Open comments",
+      "chip_one": "{{count}} comment on {{title}}",
+      "chip_other": "{{count}} comments on {{title}}"
+    },
+    "menu": {
+      "more": "More",
+      "toChat": "Send to chat",
+      "copyLink": "Copy link for a chat",
+      "browser": "Open in browser",
+      "duplicate": "Duplicate",
+      "versions": "Earlier versions",
+      "delete": "Delete"
+    },
+    "delete": {
+      "title": "Delete this artifact?",
+      "space": "Frees up {{size}} with all its versions.",
+      "link": "The public link stops working.",
+      "comments": "Its comments are deleted too."
+    },
+    "versions": {
+      "title": "Earlier versions",
+      "first": "First version",
+      "noNote": "Changes",
+      "shown": "Shown",
+      "restore": "Restore",
+      "missing": "This version is still on another computer. It comes when that computer is online.",
+      "publicHint": "Restoring also changes the public page. Comments stay; the ones about removed parts are marked."
+    },
+    "share": {
+      "action": "Share",
+      "label": "Who can see {{title}}",
+      "privateHint": "Only you, on your computers. Encrypted.",
+      "publicHint": "Anyone with the link.",
+      "signInHint": "Sign in to your account to publish pages.",
+      "signIn": "Sign in",
+      "copy": "Copy link",
+      "copied": "Copied",
+      "guests": "Guests can comment",
+      "guestsHint": "They leave a name, no account needed.",
+      "refusals": {
+        "noAccount": "Sign in to your account first: public pages live there.",
+        "otherAccount": "This link was opened from another account. Sign in to that account to change or close it.",
+        "full": "Storage is full. Free up space and try again.",
+        "offline": "No connection. Try again when you are online.",
+        "coming": "The page is still coming from another computer. Try again later."
+      }
+    },
+    "new": {
+      "action": "New artifact",
+      "title": "New artifact",
+      "about": "The AI can look into {{project}}",
+      "wish": "What should be on the page?",
+      "placeholder": "Compare the three storage options by what we have and how much code changes",
+      "create": "Create"
+    },
+    "writing": {
+      "title": "In progress",
+      "text": "Writing the page…",
+      "cancel": "Cancel",
+      "retry": "Try again",
+      "dismiss": "Dismiss",
+      "noProvider": "No AI to write it. Choose one in Settings.",
+      "refused": "The AI could not put the page together.",
+      "failed": "The page was not written."
+    },
+    "missing": {
+      "title": "Still on another computer",
+      "text": "The page comes here when that computer is online."
+    },
+    "card": {
+      "label": "Artifact",
+      "gone": "This page was deleted."
+    },
+    "storage": {
+      "label": "Storage: {{count}}",
+      "open": "Storage in Settings",
+      "free": "Free up space",
+      "full": "New artifacts stay on this computer until you free up space. Boards and the vault keep syncing."
+    },
+    "behind": {
+      "text": "People with the link still see the previous version.",
+      "files": "New files: {{files}}",
+      "update": "Update the link"
+    }
+  },
+  "account": {
+    "description": "One sign-in for all your computers",
+    "syncOff": "Sync is off here",
+    "signOut": "Sign out",
+    "help": {
+      "label": "About the account",
+      "title": "Your account",
+      "text": "Sign in with your email to see the same boards, vault, artifacts and settings on every computer.\n\nBoards, the vault, files in tasks, settings and private artifacts are encrypted on your computer before they leave it: the Agentic Workstation cloud cannot read them. It does know your email and the names of your computers. Public artifacts and their comments are stored readable, that is how guests open them.\n\nYour email opens the account, the recovery key opens the data. Keep the key somewhere outside this computer.\n\nYour code and chats are not synced. What you send to an AI goes to the provider you chose, as before."
+    },
+    "signIn": {
+      "title": "Sign in to sync your computers",
+      "text": "Boards and the vault are the same everywhere. No password, 500 MB of space.",
+      "email": "Email",
+      "placeholder": "you@example.com",
+      "send": "Send code",
+      "sending": "Sending…"
+    },
+    "code": {
+      "title": "Enter the code",
+      "text": "We sent it to {{email}}. It works for 10 minutes.",
+      "field": "Code from the email",
+      "wrong_one": "That code did not match. {{count}} try left.",
+      "wrong_other": "That code did not match. {{count}} tries left.",
+      "locked": "This code no longer works. Ask for a new one.",
+      "anotherEmail": "Another email",
+      "again": "Send again",
+      "againIn": "Send again in {{count}} s"
+    },
+    "join": {
+      "title": "Confirm on your other computer",
+      "text": "Open Agentic Workstation there. It will ask to let this computer in.",
+      "compare": "{{name}} shows the same number. Press Allow there and your data opens here.",
+      "other": "Your other computer",
+      "waiting": "Waiting for your other computer",
+      "denied": "The other computer said no, or time ran out. Sign in again for a new number, or use the recovery key.",
+      "or": "or enter the recovery key",
+      "unlock": "Unlock"
+    },
+    "merge": {
+      "title": "This computer already has {{has}}",
+      "text": "They are not in {{email}} yet. What to do with them?",
+      "and": " and ",
+      "boards_one": "{{count}} board",
+      "boards_other": "{{count}} boards",
+      "secrets_one": "{{count}} vault entry",
+      "secrets_other": "{{count}} vault entries",
+      "artifacts_one": "{{count}} artifact",
+      "artifacts_other": "{{count}} artifacts",
+      "addBoth": "Add all of it to the account",
+      "addAll": "Add to the account",
+      "addBoards": "Add only the boards",
+      "keep": "Keep only on this computer",
+      "missingTitle_one": "{{count}} file could not be downloaded",
+      "missingTitle_other": "{{count}} files could not be downloaded",
+      "missingNote": "They are in the account this computer used before. After joining, only a computer that still has them can open them.",
+      "missingConfirm": "Join anyway"
+    },
+    "loss": {
+      "removed": {
+        "label": "Removed from the account",
+        "text": "Another computer removed this one. Everything here stays and keeps working, but does not sync. Sign in to come back."
+      },
+      "unknown": {
+        "label": "Sign in needed",
+        "text": "The account now asks every computer to sign in once. Your data is here and waits."
+      },
+      "deleted": {
+        "label": "Account deleted",
+        "text": "It was deleted from another computer. Everything on this computer stays. Sign in to start a new one."
+      }
+    },
+    "space": {
+      "title": "Storage",
+      "of": "{{used}} of {{limit}}",
+      "artifacts": "Artifacts",
+      "files": "Files in tasks",
+      "records": "Boards, vault, settings",
+      "free": "Free",
+      "full": "Storage is full",
+      "fullText": "New files and artifacts stay on this computer until you free up space. Boards and the vault keep syncing.",
+      "high": "{{percent}}% used",
+      "highText": "Free up space before it runs out. Boards and the vault always have room."
+    },
+    "sync": {
+      "title": "What syncs",
+      "here": "Sync on this computer",
+      "hereHint": "Tracker, vault and artifacts",
+      "hereAll": "Tracker, vault, artifacts and the settings below",
+      "offline": "No connection. Changes wait here",
+      "replaced": "The settings of your account are on here now.",
+      "useMine": "Use this computer's",
+      "keepAccount": "Keep the account settings",
+      "groups": {
+        "look": {
+          "label": "Look of the window",
+          "hint": "Text size, calm colors, bar buttons, clock and time zones"
+        },
+        "sound": {
+          "label": "Sounds and voice",
+          "hint": "Languages, voices and speed. The microphone stays with each computer"
+        },
+        "models": {
+          "label": "Models",
+          "hint": "Presets, new chat settings, who writes commits and sorts tasks"
+        },
+        "projects": {
+          "label": "Projects and favorites",
+          "hint": "Matched by repository. A project without one stays on its computer"
+        },
+        "calendar": {
+          "label": "Calendar",
+          "hint": "Working hours, reminders and sources. Each computer signs in on its own"
+        }
+      }
+    },
+    "computers": {
+      "title": "Computers",
+      "about": "{{version}} · {{seen}}",
+      "here": "this computer",
+      "seen": "last seen {{when}}",
+      "older": "Older version",
+      "olderAbout": "Has no name yet, {{seen}}. Update the IDE there",
+      "remove": "Remove",
+      "removeTitle": "Remove this computer?",
+      "removeNote": "It stops getting updates. What it has already downloaded stays on it, including the encryption key. Older versions of the IDE will have to update and sign in."
+    },
+    "key": {
+      "title": "Recovery key",
+      "description": "Opens your data on a new computer when the others are not around",
+      "show": "Show key",
+      "saved": "Saved",
+      "notSaved": "Not saved yet",
+      "save": "Save your recovery key",
+      "saveText": "If you lose your computers, only this key opens your boards, vault and artifacts.",
+      "field": "Recovery key",
+      "placeholder": "11 groups of 5 characters",
+      "useAnother": "Use a key from another computer",
+      "connect": "Connect",
+      "lost": "The key is missing",
+      "lostText": "This computer lost the key to its cloud data. Sign in, enter the key below, or start over with what is here.",
+      "startOver": "Start over"
+    },
+    "delete": {
+      "title": "Delete account",
+      "description": "Erases boards, vault, artifacts and files from the cloud for every computer"
+    },
+    "leave": {
+      "title": "Sign out on this computer?",
+      "note": "Everything already here stays here and keeps working. New changes stop syncing until you sign in again."
+    },
+    "errors": {
+      "badEmail": "This does not look like an email.",
+      "badKey": "This is not a recovery key: it has 11 groups of 5 characters.",
+      "wrongKey": "This key is from another account.",
+      "tooOften": "Too many tries. Wait a few minutes.",
+      "mailFailed": "The email could not be sent. Try again in a minute.",
+      "offline": "No connection to the cloud.",
+      "signedOut": "This sign-in has expired. Ask for a new code.",
+      "noKeychain": "The system keychain is not available, so the key cannot be stored safely.",
+      "server": "The cloud returned an error. Try again later."
+    },
+    "name": {
+      "label": "Name in comments",
+      "hint": "What guests see next to your replies on public pages",
+      "placeholder": "Your name"
+    },
+    "big": {
+      "title": "Biggest items",
+      "none": "Nothing big here.",
+      "artifact": "Artifact",
+      "publicArtifact": "Public artifact",
+      "file": "File in #{{card}}",
+      "pick": "Pick what to delete",
+      "frees": "Frees up {{size}}",
+      "delete": "Delete for good",
+      "askTitle_one": "Delete {{count}} item for good?",
+      "askTitle_other": "Delete {{count}} items for good?",
+      "askArtifacts": "Artifacts go with their versions, links and comments.",
+      "askFiles": "A file goes from its task on every computer; the comment stays and says the file was deleted."
+    }
+  },
   "cloud": {
     "button": "Cloud sync: {{status}}",
-    "title": "Cloud sync",
-    "help": {
-      "label": "About cloud sync",
-      "title": "Cloud sync",
-      "text": "Your tracker boards and vault entries are saved on this computer and synced to the Agentic Workstation cloud. They are encrypted here with your account key, so the server only stores ciphertext and cannot read them. There is no email or password: the account is the key.\n\nThe key is the only way to your data. Press Show account key, copy it and keep it outside Agentic Workstation, in another password manager or on paper: without it, a lost computer means lost boards and passwords. Don't keep it only in this vault, the vault itself needs the key to come back.\n\nOn another computer, paste the same key under Use another key, and both see the same boards and vault."
-    },
     "status": {
       "off": "off",
       "connecting": "connecting",
@@ -5400,27 +5719,19 @@
     },
     "failure": {
       "noKeychain": "The system keychain is not available, so the account key cannot be stored safely.",
-      "keyLost": "The account key is missing on this computer. Enter it under Use another key, or start a new account.",
+      "keyLost": "The key is missing on this computer. Enter it below, or start over.",
       "rejected": "The cloud refused the request. Check that this computer's clock is right.",
-      "accountFull": "This account has reached its storage limit.",
+      "accountFull": "Storage is full. Boards and the vault wait on this computer.",
       "server": "The cloud returned an error.",
-      "badReply": "The cloud sent a reply the IDE could not read."
+      "badReply": "The cloud sent a reply the IDE could not read.",
+      "recordsFull": "This account holds as many records as it can.",
+      "removed": "This computer was removed from the account.",
+      "unknown": "Sign in with your email to add this computer.",
+      "deleted": "This account was deleted."
     },
-    "account": "Account",
     "lastSync": "Last sync {{when}}",
     "pending_one": "{{count}} change waiting",
-    "pending_other": "{{count}} changes waiting",
-    "copyKey": "Show account key",
-    "startOver": "Start a new account",
-    "saveKey": "Save your account key outside the IDE: it is the only way back to your boards and passwords.",
-    "useKey": "Use another key",
-    "keyField": "Account key",
-    "keyPlaceholder": "XXXXX-XXXXX-…",
-    "connect": "Connect",
-    "badKey": "This is not an account key. Check for typos.",
-    "enabled": "Sync to the cloud",
-    "enabledHint": "Off: boards and the vault stay only on this computer.",
-    "close": "Close"
+    "pending_other": "{{count}} changes waiting"
   },
   "vault": {
     "title": "Vault",

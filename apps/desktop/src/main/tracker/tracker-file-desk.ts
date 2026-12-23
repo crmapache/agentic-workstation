@@ -9,12 +9,12 @@ import type { PictureView } from '@shared/message-draft'
 import type { TrackerStagedFile } from '@shared/tracker-comments'
 import { isPictureFile } from '@shared/tracker-comments'
 
+import type { FileStore } from '../cloud/file-store'
+import { fileTypeOf, FileRefused } from '../cloud/file-store'
 import { PICTURE_FILE_MAX_BYTES } from '../agents/images/images.constants'
 import { pictureView } from '../agents/images/picture-view'
 import { thumbnailOfBytes } from '../agents/images/thumbnail'
 import type { TrackerFileSync } from './tracker-file-sync'
-import type { TrackerFileStore } from './tracker-files'
-import { fileTypeOf, FileRefused } from './tracker-files'
 import { textOf, numberOf } from './tracker-records'
 import type { TrackerService } from './tracker-service'
 import type { TrackerPlace } from './tracker-spaces'
@@ -73,7 +73,7 @@ export class TrackerFileDesk {
 
   constructor(
     private readonly tracker: TrackerService,
-    private readonly store: TrackerFileStore,
+    private readonly store: FileStore,
     private readonly sync: TrackerFileSync,
   ) {}
 

@@ -1,0 +1,24 @@
+import type { ParseKeys } from 'i18next'
+
+import type { ArtifactWritingFailure } from '@shared/artifacts'
+
+import type { Kind } from '@agentic-workstation/artifact-kit/schema/plain'
+
+/** Вид страницы словом: на карточке в чате и в поиске. */
+export const KIND_KEYS: Record<Kind, ParseKeys> = {
+  report: 'artifacts.kinds.report',
+  plan: 'artifacts.kinds.plan',
+  explainer: 'artifacts.kinds.explainer',
+  article: 'artifacts.kinds.article',
+  notes: 'artifacts.kinds.notes',
+  design: 'artifacts.kinds.design',
+  trip: 'artifacts.kinds.trip',
+  reference: 'artifacts.kinds.reference',
+}
+
+/** Почему страница не написалась. */
+export const WRITING_FAILURE_KEYS: Record<ArtifactWritingFailure['error'], ParseKeys> = {
+  noProvider: 'artifacts.writing.noProvider',
+  refused: 'artifacts.writing.refused',
+  failed: 'artifacts.writing.failed',
+}

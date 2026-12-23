@@ -7,12 +7,14 @@
       сюда не попадает: ссылки открываются в браузере, данные приходят через IPC.
       Картинки с сайтов в просмотре Markdown грузит главный процесс и только по просьбе
       человека (ADR 0019) - окно получает их data URL.
+      Фрейм - только страница артефакта (ADR 0278): её отдаёт главный процесс своим адресом, со
+      своим CSP и без сети; к окну и его данным она не дотягивается.
       'unsafe-inline' у стилей - для динамических значений вроде ширины панели при
       перетаскивании, скриптов это не касается.
     -->
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:" />
+      content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; frame-src aw-page:" />
     <title>Agentic Workstation</title>
   </head>
   <body>

@@ -6,9 +6,21 @@
 /** Состояние облака: окно показывает его значком на шапках трекера и хранилища. */
 export type CloudStatus = 'off' | 'connecting' | 'synced' | 'syncing' | 'offline' | 'error'
 
-/** Почему облако не работает: код для окна. */
+/**
+ * Почему облако не работает: код для окна. removed - компьютер убрали из аккаунта, unknown - аккаунт
+ * ждёт входа по почте с этого компьютера, deleted - аккаунт удалён (ADR 0276).
+ */
 export type CloudFailure =
-  'noKeychain' | 'keyLost' | 'rejected' | 'accountFull' | 'server' | 'badReply'
+  | 'noKeychain'
+  | 'keyLost'
+  | 'rejected'
+  | 'accountFull'
+  | 'recordsFull'
+  | 'removed'
+  | 'unknown'
+  | 'deleted'
+  | 'server'
+  | 'badReply'
 
 export type CloudState = {
   status: CloudStatus

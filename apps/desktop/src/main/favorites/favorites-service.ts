@@ -15,6 +15,8 @@ const NONE: readonly string[] = []
  * файлом при переносе; пропавшее с диска в список не попадает, но помнится.
  */
 export class FavoritesService {
+  /** Отметку поставили или сняли: синхронизации настроек (ADR 0280). */
+  onChanged: () => void = () => undefined
   /** Переносы - по одному: второй ищет отметку уже там, куда её увёл первый. */
   private moving: Promise<void> = Promise.resolve()
 
@@ -75,6 +77,11 @@ export class FavoritesService {
     this.onMoved(root, await this.list(root))
   }
 
+  /** Отмеченные пути, даже если файла сейчас нет на диске. */
+  all(root: string): readonly string[] {
+    return this.pathsOf(root)
+  }
+
   private pathsOf(root: string): readonly string[] {
     return this.state[root] ?? NONE
   }
@@ -84,6 +91,7 @@ export class FavoritesService {
     const { [root]: _previous, ...others } = this.state
 
     this.state = paths.length > 0 ? { ...others, [root]: paths } : others
+    this.onChanged()
     await this.file.write(this.state)
   }
 }

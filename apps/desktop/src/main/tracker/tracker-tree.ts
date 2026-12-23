@@ -72,6 +72,23 @@ export class TrackerTree {
     return [...this.byId.values()].filter((record) => record.kind === kind)
   }
 
+  /** Сколько пространств держат хотя бы одну живую карточку на живой доске. */
+  busySpaces(): number {
+    const spaces = new Set<string>()
+
+    for (const card of this.all('card')) {
+      let top: TrackerRecord | undefined = card
+
+      // Карточка → группа → поток → проект → пространство: вверх, пока всё живо.
+      while (top && isAlive(top) && top.kind !== 'space')
+        top = this.byId.get(this.parentOf(top) ?? '')
+
+      if (top && isAlive(top)) spaces.add(top.id)
+    }
+
+    return spaces.size
+  }
+
   /** Живые дети нужного вида по месту. */
   children(parentId: string, kind: RecordKind): Ranked[] {
     return (this.kids.get(parentId) ?? [])

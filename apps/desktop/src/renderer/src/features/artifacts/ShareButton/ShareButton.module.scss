@@ -1,0 +1,35 @@
+@use '@agentic-workstation/ui/mixins' as *;
+
+.share {
+  display: flex;
+  flex-direction: column;
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border-top: var(--border-width) solid var(--color-border);
+}
+
+.link {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-1) var(--space-1) var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-sunken);
+}
+
+.address {
+  @include code-font;
+  @include truncate;
+
+  flex: 1;
+  min-width: 0;
+  color: var(--color-fg);
+  font-size: var(--font-size-sm);
+  user-select: text;
+}

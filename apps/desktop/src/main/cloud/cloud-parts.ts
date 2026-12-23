@@ -1,8 +1,18 @@
-import type { PutPartResponse, DeletePartsResponse } from '@agentic-workstation/cloud-protocol/api'
-import { MAX_DELETE_PARTS } from '@agentic-workstation/cloud-protocol/api'
+import type { ReserveResponse } from '@agentic-workstation/cloud-protocol/account-api'
+import type {
+  PartPool,
+  PutPartResponse,
+  DeletePartsResponse,
+} from '@agentic-workstation/cloud-protocol/api'
+import {
+  MAX_PART_BYTES,
+  FILE_PART_BYTES,
+  MAX_DELETE_PARTS,
+} from '@agentic-workstation/cloud-protocol/api'
 import type { CloudAccount } from '@agentic-workstation/cloud-protocol/node-account'
 import { openBytes, sealBytes } from '@agentic-workstation/cloud-protocol/node-seal'
 
+import type { CloudSigner } from './cloud-client'
 import { CloudFault, signedFetch } from './cloud-client'
 
 /**
@@ -12,10 +22,12 @@ import { CloudFault, signedFetch } from './cloud-client'
 
 /** Разговор с облаком о частях - байтами шифра; подделка в тестах - без сети. */
 export type PartTransport = {
-  put: (id: string, sealed: Buffer) => Promise<void>
+  put: (id: string, sealed: Buffer, pool?: PartPool) => Promise<void>
   /** Шифр части; null - такой части в облаке нет. */
   get: (id: string) => Promise<Buffer | null>
   remove: (ids: readonly string[]) => Promise<void>
+  /** Занять место под файл целиком (ADR 0276); сколько байт его частей уже лежит в облаке. */
+  reserve: (file: string, bytes: number) => Promise<number>
 }
 
 /**
@@ -23,24 +35,33 @@ export type PartTransport = {
  * видит, как и окно. Сбой сети и отказ облака - CloudFault, как у записей.
  */
 export type CloudFiles = {
-  put: (partId: string, bytes: Buffer) => Promise<void>
+  put: (partId: string, bytes: Buffer, pool?: PartPool) => Promise<void>
   /** Байты части; null - части нет (ещё не доехала) или она не открылась этим ключом. */
   get: (partId: string) => Promise<Buffer | null>
   remove: (partIds: readonly string[]) => Promise<void>
+  /**
+   * Занять место под файл из size байт до первой части: не влезает - отказ сразу, а не на последней
+   * части. Ответ - сколько первых частей уже лежит в облаке: недогруженный файл облако через час
+   * убирает, и продолжать с прежнего места тогда нельзя.
+   */
+  reserve: (fileId: string, size: number) => Promise<number>
 }
+
+/** Сколько байт шифр добавляет к части. */
+const SEAL_BYTES = MAX_PART_BYTES - FILE_PART_BYTES
 
 /** Часть файла - мегабайты: на медленной сети ей нужно дольше, чем пачке записей. */
 const PART_TIMEOUT_MS = 120_000
 const DELETE_TIMEOUT_MS = 30_000
 
-export const httpParts = (baseUrl: string, account: CloudAccount): PartTransport => {
-  const send = signedFetch(baseUrl, account)
+export const httpParts = (baseUrl: string, signer: CloudSigner): PartTransport => {
+  const send = signedFetch(baseUrl, signer)
 
   return {
-    put: async (id, sealed) => {
+    put: async (id, sealed, pool = 'files') => {
       const response = await send({
         method: 'POST',
-        path: `/v1/part?id=${encodeURIComponent(id)}`,
+        path: `/v1/part?id=${encodeURIComponent(id)}${pool === 'files' ? '' : `&pool=${pool}`}`,
         body: sealed,
         contentType: 'application/octet-stream',
         timeoutMs: PART_TIMEOUT_MS,
@@ -63,6 +84,18 @@ export const httpParts = (baseUrl: string, account: CloudAccount): PartTransport
 
       return Buffer.from(await response.arrayBuffer())
     },
+    reserve: async (file, bytes) => {
+      const response = await send({
+        method: 'POST',
+        path: '/v1/reserve',
+        body: JSON.stringify({ file, bytes }),
+        timeoutMs: DELETE_TIMEOUT_MS,
+      })
+      const reply = (await response.json().catch(() => null)) as Partial<ReserveResponse> | null
+
+      // Прежний сервер места заранее не занимает (404): части уходят как раньше, с начала.
+      return response.ok && typeof reply?.held === 'number' ? reply.held : 0
+    },
     remove: async (ids) => {
       for (let start = 0; start < ids.length; start += MAX_DELETE_PARTS) {
         const response = await send({
@@ -82,7 +115,14 @@ export const httpParts = (baseUrl: string, account: CloudAccount): PartTransport
 
 /** Части файлов ключом аккаунта: id части - в доп. данных шифра. */
 export const cloudFilesOf = (account: CloudAccount, transport: PartTransport): CloudFiles => ({
-  put: (partId, bytes) => transport.put(partId, sealBytes(account.sealKey, partId, bytes)),
+  put: (partId, bytes, pool) =>
+    transport.put(partId, sealBytes(account.sealKey, partId, bytes), pool),
+  reserve: async (fileId, size) => {
+    const parts = Math.max(1, Math.ceil(size / FILE_PART_BYTES))
+    const held = await transport.reserve(fileId, size + parts * SEAL_BYTES)
+
+    return Math.min(parts, Math.floor(held / MAX_PART_BYTES))
+  },
   get: async (partId) => {
     const sealed = await transport.get(partId)
 

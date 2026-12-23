@@ -8,6 +8,7 @@ import {
   noticeReferenceText,
   meetingReferenceText,
   overlapReferenceText,
+  artifactReferenceText,
 } from '@shared/message-markup'
 import type { ProviderId } from '@shared/providers'
 
@@ -47,6 +48,7 @@ export const tokenText = (token: DraftToken): string => {
   if (chip.kind === 'overlap') return overlapReferenceText(chip)
   if (chip.kind === 'meeting') return meetingReferenceText(chip)
   if (chip.kind === 'notice') return noticeReferenceText(chip)
+  if (chip.kind === 'artifact') return artifactReferenceText(chip)
   // Картинка без байтов выбрана файлом - обычная ссылка, которую модель прочтёт.
   return `@${chip.value}`
 }

@@ -1,1 +1,3 @@
 .data
+# Собранная страница артефакта: её кладёт scripts/build-page.sh.
+page/

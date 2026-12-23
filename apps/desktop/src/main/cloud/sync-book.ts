@@ -6,8 +6,16 @@ import { EditClock } from './edit-clock'
 import type { SyncRecord } from './sync-records'
 import { stampsOf, sameRecords, decodeRecord, encodeRecord, mergeRecords } from './sync-records'
 
-/** Запись книги в памяти: запись, версия облака и метка «не отправлено». */
-export type SyncEntry<K extends string> = { record: SyncRecord<K>; rev: number; dirty: boolean }
+/**
+ * Запись книги в памяти: запись, версия облака и метка «не отправлено». here - человек оставил её
+ * только на этом компьютере (ADR 0276): в облако не уходит ни она, ни то, что на неё ссылается.
+ */
+export type SyncEntry<K extends string> = {
+  record: SyncRecord<K>
+  rev: number
+  dirty: boolean
+  here?: true
+}
 
 /** Аккаунт облака, к которому относятся версии и курсор: другой ключ - всё заново. */
 export type SyncState = { account: string | null; cursor: number }
@@ -121,19 +129,36 @@ export abstract class SyncBook<
     this.save()
   }
 
+  /** Книга живёт в этом аккаунте: версии и курсор - его. */
+  belongsTo(account: string): boolean {
+    return this.state.account === account
+  }
+
   /** Сколько своих правок ещё не в облаке. */
   get pending(): number {
-    return [...this.entries.values()].filter((entry) => entry.dirty).length
+    return this.leaving().length
+  }
+
+  /**
+   * Запись остаётся на этом компьютере: она сама или то, на что она ссылается (карточка → группа →
+   * проект), оставлено здесь. Считается по ссылкам, а не отметкой на каждой: перенесли карточку на
+   * доску аккаунта - уехала и она, а новая карточка на оставленной доске остаётся с ней.
+   */
+  isLocal(id: string): boolean {
+    return this.localCheck()(id)
+  }
+
+  /** То же для многих записей разом: ссылки обходятся один раз. */
+  locality(): (id: string) => boolean {
+    return this.localCheck()
   }
 
   outgoing(): OutgoingRecord[] {
-    return [...this.entries.values()]
-      .filter((entry) => entry.dirty)
-      .map((entry) => ({
-        id: entry.record.id,
-        baseRev: entry.rev,
-        text: encodeRecord(entry.record),
-      }))
+    return this.leaving().map((entry) => ({
+      id: entry.record.id,
+      baseRev: entry.rev,
+      text: encodeRecord(entry.record),
+    }))
   }
 
   /** Облако приняло запись: новая версия; если пока шёл запрос записи не правили - отправлена. */
@@ -207,10 +232,57 @@ export abstract class SyncBook<
     this.changed('local')
   }
 
-  /** Другой аккаунт: всё своё уйдёт в него заново, забор - с начала. */
-  switchAccount(account: string) {
+  /**
+   * Другой аккаунт: всё своё уйдёт в него заново, забор - с начала. keepHere - своё остаётся на этом
+   * компьютере: книга живёт в новом аккаунте, а прежние записи в него не уходят.
+   */
+  switchAccount(account: string, keepHere?: (book: CloudBook) => boolean) {
     this.state.account = account
+
+    if (keepHere?.(this)) for (const entry of this.entries.values()) entry.here = true
+
     this.restart()
+  }
+
+  /** Свои неотправленные записи - кроме тех, что остаются здесь. */
+  private leaving(): SyncEntry<K>[] {
+    const isLocal = this.localCheck()
+
+    return [...this.entries.values()].filter((entry) => entry.dirty && !isLocal(entry.record.id))
+  }
+
+  private localCheck(): (id: string) => boolean {
+    if (![...this.entries.values()].some((entry) => entry.here)) return () => false
+
+    const known = new Map<string, boolean>()
+    const check = (id: string): boolean => {
+      const entry = this.entries.get(id)
+      const memo = known.get(id)
+
+      if (!entry || memo !== undefined) return memo ?? false
+
+      // Круг ссылок сам по себе никого здесь не держит.
+      known.set(id, false)
+
+      const isRoot = !this.linksOf(entry).some((link) => this.entries.has(link))
+      const isHere = isRoot ? entry.here === true : this.linksOf(entry).some(check)
+
+      known.set(id, isHere)
+
+      return isHere
+    }
+
+    return check
+  }
+
+  /**
+   * На что запись ссылается: строки полей, совпавшие с id записей этой книги. Книга, где записи ссылаются
+   * друг на друга по кругу, называет одного родителя сама.
+   */
+  protected linksOf(entry: SyncEntry<K>): string[] {
+    return Object.values(entry.record.fields).flatMap(([value]) =>
+      typeof value === 'string' && value !== entry.record.id ? [value] : [],
+    )
   }
 
   // --- диск ---------------------------------------------------------------------------------

@@ -4,6 +4,7 @@ import { defineConfig } from 'electron-vite'
 
 import react from '@vitejs/plugin-react'
 
+import { artifactPagePlugin } from './artifact-page.vite'
 import { browserBridgePlugin } from './native-host.vite'
 import { pdfjsAssetsPlugin } from './pdfjs-assets.vite'
 
@@ -14,7 +15,8 @@ export default defineConfig({
     resolve: { alias: { '@shared': shared } },
     // Браузер для ИИ (ADR 0040): native host и расширение - рядом с main, в out/native-host
     // и out/chrome-extension.
-    plugins: [browserBridgePlugin(__dirname)],
+    // Страница артефакта (ADR 0278) - там же, в out/artifact-page.
+    plugins: [browserBridgePlugin(__dirname), artifactPagePlugin(__dirname)],
   },
   preload: {
     resolve: { alias: { '@shared': shared } },

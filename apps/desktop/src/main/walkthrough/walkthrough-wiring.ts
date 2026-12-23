@@ -1,14 +1,16 @@
 import { app } from 'electron'
 
 import { PROFILE_DIR_ENV } from '../app-profile'
+import { artifactSkill } from '../artifacts/artifact-skill'
 import type { ComputerRuntime } from '../computer/computer-runtime'
+import { skillPlaces, installIdeSkill } from '../skills/ide-skill'
 import { desktopEndpoint, microphoneAllowed } from '../voice/desktop-endpoint'
 import type { VoiceRuntime } from '../voice/voice-setup'
 import type { PanelsPort } from '../remote/bridge/bridge-ports'
 import { ownerOf } from '../remote/bridge/panels'
 import { walkthroughCallOf } from './walkthrough-call'
 import { dialWalkthrough } from './walkthrough-dial'
-import { skillPlaces, installWalkthroughSkill } from './walkthrough-skill'
+import { WALKTHROUGH_SKILL } from './walkthrough-skill'
 
 /**
  * Связка голоса, показа Walkthrough и Computer Use (ADR 0134, 0135, 0140, 0142, 0150): пауза и
@@ -37,12 +39,15 @@ export const wireWalkthrough = (parts: {
     return call && walkthroughCallOf(call)
   }
 
-  // Скилл walkthrough (ADR 0142) - только из собранной IDE: dev, копия окна и проверки со своим
+  // Скиллы IDE - walkthrough (ADR 0142) и artifact (ADR 0278) - только из собранной IDE: dev, копия окна и проверки со своим
   // профилем их не трогают - иначе dev и установленная переписывали бы текст друг друга.
   if (app.isPackaged && !process.env[PROFILE_DIR_ENV]) {
     void skillPlaces()
-      .then(installWalkthroughSkill)
-      .catch((error: unknown) => console.warn('[walkthrough] the skill was not written:', error))
+      .then(async (places) => {
+        for (const skill of [WALKTHROUGH_SKILL, artifactSkill()])
+          await installIdeSkill(skill, places)
+      })
+      .catch((error: unknown) => console.warn('[skills] a skill was not written:', error))
   }
 
   // Звонок с экраном по скиллу: то же, что кнопка звонка в поле ввода этого чата.

@@ -8,6 +8,7 @@ import { DatabaseSync } from 'node:sqlite'
 
 import { afterEach } from 'vitest'
 
+import { ACCOUNT_LIMIT_BYTES } from '@agentic-workstation/cloud-protocol/account-api'
 import type {
   PushRecord,
   PullResponse,
@@ -19,18 +20,19 @@ import {
   MAX_PART_BYTES,
   MAX_PUSH_BYTES,
   PULL_PAGE_BYTES,
-  MAX_ACCOUNT_BYTES,
   MAX_ACCOUNT_RECORDS,
-  MAX_ACCOUNT_PART_BYTES,
 } from '@agentic-workstation/cloud-protocol/api'
 import type { CloudAccount } from '@agentic-workstation/cloud-protocol/node-account'
 import { accountOf } from '@agentic-workstation/cloud-protocol/node-account'
 import { sealRecord } from '@agentic-workstation/cloud-protocol/node-seal'
+import type { SigningPair } from '@agentic-workstation/cloud-protocol/node-signer'
 import { signedHeaders } from '@agentic-workstation/cloud-protocol/node-signer'
 
+import type { Bucket } from '../bucket.ts'
 import type { Config } from '../config.ts'
 import { DATABASE_FILE } from '../db.ts'
-import { PARTS_DIR, accountDirOf } from '../parts.ts'
+import type { Mailer } from '../mail.ts'
+import { PARTS_DIR, accountDirOf } from '../part-files.ts'
 import type { Cloud } from '../server.ts'
 import { createCloud } from '../server.ts'
 
@@ -49,10 +51,10 @@ export const TEST_CONFIG: Omit<Config, 'dataDir'> = {
   maxBodyBytes: MAX_PUSH_BYTES,
   maxBodyMemoryBytes: 64 * 1024 * 1024,
   maxAccountRecords: MAX_ACCOUNT_RECORDS,
-  maxAccountBytes: MAX_ACCOUNT_BYTES,
+  maxAccountBytes: ACCOUNT_LIMIT_BYTES,
+  coreReserveBytes: 0,
   pullPageBytes: PULL_PAGE_BYTES,
   maxPartBytes: MAX_PART_BYTES,
-  maxAccountPartBytes: MAX_ACCOUNT_PART_BYTES,
   minFreeDiskBytes: 0,
   maxWaitsPerAccount: 8,
   maxWaitsPerCaller: 16,
@@ -61,6 +63,25 @@ export const TEST_CONFIG: Omit<Config, 'dataDir'> = {
   requestTimeoutMs: 30_000,
   maxNonces: 100_000,
   maxTrackedKeys: 100_000,
+  mailKey: '',
+  mailToLog: false,
+  lettersPerHour: 1000,
+  lettersPerEmailHour: 1000,
+  lettersPerDay: 1000,
+  wrongCodesPerDay: 1000,
+  bucket: null,
+  partsLocalDays: 0,
+  pagesHost: 'pages.test',
+  pageRoot: '',
+  guestWordsPerMinute: 1000,
+  guestWordsPerDay: 1000,
+  pageWordsPerHour: 1000,
+  reportsPerDay: 1000,
+  reportLettersPerDay: 1000,
+  pageFiles: 160,
+  pageFilesPerCaller: 32,
+  pageStallMs: 30_000,
+  reportTo: 'owner@example.com',
 }
 
 /** Два компьютера с одним ключом аккаунта и чужой аккаунт. */
@@ -91,6 +112,8 @@ export type CallOptions = {
   headers?: Record<string, string>
   /** Подписать для другого хоста, чем адрес облака. */
   host?: string
+  /** Ключ устройства (ADR 0276); без него запрос - от прежней версии IDE. */
+  device?: SigningPair
 }
 
 /** Ответ сырого запроса node:http. */
@@ -113,7 +136,20 @@ export const partPath = (id: string) => `/v1/part?id=${encodeURIComponent(id)}`
  * тело - когда скажет тест (или никогда): fetch так не умеет.
  */
 export const useCloud = () => {
-  const state = { cloud: undefined as Cloud | undefined, dataDir: '', base: '', host: '' }
+  const state = {
+    cloud: undefined as Cloud | undefined,
+    dataDir: '',
+    base: '',
+    host: '',
+    /** Письма, ушедшие с последнего запуска: адрес, код и имя компьютера. */
+    letters: [] as { to: string; code: string; from: string }[],
+    /** Жалобы на страницы, ушедшие письмом. */
+    reports: [] as { link: string; reason: string }[],
+    /** Почта не работает: письмо не уходит. */
+    mailFails: false,
+    /** Часы сервера: проверка двигает их вперёд. */
+    ahead: 0,
+  }
 
   afterEach(async () => {
     await state.cloud?.close()
@@ -121,23 +157,52 @@ export const useCloud = () => {
     if (state.dataDir) rmSync(state.dataDir, { recursive: true, force: true })
   })
 
-  const start = async (patch: Partial<Config> = {}) => {
+  const mailer: Mailer = {
+    code: (to, code, from) => {
+      if (state.mailFails) return Promise.reject(new Error('почта не отвечает'))
+
+      state.letters.push({ to, code, from })
+
+      return Promise.resolve()
+    },
+    report: (_to, link, reason) => {
+      state.reports.push({ link, reason })
+
+      return Promise.resolve()
+    },
+  }
+
+  const start = async (patch: Partial<Config> = {}, bucket: Bucket | null = null) => {
+    Object.assign(state, { letters: [], reports: [], mailFails: false, ahead: 0 })
     state.dataDir = mkdtempSync(join(tmpdir(), 'aw-cloud-'))
-    state.cloud = createCloud({ ...TEST_CONFIG, dataDir: state.dataDir, ...patch }, () => undefined)
+    state.cloud = createCloud(
+      { ...TEST_CONFIG, dataDir: state.dataDir, ...patch },
+      () => undefined,
+      () => Date.now() + state.ahead,
+      mailer,
+      bucket,
+    )
     state.base = `http://127.0.0.1:${await state.cloud.listen(0)}`
     state.host = new URL(state.base).host
   }
 
   const sign = (
-    account: CloudAccount,
+    account: SigningPair,
     method: string,
     path: string,
     body: string | Buffer,
     host = '',
-  ) => signedHeaders(account, { method, host: host || state.host, path, body })
+    device?: SigningPair,
+  ) =>
+    signedHeaders(
+      account,
+      { method, host: host || state.host, path, body },
+      Date.now() + state.ahead,
+      device,
+    )
 
   const call = async <T = Record<string, unknown>>(
-    account: CloudAccount | null,
+    account: SigningPair | null,
     method: string,
     path: string,
     body?: unknown,
@@ -149,7 +214,7 @@ export const useCloud = () => {
       headers: {
         'content-type': 'application/json',
         ...options.headers,
-        ...(account ? sign(account, method, path, text, options.host) : {}),
+        ...(account ? sign(account, method, path, text, options.host, options.device) : {}),
       },
       ...(method === 'GET' ? {} : { body: text }),
       ...(options.signal ? { signal: options.signal } : {}),
@@ -263,13 +328,17 @@ export const useCloud = () => {
   }
 
   return {
+    state,
     start,
     call,
     raw,
+    fromDb,
     sign,
     putPart,
     getPart,
     partFiles,
+    sweep: () => state.cloud?.sweep() ?? 0,
+    mirror: () => state.cloud?.mirror(),
     accountCount: () => fromDb('SELECT COUNT(*) AS n FROM accounts'),
     /** Сколько места частей числится за аккаунтом в базе. */
     partBytesOf: (account: CloudAccount) =>

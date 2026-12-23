@@ -4,7 +4,7 @@ import { it, expect, describe } from 'vitest'
 import type { FeedItem, ToolAction, ToolFeedItem } from '@shared/conversation-feed'
 
 import { diffStats, rowsFromPatch } from './diff.utils'
-import { sameRow, rowIdOfItem, buildFeedRows } from './feed-rows.utils'
+import { sameRow, rowIdOfItem, savedPageId, buildFeedRows } from './feed-rows.utils'
 import { formatTokens, relativePath, touchesFiles, formatDuration } from './panel.utils'
 
 /** Вид действия по имени - как его поставил бы драйвер Claude. */
@@ -192,5 +192,49 @@ describe('дифф правки', () => {
     )
 
     expect(rows.map((row) => row.line)).toEqual([10, 11, 11])
+  })
+})
+
+describe('страница артефакта в ленте', () => {
+  const save = (id: string, page: string, parent: string | null = null): ToolFeedItem => ({
+    ...tool(id, 'artifact_save', parent),
+    action: { kind: 'mcp', server: 'workstation', tool: 'artifact_save', target: '', path: '' },
+    result: {
+      text: `{ "id": "${page}", "link": "aw://artifact/${page}", "saved": true }`,
+      isError: false,
+      truncated: false,
+    },
+  })
+
+  it('карточка встаёт у последнего сохранения и разрывает пачку', () => {
+    const rows = buildFeedRows([
+      save('a', 'p1'),
+      tool('b', 'Read'),
+      save('c', 'p1'),
+      tool('d', 'Read'),
+    ])
+
+    expect(rows.map((row) => [row.kind, row.id])).toEqual([
+      ['tools', 'group:a'],
+      ['page', 'page:p1'],
+      ['tools', 'group:d'],
+    ])
+  })
+
+  it('сохранил субагент - карточка под ним', () => {
+    const rows = buildFeedRows([tool('agent', 'Task'), save('x', 'p2', 'agent')])
+
+    expect(rows.map((row) => row.id)).toEqual(['agent', 'page:p2'])
+  })
+
+  it('неудача, чтение и чужие вызовы карточки не дают', () => {
+    expect(savedPageId({ ...save('a', 'p'), status: 'error' })).toBeNull()
+    expect(savedPageId(tool('a', 'Read'))).toBeNull()
+    expect(
+      savedPageId({
+        ...save('a', 'p'),
+        result: { text: '{"link":"aw://artifact/p"}', isError: false, truncated: false },
+      }),
+    ).toBeNull()
   })
 })

@@ -1,0 +1,36 @@
+{
+  "name": "@agentic-workstation/artifact-kit",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Кит артефактов (ADR 0278): схема блоков, проверка, отрисовка, стили, поведение, комментарии и языки страницы - одни у IDE и у публичной ссылки. Справка для агентов собирается отсюда же.",
+  "type": "module",
+  "exports": {
+    "./styles/*": "./src/styles/*",
+    "./*": "./src/*.ts"
+  },
+  "scripts": {
+    "icons": "node scripts/make-icons.mjs",
+    "build": "vite build",
+    "dev": "vite",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@fontsource-variable/jetbrains-mono": "5.3.0",
+    "@fontsource-variable/onest": "5.3.2",
+    "katex": "0.19.0",
+    "topojson-client": "3.1.0",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "24.13.3",
+    "@types/topojson-client": "3.1.5",
+    "@types/topojson-specification": "1.0.5",
+    "lucide-react": "1.57.0",
+    "react": "19.3.1",
+    "typescript": "6.0.3",
+    "vite": "8.3.4",
+    "vitest": "5.0.5",
+    "world-atlas": "2.0.2"
+  }
+}

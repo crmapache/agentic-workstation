@@ -13,8 +13,10 @@ export const ChartLegend = ({ items }: ChartLegendProps) => (
     {items.map((item) => (
       <li key={item.key} className={styles.legendItem}>
         <span className={clsx(styles.swatch, styles[item.tone])} />
-        {item.label}
-        {item.valueLabel && <span className={styles.legendValue}>{item.valueLabel}</span>}
+        <span className={styles.legendText}>
+          {item.label}
+          {item.valueLabel && <span className={styles.legendValue}>{item.valueLabel}</span>}
+        </span>
       </li>
     ))}
   </ul>

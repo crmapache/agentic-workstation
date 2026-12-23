@@ -1,0 +1,134 @@
+/*
+ * Своё у настоящей страницы поверх стилей блоков: разметка в строке, картинки любых пропорций,
+ * текст между плитками, ряд чисел любой длины.
+ */
+.aw-page strong {
+  font-weight: 600;
+}
+.aw-page .soft {
+  font-style: italic;
+}
+.aw-page code.is-short {
+  white-space: nowrap;
+}
+.body > h3 {
+  margin: 6px 0 -8px;
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 26px;
+  letter-spacing: -0.012em;
+}
+.between {
+  display: grid;
+  gap: 14px;
+  max-width: 820px;
+  padding: 14px 10px;
+}
+
+/* Чисел бывает от одного до восьми: ряд делится поровну, дальше - вторая строка */
+.stats[data-count='1'] {
+  grid-template-columns: minmax(0, 1fr);
+}
+.stats[data-count='2'] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.stats:is([data-count='3'], [data-count='5'], [data-count='6']) {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+/* Картинка стоит в своих пропорциях; высокая не растягивает страницу, а встаёт по середине */
+.picture .frame {
+  aspect-ratio: var(--ar, 1.7778);
+  max-width: calc(var(--ar, 1.7778) * 680px);
+  margin-inline: auto;
+}
+.gallery .picture .frame {
+  aspect-ratio: 4 / 3;
+  max-width: none;
+}
+.pins .frame {
+  aspect-ratio: auto;
+}
+.picture .frame > img {
+  height: 100%;
+}
+.player > video {
+  background: #14151b;
+  object-fit: contain;
+}
+.zoom-art img {
+  width: auto;
+  height: auto;
+  min-width: min(420px, 80vw);
+  object-fit: contain;
+}
+.screen > div {
+  display: grid;
+}
+.screen[data-kind='phone'] img {
+  max-height: 420px;
+  object-fit: cover;
+  object-position: top;
+}
+.screen header .is-empty {
+  width: 46%;
+  height: 26px;
+  padding: 0;
+}
+
+/* Карта - в пропорциях своей местности */
+.map {
+  aspect-ratio: var(--ratio, 1.4);
+}
+.map svg {
+  height: 100%;
+}
+
+.axis-names > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.axis-names > span > i {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--c3);
+}
+
+.code pre i {
+  color: var(--ink-3);
+}
+.terminal .is-bad {
+  color: var(--bad-deep);
+}
+.formula > div > code {
+  display: block;
+  overflow-x: auto;
+  padding: 0;
+  background: none;
+  color: var(--ink-2);
+  font: 500 15px/24px var(--mono);
+}
+.formula math {
+  font-size: 22px;
+}
+.pair > div {
+  display: grid;
+}
+.reading.is-alone {
+  grid-template-columns: minmax(0, 900px);
+  justify-content: center;
+}
+.made > .cap {
+  display: inline-block;
+}
+
+.cm-mine {
+  display: grid;
+  flex: none;
+  place-content: center;
+  width: 24px;
+  height: 24px;
+  color: var(--ink-3);
+}

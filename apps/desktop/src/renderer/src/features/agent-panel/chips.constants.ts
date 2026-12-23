@@ -4,6 +4,7 @@ import {
   Play,
   Image,
   Quote,
+  Shapes,
   Columns3,
   CalendarX2,
   SquareSlash,
@@ -52,7 +53,7 @@ export const CHIP_PATH_KINDS: Record<PathChipKind, FileIconKind> = {
 /**
  * Значок чипа без пути: картинка, команда, цитата, вставка, карточка (значок вида трекера), группа
  * трекера целиком - колонка (ADR 0230), накладка звонков, встреча - значок календаря,
- * уведомление - колокольчик его вида,
+ * уведомление - колокольчик, артефакт - фигуры его вида,
  * «продолжить» оборванную уходом IDE работу.
  */
 export const CHIP_ICONS: Record<Exclude<ChipKind, PathChipKind>, LucideIcon> = {
@@ -65,6 +66,7 @@ export const CHIP_ICONS: Record<Exclude<ChipKind, PathChipKind>, LucideIcon> = {
   overlap: CalendarX2,
   meeting: CalendarDays,
   notice: Bell,
+  artifact: Shapes,
   continue: Play,
 }
 
@@ -72,4 +74,11 @@ export const CHIP_ICONS: Record<Exclude<ChipKind, PathChipKind>, LucideIcon> = {
  * Вложения, чей текст начинается заголовком: карточка и группа трекера, накладка звонков, встреча,
  * уведомление IDE. На чипе - заголовок, под курсором - начало текста.
  */
-export const TITLED_CHIPS: readonly ChipKind[] = ['card', 'group', 'overlap', 'meeting', 'notice']
+export const TITLED_CHIPS: readonly ChipKind[] = [
+  'card',
+  'group',
+  'overlap',
+  'meeting',
+  'notice',
+  'artifact',
+]

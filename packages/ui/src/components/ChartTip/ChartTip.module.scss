@@ -75,6 +75,14 @@
   min-width: 0;
 }
 
+// Имя и число ряда - разными шрифтами: середины их строк разные, поэтому стоят на общей базовой линии.
+.legendText {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--space-1-5);
+  min-width: 0;
+}
+
 // Квадратик ряда повторяет метку: тон ряда, скругление метки.
 .swatch {
   --tone: var(--color-chart-other);

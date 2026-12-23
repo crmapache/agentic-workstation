@@ -11,7 +11,7 @@ import {
   WINDOW_BACKGROUND,
   DEFAULT_WINDOW_SIZE,
 } from './main-window.constants'
-import { openExternalWeb } from './open-external'
+import { openPersonLink } from './open-external'
 import { installSpellMenu } from './spell-menu'
 import { windowChrome } from './window-chrome'
 
@@ -56,7 +56,7 @@ export const createMainWindow = (rendererUrl: string | undefined): BrowserWindow
   if (!IS_MAC) window.setMenuBarVisibility(false)
 
   window.webContents.setWindowOpenHandler(({ url }) => {
-    openExternalWeb(url)
+    openPersonLink(url)
 
     return { action: 'deny' }
   })

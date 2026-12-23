@@ -5,9 +5,12 @@ import { DatabaseSync } from 'node:sqlite'
 /**
  * База облака - один файл SQLite в томе: аккаунты (открытый ключ подписи, счётчик версий, число
  * записей, сумма длин шифра записей и частей файлов), записи шифром и id с размером частей
- * файлов. Ни имён, ни почты, ни содержимого - сервер видит только непрозрачный blob под
- * случайным id. Байты частей лежат не здесь, а файлами рядом (parts.ts): ежечасный снимок базы
- * (backup.ts) остаётся маленьким, а не тащит гигабайты скриншотов каждый час.
+ * файлов. Содержимого сервер не видит: у него непрозрачный blob под случайным id. О человеке он
+ * знает только то, что тот дал при входе (ADR 0276): почту и имена компьютеров. deleted_accounts -
+ * открытые ключи удалённых аккаунтов, без данных: по ним старый компьютер получает отказ. Байты частей лежат не здесь, а файлами рядом (parts.ts): ежечасный снимок базы
+ * (backup.ts) остаётся маленьким, а не тащит гигабайты скриншотов каждый час. Публичные страницы
+ * (ADR 0279) - единственное, что сервер видит открытым: их содержание лежит такой же частью, а в базе -
+ * название, список файлов и комментарии гостей.
  */
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS accounts (
@@ -16,6 +19,10 @@ CREATE TABLE IF NOT EXISTS accounts (
   records INTEGER NOT NULL DEFAULT 0,
   bytes INTEGER NOT NULL DEFAULT 0,
   part_bytes INTEGER NOT NULL DEFAULT 0,
+  artifact_bytes INTEGER NOT NULL DEFAULT 0,
+  strict INTEGER NOT NULL DEFAULT 0,
+  older_seen_at INTEGER,
+  pages_rev INTEGER NOT NULL DEFAULT 0,
   created_at INTEGER NOT NULL,
   seen_at INTEGER NOT NULL
 );
@@ -32,8 +39,84 @@ CREATE TABLE IF NOT EXISTS parts (
   account TEXT NOT NULL REFERENCES accounts(key),
   id TEXT NOT NULL,
   size INTEGER NOT NULL,
+  pool TEXT NOT NULL DEFAULT 'files',
+  remote INTEGER NOT NULL DEFAULT 0,
+  local INTEGER NOT NULL DEFAULT 1,
   created_at INTEGER NOT NULL,
   PRIMARY KEY (account, id)
+);
+CREATE TABLE IF NOT EXISTS part_trash (
+  path TEXT PRIMARY KEY,
+  added_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS reservations (
+  account TEXT NOT NULL REFERENCES accounts(key),
+  file TEXT NOT NULL,
+  bytes INTEGER NOT NULL,
+  expires_at INTEGER NOT NULL,
+  PRIMARY KEY (account, file)
+);
+CREATE TABLE IF NOT EXISTS emails (
+  email TEXT PRIMARY KEY,
+  account TEXT NOT NULL UNIQUE REFERENCES accounts(key),
+  created_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS devices (
+  account TEXT NOT NULL REFERENCES accounts(key),
+  key TEXT NOT NULL,
+  name TEXT NOT NULL,
+  platform TEXT NOT NULL,
+  app TEXT NOT NULL,
+  added_at INTEGER NOT NULL,
+  seen_at INTEGER NOT NULL,
+  removed_at INTEGER,
+  PRIMARY KEY (account, key)
+);
+CREATE TABLE IF NOT EXISTS pages (
+  key TEXT PRIMARY KEY,
+  account TEXT NOT NULL REFERENCES accounts(key),
+  title TEXT NOT NULL DEFAULT '',
+  info TEXT NOT NULL DEFAULT '',
+  files TEXT NOT NULL DEFAULT '{}',
+  doc TEXT,
+  owner TEXT NOT NULL,
+  guests INTEGER NOT NULL DEFAULT 1,
+  blocked INTEGER NOT NULL DEFAULT 0,
+  threads_rev INTEGER NOT NULL DEFAULT 0,
+  words INTEGER NOT NULL DEFAULT 0,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS pages_account ON pages(account, threads_rev);
+CREATE TABLE IF NOT EXISTS page_threads (
+  page TEXT NOT NULL REFERENCES pages(key) ON DELETE CASCADE,
+  id TEXT NOT NULL,
+  place TEXT NOT NULL,
+  resolved INTEGER NOT NULL DEFAULT 0,
+  created_at INTEGER NOT NULL,
+  PRIMARY KEY (page, id)
+);
+CREATE TABLE IF NOT EXISTS page_messages (
+  page TEXT NOT NULL,
+  thread TEXT NOT NULL,
+  id TEXT NOT NULL,
+  uid TEXT NOT NULL,
+  name TEXT NOT NULL,
+  text TEXT NOT NULL,
+  gone INTEGER NOT NULL DEFAULT 0,
+  created_at INTEGER NOT NULL,
+  PRIMARY KEY (page, id),
+  FOREIGN KEY (page, thread) REFERENCES page_threads(page, id) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS page_messages_thread ON page_messages(page, thread);
+CREATE TABLE IF NOT EXISTS page_reports (
+  page TEXT NOT NULL REFERENCES pages(key) ON DELETE CASCADE,
+  reason TEXT NOT NULL,
+  created_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS deleted_accounts (
+  key TEXT PRIMARY KEY,
+  deleted_at INTEGER NOT NULL
 );
 `
 
@@ -44,10 +127,16 @@ export type Row = Record<string, unknown>
 export const num = (row: Row | undefined, column: string): number => Number(row?.[column] ?? 0)
 
 /** Версия схемы в PRAGMA user_version: по ней база, заведённая прежним сервером, догоняет новую. */
-const SCHEMA_VERSION = 2
+const SCHEMA_VERSION = 5
 
 /** Файл базы в папке данных: его же снимает бэкап (backup.ts). */
 export const DATABASE_FILE = 'cloud.db'
+
+const columnsOf = (db: DatabaseSync, table: 'accounts' | 'parts') =>
+  db
+    .prepare(`PRAGMA table_info(${table})`)
+    .all()
+    .map((column) => column['name'])
 
 /**
  * Догнать базу прежнего сервера одной транзакцией, по шагу на версию. Новые таблицы заводит
@@ -59,16 +148,22 @@ export const DATABASE_FILE = 'cloud.db'
  *
  * Версия 2 (ADR 0236): части файлов - таблица parts и сумма их длин у аккаунта (свой потолок,
  * отдельный от записей). Частей у прежней базы не было, поэтому сумма - ноль.
+ *
+ * Версия 3 (ADR 0276): почта, компьютеры и отметки удаления - новые таблицы; у аккаунта - место
+ * артефактов, строгость и отметка прежних версий IDE, у части - чьё место она занимает.
+ *
+ * Версия 4 (ADR 0277): копия частей в бакете - у части отметки, где лежат её байты (remote, local), и
+ * список того, что из бакета ещё не убрано (part_trash).
+ *
+ * Версия 5 (ADR 0279): публичные страницы, ветки гостей и жалобы - новые таблицы; у аккаунта - счётчик
+ * комментариев к его страницам.
  */
 const migrate = (db: DatabaseSync) => {
   const version = Number((db.prepare('PRAGMA user_version').get() ?? {})['user_version'] ?? 0)
 
   if (version >= SCHEMA_VERSION) return
 
-  const columns = db
-    .prepare('PRAGMA table_info(accounts)')
-    .all()
-    .map((column) => column['name'])
+  const columns = columnsOf(db, 'accounts')
 
   db.exec('BEGIN IMMEDIATE')
 
@@ -88,6 +183,23 @@ const migrate = (db: DatabaseSync) => {
 
     if (!columns.includes('part_bytes'))
       db.exec('ALTER TABLE accounts ADD COLUMN part_bytes INTEGER NOT NULL DEFAULT 0')
+
+    if (!columns.includes('strict')) {
+      db.exec('ALTER TABLE accounts ADD COLUMN artifact_bytes INTEGER NOT NULL DEFAULT 0')
+      db.exec('ALTER TABLE accounts ADD COLUMN strict INTEGER NOT NULL DEFAULT 0')
+      db.exec('ALTER TABLE accounts ADD COLUMN older_seen_at INTEGER')
+    }
+
+    if (!columnsOf(db, 'parts').includes('pool'))
+      db.exec("ALTER TABLE parts ADD COLUMN pool TEXT NOT NULL DEFAULT 'files'")
+
+    if (!columnsOf(db, 'parts').includes('remote')) {
+      db.exec('ALTER TABLE parts ADD COLUMN remote INTEGER NOT NULL DEFAULT 0')
+      db.exec('ALTER TABLE parts ADD COLUMN local INTEGER NOT NULL DEFAULT 1')
+    }
+
+    if (!columns.includes('pages_rev'))
+      db.exec('ALTER TABLE accounts ADD COLUMN pages_rev INTEGER NOT NULL DEFAULT 0')
 
     db.exec(`PRAGMA user_version = ${SCHEMA_VERSION}`)
     db.exec('COMMIT')

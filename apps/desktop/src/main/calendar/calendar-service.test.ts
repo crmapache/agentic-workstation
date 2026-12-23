@@ -125,6 +125,19 @@ describe('CalendarService', () => {
     )
   })
 
+  it('an arrived source removed before it was connected is hidden here, a connected one is not', async () => {
+    const saved = await service.save(ics('Work'))
+    const own = saved.outcome.ok ? saved.outcome.id : ''
+    const source = service.source(own)!
+    await service.adopt({ ...source, id: 'arrived', needsSetup: true })
+    await service.remove('arrived')
+    await service.remove(own)
+
+    expect(service.sources).toEqual([])
+    expect(service.hidden).toEqual(['arrived'])
+    expect((await open()).hidden).toEqual(['arrived'])
+  })
+
   it('announces a new overlap ahead once, and again only when a meeting moves', async () => {
     const a = await service.save(ics('Work'))
     const b = await service.save(ics('Personal', 'https://cal.example/other.ics'))

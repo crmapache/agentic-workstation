@@ -7,7 +7,7 @@ import { it, expect, describe, afterEach } from 'vitest'
 import type { TrackerDue, TrackerBoard } from '@shared/tracker'
 import { expandCardText } from '@shared/tracker-text'
 
-import { TrackerFileStore } from './tracker-files'
+import { FileStore } from '../cloud/file-store'
 import { PLACE, trackerKit } from './tracker-test-kit'
 
 const kits: { service: { close: () => Promise<void> } }[] = []
@@ -19,7 +19,7 @@ afterEach(async () => {
 /** Доска с одной карточкой и папкой файлов во временной папке. */
 const commentKit = async (now?: () => number) => {
   const dir = await mkdtemp(join(tmpdir(), 'aw-comments-'))
-  const store = new TrackerFileStore(join(dir, 'files'))
+  const store = new FileStore(join(dir, 'files'))
   const kit = await trackerKit({ files: store, ...(now ? { now } : {}) })
 
   kits.push(kit)

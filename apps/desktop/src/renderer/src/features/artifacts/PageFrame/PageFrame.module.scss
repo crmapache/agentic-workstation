@@ -1,0 +1,27 @@
+.page {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+// Страница светлая: до первого кадра место тёмное, как окно, и только потом она проявляется.
+.frame {
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+  border: 0;
+  opacity: 0;
+  transition: opacity var(--duration-slow) var(--easing-out);
+}
+
+.ready {
+  opacity: 1;
+}
+
+.missing {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+}

@@ -129,4 +129,19 @@ describe('CloudBooks', () => {
     expect(tracker.account).toBe('acc-1')
     expect(secrets.book.pending).toBe(1)
   })
+
+  it('a book added later joins the account of the others, they send nothing again', async () => {
+    const cloud = new FakeCloud()
+    const mac = await machine(cloud)
+
+    mac.tracker.create('space', { name: 'App', key: 'app' })
+    mac.tracker.switchAccount('account')
+    await mac.sync.syncOnce()
+
+    expect(mac.books.account).toBe('account')
+    expect(mac.books.belongsTo('account')).toBe(false)
+    mac.books.switchAccount('account')
+    expect(mac.books.belongsTo('account')).toBe(true)
+    expect(mac.tracker.pending).toBe(0)
+  })
 })

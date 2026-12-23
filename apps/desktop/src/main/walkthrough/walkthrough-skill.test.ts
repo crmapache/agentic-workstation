@@ -4,8 +4,9 @@ import { join } from 'node:path'
 
 import { it, expect, describe, afterEach, beforeEach } from 'vitest'
 
-import type { SkillPlaces } from './walkthrough-skill'
-import { SKILL_MARK, walkthroughSkill, installWalkthroughSkill } from './walkthrough-skill'
+import type { SkillPlaces } from '../skills/ide-skill'
+import { SKILL_MARK, installIdeSkill } from '../skills/ide-skill'
+import { walkthroughSkill, WALKTHROUGH_SKILL } from './walkthrough-skill'
 
 let root = ''
 let places: SkillPlaces
@@ -37,12 +38,12 @@ describe('walkthroughSkill', () => {
   })
 })
 
-describe('installWalkthroughSkill', () => {
+describe('installIdeSkill', () => {
   it('writes the skill for Claude and Codex, and rewrites an old copy of its own', async () => {
     await mkdir(join(places.claude, 'walkthrough'), { recursive: true })
     await writeFile(join(places.claude, 'walkthrough', 'SKILL.md'), `old\n${SKILL_MARK}\n`)
 
-    await installWalkthroughSkill(places)
+    await installIdeSkill(WALKTHROUGH_SKILL, places)
 
     expect(await skillOf(places.claude)).toBe(walkthroughSkill())
     expect(await skillOf(places.codex)).toBe(walkthroughSkill())
@@ -52,18 +53,18 @@ describe('installWalkthroughSkill', () => {
     await mkdir(join(places.claude, 'walkthrough'), { recursive: true })
     await writeFile(join(places.claude, 'walkthrough', 'SKILL.md'), 'my own walkthrough')
 
-    await installWalkthroughSkill(places)
+    await installIdeSkill(WALKTHROUGH_SKILL, places)
 
     expect(await skillOf(places.claude)).toBe('my own walkthrough')
   })
 
   // Мост человека ссылками отдаёт скиллы Claude в ~/.agents/skills, которые читает и Codex.
   it('gives Codex no second copy when the shared folder already has the skill', async () => {
-    await installWalkthroughSkill(places)
+    await installIdeSkill(WALKTHROUGH_SKILL, places)
     await mkdir(places.agents, { recursive: true })
     await symlink(join(places.claude, 'walkthrough'), join(places.agents, 'walkthrough'))
 
-    await installWalkthroughSkill(places)
+    await installIdeSkill(WALKTHROUGH_SKILL, places)
 
     expect(await skillOf(places.codex)).toBeNull()
     expect(await skillOf(places.agents)).toBe(walkthroughSkill())
@@ -77,7 +78,7 @@ describe('installWalkthroughSkill', () => {
     await mkdir(places.agents, { recursive: true })
     await symlink(join(places.claude, 'walkthrough'), join(places.agents, 'walkthrough'))
 
-    for (let run = 0; run < 3; run += 1) await installWalkthroughSkill(places)
+    for (let run = 0; run < 3; run += 1) await installIdeSkill(WALKTHROUGH_SKILL, places)
 
     expect(await skillOf(places.claude)).toBe(walkthroughSkill())
   })
@@ -87,7 +88,7 @@ describe('installWalkthroughSkill', () => {
     await mkdir(join(root, 'agents'), { recursive: true })
     await symlink(places.codex, places.agents)
 
-    for (let run = 0; run < 2; run += 1) await installWalkthroughSkill(places)
+    for (let run = 0; run < 2; run += 1) await installIdeSkill(WALKTHROUGH_SKILL, places)
 
     expect(await skillOf(places.codex)).toBe(walkthroughSkill())
   })

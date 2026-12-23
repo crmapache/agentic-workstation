@@ -80,7 +80,15 @@ const SAFE_KEYWORDS = [
 export default {
   extends: ['stylelint-config-standard-scss'],
   plugins: ['stylelint-declaration-strict-value', 'stylelint-value-no-unknown-custom-properties'],
-  ignoreFiles: ['**/node_modules/**', '**/out/**', '**/dist/**'],
+  // Кит артефактов (ADR 0278) - своя дизайн-система: светлая страница с пастельными палитрами, её
+  // токены - в packages/artifact-kit/src/styles/kit.css, а вид держит витрина кита.
+  ignoreFiles: [
+    '**/node_modules/**',
+    '**/out/**',
+    '**/dist/**',
+    'apps/cloud/page/**',
+    '**/artifact-kit/src/styles/**',
+  ],
   rules: {
     // CSS Modules: классы читаются из JS как styles.fooBar, поэтому camelCase.
     'selector-class-pattern': [
