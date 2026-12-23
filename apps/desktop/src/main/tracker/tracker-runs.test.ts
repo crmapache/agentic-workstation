@@ -103,6 +103,37 @@ describe('отправка в очередь', () => {
     expect((await one(summary, { kind: 'queue', queueId })).ok).toBe(true)
   })
 
+  it('ждущая знает очередь, где стоит та, кого она ждёт: по ней меню открывает отправку', async () => {
+    const kit = await setup([scenario('fix', ['task'])])
+    const note = await kit.card('О колонке', null)
+    const build = await kit.card('Сборка', {})
+    const summary = await kit.card('Итог', {}, { blockedBy: [note, build] })
+    const queuesOf = async () =>
+      (await kit.service.board(PLACE)).projects[0]?.flows[0]?.groups[0]?.tasks
+        .find((card) => card.id === summary)
+        ?.blockers.map((one) => one.queueId)
+
+    expect(await queuesOf()).toEqual([null, null])
+
+    const sent = await kit.runs.send(PLACE, {
+      source: { kind: 'group', groupId: kit.groupId },
+      target: { kind: 'new', worktree: false },
+    })
+    const queueId = sent.ok ? sent.queueId : ''
+
+    // Пометка тоже стоит в очереди, но сделанной её не сделают: ждать её там незачем.
+    expect(await queuesOf()).toEqual([null, queueId])
+
+    const item = kit.queues[0]?.items.at(-1)
+
+    if (!item) throw new Error('нет элемента')
+
+    item.state = 'failed'
+    kit.runs.queuesChanged()
+
+    expect(await queuesOf()).toEqual([null, null])
+  })
+
   it('пометка первой открывает очередь; одни пометки - отправлять нечего', async () => {
     const kit = await setup([scenario('fix', ['task'])])
 

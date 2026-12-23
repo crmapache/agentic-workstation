@@ -16,21 +16,30 @@ export const sendingOf = (
   queueId: string | null,
 ): { cards: TrackerCard[]; waiting: TrackerCard[]; title: string } => {
   const node = findNode(board.projects, sending.kind === 'card' ? sending.cardId : sending.groupId)
-  const cardOf = (id: string) => {
-    const found = findNode(board.projects, id)
-
-    return found?.kind === 'card' ? found.card : null
-  }
 
   if (sending.kind === 'card') {
     const card = node?.kind === 'card' ? node.card : null
-    const plan = queuePlan(card ? [card] : [], queueId, cardOf)
+    const plan = queuePlan(card ? [card] : [], queueId)
 
     return { cards: plan.send, waiting: plan.waiting, title: card?.title ?? '' }
   }
 
   const group = node?.kind === 'group' ? node.group : null
-  const plan = queuePlan(group ? queueCardsOf(group, queueId) : [], queueId, cardOf)
+  const plan = queuePlan(group ? queueCardsOf(group, queueId) : [], queueId)
 
   return { cards: plan.send, waiting: plan.waiting, title: group?.title ?? '' }
 }
+
+/**
+ * Очередь, на которой окно открывается: новая (null), а если в ней запускать нечего - первая
+ * открытая, где есть что. Так ждущая сразу целится в очередь, где стоит та, кого она ждёт, а не
+ * встречает человека погашенной кнопкой.
+ */
+export const startQueueOf = (
+  board: TrackerBoard,
+  sending: TrackerSending,
+  queueIds: readonly string[],
+): string | null =>
+  [null, ...queueIds].find((queueId) =>
+    sendingOf(board, sending, queueId).cards.some((card) => card.scenario),
+  ) ?? null

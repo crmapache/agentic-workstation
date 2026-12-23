@@ -162,6 +162,12 @@ export type TrackerCardFields = {
  */
 export type TrackerCardRef = { id: string; number: number | null; title: string; done: boolean }
 
+/**
+ * Та, которую карточка ждёт. queueId - очередь этого компьютера, где стоит её сценарий на нынешний
+ * круг: ждущая может встать туда же за ней (queuePlan); null - ни в какой очереди её не сделают.
+ */
+export type TrackerBlocker = TrackerCardRef & { queueId: string | null }
+
 export type TrackerCard = TrackerCardFields & {
   id: string
   /**
@@ -179,7 +185,7 @@ export type TrackerCard = TrackerCardFields & {
   /** Закрыта на правку, кроме текста и отметок: почему; null - открыта. */
   lock: TrackerLock | null
   /** Кого ждёт, по порядку blockedBy: живые карточки (удалённая ждать перестаёт). */
-  blockers: TrackerCardRef[]
+  blockers: TrackerBlocker[]
   /**
    * Ждёт: не сделана, а хоть одну из blockers ещё нельзя не ждать или хоть одно из obstacles ещё не
    * случилось. Галочки и очереди нет.

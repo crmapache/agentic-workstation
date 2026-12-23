@@ -20,15 +20,16 @@ import { useScenarioQueues } from '../../../state/scenarios.queries'
 import { useActiveProject } from '../../../state/workspace.queries'
 import styles from './SendModal.module.scss'
 import type { SendModalProps } from './SendModal.types'
-import { sendingOf } from './SendModal.utils'
+import { sendingOf, startQueueOf } from './SendModal.utils'
 import { CardList } from './parts/CardList'
 import { FolderTurn } from './parts/FolderTurn'
 
 /**
  * Отправка в очередь сценариев: какие карточки уйдут (по порядку очереди, без сценария - бледными
- * пометками), какие ждут и останутся на доске (ADR 0230) и куда - новая очередь (по желанию в своём worktree) или открытая очередь проекта.
- * Новая без worktree в занятой папке проекта ждёт своей очереди к ней или, по выбору человека,
- * начинает сразу рядом (ADR 0128).
+ * пометками), какие ждут и останутся на доске (ADR 0230) и куда - новая очередь (по желанию в своём
+ * worktree) или открытая очередь проекта. Ждущая открывает окно сразу на очереди, где стоит та, кого
+ * она ждёт. Новая без worktree в занятой папке проекта ждёт своей очереди к ней или, по выбору
+ * человека, начинает сразу рядом (ADR 0128).
  */
 export const SendModal = ({ sending, board }: SendModalProps) => {
   const { t } = useTranslation()
@@ -37,12 +38,18 @@ export const SendModal = ({ sending, board }: SendModalProps) => {
   const { send } = useTrackerActions()
   const openSend = useTrackerStore((state) => state.openSend)
   const popover = usePopover()
-  const [queueId, setQueueId] = useState<string | null>(null)
   const [worktree, setWorktree] = useState(false)
   const [isAlongside, setIsAlongside] = useState(false)
   const [busy, setBusy] = useState(false)
   const queues = (data?.queues ?? []).filter(
     (queue) => queue.projectPath === project?.rootPath && queue.closedAt === 0,
+  )
+  const [queueId, setQueueId] = useState(() =>
+    startQueueOf(
+      board,
+      sending,
+      queues.map((queue) => queue.id),
+    ),
   )
   const chosen = queues.find((queue) => queue.id === queueId) ?? null
   const { cards, waiting, title } = sendingOf(board, sending, chosen?.id ?? null)

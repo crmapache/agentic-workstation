@@ -168,12 +168,6 @@ export class TrackerRuns {
     }
     const tree = new TrackerTree(this.tracker.book.records())
     const queueId = request.target.kind === 'queue' ? request.target.queueId : null
-    // Карточка, которую ждут, - любая на доске: та, что уже в очереди, среди отправляемых не стоит.
-    const anyCard = (id: string) => {
-      const record = tree.alive(id, 'card')
-
-      return record ? cardOf(record, ctx.local, tree) : null
-    }
     let cards: TrackerCard[]
     let groupTitle: string | null = null
 
@@ -189,7 +183,6 @@ export class TrackerRuns {
             .map((one) => cardOf(one.record, ctx.local, tree))
             .filter((card) => isQueueable(card, request.target)),
           queueId,
-          anyCard,
         ).send
       } else {
         const record = own(ctx, tree, request.source.cardId, 'card')
@@ -197,7 +190,7 @@ export class TrackerRuns {
 
         if (!card.scenario) return { ok: false, code: 'noScenario', cardId: card.id }
         if (isInQueue(card.run)) return { ok: false, code: 'alreadyQueued', cardId: card.id }
-        if (queuePlan([card], queueId, anyCard).waiting.length > 0)
+        if (queuePlan([card], queueId).waiting.length > 0)
           return { ok: false, code: 'blocked', cardId: card.id }
 
         cards = [card]

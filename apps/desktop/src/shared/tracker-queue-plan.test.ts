@@ -1,7 +1,7 @@
 import { it, expect, describe } from 'vitest'
 
 import type { TrackerCard, TrackerCardRun } from './tracker'
-import { queuePlan } from './tracker-queue-plan'
+import { queuePlan, canSendCard } from './tracker-queue-plan'
 
 const run = (queueId: string): TrackerCardRun => ({
   queueId,
@@ -10,10 +10,10 @@ const run = (queueId: string): TrackerCardRun => ({
   sentAt: 1,
 })
 
-/** Карточка со сценарием (или без) и теми, кого она ждёт: id - сделанная ли. */
+/** Карточка со сценарием (или без) и теми, кого она ждёт: id - сделанная ли или её очередь. */
 const card = (
   id: string,
-  waits: Record<string, boolean> = {},
+  waits: Record<string, boolean | string> = {},
   extra: { scenario?: boolean; run?: TrackerCardRun } = {},
 ): TrackerCard => ({
   id,
@@ -38,13 +38,14 @@ const card = (
   autoRunFailure: null,
   autoRunSent: false,
   lock: null,
-  blockers: Object.entries(waits).map(([one, done]) => ({
+  blockers: Object.entries(waits).map(([one, state]) => ({
     id: one,
     number: null,
     title: one,
-    done,
+    done: state === true,
+    queueId: typeof state === 'string' ? state : null,
   })),
-  blocked: Object.values(waits).some((done) => !done),
+  blocked: Object.values(waits).some((state) => state !== true),
   unblocks: [],
   comments: 0,
   checks: { open: 0, next: null },
@@ -54,17 +55,13 @@ const ids = (cards: TrackerCard[]) => cards.map((one) => one.id)
 
 describe('порядок отправки в очередь (ADR 0230)', () => {
   it('без ожиданий - порядок доски', () => {
-    const plan = queuePlan([card('a'), card('b'), card('c')], null, () => null)
+    const plan = queuePlan([card('a'), card('b'), card('c')], null)
 
     expect([ids(plan.send), ids(plan.waiting)]).toEqual([['a', 'b', 'c'], []])
   })
 
   it('ждущая встаёт сразу после той, кого ждёт, остальные - по доске', () => {
-    const plan = queuePlan(
-      [card('summary', { build: false }), card('build'), card('other')],
-      null,
-      () => null,
-    )
+    const plan = queuePlan([card('summary', { build: false }), card('build'), card('other')], null)
 
     expect(ids(plan.send)).toEqual(['build', 'summary', 'other'])
   })
@@ -79,7 +76,6 @@ describe('порядок отправки в очередь (ADR 0230)', () => {
         card('chain', { after: false }),
       ],
       null,
-      () => null,
     )
 
     expect([ids(plan.send), ids(plan.waiting)]).toEqual([
@@ -89,13 +85,11 @@ describe('порядок отправки в очередь (ADR 0230)', () => {
   })
 
   it('та, кого ждут, уже стоит в той же очереди - ждущая уходит за ней, в другую - нет', () => {
-    const queued = card('build', {}, { run: run('q1') })
-    const lookup = (id: string) => (id === 'build' ? queued : null)
-    const waiting = [card('summary', { build: false })]
+    const waiting = [card('summary', { build: 'q1' })]
 
-    expect(ids(queuePlan(waiting, 'q1', lookup).send)).toEqual(['summary'])
-    expect(ids(queuePlan(waiting, 'q2', lookup).waiting)).toEqual(['summary'])
-    expect(ids(queuePlan(waiting, null, lookup).waiting)).toEqual(['summary'])
+    expect(ids(queuePlan(waiting, 'q1').send)).toEqual(['summary'])
+    expect(ids(queuePlan(waiting, 'q2').waiting)).toEqual(['summary'])
+    expect(ids(queuePlan(waiting, null).waiting)).toEqual(['summary'])
   })
 
   it('обстоятельство (ADR 0274) очередь не сделает: карточка остаётся, пока оно не случилось', () => {
@@ -104,13 +98,36 @@ describe('порядок отправки в очередь (ADR 0230)', () => {
       obstacles: [{ id: 'o', text: 'ответ Кори', done }],
     })
 
-    expect(ids(queuePlan([held(false), card('b')], null, () => null).waiting)).toEqual(['merge'])
-    expect(ids(queuePlan([held(true)], null, () => null).send)).toEqual(['merge'])
+    expect(ids(queuePlan([held(false), card('b')], null).waiting)).toEqual(['merge'])
+    expect(ids(queuePlan([held(true)], null).send)).toEqual(['merge'])
   })
 
   it('две ждут друг друга - обе остаются', () => {
-    const plan = queuePlan([card('a', { b: false }), card('b', { a: false })], null, () => null)
+    const plan = queuePlan([card('a', { b: false }), card('b', { a: false })], null)
 
     expect(ids(plan.waiting)).toEqual(['a', 'b'])
+  })
+})
+
+describe('есть ли куда отправить карточку', () => {
+  it('ждущую - когда всё, чего она ждёт, сделано или стоит в одной очереди', () => {
+    expect(canSendCard(card('a'))).toBe(true)
+    expect(canSendCard(card('a', { old: true, build: 'q1', test: 'q1' }))).toBe(true)
+    expect(canSendCard(card('a', { build: false }))).toBe(false)
+    expect(canSendCard(card('a', { build: 'q1', review: false }))).toBe(false)
+    expect(canSendCard(card('a', { build: 'q1', test: 'q2' }))).toBe(false)
+  })
+
+  it('обстоятельство держит и при стоящей в очереди задаче', () => {
+    const waiting = card('a', { build: 'q1' })
+
+    expect(
+      canSendCard({ ...waiting, obstacles: [{ id: 'o', text: 'ответ Кори', done: false }] }),
+    ).toBe(false)
+  })
+
+  it('без сценария и уже стоящую в очереди - некуда', () => {
+    expect(canSendCard(card('a', {}, { scenario: false }))).toBe(false)
+    expect(canSendCard(card('a', {}, { run: run('q1') }))).toBe(false)
   })
 })

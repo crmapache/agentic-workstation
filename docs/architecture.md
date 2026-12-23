@@ -672,7 +672,8 @@ xterm.js (`features/terminal`), место в колонке - `workbench/Termin
 под утопленной шапкой ([ADR 0223](adr/0223-tracker-flow-sheet-and-sunken-group-header.md)), в группе задачи сверху вниз.
 Задача может ждать другие задачи своей доски из любой группы ([ADR 0230](adr/0230-tracker-tasks-wait-for-tasks.md)):
 поле записи `blockedBy`, в виде карточки - `blockers`, `blocked` и `unblocks` (`tracker-view.ts`).
-Ждущая недоступна - «сделано», «в работе» и очередь главный процесс ей отказывает (`blocked`), на
+Ждущая недоступна - «сделано» и «в работе» главный процесс ей отказывает (`blocked`), в очередь
+пускает только за теми, кого она ждёт (`canSendCard`), на
 плитке полоса «Waits for» сверху и замок вместо галочки, у той, что держит, - метка «Unblocks»;
 круг ожидания правка не пускает (`assertBlockers`, `TrackerTree.reaches`). Сделанный круг
 повторяющейся отпускает ждущих отметкой `released` у них (`tracker-complete.ts`). Продолжения

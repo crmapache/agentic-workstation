@@ -104,8 +104,9 @@ export class TrackerAutoRuns {
       const card = cardOf(record, this.tracker.local(), tree)
 
       // Ждущая (ADR 0230) срок не занимает: запустится, когда сделают то, чего она ждёт, - как
-      // пропущенный срок. Пока ждёт, на ней «не запустилась».
-      if (card.blocked) {
+      // пропущенный срок. Пока ждёт, на ней «не запустилась». Ждущая, которую уже поставили в
+      // очередь за той, кого она ждёт, - отправлена, как любая другая.
+      if (card.blocked && !isInQueue(card.run)) {
         if (link.failure !== 'blocked') {
           book.setAutoRun(cardId, { ...link, failure: 'blocked' })
           marked = true

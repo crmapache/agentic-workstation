@@ -50,21 +50,20 @@
   @include cap-centered;
 
   color: var(--color-fg-subtle);
-  font-size: var(--font-size-xs);
+  font-size: var(--font-size-sm);
 }
 
-// Номер карточки - первым словом, мельче заголовка (ADR 0229): строка отдаёт ему свою высоту
-// заглавных, и середины их заглавных совпадают.
+// Номер карточки - первым словом, мельче заголовка (ADR 0229). В ряду одни подписи, без галочки и
+// значка: номер стоит на базовой линии заголовка (без caps-line), и ряд читается одной строкой.
 .cardTitle {
   @include truncate;
   @include cap-centered;
-  @include caps-line;
 
   color: var(--color-fg);
   font-size: var(--font-size-sm);
 }
 
-// Сценарий - кеглем заголовка: подпись мельче в той же строке встала бы на другую базовую линию.
+// Сценарий и место в очереди - кеглем заголовка: подпись мельче в той же строке встала бы на другую базовую линию.
 .scenarioName {
   @include truncate;
   @include cap-centered;

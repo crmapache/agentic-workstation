@@ -84,7 +84,7 @@ const TRACKER_WORDS: Record<TrackerCode, string> = {
     'A card waits only for live cards of its own board - not for itself and not for a card that waits for it, directly or through others.',
   badObstacle: `Obstacles are a list of up to ${TRACKER_LIMITS.obstacles}, each with its text, not empty.`,
   blocked:
-    'The card still waits: for cards that are not done yet (waits_for) or for obstacles that have not happened yet (obstacles). It can be marked done, in progress or sent to a queue only after all of them are done.',
+    'The card still waits: for cards that are not done yet (waits_for) or for obstacles that have not happened yet (obstacles). It can be marked done or in progress only after all of them are done. A queue takes it earlier only if every card it waits for is already waiting or running in that same queue: send it there with queue_id.',
   badScenario:
     'The scenario binding is wrong: scenario_id is required, scope is project or user, inputs are texts.',
   tooLong: `Too long: a title, a subtitle or an obstacle takes up to ${TRACKER_LIMITS.title} characters, a description up to ${TRACKER_LIMITS.description}.`,

@@ -1,6 +1,6 @@
 import { it, expect, describe, afterEach } from 'vitest'
 
-import type { TrackerDue, TrackerRepeat } from '@shared/tracker'
+import type { TrackerDue, TrackerRepeat, TrackerSendRequest } from '@shared/tracker'
 
 import { TrackerAutoRuns } from './tracker-auto-runs'
 import { TrackerRuns } from './tracker-runs'
@@ -81,6 +81,33 @@ describe('запуск в срок', () => {
 
     expect(kit.started).toHaveLength(1)
     expect((await kit.task())?.autoRunFailure).toBeNull()
+  })
+
+  it('ждущую, которую руками поставили в очередь за той, кого она ждёт, срок не трогает', async () => {
+    const kit = await setup()
+    const id = await kit.card({ date: '2026-11-16', time: '09:00' })
+    const groupId = (await kit.service.board(PLACE)).projects[0]?.flows[0]?.groups[0]?.id ?? ''
+    const build = await kit.make({
+      kind: 'card.create',
+      groupId,
+      fields: {
+        title: 'Сборка',
+        scenario: { scenarioId: 'fix', scope: 'project', provider: null, inputs: {} },
+      },
+    })
+    const send = (cardId: string, target: TrackerSendRequest['target']) =>
+      kit.runs.send(PLACE, { source: { kind: 'card', cardId }, target })
+
+    await kit.apply({ kind: 'card.update', id, fields: { blockedBy: [build] } })
+
+    const sent = await send(build, { kind: 'new', worktree: false })
+
+    await send(id, { kind: 'queue', queueId: sent.ok ? sent.queueId : '' })
+    kit.clock.now = at('2026-11-16', '09:00')
+    await kit.autoRuns.tick()
+
+    expect(kit.started).toHaveLength(2)
+    expect(await kit.task()).toMatchObject({ blocked: true, autoRunFailure: null })
   })
 
   it('в срок уходит в очередь один раз, до срока - нет', async () => {

@@ -144,8 +144,8 @@ describe('трекер с телефона (ADR 0232)', () => {
           number: 8,
           blocked: true,
           blockers: [
-            { id: 'a', number: 7, title: 'Ship it', done: true },
-            { id: 'c', number: null, title: 'Fix', done: false },
+            { id: 'a', number: 7, title: 'Ship it', done: true, queueId: null },
+            { id: 'c', number: null, title: 'Fix', done: false, queueId: 'q' },
           ],
           obstacles: [
             { id: 'o1', text: 'Reply from Kory', done: false },

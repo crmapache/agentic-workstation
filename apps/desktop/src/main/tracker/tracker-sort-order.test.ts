@@ -5,7 +5,7 @@ import { sortedIds } from './tracker-sort-order'
 const task = (id: string, waits: string[] = [], done = false) => ({
   id,
   done,
-  blockers: waits.map((one) => ({ id: one, number: null, title: one, done: false })),
+  blockers: waits.map((one) => ({ id: one, number: null, title: one, done: false, queueId: null })),
 })
 
 describe('порядок группы по ответу ИИ (ADR 0275)', () => {

@@ -7,10 +7,11 @@ import { CardRow } from './CardRow'
 /**
  * Что уйдёт в очередь: карточки по порядку, у каждой - её сценарий или «Skipped» у карточки без
  * сценария; под ними бледно - ждущие то, что очередь не сделает раньше них (ADR 0230), с тем, кого
- * они ждут. Запускать нечего - почему.
+ * они ждут. Запускать нечего - почему: нет карточек со сценарием или все они ждут.
  */
 export const CardList = ({ sending, cards, waiting, title }: CardListProps) => {
   const { t } = useTranslation()
+  const held = waiting.filter((card) => card.scenario).length
 
   return (
     <div className={styles.list}>
@@ -18,7 +19,9 @@ export const CardList = ({ sending, cards, waiting, title }: CardListProps) => {
         {sending.kind === 'group' ? t('tracker.send.group', { title }) : t('tracker.send.card')}
       </span>
       {!cards.some((card) => card.scenario) && (
-        <p className={styles.note}>{t('tracker.send.none')}</p>
+        <p className={styles.note}>
+          {held > 0 ? t('tracker.send.held', { count: held }) : t('tracker.send.none')}
+        </p>
       )}
       {(cards.some((card) => card.scenario) || waiting.length > 0) && (
         <ol className={styles.items}>

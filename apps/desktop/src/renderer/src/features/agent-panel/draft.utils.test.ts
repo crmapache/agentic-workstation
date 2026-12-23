@@ -118,7 +118,7 @@ describe('черновик для модели', () => {
           title: 'Check',
           done: false,
           doing: false,
-          blockers: [{ id: 'x', number: 3, title: 'Review', done: false }],
+          blockers: [{ id: 'x', number: 3, title: 'Review', done: false, queueId: null }],
           obstacles: [],
         },
       ],

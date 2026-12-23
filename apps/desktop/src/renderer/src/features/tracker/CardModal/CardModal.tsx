@@ -2,7 +2,8 @@ import { useState } from 'react'
 import { Lock, SquareKanban } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
-import { isInQueue, isLockedWith } from '@shared/tracker'
+import { isLockedWith } from '@shared/tracker'
+import { canSendCard } from '@shared/tracker-queue-plan'
 
 import { letterCase } from '@agentic-workstation/ui/Badge.utils'
 import { HelpButton } from '@agentic-workstation/ui/HelpButton'
@@ -40,12 +41,13 @@ export const CardModal = (props: CardModalProps) => {
   const openSend = useTrackerStore((state) => state.openSend)
   const now = useNow(false, 0)
   const today = new Date(now).setHours(0, 0, 0, 0)
-  // Карточка уже в очереди: второй раз её не шлют, главный процесс отказал бы.
-  const isQueued = card !== null && isInQueue(card.run)
   const lock = card?.lock ?? null
   // Выполненную сценарием открывает снятая «сделано» - сразу, тем же Save, как у главного процесса.
   const isLocked = isLockedWith(lock, editing ? form.done : (card?.done ?? false))
   const scenario = editing ? form.scenario : (card?.scenario ?? null)
+  // Уже в очереди или ждёт то, чего ни одна очередь не сделает: главный процесс отказал бы. Сценарий -
+  // из формы: только что выбранный уходит тем же нажатием.
+  const isSendable = card === null || canSendCard({ ...card, scenario })
   const handleClose = () => edit(null)
   const save = async (): Promise<string | null> => {
     if (props.mode === 'edit') {
@@ -116,13 +118,7 @@ export const CardModal = (props: CardModalProps) => {
           canSave={form.title.trim() !== ''}
           send={
             scenario
-              ? {
-                  disabled:
-                    (editing && !form.title.trim()) ||
-                    isQueued ||
-                    isLocked ||
-                    (card?.blocked ?? false),
-                }
+              ? { disabled: (editing && !form.title.trim()) || !isSendable || isLocked }
               : null
           }
           onDelete={() => void handleDelete()}

@@ -5,6 +5,7 @@ import type {
   TrackerLock,
   TrackerBoard,
   TrackerRepeat,
+  TrackerBlocker,
   TrackerCardRef,
   TrackerCardRun,
   TrackerPriority,
@@ -149,20 +150,28 @@ const cardRef = (record: TrackerRecord, done: boolean): TrackerCardRef => ({
 })
 
 /**
+ * Очередь, где стоит сценарий карточки на нынешний круг; null - не стоит. Пометка и прогон прошлого
+ * круга повторяющейся не в счёт: карточку они не сделают.
+ */
+const queueOf = (record: TrackerRecord, local: CardLocal): string | null =>
+  cardLock(record, local) === 'run' ? (local.runs[record.id]?.queueId ?? null) : null
+
+/**
  * Кого ждёт карточка: живые из её blockedBy. done - ждать её уже не надо: сделана или её круг
- * отпустил эту карточку.
+ * отпустил эту карточку; queueId - очередь, которая её сделает.
  */
 export const blockersOf = (
   tree: TrackerTree,
   record: TrackerRecord,
+  local: CardLocal,
   ids: readonly string[] = blockerIdsOf(record),
-): TrackerCardRef[] => {
+): TrackerBlocker[] => {
   const released = releasedOf(record)
 
   return ids.flatMap((id) => {
     const one = tree.alive(id, 'card')
 
-    return one ? [cardRef(one, isMet(one, released))] : []
+    return one ? [{ ...cardRef(one, isMet(one, released)), queueId: queueOf(one, local) }] : []
   })
 }
 
@@ -172,7 +181,7 @@ export const cardOf = (record: TrackerRecord, local: CardLocal, tree: TrackerTre
   const autoRun = local.autoRuns[record.id]
   const due = dueValue(record)
   const run = runOf(record, local)
-  const blockers = blockersOf(tree, record)
+  const blockers = blockersOf(tree, record, local)
   const obstacles = obstaclesOf(record)
   const done = flagOf(record, 'done')
 

@@ -13,8 +13,8 @@ import { useTranslation } from 'react-i18next'
 
 import type { ProviderId } from '@shared/providers'
 import type { TrackerCard } from '@shared/tracker'
-import { isInQueue } from '@shared/tracker'
 import { cardChip, cardLink } from '@shared/tracker-link'
+import { canSendCard } from '@shared/tracker-queue-plan'
 
 import { useTrackerActions } from '../tracker.actions'
 import { useTrackerStore } from '../tracker.store'
@@ -61,7 +61,8 @@ const useCardChat = (card: TrackerCard) => {
 /**
  * Меню «⋯» карточки: открыть, отметка «в работе» (ADR 0158: у сделанной она открывает карточку
  * снова), сделать руками ИИ, очередь, ссылка, сдвиг на шаг вверх или вниз и удаление. Ждущая
- * (ADR 0230) недоступна: ни «в работе», ни очереди, пока не сделано то, чего она ждёт.
+ * (ADR 0230) недоступна: «в работе» - пока не сделано то, чего она ждёт, а в очередь она уходит,
+ * если очередь сделает это раньше неё.
  */
 export const useCardMenu = ({ card }: CardMenuArgs): ActionItem[] => {
   const { t } = useTranslation()
@@ -100,9 +101,9 @@ export const useCardMenu = ({ card }: CardMenuArgs): ActionItem[] => {
       key: 'send',
       icon: Send,
       label: t('tracker.card.send'),
-      // Карточка, которая уже стоит в очереди, второй раз не уходит, ждущая - пока ждёт: главный
-      // процесс откажет.
-      disabled: !card.scenario || isInQueue(card.run) || card.blocked,
+      // Уже стоящая в очереди второй раз не уходит, ждущая - только в очередь, где стоят все, кого
+      // она ждёт: в остальном главный процесс откажет.
+      disabled: !canSendCard(card),
       onSelect: () => openSend({ kind: 'card', cardId: card.id }),
     },
     { key: 'link', icon: Link, label: t('tracker.card.copyLink'), onSelect: copyLink },

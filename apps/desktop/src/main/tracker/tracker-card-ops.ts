@@ -65,13 +65,18 @@ const setAutoRun = (ctx: OpContext, cardId: string, on: boolean | undefined) => 
  * ждущая недоступна, пока не сделано и не случилось то, чего она ждёт. Чего она ждёт, - уже с этой
  * правкой. Снять отметку можно всегда.
  */
-const assertFree = (tree: TrackerTree, card: TrackerRecord, fields: Partial<TrackerCardFields>) => {
+const assertFree = (
+  ctx: OpContext,
+  tree: TrackerTree,
+  card: TrackerRecord,
+  fields: Partial<TrackerCardFields>,
+) => {
   const marks =
     (fields.done === true && !flagOf(card, 'done')) ||
     (fields.doing === true && !flagOf(card, 'doing'))
 
   const waits = {
-    blockers: blockersOf(tree, card, fields.blockedBy ?? blockerIdsOf(card)),
+    blockers: blockersOf(tree, card, ctx.local, fields.blockedBy ?? blockerIdsOf(card)),
     obstacles: fields.obstacles ?? obstaclesOf(card),
   }
 
@@ -156,7 +161,7 @@ export const updateCard = (
 
   assertOpenFields(ctx, tree, card, incoming)
   if (incoming.blockedBy) assertBlockers(ctx, tree, card.id, incoming.blockedBy)
-  assertFree(tree, card, incoming)
+  assertFree(ctx, tree, card, incoming)
 
   const { autoRun, obstacles, ...parsed } = incoming
   const { done: sent, ...fields } = {

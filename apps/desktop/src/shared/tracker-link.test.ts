@@ -53,8 +53,8 @@ describe('ссылка на группу (ADR 0230)', () => {
           done: false,
           doing: false,
           blockers: [
-            { id: 'a', number: null, title: 'Plan', done: false },
-            { id: 'x', number: 9, title: 'Old', done: true },
+            { id: 'a', number: null, title: 'Plan', done: false, queueId: null },
+            { id: 'x', number: 9, title: 'Old', done: true, queueId: null },
           ],
           obstacles: [
             { id: 'o1', text: 'reply from Kory', done: false },
