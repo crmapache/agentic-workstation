@@ -103,7 +103,15 @@ describe('черновик для модели', () => {
       id: 'g-1',
       title: 'Thursday',
       tasks: [
-        { id: 'a', number: 7, title: 'Build', done: true, doing: false, blockers: [] },
+        {
+          id: 'a',
+          number: 7,
+          title: 'Build',
+          done: true,
+          doing: false,
+          blockers: [],
+          obstacles: [],
+        },
         {
           id: 'b',
           number: 8,
@@ -111,6 +119,7 @@ describe('черновик для модели', () => {
           done: false,
           doing: false,
           blockers: [{ id: 'x', number: 3, title: 'Review', done: false }],
+          obstacles: [],
         },
       ],
     })

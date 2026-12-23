@@ -2,7 +2,8 @@ import { basename } from 'node:path'
 
 import { sameTabTitle } from '@agentic-workstation/browser-protocol/tab-reference'
 
-import { NO_TAB, otherTitle, staleReference } from './browser-agent-words'
+import { noTab, otherTitle, staleReference } from './browser-agent-words'
+import type { AgentCall, WantedTab, AgentOptions } from './browser-agent.types'
 import { TabControl } from './browser-control'
 import { BrowserError } from './browser-error'
 import { handleBrowserEvent } from './browser-events'
@@ -12,37 +13,16 @@ import { sessionIdOf, SessionLaunches, SESSION_GRACE_MS } from './browser-launch
 import { heldTabOf, BrowserSessions } from './browser-sessions'
 import type { HeldTab, BrowserSession } from './browser-sessions'
 import type { ProfileOpening } from './chrome-profiles'
-import type { Motion } from './human-motion'
 import { HUMAN_MOTION } from './human-motion'
+import { LeftTabs } from './left-tabs'
 import { LoadWaitList } from './load-waits'
 import type { Page } from './page'
 import { pickProfile, listProfiles, reachProfile } from './profile-pick'
+import { TabOpening } from './tab-opening'
 import { TabRest } from './tab-rest'
+import { TurnEnd } from './turn-end'
 
-/**
- * Чей вызов: процесс разговора (ключ запуска шлюза), его разговор, проект - для имени группы
- * - и папка, где процесс работает (проект или worktree сценария): файлы с диска инструменты
- * берут только из неё.
- */
-export type AgentCall = {
-  launchId: string | null
-  conversationId: string | null
-  projectPath: string | null
-  workDir: string | null
-  signal?: AbortSignal | undefined
-  /** Профиль, закреплённый за процессом (ADR 0114): главнее названного моделью и проектного. */
-  pinnedProfile?: string | null | undefined
-  /** Имя группы вкладок сессии; нет - «AW · проект». Проверки заданий - своя группа (ADR 0241). */
-  groupTitle?: string | undefined
-}
-
-/** Какую вкладку назвала модель: ссылка (профиль, метка запуска, заголовок) или номер. */
-export type WantedTab = {
-  profileKey: string | null
-  tabId: number
-  launch: string | null
-  title: string | null
-}
+export type { AgentCall, WantedTab } from './browser-agent.types'
 
 /**
  * Вкладка, которую агент не трогал минуту, отдыхает: отладчик и рамка с курсором уходят
@@ -55,17 +35,6 @@ const IDLE_CHECK_MS = 15_000
 const DISPOSE_WAIT_MS = 3000
 
 const ENDED = 'This conversation process has ended.'
-
-/** Что у агента подменяют: часы, срок сессии и руку - тесты, профиль проекта - коннектор. */
-export type AgentOptions = {
-  now?: (() => number) | undefined
-  graceMs?: number | undefined
-  motion?: Motion | undefined
-  /** Профиль Chrome проекта по умолчанию (ADR 0053): имя или ключ; не выбран - null. */
-  projectProfile?: ((projectPath: string) => string | null) | undefined
-  /** Открыть окно браузера в закрытом профиле по имени (ADR 0053); нет - не открываем. */
-  openProfile?: ((name: string) => Promise<ProfileOpening>) | undefined
-}
 
 /**
  * Браузер для агентов (ADR 0040): сессия на разговор, отладчик - на время работы, события
@@ -85,6 +54,9 @@ export class BrowserAgent {
   private readonly now: () => number
   private readonly projectProfile: (projectPath: string) => string | null
   private readonly openProfile: ((name: string) => Promise<ProfileOpening>) | undefined
+  private readonly opening: TabOpening
+  private readonly left: LeftTabs
+  private readonly turns: TurnEnd
 
   constructor(
     readonly hub: HubPort,
@@ -94,11 +66,14 @@ export class BrowserAgent {
       motion = HUMAN_MOTION,
       projectProfile = () => null,
       openProfile,
+      talk,
     }: AgentOptions = {},
   ) {
     this.now = now
     this.projectProfile = projectProfile
     this.openProfile = openProfile
+    this.opening = new TabOpening(hub, this.sessions)
+    this.left = new LeftTabs(hub)
 
     const pushSummaries = (profileKey: string) => this.pushSummaries(profileKey)
     const context: EventContext = {
@@ -119,9 +94,17 @@ export class BrowserAgent {
       pushSummaries,
       motion,
     })
-    this.rest = new TabRest(this.sessions, (tab) => this.control.letGo(tab))
-    this.launches = new SessionLaunches((sessionId) => this.expire(sessionId), graceMs)
+    this.rest = new TabRest(
+      this.sessions,
+      (tab) => this.control.letGo(tab),
+      async (sessionId) => {
+        await this.control.finish({ owned: this.sessions.endTurn(sessionId), taken: [] })
+      },
+    )
+    this.turns = new TurnEnd(this.rest, talk)
+    this.launches = new SessionLaunches((id, closed) => this.expire(id, closed), graceMs)
     this.unsubscribe = [
+      this.turns.listen(),
       hub.onEvent((profileKey, event) => handleBrowserEvent(context, profileKey, event)),
       hub.onLink((profileKey, up) => {
         if (up) void this.control.reconcile(profileKey)
@@ -153,9 +136,10 @@ export class BrowserAgent {
 
     this.launches.touch(call)
 
-    const project = call.projectPath ? basename(call.projectPath) : 'Agent'
-
-    return this.sessions.ensure(id, call.groupTitle ?? `AW · ${project}`)
+    return this.sessions.ensure(
+      id,
+      call.title ?? (call.projectPath ? basename(call.projectPath) : 'Agent'),
+    )
   }
 
   /** Заметки для модели, накопленные сессией вызова: уходят с ответом один раз. */
@@ -164,7 +148,7 @@ export class BrowserAgent {
   }
 
   /**
-   * Профиль по ключу или имени; не задан - профиль группы сессии, потом профиль проекта
+   * Профиль по ключу или имени; не задан - профиль сессии, потом профиль проекта
    * (ADR 0053), потом единственный. Имя у двух профилей одно («Google Chrome» в двух окнах) -
    * отказ со списком ключей, а не первый попавшийся.
    */
@@ -175,7 +159,7 @@ export class BrowserAgent {
   ): string {
     return pickProfile(this.hub.profiles(), {
       wanted,
-      groupKey: session.group?.profileKey ?? null,
+      sessionKey: session.profileKey,
       preferred: () => (projectPath ? this.projectProfile(projectPath) : null),
     })
   }
@@ -204,7 +188,7 @@ export class BrowserAgent {
   }
 
   /**
-   * Новая неактивная вкладка в группе сессии; становится текущей. Открытие не отменяется по
+   * Новая неактивная вкладка в общей группе; становится текущей сессии. Открытие не отменяется по
    * сигналу посреди пути: вкладку, которую Chrome уже открыл, некому было бы закрыть. Отмену
    * и конец сессии проверяет ответ - тогда новая вкладка сразу закрывается.
    */
@@ -220,8 +204,8 @@ export class BrowserAgent {
   }
 
   /**
-   * Новая неактивная вкладка в группе сессии - без отладчика, курсора и рамки. keep - Chrome её
-   * не выгружает из памяти (вкладка проверки задания, ADR 0241).
+   * Новая неактивная вкладка в общей группе (ADR 0273) - без отладчика, курсора и рамки. keep -
+   * вкладка проверки задания (ADR 0241): Chrome её не выгружает и не делает активной.
    */
   async openHeld(
     session: BrowserSession,
@@ -230,13 +214,7 @@ export class BrowserAgent {
     signal: AbortSignal | undefined,
     keep = false,
   ): Promise<HeldTab> {
-    const group = session.group?.profileKey === profileKey ? session.group.groupId : null
-    const opened = await this.hub.request(profileKey, 'tabs.open', {
-      url,
-      groupId: group,
-      groupTitle: session.title,
-      ...(keep && { keep }),
-    })
+    const opened = await this.opening.open(profileKey, url, keep)
 
     if (!this.isLive(session) || signal?.aborted) {
       await this.hub
@@ -245,7 +223,8 @@ export class BrowserAgent {
       throw new BrowserError('aborted', 'The call was cancelled.')
     }
 
-    session.group = { profileKey, groupId: opened.groupId }
+    session.profileKey = profileKey
+    session.closed = []
 
     const tab = this.hold(session, profileKey, opened.tab.tabId, true, opened.tab.url)
 
@@ -321,15 +300,27 @@ export class BrowserAgent {
 
     if (held) {
       session.current = held.key
+      this.left.workAgain(session, held)
 
       return this.control.attach(session, held, call.signal)
     }
 
-    if (!wanted) throw new BrowserError('bad-request', NO_TAB)
+    if (!wanted) throw new BrowserError('bad-request', noTab(session.closed))
 
     const profileKey = wanted.profileKey ?? (await this.reachProfile(session, undefined, call))
 
     return this.take(call, { ...wanted, profileKey })
+  }
+
+  /**
+   * Оставить вкладку человеку после конца хода (ADR 0273): заполненная форма, черновик, страница
+   * входа, где ждут его код. false - вкладка и так его: взятую по ссылке IDE не закрывает.
+   */
+  leaveOpen(call: AgentCall, wanted?: WantedTab): { tab: HeldTab; left: boolean } {
+    const session = this.session(call)
+    const tab = this.heldFor(session, wanted)
+
+    return { tab, left: this.left.leave(session, tab) }
   }
 
   /**
@@ -338,14 +329,7 @@ export class BrowserAgent {
    */
   async closeTab(call: AgentCall, wanted?: WantedTab): Promise<HeldTab> {
     const session = this.session(call)
-    const tab = heldTabOf(session, wanted)
-
-    if (!tab) {
-      throw new BrowserError(
-        'bad-request',
-        wanted ? `You don't hold tab ${wanted.tabId}: take it first.` : NO_TAB,
-      )
-    }
+    const tab = this.heldFor(session, wanted)
 
     this.sessions.drop(session, tab.key)
     await this.hub.request(tab.profileKey, 'tabs.close', { tabIds: [tab.tabId] })
@@ -354,31 +338,34 @@ export class BrowserAgent {
     return tab
   }
 
-  /** Конец работы сессии (TabControl.finish); сессии нет - ничего. */
-  async finish(sessionId: string): Promise<{ closed: number; released: number }> {
-    const end = this.sessions.end(sessionId)
+  /**
+   * Конец работы сессии (TabControl.finish); сессии нет - ничего. keepLeft - вкладки, оставленные
+   * человеку, остаются: так кончают все, кроме него самого (Stop) и закрытого разговора.
+   */
+  async finish(sessionId: string, keepLeft = false): Promise<{ closed: number; released: number }> {
+    const end = this.sessions.end(sessionId, keepLeft)
 
     this.launches.forget(sessionId)
+    this.turns.forget(sessionId)
 
     return end ? this.control.finish(end) : { closed: 0, released: 0 }
   }
 
   /** Инструмент finish: сессия разговора этого вызова. */
   finishCall(call: AgentCall): Promise<{ closed: number; released: number }> {
-    return this.finish(sessionIdOf(call))
+    return this.finish(sessionIdOf(call), true)
   }
 
   /** Вызов инструмента: пока он идёт, вкладки его сессии не отдыхают (TabRest). */
   during<T>(call: AgentCall, work: () => Promise<T>): Promise<T> {
+    this.turns.forget(sessionIdOf(call))
+
     return this.rest.during(sessionIdOf(call), work)
   }
 
-  /**
-   * Работа разговора встала (ход кончился, фоновых агентов нет): курсор, рамка и плашка
-   * отладчика уходят с его вкладок сразу, а не через минуту простоя. Вкладки остаются в сессии.
-   */
+  /** Ход кончился, и фоновой работы у разговора нет: его вкладки закрываются (TurnEnd). */
   idle(conversationId: string): void {
-    this.rest.idle(conversationId)
+    this.turns.ended(conversationId)
   }
 
   /**
@@ -397,7 +384,8 @@ export class BrowserAgent {
   }
 
   /**
-   * Коннектор выключен, удалён или IDE выходит: закрыть все сессии. Выход IDE ждёт этого, но не
+   * Коннектор выключен, удалён или IDE выходит: закрыть все сессии. Вкладки, оставленные человеку,
+   * переживают выход: их помнит расширение, и вернувшаяся IDE узнаёт их (TabControl.adopt). Выход IDE ждёт этого, но не
    * дольше DISPOSE_WAIT_MS - зависшее расширение не должно держать выход.
    */
   async dispose(): Promise<void> {
@@ -407,9 +395,21 @@ export class BrowserAgent {
     for (const off of this.unsubscribe) off()
 
     await Promise.race([
-      Promise.allSettled(this.sessions.all().map((session) => this.finish(session.id))),
+      Promise.allSettled(this.sessions.all().map((session) => this.finish(session.id, true))),
       new Promise((resolve) => setTimeout(resolve, DISPOSE_WAIT_MS).unref()),
     ])
+  }
+
+  /** Вкладка сессии для инструмента, которому отладчик не нужен; её нет - отказ. */
+  private heldFor(session: BrowserSession, wanted: WantedTab | undefined): HeldTab {
+    const tab = heldTabOf(session, wanted)
+
+    if (tab) return tab
+
+    throw new BrowserError(
+      'bad-request',
+      wanted ? `You don't hold tab ${wanted.tabId}: take it first.` : noTab(session.closed),
+    )
   }
 
   /** Сессия ещё та же: её не закончили (finish, Stop, конец разговора), пока шёл запрос. */
@@ -435,9 +435,9 @@ export class BrowserAgent {
   }
 
   /** Сессию пора закончить (её разговор не вернулся или закрыт). */
-  private expire(sessionId: string): void {
+  private expire(sessionId: string, closed: boolean): void {
     this.notices.delete(sessionId)
-    void this.finish(sessionId).catch((error: unknown) => {
+    void this.finish(sessionId, !closed).catch((error: unknown) => {
       console.warn('[browser] сессия не закрылась', error)
     })
   }

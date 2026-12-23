@@ -483,7 +483,7 @@ describe.skipIf(!ready)(
 
       expect(checkTabs).toHaveLength(1)
       expect(checkTabs[0]?.active).toBe(false)
-      expect(group?.title).toBe('AW · Checks')
+      expect(group?.title).toBe('AW')
       expect(listing.tabs.find((tab) => tab.active)?.tabId).toBe(activeBefore?.tabId)
       await expect(read('document.title', 'https://example.com/')).rejects.toThrow(
         /not an allowed address/,
@@ -515,7 +515,7 @@ describe.skipIf(!ready)(
       const group = listing.groups.find((item) => item.groupId === agentTab?.groupId)
 
       expect(agentTab?.active).toBe(false)
-      expect(group).toMatchObject({ title: 'AW · e2e-project', color: 'orange' })
+      expect(group).toMatchObject({ title: 'AW', color: 'orange' })
 
       const before = text(await call('snapshot'))
 
@@ -1474,8 +1474,9 @@ describe.skipIf(!ready)(
       json(await call('finish'))
     }, 60_000)
 
-    it('работа встала - курсор уходит со страницы, вкладка остаётся и снова в работе без него', async () => {
+    it('работа встала - курсор уходит со страницы, оставленная человеку вкладка остаётся и снова в работе без него', async () => {
       json(await call('open', { url: `${base}/blue` }))
+      json(await call('leave_open'))
       json(await call('click', { ref: refOf(text(await call('snapshot')), '- button "Go"') }))
 
       const pressed = await pressedAt()
@@ -1535,7 +1536,7 @@ describe.skipIf(!ready)(
 
       expect(dev).toMatchObject({
         state: 'connected',
-        sessions: [{ id: launch.id, title: 'AW · e2e-project', tabIds: [tabId] }],
+        sessions: [{ id: launch.id, title: 'e2e-project', tabIds: [tabId] }],
       })
 
       const shots = process.env['AGENTIC_WORKSTATION_BROWSER_E2E_SHOTS']

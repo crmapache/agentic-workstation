@@ -7,6 +7,7 @@ import type {
   TrackerCardRef,
   TrackerProject,
   TrackerArchived,
+  TrackerObstacle,
   TrackerScenario,
 } from '@shared/tracker'
 import { cardLink, groupLink } from '@shared/tracker-link'
@@ -39,6 +40,12 @@ const refView = (ref: TrackerCardRef) => ({
   ...(ref.done && { done: true }),
 })
 
+/** Обстоятельство (ADR 0274): модель узнаёт его по тексту, поэтому id ей не показан. */
+const obstacleView = (obstacle: TrackerObstacle) => ({
+  text: obstacle.text,
+  ...(obstacle.done && { done: true }),
+})
+
 export const cardView = (card: TrackerCard) => ({
   id: card.id,
   ...(card.number !== null && { number: card.number }),
@@ -51,6 +58,7 @@ export const cardView = (card: TrackerCard) => ({
   ...(card.doing && { in_progress: true }),
   ...(card.done && { done: true }),
   ...(card.blockers.length > 0 && { waits_for: card.blockers.map(refView) }),
+  ...(card.obstacles.length > 0 && { obstacles: card.obstacles.map(obstacleView) }),
   ...(card.blocked && { blocked: true }),
   ...(card.scenario && { scenario: scenarioView(card.scenario) }),
   ...autoRunView(card),

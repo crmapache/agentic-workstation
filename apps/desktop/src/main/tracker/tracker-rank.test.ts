@@ -1,6 +1,6 @@
 import { it, expect, describe } from 'vitest'
 
-import { byRank, rankBefore, rankBetween } from './tracker-rank'
+import { byRank, rerank, rankBefore, rankBetween } from './tracker-rank'
 
 describe('rankBetween', () => {
   it('всегда строго между соседями', () => {
@@ -74,5 +74,45 @@ describe('rankBefore', () => {
     ]
 
     expect(items.sort(byRank).map((item) => item.id)).toEqual(['x', 'y'])
+  })
+})
+
+describe('rerank', () => {
+  const ranks = { a: 'b', b: 'd', c: 'f', d: 'h', e: 'j' } as const
+  const listOf = (order: string) =>
+    [...order].map((id) => ({ id, rank: ranks[id as keyof typeof ranks] }))
+  /** Порядок после правки мест - как его прочитает доска. */
+  const after = (order: string) => {
+    const moved = rerank(listOf(order))
+    const list = listOf(order).map((one) => ({ ...one, rank: moved.get(one.id) ?? one.rank }))
+
+    return {
+      order: list
+        .sort(byRank)
+        .map((one) => one.id)
+        .join(''),
+      moved: moved.size,
+    }
+  }
+
+  it('встаёт заданный порядок, а трогает только тех, кто сдвинулся', () => {
+    expect(after('abcde')).toEqual({ order: 'abcde', moved: 0 })
+    expect(after('eabcd')).toEqual({ order: 'eabcd', moved: 1 })
+    expect(after('bcdea')).toEqual({ order: 'bcdea', moved: 1 })
+    expect(after('edcba')).toEqual({ order: 'edcba', moved: 4 })
+    expect(after('cadbe').order).toBe('cadbe')
+    expect(rerank([]).size).toBe(0)
+  })
+
+  it('одно место у двух задач (вставки с двух машин) порядку не мешает', () => {
+    const list = [
+      { id: 'y', rank: 'm' },
+      { id: 'x', rank: 'm' },
+      { id: 'z', rank: 'c' },
+    ]
+    const moved = rerank(list)
+    const sorted = list.map((one) => ({ ...one, rank: moved.get(one.id) ?? one.rank })).sort(byRank)
+
+    expect(sorted.map((one) => one.id)).toEqual(['y', 'x', 'z'])
   })
 })

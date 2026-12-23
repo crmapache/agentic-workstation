@@ -31,8 +31,11 @@ export class SessionLaunches {
   private readonly timers = new Map<string, ReturnType<typeof setTimeout>>()
 
   constructor(
-    /** Сессию пора закончить: её разговор не вернулся или закрыт. */
-    private readonly expire: (sessionId: string) => void,
+    /**
+     * Сессию пора закончить. closed - разговор закрыт насовсем; иначе он не вернулся, и вкладки,
+     * оставленные человеку, ещё его ждут (ADR 0273).
+     */
+    private readonly expire: (sessionId: string, closed: boolean) => void,
     private readonly graceMs = SESSION_GRACE_MS,
   ) {}
 
@@ -63,7 +66,7 @@ export class SessionLaunches {
     this.remember(launch.id)
 
     if (!launch.conversationId) {
-      this.expire(launch.id)
+      this.expire(launch.id, false)
 
       return
     }
@@ -80,7 +83,7 @@ export class SessionLaunches {
 
     const timer = setTimeout(() => {
       this.timers.delete(sessionId)
-      this.expire(sessionId)
+      this.expire(sessionId, false)
     }, this.graceMs)
 
     timer.unref()
@@ -90,7 +93,7 @@ export class SessionLaunches {
   /** Разговор закрыт насовсем: его сессия кончается сразу, без ожидания. */
   end(conversationId: string): void {
     this.forget(conversationId)
-    this.expire(conversationId)
+    this.expire(conversationId, true)
   }
 
   /** Сессия кончилась иначе (finish, Stop): ждать и помнить её процессы незачем. */

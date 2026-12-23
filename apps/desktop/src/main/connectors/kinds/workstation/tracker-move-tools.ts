@@ -116,7 +116,7 @@ const skippedOf = (
           : card.run?.state === 'waiting' || card.run?.state === 'running'
             ? 'already in a queue'
             : card.blocked
-              ? 'waits for cards the queue will not do before it - send it once they are done'
+              ? 'waits for cards the queue will not do before it or for its obstacles - send it once they are done'
               : !card.scenario
                 ? 'no scenario: already a placeholder in this queue'
                 : 'not sent',

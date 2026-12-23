@@ -44,6 +44,18 @@ const boardKit = async () => {
 }
 
 describe('поиск по доске (ADR 0264)', () => {
+  it('находит по обстоятельству, которого карточка ждёт (ADR 0274), - ниже заголовка, с куском', async () => {
+    const { card, find } = await boardKit()
+
+    await card('Мерж', { obstacles: [{ id: '', text: 'Ответ Кори про окно', done: false }] })
+    await card('Написать Кори')
+
+    expect(await find('кори')).toMatchObject({
+      titles: ['Написать Кори', 'Мерж'],
+      snippets: [null, { place: 'obstacle', text: 'Ответ Кори про окно' }],
+    })
+  })
+
   it('номер: точный выше начала номера и цифр в тексте, решётка - только номер', async () => {
     const { card, find } = await boardKit()
 

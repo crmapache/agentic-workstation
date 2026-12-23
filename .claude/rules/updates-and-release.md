@@ -2,6 +2,7 @@
 paths:
   - 'apps/desktop/src/main/updates/**'
   - 'apps/desktop/src/main/app-profile.ts'
+  - 'apps/desktop/src/main/windows/**'
   - 'apps/desktop/src/shared/updates.ts'
   - 'apps/desktop/electron-builder.yml'
   - 'apps/desktop/scripts/**'
@@ -44,3 +45,7 @@ paths:
   возвращает её. Новый шаг сторожа - со строкой в журнале и в тесте порядка шагов. Правка
   сторожа доходит до человека только со следующего обновления: обновление выполняет сторож уже
   установленной версии.
+- **PowerShell, который должен пережить IDE, - только `startLastingPowerShell`** (ADR 0272). Прямой
+  `spawn` с `detached` на Windows сбывается, а скрипт не выполняется: у процесса нет консоли. IDE
+  выходит только после ответа сторожа. Правку здесь проверять на настоящей Windows -
+  `.github/workflows/windows.yml`, с мака этого не увидеть.

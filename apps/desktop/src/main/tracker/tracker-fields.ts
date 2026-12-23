@@ -1,8 +1,10 @@
+import { isRecord } from '@shared/records'
 import { SCENARIO_SCOPES } from '@shared/scenarios'
 import type {
   TrackerDue,
   TrackerCode,
   TrackerRepeat,
+  TrackerObstacle,
   TrackerScenario,
   TrackerCardFields,
 } from '@shared/tracker'
@@ -203,6 +205,34 @@ export const blockerListOf = (value: unknown): string[] => {
   return ids
 }
 
+/** id обстоятельства - имя поля записи: ничего, кроме букв, цифр и дефиса. */
+const OBSTACLE_ID = /^[\w-]{1,64}$/
+
+/**
+ * Обстоятельства, которых ждёт карточка (ADR 0274): список целиком, каждое - одной строкой. id
+ * можно не прислать. Два с одним текстом - одно обстоятельство.
+ */
+export const obstacleListOf = (value: unknown): TrackerObstacle[] => {
+  if (!Array.isArray(value)) throw new TrackerError('badObstacle')
+
+  const list = new Map<string, TrackerObstacle>()
+
+  for (const one of value as unknown[]) {
+    const raw = isRecord(one) ? one : {}
+    const text = typeof raw['text'] === 'string' ? raw['text'].replace(/\s+/g, ' ').trim() : ''
+    const id = raw['id'] ?? ''
+
+    if (!text || typeof id !== 'string' || (id !== '' && !OBSTACLE_ID.test(id)))
+      throw new TrackerError('badObstacle')
+    if (text.length > TRACKER_LIMITS.obstacle) throw new TrackerError('tooLong')
+    if (!list.has(text)) list.set(text, { id, text, done: raw['done'] === true })
+  }
+
+  if (list.size > TRACKER_LIMITS.obstacles) throw new TrackerError('badObstacle')
+
+  return [...list.values()]
+}
+
 /**
  * Поля карточки из правки: только присланные, каждое проверено. title присылают всегда при
  * создании, при правке - если меняют.
@@ -228,6 +258,7 @@ export const cardFieldsOf = (
   if (fields.done !== undefined) out.done = fields.done === true
   if (fields.scenario !== undefined) out.scenario = scenarioOf(fields.scenario)
   if (fields.blockedBy !== undefined) out.blockedBy = blockerListOf(fields.blockedBy)
+  if (fields.obstacles !== undefined) out.obstacles = obstacleListOf(fields.obstacles)
   if (fields.autoRun !== undefined) out.autoRun = fields.autoRun === true
 
   return out

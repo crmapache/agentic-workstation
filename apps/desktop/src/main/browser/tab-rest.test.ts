@@ -7,15 +7,24 @@ import { TabRest } from './tab-rest'
 /** Сессия с вкладками; отдых записывает, какие вкладки отпущены, и снимает с них флаги. */
 const setup = () => {
   const sessions = new BrowserSessions()
-  const session = sessions.ensure('tab-1', 'AW · project')
+  const session = sessions.ensure('tab-1', 'project')
   const rested: number[] = []
+  const closed: string[] = []
   let gate: Promise<void> = Promise.resolve()
-  const rest = new TabRest(sessions, async (tab: HeldTab) => {
-    await gate
-    rested.push(tab.tabId)
-    tab.attached = false
-    tab.framed = false
-  })
+  const rest = new TabRest(
+    sessions,
+    async (tab: HeldTab) => {
+      await gate
+      rested.push(tab.tabId)
+      tab.attached = false
+      tab.framed = false
+    },
+    async (sessionId) => {
+      await gate
+      closed.push(sessionId)
+      sessions.endTurn(sessionId)
+    },
+  )
   const hold = (tabId: number, lastUsed: number, tab: Partial<HeldTab> = {}) =>
     Object.assign(sessions.hold(session, 'work', tabId, true, lastUsed)!, {
       attached: true,
@@ -26,6 +35,7 @@ const setup = () => {
   return {
     rest,
     rested,
+    closed,
     hold,
     hang: () => {
       let open = () => undefined as void
@@ -125,6 +135,30 @@ describe('отдых вкладок агента', () => {
     await call
 
     expect(order).toEqual(['work after 1'])
+  })
+
+  it('ход кончился: вкладки закрываются и без отладчика, а под идущим вызовом - после него', async () => {
+    const { rest, rested, closed, hold } = setup()
+    const step = held()
+
+    hold(1, 0, { attached: false, framed: false })
+    hold(2, 0, { left: 'now' })
+
+    const running = rest.during('tab-1', step.work)
+
+    rest.idle('tab-1', 'close')
+    // Следом кончился и процесс: закрыть вкладки хода всё равно надо.
+    rest.idle('tab-1')
+    await settle()
+    expect(closed).toEqual([])
+
+    step.finish()
+    await running
+    await rest.during('tab-1', () => Promise.resolve())
+
+    expect(closed).toEqual(['tab-1'])
+    // Оставленная человеку не закрылась, но рамка с неё снята.
+    expect(rested).toEqual([2])
   })
 
   it('простой: отпускаются только давно не тронутые вкладки и не у сессии с идущим вызовом', async () => {

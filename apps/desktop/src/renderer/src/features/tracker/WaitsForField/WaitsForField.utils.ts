@@ -1,7 +1,9 @@
-import type { TrackerCard, TrackerBoard, TrackerCardRef } from '@shared/tracker'
-import { numberedTitle } from '@shared/tracker-link'
+import type { TrackerCard, TrackerBoard, TrackerCardRef, TrackerObstacle } from '@shared/tracker'
+import { TRACKER_LIMITS } from '@shared/tracker'
+import { cardNumberIn } from '@shared/tracker-link'
+import { numberedTitle } from '@shared/tracker-text'
 
-import type { BoardSpot } from './WaitsForField.types'
+import type { BoardSpot, WaitOption } from './WaitsForField.types'
 
 /** Все карточки открытой доски (проекты не из архива) с их группами, по порядку доски. */
 export const boardSpots = (board: TrackerBoard): BoardSpot[] =>
@@ -84,4 +86,51 @@ export const matchOf = (label: string, query: string) => {
   const start = needle ? label.toLowerCase().indexOf(needle) : -1
 
   return start < 0 ? [] : [{ start, length: needle.length }]
+}
+
+/**
+ * Набранное как обстоятельство (ADR 0274); null - это поиск карточки по номеру («#412», «412», «#»)
+ * или ничего. Пробелы и переносы сводит так же, как главный процесс.
+ */
+export const obstacleTextOf = (query: string): string | null => {
+  const text = query.replace(/\s+/g, ' ').trim()
+
+  return text && text !== '#' && cardNumberIn(text) === null ? text : null
+}
+
+/** Карточка с набранным номером среди тех, кого можно ждать: «412» и «#412» - уже выбор. */
+export const spotByNumber = (spots: readonly BoardSpot[], query: string): BoardSpot | null => {
+  const number = cardNumberIn(query)
+
+  return (number !== null && spots.find((one) => one.card.number === number)) || null
+}
+
+/**
+ * Обстоятельства с новым в конце. Такое уже есть - второго нет, но случившееся снова ждём: человек
+ * вписал его ещё раз. Потолок полон - как было.
+ */
+export const withObstacle = (
+  obstacles: readonly TrackerObstacle[],
+  text: string,
+  id: string,
+): TrackerObstacle[] => {
+  if (obstacles.some((one) => one.text === text))
+    return obstacles.map((one) => (one.text === text ? { ...one, done: false } : one))
+
+  return obstacles.length < TRACKER_LIMITS.obstacles
+    ? [...obstacles, { id, text, done: false }]
+    : [...obstacles]
+}
+
+/**
+ * Варианты под полем: первым - набранное как есть, за ним карточки. Enter берёт первый, и набранная
+ * фраза не превращается молча в случайную карточку с похожими словами; у номера варианта словами нет.
+ */
+export const waitOptionsOf = (query: string, cards: readonly BoardSpot[]): WaitOption[] => {
+  const text = obstacleTextOf(query)
+
+  return [
+    ...(text ? [{ kind: 'text' as const, text }] : []),
+    ...cards.map((spot) => ({ kind: 'card' as const, ...spot })),
+  ]
 }

@@ -450,7 +450,7 @@ export abstract class AgentPanel {
     for (const runtime of this.runtimes.values()) runtime.noteCutShort()
 
     const stopped = Promise.all([
-      ...[...this.runtimes.values()].map((runtime) => runtime.dispose()),
+      ...[...this.runtimes.values()].map((runtime) => runtime.dispose({ ideQuits: true })),
       extra,
       ProcessGroup.stopAll(),
     ])

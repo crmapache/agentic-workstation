@@ -1,13 +1,16 @@
+import { isAgentGroup } from '@agentic-workstation/browser-protocol/protocol'
 import type { BrowserMethod, BrowserMethods } from '@agentic-workstation/browser-protocol/protocol'
 
 import { BrowserError, frameBlockedText } from './browser-error'
 import type { HubPort } from './browser-hub'
+import { tabKey } from './browser-sessions'
 import type { HeldTab, SessionEnd, BrowserSession, BrowserSessions } from './browser-sessions'
 import { HUMAN_MOTION } from './human-motion'
 import type { Pace, Motion } from './human-motion'
 import type { LoadWaitList } from './load-waits'
 import { Page } from './page'
 import { sitePace } from './site-pace'
+import { thaw } from './tab-thaw'
 
 export type ControlDeps = {
   hub: HubPort
@@ -26,7 +29,7 @@ const DOMAINS = ['Page.enable', 'Runtime.enable', 'Log.enable']
 
 const offLimits = (tab: HeldTab, reason: string) =>
   `${reason} Chrome keeps extensions out of chrome:// pages, the Chrome Web Store and file: pages without file access. ${
-    tab.owned ? 'The tab stays in your group: close it with close_tab.' : 'The tab was released.'
+    tab.owned ? 'It is still your tab: close it with close_tab.' : 'The tab was released.'
   } Open another tab or take a different one, or use the computer tools of the Computer Use connector if you have them.`
 
 /**
@@ -37,7 +40,7 @@ const offLimits = (tab: HeldTab, reason: string) =>
 export class TabControl {
   constructor(private readonly deps: ControlDeps) {}
 
-  /** Вкладка для вызова инструмента: отладчик подключается, если его ещё нет. */
+  /** Вкладка для вызова инструмента: разбужена, отладчик подключается, если его ещё нет. */
   async attach(session: BrowserSession, tab: HeldTab, signal?: AbortSignal): Promise<Page> {
     const page = new Page(
       this.deps.hub,
@@ -57,6 +60,8 @@ export class TabControl {
 
     if (!tab.attached) await this.connect(session, tab, signal)
 
+    await thaw(this.deps.hub, tab)
+
     return page
   }
 
@@ -73,12 +78,13 @@ export class TabControl {
   }
 
   /**
-   * Конец сессии. Свои вкладки закрываются, только если они всё ещё в группе, где агент их
-   * открыл: вкладку, которую человек вытащил из группы, он оставил себе - её, как и взятые по
-   * ссылке, отпускают. Чужие вкладки, которые человек перетащил в группы сессии, выходят из
-   * них. Профилей может быть несколько - у каждого свой список вкладок.
+   * Конец хода или сессии. Свои вкладки закрываются, только если они всё ещё в группе: вкладку,
+   * которую человек вытащил, он оставил себе - её, как и взятые по ссылке, отпускают. Остальных
+   * вкладок группы это не касается: там вкладки соседних агентов, проверок и человека (ADR 0273).
+   * Профилей может быть несколько - у каждого свой список вкладок.
    */
   async finish(end: SessionEnd): Promise<{ closed: number; released: number }> {
+    if (!end.owned.length && !end.taken.length) return { closed: 0, released: 0 }
     const profiles = [...new Set(end.owned.map((tab) => tab.profileKey))]
     const listings = new Map(
       await Promise.all(
@@ -91,28 +97,20 @@ export class TabControl {
         ),
       ),
     )
-    const groupNow = (tab: HeldTab) =>
-      listings.get(tab.profileKey)?.tabs.find((item) => item.tabId === tab.tabId)?.groupId
-    const close = end.owned.filter((tab) => tab.groupId >= 0 && groupNow(tab) === tab.groupId)
+    const isInGroup = (tab: HeldTab) => {
+      const listing = listings.get(tab.profileKey)
+      const now = listing?.tabs.find((item) => item.tabId === tab.tabId)?.groupId ?? -1
+
+      return now >= 0 && (now === tab.groupId || now === listing?.agentGroupId)
+    }
+    const close = end.owned.filter(isInGroup)
     const release = [...end.taken, ...end.owned.filter((tab) => !close.includes(tab))]
 
     for (const profileKey of profiles) {
       const closing = close.filter((tab) => tab.profileKey === profileKey)
-      const groups = new Set(
-        end.owned.filter((tab) => tab.profileKey === profileKey).map((tab) => tab.groupId),
-      )
-      const strangers = (listings.get(profileKey)?.tabs ?? []).filter(
-        (item) => groups.has(item.groupId) && !closing.some((tab) => tab.tabId === item.tabId),
-      )
 
       if (closing.length) {
         await this.quiet(profileKey, 'tabs.close', { tabIds: closing.map((tab) => tab.tabId) })
-      }
-
-      if (strangers.length) {
-        await this.quiet(profileKey, 'tabs.ungroup', {
-          tabIds: strangers.map((item) => item.tabId),
-        })
       }
     }
 
@@ -128,8 +126,8 @@ export class TabControl {
   /**
    * Профиль вернулся (новый hello): отладчики прежней связи сняты, а вкладки надо сверить.
    * Chrome перезапустился (другая метка запуска) - id вкладок розданы заново, прежние
-   * вкладки не наши. Иначе живые остаются, закрытые за это время уходят, пропавшая группа
-   * забывается. Сводка уходит всегда, даже пустая: по ней расширение закрывает вкладки агента,
+   * вкладки не наши. Иначе живые остаются, закрытые за это время уходят, а оставленные человеку
+   * прошлым запуском IDE возвращаются своим разговорам. Сводка уходит всегда, даже пустая: по ней расширение закрывает вкладки агента,
    * о которых IDE не знает (IDE упала и поднялась заново).
    */
   async reconcile(profileKey: string): Promise<void> {
@@ -142,21 +140,46 @@ export class TabControl {
 
     if (listing) {
       const alive = new Set(listing.tabs.map((tab) => tab.tabId))
-      const groups = new Set(listing.groups.map((group) => group.groupId))
 
       for (const { session, tab } of held) {
         if (tab.launch === launch && alive.has(tab.tabId)) tab.offline = false
         else this.deps.sessions.drop(session, tab.key)
       }
 
-      for (const session of this.deps.sessions.all()) {
-        const { group } = session
+      const group = listing.groups.find((item) => item.groupId === listing.agentGroupId)
 
-        if (group?.profileKey === profileKey && !groups.has(group.groupId)) session.group = null
-      }
+      this.deps.sessions.groupSeen(
+        profileKey,
+        (group ?? listing.groups.find(isAgentGroup))?.groupId ?? null,
+      )
+      this.adopt(profileKey, launch, listing)
     }
 
     this.deps.pushSummaries(profileKey)
+  }
+
+  /**
+   * Вкладки, которые агенты оставили человеку до перезапуска IDE (их помнит расширение), - снова у
+   * своих разговоров: разговор закроет их, если его закроют, и допишет, если к ним вернётся.
+   */
+  private adopt(
+    profileKey: string,
+    launch: string,
+    { tabs, agentGroupId }: BrowserMethods['tabs.list']['result'],
+  ): void {
+    const { sessions } = this.deps
+
+    for (const { tabId, groupId, url, left } of tabs) {
+      if (!left || groupId !== agentGroupId || sessions.holderOf(tabKey(profileKey, tabId)))
+        continue
+
+      const session = sessions.ensure(left.id, left.title)
+      const tab = sessions.hold(session, profileKey, tabId, true, this.deps.now())
+
+      session.profileKey ??= profileKey
+
+      if (tab) Object.assign(tab, { groupId, url, launch, left: 'before' })
+    }
   }
 
   private async connect(

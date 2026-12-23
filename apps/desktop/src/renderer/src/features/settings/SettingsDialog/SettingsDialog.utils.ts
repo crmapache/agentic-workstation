@@ -30,7 +30,7 @@ export const effortChoices = (
   model: string,
   t: TFunction,
 ): ChoiceOption[] => [
-  { value: '', label: t('settings.git.defaultEffort') },
+  { value: '', label: t('settings.aiChain.defaultEffort') },
   ...providerEfforts(provider, model).map((level) => ({
     value: level,
     label: t(`agentPanel.effort.levels.${level}`),

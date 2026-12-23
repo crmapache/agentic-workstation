@@ -4,6 +4,7 @@ import type {
   TrackerCard,
   TrackerBoard,
   TrackerRepeat,
+  TrackerObstacle,
   TrackerPriority,
   TrackerScenario,
 } from '@shared/tracker'
@@ -29,6 +30,8 @@ export type CardForm = {
   scenario: TrackerScenario | null
   /** Кого карточка ждёт (ADR 0230): id карточек доски по порядку. */
   blockedBy: string[]
+  /** Чего ещё она ждёт, словами (ADR 0274): по порядку появления. */
+  obstacles: TrackerObstacle[]
   autoRun: boolean
 }
 

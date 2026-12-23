@@ -19,6 +19,7 @@ import {
 } from './debug-bar-launch'
 import { listBrowserProcesses } from './debug-bar-processes'
 import { ensureBridgeKey } from './hub-auth'
+import { LiveTalk } from './live-talk'
 import { installBridge, uninstallBridge } from './native-host-install'
 import type { BridgeSource } from './native-host-install'
 
@@ -68,6 +69,8 @@ export class BrowserRuntime {
   readonly hub: BrowserHub
   /** Чтение вкладок проверками заданий (ADR 0241): ставит источник коннектора Browser. */
   readonly checks = new BrowserChecksLink()
+  /** Звонок с агентом (ADR 0273): о нём говорит ide-features, слушает источник коннектора. */
+  readonly talk = new LiveTalk()
   /** Плашка «started debugging this browser» и перезапуск браузера без неё (ADR 0180). */
   readonly debugBar: DebugBarControl
   private installed = false

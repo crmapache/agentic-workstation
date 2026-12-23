@@ -94,14 +94,11 @@
 }
 
 // Полоса ожидания сверху (вариант B прототипа ADR 0230): утопленная, как шапка группы, через линию
-// от тела. Замок, «Waits for» с номерами (длинный список режется многоточием, весь - в окне
+// от тела. В строке - замок, «Waits for» с номерами (длинный список режется многоточием, весь - в окне
 // карточки) и счёт сделанных справа - на одной середине заглавных. Скругление - внутреннее, по
 // рамке карточки. Линия - у тела, а не рамкой полосы: рамка снизу опустила бы середину полосы на
 // полпикселя, и подписи встали бы выше неё.
 .waits {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
   padding: var(--space-1-5) var(--space-3);
   border-radius: calc(var(--radius-lg) - var(--border-width))
     calc(var(--radius-lg) - var(--border-width)) 0 0;
@@ -109,6 +106,18 @@
   color: var(--color-fg-muted);
   font-size: var(--font-size-sm);
   line-height: var(--line-height-normal);
+}
+
+.waitsHead {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+// Обстоятельства под строкой (ADR 0274): галочки пунктов - ровно под замком, поэтому поле пункта под
+// подложку наведения выходит за полосу.
+.obstacles {
+  margin: var(--space-0-5) calc(-1 * var(--space-1-5)) 0;
 }
 
 .waitsIcon {

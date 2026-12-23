@@ -7,6 +7,7 @@ import type { BrowserChecksLink } from '../../../browser/browser-checks'
 import { BrowserError } from '../../../browser/browser-error'
 import type { HubPort } from '../../../browser/browser-hub'
 import type { ProfileOpening } from '../../../browser/chrome-profiles'
+import type { LiveTalk } from '../../../browser/live-talk'
 import { KeyComboError } from '../../../browser/page-keys'
 import { SecretError } from '../../../secrets/secret-access'
 import type { SecretsLink } from '../../../secrets/secrets-link'
@@ -70,8 +71,8 @@ const BROWSER_EXPLAINABLE = [BrowserError, KeyComboError, SecretError]
 /**
  * Источник коннектора Browser: один на коннектор, сессии внутри - по разговорам. Конец
  * процесса разговора ждёт его следующий процесс, закрытый разговор и выключение или удаление
- * коннектора закрывают сессии сразу. Работа разговора встала - курсор и рамка уходят с его
- * вкладок, а вкладки остаются.
+ * коннектора закрывают сессии сразу. Ход кончился и фоновой работы нет - закрываются вкладки,
+ * которые агент открыл и не оставил человеку (ADR 0273).
  */
 export const createBrowserSource = (
   hub: HubPort,
@@ -79,8 +80,9 @@ export const createBrowserSource = (
   openProfile?: (name: string) => Promise<ProfileOpening>,
   secrets: SecretsLink | null = null,
   checks: { link: BrowserChecksLink; usable: (projectPath: string) => boolean } | null = null,
+  talk?: LiveTalk,
 ): NativeSource<BrowserAgent> => {
-  const agent = new BrowserAgent(hub, { projectProfile, openProfile })
+  const agent = new BrowserAgent(hub, { projectProfile, openProfile, talk })
   // Проверки заданий читают вкладки тем же агентом (ADR 0241): его сессии и сводка расширению.
   const reader = checks && new BrowserChecks(agent, checks.usable)
 

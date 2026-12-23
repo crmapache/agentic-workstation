@@ -4,6 +4,7 @@ import { join } from 'node:path'
 
 import type { ScenarioCode } from '@shared/scenarios'
 
+import { idleAfterTurn } from '../run-idle'
 import type { ClaudeService } from '../../claude/claude-service'
 import type { ClaudeCli } from '../../claude/cli/cli-locator'
 import { CliProcess } from '../../claude/cli/cli-process'
@@ -89,6 +90,7 @@ export const claudeSessions = (claude: ClaudeService, dataDir: string): ClaudeSe
         }
 
         const { contextWindow } = claude
+        const readIdle = idleAfterTurn(() => connectors?.idle())
 
         try {
           return new CliProcess(
@@ -112,9 +114,7 @@ export const claudeSessions = (claude: ClaudeService, dataDir: string): ClaudeSe
             },
             {
               onMessage: (message) => {
-                // Ход кончился: курсор агента в Chrome и капсула Computer не ждут конца сессии.
-                if (message.type === 'result') connectors?.idle()
-
+                readIdle(message)
                 wires.onMessage(message)
               },
               onControlRequest: wires.onControlRequest,

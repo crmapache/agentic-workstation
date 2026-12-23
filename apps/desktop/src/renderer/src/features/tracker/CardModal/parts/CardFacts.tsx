@@ -10,6 +10,8 @@ import {
 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
+import { waitsProgress } from '@shared/tracker-waits'
+
 import { Badge } from '@agentic-workstation/ui/Badge'
 
 import styles from '../CardModal.module.scss'
@@ -18,11 +20,12 @@ import { statusOf } from '../CardModal.utils'
 import { useDueLabel, useRunBadge, useRepeatLabel, useScenarioName } from '../../tracker.hooks'
 import { dueTone, dueDayOf, priorityTone } from '../../tracker.utils'
 import { CardRefList } from '../../CardRefList/CardRefList'
+import { ObstacleList } from '../../ObstacleList/ObstacleList'
 import { fullDayLabel, weekdayDayLabel } from '../../../../lib/dates.utils'
 
 /**
  * Свойства карточки на чтение - колонкой справа, подпись над значением: статус и приоритет
- * всегда, кого она ждёт и кто ждёт её (ADR 0230), срок, повтор и сценарий - если есть. Метки те же, что на плитке (сценарий - имя и
+ * всегда, чего она ждёт (ADR 0230, 0274) и кто ждёт её, срок, повтор и сценарий - если есть. Метки те же, что на плитке (сценарий - имя и
  * отдельно состояние прогона), а ближний срок ещё и полной датой: на плитке «Fri» понятно рядом
  * с соседями, в окне - нет.
  */
@@ -33,6 +36,7 @@ export const CardFacts = ({ card, today }: CardFactsProps) => {
   const scenarioName = useScenarioName(card.scenario)
   const run = useRunBadge(card.run)
   const status = statusOf(card)
+  const waits = waitsProgress(card)
   const priority = priorityTone(card.priority)
   const dueDay = card.due ? dueDayOf(card.due) : null
   // Ближний срок метка пишет словом («Tomorrow», «Fri») - под ним полная дата; дальний она уже
@@ -61,16 +65,12 @@ export const CardFacts = ({ card, today }: CardFactsProps) => {
           )}
         </dd>
       </div>
-      {card.blockers.length > 0 && (
+      {waits.count > 0 && (
         <div className={styles.fact}>
-          <dt className={styles.factLabel}>
-            {t('tracker.cardModal.waitsForDone', {
-              done: card.blockers.filter((one) => one.done).length,
-              count: card.blockers.length,
-            })}
-          </dt>
+          <dt className={styles.factLabel}>{t('tracker.cardModal.waitsForDone', waits)}</dt>
           <dd className={styles.factValue}>
-            <CardRefList refs={card.blockers} />
+            {card.blockers.length > 0 && <CardRefList refs={card.blockers} />}
+            {card.obstacles.length > 0 && <ObstacleList card={card} />}
           </dd>
         </div>
       )}

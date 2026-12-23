@@ -937,6 +937,20 @@ describe('конец хода', () => {
     expect(runtime.meta.status).toBe('idle')
   })
 
+  it('закрыли вкладку - коннекторам конец разговора; выходит вся IDE - нет: разговор вернётся', () => {
+    for (const [ideQuits, ended] of [
+      [false, 1],
+      [true, 0],
+    ] as const) {
+      const runtime = makeRuntime({ value: true })
+      const end = vi.fn()
+
+      runtime.attachConnectors({ idle: vi.fn(), end })
+      void runtime.dispose({ ideQuits })
+      expect(end).toHaveBeenCalledTimes(ended)
+    }
+  })
+
   it('работа встала - коннекторы узнают сразу; пока работает фоновый флот - нет', async () => {
     vi.useFakeTimers()
 

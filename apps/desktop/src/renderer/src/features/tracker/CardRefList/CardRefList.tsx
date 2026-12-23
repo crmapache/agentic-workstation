@@ -1,6 +1,6 @@
 import { clsx } from 'clsx'
 
-import { numberedTitle } from '@shared/tracker-link'
+import { numberedTitle } from '@shared/tracker-text'
 
 import { letterCase } from '@agentic-workstation/ui/Badge.utils'
 import { ChoiceMark } from '@agentic-workstation/ui/ChoiceMark'

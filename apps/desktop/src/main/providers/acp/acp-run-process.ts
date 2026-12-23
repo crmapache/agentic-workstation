@@ -1,5 +1,7 @@
 import type { PermissionMode } from '@shared/conversation'
+import { isRecord } from '@shared/records'
 
+import { idleAfterTurn } from '../run-idle'
 import type { EnginePrompt } from '../run-stream/claude-stream'
 import { enginePromptOf } from '../run-stream/claude-stream'
 import { RunJournal } from '../run-stream/run-journal'
@@ -17,6 +19,7 @@ import type {
   AcpSessionSetup,
   AcpSessionUpdate,
 } from '../../acp/protocol/acp-types'
+import type { CliMessage } from '../../claude/cli/cli-messages'
 import type {
   SessionSpec,
   SessionWires,
@@ -34,9 +37,6 @@ import { servedMode } from './acp-run-rules'
 import { startRunAgent, openRunSession } from './acp-run-session'
 import { runChoice, noteRunMode, runSettings } from './acp-run-settings'
 import { AcpTurnTranslator } from './acp-run-turns'
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
 
 /**
  * Процесс сессии прогона на агенте ACP (ADR 0085, 0092): агент в папке прогона со своей папкой
@@ -69,6 +69,8 @@ export class AcpRunProcess implements SessionProcess {
   private readonly served: PermissionMode
   private rules: AcpRunRules
 
+  private readonly readIdle = idleAfterTurn(() => this.connectors?.launch?.idle())
+
   constructor(
     private readonly host: AcpRunHost,
     private readonly spec: SessionSpec,
@@ -100,10 +102,7 @@ export class AcpRunProcess implements SessionProcess {
     this.turns = new AcpTurnTranslator(
       spec.sessionId,
       {
-        emit: (message) => {
-          if (!this.dead) wires.onMessage(message)
-          if (message.type === 'result') this.connectors?.launch?.idle()
-        },
+        emit: (message) => this.emit(message),
         note: (who, said) => this.journal?.note(who, said),
       },
       spec.outputSchema !== undefined,
@@ -141,7 +140,6 @@ export class AcpRunProcess implements SessionProcess {
     if (this.own?.busy) {
       this.finishTurn({ stopReason: 'cancelled' })
       this.dead = true
-      this.own.dispose()
       void process.stop()
       this.release()
     } else {
@@ -190,7 +188,6 @@ export class AcpRunProcess implements SessionProcess {
       onRequest: (method, params) =>
         this.dead ? unsupported(method) : this.questions.requested(method, params),
       onExit: (code, stderrTail) => {
-        this.own?.dispose()
         this.release()
         if (!this.dead) this.wires.onExit(code, stderrTail)
         this.dead = true
@@ -299,15 +296,23 @@ export class AcpRunProcess implements SessionProcess {
     this.next()
   }
 
+  /**
+   * Строка потока - движку. И о ходах, и о фоновых задачах агента (их шлют его свои ходы): по обоим
+   * видно, встала ли работа.
+   */
+  private emit(message: CliMessage): void {
+    if (!this.dead) this.wires.onMessage(message)
+
+    this.readIdle(message)
+  }
+
   /** Что своим ходам агента нужно от процесса: переводчик хода, журнал, итог и следующее. */
   private ownPort(): AcpRunOwnPort {
     return {
       turns: this.turns,
       updated: (update) => this.updated(update),
       note: (who, text) => this.journal?.note(who, text),
-      emit: (message) => {
-        if (!this.dead) this.wires.onMessage(message)
-      },
+      emit: (message) => this.emit(message),
       finish: (result) => {
         this.finishTurn(result)
         this.next()
@@ -365,8 +370,12 @@ export class AcpRunProcess implements SessionProcess {
     this.calls.clear()
   }
 
-  /** Ключ шлюза и разговор отпущены; зовут и выход процесса, и stop - разговор отпускается раз. */
+  /**
+   * Свои ходы, ключ шлюза и разговор отпущены; зовут и выход процесса, и stop - разговор отпускается
+   * раз.
+   */
   private release(): void {
+    this.own?.dispose()
     if (this.holding) releaseAcpSession(this.sessionId)
     this.holding = false
     this.connectors?.launch?.release()
@@ -380,7 +389,6 @@ export class AcpRunProcess implements SessionProcess {
     if (isAuthError(error)) this.host.signedOut()
     this.dead = true
     this.pending = []
-    this.own?.dispose()
     void this.process?.stop()
     this.release()
     this.wires.onExit(null, failureOf(this.host, error))

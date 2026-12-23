@@ -47,27 +47,27 @@ const namedProfile = (
   return found.key
 }
 
-/** Из чего выбирается профиль вызова: названный моделью, группы сессии, проекта. */
+/** Из чего выбирается профиль вызова: названный моделью, сессии, проекта. */
 export type ProfileWish = {
   wanted: string | undefined
-  /** Профиль, где у сессии уже группа вкладок; нет - null. */
-  groupKey: string | null
+  /** Профиль, где сессия уже открывала вкладки; нет - null. */
+  sessionKey: string | null
   /** Профиль Chrome проекта (ADR 0053) - спрашивается, только если до него дошло. */
   preferred: () => string | null
 }
 
 /**
- * Профиль вызова: названный моделью; не назван - профиль группы сессии, потом профиль проекта,
+ * Профиль вызова: названный моделью; не назван - профиль сессии, потом профиль проекта,
  * потом единственный. Имя у двух профилей одно («Google Chrome» в двух окнах) - отказ со
  * списком ключей, а не первый попавшийся.
  */
 export const pickProfile = (
   profiles: readonly BrowserProfile[],
-  { wanted, groupKey, preferred }: ProfileWish,
+  { wanted, sessionKey, preferred }: ProfileWish,
 ): string => {
   if (wanted) return namedProfile(profiles, wanted, false)
 
-  if (groupKey && profiles.some((profile) => profile.key === groupKey)) return groupKey
+  if (sessionKey && profiles.some((profile) => profile.key === sessionKey)) return sessionKey
 
   const projectProfile = preferred()
 

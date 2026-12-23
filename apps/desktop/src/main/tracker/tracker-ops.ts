@@ -6,7 +6,7 @@ import { commentOp } from './tracker-comment-ops'
 import { dayOf, textOf, titleOf, TrackerError } from './tracker-fields'
 import type { OpContext } from './tracker-guards'
 import { own, openBranch, slotBefore, openProject, openProjects } from './tracker-guards'
-import { rankBefore } from './tracker-rank'
+import { rerank, rankBefore } from './tracker-rank'
 import { numberOf } from './tracker-records'
 import { TrackerTree } from './tracker-tree'
 
@@ -99,6 +99,20 @@ const projectOps = (ctx: OpContext, tree: TrackerTree, op: TrackerOp): OpDone | 
   }
 }
 
+/**
+ * Задачи группы по присланному порядку; чужие id пропускаются, а задачи, которых в нём нет, встают
+ * за ним как стояли: пока ИИ сортировал, их могли добавить.
+ */
+const sortGroup = (ctx: OpContext, tree: TrackerTree, groupId: string, order: string[]) => {
+  const tasks = tree.tasks(groupId)
+  const places = new Map([...new Set(order)].map((id, index) => [id, index]))
+  const placeOf = (id: string) => places.get(id) ?? places.size
+  // Сортировка устойчива: у задач вне порядка место одно, и они остаются как стояли.
+  const sorted = [...tasks].sort((a, b) => placeOf(a.id) - placeOf(b.id))
+
+  for (const [id, rank] of rerank(sorted)) ctx.book.write(id, { rank }, true)
+}
+
 const branchOps = (ctx: OpContext, tree: TrackerTree, op: TrackerOp): OpDone | null => {
   const { book } = ctx
 
@@ -157,6 +171,11 @@ const branchOps = (ctx: OpContext, tree: TrackerTree, op: TrackerOp): OpDone | n
           op.beforeId,
         ),
       })
+
+      return done()
+    case 'group.sort':
+      openBranch(ctx, tree, op.id, 'group')
+      sortGroup(ctx, tree, op.id, op.order)
 
       return done()
     case 'flow.delete':

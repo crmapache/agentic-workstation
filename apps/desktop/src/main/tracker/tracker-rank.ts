@@ -60,3 +60,51 @@ export const rankBefore = (
 
   return rankBetween(list[index - 1]?.rank ?? null, list[index]?.rank ?? null)
 }
+
+/**
+ * Новые места под заданный порядок списка (сортировка группы, ADR 0275): list - в новом порядке со
+ * старыми местами. Кто и так стоит по порядку (самая длинная возрастающая цепочка мест), остаётся
+ * при своём, остальные встают между ними: чем меньше записей тронуто, тем меньше споров с
+ * переносами на другом компьютере. Ответ - только сдвинутые.
+ */
+export const rerank = (list: readonly { id: string; rank: string }[]): Map<string, string> => {
+  // best[i] - длина цепочки, которая кончается на i; from[i] - кто в ней перед i.
+  const best: number[] = []
+  const from: number[] = []
+
+  list.forEach((item, index) => {
+    best[index] = 1
+    from[index] = -1
+
+    for (let before = 0; before < index; before += 1) {
+      const length = (best[before] ?? 0) + 1
+
+      if ((list[before]?.rank ?? '') < item.rank && length > (best[index] ?? 0)) {
+        best[index] = length
+        from[index] = before
+      }
+    }
+  })
+
+  const kept = new Set<number>()
+
+  for (let at = best.indexOf(Math.max(...best)); at >= 0; at = from[at] ?? -1) kept.add(at)
+
+  const moved = new Map<string, string>()
+  let after: string | null = null
+
+  list.forEach((item, index) => {
+    if (kept.has(index)) {
+      after = item.rank
+
+      return
+    }
+
+    const next = list.find((_, later) => later > index && kept.has(later))
+
+    after = rankBetween(after, next?.rank ?? null)
+    moved.set(item.id, after)
+  })
+
+  return moved
+}

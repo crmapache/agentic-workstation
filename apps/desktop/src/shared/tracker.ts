@@ -46,13 +46,16 @@ export const TRACKER_ARCHIVE_DAYS = 30
 
 /**
  * Потолки полей: заголовок - строка, описание - заметка, задач, которых карточка ждёт, - не
- * больше 50 (больше - уже не зависимость, а свалка).
+ * больше 50 (больше - уже не зависимость, а свалка), обстоятельств словами - не больше 20, каждое -
+ * строка (obstacle).
  */
 export const TRACKER_LIMITS = {
   title: 300,
   subtitle: 300,
   description: 20_000,
   blockers: 50,
+  obstacles: 20,
+  obstacle: 300,
 } as const
 
 /**
@@ -123,10 +126,18 @@ export const isLockedWith = (lock: TrackerLock | null, done: boolean): boolean =
   lock === 'run' || (lock === 'done' && done)
 
 /**
+ * Обстоятельство, которого карточка ждёт, - словами, а не карточкой (ADR 0274): ответ человека,
+ * релиз, доступ. done - случилось, ждать его больше не надо. id - свой у каждого: правки двух машин
+ * сливаются по обстоятельству; пустой id - новое (или то же по тексту, если такое уже есть).
+ */
+export type TrackerObstacle = { id: string; text: string; done: boolean }
+
+/**
  * Поля карточки, которые правит человек или ИИ. doing - карточка в работе (ADR 0158): ставят
  * руками или просьбой к ИИ, «сделано» её снимает, а отметка «в работе» у сделанной открывает её
  * снова - одна карточка не бывает и в работе, и сделанной. blockedBy - задачи этой доски, которых
- * карточка ждёт (ADR 0230): правка присылает список целиком. autoRun - запускать сценарий карточки в
+ * карточка ждёт (ADR 0230): правка присылает список целиком; obstacles - чего ещё она ждёт, словами
+ * (ADR 0274), тоже списком целиком. autoRun - запускать сценарий карточки в
  * срок на этом компьютере (ADR 0103): отметка живёт только здесь и в облако не уходит, иначе один
  * срок запустил бы прогон на каждом компьютере.
  */
@@ -141,6 +152,7 @@ export type TrackerCardFields = {
   done: boolean
   scenario: TrackerScenario | null
   blockedBy: string[]
+  obstacles: TrackerObstacle[]
   autoRun: boolean
 }
 
@@ -168,7 +180,10 @@ export type TrackerCard = TrackerCardFields & {
   lock: TrackerLock | null
   /** Кого ждёт, по порядку blockedBy: живые карточки (удалённая ждать перестаёт). */
   blockers: TrackerCardRef[]
-  /** Ждёт: не сделана, а хоть одну из blockers ещё нельзя не ждать. Галочки и очереди нет. */
+  /**
+   * Ждёт: не сделана, а хоть одну из blockers ещё нельзя не ждать или хоть одно из obstacles ещё не
+   * случилось. Галочки и очереди нет.
+   */
   blocked: boolean
   /** Кто ждёт её - живые карточки, у которых она в blockedBy. */
   unblocks: TrackerCardRef[]
@@ -242,6 +257,11 @@ export type TrackerOp =
     }
   | { kind: 'group.update'; id: string; title?: string; subtitle?: string; day?: string | null }
   | { kind: 'group.move'; id: string; flowId: string; beforeId: string | null }
+  /**
+   * Порядок задач группы целиком (сортировка ИИ, ADR 0275): order - id карточек сверху вниз. Задача
+   * группы, которой в order нет (добавили, пока сортировали), остаётся за ними.
+   */
+  | { kind: 'group.sort'; id: string; order: string[] }
   | { kind: 'group.delete'; id: string }
   | {
       kind: 'card.create'
@@ -266,6 +286,7 @@ export type TrackerCode =
   | 'badDay'
   | 'badRepeat'
   | 'badBlocker'
+  | 'badObstacle'
   | 'blocked'
   | 'badScenario'
   | 'tooLong'

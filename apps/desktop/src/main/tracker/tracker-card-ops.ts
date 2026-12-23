@@ -1,4 +1,5 @@
 import type { TrackerOp, TrackerRepeated, TrackerCardFields } from '@shared/tracker'
+import { isHeld } from '@shared/tracker-waits'
 
 import { timingOf, completeCard } from './tracker-complete'
 import { dayFollower } from './tracker-day'
@@ -6,6 +7,7 @@ import { cardFieldsOf, TrackerError } from './tracker-fields'
 import type { OpContext } from './tracker-guards'
 import { openBranch, slotBefore, assertBlockers, assertOpenFields } from './tracker-guards'
 import { nextCardNumber } from './tracker-numbers'
+import { obstaclesOf, obstacleFields, withObstacleIds } from './tracker-obstacles'
 import type { TrackerRecord } from './tracker-records'
 import { flagOf, valueOf } from './tracker-records'
 import type { TrackerTree } from './tracker-tree'
@@ -15,8 +17,11 @@ import { dueValue, blockersOf, repeatValue } from './tracker-view'
 type CardCreate = Extract<TrackerOp, { kind: 'card.create' }>
 type CardMove = Extract<TrackerOp, { kind: 'card.move' }>
 
-/** Поля записи карточки: запуск в срок - не поле, он живёт только в книге этого компьютера. */
-type CardRecordFields = Omit<TrackerCardFields, 'autoRun'>
+/**
+ * Поля записи карточки: запуск в срок - не поле, он живёт только в книге этого компьютера, а
+ * обстоятельства - каждое своим полем (tracker-obstacles.ts).
+ */
+type CardRecordFields = Omit<TrackerCardFields, 'autoRun' | 'obstacles'>
 
 const EMPTY_CARD: Omit<CardRecordFields, 'title'> = {
   subtitle: '',
@@ -56,31 +61,31 @@ const setAutoRun = (ctx: OpContext, cardId: string, on: boolean | undefined) => 
 }
 
 /**
- * Отметки «сделано» и «в работе» - только у карточки, которой ничего не надо ждать (ADR 0230): ждущая
- * недоступна, пока не сделано то, чего она ждёт. ids - кого она будет ждать после этой правки.
- * Снять отметку можно всегда.
+ * Отметки «сделано» и «в работе» - только у карточки, которой ничего не надо ждать (ADR 0230, 0274):
+ * ждущая недоступна, пока не сделано и не случилось то, чего она ждёт. Чего она ждёт, - уже с этой
+ * правкой. Снять отметку можно всегда.
  */
-const assertFree = (
-  tree: TrackerTree,
-  card: TrackerRecord,
-  ids: readonly string[],
-  fields: Partial<TrackerCardFields>,
-) => {
+const assertFree = (tree: TrackerTree, card: TrackerRecord, fields: Partial<TrackerCardFields>) => {
   const marks =
     (fields.done === true && !flagOf(card, 'done')) ||
     (fields.doing === true && !flagOf(card, 'doing'))
 
-  if (marks && blockersOf(tree, card, ids).some((one) => !one.done))
-    throw new TrackerError('blocked')
+  const waits = {
+    blockers: blockersOf(tree, card, fields.blockedBy ?? blockerIdsOf(card)),
+    obstacles: fields.obstacles ?? obstaclesOf(card),
+  }
+
+  if (marks && isHeld(waits)) throw new TrackerError('blocked')
 }
 
 /**
  * Новая карточка - задача группы (без beforeId - в конец). Номер - следующий по всему аккаунту
  * (ADR 0229) и сразу, без связи с облаком тоже: совпадение с номером другой машины сведёт
- * healNumbers. Ждать может только то, что уже есть на доске; ждущая не рождается сделанной.
+ * healNumbers. Ждать может задачи, которые уже есть на доске, и обстоятельства словами (ADR 0274);
+ * ждущая не рождается сделанной.
  */
 export const createCard = (ctx: OpContext, tree: TrackerTree, op: CardCreate): string => {
-  const { autoRun, ...parsed } = cardFieldsOf(op.fields)
+  const { autoRun, obstacles = [], ...parsed } = cardFieldsOf(op.fields)
   const fields: Omit<CardRecordFields, 'title'> & Partial<CardRecordFields> = {
     ...EMPTY_CARD,
     ...parsed,
@@ -92,20 +97,25 @@ export const createCard = (ctx: OpContext, tree: TrackerTree, op: CardCreate): s
   // Сделанная - уже не в работе (ADR 0158).
   if (fields.done) fields.doing = false
 
-  checkSize(fields)
+  const waiting = obstacleFields(null, withObstacleIds(null, obstacles), ctx.now)
+
+  checkSize({ ...fields, ...waiting })
   openBranch(ctx, tree, op.groupId, 'group')
   assertBlockers(ctx, tree, null, fields.blockedBy)
 
-  const waits = fields.blockedBy.some((id) => {
-    const one = tree.alive(id, 'card')
+  const waits =
+    obstacles.some((one) => !one.done) ||
+    fields.blockedBy.some((id) => {
+      const one = tree.alive(id, 'card')
 
-    return one !== undefined && !flagOf(one, 'done')
-  })
+      return one !== undefined && !flagOf(one, 'done')
+    })
 
   if ((fields.done || fields.doing) && waits) throw new TrackerError('blocked')
 
   const id = ctx.book.create('card', {
     ...fields,
+    ...waiting,
     group: op.groupId,
     rank: slotBefore(ctx, tree.tasks(op.groupId), op.beforeId ?? null),
     number: nextCardNumber(ctx.book.records()),
@@ -131,6 +141,8 @@ export const updateCard = (
 ): TrackerRepeated | null => {
   const incoming = cardFieldsOf(raw)
 
+  if (incoming.obstacles) incoming.obstacles = withObstacleIds(card, incoming.obstacles)
+
   // «В работе» и «сделано» друг друга исключают (ADR 0158): отметка «в работе» у сделанной
   // открывает её, как снятая галочка (и выполненную сценарием, ADR 0110), а «сделано» снимает
   // «в работе». Прислали обе - решает «сделано»: это конец работы. У ещё не сделанной «в работе»
@@ -144,11 +156,12 @@ export const updateCard = (
 
   assertOpenFields(ctx, tree, card, incoming)
   if (incoming.blockedBy) assertBlockers(ctx, tree, card.id, incoming.blockedBy)
-  assertFree(tree, card, incoming.blockedBy ?? blockerIdsOf(card), incoming)
+  assertFree(tree, card, incoming)
 
-  const { autoRun, ...parsed } = incoming
+  const { autoRun, obstacles, ...parsed } = incoming
   const { done: sent, ...fields } = {
     ...parsed,
+    ...(obstacles && obstacleFields(card, obstacles, ctx.now)),
     ...timingOf({ due: dueValue(card), repeat: repeatValue(card) }, parsed, ctx.now),
   }
 

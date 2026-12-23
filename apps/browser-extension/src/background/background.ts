@@ -15,7 +15,8 @@ import { HostLink } from './host-link'
 import { createMethods } from './methods'
 import { OverlayControl } from './overlay-control'
 import { loadProfile, renameProfile, newLaunchMarker, rememberChromeProfile } from './profile'
-import { tabInfo } from './tabs'
+import { HiddenTabsGuard } from './quiet-tabs'
+import { tabInfo, liveGroup } from './tabs'
 
 /**
  * Сервис-воркер расширения (ADR 0040): связь с IDE (установленной и dev), методы, которые она
@@ -38,7 +39,11 @@ const broadcast = (event: EventMessage): void => {
 
 const debuggers = new Debuggers(broadcast, (tabId) => methods.forget(tabId))
 const overlay = new OverlayControl()
-const agentTabs = new AgentTabs((channel, keep) => methods.release(channel, keep))
+const agentTabs = new AgentTabs({
+  release: (channel, keep) => methods.release(channel, keep),
+  readyToClose: (tabId) => debuggers.readyToClose(tabId),
+})
+const hiddenTabs = new HiddenTabsGuard(() => agentTabs.hidden())
 /** Имя профиля Chrome от IDE (в welcome или позже): поменялось - окно значка перечитает. */
 const takeChromeProfile = async (name: string | null | undefined): Promise<void> => {
   if (await rememberChromeProfile(name)) notifyPopup()
@@ -48,6 +53,13 @@ const methods = createMethods({
   debuggers,
   overlay,
   agentTabs,
+  openTab: async (channel, options) => {
+    const opened = await agentTabs.open(channel, options)
+
+    await hiddenTabs.shieldAll()
+
+    return opened
+  },
   sessionsChanged: notifyPopup,
   chromeProfile: takeChromeProfile,
 })
@@ -180,7 +192,7 @@ chrome.contextMenus.onClicked.addListener((info, tab) => {
 /**
  * Chrome стартовал (не перезапуск сервис-воркера и не перезагрузка расширения - тогда id
  * вкладок прежние): новая метка запуска для ссылок, рамки прошлого запуска забыты, группы
- * агента, которые Chrome восстановит, закрываются - их сессий больше нет.
+ * агента, которые Chrome восстановит, убираются - их сессий больше нет.
  */
 chrome.runtime.onStartup.addListener(() => {
   const marker = newLaunchMarker()
@@ -207,18 +219,37 @@ chrome.tabs.onUpdated.addListener((tabId, change, tab) => {
   }
 })
 
-chrome.tabGroups.onCreated.addListener((group) => void agentTabs.groupSeen(group))
-chrome.tabGroups.onUpdated.addListener((group) => void agentTabs.groupSeen(group))
+chrome.tabs.onActivated.addListener((info) => void hiddenTabs.activated(info))
 
+const stripChanged = () => void hiddenTabs.shieldAll()
+
+chrome.tabs.onRemoved.addListener(stripChanged)
+chrome.tabs.onMoved.addListener(stripChanged)
+chrome.tabs.onAttached.addListener(stripChanged)
+
+chrome.tabGroups.onCreated.addListener((group) => void agentTabs.group.seen(group))
+chrome.tabGroups.onUpdated.addListener((group) => {
+  void agentTabs.group.seen(group)
+  stripChanged()
+})
+
+// Группу унесли в другое окно - Chrome тоже говорит «удалена», а она жива под тем же id.
 chrome.tabGroups.onRemoved.addListener((group) => {
-  broadcast({ type: 'event', name: 'group-removed', data: { groupId: group.id } })
+  void liveGroup(group.id).then((alive) => {
+    if (!alive) broadcast({ type: 'event', name: 'group-removed', data: { groupId: group.id } })
+  })
 })
 
 /** Будильник связи: раз в минуту - переподключиться, где связи нет (HostLink.revive). */
 const RECONNECT_ALARM = 'reconnect'
 
 chrome.alarms.onAlarm.addListener((alarm) => {
-  if (alarm.name === RECONNECT_ALARM) for (const link of links) link.revive()
+  if (alarm.name !== RECONNECT_ALARM) return
+
+  for (const link of links) link.revive()
+
+  // Тем же будильником - срок вкладок, оставленных человеку: IDE их может уже и не помнить.
+  void agentTabs.expireLeft()
 })
 
 // Будильник переживает сон воркера; заводится один раз, иначе каждый запуск сдвигал бы срок.

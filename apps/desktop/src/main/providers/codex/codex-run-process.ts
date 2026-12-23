@@ -1,6 +1,7 @@
 import type { ModelInfo } from '@shared/conversation'
 import { CODEX_EFFORT_LEVELS } from '@shared/conversation'
 
+import { idleAfterTurn } from '../run-idle'
 import { schemaNote } from '../run-stream/ask-once'
 import {
   toolQuestion,
@@ -100,6 +101,8 @@ export class CodexRunProcess implements SessionProcess {
   private policy = policyFor('default')
   private choice: { model: string | null; effort: string | null } = { model: null, effort: null }
 
+  private readonly readIdle = idleAfterTurn(() => this.connectors?.idle())
+
   constructor(
     private readonly host: CodexRunHost,
     private readonly spec: SessionSpec,
@@ -111,7 +114,7 @@ export class CodexRunProcess implements SessionProcess {
       {
         emit: (message) => {
           if (!this.dead) wires.onMessage(message)
-          if (message.type === 'result') this.connectors?.idle()
+          this.readIdle(message)
         },
         note: (who, said) => this.journal?.note(who, said),
       },

@@ -16,6 +16,7 @@ import { walkthroughMissing } from '@shared/walkthrough'
 
 import type { BrowserChecksLink } from '../browser/browser-checks'
 import type { DebugBarControl } from '../browser/debug-bar-control'
+import type { LiveTalk } from '../browser/live-talk'
 import type { ComputerRuntime } from '../computer/computer-runtime'
 import type { SecretsLink } from '../secrets/secrets-link'
 import type { WorkstationLink } from '../workstation/workstation-link'
@@ -76,6 +77,10 @@ export class ConnectorsService {
   readonly words: ConnectorWords
 
   /** Чтение вкладок Chrome проверками заданий (ADR 0241) - через коннектор Browser. */
+  get browserTalk(): LiveTalk {
+    return this.places.browser.talk
+  }
+
   get browserChecks(): BrowserChecksLink {
     return this.places.browser.checks
   }

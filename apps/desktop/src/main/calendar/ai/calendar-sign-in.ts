@@ -24,7 +24,7 @@ const signingInCard = (source: CalendarSource, entry: string): InboxItem =>
     title: `Signing in to ${source.name}`,
     body: [
       `AI is signing in to this calendar in Chrome with the Vault entry "${entry}".`,
-      'If your phone asks you to approve the sign-in, approve it. A number to enter, if any, is on the sign-in tab in the "AW · Calendar" tab group.',
+      'If your phone asks you to approve the sign-in, approve it. A number to enter, if any, is on the sign-in tab in the orange "AW" tab group.',
     ].join('\n\n'),
     source: 'Calendar',
   })

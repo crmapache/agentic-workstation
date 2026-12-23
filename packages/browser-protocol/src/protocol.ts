@@ -27,6 +27,24 @@ export const HOST_CHANNELS: readonly HostChannel[] = ['installed', 'dev']
  */
 export const HOST_TO_CHROME_MAX_BYTES = 1024 * 1024
 
+/**
+ * Группа вкладок ИИ в профиле Chrome - одна на все разговоры, проверки заданий и обе IDE (ADR
+ * 0273). Ведёт её расширение: оно в профиле одно, и только у него открытия всех агентов идут по
+ * одной очереди.
+ */
+export const AGENT_GROUP_TITLE = 'AW'
+
+/** Акцентный оранжевый проекта, ближайший из цветов групп Chrome. */
+export const AGENT_GROUP_COLOR = 'orange'
+
+/** Группа ИИ по имени: общая или прежняя, своя у каждого разговора («AW · проект 2»). */
+export const isAgentGroup = (group: { title?: string | undefined; color: string }): boolean =>
+  group.color === AGENT_GROUP_COLOR &&
+  (group.title === AGENT_GROUP_TITLE || group.title?.startsWith(`${AGENT_GROUP_TITLE} · `) === true)
+
+/** Разговор, который оставил вкладку человеку (tabs.leave). */
+export type TabOwner = { id: string; title: string }
+
 /** Вкладка, как её видит IDE. groupId -1 - вне группы (как в chrome.tabs). */
 export type TabInfo = {
   tabId: number
@@ -37,6 +55,11 @@ export type TabInfo = {
   active: boolean
   groupId: number
   status: 'loading' | 'complete' | 'unloaded'
+  /**
+   * Агент этой IDE оставил вкладку человеку - кто: по этому IDE после перезапуска узнаёт её. Только
+   * в tabs.list; прежняя сборка расширения поля не шлёт.
+   */
+  left?: TabOwner
 }
 
 export type GroupInfo = {
@@ -67,21 +90,38 @@ export type BrowserMethods = {
   /** Все вкладки и группы всех окон профиля (решение владельца: ИИ видит всё). */
   'tabs.list': {
     params: Record<string, never>
-    result: { tabs: TabInfo[]; groups: GroupInfo[]; focusedWindowId: number | null }
+    result: {
+      tabs: TabInfo[]
+      groups: GroupInfo[]
+      focusedWindowId: number | null
+      /** Общая группа ИИ сейчас; нет её - null. Прежняя сборка расширения поля не шлёт. */
+      agentGroupId?: number | null
+    }
   }
   'tabs.get': { params: { tabId: number }; result: TabInfo | null }
   /**
-   * Новая неактивная вкладка: в группу groupId, если она жива, иначе - новая оранжевая группа
-   * groupTitle в окне, где человек был последним. keep - Chrome не выгружает её из памяти
-   * (постоянная вкладка проверки задания, ADR 0241); прежняя сборка расширения поле не знает и
-   * открывает обычную.
+   * Новая неактивная вкладка в общей группе ИИ (AGENT_GROUP_TITLE): есть группа - в неё, в каком бы
+   * окне она ни была, нет - одна новая в окне, где человек был последним. groupId и groupTitle
+   * нужны прежней сборке расширения: она сама группу не ищет и кладёт вкладку, куда сказали. keep -
+   * вкладка проверки задания (ADR 0241): Chrome её не выгружает, а расширение не даёт ей стать
+   * активной.
    */
   'tabs.open': {
     params: { url: string; groupId: number | null; groupTitle: string; keep?: boolean }
     result: { tab: TabInfo; groupId: number }
   }
   'tabs.close': { params: { tabIds: number[] }; result: null }
-  /** Вывести вкладки из группы - чужие вкладки, которые человек перетащил в группу агента. */
+  /**
+   * Агент оставил вкладку человеку после конца хода (owner) или снова в ней работает (null).
+   * Оставленную расширение не закрывает как брошенную, когда IDE ушла, а через сутки без внимания
+   * человека закрывает само. Прежняя сборка отвечает отказом - его не ждут.
+   */
+  'tabs.leave': { params: { tabId: number; owner: TabOwner | null }; result: null }
+  /**
+   * Вывести чужие вкладки из группы агента. Зовёт только прежняя IDE, у которой группа своя у
+   * каждого разговора; расширение отвечает, но ничего не делает - в общей группе «чужие» это
+   * вкладки соседних агентов.
+   */
   'tabs.ungroup': { params: { tabIds: number[] }; result: null }
   /**
    * Подключить отладчик. Расширение сразу подключается и к фреймам других процессов вкладки

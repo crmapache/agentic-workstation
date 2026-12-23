@@ -50,13 +50,22 @@ export type PickButtonProps = {
   onPick: (value: string) => void
 }
 
+/** Цепочка «кто делает работу»: title - какую, primary - подпись основного («Writes the message»). */
+export type AiChainCardProps = {
+  title: string
+  primary: string
+  chain: readonly AiChoice[]
+  onChange: (chain: AiChoice[]) => void
+}
+
 export type AiChoiceRowProps = {
-  /** Место в цепочке: 0 - основной, дальше - запасные. */
-  index: number
+  label: string
+  /** Строка под подписью: когда спрашивают это звено. */
+  hint: string
   choice: AiChoice
   providers: readonly ProviderInfo[]
   onChange: (choice: AiChoice) => void
-  /** Убрать из цепочки; у основного нет - кому-то писать сообщение надо. */
+  /** Убрать из цепочки; у основного нет - кому-то работу делать надо. */
   onRemove?: (() => void) | undefined
 }
 

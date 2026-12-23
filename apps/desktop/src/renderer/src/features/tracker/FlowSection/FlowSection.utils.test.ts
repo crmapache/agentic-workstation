@@ -23,6 +23,7 @@ const card = (id: string, done: boolean): TrackerCard => ({
   run: null,
   lock: null,
   blockedBy: [],
+  obstacles: [],
   blockers: [],
   blocked: false,
   unblocks: [],

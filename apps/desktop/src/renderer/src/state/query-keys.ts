@@ -26,6 +26,8 @@ export const QUERY_KEYS = {
   /** Найденное на доске проекта по запросу; trackerSearchOf - все запросы проекта разом. */
   trackerSearch: (projectPath: string, query: string) => ['tracker', 'search', projectPath, query],
   trackerSearchOf: (projectPath: string) => ['tracker', 'search', projectPath],
+  /** Сортировки ИИ, которые идут или отказали (ADR 0275), - всех проектов. */
+  trackerSortings: ['tracker', 'sortings'],
   /** Картинка файла комментария: превью или целиком - байты не меняются, id файла один навсегда. */
   trackerFilePreview: (fileId: string, whole: boolean) => ['tracker', 'file', fileId, whole],
   /**

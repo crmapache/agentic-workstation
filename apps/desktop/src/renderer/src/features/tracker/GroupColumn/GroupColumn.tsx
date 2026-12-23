@@ -1,9 +1,12 @@
 import { clsx } from 'clsx'
-import { Send, Pencil, Trash2, ArrowLeft, ArrowRight } from 'lucide-react'
+import { Send, Pencil, Trash2, ArrowLeft, ArrowRight, WandSparkles } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+
+import { canSort } from '@shared/tracker-sort'
 
 import { letterCase } from '@agentic-workstation/ui/Badge.utils'
 
+import { useGroupSorting } from '../tracker-sort.hooks'
 import { useTrackerActions } from '../tracker.actions'
 import { useTrackerStore } from '../tracker.store'
 import { queueCardsOf } from '../tracker.utils'
@@ -18,7 +21,7 @@ import { GroupBody } from './parts/GroupBody'
  * Группа задач - колонка в порядке работы: шапка (тянется за неё же, в том числе в поле чата -
  * ссылкой на все задачи группы, ADR 0230), под ней задачи (GroupBody). Шапка - первая строка общей
  * сетки ряда: у колонок одного потока она одной высоты, и первые задачи стоят на одной линии. Всю
- * группу в очередь шлёт пункт её меню, как и карточку.
+ * группу в очередь шлёт пункт её меню, как и карточку; там же ИИ сортирует её задачи (ADR 0275).
  */
 export const GroupColumn = ({ group, flowId }: GroupColumnProps) => {
   const { t } = useTranslation()
@@ -26,6 +29,8 @@ export const GroupColumn = ({ group, flowId }: GroupColumnProps) => {
   const { apply } = useTrackerActions()
   const edit = useTrackerStore((state) => state.edit)
   const openSend = useTrackerStore((state) => state.openSend)
+  const { sorting, start } = useGroupSorting(group.id)
+  const sortable = canSort(group)
   const source = { kind: 'group' as const, id: group.id }
   // Одни пометки - не очередь: запускать в ней нечего.
   const canSend = queueCardsOf(group).some((card) => card.scenario)
@@ -42,6 +47,14 @@ export const GroupColumn = ({ group, flowId }: GroupColumnProps) => {
       label: t('tracker.group.send'),
       disabled: !canSend,
       onSelect: () => openSend({ kind: 'group', groupId: group.id }),
+    },
+    {
+      key: 'sort',
+      icon: WandSparkles,
+      label: t('tracker.group.sort'),
+      description: sortable ? undefined : t('tracker.group.sortTooFew'),
+      disabled: !sortable || (sorting !== null && !sorting.failure),
+      onSelect: () => void start(),
     },
     {
       key: 'left',

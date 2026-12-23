@@ -1,5 +1,7 @@
+import { isAgentGroup } from '@agentic-workstation/browser-protocol/protocol'
 import type {
   TabInfo,
+  TabOwner,
   GroupInfo,
   FrameTarget,
   EventMessage,
@@ -41,6 +43,9 @@ export class FakeHub implements HubPort {
   private readonly groups = new Map<string, GroupInfo[]>()
   private readonly eventListeners = new Set<HubEventListener>()
   private readonly linkListeners = new Set<HubLinkListener>()
+  /** Прежняя сборка расширения: группу не ищет, кладёт вкладку, куда сказали, и о новом не знает. */
+  legacy = false
+  private readonly left = new Map<string, TabOwner>()
   private nextTab = 100
   private nextGroup = 1
 
@@ -68,6 +73,26 @@ export class FakeHub implements HubPort {
     this.connected.delete(key)
 
     for (const listener of this.linkListeners) listener(key, false)
+  }
+
+  groupsIn(key: string): GroupInfo[] {
+    return this.groups.get(key) ?? []
+  }
+
+  /** Человек закрыл группу целиком: Chrome говорит о каждой вкладке, потом о группе. */
+  closeGroup(key: string, groupId: number): void {
+    const closed = (this.tabs.get(key) ?? []).filter((tab) => tab.groupId === groupId)
+
+    this.tabs.set(
+      key,
+      (this.tabs.get(key) ?? []).filter((tab) => !closed.includes(tab)),
+    )
+    this.dropEmptyGroups(key)
+
+    for (const { tabId } of closed)
+      this.emit(key, { type: 'event', name: 'tab-removed', data: { tabId } })
+
+    this.emit(key, { type: 'event', name: 'group-removed', data: { groupId } })
   }
 
   /** Вкладка человека в профиле. */
@@ -165,7 +190,18 @@ export class FakeHub implements HubPort {
 
     switch (method) {
       case 'tabs.list':
-        return { tabs, groups: this.groups.get(key) ?? [], focusedWindowId: 1 }
+        return this.legacy
+          ? { tabs, groups: this.groupsIn(key), focusedWindowId: 1 }
+          : {
+              tabs: tabs.map((tab) => {
+                const left = this.left.get(`${key}/${tab.tabId}`)
+
+                return left ? { ...tab, left } : tab
+              }),
+              groups: this.groupsIn(key),
+              focusedWindowId: 1,
+              agentGroupId: this.groupsIn(key).find(isAgentGroup)?.groupId ?? null,
+            }
       case 'tabs.get':
         return this.tab(key, tabId) ?? null
       case 'tabs.open':
@@ -176,6 +212,17 @@ export class FakeHub implements HubPort {
           tabs.filter((tab) => !(params['tabIds'] as number[]).includes(tab.tabId)),
         )
         this.dropEmptyGroups(key)
+        for (const id of params['tabIds'] as number[]) {
+          this.attached.delete(`${key}/${id}`)
+          this.framed.delete(`${key}/${id}`)
+        }
+
+        return null
+      case 'tabs.leave':
+        if (this.legacy) throw new BrowserError('bad-request', 'Unknown method.')
+
+        if (params['owner']) this.left.set(at, params['owner'] as TabOwner)
+        else this.left.delete(at)
 
         return null
       case 'tabs.ungroup':
@@ -231,7 +278,9 @@ export class FakeHub implements HubPort {
   private open(key: string, params: Record<string, unknown>) {
     const wanted = params['groupId'] as number | null
     const groups = this.groups.get(key) ?? []
-    const live = groups.find((group) => group.groupId === wanted)
+    const live = groups.find((group) =>
+      this.legacy ? group.groupId === wanted : isAgentGroup(group),
+    )
     const group = live ?? {
       groupId: this.nextGroup++,
       windowId: 1,

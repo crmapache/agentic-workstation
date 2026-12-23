@@ -145,6 +145,7 @@ export const fieldsOf = (card: TrackerCard): CardForm => ({
   done: card.done,
   scenario: card.scenario,
   blockedBy: card.blockedBy,
+  obstacles: card.obstacles,
   autoRun: card.autoRun,
 })
 

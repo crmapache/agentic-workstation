@@ -8,6 +8,7 @@ import type {
 } from '../tracker'
 import type { TrackerComment, TrackerStagedFile } from '../tracker-comments'
 import type { TrackerSearchResult } from '../tracker-search'
+import type { TrackerSorted, TrackerSorting } from '../tracker-sort'
 
 type ProjectRequest = { projectId: string }
 
@@ -30,6 +31,17 @@ export type TrackerInvokeContract = {
     request: ProjectRequest & TrackerSendRequest
     response: TrackerSendOutcome
   }
+  /**
+   * Отсортировать задачи группы ИИ (ADR 0275): уходит в фон, ответ - сортировки всех проектов с
+   * новой. Порядок встаёт сам (tracker:changed), итог - событием tracker:sorted.
+   */
+  'tracker:sort': { request: ProjectRequest & { groupId: string }; response: TrackerSorting[] }
+  /** Сортировки, которые идут или отказали, - всех проектов. */
+  'tracker:sortings': { request: void; response: TrackerSorting[] }
+  /** Повторить отказавшую. */
+  'tracker:retrySort': { request: { sortingId: string }; response: TrackerSorting[] }
+  /** Отменить идущую или убрать отказ. */
+  'tracker:dropSort': { request: { sortingId: string }; response: TrackerSorting[] }
   /**
    * Лог карточки (ADR 0236) по времени; null - на доске проекта такой карточки нет. Перечитывается
    * на каждое tracker:changed: комментарии в доску не входят.
@@ -69,6 +81,10 @@ export type TrackerInvokeContract = {
 export type TrackerEventContract = {
   /** Доска проекта поменялась: своя правка, облако, ИИ или очередь сценариев. */
   'tracker:changed': TrackerBoard
+  /** Сортировка ИИ началась, отказала, отменена или кончилась: все нынешние. */
+  'tracker:sortingsChanged': TrackerSorting[]
+  /** Группа отсортирована: почему так и чем вернуть прежний порядок. */
+  'tracker:sorted': TrackerSorted
   /**
    * Открыть окно карточки (кнопка уведомления, ADR 0243): проект уже вкладкой, окну - вид
    * трекера, вкладка проекта трекера и сама карточка.
@@ -81,6 +97,10 @@ export const TRACKER_CHANNELS = {
   'tracker:board': true,
   'tracker:apply': true,
   'tracker:send': true,
+  'tracker:sort': true,
+  'tracker:sortings': true,
+  'tracker:retrySort': true,
+  'tracker:dropSort': true,
   'tracker:comments': true,
   'tracker:search': true,
   'tracker:pickFiles': true,
@@ -94,5 +114,7 @@ export const TRACKER_CHANNELS = {
 /** События этой части: их разворачивает EVENT_CHANNELS. */
 export const TRACKER_EVENTS = {
   'tracker:changed': true,
+  'tracker:sortingsChanged': true,
+  'tracker:sorted': true,
   'tracker:reveal': true,
 } satisfies Record<keyof TrackerEventContract, true>

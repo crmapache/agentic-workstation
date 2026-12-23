@@ -74,10 +74,12 @@ export const CardScreen = ({ route }: { route: RouteOf<'card'> }) => {
           <CardRefs
             title={t('tracker.waitsTitle')}
             count={t('tracker.doneOf', {
-              done: card.blockers.filter((one) => one.done).length,
-              total: card.blockers.length,
+              done: [...card.blockers, ...(card.allObstacles ?? [])].filter((one) => one.done)
+                .length,
+              total: card.blockers.length + (card.allObstacles?.length ?? 0),
             })}
             refs={card.blockers}
+            obstacles={card.allObstacles}
             onOpen={handleOpen}
           />
           <CardRefs

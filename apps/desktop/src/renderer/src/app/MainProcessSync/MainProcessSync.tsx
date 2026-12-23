@@ -31,6 +31,7 @@ import { useHarnessSync } from '../../features/harness/harness.queries'
 import { useRemoteSync } from '../../features/remote/remote.queries'
 import { useTerminalSync } from '../../features/terminal/terminal.queries'
 import { useTrackerRevealSync } from '../../features/tracker/tracker-reveal.hooks'
+import { useTrackerSortedSync } from '../../features/tracker/tracker-sort.hooks'
 import { useSecretsSync } from '../../features/vault/vault.queries'
 
 /**
@@ -68,6 +69,7 @@ export const MainProcessSync = () => {
   useInboxSync()
   useTrackerSync()
   useTrackerRevealSync()
+  useTrackerSortedSync()
   useCloudSync()
   useCalendarSync()
   useHarnessSync()

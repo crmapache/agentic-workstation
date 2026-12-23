@@ -1,5 +1,6 @@
 import type { EventMessage } from '@agentic-workstation/browser-protocol/protocol'
 
+import { tabGone } from './browser-agent-words'
 import type { HubPort } from './browser-hub'
 import { tabKey } from './browser-sessions'
 import type { HeldTab, BrowserSession, BrowserSessions } from './browser-sessions'
@@ -43,7 +44,14 @@ export const handleBrowserEvent = (
   const { sessions, loads } = context
 
   if (event.name === 'tab-removed') {
-    if (sessions.tabClosed(profileKey, event.data.tabId)) context.pushSummaries(profileKey)
+    const closed = sessions.tabClosed(profileKey, event.data.tabId)
+
+    if (closed) {
+      // Свои закрытия IDE сюда не доходят: вкладка уходит из сессии раньше. Закрыли всю группу -
+      // так узнаёт каждая сессия, чьи вкладки в ней стояли.
+      closed.session.notes.push(tabGone(closed.tab.tabId, closed.tab.url))
+      context.pushSummaries(profileKey)
+    }
   } else if (event.name === 'group-removed') {
     sessions.groupClosed(profileKey, event.data.groupId)
   } else if (event.name === 'tab-updated') {

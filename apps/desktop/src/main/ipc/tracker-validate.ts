@@ -26,6 +26,7 @@ const OP_KINDS = {
   'group.create': true,
   'group.update': true,
   'group.move': true,
+  'group.sort': true,
   'group.delete': true,
   'card.create': true,
   'card.update': true,
@@ -46,7 +47,12 @@ const PLACE_FIELDS = ['beforeId'] as const
 /** Поля текста: строка, если есть. */
 const TEXT_FIELDS = ['title', 'subtitle', 'description', 'text'] as const
 /** Поля со списком id: список строк, если есть. */
-const ID_LISTS = ['ids', 'fileIds', 'removeFileIds'] as const
+const ID_LISTS = ['ids', 'order', 'fileIds', 'removeFileIds'] as const
+/** Правки, которым список обязателен: без него править нечего. */
+const NEEDS_LIST: Partial<Record<TrackerOpKind, (typeof ID_LISTS)[number]>> = {
+  undelete: 'ids',
+  'group.sort': 'order',
+}
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -77,7 +83,7 @@ export const parseTrackerOp = (value: unknown): TrackerOp => {
   for (const name of ID_LISTS) {
     const list = value[name]
 
-    if (list === undefined && !(name === 'ids' && value.kind === 'undelete')) continue
+    if (list === undefined && NEEDS_LIST[value.kind as TrackerOpKind] !== name) continue
     if (!Array.isArray(list) || list.some((id) => typeof id !== 'string'))
       throw new Error(`${name} - не список строк`)
   }

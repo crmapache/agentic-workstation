@@ -72,6 +72,10 @@ beforeAll(async () => {
         priority: 1,
         description: 'Copy the **Huron** hours into the Improving timesheet.',
         blockers: [{ id: 'c-hours', number: 411, title: 'Enter the hours', done: false }],
+        obstacles: [
+          { id: 'o-bill', text: 'A reply from Bill about the project code', done: false },
+          { id: 'o-login', text: 'Access to the timesheet site', done: true },
+        ],
         blocked: true,
       }),
       cardOf({
@@ -157,7 +161,9 @@ describe('календарь и трекер на телефоне', () => {
     await page.getByRole('button', { name: /^Tasks/ }).click()
     await page.getByRole('heading', { name: /Overdue/ }).waitFor()
     await expect.poll(() => page.getByRole('heading', { name: /Today/ }).count()).toBe(1)
-    await expect.poll(() => page.getByText('Waits #411').count()).toBe(1)
+    await expect
+      .poll(() => page.getByText('Waits #411, A reply from Bill about the project code').count())
+      .toBe(1)
     await shot('planning-tasks')
 
     await page.getByRole('button', { name: /Send the timesheet/ }).click()
@@ -166,7 +172,14 @@ describe('календарь и трекер на телефоне', () => {
       .poll(() => page.getByRole('heading', { name: 'Send the timesheet' }).count())
       .toBe(1)
     await expect.poll(() => page.locator('strong', { hasText: 'Huron' }).count()).toBe(1)
-    await page.getByRole('list', { name: 'Waits for' }).getByRole('button').click()
+
+    // Чего ждёт (ADR 0274): задача открывается, обстоятельства только читаются.
+    const waits = page.getByRole('list', { name: 'Waits for' })
+
+    await expect.poll(() => waits.getByRole('listitem').count()).toBe(3)
+    await expect.poll(() => page.getByText('1 of 3 done').count()).toBe(1)
+    await shot('planning-waits')
+    await waits.getByRole('button').click()
     await page.getByRole('heading', { name: 'Enter the hours' }).waitFor()
 
     // Свежий комментарий - первым, а длинное описание над ним свёрнуто (ADR 0268).

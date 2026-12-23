@@ -14,6 +14,7 @@ const EMPTY: CardForm = {
   done: false,
   scenario: null,
   blockedBy: [],
+  obstacles: [],
   autoRun: false,
 }
 

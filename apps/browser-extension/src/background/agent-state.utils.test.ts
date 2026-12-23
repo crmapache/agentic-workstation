@@ -1,13 +1,15 @@
 import { it, expect, describe } from 'vitest'
 
 import {
+  ownTabs,
   emptyState,
   orphanTabs,
   agentTraces,
-  emptyChannel,
   restoredGroups,
   parseAgentState,
 } from './agent-state.utils'
+
+const OWNER = { id: 'chat', title: 'web' }
 
 describe('вкладки агента, о которых IDE больше не знает', () => {
   const channel = {
@@ -17,17 +19,19 @@ describe('вкладки агента, о которых IDE больше не �
       '3': { groupId: 7, url: 'https://c/', generation: 0 },
       '4': { groupId: 7, url: 'https://d/', generation: 1 },
       '5': { groupId: 7, url: 'https://e/', generation: 0 },
+      '6': { groupId: 7, url: 'https://f/', generation: 0, left: { owner: OWNER, at: 0 } },
     },
-    groups: { '7': 'AW · web' },
   }
 
   it('прежние связи, не в сводке: в группе - закрыть, вытащенную человеком - только отпустить', () => {
-    // 2 IDE держит; 3 человек вытащил из группы; 4 открыта уже этой связью; 5 закрыта.
+    // 2 IDE держит; 3 человек вытащил из группы; 4 открыта уже этой связью; 5 закрыта; 6 оставлена
+    // человеку.
     const live = new Map([
       [1, 7],
       [2, 7],
       [3, -1],
       [4, 7],
+      [6, 7],
     ])
 
     expect(orphanTabs(channel, new Set([2]), 1, live)).toEqual([
@@ -36,10 +40,11 @@ describe('вкладки агента, о которых IDE больше не �
     ])
   })
 
-  it('IDE не вернулась: все её вкладки, какой бы связи они ни были', () => {
+  it('IDE не вернулась: все её вкладки, какой бы связи они ни были, кроме оставленных человеку', () => {
     const live = new Map([
       [1, 7],
       [4, 7],
+      [6, 7],
     ])
 
     expect(
@@ -49,39 +54,53 @@ describe('вкладки агента, о которых IDE больше не �
 })
 
 describe('после перезапуска Chrome', () => {
-  it('группы агента узнаются по оранжевому цвету и имени прошлого запуска', () => {
-    expect(
-      restoredGroups(
-        [
-          { id: 1, title: 'AW · web', color: 'orange' },
-          { id: 2, title: 'AW · web', color: 'blue' },
-          { id: 3, title: 'Work', color: 'orange' },
-        ],
-        new Set(['AW · web']),
-      ),
-    ).toEqual([1])
+  it('группы агента узнаются по имени и цвету: общая, прежние и переименованная человеком', () => {
+    const groups = [
+      { id: 1, title: 'AW', color: 'orange' },
+      { id: 2, title: 'AW · Checks 3', color: 'orange' },
+      { id: 3, title: 'AW', color: 'blue' },
+      { id: 4, title: 'AWS', color: 'orange' },
+      { id: 5, title: 'Robots', color: 'green' },
+    ]
+    const ids = (known: Parameters<typeof restoredGroups>[1]) =>
+      restoredGroups(groups, known).map((group) => group.id)
+
+    expect(ids(null)).toEqual([1, 2])
+    expect(ids({ id: 9, title: 'Robots', color: 'green' })).toEqual([1, 2, 5])
   })
 
-  it('следы агента - имена групп и адреса вкладок обеих IDE', () => {
+  it('следы агента - адреса вкладок обеих IDE, кроме оставленных человеку', () => {
     const state = emptyState()
 
     state.dev.tabs['5'] = { groupId: 2, url: 'https://x/', generation: 0 }
-    state.dev.groups['2'] = 'AW · app'
-    state.installed.groups['9'] = 'AW · site'
+    state.installed.tabs['6'] = { groupId: 2, url: 'https://y/', generation: 0 }
+    state.installed.tabs['7'] = {
+      groupId: 2,
+      url: 'https://form/',
+      generation: 0,
+      left: { owner: OWNER, at: 0 },
+    }
 
-    expect(agentTraces(state)).toEqual({
-      titles: new Set(['AW · app', 'AW · site']),
-      urls: new Set(['https://x/']),
-    })
+    expect(agentTraces(state).urls).toEqual(new Set(['https://x/', 'https://y/']))
   })
 })
 
 describe('состояние из хранилища', () => {
   it('битое и чужое - пустое, а не исключение', () => {
     expect(parseAgentState(undefined)).toEqual(emptyState())
-    expect(parseAgentState({ dev: 'x', installed: { tabs: null } })).toEqual({
-      installed: emptyChannel(),
-      dev: emptyChannel(),
+    expect(parseAgentState({ dev: 'x', installed: { tabs: null }, group: 'AW' })).toEqual(
+      emptyState(),
+    )
+  })
+
+  it('состояние прежней сборки читается: вкладки остаются, имена групп не нужны', () => {
+    const tab = { groupId: 7, url: 'https://a/', generation: 0 }
+    const state = parseAgentState({
+      installed: { tabs: { '1': tab }, groups: { '7': 'AW · web' } },
+      dev: { tabs: {}, groups: {} },
     })
+
+    expect([...ownTabs(state)]).toEqual([[1, tab]])
+    expect(state.group).toBeNull()
   })
 })

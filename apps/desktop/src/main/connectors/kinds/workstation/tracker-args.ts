@@ -1,10 +1,12 @@
 import { basename } from 'node:path'
 
+import { isRecord } from '@shared/records'
 import { SCENARIO_SCOPES } from '@shared/scenarios'
 import type {
   TrackerOp,
   TrackerDue,
   TrackerBoard,
+  TrackerObstacle,
   TrackerPriority,
   TrackerScenario,
   TrackerCardFields,
@@ -238,6 +240,29 @@ const waitsForArg = (value: unknown, ports: WorkstationPorts): string[] => {
   return value.map((one: string) => cardIdArg(one, ports, 'waits_for'))
 }
 
+/**
+ * Чего карточка ждёт, кроме карточек (ADR 0274): список целиком, каждое - текстом или { text, done }.
+ * Уже стоящее на карточке доска узнаёт по тексту. null или [] - ничего.
+ */
+const obstaclesArg = (value: unknown): TrackerObstacle[] => {
+  const list: unknown = value ?? []
+
+  if (!Array.isArray(list))
+    throw new ArgumentError('"obstacles" is a list of { text, done }; empty to clear')
+
+  return list.map((one: unknown): TrackerObstacle => {
+    if (typeof one === 'string') return { id: '', text: one, done: false }
+    if (!isRecord(one) || typeof one['text'] !== 'string')
+      throw new ArgumentError(
+        'Each of "obstacles" is { text, done }: text says what the card waits for',
+      )
+    if (one['done'] !== undefined && typeof one['done'] !== 'boolean')
+      throw new ArgumentError('"done" of an obstacle must be true or false')
+
+    return { id: '', text: one['text'], done: one['done'] === true }
+  })
+}
+
 /** Поля карточки из аргументов: только присланные, каждое приведено к виду правки. */
 export const cardFieldsArg = (
   args: Record<string, unknown>,
@@ -266,6 +291,7 @@ export const cardFieldsArg = (
   }
   if (args['scenario'] !== undefined) fields.scenario = bindingArg(args)
   if (args['waits_for'] !== undefined) fields.blockedBy = waitsForArg(args['waits_for'], ports)
+  if (args['obstacles'] !== undefined) fields.obstacles = obstaclesArg(args['obstacles'])
   if (args['repeat'] !== undefined) fields.repeat = repeatArg(args['repeat'])
   if (args['auto_run'] !== undefined) fields.autoRun = autoRunArg(args['auto_run'])
 
@@ -323,13 +349,26 @@ export const CARD_FIELDS_SCHEMA = {
   },
   done: {
     type: 'boolean',
-    description: 'A card that still waits for others (blocked) cannot be marked done.',
+    description: 'A card that still waits for something (blocked) cannot be marked done.',
   },
   waits_for: {
     type: 'array',
     items: { type: 'string' },
     description:
       'The cards this one waits for: it can be done only after all of them are - several allowed, from any group or flow of the board. Links, numbers (#412) or ids; the whole list, empty to clear.',
+  },
+  obstacles: {
+    type: 'array',
+    description:
+      'What else the card waits for that is not a card, each in short words: an answer from a person, a release, access. Until every one has happened (done: true) the card is blocked. The whole list as it should be, with the ones already there (known by their text); empty to clear.',
+    items: {
+      type: 'object',
+      properties: {
+        text: { type: 'string', description: 'What has to happen, up to 300 characters.' },
+        done: { type: 'boolean', description: 'It has happened. Default false.' },
+      },
+      required: ['text'],
+    },
   },
   scenario: {
     type: 'object',

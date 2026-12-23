@@ -15,8 +15,8 @@ import { ScenarioFields } from './ScenarioFields'
 import { StatusField } from './StatusField'
 
 /**
- * Карточка в правке: заголовок, подзаголовок, описание, срок с повтором, приоритет, статус, кого
- * она ждёт (ADR 0230), сценарий с его полями и запуск в срок. Закрытая карточка (ADR 0110) правит
+ * Карточка в правке: заголовок, подзаголовок, описание, срок с повтором, приоритет, статус, чего
+ * она ждёт (ADR 0230, 0274), сценарий с его полями и запуск в срок. Закрытая карточка (ADR 0110) правит
  * только текст и статус (ADR 0215): остальное выключено группами. Правку начали с чтения - фокус
  * сразу в заголовок.
  */
@@ -68,9 +68,11 @@ export const CardFields = ({
       <fieldset disabled={isLocked} className={styles.group}>
         <WaitsForField
           value={form.blockedBy}
+          obstacles={form.obstacles}
           board={board}
           card={card}
           onChange={(value) => form.set('blockedBy', value)}
+          onObstacles={(value) => form.set('obstacles', value)}
         />
       </fieldset>
       <fieldset disabled={isLocked} className={styles.group}>

@@ -102,6 +102,7 @@ export const cardOf = (over: Partial<TrackerCard> & { id: string }): TrackerCard
   done: false,
   scenario: null,
   blockedBy: [],
+  obstacles: [],
   autoRun: false,
   number: null,
   doneAt: null,

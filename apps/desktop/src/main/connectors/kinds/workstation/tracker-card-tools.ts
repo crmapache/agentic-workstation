@@ -145,7 +145,7 @@ export const TRACKER_CARD_TOOLS: NativeTool<WorkstationPorts>[] = [
       'Create a card or change one (id: give only what changes; to move it use tracker_move).',
       'A new card is a task at the end of a group (group_id); before_id puts it before that card instead.',
       'Did the work of a card the user gave you in the chat - close it yourself once it is done and checked: id and done: true. Something is left or waits for the user - keep it open and say what in a comment (tracker_comment).',
-      'A next step of the work is a task of the group; a task that can be done only after other tasks are (from any group or flow, even a check later that a task worked) waits for them: waits_for. Until they are done it is blocked - it cannot be marked done or sent to a queue.',
+      'A next step of the work is a task of the group; a task that can be done only after other tasks are (from any group or flow, even a check later that a task worked) waits for them: waits_for; what is not a card (an answer, a release, access) goes to obstacles, and you mark it done there when it happens. Until all of that is done it is blocked - it cannot be marked done or sent to a queue.',
     ].join(' '),
     access: 'write',
     inputSchema: {

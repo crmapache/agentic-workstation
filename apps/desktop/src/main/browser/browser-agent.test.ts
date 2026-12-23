@@ -138,7 +138,7 @@ describe('вкладка, открытая посреди конца сесси�
 })
 
 describe('конец сессии', () => {
-  it('закрывает свои вкладки в группе; вытащенную человеком - отпускает; чужую из группы - выводит', async () => {
+  it('закрывает свои вкладки в группе; вытащенную человеком - отпускает; чужую в группе не трогает', async () => {
     const { hub, agent } = setup()
     const call = callOf('p1', 'tab-1')
     const kept = await agent.open(call, '')
@@ -154,7 +154,8 @@ describe('конец сессии', () => {
     expect(hub.tab('work', tabIdOf(dragged))).toBeDefined()
     expect(hub.attached.has(`work/${tabIdOf(dragged)}`)).toBe(false)
     expect(hub.framed.has(`work/${tabIdOf(dragged)}`)).toBe(false)
-    expect(hub.tab('work', human.tabId)?.groupId).toBe(-1)
+    expect(hub.tab('work', human.tabId)?.groupId).toBe(groupId)
+    expect(hub.calls('tabs.ungroup')).toEqual([])
   })
 })
 
@@ -186,7 +187,7 @@ describe('профили', () => {
     expect(agent.pickProfile(session, 'home')).toBe('home')
   })
 
-  it('профиль проекта - когда модель профиль не назвала; группа сессии важнее', async () => {
+  it('профиль проекта - когда модель профиль не назвала; профиль сессии важнее', async () => {
     const hub = new FakeHub()
     const agent = new BrowserAgent(hub, {
       projectProfile: (path) => (path === '/p/improving' ? 'Improving' : null),
@@ -278,7 +279,7 @@ describe('профили', () => {
     hub.connect('work', 'Work')
     await expect.poll(() => agent.sessions.get('tab-1')?.tabs.get(key)?.offline).toBe(false)
     expect(hub.calls('sessions.set').at(-1)?.params['sessions']).toEqual([
-      { id: 'tab-1', title: 'AW · project', tabIds: [tabIdOf(page)] },
+      { id: 'tab-1', title: 'project', tabIds: [tabIdOf(page)] },
     ])
 
     // Следующий вызов подключает отладчик заново: прежняя связь его потеряла.
@@ -296,7 +297,7 @@ describe('профили', () => {
     hub.addTab('work', { tabId: tabIdOf(page) })
 
     await expect.poll(() => agent.sessions.get('tab-1')?.tabs.size).toBe(0)
-    expect(agent.sessions.get('tab-1')?.group).toBeNull()
+    expect(agent.sessions.groupIn('work')).toBeNull()
   })
 })
 
@@ -416,10 +417,12 @@ describe('вкладки, куда Chrome не пускает отладчик',
 })
 
 describe('курсор и рамка агента - только пока он работает', () => {
-  it('работа разговора встала - отладчик и рамка уходят, вкладка остаётся; следующий вызов их вернёт', async () => {
+  it('работа разговора встала - отладчик и рамка уходят, взятая вкладка остаётся; следующий вызов их вернёт', async () => {
     const { hub, agent } = setup(60_000)
     const call = callOf('p1', 'tab-1')
-    const page = await agent.during(call, () => agent.open(call, ''))
+    const human = hub.addTab('work')
+    const wanted = { profileKey: 'work', tabId: human.tabId, launch: 'run1', title: null }
+    const page = await agent.during(call, () => agent.page(call, wanted))
     const { key } = page.tab
 
     expect(hub.framed.has(key)).toBe(true)
@@ -460,7 +463,7 @@ describe('курсор и рамка агента - только пока он �
     await expect.poll(() => hub.framed.has(page.tab.key)).toBe(false)
   })
 
-  it('процесс кончился - рамка уходит сразу, а вкладки ждут следующий процесс', async () => {
+  it('процесс кончился - рамка уходит сразу, а вкладки незаконченного хода ждут следующий процесс', async () => {
     const { hub, agent } = setup(60_000)
     const page = await agent.open(callOf('p1', 'tab-1'), '')
 
@@ -479,8 +482,9 @@ describe('курсор и рамка агента - только пока он �
     await expect.poll(() => page.tab.offline).toBe(false)
     expect(page.tab.attached).toBe(false)
 
-    agent.idle('tab-1')
+    agent.release({ id: 'p1', conversationId: 'tab-1' })
 
     await expect.poll(() => hub.framed.has(page.tab.key)).toBe(false)
+    expect(hub.tab('work', tabIdOf(page))).toBeDefined()
   })
 })

@@ -263,13 +263,15 @@ export class ConversationRuntime {
   /**
    * Закрыть вкладку: сессия гасится, начатый подъём не доведётся. Коннекторы узнают, что
    * разговора больше нет: его вкладки браузера закрываются сразу, а не ждут новую сессию.
+   * ideQuits - гаснет вся IDE, а разговор вернётся с ней: вкладка Chrome, которую агент оставил
+   * человеку, ждёт дальше (ADR 0273), прочие закроет сам коннектор.
    */
-  dispose(): Promise<void> {
+  dispose({ ideQuits = false } = {}): Promise<void> {
     this.disposed = true
     this.shells.stopAll()
     this.recycle.clearIdleTimer()
     this.feed.dispose()
-    this.links?.end()
+    if (!ideQuits) this.links?.end()
 
     const session = this.current
 

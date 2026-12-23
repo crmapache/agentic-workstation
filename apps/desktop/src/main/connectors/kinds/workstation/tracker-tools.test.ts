@@ -566,7 +566,7 @@ describe('трекер в инструментах самой IDE', () => {
         { id: c, why: 'done' },
         {
           id: d,
-          why: 'waits for cards the queue will not do before it - send it once they are done',
+          why: 'waits for cards the queue will not do before it or for its obstacles - send it once they are done',
         },
       ],
     })
@@ -639,8 +639,44 @@ describe('трекер в инструментах самой IDE', () => {
       blocked: true,
     })
     expect((await call('tracker_save_card', { id: check, done: true })).text).toContain(
-      'The card waits for cards that are not done yet',
+      'The card still waits: for cards that are not done yet',
     )
+  })
+
+  it('обстоятельства (ADR 0274): модель пишет их словами и отмечает по тексту', async () => {
+    const { call, columns, card } = await ideOf()
+    const { groupId } = await columns()
+    const task = await card({
+      group_id: groupId,
+      title: 'Merge',
+      obstacles: ['Reply from Kory', { text: 'Release window' }],
+    })
+    const read = async () => (await call('tracker_card', { card: task })).json
+
+    expect(await read()).toMatchObject({
+      obstacles: [{ text: 'Reply from Kory' }, { text: 'Release window' }],
+      blocked: true,
+    })
+    expect((await call('tracker_save_card', { id: task, done: true })).text).toContain(
+      'for obstacles that have not happened yet',
+    )
+
+    await call('tracker_save_card', {
+      id: task,
+      obstacles: [{ text: 'Reply from Kory', done: true }, { text: 'Release window' }],
+    })
+    expect(await read()).toMatchObject({
+      obstacles: [{ text: 'Reply from Kory', done: true }, { text: 'Release window' }],
+      blocked: true,
+    })
+
+    await call('tracker_save_card', { id: task, obstacles: [] })
+    expect(await read()).not.toHaveProperty('blocked')
+
+    const refused = await call('tracker_save_card', { id: task, obstacles: [{ done: true }] })
+
+    expect(refused.error).toBe(true)
+    expect(refused.text).toContain('text says what the card waits for')
   })
 
   it('лог карточки (ADR 0236): комментарий с файлом пишет ИИ, tracker_card читает его с путём', async () => {

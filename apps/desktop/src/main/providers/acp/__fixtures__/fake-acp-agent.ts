@@ -183,11 +183,11 @@ export const replyTo = (calls: readonly FakeCall[], id: number): FakeCall | unde
 
 /**
  * Хозяин прогона на поддельном агенте с настоящим описанием Kimi: шлюз отдаёт один коннектор и
- * правило «уведомления без вопроса», signedOut считается.
+ * правило «уведомления без вопроса», signedOut, released и idled (работа встала) считаются.
  */
 export const fakeRunHost = (
   dir: string,
-  seen: { signedOut: number; released: number } = { signedOut: 0, released: 0 },
+  seen: { signedOut: number; released: number; idled?: number } = { signedOut: 0, released: 0 },
 ): AcpRunHost => {
   const launch: GatewayLaunch = {
     servers: [],
@@ -197,7 +197,9 @@ export const fakeRunHost = (
     release: () => {
       seen.released += 1
     },
-    idle: () => undefined,
+    idle: () => {
+      seen.idled = (seen.idled ?? 0) + 1
+    },
     end: () => undefined,
   }
 

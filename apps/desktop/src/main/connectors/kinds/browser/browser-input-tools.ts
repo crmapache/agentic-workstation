@@ -185,7 +185,7 @@ export const BROWSER_INPUT_TOOLS: NativeTool<BrowserAgent>[] = [
 
       if (!submit) await markDraft(page, ref, { text, append })
 
-      return check ? typedAnswer(result, check) : result
+      return check ? typedAnswer(result, check, page.tab.owned && !page.tab.left) : result
     },
   },
   {

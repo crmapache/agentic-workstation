@@ -13,11 +13,13 @@ import type {
 } from '@shared/tracker'
 import { isInQueue, TRACKER_PRIORITIES, TRACKER_ARCHIVE_DAYS } from '@shared/tracker'
 import { dueKey } from '@shared/tracker-repeat'
+import { isHeld } from '@shared/tracker-waits'
 
 import type { RunLink, AutoRunLink } from './tracker-book'
 import { checksOf } from './tracker-comments-view'
 import { dayOf, dueOf, repeatOf, scenarioOf } from './tracker-fields'
 import { cardNumberOf } from './tracker-numbers'
+import { obstaclesOf } from './tracker-obstacles'
 import type { TrackerRecord } from './tracker-records'
 import { flagOf, textOf, valueOf, numberOf } from './tracker-records'
 import type { TrackerTree } from './tracker-tree'
@@ -171,6 +173,7 @@ export const cardOf = (record: TrackerRecord, local: CardLocal, tree: TrackerTre
   const due = dueValue(record)
   const run = runOf(record, local)
   const blockers = blockersOf(tree, record)
+  const obstacles = obstaclesOf(record)
   const done = flagOf(record, 'done')
 
   return {
@@ -188,13 +191,14 @@ export const cardOf = (record: TrackerRecord, local: CardLocal, tree: TrackerTre
     doneAt: numberOf(record, 'doneAt'),
     scenario: scenarioValue(record),
     blockedBy: blockers.map((one) => one.id),
+    obstacles,
     autoRun: autoRun !== undefined,
     autoRunFailure: autoRun?.failure ?? null,
     autoRunSent: autoRun !== undefined && due !== null && autoRun.firedFor === dueKey(due),
     run,
     lock: lockOf(record, link, run),
     blockers,
-    blocked: !done && blockers.some((one) => !one.done),
+    blocked: !done && isHeld({ blockers, obstacles }),
     unblocks: tree.waitingFor(record.id).map((one) => cardRef(one, flagOf(one, 'done'))),
     comments: tree.children(record.id, 'comment').length,
     checks: checksOf(tree, record.id),

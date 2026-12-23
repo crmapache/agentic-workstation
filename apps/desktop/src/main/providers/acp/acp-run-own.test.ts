@@ -41,10 +41,11 @@ const session = (spec: Partial<SessionSpec> = {}) => {
   const ended: CliMessage[] = []
   const errors: string[] = []
   const asks: CardAsk[] = []
+  const seen = { signedOut: 0, released: 0, idled: 0 }
   let started = 0
   const engine = new ScenarioSession(
     (full, wires) =>
-      new AcpRunProcess(fakeRunHost(dir), full, { cwd: dir, projectPath: dir }, wires),
+      new AcpRunProcess(fakeRunHost(dir, seen), full, { cwd: dir, projectPath: dir }, wires),
     {
       sessionId: SESSION,
       resume: false,
@@ -66,7 +67,7 @@ const session = (spec: Partial<SessionSpec> = {}) => {
     },
   )
 
-  return { engine, heard, ended, errors, asks, started: () => started }
+  return { engine, heard, ended, errors, asks, seen, started: () => started }
 }
 
 /** Журнал сессии агента, как его завёл бы Kimi: поддельный агент называет первую `session_1`. */
@@ -185,6 +186,25 @@ describe('свои ходы Kimi в прогоне', { timeout: 30_000 }, () => 
       subject: 'completed',
       detail: 'Studio build',
     })
+    run.engine.stop()
+  })
+
+  it('ход кончился, а фоновая задача идёт - работа не встала: вкладки агента ещё нужны (ADR 0273)', async () => {
+    const run = await afterFirstTurn()
+
+    expect(run.seen.idled).toBe(1)
+
+    write(line.started('bash-1'))
+    await expect
+      .poll(() => run.heard.some((one) => one.subtype === 'background_tasks_changed'), POLL)
+      .toBe(true)
+    run.engine.sendPrompt('next')
+    await expect.poll(() => run.ended.length, POLL).toBe(2)
+    expect(run.seen.idled).toBe(1)
+
+    write(line.terminated('bash-1'), line.report(3, 'bash-1'), line.say(3, 'Done.'), line.ended(3))
+    await expect.poll(() => run.ended.length, POLL).toBe(3)
+    expect(run.seen.idled).toBe(2)
     run.engine.stop()
   })
 

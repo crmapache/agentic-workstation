@@ -11,6 +11,7 @@ import type { GoogleClient } from '../oauth/google-oauth'
 import type { BrowserChecksLink } from '../../browser/browser-checks'
 import type { BrowserHub } from '../../browser/browser-hub'
 import type { ProfileOpening } from '../../browser/chrome-profiles'
+import type { LiveTalk } from '../../browser/live-talk'
 import type { ComputerRuntime } from '../../computer/computer-runtime'
 import type { InboxLink } from '../../inbox/inbox-agent'
 import type { SecretsLink } from '../../secrets/secrets-link'
@@ -38,6 +39,8 @@ export type SourceDeps = {
   browser: BrowserHub | null
   /** Чтение вкладок проверками заданий (ADR 0241): источник Browser ставит сюда своё. */
   browserChecks?: BrowserChecksLink | null | undefined
+  /** Звонок с агентом: пока он идёт, вкладки агента ждут (ADR 0273). */
+  browserTalk?: LiveTalk | undefined
   /** Мышь, клавиатура и экран мака - для коннектора Computer (ADR 0057); в тестах - null. */
   computer?: ComputerRuntime | null | undefined
   /** Уведомления IDE - для встроенного коннектора уведомлений (ADR 0069); в тестах нет. */
@@ -126,6 +129,7 @@ export const createSource = (
                 usable: (path) => (deps.enabled?.() ?? true) && (deps.availableIn?.(path) ?? true),
               }
             : null,
+          deps.browserTalk,
         ),
       )
     // Computer Use: один агент на машину, источник - инструменты поверх него.

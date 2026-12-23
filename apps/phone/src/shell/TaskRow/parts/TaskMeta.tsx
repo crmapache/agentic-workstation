@@ -43,7 +43,7 @@ export const TaskMeta = ({
       )}
       {task.blocked && (
         <Badge variant="status" icon={Lock}>
-          {waitsText(t, task.waits)}
+          {waitsText(t, task.waits, task.obstacles)}
         </Badge>
       )}
       {task.due && (

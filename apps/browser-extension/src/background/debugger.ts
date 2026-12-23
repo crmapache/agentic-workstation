@@ -35,6 +35,9 @@ const NO_SESSION = /session with given id|no session/i
  */
 const SRCDOC_ATTEMPTS = 3
 
+/** Сколько страница готовится к закрытию вкладки: живой хватает десятка миллисекунд. */
+const CLOSE_WAIT_MS = 1_000
+
 /**
  * События CDP, которые нужны IDE: консоль (инструмент console), загрузка страницы (ожидание
  * после перехода) и диалоги alert/confirm (иначе страница встанет). Остальное - не пересылать.
@@ -58,6 +61,8 @@ export class Debuggers {
   private readonly children = new ChildTargets()
   /** Вкладки, где сняты хвосты кадров about:srcdoc: отладчик уходит - они возвращаются. */
   private readonly stripped = new Set<number>()
+  /** Вкладки, которые сейчас закроют (readyToClose). */
+  private readonly closing = new Set<number>()
   /** Подключения к вложенным фреймам, ещё не ответившие: attach ждёт их по вкладке. */
   private readonly nested = new Map<number, Set<Promise<void>>>()
 
@@ -77,12 +82,21 @@ export class Debuggers {
         return
       }
 
+      if (method === 'Page.javascriptDialogOpening' && this.closing.has(tabId)) {
+        void chrome.debugger
+          .sendCommand({ tabId }, 'Page.handleJavaScriptDialog', { accept: true })
+          .catch(() => undefined)
+
+        return
+      }
+
       // События фреймов других процессов IDE не нужны: консоль, загрузка и диалоги - главного.
       if (sessionId === undefined && FORWARDED.has(method)) {
         this.emit({ type: 'event', name: 'cdp-event', data: { tabId, method, params } })
       }
     })
     chrome.debugger.onDetach.addListener((source, reason) => {
+      if (source.tabId !== undefined) this.closing.delete(source.tabId)
       if (source.tabId === undefined || !this.attached.delete(source.tabId)) return
 
       this.children.forget(source.tabId)
@@ -132,6 +146,34 @@ export class Debuggers {
     await this.giveBackTails(tabId)
 
     return null
+  }
+
+  /**
+   * Вкладку агента сейчас закроют. Страница, где он что-то набрал, спросила бы «Покинуть сайт?»:
+   * вкладка осталась бы открытой, да ещё и вышла бы на передний план. Отвечает за агента отладчик;
+   * его нет - подключается, только если странице есть о чём спросить: Chrome не показывает вопрос,
+   * пока на странице не нажимали и не печатали. Зависшая страница не отвечает вовсе, поэтому ждать её
+   * дольше CLOSE_WAIT_MS нельзя: закрыть её Chrome может и без неё.
+   */
+  readyToClose(tabId: number): Promise<void> {
+    return Promise.race([
+      this.answerForPage(tabId),
+      new Promise<void>((resolve) => setTimeout(resolve, CLOSE_WAIT_MS)),
+    ])
+  }
+
+  private async answerForPage(tabId: number): Promise<void> {
+    if (!this.attached.has(tabId) && !(await wasTouched(tabId))) return
+
+    this.closing.add(tabId)
+
+    try {
+      await this.attach(tabId)
+      await chrome.debugger.sendCommand({ tabId }, 'Page.enable')
+    } catch {
+      // Отладчик не пускают - закрывать всё равно надо: спросит страница - ответит человек.
+      this.closing.delete(tabId)
+    }
   }
 
   /** Фреймы других процессов вкладки, к которым подключён отладчик. */
@@ -266,6 +308,18 @@ export class Debuggers {
     }
   }
 }
+
+/** Нажимали или печатали ли на странице хоть в одном кадре - рукой агента тоже. */
+const wasTouched = (tabId: number): Promise<boolean> =>
+  chrome.scripting
+    .executeScript({
+      target: { tabId, allFrames: true },
+      func: () => navigator.userActivation.hasBeenActive,
+    })
+    .then(
+      (frames) => frames.some(({ result }) => result === true),
+      () => false,
+    )
 
 const noFrame = (frame: string) =>
   new MethodError('no-frame', `The frame ${frame} is gone from this tab.`)

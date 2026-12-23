@@ -41,11 +41,14 @@ export type TrackerFailure = TrackerCode | TrackerSendCode
  * Только что сделанное, что можно вернуть, - карточка в углу с «Undo». Удалённое (kind - чем
  * было) возвращает undelete; повторяющаяся карточка, отмеченная сделанной, - правки ops (прежний
  * срок и сделанные задачи, которые её ждали), due - её новый срок для подписи. projectId - проект IDE, где
- * правили: «Undo» после перехода в другой проект возвращает туда, а не в открытый.
+ * правили: «Undo» после перехода в другой проект возвращает туда, а не в открытый. Сортировка ИИ
+ * (ADR 0275) - название группы, почему такой порядок и правка, которая вернёт прежний (null - он уже
+ * был верным).
  */
 export type TrackerUndo =
   | { kind: 'card' | 'group' | 'flow' | 'comment'; ids: string[]; projectId: string }
   | { kind: 'repeat'; due: TrackerDue; ops: TrackerOp[]; projectId: string }
+  | { kind: 'sort'; title: string; why: string; op: TrackerOp | null; projectId: string }
   | null
 
 /** Итог правки из окна: удалась ли, id созданного и доска после неё. */

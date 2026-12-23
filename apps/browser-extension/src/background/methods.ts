@@ -1,4 +1,9 @@
-import type { HostChannel, RequestMessage } from '@agentic-workstation/browser-protocol/protocol'
+import type {
+  TabOwner,
+  HostChannel,
+  BrowserMethods,
+  RequestMessage,
+} from '@agentic-workstation/browser-protocol/protocol'
 
 import { cursorPathOf, cursorDurationOf } from '../common/cursor-path'
 import type { AgentTabs } from './agent-state'
@@ -7,12 +12,14 @@ import type { Debuggers } from './debugger'
 import type { HostLink } from './host-link'
 import { MethodError } from './method-error'
 import type { OverlayControl } from './overlay-control'
-import { getTab, openTab, listTabs, closeTabs, ungroupTabs } from './tabs'
+import { getTab, listTabs } from './tabs'
 
 export type MethodDeps = {
   debuggers: Debuggers
   overlay: OverlayControl
   agentTabs: AgentTabs
+  /** Новая вкладка агента - и проверка, что её соседи не покажут скрытую (HiddenTabsGuard). */
+  openTab: AgentTabs['open']
   /** Сессии IDE поменялись - окно значка покажет их. */
   sessionsChanged: () => void
   /** IDE назвала профиль Chrome этой копии позже welcome (ADR 0052). */
@@ -44,6 +51,19 @@ const tabIdsOf = (value: unknown): number[] => {
   return value.map(tabIdOf)
 }
 
+/** Кто оставил вкладку человеку; null - агент снова в ней работает. */
+const ownerOf = (value: unknown): TabOwner | null => {
+  if (value === null || value === undefined) return null
+
+  const { id, title } = value as Partial<TabOwner>
+
+  if (typeof id !== 'string' || !id) {
+    throw new MethodError('bad-request', 'owner must name a conversation.')
+  }
+
+  return { id, title: String(title ?? '').slice(0, 80) }
+}
+
 /**
  * Методы, которые зовёт IDE (browser-protocol: BrowserMethods). Отладчик вкладки помнит все
  * IDE, которые его подключили (dev и установленная могут держать одну вкладку): отключается
@@ -64,6 +84,24 @@ export const createMethods = (deps: MethodDeps) => {
     owners.delete(tabId)
 
     return deps.debuggers.detach(tabId)
+  }
+
+  /** Вкладки и группы профиля с тем, что IDE не увидит сама: общая группа и оставленные вкладки. */
+  const listing = async (channel: HostChannel): Promise<BrowserMethods['tabs.list']['result']> => {
+    const [{ tabs, ...rest }, marks] = await Promise.all([
+      listTabs(),
+      deps.agentTabs.marks(channel),
+    ])
+
+    return {
+      ...rest,
+      tabs: tabs.map((tab) => {
+        const left = marks.ownerOf(tab.tabId)
+
+        return left ? { ...tab, left } : tab
+      }),
+      agentGroupId: marks.agentGroupId,
+    }
   }
 
   const cdp = async (
@@ -87,32 +125,30 @@ export const createMethods = (deps: MethodDeps) => {
 
     switch (request.method) {
       case 'tabs.list':
-        return listTabs()
+        return listing(channel)
       case 'tabs.get':
         return getTab(tabIdOf(request.params.tabId))
-      case 'tabs.open': {
-        const groupTitle = String(request.params.groupTitle ?? '').slice(0, 80)
-        const opened = await openTab({
+      case 'tabs.open':
+        // groupId и groupTitle - для прежних сборок: группа здесь одна, и её находит AgentGroup.
+        return deps.openTab(channel, {
           url: String(request.params.url ?? ''),
-          groupId: typeof request.params.groupId === 'number' ? request.params.groupId : null,
-          groupTitle,
-          keep: request.params.keep === true,
+          hidden: request.params.keep === true,
         })
-
-        await deps.agentTabs.opened(channel, opened.tab, opened.groupId, groupTitle)
-
-        return opened
-      }
-      case 'tabs.close': {
-        const tabIds = tabIdsOf(request.params.tabIds)
-
-        await closeTabs(tabIds)
-        await deps.agentTabs.closed(tabIds)
+      case 'tabs.close':
+        await deps.agentTabs.close(tabIdsOf(request.params.tabIds))
 
         return null
-      }
+      case 'tabs.leave':
+        await deps.agentTabs.leave(
+          channel,
+          tabIdOf(request.params.tabId),
+          ownerOf(request.params.owner),
+        )
+
+        return null
       case 'tabs.ungroup':
-        return ungroupTabs(tabIdsOf(request.params.tabIds))
+        // Прежняя IDE так выводит из группы чужие вкладки, а в общей это вкладки соседних агентов.
+        return null
       case 'debugger.attach': {
         const tabId = tabIdOf(request.params.tabId)
 

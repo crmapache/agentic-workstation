@@ -511,13 +511,18 @@ CU, BU, WT и свои через запятую, `shared/connector-aliases.ts`,
 `ELECTRON_RUN_AS_NODE=1`), host переводит кадры в строки JSON по unix-сокету
 `~/.agentic-workstation/browser/<профиль IDE>.sock`. В главном процессе (`main/browser/`) -
 `BrowserHub` (сокет, профили Chrome по hello, запросы с тайм-аутом, события), `BrowserAgent`
-(сессия на разговор: оранжевая группа вкладок, свои и взятые по ссылке вкладки; отладчик,
-рамка и курсор - только пока разговор работает, `tab-rest.ts`, [ADR 0065](adr/0065-agent-marks-only-while-working.md); процесс разговора, который кончился, ждёт следующий - `SessionLaunches`; конец
+(сессия на разговор: свои и взятые по ссылке вкладки; отладчик, рамка и курсор - только пока
+разговор работает, `tab-rest.ts`, [ADR 0065](adr/0065-agent-marks-only-while-working.md); с концом
+хода вкладки агента закрываются, кроме оставленных человеку `leave_open`,
+[ADR 0273](adr/0273-one-shared-chrome-tab-group.md); процесс разговора, который кончился, ждёт следующий - `SessionLaunches`; конец
 по `finish`, Stop, закрытой вкладке разговора), `TabControl` (отладчик, рамка, конец сессии,
 сверка вкладок с вернувшимся профилем), `DebugBarControl` (плашка отладчика Chrome: браузеры с
 расширением - родители процессов host, запущены ли с ключом `--silent-debugger-extension-api`,
 перезапуск без плашки по кнопке коннектора - `debug-bar*.ts`, `proc-args.ts`,
-[ADR 0180](adr/0180-chrome-debug-bar-quiet-restart.md)) и действия поверх сырых
+[ADR 0180](adr/0180-chrome-debug-bar-quiet-restart.md)). Группа вкладок одна на профиль Chrome,
+«AW»: в ней вкладки всех разговоров, проверок и обеих IDE, ведёт её расширение (`agent-group.ts` -
+группа, `agent-state.ts` - чьи вкладки, `agent-store.ts` - память между перезапусками,
+`quiet-tabs.ts` - скрытые вкладки проверок не становятся активными). Дальше - действия поверх сырых
 команд CDP: снимок из дерева доступности со ссылками `e12` (`ax-snapshot.ts`), с документами
 iframe под их строкой и ссылками `f2e7` (`page-frames.ts`: фреймы других процессов - своими
 сессиями, их расширение подключает само; кадр `about:srcdoc` с хвостом адреса Chrome считает
@@ -672,7 +677,15 @@ xterm.js (`features/terminal`), место в колонке - `workbench/Termin
 круг ожидания правка не пускает (`assertBlockers`, `TrackerTree.reaches`). Сделанный круг
 повторяющейся отпускает ждущих отметкой `released` у них (`tracker-complete.ts`). Продолжения
 прежних версий (поле `parent`) переводит в задачи `healFollowUps` (`tracker-follow-ups.ts`) после
-любой перемены книги.
+любой перемены книги. Кроме задач, карточка ждёт обстоятельства словами - ответ человека, релиз, доступ
+([ADR 0274](adr/0274-tracker-card-waits-for-obstacles.md)): в виде карточки - `obstacles`, в записи -
+своё поле `obstacle:<id>` на каждое (`tracker-obstacles.ts`), на плитке и в окне - пункты с галочкой
+(`ObstacleList`); держит ли карточку хоть что-то - одно правило `isHeld` (`shared/tracker-waits.ts`).
+Задачи группы расставляет ИИ пунктом «Sort with AI» ([ADR 0275](adr/0275-tracker-sort-with-ai.md)):
+в фоне на общем `AiWritings` (`tracker-sorts.ts`, вопрос - `tracker-sort-prompt.ts`, порядок по ответу -
+`tracker-sort-order.ts`), одной правкой `group.sort`; плашка - в колонке (`SortNotice`), объяснение и
+«Undo» - в углу (`tracker:sorted`), кто сортирует - цепочка из Settings → Tracker
+(`IdePrefs.trackerSortAi`, вопрос по ней - `providers/ask-chain.ts`, общий с Commit and push).
 Ряд групп потока встаёт к первой колонке с работой на сегодня: невыполненное без срока, со
 сроком сегодня или просроченное, «в работе»; срок впереди ряд не держит, а когда вся работа
 впереди - к колонке ближайшего срока (поток без карточек - в начало, всё сделано - в конец). Пока
@@ -695,7 +708,7 @@ xterm.js (`features/terminal`), место в колонке - `workbench/Termin
 ИИ находит карточку инструментом `tracker_card` (`TrackerService.cardByNumber`). Поиск по доске
 ([ADR 0264](adr/0264-tracker-search.md)) - поле у правого края ряда вкладок (`TrackerSearch`, ⌘F -
 `isFindKey`): ищет главный процесс по записям на каждую букву (`tracker:search`,
-`tracker-search.ts`) - номер, заголовок, подзаголовок, описание, комментарии, имена вкладки, потока
+`tracker-search.ts`) - номер, заголовок, подзаголовок, обстоятельства, описание, комментарии, имена вкладки, потока
 и группы; разбор запроса и подсветка - одни с окном (`shared/tracker-search.ts`). Выбор открывает
 окно карточки, а доска встаёт к ней (`showCard` в `tracker.store.ts`, `useBoardReveal`, ряд вбок -
 `useRowScroll`); той же дорогой идёт кнопка уведомления. Перетаскивание доски - свой хук
@@ -986,7 +999,7 @@ Interval ([ADR 0219](adr/0219-task-interval-rhythm.md)) - шаг из `TASK_STEP
 `TaskBook.putSkip`), вывод - прогон с ним на месте `{{check}}` или блоком в конце (`runPrompt`).
 Браузер проверки - `check-bridge.ts`: HTTP на 127.0.0.1 с одноразовым ключом на время проверки, читает
 `browser/browser-checks.ts` агентом коннектора Browser (связь `BrowserChecksLink` в
-`BrowserRuntime`) - постоянная фоновая вкладка на адрес в группе «AW · Checks», только
+`BrowserRuntime`) - постоянная фоновая вкладка на адрес в общей группе «AW», только
 `Runtime.evaluate` без фокуса, рамки и курсора. Запуск со словами (кнопка `run` уведомления - слова
 человека `<person-words>`, `run_now` с текстом - слова агента `<agent-words>`) идёт без проверки, а
 пока прогон задания идёт, встаёт в очередь (`TasksState.queued`) и поднимается по его концу; пустой -
@@ -1406,6 +1419,8 @@ Updates (там же Check now, канал `updates:check`) и точкой на
 ([ADR 0048](adr/0048-windows.md)). Запускает его сторож после выхода IDE, с окном, а не тихо: на
 время установки снимает регистрацию host браузера, пишет каждый шаг в `update.log`, а если новая
 версия не встала - открывает старую ([ADR 0124](adr/0124-windows-update-visible-installer.md)).
+Сторож - PowerShell, который переживает IDE (`windows/lasting-powershell.ts`), и IDE выходит только
+после его ответа ([ADR 0272](adr/0272-windows-update-watcher-outlives-the-ide.md)).
 
 CLI провайдеров IDE не ставит, но следит за ними (`main/cli-updates/`,
 [ADR 0251](adr/0251-provider-cli-updates-in-side-menu.md)): раз в шесть часов находит CLI каждого

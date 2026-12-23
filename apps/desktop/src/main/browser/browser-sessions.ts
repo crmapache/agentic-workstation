@@ -12,13 +12,19 @@ export type HeldTab = {
   key: string
   profileKey: string
   tabId: number
-  /** Открыл агент (закроется на finish) или взял у человека по ссылке (отпустится). */
+  /** Открыл агент (закроется с концом хода) или взял у человека по ссылке (отпустится). */
   owned: boolean
   /**
    * Группа, в которой агент открыл вкладку; у взятой - -1. Вкладку, которую человек вытащил
-   * из этой группы, finish не закрывает: человек оставил её себе.
+   * из группы, IDE не закрывает: человек оставил её себе.
    */
   groupId: number
+  /**
+   * Агент оставил вкладку человеку (leave_open): now - в этом ходу, before - ход уже кончился.
+   * Работа в ней следующим ходом снимает отметку, а в том же ходу - нет: агент, проверивший
+   * оставленную форму снимком, иначе закрыл бы её сам (ADR 0273).
+   */
+  left: 'now' | 'before' | null
   /**
    * Отладчик подключён сейчас: в конце работы разговора и после минуты простоя он отключается,
    * вкладка остаётся (tab-rest.ts).
@@ -61,16 +67,17 @@ export type HeldTab = {
 }
 
 /**
- * Сессия браузера одного разговора (ADR 0040): своя группа вкладок и свои вкладки. Ключ -
+ * Сессия браузера одного разговора (ADR 0040): свои вкладки в общей группе (ADR 0273). Ключ -
  * разговор (вкладка панели, сессия сценария), а не процесс: процесс разговора сменяется
  * (перезапуск ради коннекторов, другой аккаунт, сон), а работа в браузере продолжается. Два
- * разговора не делят ни группу, ни вкладки.
+ * разговора делят группу, но не вкладки.
  */
 export type BrowserSession = {
   id: string
+  /** Чья сессия - строкой окна расширения, рядом с её Stop. */
   title: string
-  /** Где живёт группа сессии: профиль Chrome и id группы; группы ещё нет - null. */
-  group: { profileKey: string; groupId: number } | null
+  /** Профиль Chrome, где сессия открывала вкладки последней: следующая - там же. */
+  profileKey: string | null
   tabs: Map<string, HeldTab>
   /** Вкладка по умолчанию для инструментов без явной вкладки - последняя взятая или открытая. */
   current: string | null
@@ -79,6 +86,8 @@ export type BrowserSession = {
    * вкладку у отладчика. В отличие от отказа после Stop, вызов при этом выполняется.
    */
   notes: string[]
+  /** Адреса вкладок, закрытых с концом прошлого хода: модель, вернувшись к ним, узнает, где они. */
+  closed: string[]
 }
 
 /** Что сделать с вкладками кончившейся сессии. */
@@ -110,6 +119,11 @@ export const heldTabOf = (
  */
 export class BrowserSessions {
   private readonly sessions = new Map<string, BrowserSession>()
+  /**
+   * Общая группа ИИ в каждом профиле, какой её видели последней (ADR 0273). Расширение находит её
+   * само; id нужен прежней его сборке, которая кладёт вкладку, куда скажут.
+   */
+  private readonly groups = new Map<string, number>()
 
   get(id: string): BrowserSession | null {
     return this.sessions.get(id) ?? null
@@ -120,8 +134,8 @@ export class BrowserSessions {
   }
 
   /**
-   * Сессия запуска; новая получает имя группы. Такое имя уже у живой сессии (два разговора в
-   * одном проекте) - с номером, чтобы человек отличал группы.
+   * Сессия разговора. Такое имя уже у живой сессии (два разговора в одном проекте) - с номером: в
+   * окне расширения у каждой свой Stop, и строки должны различаться. В имя группы оно не идёт.
    */
   ensure(id: string, title: string): BrowserSession {
     const existing = this.sessions.get(id)
@@ -136,10 +150,11 @@ export class BrowserSessions {
     const session: BrowserSession = {
       id,
       title: unique,
-      group: null,
+      profileKey: null,
       tabs: new Map(),
       current: null,
       notes: [],
+      closed: [],
     }
 
     this.sessions.set(id, session)
@@ -168,6 +183,7 @@ export class BrowserSessions {
       tabId,
       owned,
       groupId: -1,
+      left: null,
       attached: false,
       framed: false,
       offline: false,
@@ -196,28 +212,31 @@ export class BrowserSessions {
     return tab
   }
 
-  /** Человек закрыл вкладку: убрать её из сессии, которая её держала. */
-  tabClosed(profileKey: string, tabId: number): BrowserSession | null {
+  /** Вкладку закрыли не мы: убрать её из сессии, которая её держала. */
+  tabClosed(profileKey: string, tabId: number): { session: BrowserSession; tab: HeldTab } | null {
     const key = tabKey(profileKey, tabId)
     const session = this.holderOf(key)
+    const tab = session && this.drop(session, key)
 
-    if (session) this.drop(session, key)
+    return session && tab ? { session, tab } : null
+  }
 
-    return session
+  groupIn(profileKey: string): number | null {
+    return this.groups.get(profileKey) ?? null
+  }
+
+  /** Где сейчас общая группа профиля; null - её нет. */
+  groupSeen(profileKey: string, groupId: number | null): void {
+    if (groupId === null) this.groups.delete(profileKey)
+    else this.groups.set(profileKey, groupId)
   }
 
   /**
-   * Человек закрыл группу: сессия её забывает и следующую вкладку откроет в новой группе, а
-   * не воскресит старую молча.
+   * Группы больше нет: её закрыл человек или ушла последняя вкладка. Она одна на все сессии, и
+   * следующая вкладка любой из них заводит новую, а не ищет закрытую.
    */
-  groupClosed(profileKey: string, groupId: number): BrowserSession | null {
-    const session = this.all().find(
-      (item) => item.group?.profileKey === profileKey && item.group.groupId === groupId,
-    )
-
-    if (session) session.group = null
-
-    return session ?? null
+  groupClosed(profileKey: string, groupId: number): void {
+    if (this.groups.get(profileKey) === groupId) this.groups.delete(profileKey)
   }
 
   /** Вкладки профиля у всех сессий - с сессией, которая держит каждую. */
@@ -251,20 +270,45 @@ export class BrowserSessions {
     session.current = [...session.tabs.keys()].filter((item) => item !== key).at(-1) ?? null
   }
 
-  /** Сессия кончилась: её вкладки - какие закрыть (открыл агент) и какие отпустить. */
-  end(id: string): SessionEnd | null {
+  /**
+   * Сессия кончилась: её вкладки - какие закрыть (открыл агент) и какие отпустить. keepLeft -
+   * оставленные человеку остаются, и сессия с ними: разговор ещё может к ним вернуться.
+   */
+  end(id: string, keepLeft = false): SessionEnd | null {
     const session = this.sessions.get(id)
 
     if (!session) return null
 
-    this.sessions.delete(id)
+    const tabs = [...session.tabs.values()].filter((tab) => !(keepLeft && tab.left))
 
-    const tabs = [...session.tabs.values()]
+    for (const tab of tabs) this.drop(session, tab.key)
+
+    if (!session.tabs.size) this.sessions.delete(id)
 
     return { owned: tabs.filter((tab) => tab.owned), taken: tabs.filter((tab) => !tab.owned) }
   }
 
-  /** Сессии для окна расширения одного профиля: имя группы и вкладки этого профиля. */
+  /**
+   * Ход кончился (ADR 0273): вкладки, которые агент открыл и не оставил человеку, уходят из
+   * сессии. Взятые у человека и оставленные ему остаются.
+   */
+  endTurn(id: string): HeldTab[] {
+    const session = this.sessions.get(id)
+
+    if (!session) return []
+
+    const own = [...session.tabs.values()].filter((tab) => tab.owned)
+    const done = own.filter((tab) => !tab.left)
+
+    for (const tab of own) if (tab.left) tab.left = 'before'
+    for (const tab of done) this.drop(session, tab.key)
+
+    if (done.length) session.closed = done.map((tab) => tab.url).filter(Boolean)
+
+    return done
+  }
+
+  /** Сессии для окна расширения одного профиля: чьи они и их вкладки в этом профиле. */
   summaries(profileKey: string): SessionSummary[] {
     return this.all().flatMap((session) => {
       const tabIds = [...session.tabs.values()]

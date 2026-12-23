@@ -3,7 +3,8 @@ import { clsx } from 'clsx'
 import { Lock } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
-import { numberedTitle } from '@shared/tracker-link'
+import { numberedTitle } from '@shared/tracker-text'
+import { openWaits } from '@shared/tracker-waits'
 
 import { letterCase } from '@agentic-workstation/ui/Badge.utils'
 import { ChoiceMark } from '@agentic-workstation/ui/ChoiceMark'
@@ -29,7 +30,7 @@ export const CardView = ({ card, today, onToggleDone }: CardViewProps) => {
   // Решается при открытии: первый комментарий, отправленный отсюда, не сворачивает описание, которое
   // человек читает.
   const [folds] = useState(card.comments > 0)
-  const waits = card.blockers.filter((one) => !one.done)
+  const waits = openWaits(card)
 
   return (
     <div className={styles.view}>
@@ -40,7 +41,7 @@ export const CardView = ({ card, today, onToggleDone }: CardViewProps) => {
             <span className={styles.lockText}>
               {t('tracker.cardModal.waitLine', {
                 count: waits.length,
-                cards: waits.map((one) => numberedTitle(one)).join(', '),
+                waits: waits.join(', '),
               })}
             </span>
           </p>

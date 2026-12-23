@@ -1,4 +1,5 @@
 import type { TrackerBoard } from '@shared/tracker'
+import type { TrackerSorting } from '@shared/tracker-sort'
 import type { Project } from '@shared/workspace'
 import { useQuery, useQueryClient, keepPreviousData } from '@tanstack/react-query'
 
@@ -69,8 +70,16 @@ export const useTrackerFilePreview = (
     staleTime: (query) => (query.state.data ? Infinity : 0),
   })
 
+/** Сортировки групп ИИ (ADR 0275), которые идут или отказали, - всех проектов. */
+export const useTrackerSortings = () =>
+  useQuery({
+    queryKey: QUERY_KEYS.trackerSortings,
+    queryFn: () => invoke('tracker:sortings'),
+    staleTime: Infinity,
+  })
+
 /**
- * Подписка трекера, одна на окно: доска - в кэш, комментарии проекта и найденное поиском
+ * Подписка трекера, одна на окно: доска и сортировки - в кэш, комментарии проекта и найденное поиском
  * перечитываются - их в событии нет, а перемена доски бывает и их переменой (новый комментарий,
  * файл доехал).
  */
@@ -84,4 +93,7 @@ export const useTrackerSync = () => {
     })
     void queryClient.invalidateQueries({ queryKey: QUERY_KEYS.trackerSearchOf(board.projectPath) })
   })
+  useIpcEvent('tracker:sortingsChanged', (sortings) =>
+    queryClient.setQueryData<TrackerSorting[]>(QUERY_KEYS.trackerSortings, sortings),
+  )
 }

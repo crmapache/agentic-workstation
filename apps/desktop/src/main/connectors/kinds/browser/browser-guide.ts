@@ -8,6 +8,8 @@
  * открывала свои там, где он ждал работы в своей), но работать в своей вкладке, даже если
  * такая страница уже открыта. Вкладку человека модель берёт, только когда он сказал об этом
  * прямо, косвенно или это ясно по делу (дозаполнить начатую им форму, продолжить начатое им).
+ * Свои вкладки закрываются с концом хода сами (ADR 0273), поэтому модель должна знать об этом до
+ * того, как оставит человеку форму или черновик.
  *
  * Сообщения людям (ADR 0095): без абзацев модель писала их одной строкой - боялась, что перевод
  * строки отправит сообщение. Теперь type переносит строку Shift+Enter и показывает поле
@@ -37,7 +39,7 @@ export const SEND_RULE =
 export const BROWSER_GUIDE = [
   "The user watches your pointer click and type in their Chrome like a fast person. Act on a page only with click, type, fill, select, press, hover and scroll; a whole form - one fill call. Use evaluate only to read or compute, never to click, type, tick, pick or submit: a script acts invisibly, the user can't follow it, and sites take it for a bot.",
   "Buttons that send, accept, decline, delete or pay: only by ref from a fresh snapshot; check the answer's clicked is what you meant.",
-  'Tabs: first see what the user has open (tabs), then work in your own tab (open), even if the page is open in theirs. Take a tab of theirs (take) only when they ask, directly or indirectly, or the context makes it clear: they half-filled a form or started something there and ask you to go on.',
+  'Tabs: first see what the user has open (tabs), then work in your own tab (open), even if the page is open in theirs. Take a tab of theirs (take) only when they ask, directly or indirectly, or the context makes it clear: they half-filled a form or started something there and ask you to go on. Tabs you opened close when your turn ends: leave_open keeps one that waits for the user (a filled form, a draft to approve, a sign-in page waiting for their code).',
   'Messages to people: write paragraphs like a person; type makes line breaks Shift+Enter; check the field picture it returns and the chat.',
   SEND_RULE,
   'Several actions you can plan from one snapshot (click a search field, type, press Enter, wait) - one steps call. The Scroll line tells what lies past the window edge: scroll there before you decide something is missing.',

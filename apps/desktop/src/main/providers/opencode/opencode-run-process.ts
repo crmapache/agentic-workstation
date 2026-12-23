@@ -1,6 +1,7 @@
 import type { ModelInfo } from '@shared/conversation'
 import type { TaskInstructions } from '@shared/tasks'
 
+import { idleAfterTurn } from '../run-idle'
 import { schemaNote } from '../run-stream/ask-once'
 import type { EnginePrompt } from '../run-stream/claude-stream'
 import {
@@ -100,6 +101,8 @@ export class OpenCodeRunProcess implements SessionProcess {
   private readonly questions = new Map<string, OpenCodeHeld>()
   private readonly turns: OpenCodeTurnTranslator
 
+  private readonly readIdle = idleAfterTurn(() => this.launched?.connectors?.idle())
+
   constructor(
     private readonly host: OpenCodeRunHost,
     private readonly spec: SessionSpec,
@@ -111,7 +114,7 @@ export class OpenCodeRunProcess implements SessionProcess {
       {
         emit: (message) => {
           if (!this.dead) wires.onMessage(message)
-          if (message.type === 'result') this.launched?.connectors?.idle()
+          this.readIdle(message)
         },
         note: (who, said) => this.journal?.note(who, said),
       },

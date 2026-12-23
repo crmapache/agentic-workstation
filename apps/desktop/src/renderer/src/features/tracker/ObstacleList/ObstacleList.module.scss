@@ -1,0 +1,59 @@
+@use '@agentic-workstation/ui/mixins' as *;
+
+// Пункты один под другим во всю ширину места: полосы ожидания на плитке или колонки свойств окна.
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0-5);
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+// Пункт - кнопка: галочка у первой строки текста, текст переносится. Подложка по наведению - как у
+// строки связанной карточки (CardRefList): пункты и строки стоят одним списком.
+.row {
+  @include button-reset;
+  @include interactive-surface;
+
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  width: 100%;
+  min-width: 0;
+  padding: var(--space-1) var(--space-1-5);
+  border-radius: var(--radius-sm);
+  color: var(--color-fg);
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-normal);
+  text-align: left;
+}
+
+.mark {
+  @include mark-on-first-line(var(--size-icon-md));
+
+  display: flex;
+  flex: none;
+}
+
+.text {
+  @include first-line-cap-centered;
+
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+// На плитке - не выше трёх строк: длинное обстоятельство целиком читают в окне карточки.
+.compact {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+// Случилось - зачёркнуто и тише, но на своём месте.
+.done {
+  color: var(--color-fg-subtle);
+  text-decoration: line-through;
+}

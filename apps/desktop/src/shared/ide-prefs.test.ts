@@ -32,6 +32,18 @@ describe('общие настройки IDE', () => {
     expect(parseIdePrefs({ commitAi: [] }).commitAi).toEqual(DEFAULT_IDE_PREFS.commitAi)
   })
 
+  it('сортировка трекера: своя цепочка, по умолчанию - Opus с большим усилием', () => {
+    expect(parseIdePrefs({}).trackerSortAi).toEqual([
+      { provider: 'claude', model: 'opus', effort: 'xhigh' },
+    ])
+    expect(
+      parseIdePrefs({ trackerSortAi: [{ provider: 'codex', model: '', effort: 'high' }] }),
+    ).toMatchObject({
+      trackerSortAi: [{ provider: 'codex', model: '', effort: 'high' }],
+      commitAi: DEFAULT_IDE_PREFS.commitAi,
+    })
+  })
+
   it('возврат к чату после Computer Use включён, пока человек его не выключил', () => {
     expect(DEFAULT_IDE_PREFS.returnAfterComputer).toBe(true)
     expect(parseIdePrefs({ returnAfterComputer: false }).returnAfterComputer).toBe(false)

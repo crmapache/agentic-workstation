@@ -31,6 +31,7 @@ const card = (
       ? null
       : { scenarioId: 'fix', scope: 'project', provider: null, inputs: {} },
   blockedBy: Object.keys(waits),
+  obstacles: [],
   autoRun: false,
   doneAt: null,
   run: extra.run ?? null,
@@ -95,6 +96,16 @@ describe('порядок отправки в очередь (ADR 0230)', () => {
     expect(ids(queuePlan(waiting, 'q1', lookup).send)).toEqual(['summary'])
     expect(ids(queuePlan(waiting, 'q2', lookup).waiting)).toEqual(['summary'])
     expect(ids(queuePlan(waiting, null, lookup).waiting)).toEqual(['summary'])
+  })
+
+  it('обстоятельство (ADR 0274) очередь не сделает: карточка остаётся, пока оно не случилось', () => {
+    const held = (done: boolean) => ({
+      ...card('merge'),
+      obstacles: [{ id: 'o', text: 'ответ Кори', done }],
+    })
+
+    expect(ids(queuePlan([held(false), card('b')], null, () => null).waiting)).toEqual(['merge'])
+    expect(ids(queuePlan([held(true)], null, () => null).send)).toEqual(['merge'])
   })
 
   it('две ждут друг друга - обе остаются', () => {

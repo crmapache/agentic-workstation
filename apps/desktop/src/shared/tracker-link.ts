@@ -1,6 +1,7 @@
 import type { DraftChip } from './message-draft'
 import type { TrackerCard, TrackerCardFields } from './tracker'
-import { cardText } from './tracker-text'
+import { cardText, numberedTitle } from './tracker-text'
+import { openWaits } from './tracker-waits'
 
 /**
  * Ссылка на карточку трекера (ADR 0113): человек кладёт её в чат любого провайдера IDE, модель
@@ -31,10 +32,6 @@ export const cardNumberIn = (reference: string): number | null => {
 
   return number > 0 ? number : null
 }
-
-/** Номер перед заголовком - так карточку подписывают плитка, окно и чип: «#412 Заголовок». */
-export const numberedTitle = (card: { title: string; number: number | null }): string =>
-  card.number === null ? card.title : `#${card.number} ${card.title}`
 
 type CardSource = Pick<TrackerCardFields, 'title' | 'subtitle' | 'description'> & {
   id: string
@@ -95,14 +92,17 @@ export const groupIdOf = (reference: string): string => {
 export const GROUP_REFERENCE_NOTE =
   'A whole group (column) of the tracker board: this reference means all of its tasks together, in board order, not one of them. A task in full: tracker_card with its link; the group anew: tracker_group with the group link. When you do these tasks, close each one yourself as soon as it is done and checked, without being asked: tracker_save_card with its link as id and done: true; if something is left or waits for the user, keep it open and say what in a comment (tracker_comment).'
 
-type GroupTask = Pick<TrackerCard, 'id' | 'number' | 'title' | 'done' | 'doing' | 'blockers'>
+type GroupTask = Pick<
+  TrackerCard,
+  'id' | 'number' | 'title' | 'done' | 'doing' | 'blockers' | 'obstacles'
+>
 
 /** Состояние задачи словами для модели: сделана, ждёт кого-то, в работе или к работе. */
 const taskState = (card: GroupTask): string => {
-  const waits = card.blockers.filter((one) => !one.done)
+  const waits = openWaits(card)
 
   if (card.done) return 'done'
-  if (waits.length > 0) return `waits for ${waits.map((one) => numberedTitle(one)).join('; ')}`
+  if (waits.length > 0) return `waits for ${waits.join('; ')}`
 
   return card.doing ? 'in progress' : 'to do'
 }

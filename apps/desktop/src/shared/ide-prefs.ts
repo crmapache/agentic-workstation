@@ -38,7 +38,7 @@ export const PASTE_ALWAYS_FOLDS_CHARS = 100_000
 export type AiChoice = { provider: ProviderId; model: string; effort: EffortLevel | '' }
 
 /** Основной и до трёх запасных: дальше человек всё равно не станет ждать. */
-export const COMMIT_AI_MAX = 4
+export const AI_CHAIN_MAX = 4
 
 export type IdePrefs = {
   /** С какого числа строк вставка в поле разговора любого провайдера сворачивается в чип. */
@@ -48,6 +48,10 @@ export type IdePrefs = {
    * (лимит, нет CLI, ошибка) - спрашивается следующий. Всегда хотя бы один.
    */
   commitAi: AiChoice[]
+  /**
+   * Кто сортирует задачи группы трекера (ADR 0275) - такая же цепочка: основной и запасные.
+   */
+  trackerSortAi: AiChoice[]
   /**
    * Работа ИИ на компьютере кончилась - IDE выходит вперёд с её чатом (ADR 0130). Выключено -
    * окно остаётся, где было.
@@ -62,6 +66,8 @@ export type IdePrefsPatch = Partial<IdePrefs>
 export const DEFAULT_IDE_PREFS: IdePrefs = {
   pasteCollapse: DEFAULT_PASTE_COLLAPSE,
   commitAi: [{ provider: 'claude', model: '', effort: '' }],
+  // Порядок дел - суждение, а не пересказ: сильная модель с большим усилием, и ждут её в фоне.
+  trackerSortAi: [{ provider: 'claude', model: 'opus', effort: 'xhigh' }],
   returnAfterComputer: true,
   clockFormat: DEFAULT_CLOCK_FORMAT,
 }
@@ -86,8 +92,8 @@ const aiChoice = (value: unknown): AiChoice | null => {
 }
 
 /**
- * Цепочка «основной и запасные» из записи (Commit and push, чтение календаря): негодные звенья
- * выпадают, лишние за COMMIT_AI_MAX - тоже; пустая или не список - undefined.
+ * Цепочка «основной и запасные» из записи (Commit and push, сортировка трекера, чтение календаря):
+ * негодные звенья выпадают, лишние за AI_CHAIN_MAX - тоже; пустая или не список - undefined.
  */
 export const parseAiChain = (value: unknown): AiChoice[] | undefined => {
   if (!Array.isArray(value)) return undefined
@@ -95,7 +101,7 @@ export const parseAiChain = (value: unknown): AiChoice[] | undefined => {
   const chain = value
     .map(aiChoice)
     .filter((choice) => choice !== null)
-    .slice(0, COMMIT_AI_MAX)
+    .slice(0, AI_CHAIN_MAX)
 
   return chain.length > 0 ? chain : undefined
 }
@@ -107,6 +113,7 @@ export const parseIdePrefs = (value: unknown, base: IdePrefs = DEFAULT_IDE_PREFS
   return {
     pasteCollapse: lines(input['pasteCollapse']) ?? base.pasteCollapse,
     commitAi: parseAiChain(input['commitAi']) ?? base.commitAi,
+    trackerSortAi: parseAiChain(input['trackerSortAi']) ?? base.trackerSortAi,
     returnAfterComputer:
       typeof input['returnAfterComputer'] === 'boolean'
         ? input['returnAfterComputer']

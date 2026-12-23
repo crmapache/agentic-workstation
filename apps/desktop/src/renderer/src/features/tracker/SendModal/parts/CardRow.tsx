@@ -1,7 +1,8 @@
 import clsx from 'clsx'
 import { useTranslation } from 'react-i18next'
 
-import { numberedTitle } from '@shared/tracker-link'
+import { numberedTitle } from '@shared/tracker-text'
+import { openWaits } from '@shared/tracker-waits'
 
 import { letterCase } from '@agentic-workstation/ui/Badge.utils'
 
@@ -13,18 +14,14 @@ import { CardNumber } from '../../CardNumber/CardNumber'
 /**
  * Строка карточки в списке отправки: место в очереди, номер с заголовком (ADR 0229) и её сценарий.
  * Карточка без сценария - бледная, с «Skipped»: в очереди она встанет пометкой, и очередь пройдёт
- * мимо. Ждущая (ADR 0230) - бледная без места, справа - кого она ждёт.
+ * мимо. Ждущая (ADR 0230) - бледная без места, справа - чего она ждёт.
  */
 export const CardRow = ({ card, index }: CardRowProps) => {
   const { t } = useTranslation()
   const name = useScenarioName(card.scenario)
-  const waits = card.blockers
-    .filter((one) => !one.done)
-    .map((one) => numberedTitle(one))
-    .join(', ')
   const note =
     index === null
-      ? t('tracker.send.waits', { cards: waits })
+      ? t('tracker.send.waits', { waits: openWaits(card).join(', ') })
       : card.scenario
         ? name
         : t('tracker.send.passed')

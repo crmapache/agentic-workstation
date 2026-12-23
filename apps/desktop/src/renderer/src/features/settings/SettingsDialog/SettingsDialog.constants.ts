@@ -5,6 +5,7 @@ import {
   Volume2,
   AudioLines,
   CalendarDays,
+  SquareKanban,
   CircleArrowUp,
   MessageSquare,
   GitCommitHorizontal,
@@ -18,6 +19,7 @@ import { ChatPane } from './parts/ChatPane'
 import { GitPane } from './parts/GitPane'
 import { ServiceAiPane } from './parts/ServiceAiPane'
 import { SoundsPane } from './parts/SoundsPane'
+import { TrackerPane } from './parts/TrackerPane'
 import { UpdatesPane } from './parts/UpdatesPane'
 import { VoicePane } from './parts/VoicePane'
 
@@ -32,6 +34,7 @@ export const SECTIONS: Record<SettingsSection, { icon: LucideIcon; Pane: Compone
   ai: { icon: Bot, Pane: ServiceAiPane },
   voice: { icon: AudioLines, Pane: VoicePane },
   git: { icon: GitCommitHorizontal, Pane: GitPane },
+  tracker: { icon: SquareKanban, Pane: TrackerPane },
   calendar: { icon: CalendarDays, Pane: CalendarPane },
   updates: { icon: CircleArrowUp, Pane: UpdatesPane },
 }

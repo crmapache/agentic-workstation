@@ -53,7 +53,7 @@ export const BROWSER_PAGE_TOOLS: NativeTool<BrowserAgent>[] = [
   {
     name: 'open',
     description:
-      "Open a new tab in the user's Chrome, in this conversation's own tab group: a URL or a blank tab. It opens in the background - the user's current tab and focus stay. The new tab becomes your current tab.",
+      'Open a new tab in the user\'s Chrome: a URL or a blank tab. It opens in the background, in the orange "AW" tab group shared by all conversations - the user\'s current tab and focus stay. The new tab is yours and becomes your current tab; other tabs of the group belong to other conversations or the user. Your tabs close by themselves when your turn ends (background agents of yours still at work keep them open): to leave one for the user, call leave_open.',
     access: 'write',
     inputSchema: schema({
       url: {
@@ -218,9 +218,30 @@ export const BROWSER_PAGE_TOOLS: NativeTool<BrowserAgent>[] = [
     },
   },
   {
+    name: 'leave_open',
+    description:
+      'Leave a tab you opened to the user after your turn: a form you filled for them to check and submit, a draft they read before it is sent, a sign-in page waiting for their code. Only when the user has something to do in that tab: every other tab you opened closes when your turn ends. A left tab closes when you work in it again and end that turn without leaving it again, when the user closes it or this conversation, or after a day without the user looking at it. Tell the user what waits for them there.',
+    access: 'write',
+    inputSchema: schema({ ...TAB_PROPERTY }),
+    run: (args, agent, call) => {
+      const { tab, left } = agent.leaveOpen(agentCall(call), tabArg(args))
+
+      return Promise.resolve({
+        tab: formatTabReference({
+          profileKey: tab.profileKey,
+          tabId: tab.tabId,
+          launch: tab.launch || null,
+        }),
+        left: left
+          ? 'stays open for the user after your turn'
+          : "it is the user's own tab, it stays",
+      })
+    },
+  },
+  {
     name: 'finish',
     description:
-      'Finish your work in the browser: close the tabs you opened and your tab group, release the tabs you took (no frame, no debugger). Call it when the browser part of the task is done.',
+      'Finish your work in the browser before your turn ends: close the tabs you opened, except those left with leave_open, and release the tabs you took (no frame, no debugger). Tabs of other conversations and of the user in the same group are not touched.',
     access: 'write',
     inputSchema: schema({}),
     run: (_args, agent, call) => agent.finishCall(agentCall(call)),

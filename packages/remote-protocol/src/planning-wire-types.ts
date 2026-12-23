@@ -108,6 +108,11 @@ export type TrackerCardSummaryWire = {
   done: boolean
   blocked: boolean
   waits: (number | null)[]
+  /**
+   * Чего ещё ждёт, кроме задач (ADR 0274): тексты обстоятельств, которые не случились. Нет поля -
+   * IDE старше.
+   */
+  obstacles?: string[] | undefined
   run: string | null
   /** Открытые пункты лога (ADR 0237). Нет поля - IDE старше. */
   checks?: TrackerChecksWire | undefined
@@ -218,6 +223,8 @@ export type TrackerCardWire = TrackerCardSummaryWire & {
   doneAt: number | null
   blockers: TrackerRefWire[]
   unblocks: TrackerRefWire[]
+  /** Все обстоятельства карточки, и случившиеся (ADR 0274). Нет поля - IDE старше. */
+  allObstacles?: { text: string; done: boolean }[] | undefined
   scenario: { name: string | null } | null
   clock: ClockFormatWire
   /** Лог карточки (ADR 0236), старые сверху, последние сколько влезло. Нет поля - IDE старше. */

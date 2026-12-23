@@ -1,8 +1,9 @@
 import { it, expect, describe, afterEach } from 'vitest'
 
 import { BrowserAgent } from './browser-agent'
-import { CHECK_GROUP, BrowserChecks, guardedExpression } from './browser-checks'
+import { BrowserChecks, guardedExpression } from './browser-checks'
 import type { CheckRead } from './browser-checks'
+import { BrowserError } from './browser-error'
 import { FakeHub } from './__fixtures__/fake-hub'
 
 /**
@@ -54,7 +55,7 @@ describe('BrowserChecks', () => {
 
     const opened = hub.requests.find((request) => request.method === 'tabs.open')
 
-    expect(opened?.params).toMatchObject({ groupTitle: CHECK_GROUP, keep: true })
+    expect(opened?.params).toMatchObject({ groupTitle: 'AW', keep: true })
     expect(methods(hub)).toContain('cdp Runtime.evaluate')
     expect(methods(hub)).not.toContain('cdp Emulation.setFocusEmulationEnabled')
     expect(methods(hub)).not.toContain('overlay.frame')
@@ -99,6 +100,89 @@ describe('BrowserChecks', () => {
 
     expect(methods(hub).filter((method) => method === 'tabs.open')).toHaveLength(2)
     expect(hub.tab('work', tabId)).toBeUndefined()
+  })
+
+  /** Страница отвечает на выражения по списку: null - молчит, пока её не бросят ждать. */
+  const answering = (hub: FakeHub, answers: ((expression: string) => unknown)[]) => {
+    const asked: string[] = []
+
+    hub.cdp.set('Runtime.evaluate', (params) => {
+      asked.push(String(params['expression']))
+
+      const answer = (answers.shift() ?? (() => 'Teams'))(asked.at(-1) ?? '')
+
+      if (answer === null)
+        throw new BrowserError('timeout', 'The browser did not answer cdp in time.')
+
+      return { result: { value: answer } }
+    })
+
+    return asked
+  }
+
+  it('замороженную Chrome вкладку будит до чтения: без этого чтение, которое ждёт сеть, не кончилось бы', async () => {
+    const { hub, checks } = setup()
+
+    await checks.read(read())
+
+    const order = methods(hub)
+
+    expect(order.indexOf('cdp Page.setWebLifecycleState')).toBeGreaterThan(
+      order.indexOf('debugger.attach'),
+    )
+    expect(order.indexOf('cdp Page.setWebLifecycleState')).toBeLessThan(
+      order.indexOf('cdp Runtime.evaluate'),
+    )
+  })
+
+  it('страница молчит и на «1» - зависла: сбой, вкладка закрыта, следующая проверка открывает новую', async () => {
+    const { hub, checks } = setup()
+
+    answering(hub, [() => null, () => null])
+    await expect(checks.read(read())).rejects.toThrow(/did not answer/)
+    expect(hub.calls('tabs.close')).toHaveLength(1)
+
+    // Процесс страницы убит до закрытия: иначе Chrome посадил бы в него и новую вкладку.
+    const order = methods(hub)
+
+    expect(order.indexOf('cdp Page.crash')).toBeGreaterThan(0)
+    expect(order.indexOf('cdp Page.crash')).toBeLessThan(order.indexOf('tabs.close'))
+
+    expect(await checks.read(read())).toBe('Teams')
+    expect(hub.calls('tabs.open')).toHaveLength(2)
+  })
+
+  it('долгое выражение на живой странице - сбой, но вкладка та же', async () => {
+    const { hub, checks } = setup()
+    const asked = answering(hub, [() => null, () => 1])
+
+    await expect(checks.read(read())).rejects.toThrow(/did not answer/)
+    expect(asked[1]).toBe('1')
+    expect(methods(hub)).not.toContain('cdp Page.crash')
+    expect(await checks.read(read())).toBe('Teams')
+    expect(hub.calls('tabs.open')).toHaveLength(1)
+    expect(hub.calls('tabs.close')).toHaveLength(0)
+    expect(hub.attached.size).toBe(0)
+  })
+
+  it('зависшую вкладку, которую человек смотрит сейчас, не закрывает', async () => {
+    const { hub, checks } = setup()
+
+    await checks.read(read())
+    hub.tab('work', hub.calls('debugger.attach')[0]?.params['tabId'] as number)!.active = true
+    answering(hub, [() => null, () => null])
+
+    await expect(checks.read(read())).rejects.toThrow(/did not answer/)
+    expect(hub.calls('tabs.close')).toHaveLength(0)
+  })
+
+  it('ошибка самого выражения вкладку не бракует', async () => {
+    const { hub, checks } = setup()
+
+    hub.cdp.set('Runtime.evaluate', () => ({ exceptionDetails: { text: 'Uncaught' } }))
+    await expect(checks.read(read())).rejects.toThrow()
+    expect(hub.calls('debugger.attach')).toHaveLength(1)
+    expect(hub.calls('tabs.close')).toHaveLength(0)
   })
 
   it('чужой адрес и выключенный коннектор - отказ без вкладки', async () => {

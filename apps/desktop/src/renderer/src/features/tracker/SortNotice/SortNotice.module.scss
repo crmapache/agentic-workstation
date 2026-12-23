@@ -1,0 +1,34 @@
+@use '@agentic-workstation/ui/mixins' as *;
+@include breathing-keyframes;
+
+// Плашка - ширины карточек под ней: ширину колонки задают они, и длинные слова отказа переносятся, а
+// не раздвигают колонку на весь ряд.
+.notice {
+  width: var(--size-tile-min);
+}
+
+.sorting {
+  @include breathing;
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+// Часы ожидания - показание прибора: консольный шрифт, ровные цифры.
+.elapsed {
+  @include code-font;
+
+  font-size: var(--font-size-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+// Слова провайдеров об отказе - не длиннее трёх строк: колонка узкая, целиком они в подсказке.
+.detail {
+  display: -webkit-box;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}

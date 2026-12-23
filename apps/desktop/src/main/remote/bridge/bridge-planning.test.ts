@@ -147,6 +147,10 @@ describe('трекер с телефона (ADR 0232)', () => {
             { id: 'a', number: 7, title: 'Ship it', done: true },
             { id: 'c', number: null, title: 'Fix', done: false },
           ],
+          obstacles: [
+            { id: 'o1', text: 'Reply from Kory', done: false },
+            { id: 'o2', text: 'Access', done: true },
+          ],
           run: { queueId: 'q', itemId: 'i', state: 'running', sentAt: 1 },
           repeat: { every: 1, unit: 'week', weekdays: [5], start: '2026-12-18', fromDone: false },
           description: `Logs in ${PROJECT_PATH}/logs`,
@@ -161,7 +165,13 @@ describe('трекер с телефона (ADR 0232)', () => {
       ['a', 7, true],
       ['b', 8, false],
     ])
-    expect(cards[1]).toMatchObject({ blocked: true, waits: [null], run: 'running', repeat: true })
+    expect(cards[1]).toMatchObject({
+      blocked: true,
+      waits: [null],
+      obstacles: ['Reply from Kory'],
+      run: 'running',
+      repeat: true,
+    })
     expect(JSON.stringify(board)).not.toContain('/Users/')
   })
 

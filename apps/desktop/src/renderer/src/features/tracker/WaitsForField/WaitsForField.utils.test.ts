@@ -2,7 +2,15 @@ import { it, expect, describe } from 'vitest'
 
 import type { TrackerCard, TrackerBoard } from '@shared/tracker'
 
-import { boardSpots, chosenRefs, candidatesOf } from './WaitsForField.utils'
+import {
+  boardSpots,
+  chosenRefs,
+  candidatesOf,
+  spotByNumber,
+  withObstacle,
+  waitOptionsOf,
+  obstacleTextOf,
+} from './WaitsForField.utils'
 
 const card = (id: string, number: number, blockedBy: string[] = []): TrackerCard => ({
   id,
@@ -23,6 +31,7 @@ const card = (id: string, number: number, blockedBy: string[] = []): TrackerCard
   run: null,
   lock: null,
   blockedBy,
+  obstacles: [],
   blockers: [],
   blocked: false,
   unblocks: [],
@@ -92,5 +101,49 @@ describe('кого можно ждать (ADR 0230)', () => {
       { id: 'd', number: 4, title: 'Task d', done: false },
       { id: 'gone', number: null, title: 'gone', done: false },
     ])
+  })
+})
+
+describe('чего ещё можно ждать - словами (ADR 0274)', () => {
+  const spots = boardSpots(BOARD)
+
+  it('номер - поиск карточки, остальное - обстоятельство одной строкой', () => {
+    expect(obstacleTextOf('  ответ\n Кори ')).toBe('ответ Кори')
+    expect(obstacleTextOf('2 подписи')).toBe('2 подписи')
+    expect(['', '  ', '#', '#13', '13'].map(obstacleTextOf)).toEqual([null, null, null, null, null])
+    expect(spotByNumber(spots, '#13')?.card.id).toBe('c')
+    expect(spotByNumber(spots, '1')?.card.id).toBe('a')
+    expect(spotByNumber(spots, 'Task a')).toBeNull()
+    expect(spotByNumber(spots, '77')).toBeNull()
+  })
+
+  it('первым вариантом - набранное, за ним похожие карточки; у номера - одни карточки', () => {
+    const shown = (query: string) =>
+      waitOptionsOf(query, candidatesOf(spots, null, [], query, 30)).map((one) =>
+        one.kind === 'text' ? `«${one.text}»` : one.card.id,
+      )
+
+    expect(shown('task b')).toEqual(['«task b»', 'b'])
+    expect(shown('ответ Кори')).toEqual(['«ответ Кори»'])
+    expect(shown('#13')).toEqual(['c'])
+    expect(shown('')).toEqual(['a', 'b', 'c', 'd'])
+  })
+
+  it('то же обстоятельство второй раз не встаёт, а случившееся снова ждём; потолок держится', () => {
+    const one = { id: 'o', text: 'ответ', done: true }
+
+    expect(withObstacle([one], 'ответ', 'new')).toEqual([{ ...one, done: false }])
+    expect(withObstacle([one], 'релиз', 'new')).toEqual([
+      one,
+      { id: 'new', text: 'релиз', done: false },
+    ])
+
+    const full = Array.from({ length: 20 }, (_, index) => ({
+      id: `${index}`,
+      text: `${index}`,
+      done: false,
+    }))
+
+    expect(withObstacle(full, 'ещё', 'new')).toEqual(full)
   })
 })

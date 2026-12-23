@@ -4,7 +4,7 @@ import { Button } from '@agentic-workstation/ui/Button'
 import { Toast } from '@agentic-workstation/ui/Toast'
 
 import { useTrackerActions } from '../tracker.actions'
-import { DAY_TICK_MS, NOTICE_CLOSE_MS } from '../tracker.constants'
+import { DAY_TICK_MS, NOTICE_CLOSE_MS, SORTED_CLOSE_MS } from '../tracker.constants'
 import { useDueLabel, useFailureText } from '../tracker.hooks'
 import { useTrackerStore } from '../tracker.store'
 import { useNow } from '../../../lib/now.hooks'
@@ -12,8 +12,8 @@ import { objectKey } from '../../../lib/object-key'
 
 /**
  * Карточки трекера в углу окна: отказ правки или отправки (по коду) и «Undo» только что
- * удалённого или сдвинутой повторяющейся карточки. «Undo» уходит само, отказ висит, пока его не
- * закроют.
+ * удалённого, сдвинутой повторяющейся карточки или отсортированной ИИ группы (ADR 0275: с
+ * объяснением порядка). «Undo» уходит само, отказ висит, пока его не закроют.
  */
 export const TrackerNotice = () => {
   const { t } = useTranslation()
@@ -31,11 +31,20 @@ export const TrackerNotice = () => {
     new Date(now).setHours(0, 0, 0, 0),
   )
 
+  const sorted = undo?.kind === 'sort' ? undo : null
+  const title = sorted
+    ? t(sorted.op ? 'tracker.undo.sort' : 'tracker.undo.sortSame', { group: sorted.title })
+    : undo && undo.kind !== 'sort'
+      ? t(`tracker.undo.${undo.kind}`, { when: repeatDue })
+      : ''
+
   const handleUndo = async () => {
     offerUndo(null)
 
     if (undo?.kind === 'repeat') {
       for (const op of undo.ops) await apply(op, undo.projectId)
+    } else if (undo?.kind === 'sort') {
+      if (undo.op) await apply(undo.op, undo.projectId)
     } else if (undo) await apply({ kind: 'undelete', ids: undo.ids }, undo.projectId)
   }
 
@@ -44,16 +53,20 @@ export const TrackerNotice = () => {
       {undo && (
         <Toast
           key={objectKey(undo)}
-          title={t(`tracker.undo.${undo.kind}`, { when: repeatDue })}
+          title={title}
+          description={sorted?.why || undefined}
           close={{
             label: t('common.close'),
             onClose: () => offerUndo(null),
-            autoCloseMs: NOTICE_CLOSE_MS,
+            autoCloseMs: sorted ? SORTED_CLOSE_MS : NOTICE_CLOSE_MS,
           }}
           actions={
-            <Button variant="secondary" size="sm" onClick={() => void handleUndo()}>
-              {t('tracker.undo.action')}
-            </Button>
+            // Порядок уже был верным - возвращать нечего.
+            (!sorted || sorted.op) && (
+              <Button variant="secondary" size="sm" onClick={() => void handleUndo()}>
+                {t('tracker.undo.action')}
+              </Button>
+            )
           }
         />
       )}

@@ -4,8 +4,8 @@ import type { AiChoice } from '@shared/ide-prefs'
 import type { ProviderId } from '@shared/providers'
 import { MINUTE_MS } from '@shared/time-units'
 
+import { askChain } from '../../providers/ask-chain'
 import type { AskProvider } from '../../providers/ask-provider'
-import { jsonOf } from '../../providers/run-stream/ask-once'
 import type { CommitDiff } from './commit-diff'
 import { commitPrompt, commitMessageOf, COMMIT_MESSAGE_SCHEMA } from './commit-prompt'
 
@@ -22,9 +22,8 @@ const modelOf = (choice: AiChoice): string =>
 export type CommitMessage = { message: string; by: ProviderId } | { refusals: string[] }
 
 /**
- * Сообщение коммита по цепочке из Settings: не ответил провайдер (лимит, нет CLI, ошибка,
- * пустой ответ) - спрашивается следующий. Свои слова каждого отказа - для итога, если не
- * ответил никто.
+ * Сообщение коммита по цепочке из Settings → Git: не ответил провайдер - спрашивается следующий
+ * (askChain).
  */
 export const writeCommitMessage = async (
   ask: AskProvider,
@@ -32,31 +31,15 @@ export const writeCommitMessage = async (
   diff: CommitDiff,
   dataDir: string,
 ): Promise<CommitMessage> => {
-  const prompt = commitPrompt(diff)
-  const refusals: string[] = []
+  const answer = await askChain(ask, chain, {
+    prompt: commitPrompt(diff),
+    schema: COMMIT_MESSAGE_SCHEMA,
+    cwd: join(dataDir, 'commit-message'),
+    timeoutMs: ASK_MS,
+    modelOf,
+    read: commitMessageOf,
+    empty: 'the answer has no commit message.',
+  })
 
-  for (const choice of chain) {
-    const answer = await ask(choice.provider, {
-      prompt,
-      schema: COMMIT_MESSAGE_SCHEMA,
-      model: modelOf(choice),
-      effort: choice.effort,
-      cwd: join(dataDir, 'commit-message'),
-      timeoutMs: ASK_MS,
-      signal: AbortSignal.timeout(ASK_MS),
-    })
-
-    if ('error' in answer) {
-      refusals.push(`${choice.provider}: ${answer.error}`)
-      continue
-    }
-
-    const message = commitMessageOf(answer.output ?? jsonOf(answer.text))
-
-    if (message) return { message, by: choice.provider }
-
-    refusals.push(`${choice.provider}: the answer has no commit message.`)
-  }
-
-  return { refusals }
+  return 'value' in answer ? { message: answer.value, by: answer.by } : answer
 }

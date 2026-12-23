@@ -167,7 +167,10 @@ export const startIdeFeatures = async (setup: {
       drawn: (conversationId) => walkthrough.drawn(conversationId),
       ended: (conversationId, reason) => walkthrough.ended(conversationId, reason),
     },
-    onCall: (call) => computer.callChanged(call),
+    onCall: (call) => {
+      computer.callChanged(call)
+      setup.connectors.browserTalk.changed(call?.conversationId ?? null)
+    },
     onEnded: (call, reason) => computer.callEnded(call, reason),
   })
 
@@ -204,7 +207,7 @@ export const startIdeFeatures = async (setup: {
 
   voice.changed = () => remote.voiceChanged()
   const secrets = await startSecrets({ ...setup, link: setup.connectors.secrets })
-  const tracker = await startTracker({ ...setup, scenarios })
+  const tracker = await startTracker({ ...setup, scenarios, idePrefs })
   // Облако синхронизирует обе книги одним заходом (ADR 0168, 0208).
   const cloud = await startCloud({
     ...setup,

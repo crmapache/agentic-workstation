@@ -23,6 +23,7 @@
       "sounds": "Sounds",
       "ai": "AI",
       "git": "Git",
+      "tracker": "Tracker",
       "voice": "Voice",
       "calendar": "Calendar",
       "updates": "Updates"
@@ -178,6 +179,10 @@
       "description": "The Commit and push button next to the line counts in the header",
       "commitTitle": "Who writes the commit message",
       "primary": "Writes the message",
+      "helpLabel": "About Commit and push",
+      "help": "Commit and push takes every change in the project, as git add -A would, and makes one commit on the current branch, then pushes it. A branch without an upstream is published to the remote, like Push in the branch menu. There is no force push.\n\nThe message is written by the AI you choose here, in the style of the recent commits of the repository. If it fails - a limit, the CLI is missing, an error - the next one in the list is asked. Your staged files are not touched until a message is written, so if nobody answers, nothing changes.\n\nThe default model of Claude Code here is Haiku: it is fast and cheap, and a commit message needs no more."
+    },
+    "aiChain": {
       "primaryHint": "Asked first",
       "fallback": "Fallback {{index}}",
       "fallbackHint": "Asked when the one above fails: a limit, no CLI, an error",
@@ -187,9 +192,14 @@
       "defaultModel": "Default model",
       "defaultEffort": "Default effort",
       "remove": "Remove {{label}}",
-      "addFallback": "Add a fallback",
-      "helpLabel": "About Commit and push",
-      "help": "Commit and push takes every change in the project, as git add -A would, and makes one commit on the current branch, then pushes it. A branch without an upstream is published to the remote, like Push in the branch menu. There is no force push.\n\nThe message is written by the AI you choose here, in the style of the recent commits of the repository. If it fails - a limit, the CLI is missing, an error - the next one in the list is asked. Your staged files are not touched until a message is written, so if nobody answers, nothing changes.\n\nThe default model of Claude Code here is Haiku: it is fast and cheap, and a commit message needs no more."
+      "addFallback": "Add a fallback"
+    },
+    "tracker": {
+      "description": "Sort with AI in the menu of a task group",
+      "sortTitle": "Who sorts the tasks",
+      "primary": "Sorts the tasks",
+      "helpLabel": "About sorting with AI",
+      "help": "Sort with AI in the menu of a group puts what should be done first at the top. The AI reads the open tasks of the group - text, due dates, priorities, what waits for what, the latest comments - and weighs what being late would cost, not only the priority flag. Done tasks go to the bottom, and a task never stands above the one it waits for.\n\nIt works in the background, usually from a few seconds to a couple of minutes. When it is done, a note says why the order is like this, and Undo brings the old one back.\n\nIf the AI you choose here fails - a limit, the CLI is missing, an error - the next one in the list is asked. The texts of the tasks go to that AI provider."
     },
     "voice": {
       "description": "Talk to an agent by voice from the panel or from your phone. Deepgram turns speech into text and reads the answers out; the agent thinks in a normal chat in Home.",
@@ -287,7 +297,7 @@
       },
       "browser": {
         "name": "Browser Use",
-        "hint": "Your own Chrome for the AI: its own tab group, a cursor you can see, tabs you share",
+        "hint": "Your own Chrome for the AI: one tab group for its tabs, a cursor you can see, tabs you share",
         "short": "Browser Use"
       },
       "computer": {
@@ -726,7 +736,7 @@
         "command": "An MCP server this computer starts: npx, node or a script. Each conversation starts its own copy, like in Claude Code.\n\nEnvironment variables are kept encrypted in the IDE, not in any config file. The command runs from your home folder with your shell PATH.",
         "http": "Describe a service, and the AI finds how to connect it: first among your MCP servers from Claude Code (that's how your own products connect), then the service's official MCP server, then its REST API with a personal key, described as a list of HTTP requests, not code.\n\nThe work goes on by itself in Building with AI on this page, so this window closes right away. Open the item there to watch the AI and to write to it.\n\nA ready connector that needs no key moves to Your connectors by itself. One with a key waits for you to check it and enter the key. Keys are stored encrypted in the IDE; the AI never sees them.",
         "import": "Your MCP servers from Claude Code settings become connectors with the same names. Keys move into the IDE vault; Claude Code settings stay as they are.",
-        "browser": "The AI works in your real Chrome, with your sign-ins: it opens tabs in its own orange tab group in the background, or takes a tab you share with Copy tab reference for AI (right-click on a page). While it works you see an orange frame and its cursor; your current tab and focus stay yours.\n\nAdd the connector, then install the extension in Chrome once - the steps are in the connector window. Each Chrome profile with the extension connects on its own.",
+        "browser": "The AI works in your real Chrome, with your sign-ins: it opens tabs in one orange AW tab group in the background, or takes a tab you share with Copy tab reference for AI (right-click on a page). While it works you see an orange frame and its cursor; your current tab and focus stay yours.\n\nAdd the connector, then install the extension in Chrome once - the steps are in the connector window. Each Chrome profile with the extension connects on its own.",
         "computer": "The AI works on your computer with the real mouse and keyboard, looking at screenshots: other apps, system settings, and the parts of Chrome the extension can't reach. While it acts, the mouse is its; a capsule at the bottom of the screen shows that and lets you pause or stop it.\n\nAdd the connector. On a Mac, then allow Accessibility and Screen Recording for Agentic Workstation - the buttons are in the connector window. Windows asks for nothing.",
         "walkthrough": "Walkthrough works on top of Computer Use and Browser Use, so add those first. It also needs voice mode with a Deepgram key (Settings → Voice): a walkthrough happens inside a voice call.\n\nOnce it's on in a project, start a call there with the voice button in the chat field (sound waves) and ask the AI to show you something, or type /walkthrough and what to show."
       },
@@ -740,7 +750,7 @@
       },
       "browser": {
         "title": "Browser for the AI",
-        "text": "The extension connects Chrome to Agentic Workstation through a small helper that Chrome starts itself; nothing listens on a network port.\n\nEach conversation gets its own orange tab group. When the AI finishes, it closes its tabs and the group, and lets go of the tabs you shared. Stop in the extension window ends it at any time; so does Cancel on Chrome's \"started debugging\" bar, when Chrome shows it.\n\nCopy tab reference for AI (right-click on a page or on the extension icon) copies a reference the AI understands: paste it into the chat to point it at that tab. A reference works until Chrome restarts. The AI tells profiles apart by the name you give each one in the extension window.\n\nThe AI can see and use every tab of a connected profile. Uploading files to a site is off until you turn it on in the connector's tools, and even then the AI uploads and opens only files inside the conversation's project. Turn the connector off or limit it to some projects to keep it out.\n\nWith the Computer Use connector on, Install with Computer Use hands the setup to the AI of the chat you pick: it opens Chrome's extensions page, loads the extension and pins it on your screen while you watch."
+        "text": "The extension connects Chrome to Agentic Workstation through a small helper that Chrome starts itself; nothing listens on a network port.\n\nAll conversations and task checks share one orange AW tab group; each works only in its own tabs. When a turn ends, the tabs the AI opened close by themselves. A tab it leaves for you, like a filled form or a sign-in page, stays until the AI finishes with it, you close it or the conversation, or a day passes without you looking at it. Drag a tab out of the group to keep it. Stop in the extension window ends it at any time; so does Cancel on Chrome's \"started debugging\" bar, when Chrome shows it.\n\nCopy tab reference for AI (right-click on a page or on the extension icon) copies a reference the AI understands: paste it into the chat to point it at that tab. A reference works until Chrome restarts. The AI tells profiles apart by the name you give each one in the extension window.\n\nThe AI can see and use every tab of a connected profile. Uploading files to a site is off until you turn it on in the connector's tools, and even then the AI uploads and opens only files inside the conversation's project. Turn the connector off or limit it to some projects to keep it out.\n\nWith the Computer Use connector on, Install with Computer Use hands the setup to the AI of the chat you pick: it opens Chrome's extensions page, loads the extension and pins it on your screen while you watch."
       },
       "debugBar": {
         "title": "Chrome's debugging bar",
@@ -4640,7 +4650,7 @@
     "help": {
       "label": "About the tracker",
       "title": "Tracker",
-      "text": "Your own task board for this project. Projects are tabs; inside a project, flows hold groups of tasks in the order you do them. A task can wait for other tasks, from any group or flow: until they are done it is blocked, with a Waits for strip on top, and the tasks it holds show Unblocks. Set it in the task's window.\n\nDrag tabs, flows, groups and cards to reorder them, or use Alt and the arrow keys on a card. Done cards stay where they are.\n\nSearch looks through every tab of the board: card numbers, titles, descriptions, comments and the names of flows and groups. Pick a card and it opens, with the board moved to its place behind it.\n\nBind a scenario to a card, then send a whole group to a scenario queue from the group's menu: its open cards go in, in board order, a task it waits for going first. A task waiting for something the queue will not do before it stays on the board. A card without a scenario stands in the queue greyed out, and the queue passes it. When a card's run is done, the card is marked done.\n\nThe board scrolls sideways with the bar at the bottom of the window, and opens at the first column with something left to do.\n\nA group can stand for a day, like a column of a week. Set its day in the group: a card moved into it gets that day as its due date.\n\nAI in this IDE can read and edit the board through the Agentic Workstation connector. It puts the steps of one piece of work into a group, makes a task wait for the ones it needs first, like checking later that a task worked, and asks you before adding a flow or a tracker project.\n\nImplement in a card's menu starts a new chat with the AI you pick and puts the card into it; you send it when you are ready. Copy link gives a link to the card: paste it into any chat in the IDE, and the AI there reads the card by it. Drag a card, or a group by its header, into a chat field: a group goes in as a link to all of its tasks at once.\n\nThe board syncs to your cloud encrypted with your account key."
+      "text": "Your own task board for this project. Projects are tabs; inside a project, flows hold groups of tasks in the order you do them. A task can wait for other tasks, from any group or flow, and for anything else in your own words, like a reply from someone: until all of it is done the task is blocked, with a Waits for strip on top. Your own words stand there as items - tick them off when they happen. The tasks others wait for show Unblocks. Set it in the task's window.\n\nSort with AI in the menu of a group puts what should be done first at the top; the model is in Settings → Tracker.\n\nDrag tabs, flows, groups and cards to reorder them, or use Alt and the arrow keys on a card. Done cards stay where they are.\n\nSearch looks through every tab of the board: card numbers, titles, descriptions, comments and the names of flows and groups. Pick a card and it opens, with the board moved to its place behind it.\n\nBind a scenario to a card, then send a whole group to a scenario queue from the group's menu: its open cards go in, in board order, a task it waits for going first. A task waiting for something the queue will not do before it stays on the board. A card without a scenario stands in the queue greyed out, and the queue passes it. When a card's run is done, the card is marked done.\n\nThe board scrolls sideways with the bar at the bottom of the window, and opens at the first column with something left to do.\n\nA group can stand for a day, like a column of a week. Set its day in the group: a card moved into it gets that day as its due date.\n\nAI in this IDE can read and edit the board through the Agentic Workstation connector. It puts the steps of one piece of work into a group, makes a task wait for the ones it needs first, like checking later that a task worked, and asks you before adding a flow or a tracker project.\n\nImplement in a card's menu starts a new chat with the AI you pick and puts the card into it; you send it when you are ready. Copy link gives a link to the card: paste it into any chat in the IDE, and the AI there reads the card by it. Drag a card, or a group by its header, into a chat field: a group goes in as a link to all of its tasks at once.\n\nThe board syncs to your cloud encrypted with your account key."
     },
     "empty": {
       "noProject": "Open a project to see its board",
@@ -4686,11 +4696,23 @@
       "menu": "Group actions",
       "edit": "Edit",
       "send": "Send to queue",
+      "sort": "Sort with AI",
+      "sortTooFew": "Needs two open tasks",
       "moveLeft": "Move left",
       "moveRight": "Move right",
       "delete": "Delete group",
       "addTask": "Add task",
       "titlePlaceholder": "Group name"
+    },
+    "sorting": {
+      "text": "Sorting with AI",
+      "cancel": "Cancel",
+      "retry": "Try again",
+      "failures": {
+        "noAnswer": "Not sorted: the AI did not answer. Choose who sorts in Settings → Tracker.",
+        "gone": "Not sorted: this group is no longer on the board.",
+        "failed": "Not sorted: something went wrong in the IDE."
+      }
     },
     "card": {
       "menu": "Actions for {{title}}",
@@ -4710,7 +4732,8 @@
       "doing": "In progress",
       "waitsFor": "Waits for",
       "unblocks": "Unblocks",
-      "waitsLock": "Waits for {{cards}}. It can be done once they are.",
+      "waitsLock": "Waits for {{waits}}. It can be done once that is.",
+      "obstacles": "What else it waits for",
       "openRef": "Open {{card}}",
       "links": "{{host}} +{{count}}",
       "taskPlaceholder": "Task name, Enter to add",
@@ -4829,7 +4852,7 @@
       "provider": "Runs on",
       "providerDefault": "Scenario's choice ({{name}})",
       "questions": "Questions of {{name}}",
-      "inputsHelp": "A task card: title, subtitle, description, due date, priority and status. The description is the task itself; what happens next goes into comments under it - text, screenshots and files - so the card keeps a log of the work. The AI adds its news there too instead of rewriting the description. A comment can be an open item - something still to check by its own date: waiting for an answer, a promise, a check. Resolve it with how it was resolved (quote the answer, link the message); it stays in the log, quieter, and Reopen opens it again. The tile shows how many items are open and the nearest check date, red when it is overdue; the card's own due date stays as it is. Files of comments sync to your other computers through the cloud, encrypted with your account key. In progress marks a card someone is working on now, you or the AI; Done clears it. Done cards stay where they are on the board.\n\nA card can wait for other tasks of the board, from any group or flow: Waits for. Until all of them are done it is blocked - it cannot be marked done or in progress, sent to a queue, or run at its due time; its run waits for them and starts on its own once they are done.\n\nA repeating card works like in Todoist: marking it done moves its due date to the next time and lets the tasks waiting for it go for that time; the done ones reopen. Repeat counts from the schedule, or from the day it is done.\n\nBind a scenario to send the card to a scenario queue, alone or with its whole group. In the scenario's fields {{card}} is the whole card with its comments, {{title}}, {{subtitle}}, {{description}} and {{comments}} its parts. They are filled in when the card is sent, and again when its text changes while it waits in the queue. When the run is done, the card is marked done.\n\nWhile the card waits in its queue or its scenario runs (paused too), and after the scenario has done it, only its text and the status can change: the scenario, its fields and the due date already went to the run. A run that has started took the card as it was, so a new text only renames the card. A failed or stopped run opens the card again, and so does moving a card its scenario has done out of Done.\n\nRun at the due time sends the card to a new queue by itself when its due time comes. It is kept on this computer only, so other computers do not run it too; a time missed while the IDE was closed runs when it opens.",
+      "inputsHelp": "A task card: title, subtitle, description, due date, priority and status. The description is the task itself; what happens next goes into comments under it - text, screenshots and files - so the card keeps a log of the work. The AI adds its news there too instead of rewriting the description. A comment can be an open item - something still to check by its own date: waiting for an answer, a promise, a check. Resolve it with how it was resolved (quote the answer, link the message); it stays in the log, quieter, and Reopen opens it again. The tile shows how many items are open and the nearest check date, red when it is overdue; the card's own due date stays as it is. Files of comments sync to your other computers through the cloud, encrypted with your account key. In progress marks a card someone is working on now, you or the AI; Done clears it. Done cards stay where they are on the board.\n\nA card can wait for other tasks of the board, from any group or flow, and for anything else in your own words - a reply from someone, a release, access: Waits for. Until all of it is done the card is blocked - it cannot be marked done or in progress, sent to a queue, or run at its due time; its run waits and starts on its own once nothing holds it. A task that waits for this one, directly or through others, can't be picked: both would wait forever. Your own words stand on the card as items: tick each one when it happens, right on the board.\n\nA repeating card works like in Todoist: marking it done moves its due date to the next time and lets the tasks waiting for it go for that time; the done ones reopen. Repeat counts from the schedule, or from the day it is done.\n\nBind a scenario to send the card to a scenario queue, alone or with its whole group. In the scenario's fields {{card}} is the whole card with its comments, {{title}}, {{subtitle}}, {{description}} and {{comments}} its parts. They are filled in when the card is sent, and again when its text changes while it waits in the queue. When the run is done, the card is marked done.\n\nWhile the card waits in its queue or its scenario runs (paused too), and after the scenario has done it, only its text and the status can change: the scenario, its fields and the due date already went to the run. A run that has started took the card as it was, so a new text only renames the card. A failed or stopped run opens the card again, and so does moving a card its scenario has done out of Done.\n\nRun at the due time sends the card to a new queue by itself when its due time comes. It is kept on this computer only, so other computers do not run it too; a time missed while the IDE was closed runs when it opens.",
       "inputsHelpLabel": "About this window",
       "save": "Save",
       "create": "Add",
@@ -4846,12 +4869,14 @@
       "waitsFor": "Waits for",
       "waitsForDone": "Waits for · {{done}}/{{count}} done",
       "unblocks": "Unblocks",
-      "waitLine_one": "Waits for {{cards}}. It can be marked done, in progress or sent to a queue once it is done.",
-      "waitLine_other": "Waits for {{cards}}. It can be marked done, in progress or sent to a queue once they are done.",
-      "waitsForPlaceholder": "Add a task: #number or words of its title",
-      "waitsForHint": "Any task of this board, from any flow. A task that waits for this one, directly or through others, can't be picked: both would wait forever.",
-      "waitsForEmpty": "No such task on this board.",
-      "removeWait": "Stop waiting for {{card}}"
+      "waitLine_one": "Waits for {{waits}}. It can be marked done, in progress or sent to a queue once that is done.",
+      "waitLine_other": "Waits for {{waits}}. It can be marked done, in progress or sent to a queue once all of that is done.",
+      "waitsForPlaceholder": "Anything it waits for, or a task: #number, words of its title",
+      "waitsForHint": "As many as you need. Press Enter to add your own words: a reply from someone, a release, access. Tick them off on the card when they happen.",
+      "waitsForEmpty": "No task with this number that it can wait for.",
+      "waitForText": "Wait for \"{{text}}\"",
+      "waitForTextNote": "your own words",
+      "removeWait": "Stop waiting for {{wait}}"
     },
     "entity": {
       "newProject": "New project",
@@ -4892,7 +4917,7 @@
       "send_one": "Send {{count}} card",
       "send_other": "Send {{count}} cards",
       "cancel": "Cancel",
-      "waits": "Waits for {{cards}}"
+      "waits": "Waits for {{waits}}"
     },
     "archive": {
       "button": "Archive",
@@ -4921,7 +4946,9 @@
       "flow": "Flow deleted",
       "action": "Undo",
       "repeat": "Done. Next time: {{when}}",
-      "comment": "Comment deleted"
+      "comment": "Comment deleted",
+      "sort": "{{group}}: sorted by AI",
+      "sortSame": "{{group}}: already in the right order"
     },
     "codes": {
       "notFound": "It is no longer on the board.",
@@ -4930,7 +4957,8 @@
       "badDue": "That due date is not a real date.",
       "badDay": "That day is not a real date.",
       "badBlocker": "A task cannot wait for itself or for a task that waits for it.",
-      "blocked": "It waits for tasks that are not done yet.",
+      "badObstacle": "Say in a few words what it waits for, up to 20 items.",
+      "blocked": "It waits for something that is not done yet.",
       "badScenario": "The scenario binding is not valid.",
       "tooLong": "That text is too long.",
       "archived": "The project is archived. Restore it first.",

@@ -217,7 +217,7 @@ export class CalendarAiReader {
     window: SyncWindow,
     signal: AbortSignal,
   ): Promise<Attempt> {
-    // Имя папки - подпись группы вкладок в Chrome: «AW · Calendar».
+    // Имя папки - имя сессии в окне расширения Chrome: «Calendar».
     const workDir = join(this.deps.dataDir, 'calendar', 'Calendar')
     const conversationId = `calendar:${source.id}:${randomUUID()}`
     const controller = new AbortController()

@@ -2,21 +2,31 @@ import type { AgentCall, BrowserAgent } from './browser-agent'
 import { BrowserError } from './browser-error'
 import type { HeldTab, BrowserSession } from './browser-sessions'
 import { exceptionText } from './page-nodes'
+import { thaw } from './tab-thaw'
 
 /**
  * Браузер для проверки перед запуском задания (ADR 0241): команда проверки читает страницу в
- * постоянной фоновой вкладке Chrome человека. Вкладка - своя у задания и адреса, в группе «AW ·
- * Checks», неактивная навсегда: IDE её не кликает, не перезагружает и не делает текущей. Отладчик
+ * постоянной фоновой вкладке Chrome человека. Вкладка - своя у задания и адреса, в общей группе
+ * «AW» (ADR 0273), неактивная навсегда: IDE её не кликает, не перезагружает и не делает текущей. Отладчик
  * подключается только на время чтения и без эмуляции фокуса, рамки и курсора: страница вроде
  * Teams, решив, что её смотрят, отметила бы чат прочитанным.
  */
 
-/** Группа вкладок проверок: человек видит, чьи это вкладки. */
-export const CHECK_GROUP = 'AW · Checks'
+/** Имя сессии проверок в окне расширения. */
+const CHECKS_TITLE = 'Checks'
 
 /** Сколько ждать, пока новая вкладка проверки загрузится, прежде чем читать. */
 const LOAD_WAIT_MS = 30_000
 const LOAD_POLL_MS = 500
+
+/**
+ * Сколько молчавшая страница отвечает на «1», прежде чем считать её зависшей. Долгое выражение на
+ * живой странице тоже выходит за срок, но на «1» она отвечает сразу.
+ */
+const PING_MS = 3_000
+
+/** Сколько ждать гибели процесса зависшей страницы, прежде чем закрыть вкладку. */
+const CRASH_MS = 500
 
 /** Сессия браузера проверок задания: одна на задание, живёт, пока задание и коннектор. */
 export const checkSessionOf = (taskId: string): string => `task-check:${taskId}`
@@ -65,6 +75,10 @@ export const guardedExpression = (origin: string, expression: string): string =>
     '})()',
   ].join('\n')
 
+/** Не ответили в срок - или срок самой проверки вышел раньше, и её вызов оборвали. */
+const isSilence = (error: unknown): boolean =>
+  error instanceof BrowserError && (error.code === 'timeout' || error.code === 'aborted')
+
 export class BrowserChecks {
   /** Какой адрес держит вкладка проверки: ушла с него - её закрывают и открывают заново. */
   private readonly wanted = new Map<string, string>()
@@ -103,7 +117,7 @@ export class BrowserChecks {
       projectPath: request.projectPath,
       workDir: null,
       signal: request.signal,
-      groupTitle: CHECK_GROUP,
+      title: CHECKS_TITLE,
     }
 
     const key = `${request.taskId} ${origin}`
@@ -130,7 +144,44 @@ export class BrowserChecks {
     )
     const tab = await this.tabFor(session, call, profileKey, origin, request)
 
-    return this.evaluate(tab, origin, request)
+    return this.evaluate(call, tab, origin, request)
+  }
+
+  /**
+   * Чтение не ответило: страница молчит и на «1» - зависла, и вкладка закрывается, чтобы следующая
+   * проверка открыла новую. Иначе каждая брала бы ту же и молчала до срока. Ту, что человек смотрит
+   * сейчас, не трогать. Процесс страницы сначала убивается: закрытая вкладка оставляет его крутиться,
+   * и первая же новая вкладка того же сайта попадает в него и виснет сразу (ADR 0273). Страницу,
+   * зависшую ещё до подключения, так не убить: тогда чтения вернутся со второй новой вкладки.
+   */
+  private async replaceHung(call: AgentCall, tab: HeldTab): Promise<void> {
+    const { hub } = this.agent
+    const { key, profileKey, tabId } = tab
+    const ping = { tabId, method: 'Runtime.evaluate', params: { expression: '1' } }
+    const isAlive = await hub.request(profileKey, 'cdp', ping, { timeoutMs: PING_MS }).then(
+      () => true,
+      (error: unknown) => !isSilence(error),
+    )
+
+    if (isAlive) return
+
+    const info = await hub.request(profileKey, 'tabs.get', { tabId }).catch(() => null)
+
+    if (!info || info.active) return
+
+    // Ответа не будет: отвечать некому.
+    await hub
+      .request(
+        profileKey,
+        'cdp',
+        { tabId, method: 'Page.crash', params: {} },
+        { timeoutMs: CRASH_MS },
+      )
+      .catch(() => undefined)
+    this.wanted.delete(key)
+    await this.agent
+      .closeTab({ ...call, signal: undefined }, { profileKey, tabId, launch: null, title: null })
+      .catch(() => undefined)
   }
 
   /** Задание удалено или проверка без браузера: вкладки его проверок закрываются. */
@@ -195,13 +246,19 @@ export class BrowserChecks {
   }
 
   /** Чтение: отладчик на миг, только Runtime.evaluate, без фокуса, рамки и курсора. */
-  private async evaluate(tab: HeldTab, origin: string, request: CheckRead): Promise<unknown> {
+  private async evaluate(
+    call: AgentCall,
+    tab: HeldTab,
+    origin: string,
+    request: CheckRead,
+  ): Promise<unknown> {
     const { hub } = this.agent
     const { profileKey, tabId } = tab
 
-    await hub.request(profileKey, 'debugger.attach', { tabId }, { signal: request.signal })
-
     try {
+      await hub.request(profileKey, 'debugger.attach', { tabId }, { signal: request.signal })
+      await thaw(hub, tab)
+
       const result = (await hub.request(
         profileKey,
         'cdp',
@@ -222,6 +279,11 @@ export class BrowserChecks {
       }
 
       return result.result?.value ?? null
+    } catch (error) {
+      // До отключения: заново к зависшей странице не подключиться, ни спросить её, ни убить.
+      if (isSilence(error)) await this.replaceHung(call, tab)
+
+      throw error
     } finally {
       await hub.request(profileKey, 'debugger.detach', { tabId }).catch(() => undefined)
     }

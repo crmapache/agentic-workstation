@@ -63,7 +63,7 @@ const staged = (result: StagedPaths): TrackerStaged => ({
 /** Каналы трекера (ADR 0101, 0236): проверить запрос и позвать сервис. */
 export const createTrackerHandlers = (
   workspace: WorkspaceService,
-  { tracker, runs, files }: TrackerRuntime,
+  { tracker, runs, sorts, files }: TrackerRuntime,
   getWindow: () => BrowserWindow | null,
 ): Pick<InvokeHandlers, TrackerChannels> => {
   const place = (projectId: unknown) => trackerPlaceOf(workspace, projectId)
@@ -77,6 +77,11 @@ export const createTrackerHandlers = (
     'tracker:board': ({ projectId }) => tracker.board(place(projectId)),
     'tracker:apply': ({ projectId, op }) => tracker.apply(place(projectId), parseTrackerOp(op)),
     'tracker:send': (request) => runs.send(place(request.projectId), parseSendRequest(request)),
+    'tracker:sort': ({ projectId, groupId }) =>
+      sorts.start(place(projectId), id(groupId, 'groupId')),
+    'tracker:sortings': () => sorts.view(),
+    'tracker:retrySort': ({ sortingId }) => sorts.retry(id(sortingId, 'sortingId')),
+    'tracker:dropSort': ({ sortingId }) => sorts.drop(id(sortingId, 'sortingId')),
     'tracker:comments': ({ projectId, cardId }) =>
       tracker.comments(place(projectId), id(cardId, 'cardId')),
     'tracker:search': ({ projectId, query }) => {

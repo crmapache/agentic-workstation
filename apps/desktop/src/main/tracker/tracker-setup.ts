@@ -1,8 +1,13 @@
 import { join } from 'node:path'
 
+import type { ProviderId } from '@shared/providers'
+
 import type { CloudFiles } from '../cloud/cloud-parts'
 import type { CloudWatcher } from '../cloud/cloud-setup'
+import type { IdePrefsService } from '../ide-prefs/ide-prefs-service'
 import { broadcast } from '../ipc/broadcast'
+import { askProviderOf } from '../providers/ask-provider'
+import type { ScenarioProvider } from '../providers/scenario-provider'
 import type { ScenarioService } from '../scenarios/scenario-service'
 import { JsonFile } from '../storage/json-file'
 import { TrackerAutoRuns } from './tracker-auto-runs'
@@ -13,10 +18,14 @@ import { TrackerFileSync } from './tracker-file-sync'
 import { TrackerFileStore } from './tracker-files'
 import { TrackerRuns } from './tracker-runs'
 import { TrackerService } from './tracker-service'
+import type { TrackerSorts } from './tracker-sorts'
+import { trackerSorts } from './tracker-sorts'
 
 export type TrackerRuntime = {
   tracker: TrackerService
   runs: TrackerRuns
+  /** Сортировка задач группы ИИ в фоне (ADR 0275). */
+  sorts: TrackerSorts
   /** Книга трекера - облаку (cloud-setup.ts) вместе с книгой хранилища. */
   book: TrackerBook
   /** Сверка с облаком: срок архива и запуск в срок ждут её (ADR 0102, 0103). */
@@ -30,7 +39,10 @@ export type TrackerRuntime = {
    * проводка IDE: телефон перечитывает доску и задачи (ADR 0232).
    */
   onChanged: (listener: () => void) => void
-  /** Выход из IDE, шаг первый - до облака: запуск в срок гаснет и больше ничего не поднимет. */
+  /**
+   * Выход из IDE, шаг первый - до облака: запуск в срок гаснет и больше ничего не поднимет, вопросы
+   * сортировки обрываются.
+   */
   stopAutoRuns: () => Promise<void>
   /** Выход из IDE, шаг второй - после облака: его последний заход ещё пишет в книгу. */
   shutdown: () => Promise<void>
@@ -47,6 +59,9 @@ const FILE_PURGE_EVERY_MS = 6 * 60 * 60 * 1000
 export const startTracker = async (setup: {
   dataDir: string
   scenarios: ScenarioService
+  /** Исполнители провайдеров: сортировка спрашивает их разовым вопросом (ADR 0204). */
+  runners: ReadonlyMap<ProviderId, ScenarioProvider>
+  idePrefs: Pick<IdePrefsService, 'value'>
 }): Promise<TrackerRuntime> => {
   const book = await TrackerBook.load(
     new JsonFile<StoredTracker>(join(setup.dataDir, 'tracker.json'), { mode: 0o600 }),
@@ -103,9 +118,20 @@ export const startTracker = async (setup: {
 
   autoRuns.start()
 
+  const sorts = trackerSorts({
+    tracker,
+    ask: askProviderOf(setup.runners),
+    chain: () => setup.idePrefs.value.trackerSortAi,
+    cwd: join(setup.dataDir, 'tracker-sort'),
+    onChange: (sortings) => broadcast('tracker:sortingsChanged', sortings),
+    onSorted: (sorted) => broadcast('tracker:sorted', sorted),
+    now: Date.now,
+  })
+
   return {
     tracker,
     runs,
+    sorts,
     book,
     watcher: {
       synced: (startedAt) => {
@@ -129,7 +155,11 @@ export const startTracker = async (setup: {
     onChanged: (listener) => {
       changed = listener
     },
-    stopAutoRuns: () => autoRuns.stop(),
+    stopAutoRuns: () => {
+      sorts.stopAll()
+
+      return autoRuns.stop()
+    },
     shutdown: () => {
       clearInterval(purging)
       fileSync.stop()

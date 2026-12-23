@@ -10,22 +10,25 @@ import { ListRow } from '../../../../shell/ListRow/ListRow'
 
 /**
  * Связанные карточки разделом (ADR 0230): кого карточка ждёт или кто ждёт её. Отметка - можно ли
- * её уже не ждать; нажатие открывает её экран.
+ * её уже не ждать; нажатие открывает её экран. За ними - обстоятельства, которых она ждёт (ADR
+ * 0274), словами: с телефона их только читают.
  */
 export const CardRefs = ({
   title,
   count,
   refs,
+  obstacles = [],
   onOpen,
 }: {
   title: string
   count: string
   refs: readonly TrackerRefWire[]
+  obstacles?: readonly { text: string; done: boolean }[] | undefined
   onOpen: (cardId: string) => void
 }) => {
   const { t } = useTranslation()
 
-  if (refs.length === 0) return null
+  if (refs.length + obstacles.length === 0) return null
 
   return (
     <Section size="sm" title={title} count={count}>
@@ -46,6 +49,20 @@ export const CardRefs = ({
             }
             muted={ref.done}
             onClick={() => onOpen(ref.id)}
+          />
+        ))}
+        {obstacles.map((one, index) => (
+          <ListRow
+            key={`obstacle-${index}`}
+            title={one.text}
+            leading={
+              <span className={styles.check}>
+                <ChoiceMark shape="square" checked={one.done} tone="success" />
+              </span>
+            }
+            muted={one.done}
+            wrap
+            markFirstLine
           />
         ))}
       </ListGroup>

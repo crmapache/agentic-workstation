@@ -8,7 +8,9 @@ import { useTrackerStore } from './tracker.store'
 import type { TrackerUndo, TrackerApplied } from './tracker.types'
 
 /** Чем было удалённое правкой: подпись карточки «Undo». */
-const undoKindOf = (op: TrackerOp): Exclude<NonNullable<TrackerUndo>['kind'], 'repeat'> | null =>
+const undoKindOf = (
+  op: TrackerOp,
+): Exclude<NonNullable<TrackerUndo>['kind'], 'repeat' | 'sort'> | null =>
   op.kind === 'card.delete'
     ? 'card'
     : op.kind === 'group.delete'

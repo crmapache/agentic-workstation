@@ -2,7 +2,7 @@ import type { MouseEvent } from 'react'
 import { clsx } from 'clsx'
 import { useTranslation } from 'react-i18next'
 
-import { numberedTitle } from '@shared/tracker-link'
+import { numberedTitle } from '@shared/tracker-text'
 
 import { Tooltip } from '@agentic-workstation/ui/Tooltip'
 

@@ -3,13 +3,13 @@ import { it, expect, describe } from 'vitest'
 import { tabKey, BrowserSessions } from './browser-sessions'
 
 describe('сессии браузера по процессам разговоров', () => {
-  it('у каждого запуска своя сессия; одинаковые имена групп различаются номером', () => {
+  it('у каждого запуска своя сессия; одинаковые имена в окне расширения различаются номером', () => {
     const sessions = new BrowserSessions()
-    const a = sessions.ensure('launch-a', 'AW · web')
-    const b = sessions.ensure('launch-b', 'AW · web')
+    const a = sessions.ensure('launch-a', 'web')
+    const b = sessions.ensure('launch-b', 'web')
 
-    expect(sessions.ensure('launch-a', 'AW · other')).toBe(a)
-    expect([a.title, b.title]).toEqual(['AW · web', 'AW · web 2'])
+    expect(sessions.ensure('launch-a', 'other')).toBe(a)
+    expect([a.title, b.title]).toEqual(['web', 'web 2'])
   })
 
   it('вкладку одной сессии другая не берёт', () => {
@@ -30,19 +30,51 @@ describe('сессии браузера по процессам разговор
     sessions.hold(a, 'p1', 2, true, 0)
     expect(a.current).toBe('p1/2')
 
-    expect(sessions.tabClosed('p1', 2)).toBe(a)
+    expect(sessions.tabClosed('p1', 2)).toMatchObject({ session: a, tab: { tabId: 2 } })
     expect(a.current).toBe('p1/1')
     expect(sessions.tabClosed('p1', 99)).toBeNull()
   })
 
-  it('закрытая человеком группа забывается', () => {
+  it('закрытая группа забывается, чужая с тем же id в другом профиле - нет', () => {
+    const sessions = new BrowserSessions()
+
+    sessions.groupSeen('p1', 7)
+    sessions.groupSeen('p2', 7)
+    sessions.groupClosed('p1', 8)
+    expect(sessions.groupIn('p1')).toBe(7)
+    sessions.groupClosed('p1', 7)
+    expect(sessions.groupIn('p1')).toBeNull()
+    expect(sessions.groupIn('p2')).toBe(7)
+  })
+
+  it('конец хода: уходят свои вкладки, взятые и оставленные человеку остаются', () => {
     const sessions = new BrowserSessions()
     const a = sessions.ensure('a', 'A')
 
-    a.group = { profileKey: 'p1', groupId: 7 }
-    expect(sessions.groupClosed('p2', 7)).toBeNull()
-    expect(sessions.groupClosed('p1', 7)).toBe(a)
-    expect(a.group).toBeNull()
+    sessions.hold(a, 'p1', 1, true, 0)!.url = 'https://a/'
+    sessions.hold(a, 'p1', 2, true, 0)!.left = 'now'
+    sessions.hold(a, 'p1', 3, false, 0)
+
+    expect(sessions.endTurn('a').map((tab) => tab.tabId)).toEqual([1])
+    expect([...a.tabs.values()].map((tab) => [tab.tabId, tab.left])).toEqual([
+      [2, 'before'],
+      [3, null],
+    ])
+    expect(a.closed).toEqual(['https://a/'])
+    expect(sessions.endTurn('a')).toEqual([])
+  })
+
+  it('конец сессии с keepLeft: оставленные человеку остаются, и сессия с ними', () => {
+    const sessions = new BrowserSessions()
+    const a = sessions.ensure('a', 'A')
+
+    sessions.hold(a, 'p1', 1, true, 0)
+    sessions.hold(a, 'p1', 2, true, 0)!.left = 'before'
+
+    expect(sessions.end('a', true)?.owned.map((tab) => tab.tabId)).toEqual([1])
+    expect([...(sessions.get('a')?.tabs.keys() ?? [])]).toEqual(['p1/2'])
+    expect(sessions.end('a')?.owned.map((tab) => tab.tabId)).toEqual([2])
+    expect(sessions.get('a')).toBeNull()
   })
 
   it('конец сессии: свои вкладки закрыть, взятые отпустить', () => {
@@ -60,11 +92,10 @@ describe('сессии браузера по процессам разговор
     expect(sessions.end('a')).toBeNull()
   })
 
-  it('отключённый профиль не забывает вкладки и группу, а помечает их без связи', () => {
+  it('отключённый профиль не забывает вкладки, а помечает их без связи', () => {
     const sessions = new BrowserSessions()
     const a = sessions.ensure('a', 'A')
 
-    a.group = { profileKey: 'p1', groupId: 3 }
     sessions.hold(a, 'p1', 1, true, 0)!.attached = true
     sessions.hold(a, 'p2', 1, false, 0)
 
@@ -72,7 +103,6 @@ describe('сессии браузера по процессам разговор
     expect([...a.tabs.keys()]).toEqual(['p1/1', 'p2/1'])
     expect(a.tabs.get('p1/1')).toMatchObject({ offline: true, attached: false })
     expect(a.tabs.get('p2/1')?.offline).toBe(false)
-    expect(a.group).toEqual({ profileKey: 'p1', groupId: 3 })
     expect(sessions.heldIn('p1')).toEqual([{ session: a, tab: a.tabs.get('p1/1') }])
   })
 

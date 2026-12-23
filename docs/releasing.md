@@ -79,6 +79,10 @@ pnpm --filter @agentic-workstation/desktop update:e2e
 убирает всё. Обязателен после правок в `src/main/updates`, `electron-builder.yml` и
 `scripts/write-update-manifest.mjs`.
 
+Это мак. Обновление Windows проверяет `.github/workflows/windows.yml` на настоящей Windows: ставит
+предпоследний релиз и обновляет его до последнего (ADR 0272). Идёт сам на пуш с правками
+`main/updates` или `main/windows`, руками - Run workflow на странице Actions.
+
 Вручную то же самое: запустить собранную IDE с
 `AGENTIC_WORKSTATION_UPDATE_FEED=http://127.0.0.1:5317/latest.json` и
 `AGENTIC_WORKSTATION_PROFILE_DIR=<папка>` (отдельный профиль, чтобы не задеть установленную

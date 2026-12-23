@@ -27,7 +27,8 @@ import { READ_BUDGET } from './reads-fit'
  */
 
 /**
- * Карточка строкой списка: номер, заголовок, метки; кого ждёт - номерами несделанных; открытые
+ * Карточка строкой списка: номер, заголовок, метки; кого ждёт - номерами несделанных, а
+ * обстоятельства, которые ещё не случились (ADR 0274), - словами; открытые
  * пункты лога - числом и ближайшим сроком (ADR 0237).
  */
 export const cardSummary = (card: TrackerCard): TrackerCardSummaryWire => ({
@@ -42,6 +43,7 @@ export const cardSummary = (card: TrackerCard): TrackerCardSummaryWire => ({
   done: card.done,
   blocked: card.blocked,
   waits: card.blockers.filter((one) => !one.done).map((one) => one.number),
+  obstacles: card.obstacles.filter((one) => !one.done).map((one) => one.text),
   run: card.run?.state ?? null,
   checks: { open: card.checks.open, next: card.checks.next ? { ...card.checks.next } : null },
 })
@@ -169,6 +171,7 @@ export const cardWire = (
   doneAt: card.doneAt,
   blockers: card.blockers.map(refWire),
   unblocks: card.unblocks.map(refWire),
+  allObstacles: card.obstacles.map(({ text, done }) => ({ text, done })),
   scenario: scenario === undefined ? null : { name: scenario },
   clock,
   lock: card.lock,

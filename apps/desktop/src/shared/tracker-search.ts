@@ -14,7 +14,10 @@ export type TrackerSearchWord = { text: string | null; digits: string | null }
 export type TrackerTextRange = { start: number; length: number }
 
 /** Кусок текста карточки, где нашлось то, чего нет в её заголовке. */
-export type TrackerSnippet = { place: 'subtitle' | 'description' | 'comment'; text: string }
+export type TrackerSnippet = {
+  place: 'subtitle' | 'obstacle' | 'description' | 'comment'
+  text: string
+}
 
 export type TrackerHit = { cardId: string; snippet: TrackerSnippet | null }
 
