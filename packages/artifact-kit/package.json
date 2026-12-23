@@ -13,7 +13,7 @@
     "build": "vite build",
     "dev": "vite",
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "test": "vitest run"
+    "test": "vitest run --fsModuleCachePath node_modules/.vitest-cache"
   },
   "dependencies": {
     "@fontsource-variable/jetbrains-mono": "5.3.0",

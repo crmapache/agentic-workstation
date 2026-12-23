@@ -41,7 +41,33 @@ const outlook: CalendarSourceDraft = {
   ai: [{ provider: 'claude', model: '', effort: '' }],
 }
 
-const settle = () => new Promise((resolve) => setTimeout(resolve, 10))
+const tick = () => new Promise((resolve) => setTimeout(resolve, 10))
+
+/** Прочитанное, которое сервис ещё пишет на диск. */
+const writes: Promise<void>[] = []
+
+/** Чтение кончается записью: ждать её саму, а не угадывать время - на занятой машине его не хватает. */
+const settle = async () => {
+  await tick()
+  while (writes.length > 0) {
+    await Promise.all(writes.splice(0))
+    await tick()
+  }
+}
+
+const watched = (service: CalendarService): CalendarService => {
+  const applyRead = service.applyRead.bind(service)
+
+  service.applyRead = (...read) => {
+    const write = applyRead(...read)
+
+    writes.push(write)
+
+    return write
+  }
+
+  return service
+}
 
 /**
  * Читатель ИИ понарошку: браузер всегда разлогинен, экран читается, только если план его пускает
@@ -70,37 +96,28 @@ const fakeReader = (person: { away: boolean }) => {
 
 describe('CalendarSync and the screen that waits for the person (ADR 0177)', () => {
   let dir = ''
-  /** Прочитанное ещё пишется на диск, когда проверка уже кончилась: папку убирают после него. */
-  const writes: Promise<void>[] = []
 
   beforeEach(async () => {
     dir = await mkdtemp(join(tmpdir(), 'aw-calendar-away-'))
   })
 
   afterEach(async () => {
-    await Promise.all(writes.splice(0))
+    // Папку убирают, когда в неё уже ничего не пишут.
+    await settle()
     await rm(dir, { recursive: true, force: true })
   })
 
   const setup = async (person: { away: boolean }) => {
-    const service = await CalendarService.load({
-      store: CalendarStore.inDir(dir, await Vault.load(join(dir, 'calendar.vault'), plainCipher)),
-      now: () => NOW,
-      onState: () => undefined,
-      post: () => undefined,
-      zone: () => 'UTC',
-      clockFormat: () => '24h',
-    })
-    const applyRead = service.applyRead.bind(service)
-
-    service.applyRead = (...read) => {
-      const write = applyRead(...read)
-
-      writes.push(write)
-
-      return write
-    }
-
+    const service = watched(
+      await CalendarService.load({
+        store: CalendarStore.inDir(dir, await Vault.load(join(dir, 'calendar.vault'), plainCipher)),
+        now: () => NOW,
+        onState: () => undefined,
+        post: () => undefined,
+        zone: () => 'UTC',
+        clockFormat: () => '24h',
+      }),
+    )
     const reader = fakeReader(person)
     const sync = new CalendarSync(
       service,
@@ -240,14 +257,16 @@ describe('CalendarSync and the screen that waits for the person (ADR 0177)', () 
     expect(posted).toHaveLength(1)
 
     // Перезапуск: сервис с диска, память синка и часов пуста.
-    const service = await CalendarService.load({
-      store: CalendarStore.inDir(dir, await Vault.load(join(dir, 'calendar.vault'), plainCipher)),
-      now: () => NOW,
-      onState: () => undefined,
-      post: () => undefined,
-      zone: () => 'UTC',
-      clockFormat: () => '24h',
-    })
+    const service = watched(
+      await CalendarService.load({
+        store: CalendarStore.inDir(dir, await Vault.load(join(dir, 'calendar.vault'), plainCipher)),
+        now: () => NOW,
+        onState: () => undefined,
+        post: () => undefined,
+        zone: () => 'UTC',
+        clockFormat: () => '24h',
+      }),
+    )
     const reader = fakeReader(person)
     const sync = new CalendarSync(
       service,

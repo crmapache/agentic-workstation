@@ -31,7 +31,8 @@ provider panel. See [docs/architecture.md](docs/architecture.md).
 ## Checks
 
 ```
-pnpm check                                       # types, lint, styles, tests, format
+pnpm check                                       # types, lint of touched files, tests
+pnpm lint --all                                  # ESLint, stylelint and format of the whole repo, under a minute
 pnpm --filter @agentic-workstation/desktop update:e2e    # end-to-end self-update test
 ```
 

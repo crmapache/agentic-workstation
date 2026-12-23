@@ -12,13 +12,11 @@
     "dist": "pnpm --filter @agentic-workstation/desktop dist",
     "dist:local": "pnpm --filter @agentic-workstation/desktop dist:local",
     "dist:win": "pnpm --filter @agentic-workstation/desktop dist:win",
-    "typecheck": "pnpm -r --if-present typecheck",
+    "typecheck": "pnpm -r --no-sort --if-present typecheck",
     "test": "pnpm -r --if-present test",
-    "lint": "node --max-old-space-size=8192 node_modules/eslint/bin/eslint.js .",
-    "lint:styles": "stylelint \"**/*.{css,scss}\"",
+    "lint": "node scripts/lint.mjs",
     "format": "prettier --write .",
-    "format:check": "prettier --check .",
-    "check": "pnpm typecheck && pnpm lint && pnpm lint:styles && pnpm test && pnpm format:check"
+    "check": "pnpm typecheck && pnpm lint && pnpm test"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

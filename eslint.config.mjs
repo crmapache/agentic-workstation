@@ -1,3 +1,5 @@
+import { resolve } from 'node:path'
+
 import prettier from 'eslint-config-prettier'
 import boundaries from 'eslint-plugin-boundaries'
 import reactHooks from 'eslint-plugin-react-hooks'
@@ -120,6 +122,22 @@ const INTERFACE_SYNTAX = [
     message: 'Без React.FC: тип props - на параметре функции.',
   },
 ]
+
+/**
+ * ESLint по всему репозиторию одним процессом не кончается: после пары тысяч файлов служба TypeScript на каждый
+ * новый перебирает все открытые (ADR 0281). Проще отказать сразу, чем ждать час. Части нарезает `pnpm lint`.
+ */
+const WHOLE = ['.', 'apps', 'apps/desktop', 'apps/desktop/src']
+
+if (process.argv[1]?.endsWith('eslint.js') || process.argv[1]?.endsWith('eslint')) {
+  const targets = process.argv.slice(2).filter((arg) => !arg.startsWith('-'))
+  const isWhole = targets.some((target) =>
+    WHOLE.some((path) => resolve(target) === resolve(import.meta.dirname, path)),
+  )
+
+  if (isWhole || targets.length === 0)
+    throw new Error('Не так: `pnpm lint` - затронутые файлы, `pnpm lint --all` - весь репозиторий.')
+}
 
 export default defineConfig(
   {

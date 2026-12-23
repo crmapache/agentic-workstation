@@ -15,7 +15,7 @@
     "build": "pnpm --filter @agentic-workstation/browser-extension build && electron-vite build",
     "preview": "electron-vite preview",
     "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json",
-    "test": "vitest run",
+    "test": "vitest run --fsModuleCachePath node_modules/.vitest-cache",
     "dist": "pnpm run build && AGENTIC_WORKSTATION_SIGN=required electron-builder --mac --arm64 --publish never",
     "dist:local": "pnpm run build && electron-builder --mac --arm64 --publish never",
     "dist:win": "pnpm run build && electron-builder --win --x64 --publish never",

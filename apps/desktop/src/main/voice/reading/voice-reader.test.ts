@@ -2,7 +2,7 @@ import { rm, mkdtemp } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-import { it, expect, describe, afterEach } from 'vitest'
+import { it, vi, expect, describe, afterEach } from 'vitest'
 
 import type { VoiceSettings } from '@shared/voice'
 import { DEFAULT_VOICE_SETTINGS } from '@shared/voice'
@@ -136,11 +136,9 @@ describe('VoiceReader', () => {
     const out = h.sink()
 
     h.reader.read({ id: 'r1', owner: 'desktop', text, sink: out.sink })
-    await settle()
-    await settle()
+    await vi.waitFor(() => expect(out.audio).toHaveLength(4))
 
     expect(h.sockets).toEqual([])
-    expect(out.audio).toHaveLength(4)
     expect(out.ends).toEqual([])
 
     h.timers.shift()?.run()

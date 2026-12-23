@@ -15,7 +15,7 @@
     "start": "node src/index.ts",
     "dev": "PORT=4464 CLOUD_DATA_DIR=.data node --watch src/index.ts",
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "test": "vitest run"
+    "test": "vitest run --fsModuleCachePath node_modules/.vitest-cache"
   },
   "dependencies": {
     "@agentic-workstation/artifact-kit": "workspace:*",
