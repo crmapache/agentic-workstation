@@ -1,5 +1,5 @@
 import type { MouseEvent as ReactMouseEvent } from 'react'
-import { useRef, useState, useEffect, useCallback } from 'react'
+import { useRef, useState, useEffect, useCallback, useLayoutEffect } from 'react'
 
 import { artifactChip } from '@shared/artifact-link'
 import type { ArtifactCard } from '@shared/artifacts'
@@ -70,4 +70,30 @@ export const useTileDrag = () => {
   }, [])
 
   return { grab, press }
+}
+
+/**
+ * Прокрутка полки у каждого проекта своя, а полка на экране одна: ушёл в другой проект и вернулся - стоит
+ * там, где оставил.
+ */
+export const useShelfScroll = (projectPath: string, isShown: boolean) => {
+  const scroller = useRef<HTMLDivElement>(null)
+  const places = useRef(new Map<string, number>())
+
+  useLayoutEffect(() => {
+    const box = scroller.current
+
+    // У спрятанной полки прокрутки нет: ни поставить её, ни запомнить.
+    if (!box || !isShown) return
+
+    const known = places.current
+    const handleScroll = () => known.set(projectPath, box.scrollTop)
+
+    box.scrollTop = known.get(projectPath) ?? 0
+    box.addEventListener('scroll', handleScroll, { passive: true })
+
+    return () => box.removeEventListener('scroll', handleScroll)
+  }, [projectPath, isShown])
+
+  return scroller
 }

@@ -1,6 +1,6 @@
 import type { BlockOf } from '../schema/registry.ts'
 import type { Draw } from './context.ts'
-import { grid, room, canvas, figure, legend, smooth, scaleOf } from './figure.ts'
+import { grid, room, canvas, figure, legend, smooth, scaleOf, ticksOf } from './figure.ts'
 import type { Point, Scale } from './figure.ts'
 import { pc, esc, tip, each } from './html.ts'
 
@@ -11,7 +11,7 @@ const yOf =
   (value: number) =>
     100 - ((value - low) / (high - low)) * 100
 
-/** Подписи снизу: сколько влезает без тесноты, первая всегда. */
+/** Подписи снизу. Сколько их видно на своей ширине, решает runtime/fit-labels.ts. */
 const feet = (cats: readonly string[]) => {
   const every = Math.ceil(cats.length / 8)
   const x = xOf(cats.length)
@@ -38,8 +38,15 @@ export const lines = (block: BlockOf<'lines'>, d: Draw) => {
     .map((one, n) => ({ n, name: one.name, value: one.values.at(-1) ?? 0 }))
     .map((end) => ({ ...end, at: y(end.value) }))
     .sort((a, b) => a.at - b.at)
+  // Место у конца линии - на короткое имя: длинные стоят в легенде.
   const isApart =
-    ends.length > 1 && ends.every((end, i) => i === 0 || end.at - (ends[i - 1]?.at ?? 0) > 11)
+    ends.length > 1 &&
+    ends.every(
+      (end, i) =>
+        (i === 0 || end.at - (ends[i - 1]?.at ?? 0) > 11) &&
+        shown(end.value).length + end.name.length <= 15,
+    )
+  const tick = ticksOf(d, scale, block)
   const hits = each(cats, (cat, i) => {
     const rows = series.map((one, n) => [`l${n + 1}`, one.name, shown(one.values[i] ?? 0)] as const)
     const plan = target ? [['ink-3', target.name, shown(target.value)] as const] : []
@@ -64,7 +71,7 @@ export const lines = (block: BlockOf<'lines'>, d: Draw) => {
   return figure(
     d,
     block,
-    `<div class="chart${isApart ? ' has-ends' : ''}" style="${room(scale, shown)}">${grid(scale, (value) => esc(shown(value)))}<div class="area-box">${canvas(paths, 'draw')}${goal}${hits}${names}</div>${feet(cats)}</div>`,
+    `<div class="chart${isApart ? ' has-ends' : ''}" style="${room(scale, tick)}">${grid(scale, (value) => esc(tick(value)))}<div class="area-box">${canvas(paths, 'draw')}${goal}${hits}${names}</div>${feet(cats)}</div>`,
     legend(
       series.map((one) => one.name),
       'l',
@@ -90,6 +97,7 @@ export const areas = (block: BlockOf<'areas'>, d: Draw) => {
 
     return `<path class="band" style="--c:var(--c${n + 1})" d="${up}L${down.slice(1)}Z"/>`
   })
+  const tick = ticksOf(d, scale, block)
   const width = 100 / Math.max(1, cats.length - 1)
   const hits = each(cats, (cat, i) => {
     const rows = series.map((one, n) => [`c${n + 1}`, one.name, shown(one.values[i] ?? 0)] as const)
@@ -100,7 +108,7 @@ export const areas = (block: BlockOf<'areas'>, d: Draw) => {
   return figure(
     d,
     block,
-    `<div class="chart" style="${room(scale, shown)}">${grid(scale, (value) => esc(shown(value)))}<div class="area-box">${canvas(bands, 'draw')}${hits}</div>${feet(cats)}</div>`,
+    `<div class="chart" style="${room(scale, tick)}">${grid(scale, (value) => esc(tick(value)))}<div class="area-box">${canvas(bands, 'draw')}${hits}</div>${feet(cats)}</div>`,
     legend(series.map((one) => one.name)),
   )
 }
@@ -114,6 +122,7 @@ export const columns = (block: BlockOf<'columns'>, d: Draw) => {
     return grouped ? Math.max(...values) : values.reduce((sum, value) => sum + value, 0)
   })
   const scale = scaleOf(0, Math.max(...totals), block.step)
+  const tick = ticksOf(d, scale)
   const size = (value: number) => pc((Math.max(0, value) / scale.high) * 100)
   const cols = each(cats, (cat, i) => {
     const rows = series.map(
@@ -125,13 +134,13 @@ export const columns = (block: BlockOf<'columns'>, d: Draw) => {
     )
     const total = grouped || tight ? '' : d.num(totals[i] ?? 0)
 
-    return `<div class="col" tabindex="0" ${tip(cat, rows)}><div class="stack"><span class="total" data-align-ignore="число стоит над своим столбцом" style="bottom:${size(totals[i] ?? 0)}">${total}</span>${(grouped ? parts : parts.reverse()).join('')}</div><span class="cat">${esc(cat)}</span></div>`
+    return `<div class="col" tabindex="0" ${tip(cat, rows)}><div class="stack"><span class="total" data-align-ignore="число стоит над своим столбцом" style="bottom:${size(totals[i] ?? 0)}">${total}</span>${(grouped ? parts : parts.reverse()).join('')}</div><span class="cat"><em>${esc(cat)}</em></span></div>`
   })
 
   return figure(
     d,
     block,
-    `<div class="plot${grouped ? ' is-grouped' : ''}${tight ? ' is-tight' : ''}">${grid(scale, d.num)}<div class="cols">${cols}</div></div>`,
+    `<div class="plot${grouped ? ' is-grouped' : ''}${tight ? ' is-tight' : ''}" style="${room(scale, tick)}">${grid(scale, (value) => esc(tick(value)))}<div class="cols">${cols}</div></div>`,
     legend(series.map((one) => one.name)),
   )
 }

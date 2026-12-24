@@ -12,6 +12,7 @@ import type { Palette } from '../schema/plain.ts'
 import { langOf } from '../words/interface.ts'
 import { articleDoc } from './article-doc.ts'
 import { localComments } from './local-host.ts'
+import { longDocs } from './long-doc.ts'
 import { referenceDoc } from './reference-doc.ts'
 import { linkDoc, tripDoc } from './sample-docs.ts'
 import { SEEDS } from './seeds.ts'
@@ -31,6 +32,7 @@ const DOCS: Record<string, unknown> = {
   trip: tripDoc,
   link: linkDoc,
   stress: stressDoc,
+  ...longDocs,
 }
 const name = params.get('doc') ?? 'kit'
 // doc=custom - страница, которую подставила проверка ширин (scripts/check-widths.mjs).

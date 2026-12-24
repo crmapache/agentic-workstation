@@ -1,5 +1,7 @@
 import type { ArtifactCard, ArtifactsState, ArtifactWriting } from '@shared/artifacts'
 
+import type { ArtifactShelf } from './artifacts.store'
+
 /** Страницы одного проекта: на полке, в корзине и те, что ИИ пишет сейчас. */
 export const projectArtifacts = (
   state: ArtifactsState | undefined,
@@ -13,3 +15,27 @@ export const projectArtifacts = (
     writings: state?.writings.filter((writing) => writing.projectPath === projectPath) ?? [],
   }
 }
+
+/** Страница, открытая в проекте. */
+export type OpenedPage = {
+  projectPath: string
+  card: ArtifactCard
+  commentsAsk: number
+}
+
+/**
+ * Страницы, открытые в проектах окна, - по одной на проект: их фреймы живут, пока открыт проект. Порядок -
+ * по пути, а не по вкладкам: фрейм, который переставили в разметке, браузер загружает заново.
+ */
+export const openedPages = (
+  state: ArtifactsState | undefined,
+  shelves: Readonly<Record<string, ArtifactShelf>>,
+  projectPaths: readonly string[],
+): OpenedPage[] =>
+  [...projectPaths].sort().flatMap((projectPath) => {
+    const { openId = null, commentsAsk = 0 } = shelves[projectPath] ?? {}
+    // Среди всех: из уведомления открывают и страницу проекта, которого на этом компьютере нет.
+    const card = state?.items.find(({ id, trashedAt }) => id === openId && trashedAt === null)
+
+    return card ? [{ projectPath, card, commentsAsk }] : []
+  })

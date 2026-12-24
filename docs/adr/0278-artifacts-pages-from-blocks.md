@@ -1,6 +1,6 @@
 # 0278. Артефакты: страница - данные блоками, рисует её общий кит, в IDE она живёт во фрейме со своим адресом
 
-- **Статус:** Принято, дополнено [0282](0282-artifacts-belong-to-a-project.md), [0283](0283-private-page-in-the-browser.md), [0284](0284-blocks-measure-their-column.md), [0285](0285-artifact-trash.md)
+- **Статус:** Принято, дополнено [0282](0282-artifacts-belong-to-a-project.md), [0283](0283-private-page-in-the-browser.md), [0284](0284-blocks-measure-their-column.md), [0285](0285-artifact-trash.md), [0287](0287-opened-pages-stay-alive.md)
 - **Дата:** 2026-12-23
 
 ## Контекст

@@ -261,9 +261,14 @@ button:active {
   display: block;
   flex: none;
 }
+/*
+ * Высота подписи - целая, сколько бы в ней ни было строк: доля пикселя сдвинула бы всё под ней, а буквы
+ * браузер ставит на целый пиксель, и они разошлись бы со своим значком.
+ */
 .cap {
   display: block;
-  height: 1lh;
+  min-width: 0;
+  height: calc-size(auto, round(size, 1px));
   text-box: trim-both cap alphabetic;
   padding-block: calc((1lh - 1cap) / 2);
 }
@@ -294,7 +299,10 @@ button:active {
 .terms dd,
 .chat-log p,
 .rating b,
+.matrix-field :is(em, b),
+:is(.bars, .stacks, .range, .funnel) li > span,
 .swatches b {
+  height: calc-size(auto, round(size, 1px));
   text-box: trim-both cap alphabetic;
   padding-block: calc((1lh - 1cap) / 2);
 }
@@ -504,13 +512,16 @@ h2 {
   font-weight: 700;
   line-height: 1em;
   letter-spacing: -0.05em;
+}
+.stat-value > * {
+  display: inline-block;
   white-space: nowrap;
 }
 .stat-value small {
   margin-left: 0.22em;
   font-size: max(15px, 0.45em);
   font-weight: 600;
-  line-height: 0;
+  line-height: 1em;
   letter-spacing: -0.01em;
 }
 .stat-note {
@@ -567,14 +578,21 @@ h2 {
 .badge {
   display: inline-flex;
   align-items: center;
-  height: 24px;
-  padding: 0 10px;
+  max-width: 100%;
+  min-height: 24px;
+  padding: 3px 10px;
   border-radius: 9px;
   background: var(--t-soft);
   color: var(--t-deep);
   font: 600 13px/18px var(--font-ui);
-  white-space: nowrap;
   vertical-align: 1px;
+}
+/* Короткая метка не рвётся ради места: в таблице под неё шире столбец, в ряду она на новой строке */
+.badge:not(.is-long) {
+  flex: none;
+}
+td .badge:not(.is-long) {
+  white-space: nowrap;
 }
 .chip {
   display: grid;
@@ -736,7 +754,8 @@ h2 {
 
 /* По порядку */
 .timeline {
-  --time: 78px;
+  /* Колонка времени - по самому длинному: «9:00» и «понедельник, вечер» разной ширины */
+  --time: min(max(var(--len, 8) * 9px, 52px), 30%);
   padding: 22px 22px 6px;
   border-radius: 22px;
   background: var(--sheet);
@@ -750,7 +769,6 @@ h2 {
 }
 .timeline time {
   font-size: 16px;
-  white-space: nowrap;
   font-weight: 600;
   line-height: 26px;
   font-variant-numeric: tabular-nums;
@@ -784,7 +802,7 @@ h2 {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 2px 10px;
+  gap: 5px 10px;
 }
 .timeline b {
   font-size: 16px;
@@ -908,24 +926,27 @@ figcaption span {
 }
 .key {
   display: inline-flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 8px;
 }
+/* Имя бывает в две строки: цвет стоит у первой */
 .key i,
 .share-rows i {
   flex: none;
   width: 12px;
   height: 12px;
+  margin-top: calc((1lh - 12px) / 2);
   border-radius: 4px;
   background: var(--c);
 }
 .plot {
   position: relative;
-  height: 266px;
+  /* Под именами столбцов места столько, сколько им надо: его считает примерка */
+  height: calc(236px + var(--foot, 30px));
 }
 .grid {
   position: absolute;
-  inset: 22px 0 30px 32px;
+  inset: 22px 0 var(--foot, 30px) var(--axis, 32px);
 }
 .tick {
   position: absolute;
@@ -948,7 +969,7 @@ figcaption span {
 }
 .cols {
   position: absolute;
-  inset: 22px 0 0 32px;
+  inset: 22px 0 0 var(--axis, 32px);
   display: flex;
 }
 .col {
@@ -986,12 +1007,47 @@ figcaption span {
   font-variant-numeric: tabular-nums;
 }
 .cat {
-  height: 30px;
+  height: var(--foot, 30px);
   padding-top: 8px;
   text-align: center;
   font-size: 14px;
-  line-height: 22px;
+  line-height: 18px;
   color: var(--ink-2);
+}
+/* Именам тесно рядом: они встают наклонно, концом к своему столбцу */
+:is(.cat, .is-slots span) em {
+  display: block;
+}
+[data-names='tight'] :is(.cat, .is-slots span) {
+  padding-inline: 0;
+  font-size: 12px;
+  line-height: 16px;
+  letter-spacing: -0.02em;
+}
+[data-names='slant'] :is(.cat, .is-slots span) {
+  position: relative;
+}
+[data-names='slant'] :is(.cat, .is-slots span) em {
+  display: -webkit-box;
+  position: absolute;
+  top: 7px;
+  right: 50%;
+  width: max-content;
+  max-width: var(--long);
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: var(--rows, 1);
+  rotate: -45deg;
+  transform-origin: 100% 0;
+  text-align: end;
+  line-height: 16px;
+}
+[data-names='thin'] em {
+  white-space: nowrap;
+}
+[data-totals='off'] :is(.total, .step b),
+[data-totals='bare'] .step small {
+  display: none;
 }
 .share {
   display: flex;
@@ -1024,47 +1080,61 @@ figcaption span {
 }
 .share-rows li {
   display: flex;
-  align-items: center;
-  gap: 12px;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 0 12px;
   padding: 8px 0;
   background: linear-gradient(var(--line), var(--line)) top / 100% 1px no-repeat;
 }
 .share-rows li:first-child {
   background: none;
 }
+.share-rows span {
+  flex: 1 1 110px;
+}
+/* Число - в одну строку: не встало рядом с именем, уходит под него */
 .share-rows b {
   margin-left: auto;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 .share-rows :is(span, b) {
   display: block;
-  height: 1lh;
+  height: calc-size(auto, round(size, 1px));
   text-box: trim-both cap alphabetic;
   padding-block: calc((1lh - 1cap) / 2);
 }
 .heat {
   display: grid;
-  grid-template-columns: 38px repeat(var(--cols), minmax(0, 1fr));
+  grid-template-columns: fit-content(42%) repeat(var(--cols), minmax(0, 1fr));
   gap: 4px;
   flex: 1;
-  grid-template-rows: 20px;
-  grid-auto-rows: 30px;
+  grid-template-rows: minmax(20px, auto);
+  grid-auto-rows: minmax(30px, auto);
   align-content: start;
   align-items: center;
   font: 500 14px/18px var(--font-ui);
   color: var(--ink-2);
 }
-.heat-col {
-  font-size: 13px;
+.heat-row {
+  min-width: 34px;
+  hyphenate-limit-chars: 9 4 4;
+  padding-right: 8px;
 }
 .heat-col {
+  align-self: end;
+  font-size: 13px;
+  line-height: 16px;
+}
+/* Имя одно на несколько столбцов: ему можно зайти на соседние, но не за край листа */
+.heat[data-names='thin'] .heat-col {
+  overflow: hidden;
+  width: max-content;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
-.heat-col:nth-child(17) {
-  justify-self: end;
-}
 .heat i {
-  height: 100%;
+  align-self: stretch;
   border-radius: 8px;
 }
 .heat i:hover {
@@ -1144,7 +1214,7 @@ figcaption span {
   position: absolute;
   bottom: 18px;
   left: 50%;
-  translate: -50%;
+  translate: calc(-50% + var(--dx, 0px));
   text-align: center;
   white-space: nowrap;
   font-size: 14px;
@@ -1345,7 +1415,7 @@ figcaption span {
   line-height: 26px;
   letter-spacing: -0.02em;
 }
-.option header .badge {
+.option header .badge:not(.is-long) {
   margin-left: auto;
 }
 .option ul {
@@ -1385,8 +1455,9 @@ figcaption span {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  height: 49px;
-  padding: 0 10px 0 20px;
+  gap: 12px;
+  min-height: 49px;
+  padding: 7px 10px 7px 20px;
   border-bottom: 1px solid var(--line);
   color: var(--ink-2);
   font: 500 15px/20px var(--font-ui);
@@ -1395,6 +1466,11 @@ figcaption span {
   display: inline-flex;
   align-items: center;
   gap: 8px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.code-head > :last-child:not(:only-child) {
+  flex: none;
 }
 .tool {
   display: grid;
@@ -1609,6 +1685,7 @@ footer p {
   top: 0;
   z-index: 20;
   min-width: 170px;
+  max-width: min(380px, calc(100vw - 16px));
   padding: 12px 14px;
   border-radius: 16px;
   background: var(--paper);
@@ -1645,6 +1722,7 @@ footer p {
   color: var(--ink-2);
 }
 .tip i {
+  flex: none;
   width: 10px;
   height: 10px;
   border-radius: 4px;
@@ -1652,6 +1730,7 @@ footer p {
 .tip em {
   margin-left: auto;
   padding-left: 18px;
+  white-space: nowrap;
   color: var(--ink);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
@@ -1959,7 +2038,6 @@ input.switch {
     padding: 18px 18px 18px 16px;
   }
   .timeline {
-    --time: 76px;
     padding-inline: 16px;
   }
   .timeline li {
@@ -1972,7 +2050,17 @@ input.switch {
     left: calc(var(--time) + 10px);
   }
 }
-/* Совсем узко: время встаёт над делом, и словам остаётся вся ширина */
+/* Узко: время встаёт над делом, и словам остаётся вся ширина. Время словами - раньше, чем часы */
+@container column (max-width: 480px) {
+  .timeline.is-wordy {
+    --time: -10px;
+  }
+  .timeline.is-wordy li {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+    padding-left: 30px;
+  }
+}
 @container column (max-width: 300px) {
   .timeline {
     --time: -10px;
@@ -1996,22 +2084,24 @@ input.switch {
     width: 44px;
   }
   .heat {
-    grid-template-columns: 34px repeat(var(--cols), minmax(0, 1fr));
-    grid-auto-rows: 24px;
+    grid-auto-rows: minmax(24px, auto);
     gap: 3px;
   }
   .heat i {
     border-radius: 6px;
   }
-  .heat-col.is-extra {
-    visibility: hidden;
-  }
 }
-@container (max-width: 300px) {
-  .col .cat {
-    font-size: 12px;
-    white-space: nowrap;
-  }
+
+/* Чуть тесно: столбцы ближе, а имена столбцов в две строки - таблица остаётся целой */
+.table-wrap[data-view='snug'] :is(th, td):not(:last-child) {
+  padding-right: 14px;
+}
+.table-wrap[data-view='snug'] table {
+  font-size: 15px;
+  line-height: 22px;
+}
+.table-wrap[data-view='snug'] th {
+  white-space: normal;
 }
 
 /* Таблица, которой тесно: каждая строка - карточка, имя столбца стоит у значения */
@@ -2046,6 +2136,9 @@ input.switch {
   white-space: normal;
   font-size: 15px;
   line-height: 22px;
+}
+.table-wrap[data-view='cards'] :is(td, .cell) {
+  min-width: 0;
 }
 .table-wrap[data-view='cards'] td::before {
   content: attr(data-name);
@@ -2110,6 +2203,8 @@ input.switch {
   margin: 0;
   padding: 5px 10px;
   background: var(--tile);
+  text-align: start;
+  white-space: normal;
 }
 /* Ряды чисел листаются вбок, а их имена стоят на месте */
 .table-wrap[data-view='scroll'] {
@@ -2128,10 +2223,21 @@ input.switch {
   position: sticky;
   left: 0;
   z-index: 1;
-  max-width: 132px;
   padding-left: 16px;
   background: var(--sheet);
   box-shadow: 1px 0 0 var(--line);
+}
+/* Прокрутка и так есть: слова ячейки стоят строкой, а не столбиком */
+.table-wrap[data-view='scroll'] .cell {
+  display: block;
+  width: max-content;
+  max-width: 190px;
+}
+.table-wrap[data-view='scroll'] td:first-child .cell {
+  max-width: min(170px, 38cqw);
+}
+.table-wrap[data-view='scroll'] .num .cell {
+  margin-left: auto;
 }
 /* Примерка: слово, которое не влезло, должно вылезти, а не перенестись */
 .is-fitting,
@@ -2217,11 +2323,11 @@ tbody tr td {
   color: var(--good-deep);
   background: var(--good-soft);
 }
-.tool .ic {
-  animation: pop 0.34s var(--spring);
-}
 
-/* Появление: плитка проявляется, данные внутри вырастают */
+/*
+ * Появление: плитка проявляется, данные внутри вырастают. Играет один раз: is-new и is-fresh снимаются, как
+ * только оно кончилось, - иначе страница, которую окно прятало, при возврате сыграла бы его заново.
+ */
 .is-live :is(.stat, main > section, .group) {
   opacity: 0;
   translate: 0 18px;
@@ -2234,23 +2340,23 @@ tbody tr td {
   opacity: 1;
   translate: 0;
 }
-.is-live .plate > * {
+.is-fresh .plate > * {
   animation: rise 0.6s var(--ease) both;
 }
-.is-live .plate > :nth-child(2) {
+.is-fresh .plate > :nth-child(2) {
   animation-delay: 60ms;
 }
-.is-live .plate > :nth-child(3) {
+.is-fresh .plate > :nth-child(3) {
   animation-delay: 120ms;
 }
-.is-live .plate > :nth-child(4) {
+.is-fresh .plate > :nth-child(4) {
   animation-delay: 180ms;
 }
-.is-live :is(.lang, .cm-toggle) {
+.is-fresh :is(.lang, .cm-toggle) {
   animation: rise 0.5s var(--ease) 0.25s backwards;
 }
 .is-live
-  .is-in
+  .is-new
   :is(
     .steps li,
     .node,
@@ -2264,39 +2370,39 @@ tbody tr td {
   ) {
   animation: rise 0.5s var(--ease) calc(var(--d, 0ms) + var(--i, 0) * 60ms + 80ms) backwards;
 }
-.is-live .is-in .seg {
+.is-live .is-new .seg {
   animation: tall 0.75s var(--ease) calc(var(--i, 0) * 50ms + 160ms) backwards;
 }
-.is-live .is-in .total {
+.is-live .is-new .total {
   animation: show 0.4s calc(var(--i, 0) * 50ms + 620ms) backwards;
 }
-.is-live .is-in .share i {
+.is-live .is-new .share i {
   animation: widen 0.8s var(--ease) 0.2s backwards;
 }
-.is-live .is-in :is(.meter i, .ranks > li > i)::before {
+.is-live .is-new :is(.meter i, .ranks > li > i)::before {
   animation: long 0.8s var(--ease) calc(var(--d, 0ms) + 0.3s) backwards;
 }
-.is-live .is-in .heat i {
+.is-live .is-new .heat i {
   animation: pop 0.4s var(--ease) calc(var(--i, 0) * 22ms + 120ms) backwards;
 }
-.is-live .is-in .profile svg {
+.is-live .is-new .profile svg {
   animation: unveil 1.1s var(--ease) 0.2s backwards;
 }
-.is-live .is-in .mark {
+.is-live .is-new .mark {
   animation: pop 0.45s var(--spring) calc(var(--i, 0) * 50ms + 350ms) backwards;
 }
-.is-live .is-in .tickbox path {
+.is-live .is-new .tickbox path {
   stroke-dasharray: 26;
   animation: tick 0.4s var(--ease) calc(var(--i, 0) * 90ms + 380ms) backwards;
 }
-.is-live .is-in .timeline li::before {
+.is-live .is-new .timeline li::before {
   transform-origin: 0 0;
   animation: down 0.5s var(--ease) calc(var(--i, 0) * 60ms + 320ms) backwards;
 }
-.is-live .is-in .stat-note[data-tone] {
+.is-live .is-new .stat-note[data-tone] {
   animation: pop 0.45s var(--spring) calc(var(--d, 0ms) + 320ms) backwards;
 }
-.is-live .is-in :is(.node, .lane)::before {
+.is-live .is-new :is(.node, .lane)::before {
   animation: show 0.4s calc(var(--i, 0) * 60ms + 420ms) backwards;
 }
 @keyframes rise {

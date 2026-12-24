@@ -5,6 +5,10 @@
   @include view-frame;
 
   container-type: inline-size;
+
+  &[hidden] {
+    display: none;
+  }
 }
 
 .scroller {

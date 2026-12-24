@@ -2,7 +2,6 @@ import { useRef, useState, useEffect, useCallback, useLayoutEffect } from 'react
 import { useTranslation } from 'react-i18next'
 
 import { artifactCommentsChip } from '@shared/artifact-link'
-import type { ArtifactCard } from '@shared/artifacts'
 import { PAGE_ORIGIN } from '@shared/artifacts'
 
 import type { Thread } from '@agentic-workstation/artifact-kit/comments/thread'
@@ -13,7 +12,7 @@ import { paletteOf } from '../artifacts.utils'
 import { invoke } from '../../../lib/ipc'
 import { useIpcEvent } from '../../../lib/ipc.hooks'
 import { openLink } from '../../../lib/open-link'
-import { useProjectArtifacts } from '../../../state/artifacts.queries'
+import type { PageFrameProps } from './PageFrame.types'
 import { chipThreadsOf } from './PageFrame.utils'
 
 /** Что сейчас с фреймом: грузится, показывает страницу или её байтов здесь ещё нет. */
@@ -23,12 +22,11 @@ export type FrameState = 'loading' | 'ready' | 'missing'
  * Разговор окна со страницей (ADR 0278). Фрейм живёт на своём адресе и просит обо всём сообщениями:
  * комментарии, ссылки и файлы идут отсюда каналами IPC. Слушаем только свой фрейм и только его адрес.
  */
-export const usePageBridge = (card: ArtifactCard) => {
+export const usePageBridge = ({ card, commentsAsk, isShown }: PageFrameProps) => {
   const { t } = useTranslation()
   const frame = useRef<HTMLIFrameElement>(null)
   const [state, setState] = useState<FrameState>('loading')
   const { send } = useToChat(card)
-  const { commentsAsk } = useProjectArtifacts().shelf
   const { id, palette, version } = card
 
   const tell = useCallback((message: ToPage) => {
@@ -97,6 +95,10 @@ export const usePageBridge = (card: ArtifactCard) => {
   useEffect(() => {
     if (commentsAsk > 0) tell({ aw: 'open-comments' })
   }, [commentsAsk, tell])
+
+  useEffect(() => {
+    if (!isShown) tell({ aw: 'rest' })
+  }, [isShown, tell])
 
   // Новые слова гостей, ответ агента, второй компьютер: ветки фрейму - свежие, набранное не теряется.
   useIpcEvent('artifacts:changed', () => {

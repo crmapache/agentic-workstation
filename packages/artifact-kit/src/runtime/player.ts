@@ -1,6 +1,5 @@
-import { icon } from '../draw/html.ts'
 import type { ContentWords } from '../words/content.ts'
-import { all } from './dom.ts'
+import { all, putIcon } from './dom.ts'
 
 /** Плеер звука и видео: свои кнопки, волна из самой записи, играет всегда одна запись. */
 const clockOf = (seconds: number) =>
@@ -63,7 +62,7 @@ export const player = (box: HTMLElement, words: ContentWords) => {
         : button.classList.contains('sound-play')
           ? 20
           : 18
-      button.innerHTML = icon(media.paused ? 'play' : 'pause', size)
+      putIcon(button, media.paused ? 'play' : 'pause', size)
       button.setAttribute('aria-label', media.paused ? words.play : words.pause)
     }
     if (media.paused) return

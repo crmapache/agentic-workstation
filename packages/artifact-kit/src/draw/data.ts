@@ -95,7 +95,7 @@ export const facts = (block: BlockOf<'facts'>, d: Draw) => {
   const count = block.items.length
   const cols = count % 4 === 0 ? 4 : count % 3 === 0 || count > 4 ? 3 : count
 
-  return `<dl class="facts" style="--cols:${cols}">${each(
+  return `<dl class="facts" data-cols="${cols}">${each(
     block.items,
     (item) =>
       `<div>${item.icon ? icon(item.icon, 18) : ''}<dt>${cap(item.name)}</dt><dd>${item.tone ? badge(item.value, item.tone) : d.text(item.value)}</dd></div>`,
@@ -117,7 +117,7 @@ export const rating = (block: BlockOf<'rating'>, d: Draw) => {
       (i) => `<u style="--on:${pc(Math.max(0, Math.min(1, value - i)) * 100)};--i:${i}"></u>`,
     )
 
-  return `<ul class="rating">${each(
+  return `<ul class="rating" data-align-ignore="в узкой плитке отметки стоят под именем">${each(
     block.items,
     ({ label, value }) =>
       `<li><span class="line">${esc(label)}</span><i role="img" aria-label="${d.num(value)} / ${of}">${marks(value)}</i><b class="line">${d.num(value)}</b></li>`,
@@ -158,5 +158,5 @@ export const plans = (block: BlockOf<'plans'>, d: Draw) =>
       ? `<a class="button${item.best ? ' is-main' : ''}" href="${esc(item.action.link)}" target="_blank" rel="noreferrer nofollow">${cap(item.action.text)}</a>`
       : ''
 
-    return `<div class="plan${item.best ? ' is-best' : ''}"><header><b>${esc(item.name)}</b>${item.best ? badge(item.best, 'own') : ''}</header><p class="price">${esc(item.price)}${item.per ? `<small>${esc(item.per)}</small>` : ''}</p><p>${d.text(item.text)}</p>${points(d, item.points, 13)}${action}</div>`
+    return `<div class="plan${item.best ? ' is-best' : ''}"><header><b>${esc(item.name)}</b>${item.best ? badge(item.best, 'own') : ''}</header><p class="price" style="--len:${item.price.length}"><span>${esc(item.price)}</span>${item.per ? `<small>${esc(item.per)}</small>` : ''}</p><p>${d.text(item.text)}</p>${points(d, item.points, 13)}${action}</div>`
   })}</div>`

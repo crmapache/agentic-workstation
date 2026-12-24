@@ -1,6 +1,5 @@
-import { icon } from '../draw/html.ts'
 import type { ContentWords } from '../words/content.ts'
-import { all, EASE, isCalm, scrollKind } from './dom.ts'
+import { all, EASE, isCalm, putIcon, scrollKind } from './dom.ts'
 import { markTab } from './fit.ts'
 import { follow } from './follow.ts'
 import { player } from './player.ts'
@@ -93,7 +92,9 @@ const filterable = (box: HTMLElement) => {
     let count = 0
     for (const row of rows) {
       const isFit = row.textContent.toLowerCase().includes(want)
+      const isBack = isFit && row.classList.contains('is-off')
       row.classList.toggle('is-off', !isFit)
+      if (isBack && !isCalm()) row.animate([{ opacity: 0 }, {}], 250)
       row.inert = !isFit
       if (isFit) count++
     }
@@ -133,10 +134,10 @@ const copyable = (words: ContentWords) => {
     button.onclick = () =>
       void navigator.clipboard.writeText(button.dataset.copy ?? '').then(() => {
         button.classList.add('is-done')
-        button.innerHTML = icon('check', 16)
+        putIcon(button, 'check', 16)
         setTimeout(() => {
           button.classList.remove('is-done')
-          button.innerHTML = icon('copy', 16)
+          putIcon(button, 'copy', 16)
         }, 1500)
       })
   }

@@ -3,7 +3,7 @@ import { it, expect, beforeEach } from 'vitest'
 import type { ArtifactCard, ArtifactsState, ArtifactWriting } from '@shared/artifacts'
 
 import { useArtifactsStore } from './artifacts.store'
-import { projectArtifacts } from './artifacts.utils'
+import { openedPages, projectArtifacts } from './artifacts.utils'
 
 beforeEach(() => useArtifactsStore.setState({ shelves: {} }))
 
@@ -43,4 +43,35 @@ it('открытая страница, фильтр и поиск у каждо�
   })
   close('/a')
   expect(useArtifactsStore.getState().shelves['/a']?.openId).toBeNull()
+})
+
+it('открытые страницы всех проектов живут вместе, и порядок вкладок их не переставляет', () => {
+  const { open } = useArtifactsStore.getState()
+  const state = {
+    isReady: true,
+    items: [
+      { id: 'one', projects: ['/a'], trashedAt: null },
+      { id: 'elsewhere', projects: [], trashedAt: null },
+      { id: 'thrown', projects: ['/c'], trashedAt: 5 },
+    ] as unknown as ArtifactCard[],
+    writings: [],
+  } satisfies ArtifactsState
+  open('/b', 'elsewhere', true)
+  open('/a', 'one')
+  open('/c', 'thrown')
+  const idsOf = (paths: string[]) =>
+    openedPages(state, useArtifactsStore.getState().shelves, paths).map(({ projectPath, card }) => [
+      projectPath,
+      card.id,
+    ])
+  const both = [
+    ['/a', 'one'],
+    ['/b', 'elsewhere'],
+  ]
+
+  expect(idsOf(['/b', '/c', '/a'])).toEqual(both)
+  expect(idsOf(['/a', '/b', '/c'])).toEqual(both)
+  // Проект закрыли - его страница уходит из памяти.
+  expect(idsOf(['/a'])).toEqual([['/a', 'one']])
+  expect(openedPages(undefined, {}, ['/a'])).toEqual([])
 })

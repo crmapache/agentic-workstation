@@ -7,18 +7,20 @@ import type { z } from 'zod'
 interface Def {
   type: string
   innerType?: z.ZodType
+  getter?: () => z.ZodType
   element?: z.ZodType
   items?: z.ZodType[]
   options?: z.ZodType[]
   entries?: Record<string, string>
   values?: unknown[]
   shape?: Record<string, z.ZodType>
+  checks?: { _zod: { def: { check: string; maximum?: number; value?: number } } }[]
 }
 
-const defOf = (schema: z.ZodType) => (schema as unknown as { def: Def }).def
+export const defOf = (schema: z.ZodType) => (schema as unknown as { def: Def }).def
 
 /** Как названо поле в самой схеме: строка с разметкой, абзацы, адрес файла, день. */
-const kindOf = (schema: z.ZodType): string | null => {
+export const kindOf = (schema: z.ZodType): string | null => {
   const kind = schema.meta()?.kind
 
   return typeof kind === 'string' ? kind : null

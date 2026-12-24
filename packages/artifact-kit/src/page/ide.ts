@@ -1,8 +1,11 @@
 import '../styles/index.css'
 
 import type { Thread, CommentsHost } from '../comments/thread.ts'
+import { all } from '../runtime/dom.ts'
 import { mountPage } from '../runtime/mount.ts'
 import type { Page } from '../runtime/mount.ts'
+import { keepPlace } from '../runtime/place.ts'
+import { whenShown } from '../runtime/shown.ts'
 import { fileUrl } from './messages.ts'
 import type { ToPage, FromPage, CommentAct, IdePageData } from './messages.ts'
 
@@ -18,6 +21,17 @@ const ask = (act: CommentAct) =>
     tell({ aw: 'comment', call, act })
   })
 
+/** Прочитанными слова гостей становятся на экране: пришли к спрятанной странице - ждут, пока её откроют. */
+let isTelling = false
+const tellSeen = () => {
+  if (isTelling) return
+  isTelling = true
+  whenShown(() => {
+    isTelling = false
+    tell({ aw: 'seen' })
+  })
+}
+
 let onThreads: (threads: Thread[]) => void = () => undefined
 
 const commentsOf = ({ me, threads }: IdePageData): CommentsHost => ({
@@ -32,7 +46,7 @@ const commentsOf = ({ me, threads }: IdePageData): CommentsHost => ({
   removeMessage: (threadId, messageId) => ask({ act: 'remove-message', threadId, messageId }),
   removeThread: (threadId) => ask({ act: 'remove-thread', threadId }),
   toChat: (threadIds) => tell({ aw: 'to-chat', threadIds }),
-  seen: () => tell({ aw: 'seen' }),
+  seen: tellSeen,
 })
 
 const listen = (page: Page) => {
@@ -42,6 +56,8 @@ const listen = (page: Page) => {
     if (message.aw === 'palette') page.setPalette(message.palette)
     else if (message.aw === 'threads') onThreads(message.threads)
     else if (message.aw === 'open-comments') page.openComments(message.threadId)
+    else if (message.aw === 'rest')
+      all<HTMLMediaElement>(document, 'video, audio').forEach((one) => one.pause())
     else {
       calls.get(message.call)?.(message.ok)
       calls.delete(message.call)
@@ -49,7 +65,7 @@ const listen = (page: Page) => {
   })
 }
 
-const start = (data: IdePageData) => {
+const start = async (data: IdePageData) => {
   if (new URLSearchParams(location.search).has('still'))
     document.documentElement.classList.add('is-still')
   const page = mountPage({
@@ -66,9 +82,12 @@ const start = (data: IdePageData) => {
       tell({ aw: 'save-file', src: `asset:${href.split('/').at(-1) ?? ''}`, name }),
   })
   listen(page)
+  // Место чтения - по готовой раскладке: по чужим буквам прокрутка уехала бы на глазах.
+  await page.settled
+  keepPlace(data.key)
   tell({ aw: 'ready' })
 }
 
 const answer = await fetch('page.json')
-if (answer.ok) start((await answer.json()) as IdePageData)
+if (answer.ok) await start((await answer.json()) as IdePageData)
 else tell({ aw: 'missing' })

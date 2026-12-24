@@ -18,7 +18,7 @@ import { createServer } from 'vite'
  */
 const { values } = parseArgs({
   options: {
-    docs: { type: 'string', default: 'stress,kit,guide,week,trip,link' },
+    docs: { type: 'string', default: 'stress,long,long-half,long-side,kit,guide,week,trip,link' },
     widths: { type: 'string', default: '320,360,390,430,520,640,768,900,1024,1180,1440' },
     file: { type: 'string', multiple: true, default: [] },
     shots: { type: 'string' },
@@ -50,6 +50,29 @@ const inspect = () => {
 
     return null
   }
+  /** Что от прямоугольника видно: остальное срезала рамка со скрытым краем. */
+  const seenOf = (node, r) => {
+    let { left, right, top, bottom } = r
+    for (let one = node; one && one !== document.body; one = one.parentElement) {
+      if (getComputedStyle(one).overflowX === 'visible') continue
+      const edge = one.getBoundingClientRect()
+      left = Math.max(left, edge.left)
+      right = Math.min(right, edge.right)
+      top = Math.max(top, edge.top)
+      bottom = Math.min(bottom, edge.bottom)
+    }
+
+    return { left, right, top, bottom, width: right - left, height: bottom - top }
+  }
+  /** Оборванное имя, которое целиком стоит в подсказке, - не потеря. */
+  const isInTip = (node, text) => {
+    const held = node.closest('[data-tip], [title], .col, .chart, .heat')
+    const tips = held ? [held, ...held.querySelectorAll('[data-tip]')] : []
+
+    return tips.some((one) => `${one.dataset.tip ?? ''}${one.title}`.includes(text.trim()))
+  }
+  /** Что листается вбок нарочно: код, ряды чисел, год по дням, формула, меню страницы. */
+  const ROLLS = 'pre, .table-wrap[data-view="scroll"], .year-scroll, .formula, .jump > div'
   /** Рамка, которую видит глаз, и прокрутка между ней и текстом. */
   const frameOf = (node) => {
     for (let one = node; one && one !== document.body; one = one.parentElement) {
@@ -80,6 +103,12 @@ const inspect = () => {
       add('wide', node, node.textContent ?? '', 'за краем окна')
   }
 
+  for (const node of document.querySelectorAll('.aw-sheet *')) {
+    if (!/auto|scroll/.test(getComputedStyle(node).overflowX) || node.closest(ROLLS)) continue
+    if (node.scrollWidth - node.clientWidth > 1)
+      add('rolls', node, node.textContent ?? '', 'листается вбок')
+  }
+
   const texts = []
   const walker = document.createTreeWalker(
     document.querySelector('.aw-sheet'),
@@ -91,15 +120,28 @@ const inspect = () => {
     const text = node.textContent ?? ''
     if (!text.trim() || !box || !isShown(box) || box.closest('[aria-hidden="true"], pre, math'))
       continue
+    // Наклонное имя мерять прямоугольником нечем: смотрим только, чтобы не вышло за лист рисунка.
+    const tilted = box.closest('[data-names="slant"] em')
+    if (tilted) {
+      const { left, bottom } = tilted.getBoundingClientRect()
+      const sheet = tilted.closest('.figure').getBoundingClientRect()
+      if (left < sheet.left + 4 || bottom > sheet.bottom - 4) add('outside', box, text, 'наклонное')
+      continue
+    }
     const range = document.createRange()
     range.selectNodeContents(node)
     const view = windowOf(box)
-    const rects = [...range.getClientRects()].filter(
+    const all = [...range.getClientRects()].filter(
       (r) =>
         r.width > 1 &&
         r.height > 1 &&
         (!view || (r.left < view.right - 1 && r.right > view.left + 1)),
     )
+    const rects = all.map((r) => seenOf(box, r)).filter((r) => r.width > 1 && r.height > 1)
+    // Адрес в шапке окна обрывается, как у настоящего браузера.
+    const isLost =
+      !view && !box.closest('.screen') && all.some((r) => r.width - seenOf(box, r).width > 2)
+    if (isLost && !isInTip(box, text)) add('clipped', box, text, 'срезано краем')
     if (!rects.length) continue
 
     const frame = frameOf(box)
@@ -112,9 +154,9 @@ const inspect = () => {
     if (low > 1.5) add('below', box, text, `на ${Math.round(low)}`)
 
     const style = getComputedStyle(box)
-    // Слово на плитке карты долей кончается многоточием: целиком оно в подсказке.
     if (
-      !box.closest('.treemap') &&
+      !isInTip(box, text) &&
+      !box.closest('.screen') &&
       /hidden|clip/.test(style.overflowX) &&
       box.scrollWidth - box.clientWidth > 1
     )
@@ -130,12 +172,13 @@ const inspect = () => {
       )
       if (tops.size > 1) split = match[0]
     }
-    // Длинное слово, которое перенёс браузер, стоит как надо.
-    if (split && !(split.length > 11 && style.hyphens === 'auto'))
+    // Слово, которое браузер перенёс по слогам, стоит как надо: с какой длины - говорят стили.
+    const least = Number.parseInt(style.hyphenateLimitChars, 10) || 5
+    if (split && !(split.length >= least - 1 && style.hyphens === 'auto'))
       add('broken', box, split, text.trim().slice(0, 30))
 
     const lines = new Set(rects.map((r) => Math.round(r.top))).size
-    if (lines > 3 && text.trim().length / lines < 6.5) add('squeezed', box, text, `${lines} строк`)
+    if (lines > 3 && text.trim().length / lines < 6) add('squeezed', box, text, `${lines} строк`)
     for (const r of rects) {
       const pad = r.height * 0.24
       texts.push({

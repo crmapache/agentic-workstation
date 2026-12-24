@@ -1,10 +1,25 @@
 import { all } from './dom.ts'
+import { board, facts } from './fit-grids.ts'
+import {
+  feet,
+  heat,
+  field,
+  month,
+  weeks,
+  points,
+  sankey,
+  columns,
+  sequence,
+  waterfall,
+} from './fit-labels.ts'
+import { isOver, isSqueezed, isTextRoomy } from './fit-words.ts'
+import { whenShown } from './shown.ts'
 
 /**
- * Раскладки, для которых ширины колонки мало (ADR 0284): влезут ли схема в ряд и таблица целиком,
+ * Раскладки, для которых ширины колонки мало (ADR 0284, 0286): влезут ли схема в ряд и таблица целиком,
  * решают ещё и слова - их число, длина и язык. Поэтому они примеряют раскладку на месте, от просторной к
  * тесной, и берут первую, где ничего не вылезло и не сжато в столбик. Остальным блокам хватает
- * контейнерных запросов в стилях.
+ * контейнерных запросов в стилях. Карточки в столбцы - fit-grids.ts, подписи рисунков - fit-labels.ts.
  */
 const NODE_MIN = 132
 /** Дорожки рядом с карточками друг под другом: уже - слова рвутся, шире - карточки пустые. */
@@ -13,34 +28,12 @@ const LANE_MAX = 380
 /** Сколько строк таблицы примерять: дальше они такие же, а таблица бывает на пятьсот. */
 const ROWS = 40
 
-const range = document.createRange()
-
-/** Текст столбиком: строк много, а в каждой по слову. */
-const isSqueezed = (node: Element, letters: number): boolean => {
-  const text = node.textContent?.trim() ?? ''
-  if (text.length < letters) return false
-  range.selectNodeContents(node)
-  const { height } = range.getBoundingClientRect()
-  const lines = Math.round(height / Number.parseFloat(getComputedStyle(node).lineHeight))
-
-  return lines > 3 && text.length / lines < letters
-}
-
-const isOver = (node: Element) => node.scrollWidth > node.clientWidth + 1
-
 const isRoomy = (nodes: readonly HTMLElement[]) =>
   nodes.every(
     (node) =>
-      node.clientWidth >= NODE_MIN && all(node, 'b, :scope > span:not(.chip)').every(isTextRoomy),
+      node.clientWidth >= NODE_MIN &&
+      all(node, 'b, :scope > span:not(.chip)').every((text) => isTextRoomy(text)),
   )
-
-const isTextRoomy = (node: Element) => {
-  range.selectNodeContents(node)
-  // Доли пикселя решают: слово, которому не хватило трети, браузер потом перенёс бы.
-  const isWordOver = range.getBoundingClientRect().width > node.getBoundingClientRect().width
-
-  return !isWordOver && !isSqueezed(node, 13)
-}
 
 /** Два ряда змейкой: первый слева направо, второй обратно, поворот - стрелкой вниз. */
 const snake = (path: readonly HTMLElement[]) => {
@@ -91,7 +84,8 @@ const flow = (box: HTMLElement) => {
   lay('row', 'row')
   if (isRoomy(nodes)) return
   lay('row', 'column')
-  const isBeside = width >= LANE_MIN && nodes.every((node) => all(node, 'b').every(isTextRoomy))
+  const isBeside =
+    width >= LANE_MIN && nodes.every((node) => all(node, 'b').every((text) => isTextRoomy(text)))
   if (isBeside && width <= LANE_MAX) return
   lay('column', 'row')
   if (isRoomy(nodes)) return
@@ -99,14 +93,17 @@ const flow = (box: HTMLElement) => {
 }
 
 /**
- * Таблица: целиком, карточками или с прокруткой вбок. Карточками - где есть что читать; ряды чисел во
- * много столбцов сравнивают глазами по столбцу, им остаётся прокрутка с прибитым первым столбцом.
+ * Таблица: целиком, целиком, но теснее, карточками или с прокруткой вбок. Карточками - где есть что
+ * читать; ряды чисел во много столбцов сравнивают глазами по столбцу, им остаётся прокрутка с прибитым
+ * первым столбцом.
  */
 const table = (box: HTMLElement) => {
-  box.dataset.view = 'table'
   const rows = all<HTMLTableRowElement>(box, 'tbody tr').slice(0, ROWS)
   const cells = rows.flatMap((row) => [...row.cells])
-  if (!isOver(box) && !cells.some((cell) => isSqueezed(cell, 12))) return
+  for (const view of ['table', 'snug']) {
+    box.dataset.view = view
+    if (!isOver(box) && !cells.some((cell) => isSqueezed(cell, 12))) return
+  }
 
   const others = cells.filter((cell) => cell.cellIndex > 0)
   const letters = others.reduce((sum, cell) => sum + (cell.textContent?.length ?? 0), 0)
@@ -153,6 +150,18 @@ const byWords =
 const LAYOUTS: readonly (readonly [selector: string, fit: Fit])[] = [
   ['.flow', byWords(flow)],
   ['.table-wrap', byWords(table)],
+  ['.board', byWords(board)],
+  ['.facts', byWords(facts)],
+  ['.plot', byWords(columns)],
+  ['.fall', byWords(waterfall)],
+  ['.feet:not(.is-slots)', feet],
+  ['.heat', byWords(heat)],
+  ['.profile, .has-size', points],
+  ['.matrix, .map', field],
+  ['.month', month],
+  ['.gantt', weeks],
+  ['.sequence', byWords(sequence)],
+  ['.sankey', sankey],
   ['.tab-row', markTab],
   ['main', snap],
 ]
@@ -162,15 +171,18 @@ export const fitLayouts = (root: ParentNode) => {
   for (const [selector, fit] of LAYOUTS) all(root, selector).forEach(fit)
 }
 
-/** Примерять при каждой новой ширине и когда доехал шрифт страницы. */
-export const mountFit = () => {
-  fitLayouts(document)
+/**
+ * Примерять при каждой новой ширине и когда доехал шрифт страницы. Обещание исполняется, когда страница
+ * на экране стоит так, как останется: спрятанная окном не раскладывается и шрифта не просит.
+ */
+export const mountFit = (): Promise<void> => {
   for (const [selector, fit] of LAYOUTS) {
     const widths = new WeakMap<Element, number>()
     // Высоту меняет сама примерка: смотрим только на ширину, иначе ходили бы по кругу.
     const watch = new ResizeObserver((entries) => {
       for (const { target, contentRect } of entries) {
-        if (widths.get(target) === contentRect.width) continue
+        // Ноль - окно страницу спрятало: по нулю не примеряем, вернётся она такой же.
+        if (contentRect.width === 0 || widths.get(target) === contentRect.width) continue
         widths.set(target, contentRect.width)
         // Кадром позже: примерка меняет высоту соседей, и наблюдатель жаловался бы на круг.
         requestAnimationFrame(() => fit(target as HTMLElement))
@@ -178,5 +190,14 @@ export const mountFit = () => {
     })
     for (const box of all(document, selector)) watch.observe(box)
   }
-  void document.fonts.ready.then(() => fitLayouts(document))
+
+  return new Promise((done) =>
+    whenShown(() => {
+      fitLayouts(document)
+      void document.fonts.ready.then(() => {
+        fitLayouts(document)
+        done()
+      })
+    }),
+  )
 }

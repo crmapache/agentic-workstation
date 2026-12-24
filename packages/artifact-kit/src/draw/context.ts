@@ -10,6 +10,8 @@ export interface Draw {
   w: ContentWords
   /** Число по правилам языка страницы, до одной цифры после запятой. */
   num: (value: number) => string
+  /** Крупное число коротко: «1.2M», «1,2 млн» - для подписей оси. */
+  short: (value: number) => string
   /** Число с приставкой и единицей. */
   shown(value: number, as: { prefix?: string | undefined; unit?: string | undefined }): string
   /** Строка с простой разметкой. */
@@ -42,6 +44,7 @@ export const createDraw = (doc: ArtifactDoc, urlOf: (src: string) => string): Dr
   // Арабские и хинди-страницы с латинскими цифрами: числа на графиках ставит моноширинная сетка.
   const locale = `${lang}-u-nu-latn`
   const number = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 })
+  const compact = new Intl.NumberFormat(locale, { notation: 'compact', maximumFractionDigits: 2 })
   const date = (options: Intl.DateTimeFormatOptions) =>
     new Intl.DateTimeFormat(locale, { ...options, timeZone: 'UTC' })
   const formats = {
@@ -57,6 +60,7 @@ export const createDraw = (doc: ArtifactDoc, urlOf: (src: string) => string): Dr
     lang,
     w,
     num,
+    short: (value) => compact.format(value),
     shown: (value, { prefix = '', unit = '' }) =>
       `${value < 0 ? '-' : ''}${prefix}${num(Math.abs(value))}${unit}`,
     text: (value) => inline(value, w.note),

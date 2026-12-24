@@ -5,10 +5,10 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { invoke } from '../lib/ipc'
 import { useIpcEvent } from '../lib/ipc.hooks'
 import { EMPTY_SHELF, useArtifactsStore } from './artifacts.store'
-import { projectArtifacts } from './artifacts.utils'
+import { openedPages, projectArtifacts } from './artifacts.utils'
 import { useLayoutStore } from './layout.store'
 import { QUERY_KEYS } from './query-keys'
-import { useActiveProject } from './workspace.queries'
+import { useWorkspace, useActiveProject } from './workspace.queries'
 
 /** Артефакты всех проектов (ADR 0278). Человеку показывают полку проекта - useProjectArtifacts. */
 export const useArtifacts = () =>
@@ -30,6 +30,21 @@ export const useProjectArtifacts = () => {
     projectPath,
     shelf,
   }
+}
+
+/** Открытые страницы всех проектов окна и та из них, что перед человеком: страница активного проекта. */
+export const useOpenedPages = () => {
+  const { data } = useArtifacts()
+  const { data: workspace } = useWorkspace()
+  const shelves = useArtifactsStore((state) => state.shelves)
+  const pages = openedPages(
+    data,
+    shelves,
+    workspace?.projects.map(({ rootPath }) => rootPath) ?? [],
+  )
+  const activePath = useActiveProject()?.rootPath
+
+  return { pages, shown: pages.find(({ projectPath }) => projectPath === activePath) ?? null }
 }
 
 /** Один артефакт с любой полки; его нет (удалён или ещё не приехал) - null. */

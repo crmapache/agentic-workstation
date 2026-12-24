@@ -30,7 +30,7 @@ export const each = <Item>(items: readonly Item[], draw: (item: Item, index: num
   items.map(draw).join('')
 
 export const icon = (name: IconName, size = 18) =>
-  `<svg class="ic" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON_DATA[name] ?? ''}</svg>`
+  `<svg class="ic" style="--s:${size}px" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON_DATA[name] ?? ''}</svg>`
 
 /** Есть заглавная или цифра - строка встаёт в коробку по заглавным, иначе по строчным. */
 export const isLower = (text: string) => !/[\p{Lu}\p{Nd}]/u.test(text)
@@ -39,12 +39,17 @@ export const isLower = (text: string) => !/[\p{Lu}\p{Nd}]/u.test(text)
 export const cap = (text: string) =>
   `<span class="cap"${isLower(text) ? ' data-case="lower"' : ''}>${esc(text)}</span>`
 
+/** Метка. Длинной можно встать в две строки, короткая рвётся только вместе со своей колонкой. */
 export const badge = (text: string, tone: Tone = 'plain') =>
-  `<span class="badge" data-tone="${esc(tone)}">${cap(text)}</span>`
+  `<span class="badge${text.length > 18 ? ' is-long' : ''}" data-tone="${esc(tone)}">${cap(text)}</span>`
 
 /** Значок в мягком квадрате: начало выноски, узла схемы, варианта. */
 export const chip = (name: IconName, tone?: Tone) =>
   `<span class="chip"${tone ? ` data-tone="${esc(tone)}"` : ''}>${icon(name, 20)}</span>`
+
+/** Самое длинное слово подписи: по нему меряется место, чтобы слово не рвалось. */
+export const longest = (texts: readonly string[]) =>
+  Math.max(0, ...texts.flatMap((text) => text.split(/\s+/).map((word) => word.length)))
 
 /** Подсказка графика: заголовок и строки «цвет, название, значение». */
 export type TipRow = readonly [color: string, name: string, value: string]

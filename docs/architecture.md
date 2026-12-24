@@ -807,7 +807,8 @@ Settings → Account; кладёт его workbench (`state/cloud-button.context
 
 **Артефакты** ([ADR 0278](adr/0278-artifacts-pages-from-blocks.md)) - страницы, которые ИИ собирает из
 разговоров. Содержание - JSON блоками, всё о нём знает пакет `packages/artifact-kit`: схема и проверка,
-отрисовка, стили, раскладка под ширину ([ADR 0284](adr/0284-blocks-measure-their-column.md)), поведение, комментарии, языки. Одна его сборка открывается и в IDE, и по ссылке. Главный
+отрисовка, стили, раскладка под ширину и слова ([ADR 0284](adr/0284-blocks-measure-their-column.md),
+[0286](adr/0286-labels-fit-by-words.md)), поведение, комментарии, языки. Одна его сборка открывается и в IDE, и по ссылке. Главный
 процесс - `main/artifacts/`: служба (`artifact-service.ts`), полка из записей книги (`artifact-shelf.ts`),
 содержание и картинки файлами (`artifact-contents.ts`, `artifact-import.ts`), сведение встречных правок двух
 компьютеров (`artifact-heal.ts`), чья страница
@@ -815,8 +816,9 @@ Settings → Account; кладёт его workbench (`state/cloud-button.context
 ([ADR 0285](adr/0285-artifact-trash.md), `artifact-trash.ts`), приватная страница в браузере с 127.0.0.1
 ([ADR 0283](adr/0283-private-page-in-the-browser.md), `artifact-browser.ts`), адрес `aw-page://` со своей CSP
 (`artifact-pages.ts`), просьба без чата в фоне (`artifact-writer.ts`), скилл (`artifact-skill.ts`). Инструменты
-агента - `artifact_*` коннектора `workstation`. Окно - `features/artifacts`: полка, открытая страница во фрейме
-(`PageFrame`, обмен сообщениями из `artifact-kit/page/messages`), карточка в ленте чата (её кладёт workbench,
+агента - `artifact_*` коннектора `workstation`. Окно - `features/artifacts`: полка, открытые страницы проектов
+стопкой живых фреймов (`PageStack`, `PageFrame`, [ADR 0287](adr/0287-opened-pages-stay-alive.md); обмен
+сообщениями из `artifact-kit/page/messages`), карточка в ленте чата (её кладёт workbench,
 `state/artifact-card.context.ts`). Чип `aw://artifact/<id>` - `shared/artifact-link.ts`. Публичная сторона
 ([ADR 0279](adr/0279-public-artifact-pages.md)) - `artifact-site.ts` в IDE и `apps/cloud/src/page*.ts` на
 сервере: второй домен того же приложения, маршрут выбирается по `Host`.

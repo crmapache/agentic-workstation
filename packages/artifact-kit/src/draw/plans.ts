@@ -2,29 +2,25 @@ import type { Branch } from '../schema/link-blocks.ts'
 import type { BlockOf } from '../schema/registry.ts'
 import type { Draw } from './context.ts'
 import { figure } from './figure.ts'
-import { pc, px, cap, esc, tip, chip, each, icon } from './html.ts'
+import { pc, px, cap, esc, tip, chip, each, icon, longest } from './html.ts'
 import { avatar, badgeOf } from './text.ts'
 
 /** Планы и связи: что за чем идёт и кто с кем говорит. */
 export const steps = (block: BlockOf<'steps'>, d: Draw) =>
   `<ol class="steps">${each(block.items, (item) => `<li><b>${d.text(item.title)}</b><p>${d.text(item.text)}</p></li>`)}</ol>`
 
-export const timeline = (block: BlockOf<'timeline'>, d: Draw) =>
-  `<ol class="timeline">${each(
+export const timeline = (block: BlockOf<'timeline'>, d: Draw) => {
+  const times = block.items.map((item) => item.time)
+
+  return `<ol class="timeline${longest(times) > 8 ? ' is-wordy' : ''}" style="--len:${Math.max(...times.map((time) => time.length))}">${each(
     block.items,
     (item) =>
       `<li><time>${cap(item.time)}</time><div><header><b class="line">${d.text(item.title)}</b>${item.badge ? badgeOf(item.badge) : ''}</header>${item.text ? `<p>${d.text(item.text)}</p>` : ''}</div></li>`,
   )}</ol>`
+}
 
 const DAY = 86_400_000
 const dayNumber = (day: string) => Math.floor(new Date(`${day}T12:00:00Z`).getTime() / DAY)
-
-/** Подпись, на которую встаёт «сегодня»: на широкой шкале - вплотную, на узкой и та, что дальше. */
-const underToday = (away: number) => {
-  if (Math.abs(away - 4) < 7) return 'is-under'
-
-  return Math.abs(away - 8) < 22 ? 'is-near' : ''
-}
 
 /** Сроки на шкале недель: полоса - работа, ромб - веха, черта - сегодня. */
 export const gantt = (block: BlockOf<'gantt'>, d: Draw) => {
@@ -54,11 +50,7 @@ export const gantt = (block: BlockOf<'gantt'>, d: Draw) => {
 
     return `<div class="gantt-row" style="--i:${i}"><span>${esc(name)}</span><div>${mile}${bar}</div></div>`
   })
-  const head = each(
-    marks,
-    ({ x, name }) =>
-      `<span class="${today === null ? '' : underToday(today - x)}" style="left:${pc(x)}">${esc(name)}</span>`,
-  )
+  const head = each(marks, ({ x, name }) => `<span style="left:${pc(x)}">${esc(name)}</span>`)
   const grid = each(marks, ({ x }) => `<s style="--x:${px(x)}"></s>`)
   const now = today === null ? '' : `<u style="--x:${px(today)}"><em>${cap(d.w.today)}</em></u>`
 
@@ -70,7 +62,7 @@ export const gantt = (block: BlockOf<'gantt'>, d: Draw) => {
 }
 
 export const board = (block: BlockOf<'board'>, d: Draw) =>
-  `<div class="board" style="--n:${block.columns.length}">${each(
+  `<div class="board" data-cols="${block.columns.length}">${each(
     block.columns,
     ({ title, cards }) =>
       `<div class="board-col"><header><b>${esc(title)}</b><span>${cards.length}</span></header>${each(
@@ -83,19 +75,23 @@ export const board = (block: BlockOf<'board'>, d: Draw) =>
       )}</div>`,
   )}</div>`
 
+/** Имена точек списком под рисунком: сами точки тогда с номерами. Показывает его runtime/fit-labels.ts. */
+export const keyList = (items: readonly { name: string }[]) =>
+  `<ol class="key-list">${each(items, ({ name }) => `<li><span>${esc(name)}</span></li>`)}</ol>`
+
 /** Квадрат решений: где стоит каждое дело по двум меркам. */
 export const matrix = (block: BlockOf<'matrix'>, d: Draw) => {
   const zones = each(block.zones, (zone) => `<div><span>${esc(zone)}</span></div>`)
   const items = each(
     block.items,
     ({ name, x, y, hot }, i) =>
-      `<i class="${hot ? 'is-hot' : ''}" data-side="${x % 50 > 25 ? 'left' : 'right'}" style="--i:${i};left:${pc(x)};top:${pc(100 - y)}"><em>${esc(name)}</em></i>`,
+      `<i class="${hot ? 'is-hot' : ''}" data-side="${x % 50 > 25 ? 'left' : 'right'}" style="--i:${i};left:${pc(x)};top:${pc(100 - y)}"><b>${i + 1}</b><em>${esc(name)}</em></i>`,
   )
 
   return figure(
     d,
     block,
-    `<div class="matrix"><div class="matrix-field">${zones}${items}</div><p class="matrix-y"><span>${esc(block.y[1])}</span><span>${esc(block.y[0])}</span></p><p class="matrix-x"><span>${esc(block.x[0])}</span><span>${esc(block.x[1])}</span></p></div>`,
+    `<div class="matrix"><div class="matrix-field">${zones}${items}</div><p class="matrix-y"><span>${esc(block.y[1])}</span><span>${esc(block.y[0])}</span></p><p class="matrix-x"><span>${esc(block.x[0])}</span><span>${esc(block.x[1])}</span></p></div>${keyList(block.items)}`,
   )
 }
 
@@ -148,13 +144,13 @@ export const sequence = (block: BlockOf<'sequence'>, d: Draw) => {
   const talk = each(
     messages,
     ({ from, to, text, back }, i) =>
-      `<p class="${back ? 'is-back' : ''} ${to < from ? 'is-left' : ''}" style="--i:${i};--a:${pc(x(Math.min(from, to)))};--w:${pc(Math.abs(x(to) - x(from)))}"><span>${d.text(text)}</span></p>`,
+      `<p class="${back ? 'is-back' : ''} ${to < from ? 'is-left' : ''}" style="--i:${i};--a:${pc(x(Math.min(from, to)))};--w:${pc(Math.abs(x(to) - x(from)))}"><b>${esc(actors[from]?.name)}${icon('arrow-right', 14)}${esc(actors[to]?.name)}</b><span>${d.text(text)}</span></p>`,
   )
 
   return figure(
     d,
     block,
-    `<div class="sequence" style="--n:${actors.length}"><div class="actors">${names}</div><div class="talk">${lines}${talk}</div></div>`,
+    `<div class="sequence" style="--n:${actors.length}"><div class="actors" data-align-ignore="на узком рисунке значок стоит над именем">${names}</div><div class="talk">${lines}${talk}</div></div>`,
   )
 }
 

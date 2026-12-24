@@ -80,7 +80,7 @@ const TABLE: Loose = {
 }
 
 const LAYOUT: readonly BlockType[] = ['section', 'group', 'pair', 'tabs', 'stats', 'notes']
-const INNER = Object.keys(BLOCKS)
+export const INNER = Object.keys(BLOCKS)
   .filter(isBlockType)
   .filter((type) => !LAYOUT.includes(type) && BLOCKS[type].place !== 'top')
 /** Файлы примеров - выдуманные пути: на их место встают файлы витрины. */
@@ -91,14 +91,14 @@ const FILES: Record<string, string> = {
   m4a: 'note.m4a',
   pdf: 'note.json',
 }
-const shown = (type: BlockType): Loose =>
+export const shown = (type: BlockType): Loose =>
   JSON.parse(
     JSON.stringify(example(type)).replace(
       /\/path\/to\/\w+\.(\w+)/g,
       (path, kind: string) => `demo:${FILES[kind] ?? path}`,
     ),
   ) as Loose
-const pairsOf = (types: readonly BlockType[]) =>
+export const pairsOf = (types: readonly BlockType[]) =>
   Array.from({ length: Math.ceil(types.length / 2) }, (_, i) => types.slice(i * 2, i * 2 + 2))
 
 export const stressDoc = {

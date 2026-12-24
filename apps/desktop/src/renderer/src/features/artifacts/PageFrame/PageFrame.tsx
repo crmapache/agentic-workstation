@@ -15,12 +15,12 @@ import type { PageFrameProps } from './PageFrame.types'
  * перезагрузки, а новая версия - новый адрес, и фрейм читает её заново. allow-forms - для поля
  * комментария: без него Chromium не даёт форме даже события, а уйти ей всё равно некуда (CSP).
  */
-export const PageFrame = ({ card }: PageFrameProps) => {
+export const PageFrame = ({ card, commentsAsk, isShown }: PageFrameProps) => {
   const { t } = useTranslation()
-  const { frame, state } = usePageBridge(card)
+  const { frame, state } = usePageBridge({ card, commentsAsk, isShown })
 
   return (
-    <div className={styles.page}>
+    <div className={styles.page} hidden={!isShown}>
       <iframe
         key={card.version}
         ref={frame}

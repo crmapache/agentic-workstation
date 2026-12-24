@@ -61,6 +61,20 @@ export const scaleOf = (low: number, high: number, step?: number, isExact = fals
   }
 }
 
+/** Подписи оси: числа от ста тысяч - коротко, иначе они занимали бы треть узкого графика. */
+export const ticksOf = (
+  d: Draw,
+  { low, high }: Scale,
+  { prefix = '', unit = '' }: { prefix?: string | undefined; unit?: string | undefined } = {},
+) => {
+  const isBig = Math.max(Math.abs(low), Math.abs(high)) >= 100_000
+
+  return (value: number) =>
+    isBig
+      ? `${value < 0 ? '-' : ''}${prefix}${d.short(Math.abs(value))}${unit}`
+      : d.shown(value, { prefix, unit })
+}
+
 export const grid = ({ ticks, low, high }: Scale, shown: (value: number) => string) =>
   `<div class="grid">${each(ticks, (tick) => `<span class="tick" style="bottom:${((tick - low) / (high - low)) * 100}%"><em>${shown(tick)}</em></span>`)}</div>`
 

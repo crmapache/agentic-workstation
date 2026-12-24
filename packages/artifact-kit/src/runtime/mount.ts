@@ -42,6 +42,8 @@ export interface PageHost {
 export interface Page {
   setPalette(palette: Palette): void
   openComments(threadId?: string): void
+  /** Страница на экране, буквы свои, раскладка примерена: дальше она с места не сойдёт. */
+  settled: Promise<void>
 }
 
 /** Ссылки и файлы страницы внутри IDE: из песочницы фрейма наружу ведёт только окно. */
@@ -92,7 +94,7 @@ export const mountPage = (host: PageHost): Page => {
 
   showLang()
   // Раскладка - раньше комментариев и движения: они встают по готовым местам.
-  mountFit()
+  const settled = mountFit()
   mountTip()
   if (host.isGuest) {
     mountLanguage(lang, (next) => {
@@ -116,5 +118,6 @@ export const mountPage = (host: PageHost): Page => {
       root.dataset.palette = palette
     },
     openComments: (threadId) => comments?.open(threadId),
+    settled: settled.then(() => comments?.redraw()),
   }
 }

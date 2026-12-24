@@ -3,8 +3,9 @@ import type { BlockOf } from '../schema/registry.ts'
 import type { Draw } from './context.ts'
 import { figure, smooth } from './figure.ts'
 import type { Point } from './figure.ts'
-import { pc, px, cap, esc, chip, each, icon } from './html.ts'
+import { pc, px, cap, esc, chip, each, icon, longest } from './html.ts'
 import type { IconName } from './icon-names.ts'
+import { keyList } from './plans.ts'
 
 /** Картинки, звук, видео, карта и файлы. Адрес файла даёт хозяин страницы: IDE или сервер. */
 const plain = (text: string) =>
@@ -115,7 +116,7 @@ export const map = (block: BlockOf<'map'>, d: Draw) => {
   return figure(
     d,
     block,
-    `<div class="map" style="--ratio:${frame.width / frame.height}"><svg viewBox="0 0 ${frame.width} ${frame.height}" role="img" aria-label="${esc(places.map((place) => place.name).join(', '))}"><path class="land is-near" d="${esc(frame.near)}"/><path class="land" d="${esc(frame.land)}"/>${line ? `<path class="route" d="${line}"/>` : ''}</svg>${names}</div>`,
+    `<div class="map" style="--ratio:${frame.width / frame.height}"><svg viewBox="0 0 ${frame.width} ${frame.height}" role="img" aria-label="${esc(places.map((place) => place.name).join(', '))}"><path class="land is-near" d="${esc(frame.near)}"/><path class="land" d="${esc(frame.land)}"/>${line ? `<path class="route" d="${line}"/>` : ''}</svg>${names}</div>${keyList(block.points)}`,
   )
 }
 
@@ -130,7 +131,7 @@ const routeOf = (points: Point[]): string => {
 }
 
 export const swatches = (block: BlockOf<'swatches'>, d: Draw) =>
-  `<div class="swatches">${each(
+  `<div class="swatches" style="--word:${longest(block.items.map((item) => item.name))}">${each(
     block.items,
     ({ name, color }) =>
       `<button type="button" data-copy-text="${esc(color)}" aria-label="${esc(`${d.w.copy} ${color}`)}"><i style="background:${esc(color)}"></i><b>${esc(name)}</b><span>${esc(color)}</span></button>`,

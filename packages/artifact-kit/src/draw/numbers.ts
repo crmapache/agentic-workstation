@@ -1,7 +1,7 @@
 import type { BlockOf } from '../schema/registry.ts'
 import type { Draw } from './context.ts'
 import { figure, smooth } from './figure.ts'
-import { pc, px, esc, tip, each, icon } from './html.ts'
+import { pc, px, esc, tip, each, icon, longest } from './html.ts'
 
 /** Искра: ход величины без осей, последняя точка выделена. */
 export const spark = (d: Draw, values: readonly number[]) => {
@@ -23,7 +23,7 @@ const lettersIn = (block: BlockOf<'stats'>, d: Draw) =>
     ...block.items.map(({ value, unit = '' }) => {
       const shown = typeof value === 'number' ? d.num(value) : value
 
-      return shown.length + unit.length / 2
+      return shown.length + (unit ? unit.length / 2 + 0.5 : 0)
     }),
   )
 
@@ -34,7 +34,7 @@ export const stats = (block: BlockOf<'stats'>, d: Draw) =>
       const sign = dir ? icon(dir === 'up' ? 'arrow-up-right' : 'arrow-down-right', 16) : ''
       const shown = typeof value === 'number' ? d.num(value) : value
 
-      return `<div class="stat"><div class="stat-label">${d.text(label)}</div><div class="stat-value">${esc(shown)}${unit ? `<small>${esc(unit)}</small>` : ''}</div>${trend ? spark(d, trend) : ''}${note ? `<div class="stat-note"${tone ? ` data-tone="${esc(tone)}"` : ''}>${sign}<span>${d.text(note)}</span></div>` : ''}</div>`
+      return `<div class="stat"><div class="stat-label">${d.text(label)}</div><div class="stat-value"><span>${esc(shown)}</span>${unit ? `<small>${esc(unit)}</small>` : ''}</div>${trend ? spark(d, trend) : ''}${note ? `<div class="stat-note"${tone ? ` data-tone="${esc(tone)}"` : ''}>${sign}<span>${d.text(note)}</span></div>` : ''}</div>`
     },
   )}</div>`
 
@@ -43,7 +43,7 @@ export const rings = (block: BlockOf<'rings'>, d: Draw) =>
   figure(
     d,
     block,
-    `<div class="rings">${each(
+    `<div class="rings" style="--word:${longest(block.items.flatMap(({ label, hint = '' }) => [label, hint]))}">${each(
       block.items,
       ({ label, value, hint }, i) =>
         `<div><svg viewBox="0 0 100 100" role="img" aria-label="${esc(label)}: ${d.num(value)}%"><circle class="track" cx="50" cy="50" r="42"/><circle class="run" style="--size:${px(value)};--i:${i}" cx="50" cy="50" r="42" pathLength="100"/></svg><b>${d.num(value)}%</b><span>${esc(label)}</span>${hint ? `<small>${esc(hint)}</small>` : ''}</div>`,
@@ -104,9 +104,11 @@ export const donut = (block: BlockOf<'donut'>, d: Draw) => {
       `<li><i style="--c:var(--c${i + 1})"></i><span>${esc(item.label)}</span><b>${esc(d.shown(item.value, block))}</b></li>`,
   )
 
+  const center = block.center?.value ?? d.shown(sum, block)
+
   return figure(
     d,
     block,
-    `<div class="donut"><div class="donut-ring"><svg viewBox="0 0 100 100" role="img" aria-label="${esc(block.title)}">${arcs}</svg><p><b>${esc(block.center?.value ?? d.shown(sum, block))}</b><span>${esc(block.center?.label ?? d.w.total)}</span></p></div><ul class="share-rows">${rows}</ul></div>`,
+    `<div class="donut"><div class="donut-ring" style="--len:${center.length}"><svg viewBox="0 0 100 100" role="img" aria-label="${esc(block.title)}">${arcs}</svg><p><b>${esc(center)}</b><span>${esc(block.center?.label ?? d.w.total)}</span></p></div><ul class="share-rows">${rows}</ul></div>`,
   )
 }

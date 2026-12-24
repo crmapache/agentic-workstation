@@ -52,6 +52,16 @@ export const capNode = (text = '', className = '') => {
 export const iconButton = (name: IconName, className: string, onclick: () => void, size = 18) =>
   el('button', { type: 'button', className, onclick, innerHTML: icon(name, size) })
 
+/** Сменить знак кнопки: новый всплывает на месте прежнего. */
+export const putIcon = (button: HTMLElement, name: IconName, size: number) => {
+  button.innerHTML = icon(name, size)
+  if (isCalm()) return
+  button.firstElementChild?.animate([{ opacity: 0, scale: 0.5 }, {}], {
+    duration: 340,
+    easing: 'cubic-bezier(.3, 1.45, .5, 1)',
+  })
+}
+
 export const nameIt = (node: HTMLElement, text: string) => {
   node.title = text
   node.setAttribute('aria-label', text)

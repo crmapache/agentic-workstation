@@ -7,13 +7,26 @@ import { all, EASE, isCalm } from './dom.ts'
 const STAGGERED =
   '.people, .facts, .files, .plans, .board, .board-col, .gallery, .numbered, .terms, .faq, .cols, .steps, .timeline, .ranks, .checks, .flow-path, .lane, tbody, .compare, .share-rows, .pair'
 
+/**
+ * Доиграло ли появление (бегущий пунктир дороги не в счёт - он не кончается). Страницу спрятали посреди
+ * него - браузер его отменил, и это тоже конец.
+ */
+const played = (node: Element) =>
+  Promise.allSettled(
+    node
+      .getAnimations({ subtree: true })
+      .filter((one) => one.effect?.getComputedTiming().endTime !== Number.POSITIVE_INFINITY)
+      .map((one) => one.finished),
+  )
+
 const number = (node: Element, value: number) =>
   (node as HTMLElement).style.setProperty('--i', String(value))
 
 export const mountMotion = (onSettled: () => void) => {
   const root = document.documentElement
   if (isCalm()) return root.classList.add('is-still')
-  root.classList.add('is-live')
+  root.classList.add('is-live', 'is-fresh')
+  void played(root).then(() => root.classList.remove('is-fresh'))
   // Порядковый номер каждому, кто появляется по очереди.
   for (const group of all(document, STAGGERED)) [...group.children].forEach(number)
   for (const heat of all(document, '.heat')) {
@@ -28,7 +41,8 @@ export const mountMotion = (onSettled: () => void) => {
   const tiles = all(document, '.stat, main > section, .group')
   const reveal = (tile: HTMLElement, order: number) => {
     tile.style.setProperty('--d', `${Math.min(order, 7) * 55}ms`)
-    tile.classList.add('is-in')
+    tile.classList.add('is-in', 'is-new')
+    void played(tile).then(() => tile.classList.remove('is-new'))
     tile.addEventListener('transitionend', (event) => {
       if (event.target === tile && event.propertyName === 'translate') onSettled()
     })

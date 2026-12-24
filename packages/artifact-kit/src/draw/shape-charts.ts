@@ -1,7 +1,7 @@
 import type { BlockOf } from '../schema/registry.ts'
 import type { Draw } from './context.ts'
-import { grid, room, canvas, figure, legend, scaleOf, axisNames } from './figure.ts'
-import { pc, px, esc, tip, each } from './html.ts'
+import { grid, room, canvas, figure, legend, scaleOf, ticksOf, axisNames } from './figure.ts'
+import { pc, px, esc, tip, each, longest } from './html.ts'
 
 /** Точки, паутина, потоки, водопад, площади. */
 
@@ -37,20 +37,31 @@ export const dots = (block: BlockOf<'dots'>, d: Draw) => {
 
     return `<i tabindex="0" style="--c:var(--${color(point.group)});--i:${i % 12};left:${pc(left)};top:${pc(top)}${width}" ${tip(point.name, rows)}>${point.size ? `<em>${esc(point.name)}</em>` : ''}</i>`
   })
-  const shownY = (value: number) => d.shown(value, y)
+  const [tickX, tickY] = [ticksOf(d, xs, x), ticksOf(d, ys, y)]
   const feet = each(
     xs.ticks,
     (tick) =>
-      `<span style="left:${pc(((tick - xs.low) / (xs.high - xs.low)) * 100)}">${esc(d.shown(tick, x))}</span>`,
+      `<span style="left:${pc(((tick - xs.low) / (xs.high - xs.low)) * 100)}">${esc(tickX(tick))}</span>`,
   )
 
   return figure(
     d,
     block,
-    `<div data-align-ignore="имя стоит под своим кружком" class="chart scatter${size ? ' has-size' : ''}" style="${room(ys, shownY)}">${grid(ys, (value) => esc(shownY(value)))}<div class="area-box">${marks}</div><div class="feet">${feet}</div></div>${axisNames(y.name, x.name, size?.name)}`,
+    `<div data-align-ignore="имя стоит под своим кружком" class="chart scatter${size ? ' has-size' : ''}" style="${room(ys, tickY)}">${grid(ys, (value) => esc(tickY(value)))}<div class="area-box">${marks}</div><div class="feet">${feet}</div></div>${axisNames(y.name, x.name, size?.name)}`,
     legend(groups),
   )
 }
+
+/** Имя мерки строками: слово целиком, в строке не больше полутора десятков букв. */
+const linesOf = (name: string) =>
+  name.split(/\s+/).reduce<string[]>((lines, word) => {
+    const last = lines.at(-1)
+    if (last !== undefined && last.length + word.length < 15)
+      lines[lines.length - 1] = `${last} ${word}`
+    else lines.push(word)
+
+    return lines
+  }, [])
 
 /** Паутина: профиль по нескольким меркам. Форм не больше двух. */
 export const radar = (block: BlockOf<'radar'>, d: Draw) => {
@@ -74,16 +85,24 @@ export const radar = (block: BlockOf<'radar'>, d: Draw) => {
     [0.25, 0.5, 0.75, 1],
     (part) => `<polygon class="web" points="${shape(axes.map(() => max * part))}"/>`,
   )
-  const spokes = each(axes, (name, i) => {
+  const names = axes.map(linesOf)
+  // Длинным именам места по бокам нужно больше: лист рисунка шире, а не буквы за его краем.
+  const side = Math.max(0, Math.max(...names.flat().map((one) => one.length)) - 7) * 7
+  const rise = (Math.max(...names.map((rows) => rows.length)) - 1) * 14
+  const spokes = each(axes, (_, i) => {
     const [x, y] = at(i, max)
     const [tx, ty] = at(i, max, 110)
     const anchor = Math.abs(tx - 160) < 12 ? 'middle' : tx > 160 ? 'start' : 'end'
+    const rows = names[i] ?? []
+    // Верхнее имя растёт вверх, нижнее - вниз, боковые стоят по середине своей спицы.
+    const part = anchor !== 'middle' ? 0.5 : ty < 124 ? 1 : 0
+    const top = ty + 4 - (rows.length - 1) * 14 * part
 
-    return `<line class="web" x1="160" y1="124" x2="${px(x)}" y2="${px(y)}"/><text x="${px(tx)}" y="${px(ty + 4)}" text-anchor="${anchor}">${esc(name)}</text>`
+    return `<line class="web" x1="160" y1="124" x2="${px(x)}" y2="${px(y)}"/><text text-anchor="${anchor}">${each(rows, (one, n) => `<tspan x="${px(tx)}" y="${px(top + n * 14)}">${esc(one)}</tspan>`)}</text>`
   })
   const form = (n: number, body: string) =>
     `<g class="form" style="--c:var(--l${n + 1});--i:${n}">${body}</g>`
-  const rows = (i: number) =>
+  const tipOf = (i: number) =>
     series.map((one, k) => [`l${k + 1}`, one.name, d.num(one.values[i] ?? 0)] as const)
   // Сначала все фигуры, потом все точки: чужая заливка не закрывает точку от курсора.
   const fills = each(series, (one, n) => form(n, `<polygon points="${shape(one.values)}"/>`))
@@ -93,7 +112,7 @@ export const radar = (block: BlockOf<'radar'>, d: Draw) => {
       each(one.values, (value, i) => {
         const [x, y] = at(i, value)
 
-        return `<circle cx="${px(x)}" cy="${px(y)}" r="4.5" ${tip(axes[i] ?? '', rows(i))}/>`
+        return `<circle cx="${px(x)}" cy="${px(y)}" r="4.5" ${tip(axes[i] ?? '', tipOf(i))}/>`
       }),
     ),
   )
@@ -101,7 +120,7 @@ export const radar = (block: BlockOf<'radar'>, d: Draw) => {
   return figure(
     d,
     block,
-    `<svg class="radar" viewBox="0 0 320 250" role="img" aria-label="${esc(block.title)}">${webs}${spokes}${fills}${points}</svg>`,
+    `<svg class="radar" viewBox="${-side} ${-rise} ${320 + 2 * side} ${250 + 2 * rise}" role="img" aria-label="${esc(block.title)}">${webs}${spokes}${fills}${points}</svg>`,
     legend(
       series.map((one) => one.name),
       'l',
@@ -125,19 +144,23 @@ export const waterfall = (block: BlockOf<'waterfall'>, d: Draw) => {
   )
   const at = (value: number) => ((value - scale.low) / (scale.high - scale.low)) * 100
   const shown = (value: number) => d.shown(value, block)
+  const tick = ticksOf(d, scale, block)
   const steps = each(rows, (row, i) => {
-    const text = `${row.total || row.value < 0 ? '' : '+'}${shown(row.value)}`
+    const sign = row.total || row.value < 0 ? '' : '+'
+    const text = `${sign}${shown(row.value)}`
+    const bare = `${sign}${d.shown(row.value, { prefix: block.prefix })}`
+    const unit = block.unit ? `<small>${esc(block.unit)}</small>` : ''
     const kind = row.total ? 'is-total' : row.value < 0 ? 'is-neg' : 'is-pos'
     const color = row.total ? 'mid' : row.value < 0 ? 'neg' : 'good-mid'
     const next = i < rows.length - 1 ? `<u style="bottom:${pc(at(row.level))}"></u>` : ''
 
-    return `<div class="step" style="--i:${i};left:${pc((i / rows.length) * 100)};width:${pc(100 / rows.length)}" ${tip(row.label, [[color, row.total ? d.w.total : d.w.change, text]])}><i class="${kind}" style="bottom:${pc(at(row.low))};height:${pc(Math.max(at(row.high) - at(row.low), 0.8))}"></i><b style="bottom:${pc(at(row.high))}">${esc(text)}</b>${next}</div>`
+    return `<div class="step" style="--i:${i};left:${pc((i / rows.length) * 100)};width:${pc(100 / rows.length)}" ${tip(row.label, [[color, row.total ? d.w.total : d.w.change, text]])}><i class="${kind}" style="bottom:${pc(at(row.low))};height:${pc(Math.max(at(row.high) - at(row.low), 0.8))}"></i><b style="bottom:${pc(at(row.high))}">${esc(bare)}${unit}</b>${next}</div>`
   })
 
   return figure(
     d,
     block,
-    `<div class="chart fall" style="${room(scale, shown)}">${grid(scale, (value) => esc(shown(value)))}<div class="area-box">${steps}</div><div class="feet is-slots">${each(rows, (row) => `<span>${esc(row.label)}</span>`)}</div></div>`,
+    `<div class="chart fall" style="${room(scale, tick)}">${grid(scale, (value) => esc(tick(value)))}<div class="area-box">${steps}</div><div class="feet is-slots">${each(rows, (row) => `<span><em>${esc(row.label)}</em></span>`)}</div></div>`,
   )
 }
 
@@ -192,10 +215,7 @@ const lay = (list: Box['item'][], x: number, y: number, w: number, h: number): B
   ]
 }
 
-/** Площади: много частей разного размера. Подпись видна только там, где влезает. */
-/** Самое длинное слово подписи: по нему мельчает кегль, чтобы оно не рвалось. */
-const longest = (text: string) => Math.max(...text.split(/\s+/).map((word) => word.length))
-
+/** Площади: много частей разного размера. Подпись видна только там, где влезает, кегль - по её слову. */
 export const treemap = (block: BlockOf<'treemap'>, d: Draw) => {
   const total = block.items.reduce((sum, item) => sum + item.value, 0)
   const max = Math.max(...block.items.map((item) => item.value))
@@ -216,7 +236,7 @@ export const treemap = (block: BlockOf<'treemap'>, d: Draw) => {
         ['rest', d.w.share, `${Math.round((item.value / total) * 100)}%`],
       ] as const
 
-      return `<div style="--i:${i};--k:${px(item.value / max)};--len:${longest(item.label)};left:${pc(x)};top:${pc(y)};width:${pc(w)};height:${pc(h)}" ${tip(item.label, rows)}><p><b>${esc(item.label)}</b><span>${esc(d.shown(item.value, block))}</span></p></div>`
+      return `<div style="--i:${i};--k:${px(item.value / max)};--len:${longest([item.label])};left:${pc(x)};top:${pc(y)};width:${pc(w)};height:${pc(h)}" ${tip(item.label, rows)}><p><b>${esc(item.label)}</b><span>${esc(d.shown(item.value, block))}</span></p></div>`
     })}</div>`,
   )
 }

@@ -4,6 +4,9 @@ import type { TileGrab, TilePress } from './ArtifactsView.hooks'
 
 export type ShelfDay = { day: string; label: string; cards: ArtifactCard[] }
 
+/** false - поверх полки открыта страница: полка спрятана, но жива. */
+export type ShelfPaneProps = { isShown: boolean }
+
 export type ShelfProps = {
   days: readonly ShelfDay[]
   writings: readonly ArtifactWriting[]
