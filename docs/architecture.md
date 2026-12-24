@@ -819,7 +819,7 @@ Settings → Account; кладёт его workbench (`state/cloud-button.context
 агента - `artifact_*` коннектора `workstation`. Окно - `features/artifacts`: полка, открытые страницы проектов
 стопкой живых фреймов (`PageStack`, `PageFrame`, [ADR 0287](adr/0287-opened-pages-stay-alive.md); обмен
 сообщениями из `artifact-kit/page/messages`), карточка в ленте чата (её кладёт workbench,
-`state/artifact-card.context.ts`). Чип `aw://artifact/<id>` - `shared/artifact-link.ts`. Публичная сторона
+`state/artifact-card.context.ts`; одна строка, обложка - по нажатию, раскрытые помнит `card-fold.store.ts`). Чип `aw://artifact/<id>` - `shared/artifact-link.ts`. Публичная сторона
 ([ADR 0279](adr/0279-public-artifact-pages.md)) - `artifact-site.ts` в IDE и `apps/cloud/src/page*.ts` на
 сервере: второй домен того же приложения, маршрут выбирается по `Host`.
 
@@ -1131,7 +1131,9 @@ Claude Code.
 `DatePicker`. Сутки и неделя - по часам, длиннее - по дням (`HOURLY_PERIOD_MAX_MS`); столбцы во
 всю ширину шага, у недели - линии суток и полосы выходных ([ADR 0063](adr/0063-statistics-bars-and-date-paging.md)).
 График времени - стопкой: снизу присутствие, сверху агенты вне минут присутствия, по шагам из
-отрезков `agentTime` ([ADR 0075](adr/0075-time-chart-presence-below.md)).
+отрезков `agentTime` ([ADR 0075](adr/0075-time-chart-presence-below.md)). «Where you work» - проекты человека: время у окна и
+его сообщения в чатах IDE (`queries/person-projects-query.ts`); вопросы служебного ИИ из папок внутри данных IDE
+(`places.service`) сообщениями человека не считаются ([ADR 0288](adr/0288-where-you-work.md)).
 
 **Remote Control** ([ADR 0041](adr/0041-remote-control-ide-level.md)) - телефон смотрит и ведёт
 IDE через свой релей. Три части: протокол `packages/remote-protocol` (общий для IDE и телефона:

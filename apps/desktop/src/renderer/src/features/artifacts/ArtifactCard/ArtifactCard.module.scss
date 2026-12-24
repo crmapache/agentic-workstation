@@ -1,5 +1,6 @@
 @use '@agentic-workstation/ui/mixins' as *;
 
+// Строка страницы в ленте; ширину панели читают её части - панель бывает уже четверти окна.
 .card {
   @include enter-transition;
 
@@ -7,6 +8,80 @@
   border: var(--border-width) solid var(--color-border);
   border-radius: var(--radius-lg);
   background: var(--color-surface-raised);
+  container-type: inline-size;
+}
+
+// Строка-раскрывашка со своими кнопками: светлеет и нажимается вся, поэтому div на миксинах, а не
+// Disclosure (кнопка в кнопке не стоит). Углы - от карточки: она режет своё содержимое.
+.head {
+  @include disclosure-row;
+  @include disclosure-size(var(--size-control-md), var(--space-2), 0);
+  @include interactive-surface;
+}
+
+.fold {
+  @include button-reset;
+
+  display: flex;
+  flex: none;
+  cursor: pointer;
+}
+
+.chevron {
+  @include disclosure-chevron;
+
+  display: block;
+}
+
+.chevronOpen {
+  transform: rotate(90deg);
+}
+
+.title {
+  @include truncate;
+  @include cap-centered;
+
+  min-width: 0;
+  color: var(--color-fg-strong);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+}
+
+// Вид страницы - пока есть место: в узкой панели название важнее.
+.kind {
+  @include cap-centered;
+
+  flex: none;
+  color: var(--color-fg-subtle);
+  font-size: var(--font-size-xs);
+
+  @container (width < 480px) {
+    display: none;
+  }
+}
+
+.spacer {
+  flex: 1;
+}
+
+.access {
+  display: flex;
+  flex: none;
+
+  @container (width < 360px) {
+    display: none;
+  }
+}
+
+.actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.behind {
+  padding: 0 var(--space-2) var(--space-2);
 }
 
 .cover {
@@ -14,47 +89,11 @@
 
   display: block;
   width: 100%;
+  border-top: var(--border-width) solid var(--color-border);
   cursor: pointer;
 
-  // Обложка здесь - верх карточки: углы у неё от карточки, своих нет.
+  // Обложка здесь - низ карточки: углы у неё от карточки, своих нет.
   > * {
     border-radius: 0;
   }
-}
-
-.about {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  padding: var(--space-3) var(--space-3) 0;
-}
-
-.title {
-  color: var(--color-fg-strong);
-  font-size: var(--font-size-md);
-  font-weight: var(--font-weight-semibold);
-}
-
-.meta {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-.kind {
-  @include cap-centered;
-
-  color: var(--color-fg-muted);
-  font-size: var(--font-size-xs);
-}
-
-.behind {
-  padding: var(--space-3) var(--space-3) 0;
-}
-
-.actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: var(--space-2);
-  padding: var(--space-3);
 }

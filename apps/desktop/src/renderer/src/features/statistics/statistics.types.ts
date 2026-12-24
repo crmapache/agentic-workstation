@@ -14,6 +14,9 @@ export type ScopeKind = 'all' | 'project'
 /** Что красит календарь активности: присутствие человека или токены агентов. */
 export type CalendarMetric = 'presence' | 'tokens'
 
+/** По чему стоят проекты в «Where you work»: время человека или его сообщения. */
+export type WhereOrder = 'time' | 'messages'
+
 /** Шаг графика вида: главный процесс даёт часы и дни, длинную историю окно складывает неделями. */
 export type ChartBucket = 'hour' | 'day' | 'week'
 

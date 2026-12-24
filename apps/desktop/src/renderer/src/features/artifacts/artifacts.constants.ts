@@ -22,3 +22,6 @@ export const WRITING_FAILURE_KEYS: Record<ArtifactWritingFailure['error'], Parse
   refused: 'artifacts.writing.refused',
   failed: 'artifacts.writing.failed',
 }
+
+/** Раскрытые карточки страниц в ленте чата - в localStorage окна. */
+export const CARD_FOLD_STORAGE_KEY = 'agentic-workstation.artifacts.card-fold.v1'

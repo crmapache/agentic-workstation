@@ -17,6 +17,7 @@ import { ScenariosSection } from './ScenariosSection'
 import { TimeSection } from './TimeSection'
 import { TokensSection } from './TokensSection'
 import { ToolsSection } from './ToolsSection'
+import { WhereSection } from './WhereSection'
 
 /**
  * Страница статистики под фильтрами: полоса первого чтения транскриптов, потом разделы. Шаги
@@ -50,6 +51,7 @@ export const StatisticsPage = ({ data }: StatisticsPageProps) => {
       <OverviewSection data={data} />
       <CodeSection data={data} chart={chart} labels={labels} />
       <TimeSection data={data} chart={chart} labels={labels} />
+      <WhereSection data={data} />
       <HabitsSection data={data} />
       <TokensSection data={data} chart={chart} labels={labels} />
       <ScenariosSection data={data} />

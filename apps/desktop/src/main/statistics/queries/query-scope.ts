@@ -70,6 +70,17 @@ export const scenarioWhere = (scope: Scope): Where => ({
   params: { from: scope.from, to: scope.to, ...filterParams(scope.filter) },
 })
 
-/** Сообщения человека: без шагов сценариев и прогонов заданий - их пишет IDE, а не человек. */
-export const HUMAN_PROMPTS =
-  "human = 1 AND session NOT IN (SELECT id FROM sessions WHERE ide_kind IN ('scenario', 'task'))"
+/**
+ * Сообщения человека: без шагов сценариев, прогонов заданий и вопросов служебного ИИ - их пишет
+ * IDE, а не человек.
+ */
+export const HUMAN_PROMPTS = `human = 1
+  AND session NOT IN (SELECT id FROM sessions WHERE ide_kind IN ('scenario', 'task'))
+  AND (place IS NULL OR place NOT IN (SELECT id FROM places WHERE service = 1))`
+
+/**
+ * Сообщения человека в чатах IDE. Вне IDE журнал не отличает человека от скрипта (`claude -p`
+ * пишет те же строки), и список проектов человека забили бы папки разовых запусков.
+ */
+export const CHAT_PROMPTS =
+  "human = 1 AND session IN (SELECT id FROM sessions WHERE ide_kind = 'panel')"

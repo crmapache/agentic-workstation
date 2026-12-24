@@ -1,10 +1,17 @@
+import type { MouseEvent } from 'react'
+import clsx from 'clsx'
+import { ChevronRight } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
+import { letterCase } from '@agentic-workstation/ui/Badge.utils'
 import { Button } from '@agentic-workstation/ui/Button'
+import { isAreaPress } from '@agentic-workstation/ui/Card.utils'
+import { ICON_SCALE, ICON_STROKE } from '@agentic-workstation/ui/Icon.constants'
 import { NoteLine } from '@agentic-workstation/ui/NoteLine'
 
 import { KIND_KEYS } from '../artifacts.constants'
 import { kindOf } from '../artifacts.utils'
+import { useCardFoldStore } from '../card-fold.store'
 import { AccessBadge } from '../AccessBadge/AccessBadge'
 import { Cover } from '../Cover/Cover'
 import { ShareButton } from '../ShareButton/ShareButton'
@@ -14,13 +21,17 @@ import styles from './ArtifactCard.module.scss'
 import type { ArtifactCardProps } from './ArtifactCard.types'
 
 /**
- * Страница карточкой в ленте разговора, где её сделали: видно, что вышло, и открыть можно одним
- * нажатием. Убрали её - остаётся строка об этом, а не пустое место.
+ * Страница строкой в ленте разговора, где её сделали: название, кто её видит, «Share» и «Open».
+ * Обложка - под строкой, по нажатию: сразу раскрытая она занимала половину панели и отодвигала
+ * разговор. Правка, которая ждёт человека, видна и у свёрнутой. Убрали страницу - остаётся строка
+ * об этом, а не пустое место.
  */
 export const ArtifactCard = ({ id }: ArtifactCardProps) => {
   const { t } = useTranslation()
   const card = useArtifact(id)
   const open = useOpenArtifact()
+  const isExpanded = useCardFoldStore((state) => state.expanded[id] === true)
+  const toggle = useCardFoldStore((state) => state.toggle)
 
   if (!card)
     return <NoteLine label={t('artifacts.card.label')}>{t('artifacts.card.gone')}</NoteLine>
@@ -39,21 +50,42 @@ export const ArtifactCard = ({ id }: ArtifactCardProps) => {
   }
 
   const handleOpen = () => open(card)
+  const handleToggle = () => toggle(id)
+
+  // Строка раскрывает обложку вся, кроме своих кнопок и панели «Share», которая стоит внутри неё.
+  const handleHeadClick = (event: MouseEvent<HTMLDivElement>) => {
+    if (isAreaPress(event)) handleToggle()
+  }
 
   return (
     <article className={styles.card}>
-      <button
-        type="button"
-        className={styles.cover}
-        aria-label={t('artifacts.openNamed', { title: card.title })}
-        onClick={handleOpen}>
-        <Cover card={card} />
-      </button>
-      <div className={styles.about}>
+      <div className={styles.head} data-case={letterCase(card.title)} onClick={handleHeadClick}>
+        <button
+          type="button"
+          className={styles.fold}
+          aria-expanded={isExpanded}
+          aria-label={t(isExpanded ? 'artifacts.card.collapse' : 'artifacts.card.expand', {
+            title: card.title,
+          })}
+          onClick={handleToggle}>
+          <ChevronRight
+            className={clsx(styles.chevron, isExpanded && styles.chevronOpen)}
+            size={ICON_SCALE.sm}
+            strokeWidth={ICON_STROKE}
+            aria-hidden
+          />
+        </button>
         <b className={styles.title}>{card.title}</b>
-        <div className={styles.meta}>
+        <span className={styles.kind}>{t(KIND_KEYS[kindOf(card.kind)])}</span>
+        <span className={styles.spacer} />
+        <span className={styles.access}>
           <AccessBadge card={card} />
-          <span className={styles.kind}>{t(KIND_KEYS[kindOf(card.kind)])}</span>
+        </span>
+        <div className={styles.actions}>
+          <ShareButton card={card} isCompact />
+          <Button size="sm" variant="primary" onClick={handleOpen}>
+            {t('artifacts.open')}
+          </Button>
         </div>
       </div>
       {card.behind && (
@@ -61,12 +93,15 @@ export const ArtifactCard = ({ id }: ArtifactCardProps) => {
           <UpdateLink card={card} />
         </div>
       )}
-      <div className={styles.actions}>
-        <ShareButton card={card} size="sm" />
-        <Button size="sm" variant="primary" onClick={handleOpen}>
-          {t('artifacts.open')}
-        </Button>
-      </div>
+      {isExpanded && (
+        <button
+          type="button"
+          className={styles.cover}
+          aria-label={t('artifacts.openNamed', { title: card.title })}
+          onClick={handleOpen}>
+          <Cover card={card} />
+        </button>
+      )}
     </article>
   )
 }

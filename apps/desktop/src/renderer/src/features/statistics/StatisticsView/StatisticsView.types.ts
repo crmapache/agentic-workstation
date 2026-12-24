@@ -11,10 +11,11 @@ import type {
   StatisticsData,
   StatisticsRange,
 } from '../statistics.types'
+import type { ProjectOwner } from '../../../state/project-avatar.types'
 
 /** О чём «?»: вид целиком или его раздел. */
 export type HelpTopic =
-  'page' | 'overview' | 'code' | 'time' | 'habits' | 'tokens' | 'scenarios' | 'tools'
+  'page' | 'overview' | 'code' | 'time' | 'where' | 'habits' | 'tokens' | 'scenarios' | 'tools'
 
 export type StatisticsHelpProps = { topic: HelpTopic }
 
@@ -51,6 +52,23 @@ export type RankedListProps = {
   /** Строк нет: короткое состояние вместо списка. */
   emptyLabel: string
 }
+
+/** Строка «Where you work»: чей проект, сколько человек в нём был и писал, вес полосы. */
+export type WhereRow = {
+  key: string
+  /** Значок и имя; undefined - папка вне проектов. */
+  owner: ProjectOwner | undefined
+  /** Полный путь - подсказкой к имени. */
+  path: string | undefined
+  /** Открытый сейчас проект - ярче. */
+  current: boolean
+  presenceMinutes: number
+  prompts: number
+  /** Число выбранного порядка: по нему строка стоит и рисует полосу. */
+  weight: number
+}
+
+export type WhereListProps = { rows: readonly WhereRow[] }
 
 export type CacheShareProps = { tokens: StatsTokens }
 

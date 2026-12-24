@@ -67,6 +67,25 @@ describe('StatsService', () => {
     expect(stats.progress).toMatchObject({ running: false, firstPassDone: true })
   })
 
+  it('does not take the questions of the IDE itself for messages of the person', async () => {
+    const own = join(root, 'data', 'commit-message')
+
+    mkdirSync(join(root, 'projects', '-own'), { recursive: true })
+    writeFileSync(
+      join(root, 'projects', '-own', 'S2.jsonl'),
+      `${humanPrompt({ minute: 3, uuid: 'p2', cwd: own, session: 'S2' }, 'write it').toString()}\n`,
+    )
+
+    const stats = make()
+
+    await stats.start((cwd) => cwd)
+    await stats.scanNow()
+
+    const report = await stats.query(day, { source: 'all', project: null, provider: 'all' })
+
+    expect(report.totals.prompts).toBe(1)
+  })
+
   it('records live notes and marks the session as started by the IDE', async () => {
     const stats = make()
 

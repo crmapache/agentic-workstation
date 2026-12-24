@@ -78,10 +78,13 @@ const turn = (
       exact,
     )
 
-const prompt = (key: number, ts: number, session: string, human = 1) =>
+const prompt = (key: number, ts: number, session: string, human = 1, project = '/p/a') =>
   db
     .prepare('INSERT INTO prompts (ts, key, file, place, session, human) VALUES (?, ?, 1, ?, ?, ?)')
-    .run(ts, key, place('/p/a'), store.sessionId(session, 'claude'), human)
+    .run(ts, key, place(project), store.sessionId(session, 'claude'), human)
+
+const chat = (session: string) =>
+  notes.write({ kind: 'ideSession', provider: 'claude', session, ideKind: 'panel', at: D0 })
 
 const report = (from: number, to: number, filter = ALL, now = D0 + 12 * HOUR_MS) =>
   buildReport(db, { from, to }, filter, now)
@@ -126,6 +129,18 @@ describe('buildReport totals', () => {
       ideKind: 'scenario',
       at: D0,
     })
+
+    expect(report(D0, D0 + DAY_MS).totals.prompts).toBe(1)
+  })
+
+  it('does not count what the IDE itself asks a model', () => {
+    const own = place('/data/commit-message')
+
+    db.prepare('UPDATE places SET service = 1 WHERE id = ?').run(own)
+    prompt(1, D0 + HOUR_MS, 'S1')
+    prompt(2, D0 + HOUR_MS, 'COMMIT', 1, '/data/commit-message')
+    // Запись без папки - всё ещё сообщение человека, хотя служебные папки уже есть.
+    db.prepare('UPDATE prompts SET place = NULL WHERE key = 1').run()
 
     expect(report(D0, D0 + DAY_MS).totals.prompts).toBe(1)
   })
@@ -261,6 +276,58 @@ describe('buildReport agent time', () => {
 
     expect(report(D0, D0 + DAY_MS).totals.sessions).toBe(2)
     expect(report(D0, D0 + DAY_MS, { ...ALL, source: 'ide' }).totals.tokens.output).toBe(7)
+  })
+})
+
+describe('buildReport projects of the person', () => {
+  const present = (project: string, minutes: number, from = D0 + 9 * HOUR_MS) =>
+    notes.write({
+      kind: 'presence',
+      entries: Array.from({ length: minutes }, (_, index) => ({
+        minute: from / MINUTE_MS + index,
+        project,
+      })),
+    })
+
+  it('puts time and chat messages of each project side by side', () => {
+    chat('A')
+    chat('B')
+    present('/p/a', 5)
+    present('/p/b', 30, D0 + 11 * HOUR_MS)
+    prompt(1, D0 + 9 * HOUR_MS, 'A')
+    prompt(2, D0 + 9 * HOUR_MS + MINUTE_MS, 'A')
+    prompt(3, D0 + 11 * HOUR_MS, 'B', 1, '/p/b')
+    // Написал с телефона: сообщение есть, а у окна человека не было.
+    prompt(4, D0 + 12 * HOUR_MS, 'B', 1, '/p/phone')
+
+    expect(report(D0, D0 + DAY_MS).personProjects).toEqual([
+      { project: '/p/b', presenceMinutes: 30, prompts: 1 },
+      { project: '/p/a', presenceMinutes: 5, prompts: 2 },
+      { project: '/p/phone', presenceMinutes: 0, prompts: 1 },
+    ])
+  })
+
+  it('leaves out runs outside the chats of the IDE and turns nobody typed', () => {
+    chat('A')
+    prompt(1, D0 + HOUR_MS, 'A')
+    prompt(2, D0 + HOUR_MS + MINUTE_MS, 'A', 0)
+    prompt(3, D0 + HOUR_MS, 'CLI', 1, '/tmp/probe')
+
+    expect(report(D0, D0 + DAY_MS).personProjects).toEqual([
+      { project: '/p/a', presenceMinutes: 0, prompts: 1 },
+    ])
+  })
+
+  it('follows the period and the project filter', () => {
+    chat('A')
+    present('/p/a', 5)
+    present('/p/b', 5)
+    present('/p/a', 7, D0 + DAY_MS + HOUR_MS)
+    prompt(1, D0 + DAY_MS + HOUR_MS, 'A')
+
+    expect(report(D0, D0 + DAY_MS, { ...ALL, project: '/p/a' }).personProjects).toEqual([
+      { project: '/p/a', presenceMinutes: 5, prompts: 0 },
+    ])
   })
 })
 

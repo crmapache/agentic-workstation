@@ -21,17 +21,25 @@ import { humanNoteOf } from './StatisticsView.utils'
 
 /**
  * Строка под заголовком разделов с числами человека: с какого дня они считаются, если
- * период начинается раньше. Нет строки - данные о человеке покрывают период целиком.
+ * период начинается раньше. Нет строки - данные о человеке покрывают период целиком. about -
+ * о чём раздел: у «Where you work» нет кода руками, строка там только про время.
  */
-export const useHumanNote = (report: StatsReport): string | undefined => {
+export const useHumanNote = (
+  report: StatsReport,
+  about: 'human' | 'time' = 'human',
+): string | undefined => {
   const { t } = useTranslation()
   const note = humanNoteOf(report)
 
   if (!note) return undefined
 
-  return note.kind === 'since'
-    ? t('statistics.humanSince', { date: note.date })
-    : t('statistics.humanNotYet')
+  if (note.kind === 'since') {
+    return t(about === 'time' ? 'statistics.where.since' : 'statistics.humanSince', {
+      date: note.date,
+    })
+  }
+
+  return t(about === 'time' ? 'statistics.where.notYet' : 'statistics.humanNotYet')
 }
 
 /**

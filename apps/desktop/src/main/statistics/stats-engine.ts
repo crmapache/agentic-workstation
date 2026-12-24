@@ -14,10 +14,13 @@ import type { LiveNote } from './live/live-notes'
 import { LiveNotes } from './live/live-notes'
 import { buildReport } from './queries/stats-report'
 
-/** Папка, где шла работа, и её проект (null - ещё не решён). */
-export type PlaceRow = { id: number; path: string; project: string | null }
+/**
+ * Папка, где шла работа, её проект (null - ещё не решён) и служебная ли она: там спрашивает
+ * модель сама IDE, а не человек.
+ */
+export type PlaceRow = { id: number; path: string; project: string | null; service: boolean }
 
-export type PlaceProject = { id: number; project: string | null }
+export type PlaceProject = Omit<PlaceRow, 'path'>
 
 /** Что умеет движок: запрос и ответ каждого действия. */
 export type EngineOps = {
@@ -147,18 +150,19 @@ export class StatsEngine {
   }
 
   private places(onlyUnresolved: boolean): PlaceRow[] {
-    const sql = onlyUnresolved
-      ? 'SELECT id, path, project FROM places WHERE project IS NULL'
-      : 'SELECT id, path, project FROM places'
+    const sql = `SELECT id, path, project, service FROM places${
+      onlyUnresolved ? ' WHERE project IS NULL' : ''
+    }`
+    const rows = this.db.prepare(sql).all() as (Omit<PlaceRow, 'service'> & { service: number })[]
 
-    return this.db.prepare(sql).all() as PlaceRow[]
+    return rows.map((row) => ({ ...row, service: row.service === 1 }))
   }
 
   private setProjects(rows: readonly PlaceProject[]): void {
-    const update = this.db.prepare('UPDATE places SET project = ? WHERE id = ?')
+    const update = this.db.prepare('UPDATE places SET project = ?, service = ? WHERE id = ?')
 
     inTransaction(this.db, () => {
-      for (const row of rows) update.run(row.project, row.id)
+      for (const row of rows) update.run(row.project, row.service ? 1 : 0, row.id)
     })
   }
 

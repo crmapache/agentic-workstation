@@ -6,6 +6,7 @@ import { MINUTE_MS } from '@shared/time-units'
 import { turnRows, agentTime, presenceMinutesOf } from './agent-time'
 import { queryTools, queryModels, queryProjects, queryLanguages } from './breakdown-query'
 import { queryPeak, queryStreaks, queryCalendar, queryWorkSessions } from './habits-query'
+import { queryPersonProjects } from './person-projects-query'
 import type { Scope } from './query-scope'
 import { queryScenarios } from './scenario-query'
 import { querySeries, bucketSizeOf, bucketStarts } from './series-query'
@@ -71,6 +72,7 @@ export const buildReport = (
     series: querySeries(db, scope, starts, size, time),
     models: queryModels(db, scope),
     projects: queryProjects(db, scope, rows),
+    personProjects: queryPersonProjects(db, scope),
     tools,
     servers,
     languages: queryLanguages(db, scope),

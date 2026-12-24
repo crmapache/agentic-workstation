@@ -4,7 +4,13 @@ import type { StatsModelRow, StatsProjectRow, StatsCalendarDay } from '@shared/s
 
 import { rangeOf } from '../statistics-period.utils'
 import { PRESENCE_DAYS_FOR_CALENDAR } from './StatisticsView.constants'
-import { modelRows, projectRows, periodLabelOf, calendarMetricOf } from './StatisticsView.utils'
+import {
+  modelRows,
+  whereRows,
+  projectRows,
+  periodLabelOf,
+  calendarMetricOf,
+} from './StatisticsView.utils'
 
 const day = (index: number, presenceMinutes: number): StatsCalendarDay => ({
   day: `2026-10-${String(index + 1).padStart(2, '0')}`,
@@ -84,6 +90,33 @@ describe('правила вида статистики', () => {
     expect(rows[2]?.hint).toBe('CODEX · gpt-6-sol')
     // Одна модель у двух провайдеров - две строки со своими ключами.
     expect(new Set(rows.map((row) => row.key)).size).toBe(4)
+  })
+})
+
+describe('whereRows', () => {
+  const projects = [
+    { project: '/p/a', presenceMinutes: 60, prompts: 3 },
+    { project: '/p/b', presenceMinutes: 20, prompts: 40 },
+    { project: '/p/c', presenceMinutes: 20, prompts: 5 },
+    { project: null, presenceMinutes: 0, prompts: 1 },
+  ]
+  const ownerOf = (path: string) => ({
+    avatar: { initials: 'X', tone: 0 as const },
+    name: path.slice(3),
+  })
+  const names = (order: 'time' | 'messages') =>
+    whereRows(projects, order, '/p/b', ownerOf).map((row) => row.owner?.name ?? 'other')
+
+  it('стоят по выбранному числу, равные - по второму', () => {
+    expect(names('time')).toEqual(['a', 'b', 'c', 'other'])
+    expect(names('messages')).toEqual(['b', 'c', 'a', 'other'])
+  })
+
+  it('полоса весит выбранное число, открытый проект отмечен', () => {
+    const rows = whereRows(projects, 'messages', '/p/b', ownerOf)
+
+    expect(rows.map((row) => row.weight)).toEqual([40, 5, 3, 1])
+    expect(rows.map((row) => row.current)).toEqual([true, false, false, false])
   })
 })
 

@@ -55,6 +55,7 @@ describe('openStatsDb', () => {
         ide_kind TEXT, ide_seen_at INTEGER
       );
       INSERT INTO sessions (id, uuid, provider, ide_kind) VALUES (7, 'S1', 'claude', 'panel');
+      CREATE TABLE places (id INTEGER PRIMARY KEY, path TEXT NOT NULL UNIQUE, project TEXT);
       PRAGMA user_version = 1;
     `)
     migrate(db)

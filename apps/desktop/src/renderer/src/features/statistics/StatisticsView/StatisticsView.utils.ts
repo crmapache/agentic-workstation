@@ -7,6 +7,7 @@ import type {
   StatsProjectRow,
   StatsCalendarDay,
   StatsLanguageRow,
+  StatsPersonProjectRow,
 } from '@shared/statistics'
 
 import {
@@ -18,10 +19,17 @@ import {
 import { formatCount } from '../statistics-format.utils'
 import { tokensOf } from '../statistics-totals.utils'
 import { YOU_TONE, AGENTS_TONE } from '../statistics.constants'
-import type { RankedRow, PeriodKind, CalendarMetric, StatisticsRange } from '../statistics.types'
+import type {
+  RankedRow,
+  PeriodKind,
+  WhereOrder,
+  CalendarMetric,
+  StatisticsRange,
+} from '../statistics.types'
 import { baseName } from '../../../lib/path.utils'
+import type { ProjectOwner } from '../../../state/project-avatar.types'
 import { PRESENCE_DAYS_FOR_CALENDAR } from './StatisticsView.constants'
-import type { PeriodWords } from './StatisticsView.types'
+import type { WhereRow, PeriodWords } from './StatisticsView.types'
 
 /** Шкала списка-рейтинга: самая большая строка - вся полоса. */
 export const rankedTotal = (rows: readonly RankedRow[]): number =>
@@ -135,6 +143,33 @@ export const projectRows = (
       current: project.project !== null && project.project === activePath,
       parts: [{ key: 'tokens', value: project.tokens, tone: AGENTS_TONE }],
     }))
+
+/**
+ * Проекты человека строками: по времени или по сообщениям, равные - по второму числу. Порядок -
+ * по выбранному числу, оно же - вес полосы: строка без него стоит внизу с пустой полосой.
+ */
+export const whereRows = (
+  projects: readonly StatsPersonProjectRow[],
+  order: WhereOrder,
+  activePath: string | null,
+  ownerOf: (path: string) => ProjectOwner | undefined,
+): WhereRow[] => {
+  const weigh = (row: StatsPersonProjectRow, by: WhereOrder) =>
+    by === 'time' ? row.presenceMinutes : row.prompts
+  const second: WhereOrder = order === 'time' ? 'messages' : 'time'
+
+  return [...projects]
+    .sort((a, b) => weigh(b, order) - weigh(a, order) || weigh(b, second) - weigh(a, second))
+    .map((row) => ({
+      key: row.project ?? '',
+      owner: row.project === null ? undefined : ownerOf(row.project),
+      path: row.project ?? undefined,
+      current: row.project !== null && row.project === activePath,
+      presenceMinutes: row.presenceMinutes,
+      prompts: row.prompts,
+      weight: weigh(row, order),
+    }))
+}
 
 /**
  * Подпись периода в шапке вида: сутки - день с днём недели («Thu, Nov 12»), 7 и 30 дней - отрезком

@@ -223,7 +223,74 @@
   font-size: var(--font-size-sm);
 }
 
-// Открытый сейчас проект - ярче соседей.
+// Проекты человека: имя, полоса, время, сообщения. Колонки общие на весь список (subgrid): числа
+// стоят ровно друг под другом. Имени - треть полосы: длинное режется, а не съедает её.
+.where {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 3fr) max-content max-content;
+  gap: var(--space-2) var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  // Узкая середина: полоса уходит под имя и числа, во всю ширину строки.
+  @container (width < 720px) {
+    grid-template-columns: minmax(0, 1fr) max-content max-content;
+  }
+}
+
+// Имя и числа - на одной базовой линии: шрифты и кегли у них разные, по серединам они расходились
+// на полпикселя. Значок и полоса - по середине строки.
+.whereRow {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: baseline;
+  row-gap: var(--space-1);
+}
+
+// Базовую линию ячейке даёт имя (последнее в ней), а не буквы значка.
+.whereProject {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+
+  > :last-child {
+    align-self: baseline;
+  }
+}
+
+.whereName {
+  @include truncate;
+  @include cap-centered;
+
+  min-width: 0;
+  color: var(--color-fg-muted);
+  font-size: var(--font-size-sm);
+}
+
+.whereBar {
+  align-self: center;
+  min-width: 0;
+
+  @container (width < 720px) {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+}
+
+.whereValue {
+  @include code-font;
+
+  color: var(--color-fg);
+  font-size: var(--font-size-xs);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+
+// Открытый сейчас проект - ярче соседей - и в рейтинге, и в списке проектов человека.
 .current {
   color: var(--color-fg-strong);
   font-weight: var(--font-weight-medium);

@@ -2287,6 +2287,19 @@
       "estimated": "Estimated from agent history",
       "presence": "Your presence"
     },
+    "where": {
+      "title": "Where you work",
+      "since": "Time is counted from {{date}}.",
+      "notYet": "Time is counted from now on.",
+      "projects": "Your projects",
+      "order": "Sort projects by",
+      "orders": {
+        "time": "Time",
+        "messages": "Messages"
+      },
+      "messages_one": "{{value}} message",
+      "messages_other": "{{value}} messages"
+    },
     "habits": {
       "title": "When you work",
       "metric": "What the calendar shows",
@@ -2372,6 +2385,10 @@
       "time": {
         "title": "Time",
         "text": "Agent turns, summed: each turn from your message to the agent's last step. Turns that run at the same time add up. In the IDE this is measured live, without the time an agent waits for your answer. Outside the IDE it is an estimate from agent history: a turn ends at its last entry, and gaps longer than 15 minutes are not counted.\n\nWall-clock: time when at least one agent was working. Agents worked without you: wall-clock time outside your presence minutes.\n\nOn the chart, the lower part of a bar is your presence and the upper part is agent wall-clock time while you were away, so a bar never adds up to more than the hour, day or week it covers. The tooltip also shows how long agents worked in total.\n\nYour presence: a minute counts when the IDE window was focused and you used the keyboard, mouse or scroll within the last 3 minutes."
+      },
+      "where": {
+        "title": "Where you work",
+        "text": "Your projects by the time you spent in them and by the messages you sent. Work agents do on their own is not here.\n\nTime: minutes when the project was open in the IDE window, the window was focused and you typed, clicked or scrolled within the last 3 minutes. Work on the project in a browser or another app is not counted, and neither is the phone.\n\nMessages: what you sent in IDE chats, from the phone too. Scenario steps, scheduled tasks and questions the IDE itself asks a model are left out. A message another agent sent to a chat for you still counts. Chats outside the IDE are not here: their history does not tell a person from a script.\n\nThe switch sorts the list and sets what the bars show. Time does not depend on the provider filter, messages do."
       },
       "habits": {
         "title": "When you work",
@@ -5506,6 +5523,8 @@
     },
     "card": {
       "label": "Artifact",
+      "expand": "Show the preview of {{title}}",
+      "collapse": "Hide the preview of {{title}}",
       "gone": "This page was deleted.",
       "trashed": "This page is in the trash."
     },

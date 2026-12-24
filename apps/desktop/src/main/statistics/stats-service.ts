@@ -1,4 +1,4 @@
-import { join } from 'node:path'
+import { sep, join } from 'node:path'
 
 import type { ProviderId } from '@shared/providers'
 import type {
@@ -193,6 +193,14 @@ export class StatsService {
     }
   }
 
+  /**
+   * Папка внутри данных IDE: в ней работает служебный ИИ (сообщение коммита, название сценария,
+   * чтение календаря) - человек в ней не пишет.
+   */
+  private isServiceFolder(path: string): boolean {
+    return path.startsWith(`${this.deps.dataDir}${sep}`)
+  }
+
   /** Проекты папок: все (start, refreshProjects) или только новые (после прохода). */
   private async resolvePlaces(all: boolean) {
     const link = this.link
@@ -207,7 +215,11 @@ export class StatsService {
         .then(() => this.projectOf(place.path))
         .catch(() => null)
 
-      if (project !== place.project) changes.push({ id: place.id, project })
+      const service = this.isServiceFolder(place.path)
+
+      if (project !== place.project || service !== place.service) {
+        changes.push({ id: place.id, project, service })
+      }
     }
 
     if (changes.length === 0) return

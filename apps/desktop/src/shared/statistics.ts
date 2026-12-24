@@ -67,7 +67,7 @@ export type StatsTotals = {
   presenceMinutes: number
   /** Разговоров с ответами модели в периоде (субагенты - часть своего разговора). */
   sessions: number
-  /** Сообщений человека (без служебных, уведомлений и шагов сценариев). */
+  /** Сообщений человека (без служебных, уведомлений, шагов сценариев и служебного ИИ IDE). */
   prompts: number
   permissions: StatsPermissions
 }
@@ -118,6 +118,16 @@ export type StatsProjectRow = {
   agentLinesAdded: number
   agentLinesRemoved: number
   agentWorkMs: number
+}
+
+/**
+ * Где работал человек: проект, минуты у окна в нём и сообщения, которые он отправил в чатах IDE.
+ * project null - папка, которую ни с каким проектом не связать.
+ */
+export type StatsPersonProjectRow = {
+  project: string | null
+  presenceMinutes: number
+  prompts: number
 }
 
 /** Инструмент по имени; инструменты MCP сюда не входят - они в servers по серверу. */
@@ -215,6 +225,8 @@ export type StatsReport = {
   series: StatsSeries
   models: StatsModelRow[]
   projects: StatsProjectRow[]
+  /** Те же проекты глазами человека: сколько он в них был и писал. */
+  personProjects: StatsPersonProjectRow[]
   tools: StatsToolRow[]
   servers: StatsServerRow[]
   languages: StatsLanguageRow[]

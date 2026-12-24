@@ -4,7 +4,7 @@ import { MINUTE_MS } from '@shared/time-units'
 
 import type { ChartTone } from '@agentic-workstation/ui/ChartTip.types'
 
-import type { ScopeKind, PeriodKind } from './statistics.types'
+import type { ScopeKind, PeriodKind, WhereOrder } from './statistics.types'
 
 export const PERIODS: readonly PeriodKind[] = ['day', 'week', 'month', 'all']
 
@@ -24,6 +24,8 @@ export const SOURCES: readonly StatsSource[] = ['all', 'ide', 'outside']
 export const PROVIDERS: readonly StatsProviderFilter[] = ['all', ...PROVIDER_IDS]
 
 export const SCOPES: readonly ScopeKind[] = ['all', 'project']
+
+export const WHERE_ORDERS: readonly WhereOrder[] = ['time', 'messages']
 
 /**
  * Тоны рядов - одни на весь вид: человек - первый (стальной), агенты - второй (оранжевый),

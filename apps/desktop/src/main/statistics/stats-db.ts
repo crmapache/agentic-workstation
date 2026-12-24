@@ -25,7 +25,8 @@ import { DatabaseSync } from 'node:sqlite'
  *
  * places - папки, где шла работа (cwd транскрипта или проект окна), и проект, к которому
  * папка относится. Проект решает главный процесс (открытые проекты, worktree сценариев)
- * и может решить заново - записи хранят папку, а не проект.
+ * и может решить заново - записи хранят папку, а не проект. service - своя папка IDE в
+ * данных (сообщение коммита, название сценария, чтение календаря): там вопросы задаёт она сама.
  *
  * sessions - разговоры провайдера; ide_kind не пуст у тех, что запускала IDE (это и есть
  * «в IDE» фильтра). Разговор узнаётся парой (провайдер, id): id у провайдеров свои (UUID
@@ -128,6 +129,11 @@ const MIGRATIONS: readonly string[] = [
   DROP TABLE sessions;
   ALTER TABLE sessions_next RENAME TO sessions;
   CREATE INDEX sessions_provider ON sessions(provider, id);
+  `,
+  // Версия 3: папки служебного ИИ. Кто из известных папок служебный, решает первый же
+  // запуск - он заново решает проекты всех папок.
+  `
+  ALTER TABLE places ADD COLUMN service INTEGER NOT NULL DEFAULT 0;
   `,
 ]
 
