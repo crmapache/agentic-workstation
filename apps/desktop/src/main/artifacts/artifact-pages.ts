@@ -15,7 +15,7 @@ import { servedType } from '@agentic-workstation/artifact-kit/schema/plain'
  * отдаёт его главный процесс: сборку кита, содержание страницы и её файлы. У страницы свой адрес и
  * свой CSP: до окна IDE, его данных и сети она не дотягивается, даже если в кит попадёт чужой скрипт.
  */
-const PAGE_CSP = [
+export const PAGE_CSP = [
   "default-src 'none'",
   "script-src 'self'",
   "style-src 'self' 'unsafe-inline'",
@@ -38,7 +38,7 @@ const TYPES: Record<string, string> = {
 }
 
 export type PagesHost = {
-  /** Папка сборки кита: ide.html и assets/. */
+  /** Папка сборки кита: ide.html, local.html и assets/. */
   root: string
   page: (id: string, version: string) => Promise<IdePageData | null>
   file: (id: string, version: string, src: string) => Promise<{ path: string; type: string } | null>
@@ -86,17 +86,39 @@ const sendFile = async (path: string, headers: Record<string, string>, range: st
 
 const FILE = /^f\/([0-9a-f]{64})$/
 
-export const answerPage = async (host: PagesHost, request: Request): Promise<Response> => {
+/** Что спросили у страницы: какую её версию, какой файл внутри неё и какой кусок файла. */
+export type PageAsk = {
+  id: string
+  version: string
+  path: string
+  range: string | null
+  /** Вход сборки: фрейм окна или браузер автора. */
+  entry: 'ide.html' | 'local.html'
+}
+
+const answerPage = (host: PagesHost, request: Request): Promise<Response> => {
   const { pathname, hostname } = new URL(request.url)
   const [, id = '', version = '', ...rest] = pathname.split('/')
-  if (request.method !== 'GET' || hostname !== 'pages' || !id || !version) return refuse(404)
-  const path = decodeURIComponent(rest.join('/'))
-  const range = request.headers.get('range')
+  if (request.method !== 'GET' || hostname !== 'pages' || !id || !version)
+    return Promise.resolve(refuse(404))
+
+  return answerAsk(host, {
+    id,
+    version,
+    path: decodeURIComponent(rest.join('/')),
+    range: request.headers.get('range'),
+    entry: 'ide.html',
+  })
+}
+
+/** Ответ страницы - один и для фрейма окна, и для браузера (artifact-browser.ts). */
+export const answerAsk = async (host: PagesHost, ask: PageAsk): Promise<Response> => {
+  const { id, version, path, range, entry } = ask
 
   if (path === '' || path === 'page.json') {
     if (path === '') {
       return sendFile(
-        join(host.root, 'ide.html'),
+        join(host.root, entry),
         { 'content-type': 'text/html; charset=utf-8', 'content-security-policy': PAGE_CSP },
         null,
       )

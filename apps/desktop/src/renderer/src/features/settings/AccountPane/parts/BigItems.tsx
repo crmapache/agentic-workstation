@@ -16,6 +16,13 @@ import { spaceLabel } from '../../../../state/account-space.utils'
 import { useAccountActions } from '../../../../state/account.queries'
 import { QUERY_KEYS } from '../../../../state/query-keys'
 
+/** Где страница сейчас: на полке, открыта всем или уже в корзине. */
+const PAGE_KEYS = {
+  private: 'account.big.artifact',
+  public: 'account.big.publicArtifact',
+  trash: 'account.big.trashedArtifact',
+} as const
+
 /**
  * Крупное в аккаунте (ADR 0277): отметить и удалить навсегда. Заранее ничего не выбрано; что именно уйдёт и
  * сколько освободится, говорит вопрос.
@@ -67,9 +74,9 @@ export const BigItems = () => {
               />
               <span className={styles.bigName}>{item.title}</span>
               <span className={styles.bigFact}>
-                {item.kind === 'artifact'
-                  ? t(item.isPublic ? 'account.big.publicArtifact' : 'account.big.artifact')
-                  : t('account.big.file', { card: item.card ?? '' })}
+                {item.kind === 'file'
+                  ? t('account.big.file', { card: item.card ?? '' })
+                  : t(PAGE_KEYS[item.isTrashed ? 'trash' : item.isPublic ? 'public' : 'private'])}
               </span>
               <span className={styles.bigFact}>{monthDayLabel(item.at)}</span>
               <b className={styles.bigSize}>{spaceLabel(item.size)}</b>

@@ -17,8 +17,18 @@ export const spark = (d: Draw, values: readonly number[]) => {
   return `<span class="spark" role="img" aria-label="${esc(words)}"><svg viewBox="0 0 100 100" preserveAspectRatio="none"><path class="area" d="${path}L100 100L0 100Z"/><path class="line" d="${path}"/></svg><i style="top:${pc(points[last]?.[1] ?? 50)}"></i></span>`
 }
 
+/** Кегль чисел один на ряд: по самому длинному, единица мельче вдвое. */
+const lettersIn = (block: BlockOf<'stats'>, d: Draw) =>
+  Math.max(
+    ...block.items.map(({ value, unit = '' }) => {
+      const shown = typeof value === 'number' ? d.num(value) : value
+
+      return shown.length + unit.length / 2
+    }),
+  )
+
 export const stats = (block: BlockOf<'stats'>, d: Draw) =>
-  `<div class="stats" data-count="${block.items.length}" data-align-ignore="соседние плитки, подпись бывает в две строки">${each(
+  `<div class="stats" data-count="${block.items.length}" style="--len:${px(lettersIn(block, d))}" data-align-ignore="соседние плитки, подпись бывает в две строки">${each(
     block.items,
     ({ label, value, unit, note, tone, dir, trend }) => {
       const sign = dir ? icon(dir === 'up' ? 'arrow-up-right' : 'arrow-down-right', 16) : ''

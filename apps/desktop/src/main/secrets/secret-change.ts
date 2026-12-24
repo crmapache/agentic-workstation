@@ -6,9 +6,9 @@ import type { SecretDraft, SecretsCode } from '@shared/secrets'
 import { ENV_NAME } from '@shared/secrets'
 import { SERVICE_CATALOG } from '@shared/service-catalog.generated'
 
+import { HOME_PLACE } from '../workspace/project-places'
 import { SecretError } from './secret-access'
 import { folderNamed, folderOfEntry } from './secret-folders'
-import { HOME_PLACE } from './secret-places'
 import type { SecretEntry, SecretFolder } from './secret-records'
 
 /**

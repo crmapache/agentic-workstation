@@ -18,30 +18,29 @@ import { MenuSeparator } from '@agentic-workstation/ui/MenuSeparator'
 import { Popover } from '@agentic-workstation/ui/Popover'
 import { usePopover } from '@agentic-workstation/ui/Popover.hooks'
 
-import { useToChat } from '../artifacts.hooks'
+import { useToChat, useOpenInBrowser } from '../artifacts.hooks'
 import { paletteOf } from '../artifacts.utils'
 import { PalettePicker } from '../PalettePicker/PalettePicker'
 import { VersionsModal } from '../VersionsModal/VersionsModal'
-import { openLink } from '../../../lib/open-link'
-import { spaceLabel } from '../../../state/account-space.utils'
 import { artifactActions } from '../../../state/artifacts.queries'
 import styles from './ArtifactMenu.module.scss'
 import type { ArtifactDialog, ArtifactMenuProps } from './ArtifactMenu.types'
 
-/** Остальное, что делают со страницей: в чат, в браузер, копия, прежние версии, цвет, удалить. */
+/** Остальное, что делают со страницей: в чат, в браузер, копия, прежние версии, цвет, в корзину. */
 export const ArtifactMenu = ({ card, size = 'sm' }: ArtifactMenuProps) => {
   const { t } = useTranslation()
   const popover = usePopover()
   const [dialog, setDialog] = useState<ArtifactDialog | null>(null)
   const { canSend, toChat, copyLink } = useToChat(card)
+  const openInBrowser = useOpenInBrowser(card)
 
   const run = (act: () => void) => () => {
     popover.close()
     act()
   }
-  const handleDelete = () => {
+  const handleTrash = () => {
     setDialog(null)
-    void artifactActions.remove([card.id])
+    void artifactActions.trash([card.id])
   }
 
   return (
@@ -64,9 +63,8 @@ export const ArtifactMenu = ({ card, size = 'sm' }: ArtifactMenuProps) => {
             <MenuItem icon={Link} label={t('artifacts.menu.copyLink')} onSelect={run(copyLink)} />
             <MenuItem
               icon={ExternalLink}
-              label={t('artifacts.menu.browser')}
-              disabled={!card.link}
-              onSelect={run(() => openLink(card.link ?? ''))}
+              label={t('artifacts.browser.open')}
+              onSelect={run(openInBrowser)}
             />
             <MenuItem
               icon={Copy}
@@ -89,29 +87,25 @@ export const ArtifactMenu = ({ card, size = 'sm' }: ArtifactMenuProps) => {
             <MenuItem
               icon={Trash2}
               danger
-              label={t('artifacts.menu.delete')}
-              onSelect={run(() => setDialog('delete'))}
+              label={t('artifacts.menu.trash')}
+              // Приватную корзина вернёт как была: спрашивать не о чем. У публичной закроется ссылка.
+              onSelect={run(() => (card.link ? setDialog('trash') : handleTrash()))}
             />
           </Menu>
         )}
       </Popover>
       {dialog === 'versions' && <VersionsModal card={card} onClose={() => setDialog(null)} />}
-      {dialog === 'delete' && (
+      {dialog === 'trash' && (
         <ConfirmDialog
           open
-          title={t('artifacts.delete.title')}
+          tone="primary"
+          title={t('artifacts.trash.askTitle')}
           subject={card.title}
-          note={[
-            t('artifacts.delete.space', { size: spaceLabel(card.size) }),
-            card.link && t('artifacts.delete.link'),
-            card.comments > 0 && t('artifacts.delete.comments'),
-          ]
-            .filter(Boolean)
-            .join(' ')}
+          note={t('artifacts.trash.askLink')}
           cancelLabel={t('common.cancel')}
-          confirmLabel={t('artifacts.menu.delete')}
+          confirmLabel={t('artifacts.menu.trash')}
           onClose={() => setDialog(null)}
-          onConfirm={handleDelete}
+          onConfirm={handleTrash}
         />
       )}
     </>

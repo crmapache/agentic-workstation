@@ -225,8 +225,8 @@ const scopedPanel = (port: PanelPort, allowed: (path: string) => boolean): Panel
 }
 
 /**
- * Артефакты - страниц разрешённых проектов: сделанная в закрытом проекте не видна и по id. Страница
- * вне проекта и с другого компьютера (там пути свои) открыта: закрывать её не от кого.
+ * Артефакты - страниц разрешённых проектов: сделанная в закрытом проекте не видна и по id. Страница с
+ * другого компьютера узнаётся по своему проекту здесь (ADR 0282).
  */
 const scopedArtifacts = (
   port: ArtifactsPort,
@@ -243,9 +243,10 @@ const scopedArtifacts = (
 
   return {
     has: (id) => port.has(id) && isOpen(id),
+    isTrashed: (id) => isOpen(id) && port.isTrashed(id),
     projectOf: (id) => port.projectOf(id),
     card: (id) => (isOpen(id) ? port.card(id) : null),
-    list: (path) => port.list(path).filter((card) => isOpen(card.id)),
+    list: async (path) => (await port.list(path)).filter((card) => isOpen(card.id)),
     save: (request) => {
       if (request.id !== null) check(request.id)
       if (request.project && !allowed(request.project.path)) throw closed(request.project.path)

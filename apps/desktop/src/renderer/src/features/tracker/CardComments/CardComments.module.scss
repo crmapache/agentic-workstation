@@ -69,6 +69,16 @@
   min-width: 0;
 }
 
+// В логе даже один Enter отделяет строки записи. Блоки кода сами выбирают перенос или прокрутку.
+.commentText {
+  min-width: 0;
+
+  p,
+  li {
+    white-space: pre-wrap;
+  }
+}
+
 // Решённый пункт (ADR 0237) - на своём месте, но тише: текст и файлы гаснут, строка решения - нет.
 .resolved .commentBody {
   opacity: var(--opacity-muted);

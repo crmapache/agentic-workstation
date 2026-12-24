@@ -319,7 +319,7 @@ describe('публичная страница сквозь сервер', () => 
 
   it('удалённый артефакт уносит и публичную страницу', async () => {
     const { url, mac, id, key } = await opened()
-    mac.service.remove([id])
+    mac.service.erase([id])
 
     await until(async () => expect((await visit(url, `/${key}`)).status).toBe(404))
   })

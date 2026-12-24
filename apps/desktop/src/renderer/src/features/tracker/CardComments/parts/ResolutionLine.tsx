@@ -4,11 +4,11 @@ import { useTranslation } from 'react-i18next'
 import { useCommentWords } from '../CardComments.hooks'
 import styles from '../CardComments.module.scss'
 import type { ResolutionLineProps } from '../CardComments.types'
-import { CardDescription } from '../../CardModal/parts/CardDescription'
+import { CommentText } from './CommentText'
 
 /**
- * Строка решения под решённым пунктом (ADR 0237): кто и когда решил, и как - текстом с живыми
- * ссылками, как описание. Пункт с ней остаётся в логе на своём месте, ничего не пропадает.
+ * Строка решения под решённым пунктом (ADR 0237). Ответ сохраняет разметку комментария,
+ * а сам пункт остаётся в логе на своём месте.
  */
 export const ResolutionLine = ({ resolution }: ResolutionLineProps) => {
   const { t } = useTranslation()
@@ -25,7 +25,7 @@ export const ResolutionLine = ({ resolution }: ResolutionLineProps) => {
           })}
         </span>
       </p>
-      {resolution.text && <CardDescription text={resolution.text} />}
+      {resolution.text && <CommentText text={resolution.text} />}
     </div>
   )
 }

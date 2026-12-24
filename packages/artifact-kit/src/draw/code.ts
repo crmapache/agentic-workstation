@@ -69,7 +69,7 @@ export const endpoint = (block: BlockOf<'endpoint'>, d: Draw) => {
       `<li><span><code>${cap(name)}</code>${required ? badge(d.w.required, 'warn') : ''}</span><em>${cap(type)}</em><p>${text ? d.text(text) : ''}</p></li>`,
   )
 
-  return `<div class="endpoint"><header><b data-tone="${METHODS[block.method] ?? 'warn'}">${cap(block.method)}</b><code>${esc(block.path)}</code>${copyButton(d, block.path)}</header>${block.text ? `<p>${d.text(block.text)}</p>` : ''}${params ? `<ul data-align-ignore="поле, тип и пояснение стоят на одной базовой линии">${params}</ul>` : ''}${block.reply ? `<pre><code>${esc(block.reply)}</code></pre>` : ''}</div>`
+  return `<div class="endpoint"><header><b data-tone="${METHODS[block.method] ?? 'warn'}">${cap(block.method)}</b><code>${esc(block.path).replaceAll('/', '/<wbr>')}</code>${copyButton(d, block.path)}</header>${block.text ? `<p>${d.text(block.text)}</p>` : ''}${params ? `<ul data-align-ignore="поле, тип и пояснение стоят на одной базовой линии">${params}</ul>` : ''}${block.reply ? `<pre><code>${esc(block.reply)}</code></pre>` : ''}</div>`
 }
 
 /** Таблицы данных: поля, типы, ключи и на что они ссылаются. */

@@ -15,7 +15,10 @@ const no = (d: Draw) =>
 const meter = (d: Draw, value: number, unit = '%') =>
   `<span class="meter"><i style="--v:${pc(value)}"></i>${cap(`${d.num(value)}${unit}`)}</span>`
 
-const cellOf = (d: Draw, value: Cell): string => {
+/** Обёртка держит слова ячейки вместе, когда строка таблицы становится карточкой. */
+const cellOf = (d: Draw, value: Cell) => `<span class="cell">${cellText(d, value)}</span>`
+
+const cellText = (d: Draw, value: Cell): string => {
   if (typeof value === 'number') return d.num(value)
   if (typeof value === 'boolean') return value ? yes(d) : no(d)
   if (typeof value === 'string') return d.text(value)
@@ -36,6 +39,13 @@ const keyOf = (value: Cell): string => {
 
 const CELLS = 'data-align-ignore="ячейки строки стоят на одной базовой линии первой строки текста"'
 
+/** Имя столбца у каждой ячейки: на узкой странице строка становится карточкой, а шапка уходит. */
+const nameOf = (name = '') => (name ? ` data-name="${esc(name.replace(/[*=`]/g, ''))}"` : '')
+
+/** Третья ячейка короткая (метка, срок): на карточке она встаёт справа от названия. */
+const isShort = (value: Cell | undefined) =>
+  typeof value === 'object' ? !('trend' in value) : String(value ?? '').length <= 14
+
 export const table = (block: BlockOf<'table'>, d: Draw) => {
   const { head, rows, total, sort, filter } = block
   const isNumber = head.map((_, i) => {
@@ -48,21 +58,22 @@ export const table = (block: BlockOf<'table'>, d: Draw) => {
     each(row, (value, i) => {
       const key = sort ? keyOf(value) : ''
 
-      return `<td${num(i)}${key ? ` data-sort="${esc(key)}"` : ''}>${cellOf(d, value)}</td>`
+      return `<td${num(i)}${nameOf(head[i])}${key ? ` data-sort="${esc(key)}"` : ''}>${cellOf(d, value)}</td>`
     })
   const names = each(head, (name, i) => {
     const text = d.text(name)
 
     return `<th${num(i)}>${sort && name ? `<button type="button">${text}${icon('arrow-up-down', 13)}</button>` : text}</th>`
   })
-  const isCards = !sort && head.length === 3 && !isNumber.some(Boolean)
+  const isBrief =
+    !sort && head.length === 3 && !isNumber.some(Boolean) && rows.every((row) => isShort(row[2]))
   const search = filter
     ? `<label class="filter">${icon('search', 18)}<input type="search" placeholder="${esc(filter)}" aria-label="${esc(filter)}"></label>`
     : ''
   const nothing = filter
     ? `<div class="fold filter-empty"><div><p>${esc(d.w.nothing)}</p></div></div>`
     : ''
-  const body = `<div class="table-wrap" ${CELLS}><table class="${sort ? 'is-sortable' : ''}${isCards ? ' cards' : ''}">${block.caption ? `<caption>${d.text(block.caption)}</caption>` : ''}<thead><tr>${names}</tr></thead><tbody>${each(rows, (row) => `<tr>${cells(row)}</tr>`)}</tbody>${total ? `<tfoot><tr>${cells(total)}</tr></tfoot>` : ''}</table>${nothing}</div>`
+  const body = `<div class="table-wrap" ${CELLS}><table class="${sort ? 'is-sortable' : ''}${isBrief ? ' is-brief' : ''}">${block.caption ? `<caption>${d.text(block.caption)}</caption>` : ''}<thead><tr>${names}</tr></thead><tbody>${each(rows, (row) => `<tr>${cells(row)}</tr>`)}</tbody>${total ? `<tfoot><tr>${cells(total)}</tr></tfoot>` : ''}</table>${nothing}</div>`
 
   return filter ? `<div class="has-filter">${search}${body}</div>` : body
 }
@@ -74,7 +85,7 @@ export const features = (block: BlockOf<'features'>, d: Draw) => {
   const rows = each(
     block.rows,
     (row) =>
-      `<tr><td>${d.text(row.name)}</td>${each(row.cells, (cell, i) => `<td${best(i)}>${cellOf(d, cell)}</td>`)}</tr>`,
+      `<tr><td>${d.text(row.name)}</td>${each(row.cells, (cell, i) => `<td${best(i)}${nameOf(block.head[i])}>${cellOf(d, cell)}</td>`)}</tr>`,
   )
 
   return `<div class="table-wrap" ${CELLS}><table class="features"><thead><tr><th></th>${head}</tr></thead><tbody>${rows}</tbody></table></div>`

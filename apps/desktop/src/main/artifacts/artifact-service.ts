@@ -3,21 +3,21 @@ import type { ArtifactCard, ArtifactVersion } from '@shared/artifacts'
 import type { Thread } from '@agentic-workstation/artifact-kit/comments/thread'
 import type { CommentAct } from '@agentic-workstation/artifact-kit/page/messages'
 import { checkDocument } from '@agentic-workstation/artifact-kit/schema/check'
-import { coverOf } from '@agentic-workstation/artifact-kit/schema/cover'
 import type { ArtifactDoc } from '@agentic-workstation/artifact-kit/schema/document'
-import { plainText } from '@agentic-workstation/artifact-kit/schema/plain'
 
-import { textOf, isAlive } from '../cloud/record-fields'
 import type { ArtifactContents } from './artifact-contents'
+import { strip, headOf, merged } from './artifact-doc'
 import { faceless, healArtifacts } from './artifact-heal'
 import { BadFiles, importFiles } from './artifact-import'
 import { withMaps } from './artifact-maps'
+import type { Owner, ArtifactOwners } from './artifact-owners'
 import { paletteOf, versionOf, artifactOf } from './artifact-records'
 import type { VersionRow, ArtifactRow, ArtifactBook } from './artifact-records'
 import { forgetOld } from './artifact-retention'
 import { cardOf, notesOf, versionsOf, artifactsIn } from './artifact-shelf'
 import type { ShelfFacts } from './artifact-shelf'
 import { ownMessage, threadIdOf, ArtifactNotes } from './artifact-threads'
+import { eraseIn, overdueIn, putInTrash, takeFromTrash } from './artifact-trash'
 
 /** Что сохраняют: страницу целиком - новой или следующей версией прежней. */
 export type SaveRequest = {
@@ -27,6 +27,7 @@ export type SaveRequest = {
   author: VersionRow['author']
   /** Цвет новой страницы или новый цвет прежней; null - не менять. */
   palette: string | null
+  /** Проект новой страницы. У прежней он свой навсегда: правка из чужого чата её не переносит, null. */
   project: { name: string; path: string } | null
 }
 
@@ -48,7 +49,8 @@ export type ArtifactSite = {
 export type ArtifactServiceSetup = {
   book: ArtifactBook
   contents: ArtifactContents
-  facts: Pick<ShelfFacts, 'problem' | 'linkOf'>
+  facts: Pick<ShelfFacts, 'problem' | 'linkOf' | 'projectsOf'>
+  ownerOf: ArtifactOwners['ownerOf']
   /** Имя автора в комментариях: первое слово имени из системы. */
   ownerName: () => string
   /** Удалённые файлы - из облака и с диска. */
@@ -113,8 +115,9 @@ export class ArtifactService {
     const checked = checkDocument(strip(request.page), 'draft')
     if (!checked.ok) return { ok: false, problems: checked.problems }
     const row = request.id === null ? null : this.row(request.id)
-    if (request.id !== null && !row)
+    if (request.id !== null && (!row || row.trashedAt !== null))
       return { ok: false, problems: [`there is no artifact ${request.id}`] }
+    const owner = row ?? (await this.setup.ownerOf(request.project))
 
     const versions = row ? versionsOf(this.setup.book, row.id).toReversed() : []
 
@@ -132,7 +135,7 @@ export class ArtifactService {
         merged(versions.map((version) => version.assets)),
       )
 
-      return this.keep(id, ready, { file, assets }, request)
+      return this.keep(id, ready, { file, assets }, request, owner)
     } catch (error) {
       if (error instanceof BadFiles) return { ok: false, problems: error.problems }
 
@@ -189,22 +192,11 @@ export class ArtifactService {
     const doc = row && (await this.page(id))
     const version = row && versionOf(this.setup.book.get(row.version))
     if (!row || !doc || !version) return null
-    const added = await Promise.all(
-      Object.entries(doc.assets ?? {}).map(async ([src, asset]) => {
-        const bytes = await this.setup.contents.bytes(row.version, src)
-
-        return bytes ? { src, asset, bytes } : null
-      }),
-    )
-    if (added.includes(null)) return null
+    const added = await this.setup.contents.assetsOf(row.version, doc)
+    if (!added) return null
     const copy = crypto.randomUUID()
     const page = { ...doc, title: title(row.title) }
-    const { file, assets } = await this.setup.contents.write(
-      copy,
-      page,
-      added.filter((one) => one !== null),
-      {},
-    )
+    const { file, assets } = await this.setup.contents.write(copy, page, added, {})
     const saved = this.keep(
       copy,
       page,
@@ -213,30 +205,48 @@ export class ArtifactService {
         note: '',
         author: 'user',
         palette: row.palette,
-        project: row.project ? { name: row.project, path: row.projectPath ?? '' } : null,
       },
+      row,
     )
 
     return saved.id
   }
 
-  /** Удалить со всеми версиями: место освобождается сразу, публичная ссылка перестаёт открываться. */
-  remove(ids: readonly string[]) {
-    const { book } = this.setup
+  /** В корзину (ADR 0285): публичная ссылка перестаёт открываться, слова гостей остаются заметками. */
+  trash(ids: readonly string[]) {
+    for (const id of ids) {
+      const row = this.row(id)
+      if (!row || row.trashedAt !== null) continue
+      if (row.slug) {
+        this.notes.keep(id, this.site?.threads(id) ?? [])
+        this.site?.removed(row)
+      }
+      putInTrash(this.setup.book, id, this.time())
+    }
+    this.setup.book.commit()
+  }
 
+  untrash(ids: readonly string[]) {
+    for (const id of ids) if (this.row(id)) takeFromTrash(this.setup.book, id)
+    this.setup.book.commit()
+  }
+
+  /** Стереть навсегда, со всеми версиями: место освобождается сразу. */
+  erase(ids: readonly string[]) {
     for (const id of ids) {
       const row = this.row(id)
       if (!row) continue
       if (row.slug) this.site?.removed(row)
-      for (const record of book.records()) {
-        const isOwn = record.kind !== 'artifact' && textOf(record, 'artifact') === id
-        if (isOwn && isAlive(record)) book.write(record.id, { deleted: true }, true)
-      }
-      book.write(id, { deleted: true, cover: null, title: '' }, true)
+      eraseIn(this.setup.book, id)
     }
-
-    book.commit()
+    this.setup.book.commit()
     this.setup.purge()
+  }
+
+  /** Стереть то, что отлежало в корзине свой срок. */
+  eraseOverdue() {
+    const ids = overdueIn(this.setup.book, this.time())
+    if (ids.length > 0) this.erase(ids)
   }
 
   // --- комментарии --------------------------------------------------------------------------
@@ -297,7 +307,8 @@ export class ArtifactService {
     id: string,
     doc: ArtifactDoc,
     content: Pick<VersionRow, 'file' | 'assets'>,
-    request: Pick<SaveRequest, 'note' | 'author' | 'palette' | 'project'>,
+    request: Pick<SaveRequest, 'note' | 'author' | 'palette'>,
+    owner: Owner,
   ): { ok: true; id: string; version: string } {
     const { book } = this.setup
     const now = this.time()
@@ -336,8 +347,9 @@ export class ArtifactService {
         {
           ...fields,
           palette: paletteOf(request.palette),
-          project: request.project?.name ?? '',
-          projectPath: request.project?.path ?? '',
+          project: owner.project ?? '',
+          projectPath: owner.projectPath ?? '',
+          place: owner.place,
           access: 'private',
           guests: true,
           createdAt: now,
@@ -366,25 +378,3 @@ export class ArtifactService {
     return (this.setup.now ?? Date.now)()
   }
 }
-
-/** Агент правит прочитанную страницу: то, что добавила IDE, он не пишет, а если вернул - не беда. */
-const strip = (page: unknown): unknown => {
-  if (typeof page !== 'object' || page === null || Array.isArray(page)) return page
-  const { assets: _assets, maps: _maps, ...rest } = page as Record<string, unknown>
-
-  return rest
-}
-
-/**
- * Одно на все живые версии: агент мог прочитать страницу до отката и прислать картинку оттуда. Новая
- * версия важнее прежней.
- */
-const merged = <Value>(maps: readonly Record<string, Value>[]): Record<string, Value> =>
-  Object.fromEntries(maps.flatMap((map) => Object.entries(map)))
-
-/** Поля артефакта, которые берутся из самой страницы. */
-const headOf = (doc: ArtifactDoc) => ({
-  title: plainText(doc.title),
-  kind: doc.kind ?? 'report',
-  cover: coverOf(doc),
-})

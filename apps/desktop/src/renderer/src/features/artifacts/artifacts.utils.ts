@@ -21,9 +21,9 @@ export const swatchOf = (palette: Palette): string => {
 
 export const paletteName = (palette: Palette): string => PALETTE_TONES[palette].name
 
-/** Строка полки подходит под поиск: слова в любом порядке - в названии, виде или проекте. */
+/** Строка полки подходит под поиск: слова в любом порядке - в названии или виде. */
 export const matches = (card: ArtifactCard, query: string, kindLabel: string): boolean => {
-  const text = [card.title, kindLabel, card.project ?? ''].join(' ').toLowerCase()
+  const text = `${card.title} ${kindLabel}`.toLowerCase()
 
   return query
     .toLowerCase()

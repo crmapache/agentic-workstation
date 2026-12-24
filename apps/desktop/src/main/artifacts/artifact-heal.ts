@@ -2,11 +2,18 @@ import { refOf, flagOf, textOf, isAlive } from '../cloud/record-fields'
 import type { ArtifactBook, ArtifactRecord } from './artifact-records'
 import { versionOf, artifactOf } from './artifact-records'
 import { versionsOf } from './artifact-shelf'
+import { takeFromTrash } from './artifact-trash'
 
 const stampOf = (record: ArtifactRecord, field: string): string => record.fields[field]?.[1] ?? ''
 
 /** Вернувшийся артефакт приватный: ссылку закрыл тот, кто удалял. */
-const BACK = { deleted: false, access: 'private', slug: '', publicVersion: '' } as const
+const BACK = {
+  deleted: false,
+  trashedAt: 0,
+  access: 'private',
+  slug: '',
+  publicVersion: '',
+} as const
 
 /**
  * Встречные правки двух компьютеров (как у трекера, tracker-heal.ts): один удалил артефакт, другой без
@@ -17,6 +24,9 @@ const BACK = { deleted: false, access: 'private', slug: '', publicVersion: '' } 
  */
 export const healArtifacts = (book: ArtifactBook) => {
   const changes = book.records('artifact').map((record) => {
+    // Здесь убрали в корзину, там без связи сохранили новую версию: страница нужна, она снова на полке.
+    if (artifactOf(record)?.trashedAt && stampOf(record, 'version') > stampOf(record, 'trashedAt'))
+      return takeFromTrash(book, record.id)
     const isNewer = stampOf(record, 'version') > stampOf(record, 'deleted')
     const isWhole = versionOf(book.get(textOf(record, 'version'))) !== null
 

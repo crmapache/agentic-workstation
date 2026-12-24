@@ -807,10 +807,13 @@ Settings → Account; кладёт его workbench (`state/cloud-button.context
 
 **Артефакты** ([ADR 0278](adr/0278-artifacts-pages-from-blocks.md)) - страницы, которые ИИ собирает из
 разговоров. Содержание - JSON блоками, всё о нём знает пакет `packages/artifact-kit`: схема и проверка,
-отрисовка, стили, поведение, комментарии, языки. Одна его сборка открывается и в IDE, и по ссылке. Главный
+отрисовка, стили, раскладка под ширину ([ADR 0284](adr/0284-blocks-measure-their-column.md)), поведение, комментарии, языки. Одна его сборка открывается и в IDE, и по ссылке. Главный
 процесс - `main/artifacts/`: служба (`artifact-service.ts`), полка из записей книги (`artifact-shelf.ts`),
 содержание и картинки файлами (`artifact-contents.ts`, `artifact-import.ts`), сведение встречных правок двух
-компьютеров (`artifact-heal.ts`), адрес `aw-page://` со своей CSP
+компьютеров (`artifact-heal.ts`), чья страница
+([ADR 0282](adr/0282-artifacts-belong-to-a-project.md), `artifact-owners.ts`), корзина на 30 дней
+([ADR 0285](adr/0285-artifact-trash.md), `artifact-trash.ts`), приватная страница в браузере с 127.0.0.1
+([ADR 0283](adr/0283-private-page-in-the-browser.md), `artifact-browser.ts`), адрес `aw-page://` со своей CSP
 (`artifact-pages.ts`), просьба без чата в фоне (`artifact-writer.ts`), скилл (`artifact-skill.ts`). Инструменты
 агента - `artifact_*` коннектора `workstation`. Окно - `features/artifacts`: полка, открытая страница во фрейме
 (`PageFrame`, обмен сообщениями из `artifact-kit/page/messages`), карточка в ленте чата (её кладёт workbench,
@@ -862,7 +865,7 @@ IDE не работает - `HarnessInactive`), общие разборщики 
 `features/vault` под колокольчиком, главный процесс - `main/secrets/`. Записи (логин, заметка, ключи
 переменными) проекта и общие (живут в Home) - книга `SecretBook` в `secrets.vault` под шифром
 связки ключей; папки - плоские, свои у проекта и у общих, записи облака своего вида
-`secret-folder` ([ADR 0169](adr/0169-vault-folders.md), `secret-folders.ts`); проект узнаётся, как доска трекера (origin, Home, имя папки, `secret-places.ts`), и
+`secret-folder` ([ADR 0169](adr/0169-vault-folders.md), `secret-folders.ts`); проект узнаётся, как доска трекера (origin, Home, имя папки, `workspace/project-places.ts`), и
 ключ места лежит в самой записи. Облако синхронизирует её вместе с трекером одним заходом
 (`cloud/cloud-books.ts`): вид `secret` внутри шифра; сайты, поля и переменные записи не
 считаются, запись меряется в байтах под потолок одного шифра ([ADR 0172](adr/0172-vault-entry-size-not-counts.md),

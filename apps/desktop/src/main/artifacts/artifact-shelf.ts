@@ -49,6 +49,8 @@ export type ShelfFacts = {
   /** Ветки публичной страницы: их держит сервер, здесь - последние прочитанные. */
   guestThreads: (artifact: string) => readonly Thread[]
   linkOf: (slug: string) => string
+  /** Открытые проекты, на чьей полке стоит страница. */
+  projectsOf: (row: ArtifactRow) => string[]
 }
 
 export const cardOf = (book: ArtifactBook, row: ArtifactRow, facts: ShelfFacts): ArtifactCard => {
@@ -67,6 +69,7 @@ export const cardOf = (book: ArtifactBook, row: ArtifactRow, facts: ShelfFacts):
     kind: row.kind,
     palette: row.palette,
     project: row.project,
+    projects: facts.projectsOf(row),
     access: row.access,
     link: row.access === 'public' && row.slug ? facts.linkOf(row.slug) : null,
     behind: behindOf(book, row),
@@ -81,6 +84,7 @@ export const cardOf = (book: ArtifactBook, row: ArtifactRow, facts: ShelfFacts):
       : false,
     cover: row.cover,
     version: row.version,
+    trashedAt: row.trashedAt,
   }
 }
 

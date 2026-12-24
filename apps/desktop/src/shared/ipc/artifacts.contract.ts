@@ -18,10 +18,17 @@ export type ArtifactsInvokeContract = {
   'artifacts:write': { request: ArtifactAsk; response: void }
   'artifacts:retryWriting': { request: ById; response: void }
   'artifacts:dropWriting': { request: ById; response: void }
+  /** Открыть страницу в её проекте: закрытый проект встаёт вкладкой. Дальше - событие reveal. */
+  'artifacts:open': { request: ById; response: void }
   'artifacts:setPalette': { request: ById & { palette: string }; response: void }
   /** Копия страницы; null - её байтов пока нет на этом компьютере. */
   'artifacts:duplicate': { request: ById; response: string | null }
-  'artifacts:remove': { request: { ids: string[] }; response: void }
+  /** Открыть в браузере человека (ADR 0283); false - байтов страницы здесь ещё нет. */
+  'artifacts:openInBrowser': { request: ById; response: boolean }
+  /** В корзину, обратно на полку и навсегда (ADR 0285). */
+  'artifacts:trash': { request: { ids: string[] }; response: void }
+  'artifacts:untrash': { request: { ids: string[] }; response: void }
+  'artifacts:erase': { request: { ids: string[] }; response: void }
   'artifacts:versions': { request: ById; response: ArtifactVersion[] }
   'artifacts:restore': { request: ById & { version: string }; response: boolean }
   'artifacts:share': {
@@ -45,8 +52,11 @@ export type ArtifactsInvokeContract = {
 
 export type ArtifactsEventContract = {
   'artifacts:changed': ArtifactsState
-  /** Открыть страницу на виде: попросил агент или нажали в уведомлении. */
-  'artifacts:reveal': { id: string; comments: boolean }
+  /**
+   * Открыть страницу на виде: нажали в уведомлении или на карточке в чате чужого проекта. Её проект к
+   * этой минуте активен; null - его нет на этом компьютере, страница открывается там, где человек.
+   */
+  'artifacts:reveal': { id: string; comments: boolean; projectPath: string | null }
 }
 
 /** Каналы этой части в рантайме: их разворачивает INVOKE_CHANNELS. */
@@ -55,9 +65,13 @@ export const ARTIFACTS_CHANNELS = {
   'artifacts:write': true,
   'artifacts:retryWriting': true,
   'artifacts:dropWriting': true,
+  'artifacts:open': true,
   'artifacts:setPalette': true,
   'artifacts:duplicate': true,
-  'artifacts:remove': true,
+  'artifacts:openInBrowser': true,
+  'artifacts:trash': true,
+  'artifacts:untrash': true,
+  'artifacts:erase': true,
   'artifacts:versions': true,
   'artifacts:restore': true,
   'artifacts:share': true,

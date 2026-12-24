@@ -276,7 +276,6 @@ button:active {
 .line,
 .heat-row,
 .goals p > *,
-.actors b,
 .leaf b,
 .sound p > *,
 .card-item p,
@@ -291,6 +290,8 @@ button:active {
 .plan li > span,
 .proscons li,
 .checks li > span,
+.terms dt,
+.terms dd,
 .chat-log p,
 .rating b,
 .swatches b {
@@ -337,12 +338,23 @@ button:active {
 
 /* Шапка */
 .aw-sheet {
-  container-type: inline-size;
+  container: sheet / inline-size;
+}
+/* Колонка, в которой стоят блоки: по ней они и меряют себя */
+.body,
+.between,
+.pair > div,
+.tab-page > div {
+  container: column / inline-size;
 }
 .doc {
   max-width: 1180px;
   margin: 0 auto;
   padding: 0 24px;
+  /* Переносятся только длинные слова: короткое встаёт на новую строку целиком */
+  hyphens: auto;
+  hyphenate-limit-chars: 13 5 5;
+  overflow-wrap: break-word;
 }
 .cover {
   padding: 88px 0 52px;
@@ -362,7 +374,7 @@ button:active {
 h1 {
   max-width: 17ch;
   margin: 22px auto 18px;
-  font-size: round(clamp(36px, 6cqw, 70px), 1px);
+  font-size: round(clamp(32px, 6cqw, 70px), 1px);
   font-weight: 700;
   line-height: round(1.06em, 1px);
   letter-spacing: -0.04em;
@@ -438,10 +450,10 @@ h2 {
 }
 .pair {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
 }
-@container (min-width: 800px) {
+@container sheet (min-width: 880px) {
   section[data-span='main'] {
     grid-column: span 7;
   }
@@ -459,9 +471,20 @@ h2 {
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 14px;
 }
+/* Чисел бывает от одного до восьми: ряд делится поровну, дальше - вторая строка */
+.stats[data-count='1'] {
+  grid-template-columns: minmax(0, 1fr);
+}
+.stats[data-count='2'] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.stats:is([data-count='3'], [data-count='5'], [data-count='6']) {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
 .stat {
   display: flex;
   flex-direction: column;
+  container-type: inline-size;
   padding: 24px 26px 22px;
   border-radius: 28px;
   background: var(--tile);
@@ -474,16 +497,18 @@ h2 {
   color: var(--ink-2);
 }
 .stat-value {
+  --most: 54px;
   margin: 18px 0 20px;
-  font-size: 54px;
+  /* Кегль - по самому длинному числу ряда: в узкой плитке число мельче, а не за краем */
+  font-size: round(clamp(20px, 100cqi / (var(--len, 6) * 0.6), var(--most)), 1px);
   font-weight: 700;
-  line-height: 54px;
+  line-height: 1em;
   letter-spacing: -0.05em;
   white-space: nowrap;
 }
 .stat-value small {
   margin-left: 0.22em;
-  font-size: 24px;
+  font-size: max(15px, 0.45em);
   font-weight: 600;
   line-height: 0;
   letter-spacing: -0.01em;
@@ -589,6 +614,7 @@ h2 {
 /* Списки */
 .plain {
   display: grid;
+  align-content: start;
   gap: 10px;
 }
 .plain li {
@@ -669,12 +695,12 @@ h2 {
 /* Шаги */
 .steps {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(230px, 100%), 1fr));
   gap: 12px;
   counter-reset: step;
 }
 .steps:has(> li:nth-child(4):last-child) {
-  grid-template-columns: repeat(auto-fit, minmax(max(230px, 40%), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(max(230px, 40%), 100%), 1fr));
 }
 .steps li {
   counter-increment: step;
@@ -777,6 +803,14 @@ h2 {
   padding: 6px 24px;
   border-radius: 22px;
   background: var(--sheet);
+}
+/* Подпись таблицы - как у рисунка: слева и заметно, а не по середине обычной строкой */
+caption {
+  padding: 14px 0 6px;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 22px;
+  text-align: start;
 }
 table {
   width: 100%;
@@ -1146,15 +1180,25 @@ figcaption span {
   display: grid;
   gap: var(--gap);
 }
+/* Какая раскладка влезает, решает примерка (runtime/fit.ts): слова у всех разной длины */
 .flow-path {
   display: grid;
   grid-template-columns: repeat(var(--n, 4), minmax(0, 1fr));
   gap: var(--gap);
 }
 .flow-lanes {
-  display: grid;
-  grid-template-columns: repeat(var(--n, 2), minmax(0, 1fr));
+  display: flex;
   gap: var(--gap);
+}
+.flow[data-path='column'] .flow-path {
+  grid-template-columns: minmax(0, 1fr);
+}
+.flow[data-path='snake'] .flow-path {
+  grid-template-columns: repeat(var(--across, 3), minmax(0, 1fr));
+}
+.flow[data-lanes='column'] .flow-lanes {
+  flex-direction: column;
+  gap: 12px;
 }
 .node {
   position: relative;
@@ -1181,11 +1225,22 @@ figcaption span {
 .lane {
   position: relative;
   display: grid;
-  grid-template-columns: repeat(var(--n, 2), minmax(0, 1fr));
+  flex: 1 1 0;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
   gap: var(--gap);
+  min-width: 0;
   padding: 54px 18px 18px;
   border-radius: 26px;
   background: var(--t-soft);
+}
+.flow[data-nodes='row'] .lane {
+  flex-grow: var(--n, 2);
+  grid-template-columns: repeat(var(--n, 2), minmax(0, 1fr));
+  align-content: stretch;
+}
+.flow[data-lanes='column'] .lane {
+  flex: none;
 }
 .lane-name {
   position: absolute;
@@ -1218,10 +1273,57 @@ figcaption span {
   rotate: 90deg;
 }
 
+/* Карточки друг под другом: знак сбоку от слов, стрелка вниз */
+.flow[data-path='column'] .flow-path > .node:has(> .chip),
+.flow:not([data-nodes='row']) .lane > .node:has(> .chip) {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 0 14px;
+}
+.flow[data-path='column'] .flow-path > .node > .chip,
+.flow:not([data-nodes='row']) .lane > .node > .chip {
+  grid-row: 1 / span 2;
+  align-self: start;
+  margin: 0;
+}
+.flow[data-path='column'] .flow-path > .node > .chip + b:last-child,
+.flow:not([data-nodes='row']) .lane > .node > .chip + b:last-child {
+  grid-row: 1 / span 2;
+}
+.flow[data-path='column'] .flow-path > .node + .node::before,
+.flow:not([data-nodes='row']) .lane > .node + .node::before {
+  right: auto;
+  left: calc(50% - 11px);
+  top: auto;
+  bottom: calc(100% + 8px);
+  rotate: 90deg;
+}
+.node[data-turn='down']::before {
+  right: calc(50% - 11px);
+  top: auto;
+  bottom: calc(100% + 8px);
+  rotate: 90deg;
+}
+.node[data-turn='back']::before {
+  right: auto;
+  left: calc(100% + 8px);
+  rotate: 180deg;
+}
+.flow:not([data-nodes='row']) .lane {
+  padding: 54px 14px 14px;
+}
+.flow:not([data-nodes='row']) .lane > .node {
+  padding: 16px 16px 18px;
+}
+.flow[data-lanes='column'] .lane + .lane::before {
+  display: none;
+}
+
 /* Сравнение */
 .compare {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(270px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(270px, 100%), 1fr));
   gap: 12px;
 }
 .option {
@@ -1752,7 +1854,22 @@ input.switch {
   padding: 46px 0 36px;
 }
 
-@container (max-width: 760px) {
+/*
+ * Узкая страница (ADR 0284). Поля и кегли страницы меряются по листу (sheet), а блок - по своей
+ * колонке (column): плитке, половине пары, вкладке. Половина ряда на большом экране уже телефона, и
+ * блок, который смотрит на ширину страницы, в ней рвётся.
+ */
+@container sheet (max-width: 1000px) {
+  section {
+    padding: 28px 24px 24px;
+  }
+}
+@container sheet (max-width: 900px) {
+  .stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@container sheet (max-width: 760px) {
   .doc {
     padding: 0 12px;
   }
@@ -1770,9 +1887,6 @@ input.switch {
     font-size: 18px;
     line-height: 28px;
   }
-  main > * {
-    grid-column: 1 / -1;
-  }
   main {
     gap: 10px;
   }
@@ -1785,11 +1899,10 @@ input.switch {
     font-size: 21px;
     line-height: 28px;
   }
-  .body > :is(p, .plain) {
+  .body > :is(p, .plain, h3) {
     margin-inline: 6px;
   }
   .stats {
-    grid-template-columns: 1fr 1fr;
     gap: 10px;
   }
   .stat {
@@ -1797,16 +1910,37 @@ input.switch {
     border-radius: 24px;
   }
   .stat-value {
+    --most: 38px;
     margin: 14px 0 16px;
-    font-size: 38px;
-    line-height: 40px;
-  }
-  .stat-value small {
-    font-size: 18px;
   }
   .stat-note[data-tone] {
     padding: 4px 9px 4px 7px;
   }
+}
+@container sheet (max-width: 620px) {
+  .stats:is([data-count='3'], [data-count='5'], [data-count='6']) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .stats:is([data-count='3'], [data-count='5'], [data-count='7']) .stat:last-child {
+    grid-column: 1 / -1;
+  }
+}
+@container sheet (max-width: 400px) {
+  .stat {
+    padding: 16px 14px 14px;
+  }
+}
+@container sheet (max-width: 340px) {
+  .stats[data-count] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@container column (max-width: 620px) {
+  .pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@container column (max-width: 480px) {
   .figure {
     padding: 18px 16px 20px;
   }
@@ -1817,11 +1951,16 @@ input.switch {
   .ranks {
     padding-inline: 16px;
   }
-  .timeline {
-    padding-inline: 16px;
+  .option {
+    padding: 20px 18px 20px;
+  }
+  .callout {
+    gap: 14px;
+    padding: 18px 18px 18px 16px;
   }
   .timeline {
     --time: 76px;
+    padding-inline: 16px;
   }
   .timeline li {
     gap: 38px;
@@ -1832,9 +1971,19 @@ input.switch {
   .timeline li::after {
     left: calc(var(--time) + 10px);
   }
-  .pair {
-    grid-template-columns: minmax(0, 1fr);
+}
+/* Совсем узко: время встаёт над делом, и словам остаётся вся ширина */
+@container column (max-width: 300px) {
+  .timeline {
+    --time: -10px;
   }
+  .timeline li {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+    padding-left: 30px;
+  }
+}
+@container (max-width: 760px) {
   .mark em {
     font-size: 13px;
   }
@@ -1842,82 +1991,155 @@ input.switch {
     font-size: 12px;
   }
 }
-@container (max-width: 640px) {
-  .flow-path,
-  .flow-lanes,
-  .lane {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .node {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
-    gap: 0 14px;
-  }
-  .node .chip {
-    grid-row: 1 / 3;
-    margin: 2px 0 0;
-  }
-  .node:not(:has(.chip)) {
-    display: block;
-  }
-  .node + .node::before {
-    right: auto;
-    left: calc(50% - 11px);
-    top: auto;
-    bottom: calc(100% + 8px);
-    rotate: 90deg;
-  }
-  .lane + .lane::before {
-    display: none;
-  }
-  .cards thead {
-    display: none;
-  }
-  .cards tr {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: 3px 12px;
-    padding: 14px 0;
-  }
-  .cards tr + tr {
-    border-top: 1px solid var(--line);
-  }
-  .cards td {
-    padding: 0;
-    border: 0;
-  }
-  .cards td:nth-child(2) {
-    grid-row: 2;
-    grid-column: 1 / -1;
-    color: var(--ink-2);
-    font-size: 15px;
-    line-height: 22px;
-  }
-  .cards td:nth-child(3) {
-    grid-row: 1;
-    grid-column: 2;
-  }
-  th,
-  td {
-    padding-right: 16px;
-  }
-  table {
-    font-size: 15px;
-  }
+@container (max-width: 480px) {
   .meter i {
     width: 44px;
   }
   .heat {
-    gap: 3px;
     grid-template-columns: 34px repeat(var(--cols), minmax(0, 1fr));
-  }
-  .heat {
     grid-auto-rows: 24px;
+    gap: 3px;
   }
   .heat i {
     border-radius: 6px;
   }
+  .heat-col.is-extra {
+    visibility: hidden;
+  }
 }
+@container (max-width: 300px) {
+  .col .cat {
+    font-size: 12px;
+    white-space: nowrap;
+  }
+}
+
+/* Таблица, которой тесно: каждая строка - карточка, имя столбца стоит у значения */
+.table-wrap[data-view='cards'] :is(table, tbody, tfoot, caption) {
+  display: block;
+}
+.table-wrap[data-view='cards'] thead {
+  display: none;
+}
+.table-wrap[data-view='cards'] tr {
+  display: grid;
+  gap: 5px;
+  padding: 15px 0;
+}
+.table-wrap[data-view='cards'] tr.is-off {
+  display: none;
+}
+.table-wrap[data-view='cards'] tr + tr {
+  border-top: 1px solid var(--line);
+}
+.table-wrap[data-view='cards'] tfoot {
+  border-top: 2px solid var(--line);
+}
+.table-wrap[data-view='cards'] td {
+  display: grid;
+  grid-template-columns: minmax(84px, 34%) minmax(0, 1fr);
+  gap: 0 14px;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: start;
+  white-space: normal;
+  font-size: 15px;
+  line-height: 22px;
+}
+.table-wrap[data-view='cards'] td::before {
+  content: attr(data-name);
+  color: var(--ink-2);
+  font-size: 14px;
+  font-weight: 500;
+}
+.table-wrap[data-view='cards'] td.is-best::before {
+  color: var(--deep);
+  font-weight: 600;
+}
+.table-wrap[data-view='cards'] td:first-child {
+  display: block;
+  font-size: 16px;
+  line-height: 24px;
+}
+.table-wrap[data-view='cards'] td:first-child::before {
+  content: none;
+}
+.table-wrap[data-view='cards'] td:has(> .cell:empty) {
+  display: none;
+}
+/* Название, пояснение и короткая метка: метка - справа от названия, имена столбцов не нужны */
+.table-wrap[data-view='cards'] .is-brief tr {
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 3px 12px;
+}
+.table-wrap[data-view='cards'] .is-brief td {
+  display: block;
+}
+.table-wrap[data-view='cards'] .is-brief td::before {
+  content: none;
+}
+.table-wrap[data-view='cards'] .is-brief td:nth-child(2) {
+  grid-row: 2;
+  grid-column: 1 / -1;
+  color: var(--ink-2);
+}
+.table-wrap[data-view='cards'] .is-brief td:nth-child(3) {
+  grid-row: 1;
+  grid-column: 2;
+}
+/* Сортировка остаётся: кнопки шапки встают рядом над карточками */
+.table-wrap[data-view='cards'] .is-sortable thead {
+  display: block;
+  border-bottom: 1px solid var(--line);
+}
+.table-wrap[data-view='cards'] .is-sortable thead tr {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 10px 0 12px;
+}
+.table-wrap[data-view='cards'] .is-sortable th {
+  padding: 0;
+  border: 0;
+}
+.table-wrap[data-view='cards'] .is-sortable th:not(:has(button)) {
+  display: none;
+}
+.table-wrap[data-view='cards'] .is-sortable th button {
+  margin: 0;
+  padding: 5px 10px;
+  background: var(--tile);
+}
+/* Ряды чисел листаются вбок, а их имена стоят на месте */
+.table-wrap[data-view='scroll'] {
+  padding-inline: 0;
+}
+.table-wrap[data-view='scroll'] :is(th, td) {
+  padding-right: 18px;
+}
+.table-wrap[data-view='scroll'] :is(th, td):last-child {
+  padding-right: 16px;
+}
+.table-wrap[data-view='scroll'] :is(th, td):nth-child(2) {
+  padding-left: 18px;
+}
+.table-wrap[data-view='scroll'] :is(th, td):first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  max-width: 132px;
+  padding-left: 16px;
+  background: var(--sheet);
+  box-shadow: 1px 0 0 var(--line);
+}
+/* Примерка: слово, которое не влезло, должно вылезти, а не перенестись */
+.is-fitting,
+.is-fitting * {
+  hyphens: manual !important;
+  overflow-wrap: normal !important;
+}
+
 /* Наведение: отзывается сам элемент, соседи не прыгают */
 .chip,
 .steps li::before,

@@ -22,6 +22,7 @@ import { startSettingsSync } from './settings-sync/settings-sync-setup'
 import type { SettingsRuntime } from './settings-sync/settings-sync-setup'
 import type { TrackerRuntime } from './tracker/tracker-setup'
 import { startTracker } from './tracker/tracker-setup'
+import { ProjectPlaces } from './workspace/project-places'
 import type { WorkspaceService } from './workspace/workspace-service'
 
 export type SyncedBooks = {
@@ -56,13 +57,19 @@ export const startSyncedBooks = async (setup: {
   getWindow: () => BrowserWindow | null
 }): Promise<SyncedBooks> => {
   const later: { inbox: InboxService | null } = { inbox: null }
-  const secrets = await startSecrets({ ...setup, link: setup.connectors.secrets })
+  // Чей проект, хранилище и артефакты узнают одинаково: память на origin у них одна.
+  const places = new ProjectPlaces(
+    () => setup.workspace.getState().projects.find((project) => project.home)?.rootPath ?? '',
+  )
+  const secrets = await startSecrets({ ...setup, places, link: setup.connectors.secrets })
   const tracker = await startTracker(setup)
   const artifacts = await startArtifacts({
     dataDir: setup.dataDir,
+    workspace: setup.workspace,
+    places,
     ask: pageAuthor(setup),
     authorName: () => setup.idePrefs.value.authorName,
-    onGuestWords: (words) => later.inbox?.post(guestWordsItem(words)),
+    onGuestWords: (words, projectPath) => later.inbox?.post(guestWordsItem(words, projectPath)),
     onFresh: (ids) => {
       const read = readWordsItems(later.inbox?.all() ?? [], ids)
 

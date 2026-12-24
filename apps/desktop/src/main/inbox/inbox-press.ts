@@ -189,7 +189,9 @@ export class InboxPress {
     if (isArtifactReference(target)) {
       host.markRead([item.id])
 
-      return host.cards()?.openArtifact(target) ? this.ok() : { ok: false, code: 'openFailed' }
+      return (await host.cards()?.openArtifact(target))
+        ? this.ok()
+        : { ok: false, code: 'openFailed' }
     }
 
     const opened = /^https?:\/\//i.test(target)

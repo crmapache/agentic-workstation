@@ -22,7 +22,8 @@ const askOf = (ask: ArtifactAsk, isKnown: (path: string) => boolean): ArtifactAs
   assertString(wish, 'wish')
   assertString(palette, 'palette')
   if (!wish.trim() || wish.length > WISH_MAX) throw new Error('Просьба пустая или слишком длинная')
-  if (projectPath !== null && !isKnown(projectPath)) throw new Error('Такого проекта в IDE нет')
+  assertString(projectPath, 'projectPath')
+  if (!isKnown(projectPath)) throw new Error('Такого проекта в IDE нет')
 
   return { wish: wish.trim(), palette, projectPath }
 }
@@ -45,13 +46,17 @@ export const createArtifactsHandlers = (
     'artifacts:write': (ask) => void writer.start(askOf(ask, isKnownProject)),
     'artifacts:retryWriting': (request) => void writer.retry(idOf(request)),
     'artifacts:dropWriting': (request) => void writer.drop(idOf(request)),
+    'artifacts:open': async (request) => void (await artifacts.open(idOf(request), false)),
     'artifacts:setPalette': (request) => {
       assertString(request.palette, 'palette')
       service.setPalette(idOf(request), request.palette)
     },
     'artifacts:duplicate': (request) =>
       service.duplicate(idOf(request), (title) => `${title} (copy)`),
-    'artifacts:remove': ({ ids }) => service.remove(assertPaths(ids, 'ids')),
+    'artifacts:openInBrowser': (request) => artifacts.openInBrowser(idOf(request)),
+    'artifacts:trash': ({ ids }) => service.trash(assertPaths(ids, 'ids')),
+    'artifacts:untrash': ({ ids }) => service.untrash(assertPaths(ids, 'ids')),
+    'artifacts:erase': ({ ids }) => service.erase(assertPaths(ids, 'ids')),
     'artifacts:versions': (request) => service.versions(idOf(request)),
     'artifacts:restore': (request) => {
       assertString(request.version, 'version')

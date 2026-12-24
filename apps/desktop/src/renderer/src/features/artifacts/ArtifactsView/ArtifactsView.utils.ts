@@ -1,4 +1,6 @@
 import type { ArtifactCard } from '@shared/artifacts'
+import { erasedAt, TRASH_DAYS } from '@shared/artifacts'
+import { DAY_MS } from '@shared/time-units'
 
 import { matches } from '../artifacts.utils'
 import type { NearDayWords } from '../../../lib/dates.utils'
@@ -14,9 +16,11 @@ export const shownCards = (
   kindLabel: (card: ArtifactCard) => string,
 ): ArtifactCard[] =>
   cards
-    .filter((card) => filter === 'all' || card.access === filter)
+    .filter((card) => filter === 'all' || filter === 'trash' || card.access === filter)
     .filter((card) => query.trim() === '' || matches(card, query.trim(), kindLabel(card)))
-    .toSorted((a, b) => b.changedAt - a.changedAt)
+    .toSorted((a, b) =>
+      filter === 'trash' ? (b.trashedAt ?? 0) - (a.trashedAt ?? 0) : b.changedAt - a.changedAt,
+    )
 
 /** Полка по дням последней правки: порядок страниц тот же, что пришёл. */
 export const byDay = (
@@ -35,4 +39,11 @@ export const byDay = (
   }
 
   return [...days.values()]
+}
+
+/** Сколько дней странице ещё лежать в корзине, считая начатый. Часы вида отстают на минуту - не 31 день. */
+export const daysLeft = (card: ArtifactCard, now: number): number => {
+  const days = Math.ceil((erasedAt(card.trashedAt ?? now) - now) / DAY_MS)
+
+  return Math.min(TRASH_DAYS, Math.max(1, days))
 }

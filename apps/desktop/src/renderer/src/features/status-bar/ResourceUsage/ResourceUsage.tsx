@@ -1,3 +1,4 @@
+import clsx from 'clsx'
 import { useTranslation } from 'react-i18next'
 
 import { Tooltip } from '@agentic-workstation/ui/Tooltip'
@@ -26,7 +27,7 @@ export const ResourceUsage = () => {
         data-align-ignore="метрики справа и путь слева - разные группы на краях строки состояния: каждая стоит по центру строки по своим буквам, общая базовая линия с путём из строчных им не нужна">
         <span className={styles.metric}>
           {t('statusBar.cpu')}
-          <span className={styles.value}>
+          <span className={clsx(styles.value, styles.percent)}>
             {t('statusBar.cpuValue', { value: Math.round(usage.cpuPercent) })}
           </span>
         </span>
@@ -34,7 +35,7 @@ export const ResourceUsage = () => {
         {memory && (
           <span className={styles.metric}>
             {t('statusBar.memory')}
-            <span className={styles.value}>
+            <span className={clsx(styles.value, styles.memory)}>
               {t(`statusBar.memoryValue.${memory.unit}`, { value: memory.value })}
             </span>
           </span>

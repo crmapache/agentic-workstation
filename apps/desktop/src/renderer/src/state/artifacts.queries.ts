@@ -1,13 +1,16 @@
 import type { ArtifactAsk, ArtifactCard, ArtifactAccess } from '@shared/artifacts'
+import type { WorkspaceState } from '@shared/workspace'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 
 import { invoke } from '../lib/ipc'
 import { useIpcEvent } from '../lib/ipc.hooks'
-import { useArtifactsStore } from './artifacts.store'
+import { EMPTY_SHELF, useArtifactsStore } from './artifacts.store'
+import { projectArtifacts } from './artifacts.utils'
 import { useLayoutStore } from './layout.store'
 import { QUERY_KEYS } from './query-keys'
+import { useActiveProject } from './workspace.queries'
 
-/** Артефакты IDE (ADR 0278): полка и страницы, которые ИИ пишет прямо сейчас. */
+/** Артефакты всех проектов (ADR 0278). Человеку показывают полку проекта - useProjectArtifacts. */
 export const useArtifacts = () =>
   useQuery({
     queryKey: QUERY_KEYS.artifacts,
@@ -15,7 +18,21 @@ export const useArtifacts = () =>
     staleTime: Infinity,
   })
 
-/** Один артефакт с полки; его нет (удалён или ещё не приехал) - null. */
+/** Полка открытого проекта (ADR 0282): его страницы, те, что ИИ пишет ему сейчас, и что на ней открыто. */
+export const useProjectArtifacts = () => {
+  const { data } = useArtifacts()
+  const projectPath = useActiveProject()?.rootPath ?? ''
+  const shelf = useArtifactsStore((state) => state.shelves[projectPath] ?? EMPTY_SHELF)
+
+  return {
+    ...projectArtifacts(data, projectPath),
+    isReady: data?.isReady ?? false,
+    projectPath,
+    shelf,
+  }
+}
+
+/** Один артефакт с любой полки; его нет (удалён или ещё не приехал) - null. */
 export const useArtifact = (id: string): ArtifactCard | null => {
   const { data } = useArtifacts()
 
@@ -25,22 +42,34 @@ export const useArtifact = (id: string): ArtifactCard | null => {
 /** Подписка артефактов, одна на окно: полка - в кэш, просьба открыть страницу - на вид. */
 export const useArtifactsSync = () => {
   const queryClient = useQueryClient()
-  const open = useOpenArtifact()
 
   useIpcEvent('artifacts:changed', (state) => {
     queryClient.setQueryData(QUERY_KEYS.artifacts, state)
   })
-  useIpcEvent('artifacts:reveal', ({ id, comments }) => open(id, comments))
+  // Проект страницы главный процесс уже открыл; нет его здесь - страница встаёт там, где человек.
+  useIpcEvent('artifacts:reveal', ({ id, comments, projectPath }) => {
+    const workspace = queryClient.getQueryData<WorkspaceState>(QUERY_KEYS.workspace)
+    const active = workspace?.projects.find(({ id }) => id === workspace.activeProjectId)
+    const path = projectPath ?? active?.rootPath
+    if (path) showArtifact(path, id, comments)
+  })
 }
 
-/** Показать страницу на виде Artifacts: из чата, уведомления, поиска. */
-export const useOpenArtifact = () => {
-  const showMainView = useLayoutStore((state) => state.showMainView)
-  const open = useArtifactsStore((state) => state.open)
+const showArtifact = (projectPath: string, id: string, withComments = false) => {
+  useArtifactsStore.getState().open(projectPath, id, withComments)
+  useLayoutStore.getState().showMainView('artifacts')
+}
 
-  return (id: string, withComments = false) => {
-    open(id, withComments)
-    showMainView('artifacts')
+/**
+ * Показать страницу из чата на виде Artifacts. Страница другого проекта открывается в нём: туда ведёт
+ * главный процесс и отвечает событием artifacts:reveal.
+ */
+export const useOpenArtifact = () => {
+  const projectPath = useActiveProject()?.rootPath ?? ''
+
+  return ({ id, projects }: ArtifactCard) => {
+    if (projects.includes(projectPath)) showArtifact(projectPath, id)
+    else void invoke('artifacts:open', { id })
   }
 }
 
@@ -51,7 +80,12 @@ export const artifactActions = {
   dropWriting: (id: string) => invoke('artifacts:dropWriting', { id }),
   setPalette: (id: string, palette: string) => invoke('artifacts:setPalette', { id, palette }),
   duplicate: (id: string) => invoke('artifacts:duplicate', { id }),
-  remove: (ids: string[]) => invoke('artifacts:remove', { ids }),
+  /** Открыть в браузере; false - байтов страницы на этом компьютере ещё нет. */
+  openInBrowser: (id: string) => invoke('artifacts:openInBrowser', { id }),
+  trash: (ids: string[]) => invoke('artifacts:trash', { ids }),
+  untrash: (ids: string[]) => invoke('artifacts:untrash', { ids }),
+  /** Навсегда, мимо корзины или из неё. */
+  erase: (ids: string[]) => invoke('artifacts:erase', { ids }),
   restore: (id: string, version: string) => invoke('artifacts:restore', { id, version }),
   /** Отпустить правку агента к гостям: по ссылке - то же, что здесь. */
   updateLink: (id: string) => invoke('artifacts:updateLink', { id }),

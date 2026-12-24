@@ -1,6 +1,6 @@
 import type { ArtifactFilter } from '../../../state/artifacts.store'
 
-export const ACCESS_FILTERS: readonly ArtifactFilter[] = ['all', 'private', 'public']
+export const SHELF_FILTERS: readonly ArtifactFilter[] = ['all', 'private', 'public', 'trash']
 
 /** Часы плитки «пишется»: секунда. */
 export const WRITING_TICK_MS = 1000

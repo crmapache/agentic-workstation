@@ -1,6 +1,6 @@
 import type { SecretTarget, SecretEntryView } from '@shared/secrets'
 
-import { HOME_PLACE } from './secret-places'
+import { HOME_PLACE } from '../workspace/project-places'
 import type { SecretEntry } from './secret-records'
 import { totpCode, parseTotp } from './totp'
 

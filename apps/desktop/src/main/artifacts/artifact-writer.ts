@@ -1,4 +1,4 @@
-import { join, basename } from 'node:path'
+import { basename } from 'node:path'
 
 import type { ArtifactAsk, ArtifactWriting, ArtifactWritingFailure } from '@shared/artifacts'
 import { MINUTE_MS } from '@shared/time-units'
@@ -38,8 +38,6 @@ export type ArtifactWriterHost = {
   service: ArtifactService
   /** Вопрос провайдеру из Settings → AI; модель подставляет сам. null - делать некому. */
   ask: ((ask: Omit<AskOnce, 'model'>) => Promise<AskOnceResult>) | null
-  /** Папка для просьбы без проекта: пустая, чужого в ней нет. */
-  dataDir: string
   onChange: (writings: ArtifactWriting[]) => void
   now: () => number
 }
@@ -77,7 +75,7 @@ export const artifactWriter = (host: ArtifactWriterHost) => {
         prompt: promptOf(ask.wish, last),
         schema: PAGE_SCHEMA,
         effort: 'medium',
-        cwd: ask.projectPath ?? join(host.dataDir, 'artifact-writer'),
+        cwd: ask.projectPath,
         readProject: true,
         timeoutMs: WRITE_MS,
         signal,
@@ -96,9 +94,7 @@ export const artifactWriter = (host: ArtifactWriterHost) => {
         note: '',
         author: 'ai',
         palette: ask.palette,
-        project: ask.projectPath
-          ? { name: basename(ask.projectPath), path: ask.projectPath }
-          : null,
+        project: { name: basename(ask.projectPath), path: ask.projectPath },
       })
       if (saved.ok) return { done: true }
       last = { page, problems: saved.problems }

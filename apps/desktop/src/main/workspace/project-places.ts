@@ -3,24 +3,34 @@ import { basename } from 'node:path'
 import { readRemote } from '../git/git-origin'
 
 /**
- * Чья запись хранилища (ADR 0168). Путь папки на каждом компьютере свой, поэтому проект
- * узнаётся так же, как доска трекера: по адресу origin в git, Home - отметкой дома, без git - по
- * имени папки. Ключ лежит в самой записи: другой компьютер найдёт её у своей копии проекта без
- * привязок. Два разных проекта без git с одним именем папки делят записи - цена простоты.
+ * Чья запись облачной книги - хранилища (ADR 0168) или артефактов (ADR 0282). Путь папки на каждом
+ * компьютере свой, поэтому проект узнаётся так же, как доска трекера: по адресу origin в git, Home -
+ * отметкой дома, без git - по имени папки. Ключ лежит в самой записи: другой компьютер найдёт её у
+ * своей копии проекта без привязок. Два разных проекта без git с одним именем папки по ключу не
+ * различить: хранилище с этим живёт, артефакты сверяют ещё и путь.
  */
 
-/** Ключ мест Home: его записи видны во всех проектах. */
+/** Ключ места Home. */
 export const HOME_PLACE = 'home'
+
+const FOLDER_PLACE = 'folder:'
+
+/** Место узнано только по имени папки: другая папка с тем же именем дала бы тот же ключ. */
+export const isFolderPlace = (place: string): boolean => place.startsWith(FOLDER_PLACE)
 
 /** Ключ места по origin, дому и имени папки - чистая часть, с тестом. */
 export const placeKeyOf = (remote: string | null, home: boolean, rootPath: string): string =>
-  home ? HOME_PLACE : remote ? `remote:${remote}` : `folder:${basename(rootPath).toLowerCase()}`
+  home
+    ? HOME_PLACE
+    : remote
+      ? `remote:${remote}`
+      : `${FOLDER_PLACE}${basename(rootPath).toLowerCase()}`
 
 /** Как долго помнить origin папки: его меняют редко, а спрашивается он на каждый вызов ИИ. */
 const REMOTE_TTL_MS = 60_000
 
 /** Ключи мест по путям проектов, с памятью на origin. */
-export class SecretPlaces {
+export class ProjectPlaces {
   private readonly remotes = new Map<string, { remote: string | null; at: number }>()
 
   constructor(

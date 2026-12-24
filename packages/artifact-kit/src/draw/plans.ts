@@ -19,6 +19,13 @@ export const timeline = (block: BlockOf<'timeline'>, d: Draw) =>
 const DAY = 86_400_000
 const dayNumber = (day: string) => Math.floor(new Date(`${day}T12:00:00Z`).getTime() / DAY)
 
+/** Подпись, на которую встаёт «сегодня»: на широкой шкале - вплотную, на узкой и та, что дальше. */
+const underToday = (away: number) => {
+  if (Math.abs(away - 4) < 7) return 'is-under'
+
+  return Math.abs(away - 8) < 22 ? 'is-near' : ''
+}
+
 /** Сроки на шкале недель: полоса - работа, ромб - веха, черта - сегодня. */
 export const gantt = (block: BlockOf<'gantt'>, d: Draw) => {
   const first = dayNumber(block.from)
@@ -50,10 +57,10 @@ export const gantt = (block: BlockOf<'gantt'>, d: Draw) => {
   const head = each(
     marks,
     ({ x, name }) =>
-      `<span${today !== null && Math.abs(today - x - 4) < 7 ? ' class="is-under"' : ''} style="left:${pc(x)}">${esc(name)}</span>`,
+      `<span class="${today === null ? '' : underToday(today - x)}" style="left:${pc(x)}">${esc(name)}</span>`,
   )
   const grid = each(marks, ({ x }) => `<s style="--x:${px(x)}"></s>`)
-  const now = today === null ? '' : `<u style="--x:${px(today)}"><em>${esc(d.w.today)}</em></u>`
+  const now = today === null ? '' : `<u style="--x:${px(today)}"><em>${cap(d.w.today)}</em></u>`
 
   return figure(
     d,
@@ -122,7 +129,7 @@ export const month = (block: BlockOf<'month'>, d: Draw) => {
 }
 
 const branch = (d: Draw, { name, text, via, tone, children = [] }: Branch): string =>
-  `<li>${via ? `<em>${esc(via)}</em>` : ''}<div class="leaf"${tone ? ` data-tone="${esc(tone)}"` : ''}><b>${d.text(name)}</b>${text ? `<span>${d.text(text)}</span>` : ''}</div>${children.length ? `<ul>${each(children, (one) => branch(d, one))}</ul>` : ''}</li>`
+  `<li>${via ? `<em>${cap(via)}</em>` : ''}<div class="leaf"${tone ? ` data-tone="${esc(tone)}"` : ''}><b>${d.text(name)}</b>${text ? `<span>${d.text(text)}</span>` : ''}</div>${children.length ? `<ul>${each(children, (one) => branch(d, one))}</ul>` : ''}</li>`
 
 /** Дерево: кто под кем или какой ответ куда ведёт (via - подпись на ветке). */
 export const tree = (block: BlockOf<'tree'>, d: Draw) =>
@@ -134,7 +141,8 @@ export const sequence = (block: BlockOf<'sequence'>, d: Draw) => {
   const x = (i: number) => ((i + 0.5) / actors.length) * 100
   const names = each(
     actors,
-    (actor) => `<div>${actor.icon ? icon(actor.icon, 18) : ''}<b>${cap(actor.name)}</b></div>`,
+    (actor) =>
+      `<div>${actor.icon ? icon(actor.icon, 18) : ''}<b class="line">${esc(actor.name)}</b></div>`,
   )
   const lines = each(actors, (_, i) => `<s style="left:${pc(x(i))}"></s>`)
   const talk = each(

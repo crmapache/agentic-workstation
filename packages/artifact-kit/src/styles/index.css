@@ -12,6 +12,8 @@ html {
   background: #fff;
   scrollbar-color: rgb(196 197 204) #fff;
   scrollbar-width: thin;
+  /* Место под полосу есть всегда: она появляется, лист не ужимается, и раскладки не примеряются заново */
+  scrollbar-gutter: stable;
 }
 body {
   scrollbar-color: auto;

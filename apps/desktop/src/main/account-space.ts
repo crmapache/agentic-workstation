@@ -30,17 +30,21 @@ export const bigItems = ({ tracker, artifacts }: Owners): BigItem[] => {
         size: sizeOf(record),
         at: numberOf(tree.ancestor(record.id, 'comment') ?? record, 'createdAt') ?? 0,
         isPublic: false,
+        isTrashed: false,
       }
     })
-  const pages = artifacts.cards().map(({ id, title, size, changedAt, access }): BigItem => ({
-    id,
-    kind: 'artifact',
-    title,
-    card: null,
-    size,
-    at: changedAt,
-    isPublic: access === 'public',
-  }))
+  const pages = artifacts
+    .cards()
+    .map(({ id, title, size, changedAt, access, trashedAt }): BigItem => ({
+      id,
+      kind: 'artifact',
+      title,
+      card: null,
+      size,
+      at: changedAt,
+      isPublic: access === 'public',
+      isTrashed: trashedAt !== null,
+    }))
 
   return [...pages, ...files]
     .filter((item) => item.size >= BIG_BYTES)
@@ -59,7 +63,7 @@ export const freeUp = (
   const pages = new Set(artifacts.cards().map((card) => card.id))
   const chosen = ids.filter((id) => pages.has(id))
 
-  if (chosen.length > 0) artifacts.remove(chosen)
+  if (chosen.length > 0) artifacts.erase(chosen)
   for (const id of ids) {
     if (tracker.get(id)?.kind === 'file') tracker.write(id, { erasedAt: now() }, true)
   }

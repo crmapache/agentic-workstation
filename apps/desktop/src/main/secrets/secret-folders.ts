@@ -1,7 +1,7 @@
 import type { SecretsCode, SecretScope, SecretFolderView } from '@shared/secrets'
 import { SECRET_LIMITS } from '@shared/secrets'
 
-import { HOME_PLACE } from './secret-places'
+import { HOME_PLACE } from '../workspace/project-places'
 import type { SecretEntry, SecretFolder } from './secret-records'
 
 /**

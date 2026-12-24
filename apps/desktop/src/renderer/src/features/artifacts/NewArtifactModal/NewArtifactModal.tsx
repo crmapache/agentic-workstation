@@ -26,11 +26,9 @@ export const NewArtifactModal = ({ onClose }: NewArtifactModalProps) => {
   const isEmpty = wish.trim() === ''
 
   const handleCreate = () => {
-    void artifactActions.write({
-      wish: wish.trim(),
-      palette,
-      projectPath: project?.rootPath ?? null,
-    })
+    if (!project) return
+
+    void artifactActions.write({ wish: wish.trim(), palette, projectPath: project.rootPath })
     onClose()
   }
 

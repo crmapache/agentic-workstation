@@ -165,7 +165,7 @@ describe('полка', () => {
     await writeFile(path, png)
     const id = idOf(await kit.save(pictured(path), { palette: 'sage' }))
     const copy = await kit.service.duplicate(id, (title) => `${title} (copy)`)
-    kit.service.remove([id])
+    kit.service.erase([id])
     await kit.purged()
 
     expect(kit.service.cards()).toMatchObject([
@@ -179,7 +179,7 @@ describe('полка', () => {
   it('удаление освобождает диск и переживает перезапуск', async () => {
     const kit = await kitOf()
     const id = idOf(await kit.save(textPage('gone')))
-    kit.service.remove([id])
+    kit.service.erase([id])
     await kit.purged()
     await kit.book.flush()
 

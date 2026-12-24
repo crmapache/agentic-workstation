@@ -36,6 +36,13 @@
   font-weight: var(--font-weight-medium);
 }
 
+.trashHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
 .grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(calc(var(--space-10) * 4.5), 1fr));
@@ -93,6 +100,20 @@
   }
 }
 
+.faded {
+  opacity: var(--opacity-muted);
+}
+
+.left {
+  @include truncate;
+  @include cap-centered;
+
+  flex: 1;
+  min-width: 0;
+  color: var(--color-fg-muted);
+  font-size: var(--font-size-xs);
+}
+
 .name {
   display: flex;
   align-items: center;
@@ -116,27 +137,6 @@
   align-items: center;
   gap: var(--space-2);
   min-width: 0;
-}
-
-.owner {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1-5);
-  min-width: 0;
-}
-
-.project {
-  @include truncate;
-  @include cap-centered;
-
-  color: var(--color-fg-muted);
-  font-size: var(--font-size-xs);
-}
-
-.access {
-  display: flex;
-  flex: none;
-  margin-left: auto;
 }
 
 // Место страницы, которой ещё нет: тех же пропорций, что обложка.

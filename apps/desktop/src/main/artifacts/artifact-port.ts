@@ -25,7 +25,7 @@ export const artifactsPort = (
   confirm: ArtifactConfirm,
   dataDir: string,
 ): ArtifactsPort => {
-  const { service, contents } = runtime
+  const { service, contents, owners } = runtime
   const card = (id: string) => runtime.state().items.find((one) => one.id === id) ?? null
 
   const read = async (id: string): Promise<ReadArtifact | null> => {
@@ -50,16 +50,19 @@ export const artifactsPort = (
 
   return {
     has: (id) => service.row(id) !== null,
-    projectOf: (id) => service.row(id)?.projectPath ?? null,
-    card,
-    list: (path) => {
-      const own = new Set(
-        service
-          .rows()
-          .flatMap((row) => (path === null || row.projectPath === path ? [row.id] : [])),
-      )
+    isTrashed: (id) => service.row(id)?.trashedAt != null,
+    projectOf: (id) => {
+      const row = service.row(id)
 
-      return runtime.state().items.filter((item) => own.has(item.id))
+      return row && owners.knownPathOf(row)
+    },
+    card,
+    list: async (path) => {
+      const own = path === null ? null : await owners.ofProject(path)
+
+      return runtime
+        .state()
+        .items.filter((item) => item.trashedAt === null && (own === null || own.has(item.id)))
     },
     save: (request) => service.save(request),
     read,

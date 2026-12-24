@@ -9,6 +9,7 @@ import type { Palette } from '@agentic-workstation/artifact-kit/schema/plain'
 import type { RecordBook } from '../cloud/record-book'
 import { refOf, flagOf, textOf, isAlive, valueOf, numberOf } from '../cloud/record-fields'
 import type { SyncRecord } from '../cloud/sync-records'
+import { HOME_PLACE } from '../workspace/project-places'
 
 /**
  * Записи книги артефактов (ADR 0278). Сам артефакт - название, вид, цвет, доступ и обложка; версия -
@@ -26,8 +27,11 @@ export type ArtifactRow = {
   title: string
   kind: string
   palette: Palette
+  /** Имя проекта и его папка на компьютере, где страницу сделали. */
   project: string | null
   projectPath: string | null
+  /** Проект одинаково на всех компьютерах (artifact-owners.ts); пусто - ещё не узнан. */
+  place: string
   access: ArtifactAccess
   slug: string | null
   guests: boolean
@@ -39,6 +43,8 @@ export type ArtifactRow = {
   /** Версия, которую видят гости: правка агента уходит к ним только после «да» человека. */
   publicVersion: string
   cover: ArtifactDoc
+  /** Когда убрали в корзину; null - на полке. */
+  trashedAt: number | null
 }
 
 export type VersionRow = {
@@ -60,6 +66,7 @@ export const paletteOf = (value: unknown): Palette =>
 export const artifactOf = (record: ArtifactRecord | undefined): ArtifactRow | null => {
   if (!isAlive(record) || record.kind !== 'artifact') return null
   const cover = valueOf(record, 'cover')
+  const projectPath = refOf(record, 'projectPath')
 
   return {
     id: record.id,
@@ -67,7 +74,9 @@ export const artifactOf = (record: ArtifactRecord | undefined): ArtifactRow | nu
     kind: textOf(record, 'kind') || 'report',
     palette: paletteOf(valueOf(record, 'palette')),
     project: refOf(record, 'project'),
-    projectPath: refOf(record, 'projectPath'),
+    projectPath,
+    // Без проекта страницы делали мимо разговоров IDE, до ADR 0282: их место - Home.
+    place: textOf(record, 'place') || (projectPath === null ? HOME_PLACE : ''),
     access: textOf(record, 'access') === 'public' ? 'public' : 'private',
     slug: refOf(record, 'slug'),
     guests: valueOf(record, 'guests') !== false,
@@ -77,6 +86,7 @@ export const artifactOf = (record: ArtifactRecord | undefined): ArtifactRow | nu
     version: textOf(record, 'version'),
     publicVersion: textOf(record, 'publicVersion') || textOf(record, 'version'),
     cover: isRecord(cover) ? (cover as unknown as ArtifactDoc) : EMPTY_COVER,
+    trashedAt: numberOf(record, 'trashedAt') || null,
   }
 }
 

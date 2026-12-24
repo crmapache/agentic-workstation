@@ -14,8 +14,11 @@ import type { ArtifactWriterHost } from './artifact-writer'
 
 const WORDS_KEY = 'artifact-words:'
 
-/** Одно уведомление на страницу: новые слова гостей встают на место прежнего. */
-export const guestWordsItem = ({ id, title, message, count }: GuestWords): InboxItem =>
+/** Одно уведомление на страницу: новые слова гостей встают на место прежнего. Чьё оно - значком проекта. */
+export const guestWordsItem = (
+  { id, title, message, count }: GuestWords,
+  projectPath: string | null,
+): InboxItem =>
   blankItem({
     id: randomUUID(),
     kind: 'message',
@@ -30,6 +33,7 @@ export const guestWordsItem = ({ id, title, message, count }: GuestWords): Inbox
       ...(count > 1 ? [`And ${count - 1} more.`] : []),
     ].join('\n\n'),
     source: 'Artifacts',
+    projectPath: projectPath ?? '',
     key: `${WORDS_KEY}${id}`,
     actions: [action('open', { value: artifactLink(id), primary: true }), action('dismiss')],
   })

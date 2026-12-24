@@ -20,18 +20,18 @@ import type { CommentItemProps } from '../CardComments.types'
 import { authorProvider } from '../CardComments.utils'
 import { ActionsMenu } from '../../ActionsMenu/ActionsMenu'
 import type { ActionLeaf } from '../../ActionsMenu/ActionsMenu.types'
-import { CardDescription } from '../../CardModal/parts/CardDescription'
 import { AI_ICON } from '../../../../lib/ai-icon.constants'
 import { PROVIDER_ICONS } from '../../../../lib/provider-panels.constants'
 import { CommentEditor } from './CommentEditor'
 import { CommentFiles } from './CommentFiles'
 import { CommentResolve } from './CommentResolve'
 import { CommentStatus } from './CommentStatus'
+import { CommentText } from './CommentText'
 import { ResolutionLine } from './ResolutionLine'
 
 /**
  * Комментарий в логе карточки: кто написал (человек или ИИ - значком провайдера, именем и тем,
- * откуда он), когда и правили ли, метка пункта, текст разметкой, как описание, и файлы. У
+ * откуда он), когда и правили ли, метка пункта, текст в Markdown и файлы. У
  * открытого пункта - «Resolve» (с пояснением), у решённого - «Reopen»; решённый тише и со строкой
  * решения, но на своём месте (ADR 0237). Меню «⋯» - править, пункт ↔ запись лога, удалить.
  */
@@ -110,7 +110,7 @@ export const CommentItem = ({ comment, editing, today, actions }: CommentItemPro
         />
       ) : (
         <div className={styles.commentBody}>
-          {comment.text && <CardDescription text={comment.text} />}
+          {comment.text && <CommentText text={comment.text} />}
           <CommentFiles files={comment.files} />
         </div>
       )}

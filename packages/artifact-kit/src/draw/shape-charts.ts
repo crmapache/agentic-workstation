@@ -193,6 +193,9 @@ const lay = (list: Box['item'][], x: number, y: number, w: number, h: number): B
 }
 
 /** Площади: много частей разного размера. Подпись видна только там, где влезает. */
+/** Самое длинное слово подписи: по нему мельчает кегль, чтобы оно не рвалось. */
+const longest = (text: string) => Math.max(...text.split(/\s+/).map((word) => word.length))
+
 export const treemap = (block: BlockOf<'treemap'>, d: Draw) => {
   const total = block.items.reduce((sum, item) => sum + item.value, 0)
   const max = Math.max(...block.items.map((item) => item.value))
@@ -213,7 +216,7 @@ export const treemap = (block: BlockOf<'treemap'>, d: Draw) => {
         ['rest', d.w.share, `${Math.round((item.value / total) * 100)}%`],
       ] as const
 
-      return `<div style="--i:${i};--k:${px(item.value / max)};left:${pc(x)};top:${pc(y)};width:${pc(w)};height:${pc(h)}" ${tip(item.label, rows)}><p><b>${esc(item.label)}</b><span>${esc(d.shown(item.value, block))}</span></p></div>`
+      return `<div style="--i:${i};--k:${px(item.value / max)};--len:${longest(item.label)};left:${pc(x)};top:${pc(y)};width:${pc(w)};height:${pc(h)}" ${tip(item.label, rows)}><p><b>${esc(item.label)}</b><span>${esc(d.shown(item.value, block))}</span></p></div>`
     })}</div>`,
   )
 }

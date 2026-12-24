@@ -9,13 +9,14 @@ import type { SourceLaunch } from '../../connector-source'
 import { artifactsPort } from '../../../artifacts/artifact-port'
 import type { ArtifactsRuntime } from '../../../artifacts/artifact-setup'
 import type { ArtifactKit } from '../../../artifacts/artifact-test-kit'
-import { textPage, artifactKit } from '../../../artifacts/artifact-test-kit'
+import { KIT_HOME, textPage, artifactKit } from '../../../artifacts/artifact-test-kit'
 import { WorkstationLink } from '../../../workstation/workstation-link'
 import type { WorkstationPorts } from '../../../workstation/workstation-link'
 import { createWorkstationSource } from './workstation-tools'
 
 const APP = '/work/app'
 const SITE = '/work/site'
+const OUTSIDE: SourceLaunch = { id: 'l3', projectPath: '', workDir: '', conversationId: null }
 const IN_APP: SourceLaunch = { id: 'l1', projectPath: APP, workDir: APP, conversationId: null }
 const IN_SITE: SourceLaunch = { id: 'l2', projectPath: SITE, workDir: SITE, conversationId: null }
 
@@ -24,7 +25,7 @@ afterEach(() => Promise.all(kits.splice(0).map((kit) => kit.dispose())))
 
 /** IDE с настоящими артефактами; остального инструментам страниц не нужно. */
 const ideOf = async (allowed?: (path: string) => boolean) => {
-  const kit = await artifactKit()
+  const kit = await artifactKit({ projects: { open: [APP, SITE] } })
   kits.push(kit)
   const state = (): ArtifactsState => ({ isReady: true, items: kit.service.cards(), writings: [] })
   const share = vi.fn(() => Promise.resolve({ ok: true as const, link: 'https://pages.test/k' }))
@@ -35,6 +36,7 @@ const ideOf = async (allowed?: (path: string) => boolean) => {
   const runtime = {
     service: kit.service,
     contents: kit.contents,
+    owners: kit.owners,
     state,
     share,
   } as unknown as ArtifactsRuntime
@@ -43,11 +45,10 @@ const ideOf = async (allowed?: (path: string) => boolean) => {
   link.ports = {
     projects: {
       state: () => ({
-        projects: [APP, SITE].map((rootPath) => ({
-          id: rootPath,
-          name: rootPath.slice(6),
-          rootPath,
-        })),
+        projects: [
+          { id: 'home', name: 'Home', rootPath: KIT_HOME, home: true },
+          ...[APP, SITE].map((rootPath) => ({ id: rootPath, name: rootPath.slice(6), rootPath })),
+        ],
         activeProjectId: APP,
         recentProjects: [],
       }),
@@ -85,7 +86,38 @@ describe('инструменты артефактов', () => {
       saved: true,
       link: `aw://artifact/${String(saved['id'])}`,
     })
-    expect(kit.service.cards()).toMatchObject([{ title: 'Week', project: 'app' }])
+    expect(kit.service.cards()).toMatchObject([{ title: 'Week', project: 'app', projects: [APP] }])
+  })
+
+  it('у страницы один проект: названный важнее разговора, правка из чужого чата его не меняет', async () => {
+    const { kit, call } = await ideOf()
+    const { id } = (await call('artifact_save', { page: textPage('Site'), project: 'site' })).json()
+    await call('artifact_save', { id, page: textPage('Site 2') }, IN_APP)
+
+    expect(kit.service.cards()).toMatchObject([{ title: 'Site 2', projects: [SITE] }])
+    expect((await call('artifact_list', {})).json()['artifacts']).toEqual([])
+    expect((await call('artifact_list', {}, IN_SITE)).json()['artifacts']).toMatchObject([{ id }])
+    expect((await call('artifact_list', { all_projects: true })).json()['artifacts']).toHaveLength(
+      1,
+    )
+  })
+
+  it('страницу из корзины агент не видит в списке и не правит', async () => {
+    const { kit, call } = await ideOf()
+    const { id } = (await call('artifact_save', { page: textPage('Old') })).json()
+    kit.service.trash([String(id)])
+    const reply = await call('artifact_save', { id, page: textPage('New') })
+
+    expect(reply.isError).toBe(true)
+    expect(reply.text).toContain('moved artifact')
+    expect((await call('artifact_list', {})).json()['artifacts']).toEqual([])
+  })
+
+  it('снаружи IDE без проекта страница встаёт в Home', async () => {
+    const { kit, call } = await ideOf()
+    await call('artifact_save', { page: textPage('Loose') }, OUTSIDE)
+
+    expect(kit.service.cards()).toMatchObject([{ title: 'Loose', projects: [KIT_HOME] }])
   })
 
   it('ошибка в странице - список мест, а не «неверный ввод»', async () => {

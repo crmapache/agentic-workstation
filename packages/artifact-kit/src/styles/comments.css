@@ -214,6 +214,10 @@
 .cm-toggle.is-empty b {
   display: none;
 }
+/* В конце страницы кнопка висит над подвалом: запас, чтобы она не накрыла ссылку и жалобу */
+.aw-body:has(> .cm-toggle) .page-foot {
+  padding-bottom: 88px;
+}
 
 /* Лист комментариев */
 .cm-panel {

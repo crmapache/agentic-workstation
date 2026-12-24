@@ -6,10 +6,10 @@ import type { SecretDraft, SecretsView } from '@shared/secrets'
 
 import { Vault } from '../storage/vault'
 import type { VaultCipher } from '../storage/vault'
+import { ProjectPlaces } from '../workspace/project-places'
 import { SecretAccess } from './secret-access'
 import { SecretBook } from './secret-book'
 import { SecretClipboard } from './secret-clipboard'
-import { SecretPlaces } from './secret-places'
 import { SecretsService } from './secrets-service'
 
 /** Проекты для проверок хранилища: Home, проект с origin и проект без git. */
@@ -53,7 +53,7 @@ export const secretsKit = async (
   const vault = await Vault.load(join(dir, 'secrets.vault'), REVERSING)
   const book = SecretBook.load(vault, now)
   const remotes = options.remotes ?? { [APP]: 'github.com/me/app' }
-  const places = new SecretPlaces(
+  const places = new ProjectPlaces(
     () => HOME,
     now,
     (path) => Promise.resolve(remotes[path] ?? null),

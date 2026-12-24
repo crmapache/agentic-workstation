@@ -137,11 +137,13 @@ export type ReadArtifact = { file: string; pictures: { src: string; name: string
  */
 export type ArtifactsPort = {
   has: (id: string) => boolean
-  /** Папка проекта, где страницу сделали; null - вне проекта или на другом компьютере. */
+  /** Страница в корзине (ADR 0285): человек её убрал, вернуть может только он. */
+  isTrashed: (id: string) => boolean
+  /** Папка проекта, чья это страница (ADR 0282); null - её сделали мимо IDE. */
   projectOf: (id: string) => string | null
   card: (id: string) => ArtifactCard | null
   /** Полка: одного проекта или вся (null). */
-  list: (projectPath: string | null) => ArtifactCard[]
+  list: (projectPath: string | null) => Promise<ArtifactCard[]>
   save: (request: SaveRequest) => Promise<SaveOutcome>
   /** null - байтов страницы пока нет на этом компьютере. */
   read: (id: string) => Promise<ReadArtifact | null>

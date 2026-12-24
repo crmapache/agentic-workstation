@@ -2,8 +2,8 @@ import type { CalendarSignIns } from '@shared/calendar'
 import { hostOfUrl } from '@shared/secret-sites'
 
 import type { SecretBook } from '../secrets/secret-book'
-import { HOME_PLACE } from '../secrets/secret-places'
 import type { SecretEntry } from '../secrets/secret-records'
+import { HOME_PLACE } from '../workspace/project-places'
 import type { SignInEntry } from './ai/calendar-ai-grant'
 
 /**

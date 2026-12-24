@@ -18,7 +18,7 @@ export const tabs = (block: BlockOf<'tabs'>, d: Draw, blocks: DrawBlocks) => {
       `<div class="tab-page${i ? '' : ' is-shown'}" role="tabpanel" id="${id}-p${i}" aria-labelledby="${id}-t${i}"${i ? ' inert' : ''}><div>${blocks(item.blocks, d)}</div></div>`,
   )
 
-  return `<div class="tabs" data-tabs><div class="tab-row" role="tablist" style="--n:${block.items.length}"><i></i>${row}</div>${pages}</div>`
+  return `<div class="tabs" data-tabs><div class="tab-row" role="tablist"><i></i>${row}</div>${pages}</div>`
 }
 
 export const faq = (block: BlockOf<'faq'>, d: Draw) =>

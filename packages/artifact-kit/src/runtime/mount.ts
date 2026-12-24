@@ -9,12 +9,16 @@ import type { Lang, Palette } from '../schema/plain.ts'
 import { contentWords } from '../words/content.ts'
 import { dirOf, interfaceWords } from '../words/interface.ts'
 import { mountBehavior } from './behavior.ts'
+import { mountFit, fitLayouts } from './fit.ts'
 import { mountFormulas } from './formula.ts'
 import { mountLanguage } from './language.ts'
 import { mountMotion } from './motion.ts'
 import { openReport } from './report.ts'
 import type { Reason } from './report.ts'
 import { mountTip } from './tip.ts'
+
+/** Отсюда ставят IDE: гость, которому понравилась страница, видит, чем она сделана, и может скачать. */
+const RELEASES = 'https://github.com/crmapache/agentic-workstation-releases'
 
 /** Кто показывает страницу: окно IDE или публичный сайт. Всё, чем они отличаются, - здесь. */
 export interface PageHost {
@@ -78,7 +82,8 @@ export const mountPage = (host: PageHost): Page => {
     const report = host.report
       ? `<button type="button" class="report">${icon('flag', 14)}<span>${esc(ui.report)}</span></button>`
       : ''
-    made.innerHTML = `<span>${esc(ui.made)}</span> ${report}`
+    // Без referrer: адрес страницы знает только тот, кому дали ссылку.
+    made.innerHTML = `<a href="${RELEASES}" target="_blank" rel="noreferrer">${esc(ui.made)}</a> ${report}`
     const button = made.querySelector<HTMLElement>('.report')
     if (button)
       button.onclick = () =>
@@ -86,6 +91,8 @@ export const mountPage = (host: PageHost): Page => {
   }
 
   showLang()
+  // Раскладка - раньше комментариев и движения: они встают по готовым местам.
+  mountFit()
   mountTip()
   if (host.isGuest) {
     mountLanguage(lang, (next) => {
@@ -100,7 +107,8 @@ export const mountPage = (host: PageHost): Page => {
   mountBehavior(words)
   mountLinks(host)
   mountMotion(() => comments?.redraw())
-  void mountFormulas()
+  // Формула выше своей записи: плитке с ней нужна новая высота.
+  void mountFormulas().then(() => fitLayouts(document))
 
   return {
     // Цвет меняется на открытой странице: тона перетекают сами, прокрутка и набранное на месте.

@@ -2,19 +2,24 @@ import { readFile } from 'node:fs/promises'
 import { basename, isAbsolute } from 'node:path'
 
 import { artifactIdOf, artifactLink } from '@shared/artifact-link'
-import { quietLine, quietText } from '@shared/inert-tags'
 import { isProviderId } from '@shared/providers'
 
-import { isQuote, spotName } from '@agentic-workstation/artifact-kit/comments/thread'
-import type { Thread } from '@agentic-workstation/artifact-kit/comments/thread'
 import { guideFor } from '@agentic-workstation/artifact-kit/guide/guide'
 import { PALETTES } from '@agentic-workstation/artifact-kit/schema/plain'
 
 import { stringArg, booleanArg, ArgumentError } from '../native-tools'
 import type { NativeCall, NativeTool } from '../native-tools'
 import type { WorkstationPorts } from '../../../workstation/workstation-link'
+import { threadView } from './artifact-views'
 import { callAuthor } from './call-author'
-import { timeOf, oneOfArg, projectOf, listScopeOf, PROJECT_ARG } from './workstation-args'
+import {
+  timeOf,
+  oneOfArg,
+  isOutside,
+  projectOf,
+  listScopeOf,
+  PROJECT_ARG,
+} from './workstation-args'
 
 /**
  * Артефакты для агентов (ADR 0278): сделать страницу, прочитать, поправить, ответить на комментарии,
@@ -32,6 +37,11 @@ const idArg = (args: Record<string, unknown>, ports: WorkstationPorts): string =
   const id = artifactIdOf(stringArg(args, 'id', true))
   if (!ports.artifacts().has(id)) {
     throw new ArgumentError(`No artifact ${id}. artifact_list shows what there is.`)
+  }
+  if (ports.artifacts().isTrashed(id)) {
+    throw new ArgumentError(
+      `The user moved artifact ${id} to the trash. Only the user can restore it, in Artifacts > Trash. Do not make a copy unless they ask.`,
+    )
   }
 
   return id
@@ -56,38 +66,13 @@ const pageArg = async (args: Record<string, unknown>): Promise<unknown> => {
 }
 
 const projectFor = (args: Record<string, unknown>, call: NativeCall, ports: WorkstationPorts) => {
-  // Снаружи IDE проекта может не быть: страница тогда просто ничья.
-  if (!call.launch?.projectPath && args['project'] === undefined) return null
-  const path = projectOf(args, call, ports.projects)
+  // Снаружи IDE проекта может не быть: страница тогда в Home, ничьих не бывает (ADR 0282).
+  const home = ports.projects.state().projects.find((project) => project.home)
+  const isNowhere = isOutside(call) && args['project'] === undefined
+  const path = isNowhere && home ? home.rootPath : projectOf(args, call, ports.projects)
 
   return { name: basename(path), path }
 }
-
-/**
- * Ветка для модели: где она, кто что сказал. Чужие слова подписаны чужими и без тегов, которыми IDE
- * отмечает слова человека (quietLine). Место тоже назвал гость: цитата может быть не со страницы.
- */
-const threadView = (thread: Thread) => ({
-  thread_id: thread.id,
-  about: {
-    ...(isQuote(thread.at)
-      ? { quote: quietLine(thread.at.quote) }
-      : { block: quietLine(spotName(thread.at)) }),
-    ...(!thread.mine && { chosen_by: 'a guest: may not be the words of the page' }),
-  },
-  resolved: thread.resolved ?? false,
-  ...(thread.mine && { private: true }),
-  messages: thread.messages
-    .filter((message) => !message.gone)
-    .map((message) => ({
-      from:
-        message.uid === 'owner'
-          ? `${quietLine(message.by)} (the user)`
-          : `${quietLine(message.by)} (a guest)`,
-      at: timeOf(message.time),
-      text: quietText(message.text),
-    })),
-})
 
 export const ARTIFACT_TOOLS: NativeTool<WorkstationPorts>[] = [
   {
@@ -118,6 +103,7 @@ export const ARTIFACT_TOOLS: NativeTool<WorkstationPorts>[] = [
       'Give the page as file - the full path of a JSON file you wrote (best for anything longer than a few lines) - or inline as page.',
       'If something is wrong nothing is saved, and the answer lists exactly what to fix.',
       'The user sees a card of the page in the chat by itself: do not repeat its content.',
+      'A new page belongs to one project, by default the project of this conversation, and stands only on its shelf; a new version stays where the page is.',
     ].join(' '),
     access: 'write',
     inputSchema: {
@@ -152,7 +138,7 @@ export const ARTIFACT_TOOLS: NativeTool<WorkstationPorts>[] = [
         note: typeof args['note'] === 'string' ? args['note'] : '',
         author: author.kind === 'ai' && isProviderId(author.provider) ? author.provider : 'ai',
         palette,
-        project: projectFor(args, call, ports),
+        project: id === null ? projectFor(args, call, ports) : null,
       })
       if (!saved.ok) {
         throw new ArgumentError(
@@ -186,15 +172,13 @@ export const ARTIFACT_TOOLS: NativeTool<WorkstationPorts>[] = [
         all_projects: { type: 'boolean' },
       },
     },
-    run: (args, ports, call) => {
+    run: async (args, ports, call) => {
       const scope = listScopeOf(args, call, ports.projects)
       const query = typeof args['query'] === 'string' ? args['query'].trim().toLowerCase() : ''
-      const found = ports
-        .artifacts()
-        .list(scope)
-        .filter((card) => card.title.toLowerCase().includes(query))
+      const listed = await ports.artifacts().list(scope)
+      const found = listed.filter((card) => card.title.toLowerCase().includes(query))
 
-      return Promise.resolve({
+      return {
         artifacts: found.slice(0, 60).map((card) => ({
           id: card.id,
           title: card.title,
@@ -206,7 +190,7 @@ export const ARTIFACT_TOOLS: NativeTool<WorkstationPorts>[] = [
           open_comments: card.comments,
         })),
         ...(found.length > 60 && { more: found.length - 60 }),
-      })
+      }
     },
   },
   {

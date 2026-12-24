@@ -98,7 +98,7 @@ export const heat = (block: BlockOf<'heat'>, d: Draw) => {
   const max = Math.max(...values.flat()) || 1
   const every = Math.max(1, Math.ceil(cols.length / 6))
   const level = (value: number) => (value > 0 ? Math.ceil((value / max) * 5) : 0)
-  const head = `<span></span>${each(cols, (col, i) => `<span class="heat-col">${i % every === 0 ? esc(col) : ''}</span>`)}`
+  const head = `<span></span>${each(cols, (col, i) => `<span class="heat-col${(i / every) % 2 === 1 ? ' is-extra' : ''}">${i % every === 0 ? esc(col) : ''}</span>`)}`
   const body = each(
     rows,
     (row, r) =>

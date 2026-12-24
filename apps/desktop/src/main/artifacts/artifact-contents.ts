@@ -105,11 +105,17 @@ export class ArtifactContents {
     return { path, asset: assetOf(record) }
   }
 
-  /** Байты картинки: копии артефакта нужны свои. */
-  async bytes(versionId: string, src: string): Promise<Buffer | null> {
-    const found = await this.asset(versionId, src)
+  /** Картинки версии с байтами - для копии артефакта: ей нужны свои. null - не все здесь. */
+  async assetsOf(versionId: string, doc: ArtifactDoc): Promise<NewAsset[] | null> {
+    const copied: NewAsset[] = []
 
-    return found && readFile(found.path)
+    for (const [src, asset] of Object.entries(doc.assets ?? {})) {
+      const found = await this.asset(versionId, src)
+      if (!found) return null
+      copied.push({ src, asset, bytes: await readFile(found.path) })
+    }
+
+    return copied
   }
 
   /** Описания картинок версии - по записям, без чтения самой страницы. */

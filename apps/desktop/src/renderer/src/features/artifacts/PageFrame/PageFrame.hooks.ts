@@ -13,7 +13,7 @@ import { paletteOf } from '../artifacts.utils'
 import { invoke } from '../../../lib/ipc'
 import { useIpcEvent } from '../../../lib/ipc.hooks'
 import { openLink } from '../../../lib/open-link'
-import { useArtifactsStore } from '../../../state/artifacts.store'
+import { useProjectArtifacts } from '../../../state/artifacts.queries'
 import { chipThreadsOf } from './PageFrame.utils'
 
 /** Что сейчас с фреймом: грузится, показывает страницу или её байтов здесь ещё нет. */
@@ -28,7 +28,7 @@ export const usePageBridge = (card: ArtifactCard) => {
   const frame = useRef<HTMLIFrameElement>(null)
   const [state, setState] = useState<FrameState>('loading')
   const { send } = useToChat(card)
-  const commentsAsk = useArtifactsStore((store) => store.commentsAsk)
+  const { commentsAsk } = useProjectArtifacts().shelf
   const { id, palette, version } = card
 
   const tell = useCallback((message: ToPage) => {

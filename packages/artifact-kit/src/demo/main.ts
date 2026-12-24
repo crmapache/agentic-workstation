@@ -15,6 +15,7 @@ import { localComments } from './local-host.ts'
 import { referenceDoc } from './reference-doc.ts'
 import { linkDoc, tripDoc } from './sample-docs.ts'
 import { SEEDS } from './seeds.ts'
+import { stressDoc } from './stress-doc.ts'
 import { weekDoc } from './week-doc.ts'
 
 /**
@@ -29,9 +30,12 @@ const DOCS: Record<string, unknown> = {
   week: weekDoc,
   trip: tripDoc,
   link: linkDoc,
+  stress: stressDoc,
 }
 const name = params.get('doc') ?? 'kit'
-const doc = structuredClone(DOCS[name] ?? referenceDoc) as ArtifactDoc
+// doc=custom - страница, которую подставила проверка ширин (scripts/check-widths.mjs).
+const given: unknown = name === 'custom' ? await (await fetch('custom-doc.json')).json() : null
+const doc = structuredClone(given ?? DOCS[name] ?? referenceDoc) as ArtifactDoc
 
 const maps = mapsOf(doc.blocks).map((block) => block.points)
 if (maps.length) {

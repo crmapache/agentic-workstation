@@ -32,7 +32,7 @@ export type StoredSecretVar = { id: string; name: string; value: string }
 /** Запись, разобранная из полей: с секретными значениями, только для главного процесса. */
 export type SecretEntry = {
   id: string
-  /** Чья запись: ключ места проекта (secret-places.ts), `home` - общая на все проекты. */
+  /** Чья запись: ключ места проекта (workspace/project-places.ts), `home` - общая на все проекты. */
   place: string
   /** Папка того же места (id); пусто - без папки. Удалённая папка тоже значит «без папки». */
   folder: string

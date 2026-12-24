@@ -1,5 +1,6 @@
 import type { AiWriting } from './ai-writing'
 import type { ProviderId } from './providers'
+import { DAY_MS } from './time-units'
 
 /**
  * Артефакты (ADR 0278): страницы, которые ИИ делает из разговоров. Главный процесс держит их книгой
@@ -15,8 +16,10 @@ export type ArtifactCard = {
   /** Вид и палитра кита: окно рисует ими обложку, а подписи берёт из локалей. */
   kind: string
   palette: string
-  /** Имя проекта, где страницу сделали; null - вне проекта. */
+  /** Имя проекта, чья это страница; null - её сделали мимо IDE, она в Home. */
   project: string | null
+  /** Папки открытых проектов, на чьей полке она стоит (ADR 0282); пусто - проект закрыт или не здесь. */
+  projects: string[]
   access: ArtifactAccess
   /** Публичный адрес; null - страница приватная. */
   link: string | null
@@ -40,7 +43,15 @@ export type ArtifactCard = {
   cover: object
   /** Какая версия показана: меняется - фрейм перечитывает страницу. */
   version: string
+  /** Когда убрали в корзину (ADR 0285); null - стоит на полке. */
+  trashedAt: number | null
 }
+
+/** Сколько удалённая страница лежит в корзине, прежде чем сотрётся навсегда. */
+export const TRASH_DAYS = 30
+
+/** Когда страница из корзины сотрётся. */
+export const erasedAt = (trashedAt: number): number => trashedAt + TRASH_DAYS * DAY_MS
 
 export type ArtifactVersion = {
   id: string
@@ -54,8 +65,8 @@ export type ArtifactVersion = {
 export type ArtifactAsk = {
   wish: string
   palette: string
-  /** Папка проекта, который ИИ читает для страницы; null - без проекта. */
-  projectPath: string | null
+  /** Папка проекта: его ИИ читает для страницы, и на его полку она встанет. */
+  projectPath: string
 }
 
 export type ArtifactWritingFailure = {

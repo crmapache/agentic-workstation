@@ -1,20 +1,22 @@
 import { icon } from '../draw/html.ts'
 import type { ContentWords } from '../words/content.ts'
 import { all, EASE, isCalm, scrollKind } from './dom.ts'
+import { markTab } from './fit.ts'
 import { follow } from './follow.ts'
 import { player } from './player.ts'
 import { zoom } from './zoom.ts'
 
 /** Живое поведение блоков: вкладки, вопросы, сортировка, поиск, ползунок, копирование, сноски. */
 const tabs = (box: HTMLElement) => {
+  const row = box.querySelector<HTMLElement>(':scope > .tab-row')
   const list = all(box, ':scope > .tab-row [role=tab]')
   const pages = all(box, ':scope > [role=tabpanel]')
   const show = (at: number, isFocus = false) => {
-    box.style.setProperty('--at', String(at))
     list.forEach((tab, i) => {
       tab.setAttribute('aria-selected', String(i === at))
       tab.tabIndex = i === at ? 0 : -1
     })
+    if (row) markTab(row)
     pages.forEach((page, i) => {
       page.classList.toggle('is-shown', i === at)
       page.inert = i !== at

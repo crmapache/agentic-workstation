@@ -9,13 +9,13 @@ import { AccessBadge } from '../AccessBadge/AccessBadge'
 import { Cover } from '../Cover/Cover'
 import { ShareButton } from '../ShareButton/ShareButton'
 import { UpdateLink } from '../UpdateLink/UpdateLink'
-import { useArtifact, useOpenArtifact } from '../../../state/artifacts.queries'
+import { useArtifact, artifactActions, useOpenArtifact } from '../../../state/artifacts.queries'
 import styles from './ArtifactCard.module.scss'
 import type { ArtifactCardProps } from './ArtifactCard.types'
 
 /**
  * Страница карточкой в ленте разговора, где её сделали: видно, что вышло, и открыть можно одним
- * нажатием. Удалили её - остаётся строка об этом, а не пустое место.
+ * нажатием. Убрали её - остаётся строка об этом, а не пустое место.
  */
 export const ArtifactCard = ({ id }: ArtifactCardProps) => {
   const { t } = useTranslation()
@@ -24,8 +24,21 @@ export const ArtifactCard = ({ id }: ArtifactCardProps) => {
 
   if (!card)
     return <NoteLine label={t('artifacts.card.label')}>{t('artifacts.card.gone')}</NoteLine>
+  if (card.trashedAt !== null) {
+    const restore = (
+      <Button size="sm" onClick={() => void artifactActions.untrash([id])}>
+        {t('artifacts.trash.restore')}
+      </Button>
+    )
 
-  const handleOpen = () => open(id)
+    return (
+      <NoteLine label={t('artifacts.card.label')} action={restore}>
+        {t('artifacts.card.trashed')}
+      </NoteLine>
+    )
+  }
+
+  const handleOpen = () => open(card)
 
   return (
     <article className={styles.card}>

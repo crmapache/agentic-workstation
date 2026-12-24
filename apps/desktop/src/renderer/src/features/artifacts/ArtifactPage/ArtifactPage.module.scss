@@ -22,6 +22,12 @@
   border-top: var(--border-width) solid var(--color-border);
 }
 
+// Ужимается только название: кнопка «назад» и метка доступа держат свою ширину.
+.fixed {
+  display: flex;
+  flex: none;
+}
+
 .title {
   @include truncate;
   @include cap-centered;

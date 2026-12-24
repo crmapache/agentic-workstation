@@ -1,6 +1,6 @@
 import { inboxCount } from '@shared/inbox'
 
-import { useArtifacts } from '../../state/artifacts.queries'
+import { useProjectArtifacts } from '../../state/artifacts.queries'
 import { useCalendar } from '../../state/calendar.queries'
 import { useInbox } from '../../state/inbox.queries'
 import type { MainViewId } from '../../state/layout.types'
@@ -18,12 +18,12 @@ export const useMainViewBadges = (): Partial<Record<MainViewId, number>> => {
   const { data: tasks } = useTasks()
   const { data: inbox } = useInbox()
   const { data: calendar } = useCalendar()
-  const { data: artifacts } = useArtifacts()
+  const { items: artifacts } = useProjectArtifacts()
   const project = useActiveProject()
 
   return {
-    // Страницы, где гости написали новое.
-    artifacts: artifacts?.items.filter((card) => card.fresh).length ?? 0,
+    // Страницы проекта, где гости написали новое; о чужих говорит уведомление.
+    artifacts: artifacts.filter((card) => card.fresh).length,
     scenarios: askingCount(queues, project?.rootPath),
     tasks: waitingCount(tasks, project?.rootPath),
     inbox: inbox ? inboxCount(inbox) : 0,

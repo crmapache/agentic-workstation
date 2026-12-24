@@ -54,7 +54,7 @@ describe('артефакты двух компьютеров', () => {
     mac.service.setAccess(id, { access: 'public', slug: 'link' })
     link.exchange(mac.book, pc.book)
 
-    mac.service.remove([id])
+    mac.service.erase([id])
     await pc.save(textPage('Plan'), { id })
     link.exchange(mac.book, pc.book, mac.book)
     for (const kit of [pc, mac]) await kit.service.heal()
@@ -73,7 +73,7 @@ describe('артефакты двух компьютеров', () => {
     link.exchange(mac.book, pc.book)
 
     await pc.save(textPage('Plan B'), { id })
-    mac.service.remove([id])
+    mac.service.erase([id])
     link.exchange(mac.book, pc.book)
     expect(alive(pc, 'artver')).toHaveLength(1)
     await pc.service.heal()
@@ -89,7 +89,7 @@ describe('артефакты двух компьютеров', () => {
     await mac.save(textPage('Second'), { id })
     link.exchange(mac.book, pc.book)
 
-    pc.service.remove([id])
+    pc.service.erase([id])
     await mac.service.restore(id, mac.service.versions(id).at(-1)?.id ?? '')
     link.exchange(pc.book, mac.book, pc.book)
     for (const kit of [mac, pc]) {
@@ -137,7 +137,7 @@ describe('артефакты двух компьютеров', () => {
     const mac = await computer()
     mac.book.switchAccount('account')
     const { parts, files } = partsCloud(() =>
-      mac.service.remove(mac.service.rows().map((row) => row.id)),
+      mac.service.erase(mac.service.rows().map((row) => row.id)),
     )
     await mac.save(textPage('Gone'))
     mac.sync.connect(() => files)

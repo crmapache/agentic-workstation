@@ -5403,7 +5403,8 @@
     "filters": {
       "all": "All",
       "private": "Private",
-      "public": "Public"
+      "public": "Public",
+      "trash": "Trash"
     },
     "search": "Search artifacts",
     "searchHint": "Search",
@@ -5417,11 +5418,11 @@
     "notCopied": "The link was not copied.",
     "help": {
       "label": "About artifacts",
-      "text": "Pages the AI makes from your chats: reports, plans, explainers. Say \"make an artifact\" in any chat.\n\nDrag one into a chat to change it or to refer to it. The AI updates the same page. If the page is public, people with the link see the change after you press Update the link.\n\nA private artifact is encrypted and opens only in the IDE on your computers. A public one opens for anyone with the link. Make it private again and the link stops opening; the comments stay with you. A page someone already has open or saved stays with them."
+      "text": "Pages the AI makes from the chats of this project: reports, plans, explainers. Say \"make an artifact\" in any of them. Each project has its own shelf.\n\nDrag one into a chat to change it or to refer to it. The AI updates the same page. If the page is public, people with the link see the change after you press Update the link.\n\nA private artifact is encrypted and opens only in the IDE on your computers. A public one opens for anyone with the link. Make it private again and the link stops opening; the comments stay with you. A page someone already has open or saved stays with them.\n\nA deleted artifact stays in the Trash for 30 days with all its versions."
     },
     "empty": {
       "title": "No artifacts yet",
-      "text": "Say \"make an artifact\" in any chat, and the page appears here."
+      "text": "Say \"make an artifact\" in a chat of this project, and the page appears here."
     },
     "kinds": {
       "report": "Report",
@@ -5449,16 +5450,9 @@
       "more": "More",
       "toChat": "Send to chat",
       "copyLink": "Copy link for a chat",
-      "browser": "Open in browser",
       "duplicate": "Duplicate",
       "versions": "Earlier versions",
-      "delete": "Delete"
-    },
-    "delete": {
-      "title": "Delete this artifact?",
-      "space": "Frees up {{size}} with all its versions.",
-      "link": "The public link stops working.",
-      "comments": "Its comments are deleted too."
+      "trash": "Move to trash"
     },
     "versions": {
       "title": "Earlier versions",
@@ -5512,7 +5506,8 @@
     },
     "card": {
       "label": "Artifact",
-      "gone": "This page was deleted."
+      "gone": "This page was deleted.",
+      "trashed": "This page is in the trash."
     },
     "storage": {
       "label": "Storage: {{count}}",
@@ -5524,6 +5519,25 @@
       "text": "People with the link still see the previous version.",
       "files": "New files: {{files}}",
       "update": "Update the link"
+    },
+    "browser": {
+      "open": "Open in browser",
+      "missing": "The page did not open in the browser"
+    },
+    "trash": {
+      "kept": "Deleted for good after 30 days",
+      "empty": "Empty trash",
+      "none": "Trash is empty",
+      "left_one": "{{count}} day left",
+      "left_other": "{{count}} days left",
+      "restore": "Restore",
+      "eraseOne": "Delete for good",
+      "erase": "Delete for good",
+      "eraseTitle_one": "Delete this artifact for good?",
+      "eraseTitle_other": "Delete {{count}} artifacts for good?",
+      "eraseNote": "Frees up {{size}} with all versions and comments. This can’t be undone.",
+      "askTitle": "Move to trash?",
+      "askLink": "The public link stops working right away. You can restore the page for 30 days, but it comes back private, and a new link will be different."
     }
   },
   "account": {
@@ -5704,7 +5718,8 @@
       "askTitle_one": "Delete {{count}} item for good?",
       "askTitle_other": "Delete {{count}} items for good?",
       "askArtifacts": "Artifacts go with their versions, links and comments.",
-      "askFiles": "A file goes from its task on every computer; the comment stays and says the file was deleted."
+      "askFiles": "A file goes from its task on every computer; the comment stays and says the file was deleted.",
+      "trashedArtifact": "Artifact in the trash"
     }
   },
   "cloud": {

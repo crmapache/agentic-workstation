@@ -134,6 +134,8 @@ dd code {
   padding: 15px 0;
 }
 .terms > div + div {
+  /* Линия входит в отступ сверху, и слова остаются посередине строки */
+  padding-top: 14px;
   border-top: 1px solid var(--line);
 }
 .terms dt {
@@ -323,6 +325,7 @@ sup {
 }
 .prose {
   --sheet: var(--tile);
+  container: column / inline-size;
   min-width: 0;
   font-size: 20px;
   line-height: 34px;
@@ -440,7 +443,6 @@ sup {
   line-height: 20px;
 }
 .facts dd {
-  overflow-wrap: anywhere;
   grid-column: 1 / -1;
   margin: 0;
   font-weight: 600;
@@ -552,7 +554,7 @@ tbody:has(+ tfoot) tr:last-child td {
 }
 .plans {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(230px, 100%), 1fr));
   gap: 12px;
 }
 .plan {
@@ -1688,7 +1690,7 @@ input[type='range']:hover::-webkit-slider-thumb {
   content: '';
   position: absolute;
   left: 2px;
-  top: 10px;
+  top: calc((1lh - 9px) / 2);
   width: 9px;
   height: 9px;
   border-radius: 50%;
@@ -1748,7 +1750,7 @@ input[type='range']:hover::-webkit-slider-thumb {
 }
 .schema {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(250px, 100%), 1fr));
   align-items: start;
   gap: 12px;
 }
@@ -2112,29 +2114,34 @@ input[type='range']:hover::-webkit-slider-thumb {
 /* Живое */
 .tab-row {
   position: relative;
-  display: grid;
-  grid-template-columns: repeat(var(--n), minmax(0, 1fr));
-  max-width: 520px;
+  display: flex;
+  flex-wrap: wrap;
+  width: fit-content;
+  max-width: 100%;
   padding: 5px;
   border-radius: 18px;
   background: #e9e9ef;
 }
+/* Плашка едет к выбранной вкладке, место ей ставит runtime/fit.ts */
 .tab-row > i {
   position: absolute;
-  top: 5px;
-  bottom: 5px;
-  left: 5px;
-  width: calc((100% - 10px) / var(--n));
+  top: 0;
+  left: 0;
   border-radius: 14px;
   background: var(--paper);
   box-shadow: 0 1px 5px rgb(28 29 36 / 9%);
-  translate: calc(var(--at, 0) * 100%);
-  transition: translate 0.38s var(--ease);
+  transition:
+    translate 0.38s var(--ease),
+    width 0.38s var(--ease),
+    height 0.38s var(--ease);
 }
 .tab-row button {
   position: relative;
+  flex: 1 1 auto;
+  min-width: 96px;
+  max-width: 100%;
   height: 38px;
-  padding: 0 12px;
+  padding: 0 14px;
   color: var(--ink-2);
   font: 600 15px/20px var(--font-ui);
 }
@@ -2175,6 +2182,7 @@ input[type='range']:hover::-webkit-slider-thumb {
 }
 .tab-page > div {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 14px;
 }
 .faq {
@@ -2262,7 +2270,7 @@ input[type='range']:hover::-webkit-slider-thumb {
   }
 }
 
-@container (min-width: 1001px) {
+@container sheet (min-width: 1001px) {
   [data-kind='article'] .doc {
     max-width: 1236px;
   }
@@ -2278,7 +2286,7 @@ input[type='range']:hover::-webkit-slider-thumb {
     justify-content: flex-start;
   }
 }
-@container (max-width: 1000px) {
+@container sheet (max-width: 1000px) {
   [data-kind='article'] .cover {
     max-width: 900px;
     margin: 0 auto;
@@ -2313,34 +2321,8 @@ input[type='range']:hover::-webkit-slider-thumb {
     gap: 40px;
   }
 }
-@container (max-width: 760px) {
-  .facts {
-    grid-template-columns: 1fr 1fr;
-  }
-  .pins {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 16px;
-  }
-  .endpoint li {
-    grid-template-columns: minmax(0, 1fr) auto;
-  }
-  .endpoint li p {
-    grid-column: 1 / -1;
-  }
-  .chat-log li {
-    margin-right: 4%;
-  }
-  .chat-log .is-mine {
-    margin-left: 4%;
-  }
-  .summary li {
-    font-size: 17px;
-    line-height: 27px;
-  }
-  .gallery,
-  .proscons {
-    grid-template-columns: minmax(0, 1fr);
-  }
+/* Статья и группы меряются по листу, как вся страница */
+@container sheet (max-width: 760px) {
   .group {
     padding: 38px 10px 4px;
   }
@@ -2350,6 +2332,10 @@ input[type='range']:hover::-webkit-slider-thumb {
   }
   .jump {
     top: 8px;
+  }
+  .summary li {
+    font-size: 17px;
+    line-height: 27px;
   }
   .prose {
     padding: 0 8px;
@@ -2365,67 +2351,64 @@ input[type='range']:hover::-webkit-slider-thumb {
     font-size: 26px;
     line-height: 33px;
   }
+  .contents ol {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Блоки меряются по своей колонке (ADR 0284) */
+@container column (max-width: 640px) {
+  .pins {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+  .facts {
+    --cols: 2 !important;
+  }
+  .facts > div:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+}
+@container column (max-width: 560px) {
+  .endpoint li {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .endpoint li p {
+    grid-column: 1 / -1;
+  }
+  .proscons {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .gallery {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .gallery > :first-child:nth-last-child(odd) {
+    grid-column: 1 / -1;
+  }
+  .board {
+    grid-auto-flow: row;
+    grid-auto-columns: auto;
+  }
   .pull {
     font-size: 28px;
     line-height: 35px;
   }
-  .contents ol {
-    grid-template-columns: minmax(0, 1fr);
+  .divider {
+    margin: 6px 0;
+  }
+}
+@container column (max-width: 440px) {
+  .terms {
+    padding-inline: 18px;
   }
   .terms > div {
     grid-template-columns: minmax(0, 1fr);
   }
-  .gantt {
-    --name: 0px;
+  .chat-log li {
+    margin-right: 4%;
   }
-  .gantt-head span:nth-child(even) {
-    display: none;
-  }
-  .facts dd {
-    font-size: 15px;
-  }
-  .gantt-row {
-    grid-template-columns: minmax(0, 1fr);
-    height: auto;
-    padding: 5px 0;
-  }
-  .gantt-row > span {
-    position: relative;
-    z-index: 2;
-    width: fit-content;
-    margin-bottom: 3px;
-    padding-right: 8px;
-    background: var(--sheet);
-    font-size: 14px;
-  }
-  .matrix-field {
-    height: 380px;
-  }
-  .matrix em {
-    font-size: 13px;
-  }
-  .month > div {
-    min-height: 46px;
-    padding: 4px 3px 6px;
-  }
-  .month > b {
-    padding: 0;
-    text-align: center;
-    font-size: 12px;
-  }
-  .month > div > span {
-    margin: 0 auto;
-  }
-  .month-list {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-  }
-  .month em {
-    height: 7px;
-    margin: 3px 4px 0;
-    padding: 0;
-    font-size: 0;
-    background: var(--t-mid, var(--mid));
+  .chat-log .is-mine {
+    margin-left: 4%;
   }
   .sound {
     grid-template-columns: 54px minmax(0, 1fr);
@@ -2433,6 +2416,67 @@ input[type='range']:hover::-webkit-slider-thumb {
   .sound > span {
     display: none;
   }
+  .wave {
+    gap: 1px;
+  }
+  .quote {
+    padding: 20px 18px;
+  }
+  .quote > p {
+    padding-left: 34px;
+    font-size: 18px;
+    line-height: 28px;
+  }
+  .faq {
+    padding-inline: 18px;
+  }
+  .faq .fold p {
+    padding-right: 0;
+  }
+  .plan .price {
+    font-size: 34px;
+  }
+  .rating li {
+    gap: 12px;
+  }
+  .rating i {
+    gap: 4px;
+  }
+  .rating u {
+    width: 14px;
+    height: 14px;
+  }
+}
+@container column (max-width: 330px) {
+  .screen header {
+    padding: 0 12px;
+  }
+  .screen header span {
+    padding: 0 10px;
+  }
+  .screen header::after {
+    content: none;
+  }
+  .gallery {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .rating li {
+    grid-template-columns: minmax(0, 1fr) 34px;
+    gap: 6px 12px;
+  }
+  .rating li > i {
+    grid-row: 2;
+    grid-column: 1 / -1;
+  }
+}
+@container column (max-width: 240px) {
+  .facts {
+    --cols: 1 !important;
+  }
+}
+
+/* Рисунки меряются по своему белому листу */
+@container (max-width: 760px) {
   .tree,
   .tree ul {
     display: block;
@@ -2469,6 +2513,59 @@ input[type='range']:hover::-webkit-slider-thumb {
     display: inline-block;
     margin: 0 0 5px;
   }
+}
+@container (max-width: 640px) {
+  .gantt {
+    --name: 0px;
+  }
+  .gantt-head :is(span:nth-child(even), .is-near) {
+    display: none;
+  }
+  .gantt-row {
+    grid-template-columns: minmax(0, 1fr);
+    height: auto;
+    padding: 5px 0;
+  }
+  .gantt-row > span {
+    position: relative;
+    z-index: 2;
+    width: fit-content;
+    margin-bottom: 3px;
+    padding-right: 8px;
+    background: var(--sheet);
+    font-size: 14px;
+  }
+  .matrix-field {
+    height: 380px;
+  }
+  .matrix em {
+    font-size: 13px;
+  }
+  .month > div {
+    min-height: 46px;
+    padding: 4px 3px 6px;
+  }
+  .month > b {
+    padding: 0;
+    text-align: center;
+    font-size: 12px;
+  }
+  .month > div > span {
+    margin: 0 auto;
+  }
+  .month-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
+  }
+  .month em {
+    height: 7px;
+    margin: 3px 4px 0;
+    padding: 0;
+    font-size: 0;
+    background: var(--t-mid, var(--mid));
+  }
+}
+@container (max-width: 560px) {
   .actors > div {
     flex-direction: column;
     gap: 4px;
@@ -2482,20 +2579,19 @@ input[type='range']:hover::-webkit-slider-thumb {
     line-height: 17px;
     padding-inline: 4px;
   }
-  .tab-row button {
-    padding: 0 6px;
-    font-size: 14px;
+}
+@container (max-width: 300px) {
+  .matrix em {
+    left: 17px;
+    font-size: 12px;
   }
+  .matrix [data-side='left'] em {
+    right: 17px;
+  }
+}
+/* Просмотр картинки стоит поверх листа: ему ширину даёт окно */
+@media (max-width: 760px) {
   .zoom-art {
     padding: 70px 14px 20px;
-  }
-  .faq .fold p {
-    padding-right: 0;
-  }
-  .plan .price {
-    font-size: 34px;
-  }
-  .divider {
-    margin: 6px 0;
   }
 }

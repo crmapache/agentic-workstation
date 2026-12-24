@@ -2,7 +2,7 @@ import { it, expect, describe } from 'vitest'
 
 import type { ArtifactCard } from '@shared/artifacts'
 
-import { byDay, shownCards } from './ArtifactsView.utils'
+import { byDay, daysLeft, shownCards } from './ArtifactsView.utils'
 
 const NOW = new Date(2026, 11, 23, 15).getTime()
 const HOUR = 3_600_000
@@ -14,6 +14,7 @@ const card = (id: string, hoursAgo: number, more: Partial<ArtifactCard> = {}): A
   kind: 'report',
   palette: 'sky',
   project: 'demo',
+  projects: ['/p/demo'],
   access: 'private',
   link: null,
   behind: null,
@@ -26,6 +27,7 @@ const card = (id: string, hoursAgo: number, more: Partial<ArtifactCard> = {}): A
   waiting: false,
   cover: {},
   version: 'v1',
+  trashedAt: null,
   ...more,
 })
 
@@ -43,10 +45,22 @@ describe('полка артефактов', () => {
     expect(ids(shownCards(cards, 'public', '', kind))).toEqual(['new'])
   })
 
-  it('поиск - слова в любом порядке: название, вид, проект', () => {
+  it('поиск - слова в любом порядке: название и вид', () => {
     expect(ids(shownCards(cards, 'all', 'storage prices', kind))).toEqual(['new'])
-    expect(ids(shownCards(cards, 'all', ' plan demo ', kind))).toEqual(['mid'])
+    expect(ids(shownCards(cards, 'all', ' plan page ', kind))).toEqual(['mid'])
     expect(ids(shownCards(cards, 'all', 'nothing', kind))).toEqual([])
+  })
+
+  it('в корзине первым - убранное последним; дни считаются до срока', () => {
+    const trash = [
+      card('was', 1, { trashedAt: NOW - 48 * HOUR }),
+      card('now', 9, { trashedAt: NOW }),
+    ]
+
+    expect(ids(shownCards(trash, 'trash', '', kind))).toEqual(['now', 'was'])
+    expect(trash.map((one) => daysLeft(one, NOW))).toEqual([28, 30])
+    expect(daysLeft(card('late', 1, { trashedAt: NOW - 900 * HOUR }), NOW)).toBe(1)
+    expect(daysLeft(card('just', 1, { trashedAt: NOW + 40_000 }), NOW)).toBe(30)
   })
 
   it('по дням местного времени, порядок страниц прежний', () => {

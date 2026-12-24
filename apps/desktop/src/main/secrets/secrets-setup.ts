@@ -9,6 +9,7 @@ import type { InboxService } from '../inbox/inbox-service'
 import { broadcast } from '../ipc/broadcast'
 import { ELECTRON_CIPHER } from '../storage/electron-cipher'
 import { Vault } from '../storage/vault'
+import type { ProjectPlaces } from '../workspace/project-places'
 import type { WorkspaceService } from '../workspace/workspace-service'
 import { writeConcealed } from './mac-pasteboard'
 import { SecretAccess } from './secret-access'
@@ -18,7 +19,6 @@ import { SecretBook } from './secret-book'
 import { SecretClipboard } from './secret-clipboard'
 import { SecretEdits } from './secret-edits'
 import { fillAskItem, settleFillAsks } from './secret-fill-ask'
-import { SecretPlaces } from './secret-places'
 import type { SecretsLink } from './secrets-link'
 import { SecretsService } from './secrets-service'
 
@@ -63,17 +63,17 @@ const SYSTEM_CLIPBOARD = {
 export const startSecrets = async (setup: {
   dataDir: string
   workspace: WorkspaceService
+  places: ProjectPlaces
   link: SecretsLink
 }): Promise<SecretsRuntime> => {
   const book = SecretBook.load(
     await Vault.load(join(setup.dataDir, 'secrets.vault'), ELECTRON_CIPHER),
   )
   const projects = () => setup.workspace.getState().projects
-  const places = new SecretPlaces(() => projects().find((project) => project.home)?.rootPath ?? '')
   const secretClipboard = new SecretClipboard(SYSTEM_CLIPBOARD)
   const service = new SecretsService({
     book,
-    places,
+    places: setup.places,
     clipboard: secretClipboard,
     openProjects: () => projects().map((project) => project.rootPath),
     onView: (view) => broadcast('secrets:changed', view),

@@ -10,6 +10,8 @@ import type {
   SecretRevealOutcome,
 } from '@shared/secrets'
 
+import { HOME_PLACE } from '../workspace/project-places'
+import type { ProjectPlaces } from '../workspace/project-places'
 import type { SecretBook } from './secret-book'
 import type { SecretClipboard } from './secret-clipboard'
 import { draftValues, DELETED_VALUES } from './secret-drafts'
@@ -21,8 +23,6 @@ import {
   placeOfScope,
   folderOfEntry,
 } from './secret-folders'
-import { HOME_PLACE } from './secret-places'
-import type { SecretPlaces } from './secret-places'
 import type { SecretEntry, SecretFolder } from './secret-records'
 import { FOLDER_RECORD_KIND } from './secret-records'
 import { scrubPattern } from './secret-scrub'
@@ -30,7 +30,7 @@ import { viewOf, targetValue, secretValuesOf } from './secret-views'
 
 export type SecretsServiceOptions = {
   book: SecretBook
-  places: SecretPlaces
+  places: ProjectPlaces
   clipboard: SecretClipboard
   /** Открытые проекты: после перемены каждый получает свой вид. */
   openProjects: () => string[]
@@ -59,7 +59,7 @@ export class SecretsService {
     return this.options.book
   }
 
-  get places(): SecretPlaces {
+  get places(): ProjectPlaces {
     return this.options.places
   }
 

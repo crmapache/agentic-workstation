@@ -9,6 +9,15 @@ export type ShelfProps = {
   writings: readonly ArtifactWriting[]
 }
 
+export type TrashShelfProps = {
+  /** Что нашлось поиском; trash - вся корзина проекта: «Empty trash» чистит её целиком. */
+  cards: readonly ArtifactCard[]
+  trash: readonly ArtifactCard[]
+  now: number
+}
+
+export type TrashTileProps = { card: ArtifactCard; now: number; onErase: () => void }
+
 export type ShelfTileProps = { card: ArtifactCard; onPress: TilePress }
 
 export type WritingTileProps = { writing: ArtifactWriting }

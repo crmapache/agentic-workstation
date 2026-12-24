@@ -23,8 +23,8 @@ export type InboxCards = {
   reveal: (card: CardReveal) => Promise<void>
   /** Карточку - в новую очередь её сценария; true - ушла, строка - код отказа трекера. */
   send: (cardId: string, projectPath: string) => Promise<true | string>
-  /** Открыть артефакт на его виде (ADR 0278); false - его больше нет. */
-  openArtifact: (reference: string) => boolean
+  /** Открыть артефакт на виде его проекта (ADR 0278, 0282); false - его больше нет. */
+  openArtifact: (reference: string) => Promise<boolean>
 }
 
 /** Ссылка на артефакт в кнопке open: `aw://artifact/<id>`. */
@@ -36,9 +36,9 @@ export const isCardReference = (value: string): boolean =>
   value.trim().startsWith(TRACKER_CARD_LINK) || /^#\d{1,9}$/.test(value.trim())
 
 export const inboxCards = (
-  ports: Pick<WorkstationPorts, 'projects' | 'tracker' | 'artifacts'>,
+  ports: Pick<WorkstationPorts, 'projects' | 'tracker'>,
   show: (card: CardReveal) => void,
-  showArtifact: (id: string) => void,
+  openArtifact: (id: string) => Promise<boolean>,
 ): InboxCards => {
   const idOf = (reference: string): string | null => {
     const number = cardNumberIn(reference)
@@ -76,14 +76,7 @@ export const inboxCards = (
       return cardId && ports.tracker.pathsOf(cardId).includes(projectPath) ? cardId : null
     },
     find,
-    openArtifact: (reference) => {
-      const id = artifactIdOf(reference)
-      const isHere = ports.artifacts().has(id)
-
-      if (isHere) showArtifact(id)
-
-      return isHere
-    },
+    openArtifact: (reference) => openArtifact(artifactIdOf(reference)),
     reveal: async (card) => {
       await ports.projects.open(card.projectPath)
       show(card)

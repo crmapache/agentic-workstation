@@ -94,4 +94,6 @@ export type BigItem = {
   size: number
   at: number
   isPublic: boolean
+  /** Страница уже в корзине: сама уйдёт через 30 дней, а место занимает. */
+  isTrashed: boolean
 }

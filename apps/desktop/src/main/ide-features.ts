@@ -266,9 +266,12 @@ export const startIdeFeatures = async (setup: {
       raiseWindow(setup.getWindow())
       broadcast('tracker:reveal', card)
     },
-    (id) => {
-      raiseWindow(setup.getWindow())
-      broadcast('artifacts:reveal', { id, comments: true })
+    async (id) => {
+      const isHere = await artifacts.open(id, true)
+
+      if (isHere) raiseWindow(setup.getWindow())
+
+      return isHere
     },
   )
   // Прогоны, поднятые до этой строки (наверстывание при старте), телефон узнаёт сразу.
@@ -340,6 +343,7 @@ export const startIdeFeatures = async (setup: {
       statistics.projectsChanged()
       scenarios.projectsChanged(workspace.getState().projects.map((project) => project.rootPath))
       remote.workspaceChanged()
+      artifacts.projectsChanged()
     },
     shutdown: async () => {
       // Порядок важен (связь, потом прогоны, потом база), но выход не ждёт дольше потолка:

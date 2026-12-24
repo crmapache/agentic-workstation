@@ -25,17 +25,6 @@
   padding: 14px 10px;
 }
 
-/* Чисел бывает от одного до восьми: ряд делится поровну, дальше - вторая строка */
-.stats[data-count='1'] {
-  grid-template-columns: minmax(0, 1fr);
-}
-.stats[data-count='2'] {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-.stats:is([data-count='3'], [data-count='5'], [data-count='6']) {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-}
-
 /* Картинка стоит в своих пропорциях; высокая не растягивает страницу, а встаёт по середине */
 .picture .frame {
   aspect-ratio: var(--ar, 1.7778);
@@ -115,6 +104,7 @@
 }
 .pair > div {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
 }
 .reading.is-alone {
   grid-template-columns: minmax(0, 900px);
