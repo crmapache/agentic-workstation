@@ -235,6 +235,28 @@ describe('заметки к своей странице', () => {
     expect(kit.service.threads(id)).toEqual([])
   })
 
+  it('ответ ИИ подписан им и помнит это после перезапуска; страница ИИ не назовётся', async () => {
+    const kit = await kitOf()
+    const id = idOf(await kit.save(textPage('x')))
+    const thread = 'd3b07384-d9a0-4c3e-9c3e-1c1c1c1c1c1e'
+    const message = { ...words('m1', 'why?'), ai: 'codex' }
+    await kit.service.act(id, {
+      act: 'add',
+      thread: { id: thread, at: { block: 'One' }, message },
+    })
+    const reply: CommentAct = { act: 'reply', threadId: thread, message: words('m2', 'done') }
+    await kit.service.act(id, reply, 'claude')
+    await kit.book.flush()
+
+    const again = await kitOf({ dir: kit.dir })
+    const said = again.service.threads(id)[0]?.messages ?? []
+    expect(said).toMatchObject([
+      { uid: 'owner', by: 'Max', text: 'why?' },
+      { uid: 'owner', by: 'Claude', ai: 'claude', text: 'done' },
+    ])
+    expect(said[0]).not.toHaveProperty('ai')
+  })
+
   it('длинная ветка гостей держит последнее, что влезает в запись облака', async () => {
     const kit = await kitOf()
     const id = idOf(await kit.save(textPage('Trip')))

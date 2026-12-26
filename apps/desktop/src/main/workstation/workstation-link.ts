@@ -14,6 +14,7 @@ import type { WorkspaceState } from '@shared/workspace'
 import type { Thread } from '@agentic-workstation/artifact-kit/comments/thread'
 
 import type { SaveOutcome, SaveRequest } from '../artifacts/artifact-service'
+import type { CommentAi } from '../artifacts/artifact-threads'
 import type { FoundMeeting } from '../calendar/calendar-lookup'
 import type { HarnessService } from '../harness/harness-service'
 import type { TaskService } from '../tasks/task-service'
@@ -148,8 +149,14 @@ export type ArtifactsPort = {
   /** null - байтов страницы пока нет на этом компьютере. */
   read: (id: string) => Promise<ReadArtifact | null>
   threads: (id: string) => Thread[]
-  /** false - человек ответ не подтвердил. */
-  reply: (id: string, threadId: string, text: string, resolve: boolean) => Promise<boolean>
+  /** ai - кто отвечает: им подписан ответ (ADR 0291). false - человек ответ не подтвердил. */
+  reply: (
+    id: string,
+    threadId: string,
+    text: string,
+    resolve: boolean,
+    ai: CommentAi,
+  ) => Promise<boolean>
   share: (id: string, access: ArtifactAccess) => Promise<ArtifactShareOutcome>
 }
 

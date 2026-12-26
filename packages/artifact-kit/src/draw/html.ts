@@ -29,8 +29,11 @@ export const pc = (value: number) => `${px(value)}%`
 export const each = <Item>(items: readonly Item[], draw: (item: Item, index: number) => string) =>
   items.map(draw).join('')
 
-export const icon = (name: IconName, size = 18) =>
-  `<svg class="ic" style="--s:${size}px" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON_DATA[name] ?? ''}</svg>`
+/** Рисунок значка 24 на 24 в размере, которым он стоит на странице. */
+export const glyph = (drawing: string, size: number) =>
+  `<svg class="ic" style="--s:${size}px" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${drawing}</svg>`
+
+export const icon = (name: IconName, size = 18) => glyph(ICON_DATA[name] ?? '', size)
 
 /** Есть заглавная или цифра - строка встаёт в коробку по заглавным, иначе по строчным. */
 export const isLower = (text: string) => !/[\p{Lu}\p{Nd}]/u.test(text)

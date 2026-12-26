@@ -17,6 +17,11 @@ export interface Message {
   /** `owner` - автор страницы, у гостя - метка его браузера: имена совпадают и меняются. */
   uid: string
   by: string
+  /**
+   * Слова автора написал его ИИ (ADR 0291): какой - `claude`, `codex`, а имя уже стоит в `by`. Метка
+   * при этом авторская: ответ агента - сторона автора, и распоряжается им автор.
+   */
+  ai?: string | undefined
   time: number
   text: string
   /** Удалённое: место в ветке остаётся, слов нет. */
@@ -33,6 +38,14 @@ export interface Thread {
 }
 
 export const OWNER = 'owner'
+
+/** Чьи это слова. Гостю признак ИИ не верится: его ставит только сторона автора. */
+export type Side = 'author' | 'ai' | 'guest'
+export const sideOf = ({ uid, ai }: Pick<Message, 'uid' | 'ai'>): Side => {
+  if (uid !== OWNER) return 'guest'
+
+  return ai ? 'ai' : 'author'
+}
 export const isQuote = (at: Place): at is QuotePlace => 'quote' in at
 export const spotName = (at: Place) => (isQuote(at) ? at.quote : at.block.replace(/#\d+$/, ''))
 

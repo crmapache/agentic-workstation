@@ -1,7 +1,7 @@
 import { el, say, capNode } from '../runtime/dom.ts'
 import { isRange } from './anchors.ts'
 import type { Spot } from './anchors.ts'
-import { face } from './face.ts'
+import { face, faceOf } from './face.ts'
 import { ringOf, shapeOf } from './ring.ts'
 import type { Ring } from './ring.ts'
 import { NEW } from './state.ts'
@@ -39,6 +39,7 @@ export const marksOf = (layer: Layer): Marks => {
 
   const pinOf = (thread: Thread) => {
     const number = capNode()
+    const [first] = thread.messages
     const press = () => {
       if (layer.active !== thread.id) return layer.focus(thread.id)
       layer.release()
@@ -47,7 +48,7 @@ export const marksOf = (layer: Layer): Marks => {
     const node = el(
       'button',
       { type: 'button', className: 'cm-pin', onclick: press },
-      face(thread.messages[0]?.by ?? '?'),
+      first ? faceOf(first) : face('?'),
       el('b', {}, number),
     )
     node.onpointerenter = () => {

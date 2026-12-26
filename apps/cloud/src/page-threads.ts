@@ -17,8 +17,11 @@ const MAX_OWN_THREADS = 30
 /** Столько занимает сообщение кроме самих слов: метки, время, строка базы. */
 const MESSAGE_BYTES = 200
 
-/** Кто действует: метка в комментариях. Автору можно всё, гостю - только своё. */
-export type Actor = { uid: string; name: string }
+/**
+ * Кто действует: метка в комментариях. Автору можно всё, гостю - только своё. ai - слова автора написал
+ * его ИИ (ADR 0291): имя тогда его, а права авторские.
+ */
+export type Actor = { uid: string; name: string; ai?: string | undefined }
 
 const isOwner = (actor: Actor) => actor.uid === OWNER
 
@@ -26,6 +29,7 @@ const messageOf = (row: Row): Message => ({
   id: String(row['id']),
   uid: String(row['uid']),
   by: String(row['name']),
+  ...(typeof row['ai'] === 'string' && { ai: row['ai'] }),
   time: num(row, 'created_at'),
   text: String(row['text']),
   ...(num(row, 'gone') === 1 && { gone: true }),
@@ -166,9 +170,18 @@ export class PageThreads {
 
     this.db
       .prepare(
-        'INSERT INTO page_messages (page, thread, id, uid, name, text, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+        'INSERT INTO page_messages (page, thread, id, uid, name, ai, text, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
       )
-      .run(page, thread, message.id, actor.uid, actor.name, message.text, this.now())
+      .run(
+        page,
+        thread,
+        message.id,
+        actor.uid,
+        actor.name,
+        actor.ai ?? null,
+        message.text,
+        this.now(),
+      )
   }
 
   private drop(page: string, thread: string) {

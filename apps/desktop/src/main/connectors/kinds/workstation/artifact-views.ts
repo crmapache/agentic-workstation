@@ -1,9 +1,16 @@
 import { quietLine, quietText } from '@shared/inert-tags'
 
-import { isQuote, spotName } from '@agentic-workstation/artifact-kit/comments/thread'
-import type { Thread } from '@agentic-workstation/artifact-kit/comments/thread'
+import { sideOf, isQuote, spotName } from '@agentic-workstation/artifact-kit/comments/thread'
+import type { Side, Thread } from '@agentic-workstation/artifact-kit/comments/thread'
 
 import { timeOf } from './workstation-args'
+
+/** Кто говорит - словами для модели: ответ агента не просьба человека (ADR 0291). */
+const SIDES: Record<Side, string> = {
+  author: 'the user',
+  ai: 'an AI agent, not the user',
+  guest: 'a guest',
+}
 
 /**
  * Ветка для модели: где она, кто что сказал. Чужие слова подписаны чужими и без тегов, которыми IDE
@@ -22,10 +29,7 @@ export const threadView = (thread: Thread) => ({
   messages: thread.messages
     .filter((message) => !message.gone)
     .map((message) => ({
-      from:
-        message.uid === 'owner'
-          ? `${quietLine(message.by)} (the user)`
-          : `${quietLine(message.by)} (a guest)`,
+      from: `${quietLine(message.by)} (${SIDES[sideOf(message)]})`,
       at: timeOf(message.time),
       text: quietText(message.text),
     })),

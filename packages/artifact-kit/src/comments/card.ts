@@ -3,10 +3,10 @@ import { el, say, nameIt, capNode, setFold, foldNode, iconButton } from '../runt
 import { enter } from '../runtime/motion.ts'
 import { composerOf } from './composer.ts'
 import type { Composer } from './composer.ts'
-import { face, whenOf } from './face.ts'
+import { faceOf, whenOf } from './face.ts'
 import { NEW } from './state.ts'
 import type { Layer } from './state.ts'
-import { OWNER, isQuote, spotName } from './thread.ts'
+import { sideOf, isQuote, spotName } from './thread.ts'
 import type { Place, Thread, Message } from './thread.ts'
 
 /**
@@ -21,7 +21,8 @@ export interface Card<Data> {
 
 const messageOf = (layer: Layer, threadId: string, first: Message) => {
   const time = capNode('', 'cm-time')
-  const author = first.uid === OWNER ? capNode('', 'cm-author') : null
+  const side = sideOf(first)
+  const mark = side === 'guest' ? null : capNode()
   const drop = () => {
     const thread = layer.threads.find((one) => one.id === threadId)
     if (!thread) return
@@ -50,17 +51,17 @@ const messageOf = (layer: Layer, threadId: string, first: Message) => {
     'div',
     { className: 'cm-who' },
     el('b', { dir: 'auto' }, capNode(first.by)),
-    author && el('em', {}, author),
+    mark && el('em', {}, mark),
     el('span', { className: 'cm-grow' }),
     el('span', { className: 'cm-aside' }, time, remove),
   )
-  const node = el('div', { className: 'cm-message' }, face(first.by), el('div', {}, head, body))
+  const node = el('div', { className: 'cm-message' }, faceOf(first), el('div', {}, head, body))
 
   return {
     node,
     update(message: Message) {
       say(time, whenOf(message.time, layer.lang))
-      if (author) say(author, layer.w.author)
+      if (mark) say(mark, side === 'ai' ? layer.w.ai : layer.w.author)
       if (remove) nameIt(remove, layer.w.remove)
       if (!message.gone) return
       node.classList.add('is-gone')

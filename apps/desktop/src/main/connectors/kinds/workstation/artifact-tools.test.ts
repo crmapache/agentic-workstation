@@ -17,7 +17,7 @@ import { createWorkstationSource } from './workstation-tools'
 const APP = '/work/app'
 const SITE = '/work/site'
 const OUTSIDE: SourceLaunch = { id: 'l3', projectPath: '', workDir: '', conversationId: null }
-const IN_APP: SourceLaunch = { id: 'l1', projectPath: APP, workDir: APP, conversationId: null }
+const IN_APP: SourceLaunch = { id: 'l1', projectPath: APP, workDir: APP, conversationId: 'chat' }
 const IN_SITE: SourceLaunch = { id: 'l2', projectPath: SITE, workDir: SITE, conversationId: null }
 
 const kits: ArtifactKit[] = []
@@ -53,7 +53,12 @@ const ideOf = async (allowed?: (path: string) => boolean) => {
         recentProjects: [],
       }),
     },
-    panels: () => [],
+    panels: () => [
+      {
+        provider: 'codex',
+        getState: () => ({ conversations: [{ id: 'chat', title: 'Prices' }] }),
+      },
+    ],
     tasks: { view: () => ({ runs: [] }) },
     scenarios: { queuesView: () => ({ live: [] }) },
     artifacts: () => port,
@@ -205,5 +210,29 @@ describe('инструменты артефактов', () => {
     await call('artifact_reply', { id, thread, text: 'Done', resolve: true })
     expect(confirm.reply).not.toHaveBeenCalled()
     expect((await call('artifact_comments', { id })).json()['threads']).toEqual([])
+  })
+
+  it('ответ подписан тем, чей это разговор, и модель видит, что писал не человек', async () => {
+    const { kit, call } = await ideOf()
+    const { id } = (await call('artifact_save', { page: textPage('Notes') })).json()
+    const thread = '0f8fad5b-d9cb-469f-a165-708677289510'
+    const message = { id: crypto.randomUUID(), uid: '', by: '', time: 0, text: 'why?' }
+    await kit.service.act(String(id), {
+      act: 'add',
+      thread: { id: thread, at: { block: 'One' }, message },
+    })
+    await call('artifact_reply', { id, thread, text: 'Because' })
+    await call('artifact_reply', { id, thread, text: 'From outside' }, OUTSIDE)
+
+    expect((await call('artifact_comments', { id })).json()['threads']).toMatchObject([
+      {
+        messages: [
+          { from: 'Max (the user)' },
+          { from: 'Codex (an AI agent, not the user)', text: 'Because' },
+          { from: 'Agent (an AI agent, not the user)', text: 'From outside' },
+        ],
+      },
+    ])
+    expect(kit.service.threads(String(id))[0]?.messages[1]).toMatchObject({ ai: 'codex' })
   })
 })

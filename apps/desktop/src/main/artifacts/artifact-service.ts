@@ -1,6 +1,6 @@
 import type { ArtifactCard, ArtifactVersion } from '@shared/artifacts'
 
-import type { Thread } from '@agentic-workstation/artifact-kit/comments/thread'
+import type { Thread, Message } from '@agentic-workstation/artifact-kit/comments/thread'
 import type { CommentAct } from '@agentic-workstation/artifact-kit/page/messages'
 import { checkDocument } from '@agentic-workstation/artifact-kit/schema/check'
 import type { ArtifactDoc } from '@agentic-workstation/artifact-kit/schema/document'
@@ -16,7 +16,8 @@ import type { VersionRow, ArtifactRow, ArtifactBook } from './artifact-records'
 import { forgetOld } from './artifact-retention'
 import { cardOf, notesOf, versionsOf, artifactsIn } from './artifact-shelf'
 import type { ShelfFacts } from './artifact-shelf'
-import { ownMessage, threadIdOf, ArtifactNotes } from './artifact-threads'
+import { AI_NAMES, ownMessage, threadIdOf, ArtifactNotes } from './artifact-threads'
+import type { Signer, CommentAi } from './artifact-threads'
 import { eraseIn, overdueIn, putInTrash, takeFromTrash } from './artifact-trash'
 
 /** Что сохраняют: страницу целиком - новой или следующей версией прежней. */
@@ -261,12 +262,13 @@ export class ArtifactService {
 
   /**
    * Действие автора над комментарием. Новая ветка на публичной странице видна всем, на приватной
-   * остаётся заметкой; дальше ветка живёт там, где её завели.
+   * остаётся заметкой; дальше ветка живёт там, где её завели. ai - действует ИИ автора: слова
+   * подписаны им, а не автором.
    */
-  async act(id: string, act: CommentAct): Promise<void> {
+  async act(id: string, act: CommentAct, ai: CommentAi | null = null): Promise<void> {
     const row = this.row(id)
     if (!row) throw new Error('Такого артефакта нет')
-    const own = this.signed(act)
+    const own = this.signed(act, ai ? { by: AI_NAMES[ai], ai } : { by: this.ownerName() })
     const isNote = act.act === 'add' ? row.access !== 'public' : this.notes.has(threadIdOf(act))
     if (isNote) this.notes.act(id, own)
     else if (this.site) await this.site.act(id, own)
@@ -365,9 +367,8 @@ export class ArtifactService {
     return { ok: true, id, version }
   }
 
-  private signed(act: CommentAct): CommentAct {
-    const sign = (message: Parameters<typeof ownMessage>[0]) =>
-      ownMessage(message, this.setup.ownerName(), this.time())
+  private signed(act: CommentAct, signer: Signer): CommentAct {
+    const sign = (message: Message) => ownMessage(message, signer, this.time())
     if (act.act === 'add')
       return { ...act, thread: { ...act.thread, message: sign(act.thread.message) } }
 

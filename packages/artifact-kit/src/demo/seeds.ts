@@ -3,10 +3,18 @@ import { OWNER } from '../comments/thread.ts'
 
 /** Начальные ветки примеров: время - минутами назад, подпись считается под язык того, кто смотрит. */
 const born = Date.now()
-const say = (id: string, uid: string, by: string, minutes: number, text: string): Message => ({
+const say = (
+  id: string,
+  uid: string,
+  by: string,
+  minutes: number,
+  text: string,
+  ai?: string,
+): Message => ({
   id,
   uid,
   by,
+  ...(ai && { ai }),
   time: born - minutes * 60_000,
   text,
 })
@@ -25,6 +33,7 @@ export const SEEDS: Record<string, Thread[]> = {
           900,
           'It fit into the monthly limit, nothing extra. I will add a line to the table.',
         ),
+        say('m6', OWNER, 'Claude', 850, 'Added: the table now shows both plans.', 'claude'),
       ],
     },
     {

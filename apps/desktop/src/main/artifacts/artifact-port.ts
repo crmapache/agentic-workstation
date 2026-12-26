@@ -9,6 +9,7 @@ import { filesOf } from '@agentic-workstation/artifact-kit/schema/files'
 import type { ReadArtifact, ArtifactsPort } from '../workstation/workstation-link'
 import type { ArtifactConfirm } from './artifact-confirm'
 import type { ArtifactsRuntime } from './artifact-setup'
+import { AI_NAMES } from './artifact-threads'
 
 /** Куда кладётся страница для правки: папка IDE, а не проект - в git человека она не попадёт. */
 const WORK_DIR = 'artifact-work'
@@ -67,14 +68,14 @@ export const artifactsPort = (
     save: (request) => service.save(request),
     read,
     threads: (id) => service.threads(id),
-    reply: async (id, threadId, text, resolve) => {
+    reply: async (id, threadId, text, resolve, ai) => {
       const thread = service.threads(id).find((one) => one.id === threadId)
       // Заметка автора к своей странице наружу не уходит: её подтверждать нечего.
-      if (text && !thread?.mine && !(await confirm.reply(service.row(id)?.title ?? '', text)))
-        return false
+      const title = service.row(id)?.title ?? ''
+      if (text && !thread?.mine && !(await confirm.reply(title, text, AI_NAMES[ai]))) return false
       if (text) {
         const message = { id: randomUUID(), uid: OWNER, by: '', time: Date.now(), text }
-        await service.act(id, { act: 'reply', threadId, message })
+        await service.act(id, { act: 'reply', threadId, message }, ai)
       }
       if (resolve) await service.act(id, { act: 'resolve', threadId, resolved: true })
 

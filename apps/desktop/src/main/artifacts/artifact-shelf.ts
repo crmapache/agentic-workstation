@@ -1,7 +1,7 @@
 import type { ArtifactCard } from '@shared/artifacts'
 
 import type { Thread } from '@agentic-workstation/artifact-kit/comments/thread'
-import { OWNER } from '@agentic-workstation/artifact-kit/comments/thread'
+import { sideOf } from '@agentic-workstation/artifact-kit/comments/thread'
 
 import type { BookFile, FileShelf, FileProblem } from '../cloud/file-sync'
 import { flagOf, textOf, isAlive, numberOf } from '../cloud/record-fields'
@@ -60,7 +60,7 @@ export const cardOf = (book: ArtifactBook, row: ArtifactRow, facts: ShelfFacts):
   const isNew = guests.some(
     (thread) =>
       !thread.resolved &&
-      thread.messages.some((one) => one.uid !== OWNER && !one.gone && one.time > row.seenAt),
+      thread.messages.some((one) => sideOf(one) === 'guest' && !one.gone && one.time > row.seenAt),
   )
 
   return {

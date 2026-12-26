@@ -129,7 +129,7 @@ const threadsOf = async (key: string, headers = ANNA) =>
     threads: {
       id: string
       resolved: boolean
-      messages: { id: string; uid: string; by: string; text: string; gone?: boolean }[]
+      messages: { id: string; uid: string; by: string; ai?: string; text: string; gone?: boolean }[]
     }[]
     me: string
     revision: number
@@ -328,6 +328,28 @@ describe('комментарии гостей', () => {
       resolved: true,
       messages: [{ uid: me }, { uid: 'owner', by: 'Max', text: 'Because' }],
     })
+  })
+
+  it('ответ ИИ подписан им, а не автором; назваться ИИ гость не может', async () => {
+    const key = await open()
+    const id = randomUUID()
+    await say(key, 'Why?', ANNA, id)
+    const message = { ...words('Fixed', 'Claude'), uid: 'owner', time: 1, ai: 'claude' }
+    const act = { act: 'reply', threadId: id, message }
+    await call(laptop, 'POST', '/v1/page/act', { key, act }, { device: mac })
+    const forged = await visit(`/${key}/threads/${id}/messages`, {
+      method: 'POST',
+      headers: ANNA,
+      body: { ...words('Me too', 'Claude'), ai: 'claude' },
+    })
+
+    expect(forged.status).toBe(400)
+    const [thread] = (await threadsOf(key)).threads
+    expect(thread?.messages).toMatchObject([
+      { by: 'Anna' },
+      { uid: 'owner', by: 'Claude', ai: 'claude', text: 'Fixed' },
+    ])
+    expect(thread?.messages[0]).not.toHaveProperty('ai')
   })
 
   it('метка гостя у каждой страницы своя, а ключ его на сервер не ложится', async () => {

@@ -4,7 +4,7 @@ import type { ArtifactAccess, ArtifactShareOutcome } from '@shared/artifacts'
 import { isRecord } from '@shared/records'
 
 import type { Thread, Message } from '@agentic-workstation/artifact-kit/comments/thread'
-import { OWNER } from '@agentic-workstation/artifact-kit/comments/thread'
+import { sideOf } from '@agentic-workstation/artifact-kit/comments/thread'
 import type { CommentAct } from '@agentic-workstation/artifact-kit/page/messages'
 
 import { CloudFault } from '../cloud/cloud-client'
@@ -67,7 +67,7 @@ const storedOf = (raw: unknown): StoredSite =>
     : { ...EMPTY }
 
 const guestWordsIn = (threads: readonly Thread[]): Message[] =>
-  threads.flatMap((thread) => thread.messages.filter((one) => one.uid !== OWNER && !one.gone))
+  threads.flatMap((thread) => thread.messages.filter((one) => sideOf(one) === 'guest' && !one.gone))
 
 /** Чем кончилась отправка: открыта под этим именем; байтов нет и здесь; имени на сервере больше нет. */
 type Published = { kind: 'open'; key: string } | { kind: 'noBytes' } | { kind: 'gone' }

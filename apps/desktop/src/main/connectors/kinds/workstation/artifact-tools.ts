@@ -9,6 +9,7 @@ import { PALETTES } from '@agentic-workstation/artifact-kit/schema/plain'
 
 import { stringArg, booleanArg, ArgumentError } from '../native-tools'
 import type { NativeCall, NativeTool } from '../native-tools'
+import type { CommentAi } from '../../../artifacts/artifact-threads'
 import type { WorkstationPorts } from '../../../workstation/workstation-link'
 import { threadView } from './artifact-views'
 import { callAuthor } from './call-author'
@@ -63,6 +64,13 @@ const pageArg = async (args: Record<string, unknown>): Promise<unknown> => {
       `${file} is not valid JSON: ${error instanceof Error ? error.message : ''}`,
     )
   }
+}
+
+/** Чей разговор зовёт инструмент; ai - вызов снаружи IDE. */
+const providerOf = async (ports: WorkstationPorts, call: NativeCall): Promise<CommentAi> => {
+  const author = await callAuthor(ports, call)
+
+  return author.kind === 'ai' && isProviderId(author.provider) ? author.provider : 'ai'
 }
 
 const projectFor = (args: Record<string, unknown>, call: NativeCall, ports: WorkstationPorts) => {
@@ -131,12 +139,11 @@ export const ARTIFACT_TOOLS: NativeTool<WorkstationPorts>[] = [
       const id = args['id'] === undefined || args['id'] === null ? null : idArg(args, ports)
       const palette = args['palette'] === undefined ? null : oneOfArg(args, 'palette', PALETTES)
       const page = await pageArg(args)
-      const author = await callAuthor(ports, call)
       const saved = await ports.artifacts().save({
         id,
         page,
         note: typeof args['note'] === 'string' ? args['note'] : '',
-        author: author.kind === 'ai' && isProviderId(author.provider) ? author.provider : 'ai',
+        author: await providerOf(ports, call),
         palette,
         project: id === null ? projectFor(args, call, ports) : null,
       })
@@ -243,7 +250,7 @@ export const ARTIFACT_TOOLS: NativeTool<WorkstationPorts>[] = [
   {
     name: 'artifact_reply',
     description:
-      'Answer in a comment thread of an artifact and, with resolve: true, mark it settled. On a public page the answer is signed as the user and everyone sees it, so the IDE asks the user to confirm it: say what was done, briefly.',
+      'Answer in a comment thread of an artifact and, with resolve: true, mark it settled. The answer is signed with your name (Claude, Codex) and an AI mark, not as the user: write as yourself. On a public page everyone sees it, so the IDE asks the user to confirm it: say what was done, briefly.',
     access: 'write',
     inputSchema: {
       type: 'object',
@@ -255,7 +262,7 @@ export const ARTIFACT_TOOLS: NativeTool<WorkstationPorts>[] = [
       },
       required: ['id', 'thread'],
     },
-    run: async (args, ports) => {
+    run: async (args, ports, call) => {
       const id = idArg(args, ports)
       const threadId = stringArg(args, 'thread', true)
       const text = typeof args['text'] === 'string' ? args['text'].trim() : ''
@@ -269,7 +276,8 @@ export const ARTIFACT_TOOLS: NativeTool<WorkstationPorts>[] = [
       ) {
         throw new ArgumentError(`No thread ${threadId}: artifact_comments shows them.`)
       }
-      if (!(await ports.artifacts().reply(id, threadId, text, resolve))) {
+      const ai = await providerOf(ports, call)
+      if (!(await ports.artifacts().reply(id, threadId, text, resolve, ai))) {
         throw new ArgumentError('The user did not confirm the answer. Nothing was sent.')
       }
 

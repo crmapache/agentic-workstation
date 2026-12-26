@@ -8,7 +8,8 @@ import type { BrowserWindow } from 'electron'
 export type ArtifactConfirm = {
   /** files - что уедет вместе со страницей, кроме текста: имена файлов. */
   share: (title: string, files: readonly string[]) => Promise<boolean>
-  reply: (title: string, text: string) => Promise<boolean>
+  /** by - имя ИИ, которым ответ будет подписан. */
+  reply: (title: string, text: string, by: string) => Promise<boolean>
 }
 
 /** Имён немного: окно системное и не прокручивается. */
@@ -49,10 +50,10 @@ export const artifactConfirm = (getWindow: () => BrowserWindow | null): Artifact
           .join('\n\n'),
         'Open the link',
       ),
-    reply: (title, text) =>
+    reply: (title, text, by) =>
       ask(
         `Answer a guest on "${title}"?`,
-        `An agent wants to send this under your name:\n\n${text}`,
+        `Everyone with the link will see this answer, signed "${by}" and marked as AI:\n\n${text}`,
         'Send',
       ),
   }

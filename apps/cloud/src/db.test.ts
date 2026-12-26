@@ -50,7 +50,7 @@ it('база прежнего сервера догоняет схему: сум
     expect(db.prepare('SELECT key, bytes, part_bytes FROM accounts').all()).toEqual([
       { key: 'used', bytes: 10, part_bytes: 0 },
     ])
-    expect(db.prepare('PRAGMA user_version').get()).toEqual({ user_version: 5 })
+    expect(db.prepare('PRAGMA user_version').get()).toEqual({ user_version: 6 })
     db.close()
   }
 })
@@ -96,7 +96,7 @@ it('база версии 1 получает части файлов: запис
       { key: 'used', rev: 1, bytes: 4, part_bytes: 0 },
     ])
     expect(db.prepare('SELECT COUNT(*) AS n FROM records').get()).toEqual({ n: 1 })
-    expect(db.prepare('PRAGMA user_version').get()).toEqual({ user_version: 5 })
+    expect(db.prepare('PRAGMA user_version').get()).toEqual({ user_version: 6 })
 
     // Таблица частей заведена и держит только части существующих аккаунтов.
     db.prepare(
@@ -109,6 +109,42 @@ it('база версии 1 получает части файлов: запис
         )
         .run(),
     ).toThrow(/FOREIGN KEY/)
+    db.close()
+  }
+})
+
+/** Комментарии публичных страниц версии 5: кто из ИИ написал, ещё не отмечалось. */
+const V5_MESSAGES = `
+CREATE TABLE page_messages (
+  page TEXT NOT NULL,
+  thread TEXT NOT NULL,
+  id TEXT NOT NULL,
+  uid TEXT NOT NULL,
+  name TEXT NOT NULL,
+  text TEXT NOT NULL,
+  gone INTEGER NOT NULL DEFAULT 0,
+  created_at INTEGER NOT NULL,
+  PRIMARY KEY (page, id)
+);
+INSERT INTO page_messages (page, thread, id, uid, name, text, created_at)
+  VALUES ('p', 't', 'm', 'owner', 'Max', 'Hello', 1);
+PRAGMA user_version = 5;
+`
+
+it('база версии 5: прежние комментарии на месте, отметка ИИ у них пустая', () => {
+  dataDir = mkdtempSync(join(tmpdir(), 'aw-cloud-db-'))
+
+  const old = new DatabaseSync(join(dataDir, DATABASE_FILE))
+
+  old.exec(V5_MESSAGES)
+  old.close()
+
+  for (let round = 0; round < 2; round += 1) {
+    const db = openDatabase(dataDir)
+
+    expect(db.prepare('SELECT name, text, ai FROM page_messages').all()).toEqual([
+      { name: 'Max', text: 'Hello', ai: null },
+    ])
     db.close()
   }
 })

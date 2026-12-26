@@ -71,6 +71,10 @@
   color: oklch(0.42 0.09 var(--h));
   font: 700 13px/18px var(--font-ui);
 }
+.cm-face.is-ai {
+  background: var(--soft);
+  color: var(--deep);
+}
 .cm-pin {
   position: absolute;
   z-index: 5;

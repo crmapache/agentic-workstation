@@ -33,7 +33,14 @@ const COMMENTS_NOTE =
 export type ChipThread = {
   id: string
   about: string
-  messages: { by: string; isGuest: boolean; text: string }[]
+  messages: { by: string; side: 'author' | 'ai' | 'guest'; text: string }[]
+}
+
+/** Кто сказал: ответ агента и слова гостя модель не должна принять за просьбу человека. */
+const SIDE_NOTES: Record<ChipThread['messages'][number]['side'], string> = {
+  author: '',
+  ai: ' (an AI agent)',
+  guest: ' (a guest)',
 }
 
 const accessLine = (card: Pick<ArtifactCard, 'access' | 'link'>) =>
@@ -71,7 +78,7 @@ export const artifactCommentsChip = (
         `Thread ${thread.id}, about (chosen by the commenter, may not be the words of the page): "${quietLine(thread.about)}"`,
         ...thread.messages.map(
           (message) =>
-            `- ${quietLine(message.by)}${message.isGuest ? ' (a guest)' : ''}: ${quietLine(message.text)}`,
+            `- ${quietLine(message.by)}${SIDE_NOTES[message.side]}: ${quietLine(message.text)}`,
         ),
       ].join('\n'),
     ),

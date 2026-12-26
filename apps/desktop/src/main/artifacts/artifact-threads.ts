@@ -1,3 +1,5 @@
+import type { ProviderId } from '@shared/providers'
+
 import type { Thread, Message } from '@agentic-workstation/artifact-kit/comments/thread'
 import { OWNER, NAME_MAX, TEXT_MAX } from '@agentic-workstation/artifact-kit/comments/thread'
 import type { CommentAct } from '@agentic-workstation/artifact-kit/page/messages'
@@ -9,20 +11,33 @@ import { noteOf } from './artifact-records'
  * Заметки автора к своей странице (ADR 0278): ветки, которых никто больше не видит. Лежат в книге и
  * ездят между его компьютерами шифром, как сама страница.
  */
-const withoutWords = ({ id, uid, by, time }: Message): Message => ({
-  id,
-  uid,
-  by,
-  time,
-  text: '',
-  gone: true,
-})
+const withoutWords = (message: Message): Message => ({ ...message, text: '', gone: true })
 
-/** Слова автора: метка всегда его, время - наше, длина - по схеме кита. */
-export const ownMessage = (message: Message, by: string, now: number): Message => ({
+/** Кто из ИИ пишет комментарий; ai - вызов пришёл не из разговора IDE. */
+export type CommentAi = ProviderId | 'ai'
+
+/** Подпись ИИ под комментарием. Её видит и гость, поэтому короткое имя, а не имя панели. */
+export const AI_NAMES: Record<CommentAi, string> = {
+  claude: 'Claude',
+  codex: 'Codex',
+  antigravity: 'Antigravity',
+  kimi: 'Kimi',
+  opencode: 'OpenCode',
+  ai: 'Agent',
+}
+
+/** Кто подписан под словами: сам автор или его ИИ (ADR 0291). */
+export type Signer = { by: string; ai?: CommentAi }
+
+/**
+ * Слова со стороны автора: метка всегда его, подпись - от того, кто пишет, время - наше, длина - по схеме
+ * кита. Что о подписи прислала страница, не в счёт.
+ */
+export const ownMessage = (message: Message, { by, ai }: Signer, now: number): Message => ({
   id: message.id,
   uid: OWNER,
   by: by.slice(0, NAME_MAX),
+  ...(ai && { ai }),
   time: now,
   text: message.text.slice(0, TEXT_MAX),
 })

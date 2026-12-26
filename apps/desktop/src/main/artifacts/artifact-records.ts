@@ -128,13 +128,14 @@ const placeOf = (value: unknown): Place | null => {
 
 const messageOf = (value: unknown): Message | null => {
   if (!isRecord(value)) return null
-  const { id, uid, by, time, text } = value
+  const { id, uid, by, ai, time, text } = value
   if (typeof id !== 'string' || typeof uid !== 'string' || typeof text !== 'string') return null
 
   return {
     id,
     uid,
     by: typeof by === 'string' ? by : '',
+    ...(typeof ai === 'string' && { ai }),
     time: typeof time === 'number' ? time : 0,
     text,
     ...(value['gone'] === true && { gone: true }),

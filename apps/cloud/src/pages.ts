@@ -12,6 +12,7 @@ import {
   MAX_PAGE_BYTES,
   MAX_ACCOUNT_PAGES,
 } from '@agentic-workstation/cloud-protocol/pages-api'
+import type { Message } from '@agentic-workstation/artifact-kit/comments/thread'
 import { OWNER } from '@agentic-workstation/artifact-kit/comments/thread'
 import type { CommentAct } from '@agentic-workstation/artifact-kit/page/messages'
 import { checkDocument } from '@agentic-workstation/artifact-kit/schema/check'
@@ -151,9 +152,8 @@ export class Pages {
     this.transaction(() => {
       const { key } = page
       // Слова гостей лежат в месте автора, как и сама страница: полный аккаунт новых не принимает.
-      if (act.act === 'add')
-        this.space.check(page.account, 'parts', weightIn(act.thread.message.text))
-      if (act.act === 'reply') this.space.check(page.account, 'parts', weightIn(act.message.text))
+      const said = saidIn(act)
+      if (said) this.space.check(page.account, 'parts', weightIn(said.text))
       if (act.act === 'add') {
         this.threads.add(key, actor, act.thread.id, act.thread.at, act.thread.message)
       } else if (act.act === 'reply') this.threads.reply(key, actor, act.threadId, act.message)
@@ -170,9 +170,12 @@ export class Pages {
     })
   }
 
+  /** Действие автора. Слова его ИИ подписаны именем ИИ, а не автора: его прислала IDE. */
   actAsOwner(account: string, key: string, act: PageAct) {
     const row = this.own(account, key)
-    this.act(pageOf(row), { uid: OWNER, name: String(row['owner']) }, act)
+    const { ai, by } = saidIn(act) ?? {}
+    const name = ai && by ? by : String(row['owner'])
+    this.act(pageOf(row), { uid: OWNER, name, ai }, act)
   }
 
   /** Счётчик комментариев страницы: гость просит только новое. */
@@ -312,6 +315,13 @@ const pageOf = (row: Row): PublicPage => ({
   guests: num(row, 'guests') === 1,
   updatedAt: num(row, 'updated_at'),
 })
+
+/** Новые слова действия; остальные действия слов не несут. */
+const saidIn = (act: PageAct): Message | null => {
+  if (act.act === 'add') return act.thread.message
+
+  return act.act === 'reply' ? act.message : null
+}
 
 /** Сколько прибавит сообщение: точный вес считается после записи. */
 const weightIn = (text: string): number => Buffer.byteLength(text) + 400

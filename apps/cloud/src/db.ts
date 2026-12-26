@@ -102,6 +102,7 @@ CREATE TABLE IF NOT EXISTS page_messages (
   id TEXT NOT NULL,
   uid TEXT NOT NULL,
   name TEXT NOT NULL,
+  ai TEXT,
   text TEXT NOT NULL,
   gone INTEGER NOT NULL DEFAULT 0,
   created_at INTEGER NOT NULL,
@@ -127,12 +128,12 @@ export type Row = Record<string, unknown>
 export const num = (row: Row | undefined, column: string): number => Number(row?.[column] ?? 0)
 
 /** Версия схемы в PRAGMA user_version: по ней база, заведённая прежним сервером, догоняет новую. */
-const SCHEMA_VERSION = 5
+const SCHEMA_VERSION = 6
 
 /** Файл базы в папке данных: его же снимает бэкап (backup.ts). */
 export const DATABASE_FILE = 'cloud.db'
 
-const columnsOf = (db: DatabaseSync, table: 'accounts' | 'parts') =>
+const columnsOf = (db: DatabaseSync, table: 'accounts' | 'parts' | 'page_messages') =>
   db
     .prepare(`PRAGMA table_info(${table})`)
     .all()
@@ -157,6 +158,8 @@ const columnsOf = (db: DatabaseSync, table: 'accounts' | 'parts') =>
  *
  * Версия 5 (ADR 0279): публичные страницы, ветки гостей и жалобы - новые таблицы; у аккаунта - счётчик
  * комментариев к его страницам.
+ *
+ * Версия 6 (ADR 0291): у сообщения - какой ИИ его написал; у прежних сообщений пусто.
  */
 const migrate = (db: DatabaseSync) => {
   const version = Number((db.prepare('PRAGMA user_version').get() ?? {})['user_version'] ?? 0)
@@ -200,6 +203,9 @@ const migrate = (db: DatabaseSync) => {
 
     if (!columns.includes('pages_rev'))
       db.exec('ALTER TABLE accounts ADD COLUMN pages_rev INTEGER NOT NULL DEFAULT 0')
+
+    if (!columnsOf(db, 'page_messages').includes('ai'))
+      db.exec('ALTER TABLE page_messages ADD COLUMN ai TEXT')
 
     db.exec(`PRAGMA user_version = ${SCHEMA_VERSION}`)
     db.exec('COMMIT')

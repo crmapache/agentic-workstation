@@ -225,6 +225,17 @@ describe('публичная страница сквозь сервер', () => 
       message: { id: randomUUID(), uid: 'owner', by: '', time: 0, text: 'Because' },
     })
     expect((await visit(url, `/${key}/threads`, undefined, GUEST)).text).toContain('Because')
+    // Ответ агента гость видит под именем ИИ, а у автора он не считается чужим словом.
+    const message = { id: randomUUID(), uid: 'owner', by: '', time: 0, text: 'Fixed' }
+    await mac.service.act(id, { act: 'reply', threadId: thread, message }, 'claude')
+    const seen = (await visit(url, `/${key}/threads`, undefined, GUEST)).text
+    expect(seen).toContain('"by":"Claude","ai":"claude"')
+    expect(mac.service.threads(id)[0]?.messages.map((one) => one.by)).toEqual([
+      'Anna',
+      'Max',
+      'Claude',
+    ])
+    expect(mac.heard).toHaveBeenCalledTimes(1)
     mac.service.seen(id)
     expect(mac.service.cards()[0]?.fresh).toBe(false)
   })
