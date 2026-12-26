@@ -78,7 +78,9 @@ const TRACKER_WORDS: Record<TrackerCode, string> = {
   badTitle: 'A title is required: one line, not empty.',
   badDue:
     'The due date is not a real date: YYYY-MM-DD, optionally with a time HH:MM (00:00-23:59).',
-  badDay: 'The day of a group is not a real date: YYYY-MM-DD, or an empty string to clear it.',
+  notBoard:
+    'A weekly list has no columns to make or move: its columns are days, and the due of a card is its place. Columns belong to a kanban list.',
+  badTemplate: 'The template of a list is week or board.',
   badRepeat: `The repeat is wrong: unit is day, week, month or year, every is 1-${TRACKER_REPEAT_MAX}, weekdays are mon-sun, start is YYYY-MM-DD.`,
   badBlocker:
     'A card waits only for live cards of its own board - not for itself and not for a card that waits for it, directly or through others.',
@@ -88,8 +90,8 @@ const TRACKER_WORDS: Record<TrackerCode, string> = {
   badScenario:
     'The scenario binding is wrong: scenario_id is required, scope is project or user, inputs are texts.',
   tooLong: `Too long: a title, a subtitle or an obstacle takes up to ${TRACKER_LIMITS.title} characters, a description up to ${TRACKER_LIMITS.description}.`,
-  archived: 'The tracker project is archived: restore it first with tracker_restore_project.',
-  notArchived: 'The tracker project is not archived.',
+  archived: 'The list is archived: restore it first with tracker_restore_list.',
+  notArchived: 'The list is not archived.',
   locked:
     'The card is locked: its scenario is queued or running for it (locked: run), or has done it (locked: done). Only title, subtitle, description, in_progress and done can change. A card done by its scenario opens again with done false or in_progress true (in the same call is fine); a queued one has to leave its queue first.',
   emptyComment: 'A comment needs text or at least one file.',

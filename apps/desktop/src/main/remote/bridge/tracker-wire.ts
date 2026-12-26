@@ -1,4 +1,19 @@
-import type { TrackerCard, TrackerBoard, TrackerCardRef } from '@shared/tracker'
+import type {
+  TrackerCard,
+  TrackerList,
+  TrackerBoard,
+  TrackerGroup,
+  TrackerCardRef,
+} from '@shared/tracker'
+import {
+  dayTitle,
+  mondayOf,
+  shiftDate,
+  weekDates,
+  weekTitle,
+  dayGroupId,
+  weeksBetween,
+} from '@shared/tracker-days'
 
 import type {
   TrackerRefWire,
@@ -48,26 +63,99 @@ export const cardSummary = (card: TrackerCard): TrackerCardSummaryWire => ({
   checks: { open: card.checks.open, next: card.checks.next ? { ...card.checks.next } : null },
 })
 
-/** Доска проекта IDE: проекты трекера, потоки, колонки и карточки сверху вниз, как в окне. */
-export const boardWire = (board: TrackerBoard, clock: ClockFormatWire): TrackerBoardWire => ({
+const groupWire = (group: TrackerGroup) => ({
+  id: group.id,
+  title: group.title,
+  subtitle: group.subtitle,
+  day: group.day,
+  cards: group.tasks.map(cardSummary),
+  hiddenDone: 0,
+})
+
+/** Недель вперёд, даже пустых: на них ставят новую карточку; назад - только где что-то есть. */
+const WEEKS_AHEAD = 3
+const WEEKS_BACK = 4
+
+/** Какие недели едут телефону: последние прошлые, прошлые с несделанным, эта и следующие. */
+const shownWeeks = (list: TrackerList, today: string): string[] => {
+  const current = mondayOf(today)
+  const busy = new Map<string, boolean>()
+
+  for (const { day, tasks } of list.groups) {
+    if (day === null) continue
+
+    const monday = mondayOf(day)
+
+    busy.set(monday, busy.get(monday) === true || tasks.some((card) => !card.done))
+  }
+
+  const ahead = Array.from({ length: WEEKS_AHEAD + 1 }, (_, index) => shiftDate(current, 7 * index))
+  const past = [...busy].filter(
+    ([monday, open]) =>
+      monday > ahead[WEEKS_AHEAD]! ||
+      (monday < current && (open || weeksBetween(monday, current) <= WEEKS_BACK)),
+  )
+
+  return [...new Set([...past.map(([monday]) => monday), ...ahead])].sort()
+}
+
+/**
+ * Лист телефону - прежним видом «потоки с колонками» (ADR 0232, 0289): телефон и IDE обновляются
+ * врозь, а вид тот же, что у недель до листов. Неделя - поток из семи дней с датами, карточки без
+ * срока - своим потоком; канбан - один поток без названия.
+ */
+const flowsOf = (list: TrackerList, today: string): TrackerFlowWire[] => {
+  if (list.template === 'board')
+    return [{ id: list.id, title: '', subtitle: '', groups: list.groups.map(groupWire) }]
+
+  const days = new Map(list.groups.map((group) => [group.day, group]))
+  const undated = days.get(null)
+  const weeks = shownWeeks(list, today).map((monday) => ({
+    id: `${list.id}_w${monday}`,
+    title: weekTitle(monday),
+    subtitle: '',
+    groups: weekDates(monday).map((date) =>
+      groupWire(
+        days.get(date) ?? {
+          id: dayGroupId(list.id, date),
+          title: dayTitle(date),
+          subtitle: '',
+          isDay: true,
+          day: date,
+          done: false,
+          tasks: [],
+        },
+      ),
+    ),
+  }))
+
+  return undated
+    ? [
+        ...weeks,
+        { id: undated.id, title: undated.title, subtitle: '', groups: [groupWire(undated)] },
+      ]
+    : weeks
+}
+
+/** Доска проекта IDE: листы, недели или колонки и карточки сверху вниз; today - день машины. */
+export const boardWire = (
+  board: TrackerBoard,
+  clock: ClockFormatWire,
+  today: string,
+): TrackerBoardWire => ({
   clock,
-  projects: board.projects.map((project) => ({
-    id: project.id,
-    title: project.title,
-    flows: project.flows.map((flow) => ({
-      id: flow.id,
-      title: flow.title,
-      subtitle: flow.subtitle,
-      groups: flow.groups.map((group) => ({
-        id: group.id,
-        title: group.title,
-        subtitle: group.subtitle,
-        day: group.day,
-        cards: group.tasks.map(cardSummary),
-        hiddenDone: 0,
-      })),
-    })),
+  projects: board.lists.map((list) => ({
+    id: list.id,
+    title: list.title,
+    flows: flowsOf(list, today),
   })),
+})
+
+/** Где карточка лежит, словами: лист, неделя (у канбана - пусто) и колонка или день. */
+const placeOf = (list: TrackerList, group: TrackerGroup): TrackerPlaceWire => ({
+  project: list.title,
+  flow: group.day === null ? '' : weekTitle(mondayOf(group.day)),
+  group: group.title,
 })
 
 const withoutDone = (flow: TrackerFlowWire): TrackerFlowWire => ({
@@ -121,19 +209,11 @@ export const findCard = (
   board: TrackerBoard,
   cardId: string,
 ): { card: TrackerCard; place: TrackerPlaceWire; groupId: string } | null => {
-  for (const project of board.projects) {
-    for (const flow of project.flows) {
-      for (const group of flow.groups) {
-        const card = group.tasks.find((one) => one.id === cardId)
+  for (const list of board.lists) {
+    for (const group of list.groups) {
+      const card = group.tasks.find((one) => one.id === cardId)
 
-        if (card) {
-          return {
-            card,
-            place: { project: project.title, flow: flow.title, group: group.title },
-            groupId: group.id,
-          }
-        }
-      }
+      if (card) return { card, place: placeOf(list, group), groupId: group.id }
     }
   }
 
@@ -191,21 +271,15 @@ export const openTasks = (boards: readonly KeyedBoard[]): TrackerTaskWire[] => {
   const tasks: TrackerTaskWire[] = []
 
   for (const { projectKey, board } of boards) {
-    for (const project of board.projects) {
-      for (const flow of project.flows) {
-        for (const group of flow.groups) {
-          for (const card of group.tasks) {
-            const summary = cardSummary(card)
+    for (const list of board.lists) {
+      for (const group of list.groups) {
+        for (const card of group.tasks) {
+          const summary = cardSummary(card)
 
-            if (!hasOpenWork(summary) || seen.has(card.id)) continue
+          if (!hasOpenWork(summary) || seen.has(card.id)) continue
 
-            seen.add(card.id)
-            tasks.push({
-              ...summary,
-              projectKey,
-              place: { project: project.title, flow: flow.title, group: group.title },
-            })
-          }
+          seen.add(card.id)
+          tasks.push({ ...summary, projectKey, place: placeOf(list, group) })
         }
       }
     }

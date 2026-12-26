@@ -21,6 +21,7 @@ import type {
 } from '@shared/conversation'
 import type { FleetTranscript, VoiceNoticeCode, ConversationFeed } from '@shared/conversation-feed'
 import type { InboxItem, InboxOutcome, InboxActRequest, InboxReminderRequest } from '@shared/inbox'
+import type { InboxTidy } from '@shared/inbox-tidy'
 import type { CommandHint } from '@shared/message-draft'
 import type { AsideExchange } from '@shared/panel-extras'
 import type { ProviderId, ProviderInfo } from '@shared/providers'
@@ -385,6 +386,15 @@ export type PlanningPort = { sources: PlanningSources | null }
 /** Где лежит карточка трекера кнопки open: проект IDE с её доской и сама карточка. */
 export type InboxCard = { projectPath: string; cardId: string }
 
+/** Уборка ленты (InboxTidyDesk) и возврат одного закрытого ею (InboxService.putBack). */
+export type InboxTidySource = {
+  view: () => InboxTidy | null
+  start: () => void
+  drop: () => void
+  undo: () => void
+  putBack: (itemId: string) => void
+}
+
 /**
  * Уведомления IDE для телефона (ADR 0245): та же лента и те же нажатия, что у вида окна
  * (InboxService) - со всеми его защитами (двойное нажатие, закрытие до ответа прогону).
@@ -399,6 +409,8 @@ export type InboxSources = {
   remind: (request: InboxReminderRequest) => InboxOutcome
   /** Убрать закрытые из ленты (inbox:clearDone). */
   clearDone: () => unknown
+  /** Уборка ленты ИИ (ADR 0290): та же, что у окна, - начатую с телефона окно видит, и наоборот. */
+  tidy: InboxTidySource
   /**
    * Карточка по ссылке или номеру кнопки open (InboxCards.find): на чьей доске она лежит. Ищется
    * по проектам её пространства - доску проекту, у которого её нет, чтение не заводит. null - её

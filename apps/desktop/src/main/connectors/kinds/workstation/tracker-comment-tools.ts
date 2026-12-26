@@ -241,18 +241,16 @@ export const TRACKER_COMMENT_TOOLS: NativeTool<WorkstationPorts>[] = [
     run: async (args, ports, call) => {
       const place = trackerPlaceOf(args, call, ports)
       const board = await ports.tracker.board(place)
-      const cards = board.projects.flatMap((project) =>
-        project.flows.flatMap((flow) =>
-          flow.groups.flatMap((group) =>
-            group.tasks
-              .filter((card) => card.checks.open > 0)
-              .map((card) => ({ card, project: project.title, flow: flow.title })),
-          ),
+      const cards = board.lists.flatMap((list) =>
+        list.groups.flatMap((group) =>
+          group.tasks
+            .filter((card) => card.checks.open > 0)
+            .map((card) => ({ card, list: list.title, group: group.title })),
         ),
       )
       const checks = []
 
-      for (const { card, project, flow } of cards) {
+      for (const { card, list, group } of cards) {
         for (const comment of (await ports.tracker.comments(place, card.id)) ?? []) {
           if (comment.status !== 'open') continue
 
@@ -262,7 +260,7 @@ export const TRACKER_COMMENT_TOOLS: NativeTool<WorkstationPorts>[] = [
             ...(comment.due && isOverdue(comment.due) && { overdue: true }),
             text: comment.text,
             card: { id: card.id, number: card.number, title: card.title, link: cardLink(card.id) },
-            where: `${project} / ${flow}`,
+            where: `${list} / ${group}`,
           })
         }
       }

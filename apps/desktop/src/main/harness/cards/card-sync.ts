@@ -9,6 +9,7 @@ import {
   ITEM_CONTENT_MAX,
 } from '../harness.constants'
 import type { AskProvider } from '../../providers/ask-provider'
+import { judgingModel } from '../../service-ai/service-ai-model'
 import { jsonOf } from '../../providers/run-stream/ask-once'
 import type { CardSubject } from './card-prompt'
 import { cardsOf, cardsPrompt, CARDS_SCHEMA } from './card-prompt'
@@ -43,13 +44,6 @@ export const batchesOf = (jobs: readonly CardJob[]): CardJob[][] => {
   return batches
 }
 
-/**
- * Модель служебной работы для карточек: выбранная в Settings → AI, а у Claude Code без выбора -
- * Sonnet: карточку читает человек, и Haiku пишет её заметно суше.
- */
-const modelOf = (choice: ServiceAi): string =>
-  choice.model || (choice.provider === 'claude' ? 'sonnet' : '')
-
 export type SyncHost = {
   ask: AskProvider
   choice: () => ServiceAi
@@ -83,7 +77,7 @@ export const describe = async (
         language,
       ),
       schema: CARDS_SCHEMA,
-      model: modelOf(choice),
+      model: judgingModel(choice),
       effort: 'low',
       cwd: host.cwd,
       timeoutMs: BATCH_ASK_MS,

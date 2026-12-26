@@ -1,4 +1,4 @@
-/* global document, innerWidth, getComputedStyle, NodeFilter -- inspect() живёт в странице, а не в Node */
+/* global document, getComputedStyle, NodeFilter -- inspect() живёт в странице, а не в Node */
 import { mkdir, readFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
@@ -6,10 +6,13 @@ import { parseArgs } from 'node:util'
 import { chromium } from 'playwright-core'
 import { createServer } from 'vite'
 
+import { checkLeftovers } from './check-leftovers.mjs'
+
 /**
  * Страница артефакта на любой ширине - от телефона до большого экрана (ADR 0284): открыть витрину в
  * Chromium без окна, пройти по ширинам и найти, где текст вылез из своей рамки, налез на соседа,
- * обрезан, сжат в столбик по букве или страница поехала вбок.
+ * обрезан, сжат в столбик по букве или страница поехала вбок. И не осталось ли на живой странице пустоты
+ * после смены ширины и комментариев (check-leftovers.mjs).
  *
  *   pnpm --filter @agentic-workstation/artifact-kit widths                     витрина и тесная страница
  *   ... widths --file page.json                                               своя страница из файла
@@ -88,16 +91,16 @@ const inspect = () => {
     return null
   }
 
-  if (document.documentElement.scrollWidth - innerWidth > 1) {
+  // Ширина листа, а не окна: окно считает своей и полосу прокрутки, и вылезшее прячется под ней.
+  const room = document.documentElement.offsetWidth
+  if (document.documentElement.scrollWidth - room > 1) {
     const guilty = [...document.querySelectorAll('.aw-sheet *')].filter((node) => {
       const { right, width } = node.getBoundingClientRect()
-      if (right - innerWidth < 1 || width < 1) return false
+      if (right - room < 1 || width < 1) return false
       for (let one = node.parentElement; one; one = one.parentElement)
         if (one !== document.body && getComputedStyle(one).overflowX !== 'visible') return false
 
-      return ![...node.children].some(
-        (child) => child.getBoundingClientRect().right - innerWidth > 1,
-      )
+      return ![...node.children].some((child) => child.getBoundingClientRect().right - room > 1)
     })
     for (const node of guilty.slice(0, 5))
       add('wide', node, node.textContent ?? '', 'за краем окна')
@@ -259,6 +262,9 @@ try {
         seen.set(key, known)
       }
     }
+    const address = `http://127.0.0.1:${port}/demo.html?doc=${doc}`
+    for (const { kind, at, text, width } of await checkLeftovers(tab, address))
+      seen.set(`${kind} · ${at} · ${text}`, { widths: [width], more: 'пустота' })
     await tab.close()
     total += seen.size
     console.log(`\n${name}: ${seen.size ? `${seen.size} мест` : 'чисто'}`)

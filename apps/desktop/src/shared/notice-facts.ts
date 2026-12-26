@@ -61,12 +61,14 @@ const CLOSED_WORDS = {
   withdrawn: 'withdrawn: it is no longer asked, nobody answered it',
   cancelled: 'cancelled by the AI that posted it',
   answered: 'the person answered it',
+  tidied: 'an AI cleanup of the list: no longer relevant',
 } as const
 
 /** Чем закрыто: нажатая кнопка - названа, ответ на вопрос - словами ответа. */
 const closedBy = (item: InboxItem): string => {
   const outcome = outcomeOf(item)
 
+  if (item.tidied?.reason) return `${CLOSED_WORDS.tidied} (${quietLine(item.tidied.reason)})`
   if (outcome.kind === 'word') return CLOSED_WORDS[outcome.key]
   if (outcome.kind === 'action') return `the person pressed "${BUTTON_WORDS[outcome.key]}"`
 

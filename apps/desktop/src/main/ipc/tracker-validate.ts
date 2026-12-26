@@ -13,16 +13,12 @@ import { assertString } from './validate'
  * соберётся, пока его не впишут сюда (так уже терялись «решить» и «открыть снова»).
  */
 const OP_KINDS = {
-  'project.create': true,
-  'project.update': true,
-  'project.move': true,
-  'project.archive': true,
-  'project.restore': true,
-  'project.purge': true,
-  'flow.create': true,
-  'flow.update': true,
-  'flow.move': true,
-  'flow.delete': true,
+  'list.create': true,
+  'list.update': true,
+  'list.move': true,
+  'list.archive': true,
+  'list.restore': true,
+  'list.purge': true,
   'group.create': true,
   'group.update': true,
   'group.move': true,
@@ -40,8 +36,8 @@ const OP_KINDS = {
   undelete: true,
 } satisfies Record<TrackerOpKind, true>
 
-/** Поля со строкой-id: должны быть строкой, если есть. */
-const ID_FIELDS = ['id', 'projectId', 'flowId', 'groupId', 'cardId'] as const
+/** Поля со строкой (id и шаблон листа): должны быть строкой, если есть. */
+const ID_FIELDS = ['id', 'listId', 'groupId', 'cardId', 'template'] as const
 /** Поля «место»: строка или null. */
 const PLACE_FIELDS = ['beforeId'] as const
 /** Поля текста: строка, если есть. */
@@ -76,9 +72,17 @@ export const parseTrackerOp = (value: unknown): TrackerOp => {
   if (value.fields !== undefined && !isObject(value.fields))
     throw new Error('Поля карточки - не объект')
 
-  // Пункт комментария (ADR 0237): open - да или нет; срок проверяет сама правка (dueOf).
-  if (value.open !== undefined && typeof value.open !== 'boolean')
-    throw new Error('open - не да/нет')
+  // Пункт комментария (ADR 0237) открыт; колонка - сделанного (ADR 0289): да или нет.
+  for (const name of ['open', 'done'] as const) {
+    if (value[name] !== undefined && typeof value[name] !== 'boolean')
+      throw new Error(`${name} - не да/нет`)
+  }
+
+  if (
+    value.columns !== undefined &&
+    !(Array.isArray(value.columns) && value.columns.every(isObject))
+  )
+    throw new Error('columns - не список колонок')
 
   for (const name of ID_LISTS) {
     const list = value[name]

@@ -21,6 +21,13 @@ import { slotOrder } from './tracker-views'
 import { PROJECT_ARG } from './workstation-args'
 import { trackerError } from './workstation-words'
 
+/** Куда кладут карточки: колонка, недельный лист или его день. */
+const GROUP_ARG = {
+  type: 'string',
+  description:
+    'A column of a kanban list; for a weekly list the id of the list (the due of a card is its day, no due - "No date") or of its day.',
+}
+
 type NewCard = Partial<TrackerCardFields> & { title: string }
 
 /** Карточка пачки; steps - номера карточек той же пачки (с 1), которых она ждёт. */
@@ -143,9 +150,9 @@ export const TRACKER_CARD_TOOLS: NativeTool<WorkstationPorts>[] = [
     name: 'tracker_save_card',
     description: [
       'Create a card or change one (id: give only what changes; to move it use tracker_move).',
-      'A new card is a task at the end of a group (group_id); before_id puts it before that card instead.',
+      'A new card goes to the end of a group (group_id: a column of a kanban list; for a weekly list the id of the list - the due of the card is its day - or the id of a day); before_id puts it before that card instead.',
       'Did the work of a card the user gave you in the chat - close it yourself once it is done and checked: id and done: true. Something is left or waits for the user - keep it open and say what in a comment (tracker_comment).',
-      'A next step of the work is a task of the group; a task that can be done only after other tasks are (from any group or flow, even a check later that a task worked) waits for them: waits_for; what is not a card (an answer, a release, access) goes to obstacles, and you mark it done there when it happens. Until all of that is done it is blocked - it cannot be marked done or sent to a queue.',
+      'A next step of the work is a task of the same list; a task that can be done only after other tasks are (from any list, even a check later that a task worked) waits for them: waits_for; what is not a card (an answer, a release, access) goes to obstacles, and you mark it done there when it happens. Until all of that is done it is blocked - it cannot be marked done or sent to a queue.',
     ].join(' '),
     access: 'write',
     inputSchema: {
@@ -157,7 +164,7 @@ export const TRACKER_CARD_TOOLS: NativeTool<WorkstationPorts>[] = [
           description:
             'The card to change: its id, link aw://tracker/card/<id> or number (#412). Without it a new one is made.',
         },
-        group_id: { type: 'string' },
+        group_id: GROUP_ARG,
         before_id: { type: 'string' },
         ...CARD_FIELDS_SCHEMA,
       },
@@ -178,7 +185,9 @@ export const TRACKER_CARD_TOOLS: NativeTool<WorkstationPorts>[] = [
       const beforeId = stringArg(args, 'before_id') ?? null
 
       if (!groupId)
-        throw new ArgumentError('A new card needs group_id: it is a task of that group.')
+        throw new ArgumentError(
+          'A new card needs group_id: a column of a kanban list, a weekly list or its day.',
+        )
 
       if (beforeId) {
         checkBefore(await ports.tracker.board(place), beforeId, { kind: 'task', parentId: groupId })
@@ -196,7 +205,7 @@ export const TRACKER_CARD_TOOLS: NativeTool<WorkstationPorts>[] = [
     name: 'tracker_add_cards',
     description: [
       'Add tasks to the end of a group in one call: the way to turn a plan agreed in the chat into cards.',
-      'The steps of the plan are the tasks, in order (a new plan gets its own group, tracker_save_group). A task that can start only after others are done waits for them: waits_for (cards already on the board) or waits_for_steps (cards earlier in this call).',
+      'The steps of the plan are the tasks, in order. Into a weekly list each card goes to the day of its due. A task that can start only after others are done waits for them: waits_for (cards already on the board) or waits_for_steps (cards earlier in this call).',
       'Then send the group to a queue (tracker_send_to_queue) if its cards have scenarios.',
       'Every card is checked before the first one is made; if the board still refuses one, it stops there and says which and what was made.',
     ].join(' '),
@@ -205,7 +214,7 @@ export const TRACKER_CARD_TOOLS: NativeTool<WorkstationPorts>[] = [
       type: 'object',
       properties: {
         project: PROJECT_ARG,
-        group_id: { type: 'string' },
+        group_id: GROUP_ARG,
         cards: {
           type: 'array',
           description: `Tasks in order, up to ${BATCH_MAX}.`,

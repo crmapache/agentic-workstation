@@ -1,51 +1,35 @@
 import { it, expect, describe } from 'vitest'
 
-import type { TrackerCard, TrackerBoard, TrackerProject } from '@shared/tracker'
+import type { TrackerList, TrackerBoard } from '@shared/tracker'
 
+import { cardOf, listOf, columnOf } from '../tracker-fixture'
 import { foundOf } from './TrackerSearch.utils'
 
-const project = (id: string, title: string, cardId: string): TrackerProject => ({
-  id,
+const list = (id: string, title: string, cardId: string): TrackerList => ({
+  ...listOf(id, [columnOf(`${id}-g`, [cardOf(cardId)], { title: 'Среда' })]),
   title,
-  description: '',
-  flows: [
-    {
-      id: `${id}-f`,
-      title: 'Неделя',
-      subtitle: '',
-      groups: [
-        {
-          id: `${id}-g`,
-          title: 'Среда',
-          subtitle: '',
-          day: null,
-          tasks: [{ id: cardId } as TrackerCard],
-        },
-      ],
-    },
-  ],
 })
 
-const board = (...projects: TrackerProject[]): TrackerBoard => ({
+const board = (...lists: TrackerList[]): TrackerBoard => ({
   projectPath: '/p',
-  projects,
+  lists,
   archived: [],
 })
 
 describe('найденное с местом на доске', () => {
-  it('по порядку ответа, с вкладкой и путём; проект в пути - только когда вкладок несколько', () => {
-    const two = board(project('p1', 'Main', 'a'), project('p2', 'Входящие', 'b'))
+  it('по порядку ответа, с вкладкой и путём; лист в пути - только когда вкладок несколько', () => {
+    const two = board(list('p1', 'Main', 'a'), list('p2', 'Входящие', 'b'))
     const hits = [
       { cardId: 'b', snippet: null },
       { cardId: 'a', snippet: { place: 'comment' as const, text: 'нашлось' } },
     ]
 
     expect(foundOf(two, hits)).toMatchObject([
-      { card: { id: 'b' }, trackerProjectId: 'p2', path: 'Входящие › Неделя › Среда' },
-      { card: { id: 'a' }, trackerProjectId: 'p1', snippet: { text: 'нашлось' } },
+      { card: { id: 'b' }, listId: 'p2', path: 'Входящие › Среда' },
+      { card: { id: 'a' }, listId: 'p1', snippet: { text: 'нашлось' } },
     ])
-    expect(foundOf(board(project('p1', 'Main', 'a')), hits)).toMatchObject([
-      { card: { id: 'a' }, path: 'Неделя › Среда' },
+    expect(foundOf(board(list('p1', 'Main', 'a')), hits)).toMatchObject([
+      { card: { id: 'a' }, path: 'Среда' },
     ])
   })
 })

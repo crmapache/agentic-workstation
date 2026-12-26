@@ -10,6 +10,7 @@ import type {
   InboxProgressState,
 } from '@shared/inbox'
 import { isInboxAsking } from '@shared/inbox'
+import type { InboxTidied } from '@shared/inbox-tidy'
 import type { ProviderId } from '@shared/providers'
 import { isProviderId } from '@shared/providers'
 import { DAY_MS } from '@shared/time-units'
@@ -117,6 +118,9 @@ const progressOf = (raw: unknown): InboxProgress | null => {
   return state ? { state, runId: text(raw['runId'], 64), at: number(raw['at']) } : null
 }
 
+const tidiedOf = (raw: unknown): InboxTidied | null =>
+  isRecord(raw) ? { reason: text(raw['reason'], 300), wasRead: raw['wasRead'] === true } : null
+
 const originOf = (raw: unknown): InboxOrigin => {
   if (!isRecord(raw)) return { kind: 'none' }
 
@@ -167,6 +171,8 @@ export const itemOf = (raw: unknown): InboxItem | null => {
     readAt: number(raw['readAt']),
     doneAt: number(raw['doneAt']),
     outcome: text(raw['outcome'], 120),
+    tidied: tidiedOf(raw['tidied']),
+    keep: raw['keep'] === true,
     key: text(raw['key'], 200),
     quiet: raw['quiet'] === true,
     progress: progressOf(raw['progress']),
@@ -193,6 +199,29 @@ export const settleStale = (item: InboxItem, now: number): InboxItem => {
 /** Закрыть: чем (подпись кнопки или слово) и когда; закрытое не трогается. */
 export const closeItem = (item: InboxItem, outcome: string, now: number): InboxItem =>
   item.doneAt === 0 ? { ...item, doneAt: now, readAt: item.readAt || now, outcome } : item
+
+/** Закрыть уборкой ИИ (ADR 0290): с причиной и памятью, было ли прочитано, - чтобы вернуть как было. */
+export const tidyItem = (item: InboxItem, reason: string, now: number): InboxItem =>
+  item.doneAt === 0
+    ? { ...closeItem(item, 'tidied', now), tidied: { reason, wasRead: item.readAt !== 0 } }
+    : item
+
+/**
+ * Вернуть закрытое уборкой в ленту: открытым и таким же непрочитанным, как было. keep - человек вернул
+ * его сам, и следующая уборка его не тронет. Закрытое иначе (кнопкой, крестиком) не возвращается: его
+ * кнопка уже сработала.
+ */
+export const putBackItem = (item: InboxItem, keep: boolean): InboxItem =>
+  item.doneAt !== 0 && item.tidied
+    ? {
+        ...item,
+        doneAt: 0,
+        outcome: '',
+        readAt: item.tidied.wasRead ? item.readAt : 0,
+        tidied: null,
+        keep: item.keep || keep,
+      }
+    : item
 
 /**
  * Новые первыми; закрытые - не старше месяца и не больше DONE_KEPT, прочитанные открытые без

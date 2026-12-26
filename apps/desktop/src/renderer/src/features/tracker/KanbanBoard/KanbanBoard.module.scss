@@ -1,0 +1,182 @@
+@use '@agentic-workstation/ui/mixins' as *;
+
+// Высота строки шапки - чётными пикселями: счётчик и кнопки встают на середину без половинки.
+$head-line: round(calc(1em * var(--line-height-normal)), 2px);
+
+// Доска ростом с вид: листается вбок сама, а сверху вниз - каждая колонка своя.
+.board {
+  display: flex;
+  flex: 1;
+  align-items: flex-start;
+  gap: var(--space-3);
+  min-height: 0;
+  padding: var(--space-3) var(--size-panel-gutter);
+  overflow: auto hidden;
+}
+
+// Колонка - лист светлее страницы (ADR 0223): шириной с плитку и поля, не выше доски.
+.column {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  width: calc(var(--size-tile-min) + 2 * (var(--space-2) + var(--border-width)));
+  max-height: 100%;
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-xl);
+  background-color: var(--color-surface-panel);
+}
+
+.dragging {
+  opacity: var(--opacity-muted);
+}
+
+// Шапка - утопленной полосой сверху; линия под ней - у карточек, а не рамкой шапки: рамка сдвинула
+// бы её середину на полпикселя.
+.head {
+  display: flex;
+  flex: none;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-3);
+  border-radius: calc(var(--radius-xl) - var(--border-width))
+    calc(var(--radius-xl) - var(--border-width)) 0 0;
+  background-color: var(--color-surface-sunken);
+  font-size: var(--font-size-md);
+  line-height: $head-line;
+  cursor: grab;
+  user-select: none;
+}
+
+.doneMark {
+  @include mark-on-first-line(var(--size-icon-md));
+
+  display: flex;
+  flex: none;
+}
+
+.doneIcon {
+  display: block;
+  flex: none;
+  width: var(--size-icon-md);
+  height: var(--size-icon-md);
+  color: var(--color-success);
+}
+
+// Кнопка окна колонки: название и счётчик на одной базовой линии, под ними подзаголовок.
+.heading {
+  @include button-reset;
+
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(0, auto) minmax(0, 1fr);
+  align-items: baseline;
+  column-gap: var(--space-2);
+  min-width: 0;
+  text-align: left;
+  cursor: pointer;
+}
+
+.title {
+  @include truncate;
+  @include cap-centered;
+
+  color: var(--color-fg);
+  font-weight: var(--font-weight-semibold);
+}
+
+.count {
+  @include code-font;
+  @include cap-centered;
+
+  color: var(--color-fg-subtle);
+  font-size: var(--font-size-xs);
+}
+
+.subtitle {
+  @include truncate;
+
+  grid-column: 1 / 3;
+  color: var(--color-fg-muted);
+  font-size: var(--font-size-sm);
+}
+
+.tools {
+  @include control-on-line;
+
+  display: flex;
+  flex: none;
+  gap: var(--space-0-5);
+}
+
+// Пустая колонка - не щель: в неё ещё бросают первую карточку.
+.cards {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: calc(2 * var(--space-10));
+  padding: var(--space-2);
+  overflow-y: auto;
+  border-top: var(--border-width) solid var(--color-border);
+}
+
+.add {
+  display: flex;
+  flex: none;
+  padding: var(--space-2);
+  border-top: var(--border-width) solid var(--color-border);
+
+  > * {
+    flex: 1;
+    min-width: 0;
+  }
+}
+
+// Свёрнутая колонка - полоска ростом с доску: видно, что она есть и сколько в ней.
+.folded {
+  @include button-reset;
+  @include interactive-surface(var(--color-surface-raised), var(--color-surface-raised-hover));
+
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  align-self: stretch;
+  gap: var(--space-2);
+  width: calc(var(--size-control-lg) + var(--space-2));
+  padding: var(--space-3) 0;
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-xl);
+  background-color: var(--color-surface-sunken);
+}
+
+.over.over {
+  border-color: var(--color-accent-border);
+  background-color: var(--color-accent-soft);
+}
+
+.foldedCount {
+  @include code-font;
+
+  color: var(--color-fg-muted);
+  font-size: var(--font-size-xs);
+}
+
+.foldedTitle {
+  @include truncate;
+
+  min-height: 0;
+  color: var(--color-fg);
+  font-weight: var(--font-weight-semibold);
+  writing-mode: vertical-rl;
+}
+
+.newColumn {
+  display: flex;
+  flex: none;
+  width: var(--size-tile-min);
+
+  > * {
+    flex: 1;
+    min-width: 0;
+  }
+}

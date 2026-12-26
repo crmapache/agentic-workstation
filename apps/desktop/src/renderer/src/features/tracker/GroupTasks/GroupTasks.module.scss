@@ -1,0 +1,24 @@
+.tasks {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+// Низ группы: кнопка спрятанного и «Add task» во всю ширину - сюда же бросают карточку в конец.
+.end {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+
+  > * {
+    min-width: 0;
+  }
+
+  // Ни кнопки, ни поля - зазора под последней карточкой нет, а место броска остаётся.
+  &:empty {
+    margin-top: calc(-1 * var(--space-2));
+  }
+}

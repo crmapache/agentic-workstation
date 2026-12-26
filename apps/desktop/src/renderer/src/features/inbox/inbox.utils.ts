@@ -5,8 +5,10 @@ import { isInboxOpen, isInboxAsking, isInboxScheduled } from '@shared/inbox'
 import { PREVIEW_MAX, PREVIEW_LINES, TOAST_HIDE_MS } from './inbox.constants'
 import type { InboxTab } from './inbox.types'
 
+type InboxItems = Pick<InboxState, 'items'>
+
 /** Уведомления вкладки: входящие и закрытые - новые первыми, запланированные - ближние первыми. */
-export const itemsOf = (state: InboxState | undefined, tab: InboxTab): InboxItem[] => {
+export const itemsOf = (state: InboxItems | undefined, tab: InboxTab): InboxItem[] => {
   const items = state?.items ?? []
 
   if (tab === 'open') return items.filter((item) => isInboxOpen(item))
@@ -27,7 +29,7 @@ export const toastCloseMs = (item: InboxItem): number | undefined =>
     ? undefined
     : TOAST_HIDE_MS
 
-export const tabCounts = (state: InboxState | undefined): Record<InboxTab, number> => ({
+export const tabCounts = (state: InboxItems | undefined): Record<InboxTab, number> => ({
   open: itemsOf(state, 'open').length,
   scheduled: itemsOf(state, 'scheduled').length,
   done: itemsOf(state, 'done').length,

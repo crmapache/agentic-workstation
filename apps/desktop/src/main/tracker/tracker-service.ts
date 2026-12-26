@@ -1,4 +1,4 @@
-import type { TrackerOp, TrackerBoard, TrackerOutcome } from '@shared/tracker'
+import type { TrackerOp, TrackerBoard, TrackerCardRef, TrackerOutcome } from '@shared/tracker'
 import type { TrackerAuthor, TrackerComment } from '@shared/tracker-comments'
 import type { TrackerSearchResult } from '@shared/tracker-search'
 
@@ -10,15 +10,17 @@ import { logText, commentsOf } from './tracker-comments-view'
 import { TrackerError } from './tracker-fields'
 import { healFollowUps } from './tracker-follow-ups'
 import { healOrphans } from './tracker-heal'
+import { healLists } from './tracker-lists-heal'
 import { healNumbers, cardWithNumber } from './tracker-numbers'
 import { applyOp } from './tracker-ops'
 import type { RecordKind, TrackerRecord } from './tracker-records'
+import { flagOf } from './tracker-records'
 import { searchCards } from './tracker-search'
 import type { TrackerPlace } from './tracker-spaces'
 import { findSpace, resolveSpace, mergeTwinSpaces } from './tracker-spaces'
 import { TrackerTree } from './tracker-tree'
 import type { CardLocal, RunStateOf } from './tracker-view'
-import { boardOf, expiredArchives } from './tracker-view'
+import { boardOf, cardRef, expiredArchives } from './tracker-view'
 
 export type TrackerEvents = {
   /** Доска проекта поменялась (своя правка, облако, очередь сценариев). */
@@ -48,7 +50,7 @@ export type TrackerOptions = {
 /** Человек в окне IDE: автор правки по умолчанию. */
 const PERSON: TrackerAuthor = { kind: 'person' }
 
-/** Как часто трекер сам удаляет проекты, пролежавшие в архиве свой срок. */
+/** Как часто трекер сам удаляет листы, пролежавшие в архиве свой срок. */
 const PURGE_EVERY_MS = 6 * 60 * 60 * 1000
 
 /**
@@ -95,15 +97,23 @@ export class TrackerService {
       // облака, и заведённые прежней версией на другом компьютере.
       healFollowUps(options.book)
 
+      // Потоки прежних версий - листами (ADR 0289): пришедшее - только по сверенной копии, у
+      // приехавшей по частям недели колонок ещё нет, и перевод принял бы её за канбан. Своё - по
+      // целой книге: возвращённый из архива проект переводится сразу и без связи.
+      if (this.isSettled || (change === 'local' && options.book.isWhole)) healLists(options.book)
+
       // Номера (ADR 0229) - после любой перемены: возвращённая карточка без номера получает его
       // сразу. Только по сверенной копии: иначе машина раздала бы номера карточкам, номера
       // которых уже лежат в облаке.
-      if (this.synced) healNumbers(options.book)
+      if (this.isSettled) healNumbers(options.book)
 
       this.scheduleRedraw()
     })
     this.synced = options.waitForSync !== true
+    if (this.synced) options.book.markWhole()
     healFollowUps(options.book)
+    // Целая книга переводится сразу, не дожидаясь связи: иначе доска открылась бы пустой.
+    if (options.book.isWhole) healLists(options.book)
     if (this.synced) healNumbers(options.book)
     this.purgeExpired()
     this.purging = setInterval(() => this.purgeExpired(), PURGE_EVERY_MS)
@@ -179,6 +189,20 @@ export class TrackerService {
   /** id живой карточки с номером (ADR 0229); null - такой нет. Ничего не заводит, как pathsOf. */
   cardByNumber(number: number): string | null {
     return cardWithNumber(this.book.records(), number)
+  }
+
+  /**
+   * Живые карточки по id - название, номер и сделана ли: уборке уведомлений (ADR 0290) важно, есть ли
+   * ещё дело, к которому ведёт уведомление. Ничего не заводит, как pathsOf.
+   */
+  cardRefs(ids: readonly string[]): TrackerCardRef[] {
+    const tree = new TrackerTree(this.book.records())
+
+    return ids.flatMap((id) => {
+      const record = tree.alive(id, 'card')
+
+      return record ? [cardRef(record, flagOf(record, 'done'))] : []
+    })
   }
 
   /**
@@ -266,9 +290,11 @@ export class TrackerService {
    * roundStartedAt - начало захода сверки: заход, начатый раньше, чем копия устарела, не в счёт.
    */
   markSynced(roundStartedAt = Number.POSITIVE_INFINITY) {
-    if (this.synced || roundStartedAt < this.staleSince) return
+    if (this.isSettled || roundStartedAt < this.staleSince) return
 
     this.synced = true
+    this.book.markWhole()
+    healLists(this.book)
     healNumbers(this.book)
     this.purgeExpired()
   }
@@ -281,6 +307,11 @@ export class TrackerService {
   markStale() {
     this.synced = false
     this.staleSince = this.now()
+  }
+
+  /** Сверена и лежит целиком: сразу после смены аккаунта его доски ещё в пути. */
+  private get isSettled(): boolean {
+    return this.synced && this.book.isWhole
   }
 
   get isSynced(): boolean {

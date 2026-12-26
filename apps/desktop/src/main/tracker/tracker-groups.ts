@@ -1,0 +1,104 @@
+import type { TrackerTemplate } from '@shared/tracker'
+import { dayTitle, dayGroupId, dayGroupOf } from '@shared/tracker-days'
+
+import type { TrackerBook } from './tracker-book'
+import { rankBefore } from './tracker-rank'
+import type { TrackerRecord } from './tracker-records'
+import { refOf, flagOf, textOf, valueOf, dueDateOf } from './tracker-records'
+import type { TrackerTree } from './tracker-tree'
+
+/**
+ * Места карточек (ADR 0289): колонка канбана или день недельного листа. Записи у дня нет, поэтому
+ * всё, что принимает id группы, узнаёт её здесь, а не ищет запись group само.
+ */
+
+/** Шаблон листа; лист прежней версии IDE, ещё не переведённый healLists, - канбан. */
+export const templateOf = (list: TrackerRecord): TrackerTemplate =>
+  valueOf(list, 'template') === 'week' ? 'week' : 'board'
+
+/**
+ * Группа доски. holder - запись, на которую ссылается карточка (поле group): колонка или сам
+ * недельный лист. date - день; null - карточки без срока; undefined - недельный лист без дня:
+ * карточка встаёт на день своего срока.
+ */
+export type GroupPlace =
+  | { kind: 'column'; id: string; holder: TrackerRecord }
+  | { kind: 'day'; id: string; holder: TrackerRecord; date: string | null | undefined }
+
+/**
+ * Живая группа по её id: колонка, день или недельный лист; null - такой нет. Колонка прежней доски
+ * под потоком (её неделя уже переведена) - не место: на доске её нет.
+ */
+export const groupOn = (tree: TrackerTree, id: string): GroupPlace | null => {
+  const column = tree.alive(id, 'group')
+
+  if (column && tree.alive(refOf(column, 'flow') ?? '', 'project'))
+    return { kind: 'column', id, holder: column }
+
+  const day = dayGroupOf(id)
+  const list = tree.alive(day?.listId ?? id, 'project')
+
+  return list && templateOf(list) === 'week'
+    ? { kind: 'day', id, holder: list, date: day ? day.date : undefined }
+    : null
+}
+
+/** Название группы: колонки - своё, дня - датой, недельного листа - листа. */
+export const groupTitle = (place: GroupPlace): string =>
+  place.kind === 'column' || place.date === undefined
+    ? textOf(place.holder, 'title')
+    : dayTitle(place.date)
+
+/** id группы, в которой карточка стоит на доске. */
+export const groupIdOf = (tree: TrackerTree, card: TrackerRecord): string => {
+  const holder = refOf(card, 'group') ?? ''
+
+  return tree.alive(holder, 'project') ? dayGroupId(holder, dueDateOf(card)) : holder
+}
+
+/** Колонка сделанного у листа канбана; null - её нет, сделанное гаснет на своём месте. */
+export const doneColumn = (tree: TrackerTree, listId: string): TrackerRecord | null =>
+  tree.children(listId, 'group').find(({ record }) => flagOf(record, 'done'))?.record ?? null
+
+/** Поставить карточку первой в колонку. */
+const putFirst = (
+  book: TrackerBook,
+  tree: TrackerTree,
+  card: TrackerRecord,
+  column: string,
+  extra: Record<string, unknown> = {},
+) => {
+  const tasks = tree.tasks(column).filter((one) => one.id !== card.id)
+
+  book.write(
+    card.id,
+    { group: column, rank: rankBefore(tasks, tasks[0]?.id ?? null), ...extra },
+    true,
+  )
+}
+
+/**
+ * Галочка и колонка сделанного - одно и то же (ADR 0289): сделанная карточка переезжает в неё
+ * первой (свежее - сверху) и помнит, откуда, а открытая снова - возвращается туда. На недельном
+ * листе и на канбане без такой колонки карточка остаётся на месте. Зовётся после записи отметки.
+ */
+export const followDone = (book: TrackerBook, tree: TrackerTree, card: TrackerRecord) => {
+  const column = tree.alive(refOf(card, 'group') ?? '', 'group')
+  const listId = column ? refOf(column, 'flow') : null
+  const isDone = flagOf(card, 'done')
+
+  if (!column || !listId || flagOf(column, 'done') === isDone) return
+
+  if (isDone) {
+    const target = doneColumn(tree, listId)
+
+    if (target) putFirst(book, tree, card, target.id, { cameFrom: column.id })
+
+    return
+  }
+
+  const open = tree.children(listId, 'group').filter(({ record }) => !flagOf(record, 'done'))
+  const target = open.find(({ id }) => id === refOf(card, 'cameFrom')) ?? open[0]
+
+  if (target) putFirst(book, tree, card, target.id)
+}

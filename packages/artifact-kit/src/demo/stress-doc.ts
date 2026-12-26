@@ -79,6 +79,14 @@ const TABLE: Loose = {
   ]),
 }
 
+/** Две точки на весь ряд: полоса под курсор у каждой - шириной с рисунок. */
+const TWO_POINTS: Loose[] = ['lines', 'areas'].map((type) => ({
+  type,
+  title: 'Было и стало',
+  cats: ['Ноябрь', 'Декабрь'],
+  series: [{ name: 'Обращения', values: [120, 340] }],
+}))
+
 const LAYOUT: readonly BlockType[] = ['section', 'group', 'pair', 'tabs', 'stats', 'notes']
 export const INNER = Object.keys(BLOCKS)
   .filter(isBlockType)
@@ -111,6 +119,7 @@ export const stressDoc = {
     section('Та же схема в широкой', 'main', CRAMPED),
     section('И в узкой', 'side', CRAMPED),
     section('Длинный путь', 'full', LONG_PATH, WIDE_LANES),
+    ...TWO_POINTS.map((block) => section('Две точки', 'full', block)),
     section('Половина', 'half', LONG_PATH),
     section('Половина с таблицей', 'half', TABLE),
     {

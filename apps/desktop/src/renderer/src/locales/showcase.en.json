@@ -148,6 +148,7 @@
     "codeField": "One-time code: typing, wrong, disabled"
   },
   "samples": {
+    "tabName": "Tab name",
     "iconLabel": "Icon",
     "iconAuto": "Automatic",
     "iconAutoHint": "By name and website",

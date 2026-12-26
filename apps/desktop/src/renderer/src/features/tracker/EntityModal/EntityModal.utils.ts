@@ -1,57 +1,30 @@
 import type { TrackerOp } from '@shared/tracker'
 
-import type { EntityModalProps } from './EntityModal.types'
-
-/** Тексты окна и день группы: что было при открытии и что стало. */
-type EntityTexts = {
-  opened: { title: string; subtitle: string; day: string | null }
-  title: string
-  subtitle: string
-  day: string | null
-}
+import type { EntityTexts, EntityModalProps } from './EntityModal.types'
 
 /**
- * Правка, которой окно сохраняет проект, поток или группу. Правка существующего уносит только
- * тронутые поля: нетронутое поле не перебьёт правку другого компьютера, сделанную, пока окно
- * было открыто. null - менять нечего.
+ * Правка, которой окно сохраняет лист или колонку. Уносит только тронутые поля: нетронутое не
+ * перебьёт правку другого компьютера, сделанную, пока окно было открыто. null - менять нечего.
  */
 export const entityOp = (
   editor: EntityModalProps['editor'],
-  { opened, title, subtitle, day }: EntityTexts,
+  opened: EntityTexts,
+  now: EntityTexts,
 ): TrackerOp | null => {
-  const newTitle = title === opened.title ? undefined : title
-  const newSubtitle = subtitle === opened.subtitle ? undefined : subtitle
-  // День есть только у группы (ADR 0181).
-  const newDay = editor.kind !== 'group' || day === opened.day ? undefined : day
-  const untouched = newTitle === undefined && newSubtitle === undefined && newDay === undefined
+  const title = now.title === opened.title ? {} : { title: now.title }
+  const isSame = now.subtitle === opened.subtitle
 
-  if (editor.kind === 'project') {
-    if (!editor.id) return { kind: 'project.create', title, description: subtitle }
+  if (editor.kind === 'list') {
+    const fields = { ...title, ...(isSame ? {} : { description: now.subtitle }) }
 
-    return untouched
-      ? null
-      : {
-          kind: 'project.update',
-          id: editor.id,
-          ...(newTitle === undefined ? {} : { title: newTitle }),
-          ...(newSubtitle === undefined ? {} : { description: newSubtitle }),
-        }
+    return Object.keys(fields).length > 0 ? { kind: 'list.update', id: editor.id, ...fields } : null
   }
 
-  if (!editor.id)
-    return editor.kind === 'flow'
-      ? { kind: 'flow.create', projectId: editor.projectId, title, subtitle }
-      : { kind: 'group.create', flowId: editor.flowId, title, subtitle, day }
-
-  if (untouched) return null
-
-  const texts = {
-    id: editor.id,
-    ...(newTitle === undefined ? {} : { title: newTitle }),
-    ...(newSubtitle === undefined ? {} : { subtitle: newSubtitle }),
+  const fields = {
+    ...title,
+    ...(isSame ? {} : { subtitle: now.subtitle }),
+    ...(now.done === null || now.done === opened.done ? {} : { done: now.done }),
   }
 
-  return editor.kind === 'flow'
-    ? { kind: 'flow.update', ...texts }
-    : { kind: 'group.update', ...texts, ...(newDay === undefined ? {} : { day: newDay }) }
+  return Object.keys(fields).length > 0 ? { kind: 'group.update', id: editor.id, ...fields } : null
 }

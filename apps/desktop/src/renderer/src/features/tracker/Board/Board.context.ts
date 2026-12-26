@@ -9,6 +9,8 @@ export type BoardContextValue = {
   press: (event: MouseEvent<HTMLElement>, source: DragSource) => void
   /** id того, что несут сейчас: его место на доске - бледное. */
   draggingId: string | null
+  /** Полоска под рукой с карточкой (свёрнутая колонка, день, «No date»): она подсвечена. */
+  overId: string | null
   /** Карточка, к которой доска встаёт и которую подсвечивает; null - никакая. */
   reveal: TrackerReveal | null
   /** Местная полночь сегодня: срок «сегодня» и «просрочен». */

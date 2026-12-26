@@ -104,6 +104,16 @@ export const useInboxActions = () => {
     queryClient.setQueryData(QUERY_KEYS.inbox, await invoke('inbox:clearDone'))
   }
 
+  /** Уборка ленты ИИ (ADR 0290): начать или повторить, отменить или убрать итог, вернуть закрытое. */
+  const tidy = async (channel: 'inbox:tidy' | 'inbox:dropTidy' | 'inbox:undoTidy') => {
+    queryClient.setQueryData(QUERY_KEYS.inbox, await invoke(channel))
+  }
+
+  /** Вернуть в ленту одно закрытое уборкой. */
+  const putBack = async (itemId: string) => {
+    queryClient.setQueryData(QUERY_KEYS.inbox, await invoke('inbox:putBack', { itemId }))
+  }
+
   const remind = async (request: InboxReminderRequest) =>
     took(await invoke('inbox:remind', request))
 
@@ -123,5 +133,5 @@ export const useInboxActions = () => {
     }
   }
 
-  return { act, dismiss, markRead, clearDone, remind, openProject }
+  return { act, dismiss, markRead, clearDone, tidy, putBack, remind, openProject }
 }

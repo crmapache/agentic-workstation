@@ -10,6 +10,7 @@ import {
 } from '@shared/tracker-repeat'
 
 import type { TrackerBook } from './tracker-book'
+import { followDone } from './tracker-groups'
 import { flagOf } from './tracker-records'
 import type { TrackerRecord } from './tracker-records'
 import type { TrackerTree } from './tracker-tree'
@@ -78,7 +79,7 @@ export const timingOf = (
  * задачи, которые её ждут, этот круг отпускает (released, ADR 0230): иначе они ждали бы её вечно -
  * сделанной она не бывает. Сделанные из них снова открыты - их черёд в новом круге. sentAt - когда её
  * отправили прогоном, если отмечает очередь (nextRepeat); сделанная очередью закрыта на правку
- * (doneByRun, ADR 0110). Ответ - что вернёт «Undo»; null - обычная карточка, она просто сделана.
+ * (doneByRun, ADR 0110). На канбане с колонкой сделанного карточка уезжает в неё (ADR 0289). Ответ - что вернёт «Undo»; null - обычная карточка, она просто сделана.
  */
 export const completeCard = (
   book: TrackerBook,
@@ -94,6 +95,7 @@ export const completeCard = (
 
   if (!repeat || !due) {
     book.write(card.id, { done: true, doneAt: now, doneByRun: sentAt !== null, doing: false }, true)
+    followDone(book, tree, card)
 
     return null
   }
@@ -113,7 +115,10 @@ export const completeCard = (
     book.write(one.id, { released: { ...releasedOf(one), [card.id]: dueKey(due) } }, true)
   }
 
-  for (const id of reopened) book.write(id, { done: false, doneAt: null, doneByRun: false }, true)
+  for (const one of waiting.filter(({ id }) => reopened.includes(id))) {
+    book.write(one.id, { done: false, doneAt: null, doneByRun: false }, true)
+    followDone(book, tree, one)
+  }
 
   // Сначала снова сделанные ждущие, потом прежний срок: со сроком назад круг их уже не отпускает, и
   // «сделано» ждущей отказало бы.

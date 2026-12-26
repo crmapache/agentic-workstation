@@ -109,7 +109,7 @@ describe('отправка в очередь', () => {
     const build = await kit.card('Сборка', {})
     const summary = await kit.card('Итог', {}, { blockedBy: [note, build] })
     const queuesOf = async () =>
-      (await kit.service.board(PLACE)).projects[0]?.flows[0]?.groups[0]?.tasks
+      (await kit.service.board(PLACE)).lists[0]?.groups[0]?.tasks
         .find((card) => card.id === summary)
         ?.blockers.map((one) => one.queueId)
 
@@ -217,7 +217,7 @@ describe('отправка в очередь', () => {
     expect(again).toMatchObject({ ok: true, placeholders: [] })
     expect(queue.items.map((item) => item.placeholder === true)).toEqual([true, false, false])
 
-    const note = (await kit.service.board(PLACE)).projects[0]?.flows[0]?.groups[0]?.tasks[0]
+    const note = (await kit.service.board(PLACE)).lists[0]?.groups[0]?.tasks[0]
 
     expect([note?.title, note?.done]).toEqual(['О колонке', false])
 
@@ -298,18 +298,18 @@ describe('статус карточки', () => {
 
     item.state = 'running'
     kit.runs.queuesChanged()
-    let task = (await kit.service.board(PLACE)).projects[0]?.flows[0]?.groups[0]?.tasks[0]
+    let task = (await kit.service.board(PLACE)).lists[0]?.groups[0]?.tasks[0]
 
     expect([task?.done, task?.run?.state]).toEqual([false, 'running'])
 
     item.state = 'done'
     kit.runs.queuesChanged()
-    task = (await kit.service.board(PLACE)).projects[0]?.flows[0]?.groups[0]?.tasks[0]
+    task = (await kit.service.board(PLACE)).lists[0]?.groups[0]?.tasks[0]
     expect([task?.done, task?.doneAt, task?.run?.state]).toEqual([true, 7000, 'done'])
 
     await kit.apply({ kind: 'card.update', id: a, fields: { done: false } })
     kit.runs.queuesChanged()
-    task = (await kit.service.board(PLACE)).projects[0]?.flows[0]?.groups[0]?.tasks[0]
+    task = (await kit.service.board(PLACE)).lists[0]?.groups[0]?.tasks[0]
     expect(task?.done).toBe(false)
   })
 
@@ -335,7 +335,7 @@ describe('статус карточки', () => {
     if (item) item.state = 'done'
     kit.runs.queuesChanged()
 
-    const task = (await kit.service.board(PLACE)).projects[0]?.flows[0]?.groups[0]?.tasks[0]
+    const task = (await kit.service.board(PLACE)).lists[0]?.groups[0]?.tasks[0]
 
     expect([task?.done, task?.due?.date, task?.run?.state]).toEqual([false, '2026-11-23', 'done'])
     // Сделанный прогон не держит карточку: в следующий срок она уходит снова.
@@ -363,7 +363,7 @@ describe('статус карточки', () => {
     if (item) item.state = 'failed'
     kit.runs.queuesChanged()
 
-    const task = (await kit.service.board(PLACE)).projects[0]?.flows[0]?.groups[0]?.tasks[0]
+    const task = (await kit.service.board(PLACE)).lists[0]?.groups[0]?.tasks[0]
 
     expect([task?.done, task?.run?.state]).toEqual([false, 'failed'])
   })
@@ -388,7 +388,7 @@ describe('статус карточки', () => {
     queue.closedAt = 1
     kit.runs.queuesChanged()
 
-    const task = (await kit.service.board(PLACE)).projects[0]?.flows[0]?.groups[0]?.tasks[0]
+    const task = (await kit.service.board(PLACE)).lists[0]?.groups[0]?.tasks[0]
 
     expect(task?.run?.state).toBe('gone')
     expect((await send()).ok).toBe(true)

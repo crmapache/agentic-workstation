@@ -157,7 +157,7 @@ const scopedTasks = (tasks: TasksPort, allowed: (path: string) => boolean): Task
 }
 
 /**
- * Трекер - только доски разрешённых проектов. id карточек, групп и потоков чужой доски сервис и
+ * Трекер - только доски разрешённых проектов. id карточек, колонок и листов чужой доски сервис и
  * так отклоняет (wrongBoard): доска - пространство проекта, а не общий список.
  */
 const scopedTracker = (tracker: TrackerPort, allowed: (path: string) => boolean): TrackerPort => {

@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next'
 
 import { ClosableTab } from '@agentic-workstation/ui/ClosableTab'
+import { TabNameField } from '@agentic-workstation/ui/TabNameField'
 
 import styles from '../ComponentsView.module.scss'
 import { Specimen } from '../../Specimen/Specimen'
@@ -8,7 +9,7 @@ import { Specimen } from '../../Specimen/Specimen'
 /**
  * Полоса разговоров (ClosableTab width="grow"): группа с выбранной головой и форком со
  * ступенью отступа, длинное имя, обрезанное посередине, и вкладки, позвавшие человека
- * цветом повода - успех, внимание, ошибка. Ниже - последняя пустая вкладка: закрывать нечего,
+ * цветом повода - успех, внимание, ошибка, и вкладка, которую переименовывают (TabNameField). Ниже - последняя пустая вкладка: закрывать нечего,
  * крестика нет (closable).
  */
 export const TabStripSpecimen = () => {
@@ -68,6 +69,22 @@ export const TabStripSpecimen = () => {
           active={false}
           label={t('samples.otherItem')}
           closeLabel={t('samples.close')}
+          onActivate={noop}
+          onClose={noop}
+        />
+        <ClosableTab
+          width="grow"
+          active={false}
+          label={t('samples.chatTitle')}
+          closeLabel={t('samples.close')}
+          editor={
+            <TabNameField
+              title={t('samples.chatTitle')}
+              label={t('samples.tabName')}
+              maxLength={100}
+              onDone={noop}
+            />
+          }
           onActivate={noop}
           onClose={noop}
         />

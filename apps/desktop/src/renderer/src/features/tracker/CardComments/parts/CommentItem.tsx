@@ -7,7 +7,7 @@ import {
   CircleDot,
   RotateCcw,
   CircleCheck,
-  MessageSquare,
+  MessageCircle,
 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
@@ -60,7 +60,7 @@ export const CommentItem = ({ comment, editing, today, actions }: CommentItemPro
         ? [
             {
               key: 'log',
-              icon: MessageSquare,
+              icon: MessageCircle,
               label: t('tracker.comments.makeLog'),
               onSelect: () => actions.setOpen(false),
             },

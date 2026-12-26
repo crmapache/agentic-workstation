@@ -161,3 +161,64 @@ describe('ответы уведомлений с телефона (ADR 0259)', (
     })
   })
 })
+
+describe('уборка ленты ИИ с телефона (ADR 0290)', () => {
+  it('начать, отменить, вернуть всё и одно - теми же действиями, что у окна', async () => {
+    const { command, inbox } = inboxSetup()
+
+    inbox.state.items = [
+      noticeOf({
+        id: uuid(1),
+        doneAt: 2000,
+        outcome: 'tidied',
+        tidied: { reason: 'The call is over', wasRead: false },
+      }),
+    ]
+
+    for (const name of ['inbox.tidy', 'inbox.dropTidy', 'inbox.undoTidy'] as const) {
+      expect(await command(name, {})).toMatchObject({ ok: true })
+    }
+
+    expect(await command('inbox.putBack', { itemId: uuid(1) })).toMatchObject({ ok: true })
+    expect(inbox.calls).toEqual([['tidy'], ['dropTidy'], ['undoTidy'], ['putBack', uuid(1)]])
+
+    // Закрытое человеком телефон не вернёт: его кнопка уже сработала.
+    inbox.state.items = [noticeOf({ id: uuid(1), doneAt: 2000, outcome: 'dismissed' })]
+    expect(await command('inbox.putBack', { itemId: uuid(1) })).toMatchObject({
+      code: 'refused',
+      detail: 'noticeGone',
+    })
+  })
+
+  it('лента несёт ход уборки, есть ли что разбирать и причину закрытого; пути - метками', async () => {
+    const { command, inbox } = inboxSetup()
+    const list = async () => dataOf<InboxListWire>(await command('inbox.list', {}))
+
+    inbox.state.items = [
+      noticeOf({ id: uuid(1), kind: 'question' }),
+      noticeOf({
+        id: uuid(2),
+        doneAt: 2000,
+        outcome: 'tidied',
+        tidied: { reason: 'The call is over', wasRead: false },
+      }),
+    ]
+
+    const data = await list()
+
+    expect(data.tidy).toEqual({ can: false, now: null })
+    expect(data.items.map((item) => item.tidied)).toEqual([null, { reason: 'The call is over' }])
+
+    inbox.state.items = [noticeOf({ id: uuid(1) })]
+    inbox.state.tidy = {
+      state: 'failed',
+      error: 'noAnswer',
+      detail: `cannot read ${PROJECT_PATH}/x`,
+    }
+
+    expect((await list()).tidy).toEqual({
+      can: true,
+      now: { state: 'failed', error: 'noAnswer', detail: 'cannot read {project}/x' },
+    })
+  })
+})

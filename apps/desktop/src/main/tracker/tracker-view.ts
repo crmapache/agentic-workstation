@@ -2,8 +2,10 @@ import { isRecord } from '@shared/records'
 import type {
   TrackerDue,
   TrackerCard,
+  TrackerList,
   TrackerLock,
   TrackerBoard,
+  TrackerGroup,
   TrackerRepeat,
   TrackerBlocker,
   TrackerCardRef,
@@ -13,16 +15,18 @@ import type {
   TrackerScenario,
 } from '@shared/tracker'
 import { isInQueue, TRACKER_PRIORITIES, TRACKER_ARCHIVE_DAYS } from '@shared/tracker'
+import { dayTitle, dayGroupId } from '@shared/tracker-days'
 import { dueKey } from '@shared/tracker-repeat'
 import { isHeld } from '@shared/tracker-waits'
 
 import type { RunLink, AutoRunLink } from './tracker-book'
 import { checksOf } from './tracker-comments-view'
-import { dayOf, dueOf, repeatOf, scenarioOf } from './tracker-fields'
+import { dueOf, repeatOf, scenarioOf } from './tracker-fields'
+import { templateOf } from './tracker-groups'
 import { cardNumberOf } from './tracker-numbers'
 import { obstaclesOf } from './tracker-obstacles'
 import type { TrackerRecord } from './tracker-records'
-import { flagOf, textOf, valueOf, numberOf } from './tracker-records'
+import { flagOf, textOf, valueOf, numberOf, dueDateOf } from './tracker-records'
 import type { TrackerTree } from './tracker-tree'
 import { blockerIdsOf } from './tracker-tree'
 
@@ -49,10 +53,6 @@ const safely = <T>(read: () => T, fallback: T): T => {
 
 export const dueValue = (record: TrackerRecord): TrackerDue | null =>
   safely(() => dueOf(valueOf(record, 'due') ?? null), null)
-
-/** День группы (ADR 0181); не прошедший бы проверку правки и нет группы - группа не за день. */
-export const groupDay = (record: TrackerRecord | undefined): string | null =>
-  record ? safely(() => dayOf(valueOf(record, 'day') ?? null), null) : null
 
 /** Повтор без срока не повторяет ничего - читается как пустой. */
 export const repeatValue = (record: TrackerRecord): TrackerRepeat | null =>
@@ -142,7 +142,7 @@ const isMet = (blocker: TrackerRecord, released: Record<string, string>): boolea
   return flagOf(blocker, 'done') || (round !== undefined && due !== null && dueKey(due) > round)
 }
 
-const cardRef = (record: TrackerRecord, done: boolean): TrackerCardRef => ({
+export const cardRef = (record: TrackerRecord, done: boolean): TrackerCardRef => ({
   id: record.id,
   number: cardNumberOf(record),
   title: textOf(record, 'title'),
@@ -214,7 +214,50 @@ export const cardOf = (record: TrackerRecord, local: CardLocal, tree: TrackerTre
   }
 }
 
-/** Доска проекта IDE: проекты трекера по месту, архив - по времени ухода, новые сверху. */
+/** Колонки канбана слева направо. */
+const columnsOf = (
+  tree: TrackerTree,
+  listId: string,
+  card: (record: TrackerRecord) => TrackerCard,
+): TrackerGroup[] =>
+  tree.children(listId, 'group').map(({ id, record }) => ({
+    id,
+    title: textOf(record, 'title'),
+    subtitle: textOf(record, 'subtitle'),
+    isDay: false,
+    day: null,
+    done: flagOf(record, 'done'),
+    tasks: tree.tasks(id).map((one) => card(one.record)),
+  }))
+
+/** Дни недельного листа, где что-то есть, по порядку; карточки без срока - последними. */
+const daysOf = (
+  tree: TrackerTree,
+  listId: string,
+  card: (record: TrackerRecord) => TrackerCard,
+): TrackerGroup[] => {
+  const days = new Map<string | null, TrackerCard[]>()
+
+  for (const { record } of tree.children(listId, 'card')) {
+    const date = dueDateOf(record)
+
+    days.set(date, [...(days.get(date) ?? []), card(record)])
+  }
+
+  return [...days]
+    .sort(([a], [b]) => (a === null ? 1 : b === null ? -1 : a < b ? -1 : 1))
+    .map(([date, tasks]) => ({
+      id: dayGroupId(listId, date),
+      title: dayTitle(date),
+      subtitle: '',
+      isDay: true,
+      day: date,
+      done: false,
+      tasks,
+    }))
+}
+
+/** Доска проекта IDE: листы по месту, архив - по времени ухода, новые сверху. */
 export const boardOf = (
   tree: TrackerTree,
   spaceId: string,
@@ -222,30 +265,24 @@ export const boardOf = (
   local: CardLocal,
 ): TrackerBoard => {
   const card = (record: TrackerRecord) => cardOf(record, local, tree)
-  const projects = tree.children(spaceId, 'project')
+  const lists = tree.children(spaceId, 'project')
 
   return {
     projectPath,
-    projects: projects
+    lists: lists
       .filter((one) => numberOf(one.record, 'archivedAt') === null)
-      .map(({ id, record }) => ({
-        id,
-        title: textOf(record, 'title'),
-        description: textOf(record, 'description'),
-        flows: tree.children(id, 'flow').map((flow) => ({
-          id: flow.id,
-          title: textOf(flow.record, 'title'),
-          subtitle: textOf(flow.record, 'subtitle'),
-          groups: tree.children(flow.id, 'group').map((group) => ({
-            id: group.id,
-            title: textOf(group.record, 'title'),
-            subtitle: textOf(group.record, 'subtitle'),
-            day: groupDay(group.record),
-            tasks: tree.tasks(group.id).map((one) => card(one.record)),
-          })),
-        })),
-      })),
-    archived: projects
+      .map(({ id, record }): TrackerList => {
+        const template = templateOf(record)
+
+        return {
+          id,
+          title: textOf(record, 'title'),
+          description: textOf(record, 'description'),
+          template,
+          groups: (template === 'week' ? daysOf : columnsOf)(tree, id, card),
+        }
+      }),
+    archived: lists
       .flatMap(({ id, record }) => {
         const archivedAt = numberOf(record, 'archivedAt')
 
@@ -256,6 +293,7 @@ export const boardOf = (
                 id,
                 title: textOf(record, 'title'),
                 description: textOf(record, 'description'),
+                template: templateOf(record),
                 archivedAt,
                 purgeAt: archivedAt + TRACKER_ARCHIVE_DAYS * DAY_MS,
               },
@@ -265,7 +303,7 @@ export const boardOf = (
   }
 }
 
-/** Проекты в архиве, срок которых вышел: их удаляет сам трекер. */
+/** Листы в архиве, срок которых вышел: их удаляет сам трекер. */
 export const expiredArchives = (tree: TrackerTree, now: number): string[] =>
   tree
     .all('project')

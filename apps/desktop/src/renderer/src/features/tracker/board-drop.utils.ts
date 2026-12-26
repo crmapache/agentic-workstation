@@ -1,7 +1,7 @@
 import type { BoardNeighbours } from './tracker.utils'
 import type { Rect, DropHit, DropMark, DropPlace, DragSource } from './Board/Board.types'
 
-type Placed = { place: DropPlace; mark: DropMark }
+type Placed = { place: DropPlace; mark: DropMark | null }
 
 const clamp = (value: number, low: number, high: number) => Math.min(Math.max(value, low), high)
 
@@ -18,12 +18,21 @@ const below = (rect: Rect, gap: number): DropMark => ({
   y: rect.top + rect.height + gap / 2,
   length: rect.width,
 })
+const beside = (rect: Rect, gap: number, before: boolean): DropMark => ({
+  axis: 'v',
+  x: before ? rect.left - gap / 2 : rect.left + rect.width + gap / 2,
+  y: rect.top,
+  length: rect.height,
+})
+
 /**
- * Место карточки под рукой: выше или ниже карточки в её группе, над колонкой мимо карточек - в
- * конец группы. Над самой собой места нет.
+ * Место карточки под рукой: выше или ниже карточки в её группе (в ряду - левее или правее), над
+ * колонкой мимо карточек - в конец видимого. Полоска принимает целиком, без линии. Над самой собой
+ * места нет.
  */
 const cardPlace = (
   hit: DropHit,
+  x: number,
   y: number,
   source: DragSource,
   near: BoardNeighbours,
@@ -31,7 +40,9 @@ const cardPlace = (
   if (hit.kind === 'card') {
     if (hit.id === source.id) return null
 
-    const before = y < hit.rect.top + hit.rect.height / 2
+    const before = hit.sideways
+      ? x < hit.rect.left + hit.rect.width / 2
+      : y < hit.rect.top + hit.rect.height / 2
 
     return {
       place: {
@@ -39,23 +50,30 @@ const cardPlace = (
         groupId: hit.groupId,
         beforeId: before ? hit.id : (near.nextTask.get(hit.id) ?? null),
       },
-      mark: before ? above(hit.rect, hit.gap) : below(hit.rect, hit.gap),
+      mark: hit.sideways
+        ? beside(hit.rect, hit.gap, before)
+        : before
+          ? above(hit.rect, hit.gap)
+          : below(hit.rect, hit.gap),
     }
   }
 
   if (hit.kind === 'group' && hit.end) {
     return {
-      place: { kind: 'card', groupId: hit.id, beforeId: null },
+      place: { kind: 'card', groupId: hit.id, beforeId: hit.next },
       mark: above(hit.end, hit.gap),
     }
   }
+
+  if (hit.kind === 'whole')
+    return { place: { kind: 'card', groupId: hit.id, beforeId: hit.next }, mark: null }
 
   return null
 }
 
 /**
- * Место группы - по всему ряду, а не по колонке под рукой: перед первой колонкой, середина
- * шапки которой правее руки, иначе в конец потока. Линия - посреди зазора между колонками, во всю высоту ряда.
+ * Место колонки - по всему ряду, а не по колонке под рукой: перед первой колонкой, середина
+ * шапки которой правее руки, иначе в конец листа. Линия - посреди зазора между колонками, во всю высоту ряда.
  */
 const groupPlace = (hit: DropHit, x: number): Placed | null => {
   if (hit.kind !== 'row') return null
@@ -71,20 +89,8 @@ const groupPlace = (hit: DropHit, x: number): Placed | null => {
       : (hit.end?.left ?? hit.box.left)
 
   return {
-    place: { kind: 'group', flowId: hit.flowId, beforeId: next?.id ?? null },
+    place: { kind: 'group', listId: hit.listId, beforeId: next?.id ?? null },
     mark: { axis: 'v', x: line, y: hit.box.top, length: hit.box.height },
-  }
-}
-
-/** Место потока: выше или ниже потока под рукой. */
-const flowPlace = (hit: DropHit, y: number, near: BoardNeighbours): Placed | null => {
-  if (hit.kind !== 'flow') return null
-
-  const before = y < hit.rect.top + hit.rect.height / 2
-
-  return {
-    place: { kind: 'flow', beforeId: before ? hit.id : (near.nextFlow.get(hit.id) ?? null) },
-    mark: before ? above(hit.rect, hit.gap) : below(hit.rect, hit.gap),
   }
 }
 
@@ -96,11 +102,7 @@ export const placeOf = (
   source: DragSource,
   near: BoardNeighbours,
 ): Placed | null =>
-  source.kind === 'card'
-    ? cardPlace(hit, y, source, near)
-    : source.kind === 'group'
-      ? groupPlace(hit, x)
-      : flowPlace(hit, y, near)
+  source.kind === 'card' ? cardPlace(hit, x, y, source, near) : groupPlace(hit, x)
 
 /**
  * Линия места в пределах видимой страницы: колонка за краем ряда или ряд выше шапки вида не

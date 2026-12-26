@@ -25,6 +25,9 @@ export const INBOX_READ_MAX = 50
  *   календарь и запись хранилища телефон открывает сам, без нажатия.
  * - inbox.remind - напоминание себе на время (мс), как кнопка Remind окна.
  * - inbox.clearDone - убрать закрытые из ленты.
+ * - inbox.tidy - уборка ленты ИИ (ADR 0290): прошедшее и решённое уходит в закрытые, важное остаётся.
+ *   Идёт в IDE в фоне, ход и итог - в ленте (InboxListWire.tidy). inbox.dropTidy - отменить идущую
+ *   или убрать итог, inbox.undoTidy - вернуть всё, что она закрыла, inbox.putBack - одно.
  * - inbox.dismiss - закрыть уведомление, как крестик окна.
  * - inbox.read - уведомление показано на телефоне целиком: прочитано, как раскрытое на виде окна.
  */
@@ -44,6 +47,10 @@ export const INBOX_ARGS = {
     deliverAt: z.int().min(0),
   }),
   'inbox.clearDone': z.object({}),
+  'inbox.tidy': z.object({}),
+  'inbox.dropTidy': z.object({}),
+  'inbox.undoTidy': z.object({}),
+  'inbox.putBack': z.object({ itemId: ID }),
 } as const
 
 /**
@@ -57,4 +64,9 @@ export const INBOX_LIMITS: Readonly<Record<keyof typeof INBOX_ARGS, number>> = {
   'inbox.read': 60,
   'inbox.remind': 10,
   'inbox.clearDone': 10,
+  // Уборка - вопрос модели: чужими руками лимит провайдера ею не сжечь.
+  'inbox.tidy': 5,
+  'inbox.dropTidy': 10,
+  'inbox.undoTidy': 10,
+  'inbox.putBack': 30,
 }

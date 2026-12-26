@@ -29,13 +29,11 @@ const paint = (name: string, ranges: Range[]) => {
 }
 
 export const marksOf = (layer: Layer): Marks => {
-  const { doc, anchors } = layer
+  const { doc, ground, anchors } = layer
   const root = document.documentElement
   const main = doc.querySelector('main') ?? doc
-  const box = el('div', { className: 'cm-layer' })
-  doc.append(box)
-  const ring = ringOf('is-chosen', box, doc)
-  const ghost = ringOf('is-ghost', box, doc)
+  const ring = ringOf('is-chosen', ground, doc)
+  const ghost = ringOf('is-ghost', ground, doc)
   const pins = new Map<string, { node: HTMLButtonElement; number: HTMLElement }>()
   let chosen: HTMLElement | null = null
 
@@ -57,7 +55,7 @@ export const marksOf = (layer: Layer): Marks => {
       if (spot && !isRange(spot) && layer.active !== thread.id) ghost.show(spot)
     }
     node.onpointerleave = () => ghost.hide()
-    box.append(node)
+    ground.append(node)
 
     return { node, number }
   }

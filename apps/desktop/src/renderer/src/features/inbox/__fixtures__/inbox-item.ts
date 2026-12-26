@@ -23,6 +23,8 @@ export const inboxItem = (patch: Partial<InboxItem> = {}): InboxItem => ({
   readAt: 0,
   doneAt: 0,
   outcome: '',
+  tidied: null,
+  keep: false,
   key: '',
   quiet: false,
   progress: null,

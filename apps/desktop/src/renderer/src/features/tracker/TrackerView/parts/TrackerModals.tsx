@@ -6,12 +6,14 @@ import { CardModal } from '../../CardModal/CardModal'
 import { EntityModal } from '../../EntityModal/EntityModal'
 import { SendModal } from '../../SendModal/SendModal'
 
-/** Окна трекера по центру: карточка, проект/поток/группа, отправка в очередь, архив. */
-export const TrackerModals = ({ board, onCreatedProject }: TrackerModalsProps) => {
+/** Окна трекера по центру: карточка, лист или колонка, отправка в очередь, архив. */
+export const TrackerModals = ({ board }: TrackerModalsProps) => {
   const editor = useTrackerStore((state) => state.editor)
   const sending = useTrackerStore((state) => state.sending)
   const dialog = useTrackerStore((state) => state.dialog)
   const card = editor?.kind === 'card' ? findCard(board, editor.cardId) : null
+  const entity = editor?.kind === 'list' || editor?.kind === 'group' ? editor : null
+  const texts = entity && entityTexts(board, entity)
 
   return (
     <>
@@ -19,13 +21,8 @@ export const TrackerModals = ({ board, onCreatedProject }: TrackerModalsProps) =
       {editor?.kind === 'newCard' && (
         <CardModal mode="new" groupId={editor.groupId} board={board} />
       )}
-      {(editor?.kind === 'project' || editor?.kind === 'flow' || editor?.kind === 'group') && (
-        <EntityModal
-          key={`${editor.kind}:${editor.id ?? 'new'}`}
-          editor={editor}
-          {...entityTexts(board, editor)}
-          onCreated={onCreatedProject}
-        />
+      {entity && texts && (
+        <EntityModal key={`${entity.kind}:${entity.id}`} editor={entity} opened={texts} />
       )}
       {sending && <SendModal sending={sending} board={board} />}
       {dialog === 'archive' && <ArchiveModal archived={board.archived} />}

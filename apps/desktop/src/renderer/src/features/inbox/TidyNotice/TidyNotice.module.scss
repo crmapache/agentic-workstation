@@ -1,0 +1,11 @@
+@use '@agentic-workstation/ui/mixins' as *;
+@include breathing-keyframes;
+
+// ИИ разбирает ленту: подпись дышит, пока он думает.
+.working {
+  @include breathing;
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}

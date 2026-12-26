@@ -1,6 +1,7 @@
 import { isRecord } from '@shared/records'
 import type { TrackerSendCode } from '@shared/tracker'
 
+import type { CloudBook } from '../cloud/cloud-books'
 import { nodeOf } from '../cloud/edit-clock'
 import type { UploadLink } from '../cloud/file-sync'
 import { SyncBook } from '../cloud/sync-book'
@@ -56,12 +57,20 @@ export type StoredTracker = {
   /** Аккаунт облака, к которому относятся версии и курсор: другой ключ - всё заново. */
   account: string | null
   cursor: number
+  /** Первый забор из аккаунта дошёл до конца: до него доски в книге лежат не целиком. */
+  whole: boolean
   records: Record<string, StoredEntry>
   bindings: Record<string, string>
   runs: Record<string, RunLink>
   autoRuns: Record<string, AutoRunLink>
   uploads: Record<string, UploadLink>
 }
+
+/**
+ * Память о прежнем месте, а не родство: колонка, откуда карточку закрыли, поток прежней доски и его
+ * лист (ADR 0289). Иначе карточка, унесённая с оставленной здесь доски, не ушла бы в облако.
+ */
+const PAST_FIELDS: ReadonlySet<string> = new Set(['cameFrom', 'from', 'list'])
 
 type TrackerState = Omit<StoredTracker, 'version' | 'node' | 'records'>
 
@@ -93,6 +102,8 @@ export class TrackerBook extends SyncBook<RecordKind, TrackerState> {
       {
         account: typeof stored.account === 'string' ? stored.account : null,
         cursor: typeof stored.cursor === 'number' && stored.cursor >= 0 ? stored.cursor : 0,
+        // Файл прежней версии отметки не знает: он с этого компьютера и цел. Файла нет - забирать всё.
+        whole: typeof stored.whole === 'boolean' ? stored.whole : isRecord(stored.records),
         bindings: stringsOf(stored.bindings),
         runs: runsOf(stored.runs),
         autoRuns: autoRunsOf(stored.autoRuns),
@@ -122,6 +133,18 @@ export class TrackerBook extends SyncBook<RecordKind, TrackerState> {
   /** Сообщить о пачке тихих правок разом: одна перерисовка вместо десятка. */
   commit() {
     this.changed('local')
+  }
+
+  /** Книга лежит целиком: первый забор из её аккаунта дошёл до конца. */
+  get isWhole(): boolean {
+    return this.state.whole
+  }
+
+  markWhole() {
+    if (this.state.whole) return
+
+    this.state.whole = true
+    this.save()
   }
 
   // --- только этот компьютер ----------------------------------------------------------------
@@ -186,6 +209,20 @@ export class TrackerBook extends SyncBook<RecordKind, TrackerState> {
   override restart() {
     this.state.uploads = {}
     super.restart()
+  }
+
+  /** Другой аккаунт: его доски приедут пачками, и до конца забора книга - не целая. */
+  override switchAccount(account: string, keepHere?: (book: CloudBook) => boolean) {
+    this.state.whole = false
+    super.switchAccount(account, keepHere)
+  }
+
+  protected override linksOf(entry: SyncEntry<RecordKind>): string[] {
+    const fields = Object.fromEntries(
+      Object.entries(entry.record.fields).filter(([name]) => !PAST_FIELDS.has(name)),
+    )
+
+    return super.linksOf({ ...entry, record: { ...entry.record, fields } })
   }
 
   protected snapshot() {

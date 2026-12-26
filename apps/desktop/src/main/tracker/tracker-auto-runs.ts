@@ -137,15 +137,15 @@ export class TrackerAutoRuns {
 
   /**
    * Срок карточки, на который её пора отправить; null - не пора или нечего. Карточка - с
-   * несделанным сценарием и сроком, срок пришёл и ещё не брался, проект трекера не в архиве, а
+   * несделанным сценарием и сроком, срок пришёл и ещё не брался, лист не в архиве, а
    * доска - та, что у этой папки на этой машине (папку могли перепривязать к другой доске).
    */
   private dueKeyOf(tree: TrackerTree, record: TrackerRecord, link: AutoRunLink): string | null {
     const card = cardOf(record, this.tracker.local(), tree)
-    const project = tree.ancestor(record.id, 'project')
+    const list = tree.ancestor(record.id, 'project')
 
     if (card.done || !card.scenario || !card.due) return null
-    if (!project || numberOf(project, 'archivedAt') !== null || !isAlive(project)) return null
+    if (!list || numberOf(list, 'archivedAt') !== null || !isAlive(list)) return null
     if (this.tracker.book.binding(link.projectPath) !== tree.spaceOf(record.id)) return null
 
     const key = dueKey(card.due)

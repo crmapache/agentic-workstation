@@ -1,14 +1,25 @@
 import type { TrackerOp, TrackerRepeated } from '@shared/tracker'
-import { TRACKER_LIMITS } from '@shared/tracker'
+import { BOARD_COLUMNS, TRACKER_LIMITS, TRACKER_TEMPLATES } from '@shared/tracker'
 
 import { moveCard, createCard, updateCard } from './tracker-card-ops'
 import { commentOp } from './tracker-comment-ops'
-import { dayOf, textOf, titleOf, TrackerError } from './tracker-fields'
+import { textOf, titleOf, TrackerError } from './tracker-fields'
+import { doneColumn } from './tracker-groups'
 import type { OpContext } from './tracker-guards'
-import { own, openBranch, slotBefore, openProject, openProjects } from './tracker-guards'
-import { rerank, rankBefore } from './tracker-rank'
-import { numberOf } from './tracker-records'
+import {
+  own,
+  openList,
+  openBoard,
+  openGroup,
+  openLists,
+  openBranch,
+  slotBefore,
+} from './tracker-guards'
+import { rerank, rankBefore, rankBetween } from './tracker-rank'
+import { refOf, flagOf, valueOf, numberOf } from './tracker-records'
 import { TrackerTree } from './tracker-tree'
+
+type ListCreate = Extract<TrackerOp, { kind: 'list.create' }>
 
 /** Что сделала правка: id созданного, id удалённого и сдвиг повторяющейся (для «Undo»). */
 export type OpDone = {
@@ -37,21 +48,59 @@ const textFields = (op: { title?: string; subtitle?: string }) => ({
   subtitle: op.subtitle === undefined ? undefined : textOf(op.subtitle, TRACKER_LIMITS.subtitle),
 })
 
-const projectOps = (ctx: OpContext, tree: TrackerTree, op: TrackerOp): OpDone | null => {
+/** Колонка сделанного на листе одна: прежняя перестаёт ею быть. */
+const oneDone = (ctx: OpContext, tree: TrackerTree, listId: string, columnId: string) => {
+  for (const { id, record } of tree.children(listId, 'group')) {
+    if (id !== columnId && flagOf(record, 'done')) ctx.book.write(id, { done: false }, true)
+  }
+}
+
+/** Новый лист; канбан - сразу с колонками. */
+const createList = (ctx: OpContext, tree: TrackerTree, op: ListCreate): string => {
+  const { book, spaceId } = ctx
+  // Все названия проверяются до первой записи: отказ не оставит лист без части колонок.
+  const columns =
+    op.template === 'board'
+      ? (op.columns ?? BOARD_COLUMNS).map((one) => ({
+          title: titleOf(one.title),
+          done: one.done === true,
+        }))
+      : []
+  const listId = book.create('project', {
+    space: spaceId,
+    title: titleOf(op.title),
+    description: textOf(op.description ?? '', TRACKER_LIMITS.description),
+    template: op.template,
+    rank: rankBefore(tree.children(spaceId, 'project'), null),
+    archivedAt: null,
+  })
+  const doneAt = columns.findIndex((one) => one.done)
+  let rank: string | null = null
+
+  columns.forEach((column, index) => {
+    rank = rankBetween(rank, null)
+    book.create('group', {
+      flow: listId,
+      title: column.title,
+      subtitle: '',
+      done: index === doneAt,
+      rank,
+    })
+  })
+
+  return listId
+}
+
+const listOps = (ctx: OpContext, tree: TrackerTree, op: TrackerOp): OpDone | null => {
   const { book, spaceId } = ctx
 
   switch (op.kind) {
-    case 'project.create':
-      return done(
-        book.create('project', {
-          space: spaceId,
-          title: titleOf(op.title),
-          description: textOf(op.description ?? '', TRACKER_LIMITS.description),
-          rank: rankBefore(tree.children(spaceId, 'project'), null),
-          archivedAt: null,
-        }),
-      )
-    case 'project.update':
+    case 'list.create':
+      if (!TRACKER_TEMPLATES.includes(op.template)) throw new TrackerError('badTemplate')
+      if (op.template === 'week' && op.columns) throw new TrackerError('notBoard')
+
+      return done(createList(ctx, tree, op))
+    case 'list.update':
       own(ctx, tree, op.id, 'project')
       book.write(op.id, {
         title: op.title === undefined ? undefined : titleOf(op.title),
@@ -62,31 +111,31 @@ const projectOps = (ctx: OpContext, tree: TrackerTree, op: TrackerOp): OpDone | 
       })
 
       return done()
-    case 'project.move':
-      openProject(ctx, tree, op.id)
+    case 'list.move':
+      openList(ctx, tree, op.id)
       book.write(op.id, {
         rank: slotBefore(
           ctx,
-          openProjects(tree, spaceId).filter((one) => one.id !== op.id),
+          openLists(tree, spaceId).filter((one) => one.id !== op.id),
           op.beforeId,
         ),
       })
 
       return done()
-    case 'project.archive':
-      openProject(ctx, tree, op.id)
+    case 'list.archive':
+      openList(ctx, tree, op.id)
       book.write(op.id, { archivedAt: ctx.now })
 
       return done()
-    case 'project.restore':
-    case 'project.purge': {
-      const project = own(ctx, tree, op.id, 'project')
+    case 'list.restore':
+    case 'list.purge': {
+      const list = own(ctx, tree, op.id, 'project')
 
-      if (numberOf(project, 'archivedAt') === null) throw new TrackerError('notArchived')
-      if (op.kind === 'project.restore') {
+      if (numberOf(list, 'archivedAt') === null) throw new TrackerError('notArchived')
+      if (op.kind === 'list.restore') {
         book.write(op.id, {
           archivedAt: null,
-          rank: rankBefore(openProjects(tree, spaceId), null),
+          rank: rankBefore(openLists(tree, spaceId), null),
         })
 
         return done()
@@ -113,74 +162,62 @@ const sortGroup = (ctx: OpContext, tree: TrackerTree, groupId: string, order: st
   for (const [id, rank] of rerank(sorted)) ctx.book.write(id, { rank }, true)
 }
 
-const branchOps = (ctx: OpContext, tree: TrackerTree, op: TrackerOp): OpDone | null => {
+const groupOps = (ctx: OpContext, tree: TrackerTree, op: TrackerOp): OpDone | null => {
   const { book } = ctx
 
   switch (op.kind) {
-    case 'flow.create':
-      openProject(ctx, tree, op.projectId)
-
-      return done(
-        book.create('flow', {
-          project: op.projectId,
-          ...textFields({ subtitle: '', ...op }),
-          rank: rankBefore(tree.children(op.projectId, 'flow'), null),
-        }),
-      )
-    case 'flow.update':
-    case 'group.update':
-      openBranch(ctx, tree, op.id, op.kind === 'flow.update' ? 'flow' : 'group')
-      book.write(op.id, {
-        ...textFields(op),
-        ...(op.kind === 'group.update' && op.day !== undefined && { day: dayOf(op.day) }),
+    case 'group.create': {
+      const list = openBoard(ctx, tree, op.listId)
+      const id = book.create('group', {
+        flow: op.listId,
+        ...textFields({ subtitle: '', ...op }),
+        done: op.done === true,
+        rank: rankBefore(tree.children(op.listId, 'group'), null),
       })
 
+      // Лист прежней версии IDE без единого потока шаблона не имеет: с колонкой он - канбан.
+      if (valueOf(list, 'template') === undefined) book.write(list.id, { template: 'board' }, true)
+      if (op.done) oneDone(ctx, tree, op.listId, id)
+
+      return done(id)
+    }
+    case 'group.update': {
+      const column = openBranch(ctx, tree, op.id, 'group')
+
+      book.write(op.id, { ...textFields(op), done: op.done })
+      if (op.done) oneDone(ctx, tree, refOf(column, 'flow') ?? '', op.id)
+
       return done()
-    case 'flow.move':
-      openBranch(ctx, tree, op.id, 'flow')
-      openProject(ctx, tree, op.projectId)
+    }
+    case 'group.move': {
+      const column = openBranch(ctx, tree, op.id, 'group')
+
+      openBoard(ctx, tree, op.listId)
+      // Переехала на другой лист, где колонка сделанного уже есть: там она - обычная.
+      const loses =
+        refOf(column, 'flow') !== op.listId &&
+        flagOf(column, 'done') &&
+        doneColumn(tree, op.listId) !== null
+
       book.write(op.id, {
-        project: op.projectId,
+        flow: op.listId,
         rank: slotBefore(
           ctx,
-          tree.children(op.projectId, 'flow').filter((one) => one.id !== op.id),
+          tree.children(op.listId, 'group').filter((one) => one.id !== op.id),
           op.beforeId,
         ),
+        ...(loses && { done: false }),
       })
 
       return done()
-    case 'group.create':
-      openBranch(ctx, tree, op.flowId, 'flow')
-
-      return done(
-        book.create('group', {
-          flow: op.flowId,
-          ...textFields({ subtitle: '', ...op }),
-          day: dayOf(op.day ?? null),
-          rank: rankBefore(tree.children(op.flowId, 'group'), null),
-        }),
-      )
-    case 'group.move':
-      openBranch(ctx, tree, op.id, 'group')
-      openBranch(ctx, tree, op.flowId, 'flow')
-      book.write(op.id, {
-        flow: op.flowId,
-        rank: slotBefore(
-          ctx,
-          tree.children(op.flowId, 'group').filter((one) => one.id !== op.id),
-          op.beforeId,
-        ),
-      })
-
-      return done()
+    }
     case 'group.sort':
-      openBranch(ctx, tree, op.id, 'group')
+      openGroup(ctx, tree, op.id)
       sortGroup(ctx, tree, op.id, op.order)
 
       return done()
-    case 'flow.delete':
     case 'group.delete':
-      openBranch(ctx, tree, op.id, op.kind === 'flow.delete' ? 'flow' : 'group')
+      openBranch(ctx, tree, op.id, 'group')
 
       return done(null, remove(ctx, tree, op.id))
     default:
@@ -195,9 +232,7 @@ const cardOps = (ctx: OpContext, tree: TrackerTree, op: TrackerOp): OpDone | nul
     case 'card.update':
       return done(null, [], updateCard(ctx, tree, own(ctx, tree, op.id, 'card'), op.fields))
     case 'card.move':
-      moveCard(ctx, tree, op)
-
-      return done()
+      return done(null, [], moveCard(ctx, tree, op))
     case 'card.delete':
       own(ctx, tree, op.id, 'card')
 
@@ -223,8 +258,8 @@ export const applyOp = (ctx: OpContext, op: TrackerOp): OpDone => {
   const comment = commentOp(ctx, tree, op, (id) => remove(ctx, tree, id))
   const result =
     (comment && done(comment.created, comment.removed)) ??
-    projectOps(ctx, tree, op) ??
-    branchOps(ctx, tree, op) ??
+    listOps(ctx, tree, op) ??
+    groupOps(ctx, tree, op) ??
     cardOps(ctx, tree, op) ??
     done()
 

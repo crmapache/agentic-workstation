@@ -1,58 +1,19 @@
 import { it, expect, describe } from 'vitest'
 
-import type { TrackerCard, TrackerProject } from '@shared/tracker'
 import type { TrackerRepeat } from '@shared/tracker'
 
-import { dueTone, dueDayOf, dueLabel, findNode, repeatWords } from './tracker.utils'
+import { cardOf, listOf, columnOf } from './tracker-fixture'
+import {
+  dueTone,
+  dueDayOf,
+  dueInDay,
+  dueLabel,
+  findNode,
+  keptFolds,
+  repeatWords,
+} from './tracker.utils'
 
-const card = (id: string): TrackerCard => ({
-  id,
-  number: null,
-  title: `T ${id}`,
-  subtitle: '',
-  description: '',
-  due: null,
-  repeat: null,
-  priority: 4,
-  doing: false,
-  done: false,
-  doneAt: null,
-  scenario: null,
-  autoRun: false,
-  autoRunFailure: null,
-  autoRunSent: false,
-  run: null,
-  lock: null,
-  blockedBy: [],
-  obstacles: [],
-  blockers: [],
-  blocked: false,
-  unblocks: [],
-  comments: 0,
-  checks: { open: 0, next: null },
-})
-
-const PROJECT: TrackerProject = {
-  id: 'p',
-  title: 'P',
-  description: '',
-  flows: [
-    {
-      id: 'f',
-      title: 'F',
-      subtitle: '',
-      groups: [
-        {
-          id: 'g',
-          title: 'G',
-          subtitle: '',
-          day: null,
-          tasks: [card('a'), card('a1')],
-        },
-      ],
-    },
-  ],
-}
+const LIST = listOf('l', [columnOf('g', [cardOf('a'), cardOf('a1')])])
 
 const WORDS = { today: 'Today', tomorrow: 'Tomorrow', yesterday: 'Yesterday' }
 
@@ -61,11 +22,10 @@ const TODAY = new Date(2026, 10, 20).getTime()
 
 describe('узел доски по id', () => {
   it('находит каждый уровень с его родителями', () => {
-    expect(findNode([PROJECT], 'p')?.kind).toBe('project')
-    expect(findNode([PROJECT], 'f')).toMatchObject({ kind: 'flow', project: { id: 'p' } })
-    expect(findNode([PROJECT], 'g')).toMatchObject({ kind: 'group', flow: { id: 'f' } })
-    expect(findNode([PROJECT], 'a')).toMatchObject({ kind: 'card', card: { id: 'a' } })
-    expect(findNode([PROJECT], 'a1')).toMatchObject({
+    expect(findNode([LIST], 'l')?.kind).toBe('list')
+    expect(findNode([LIST], 'g')).toMatchObject({ kind: 'group', list: { id: 'l' } })
+    expect(findNode([LIST], 'a')).toMatchObject({ kind: 'card', card: { id: 'a' } })
+    expect(findNode([LIST], 'a1')).toMatchObject({
       kind: 'card',
       card: { id: 'a1' },
       group: { id: 'g' },
@@ -73,7 +33,7 @@ describe('узел доски по id', () => {
   })
 
   it('чужой id - null', () => {
-    expect(findNode([PROJECT], 'nope')).toBeNull()
+    expect(findNode([LIST], 'nope')).toBeNull()
   })
 })
 
@@ -99,6 +59,34 @@ describe('срок карточки', () => {
     expect(dueTone({ date: '2026-11-20', time: null }, TODAY, false)).toBe('accent')
     expect(dueTone({ date: '2026-11-21', time: null }, TODAY, false)).toBe('neutral')
     expect(dueTone({ date: '2026-11-19', time: null }, TODAY, true)).toBe('neutral')
+  })
+})
+
+describe('срок на плитке в дне недельного листа', () => {
+  const inDay = (fields: Parameters<typeof cardOf>[1]) => dueInDay(cardOf('a', fields), TODAY)
+  const daily = {
+    every: 1,
+    unit: 'day' as const,
+    weekdays: [],
+    start: '2026-11-20',
+    fromDone: false,
+  }
+
+  it('день говорит шапка: остаются время, просрочка и повтор', () => {
+    expect(inDay({})).toBeNull()
+    expect(inDay({ due: { date: '2026-11-20', time: null } })).toBeNull()
+    expect(inDay({ due: { date: '2026-11-20', time: '09:30' } })).toBe('time')
+    expect(inDay({ due: { date: '2026-11-19', time: '09:30' } })).toBe('whole')
+    expect(inDay({ due: { date: '2026-11-19', time: null }, done: true })).toBeNull()
+    expect(inDay({ due: { date: '2026-11-20', time: null }, repeat: daily })).toBe('whole')
+  })
+})
+
+describe('память свёрнутого', () => {
+  it('давние дни уходят, недавние и колонки остаются', () => {
+    const folds = { column: true, 'l_2026-09-01': false, 'l_2026-11-16': true, l_none: true }
+
+    expect(Object.keys(keptFolds(folds, TODAY))).toEqual(['column', 'l_2026-11-16', 'l_none'])
   })
 })
 

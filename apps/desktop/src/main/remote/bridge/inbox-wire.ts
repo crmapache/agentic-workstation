@@ -1,9 +1,10 @@
 import type { InboxItem, InboxAction } from '@shared/inbox'
-import { inboxCount, isInboxOpen, isInboxScheduled } from '@shared/inbox'
+import { canTidy, inboxCount, isInboxOpen, isInboxScheduled } from '@shared/inbox'
 
 import type {
   InboxItemWire,
   InboxListWire,
+  InboxTidyWire,
   InboxLevelWire,
   InboxActionWire,
   InboxSummaryWire,
@@ -123,6 +124,7 @@ const itemWire = async (
   readAt: item.readAt,
   doneAt: item.doneAt,
   outcome: item.outcome,
+  tidied: item.tidied ? { reason: item.tidied.reason } : null,
   progress: item.progress ? { state: item.progress.state, at: item.progress.at } : null,
   actions: await Promise.all(item.actions.map((one) => actionWire(one, item, keys, sources))),
   deliverAt: item.deliverAt,
@@ -153,6 +155,15 @@ export const inboxItemsWire = async (
   return { items: await wire([...open, ...closed]), scheduled: await wire(later) }
 }
 
+/** Уборка ленты (ADR 0290): есть ли что разбирать и что с ней сейчас. */
+export const tidyWire = (sources: Pick<InboxSources, 'items' | 'tidy'>): InboxTidyWire => ({
+  can: sources.items().some(canTidy),
+  now: sources.tidy.view(),
+})
+
+/** Уборки в кадре теста ленты нет: разбирать нечего и ничего не идёт. */
+const NO_TIDY: InboxTidyWire = { can: false, now: null }
+
 /**
  * Лента в кадр: без папок машины целиком, иначе сколько влезает с начала - открытые впереди, и
  * отпадают старые закрытые, потом старые открытые (cut).
@@ -162,15 +173,17 @@ export const fitInbox = (
   budget: number = READ_BUDGET,
   redact: Redact = asIs,
   later: readonly InboxItemWire[] = [],
+  tidying: InboxTidyWire = NO_TIDY,
 ): InboxListWire => {
   const clean = redactStrings(items, redact) as InboxItemWire[]
   // Напоминания коротки и их немного: едут целиком, сколько влезет в четверть кадра.
   const scheduled = [...(fitValue(later, Math.floor(budget / 4), redact) ?? [])]
-  const whole: InboxListWire = { items: clean, cut: false, scheduled }
+  const tidy = redactStrings(tidying, redact) as InboxTidyWire
+  const whole: InboxListWire = { items: clean, cut: false, scheduled, tidy }
 
   if (sizeOf(whole) <= budget) return whole
 
-  let used = sizeOf({ items: [], cut: true, scheduled })
+  let used = sizeOf({ items: [], cut: true, scheduled, tidy })
   const kept: InboxItemWire[] = []
 
   for (const item of clean) {
@@ -184,7 +197,7 @@ export const fitInbox = (
     used += size
   }
 
-  return { items: kept, cut: true, scheduled }
+  return { items: kept, cut: true, scheduled, tidy }
 }
 
 /**

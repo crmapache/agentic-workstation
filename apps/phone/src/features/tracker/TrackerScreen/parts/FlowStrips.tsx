@@ -4,20 +4,23 @@ import type { TrackerBoardWire } from '@agentic-workstation/remote-protocol/plan
 import { ToggleChip } from '@agentic-workstation/ui/ToggleChip'
 
 import type { PickedFlow } from '../TrackerScreen.utils'
-import { openInFlow } from '../TrackerScreen.utils'
+import { pickFlow, openInFlow } from '../TrackerScreen.utils'
 import { ChipStrip } from '../../../../shell/ChipStrip/ChipStrip'
 
 /**
- * Полосы над доской: проекты трекера (вкладки окна) - когда их больше одного, ниже - потоки
- * выбранного проекта с числом открытых карточек.
+ * Полосы над доской: листы (вкладки окна) - когда их больше одного, ниже - недели недельного листа
+ * с числом открытых карточек (ADR 0289); у канбана частей нет - нет и полосы.
  */
 export const FlowStrips = ({
   board,
   current,
+  today,
   onPick,
 }: {
   board: TrackerBoardWire
   current: PickedFlow
+  /** День телефона: у недельного листа открывается его неделя, а не самая старая. */
+  today: string
   onPick: (flowId: string) => void
 }) => {
   const { t } = useTranslation()
@@ -33,9 +36,9 @@ export const FlowStrips = ({
               label={project.title}
               pressed={project.id === current.project.id}
               onChange={() => {
-                const first = project.flows[0]
+                const flow = pickFlow({ ...board, projects: [project] }, today, undefined)?.flow
 
-                if (project.id !== current.project.id && first) onPick(first.id)
+                if (project.id !== current.project.id && flow) onPick(flow.id)
               }}
             />
           ))}

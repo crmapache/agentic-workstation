@@ -13,7 +13,7 @@ import { cardLink, TRACKER_CARD_LINK } from '@shared/tracker-link'
 const CARD_LINKS = new RegExp(`${TRACKER_CARD_LINK}[\\w-]+`, 'g')
 
 /** Карточки трекера уведомления: цели кнопок open и run и ссылки в тексте - каждая один раз. */
-const cardsOf = (item: InboxItem): string[] => {
+export const cardsOf = (item: InboxItem): string[] => {
   const pressed = item.actions.flatMap((action) =>
     action.run?.kind === 'card' ? [cardLink(action.run.cardId)] : [],
   )

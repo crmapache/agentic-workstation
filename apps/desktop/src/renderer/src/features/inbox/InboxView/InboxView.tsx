@@ -1,5 +1,7 @@
-import { Bell, AlarmClock } from 'lucide-react'
+import { Bell, AlarmClock, WandSparkles } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+
+import { canTidy } from '@shared/inbox'
 
 import { Button } from '@agentic-workstation/ui/Button'
 import { EmptyState } from '@agentic-workstation/ui/EmptyState'
@@ -12,6 +14,7 @@ import { useInboxStore } from '../inbox.store'
 import { readOf, itemsOf, tabCounts } from '../inbox.utils'
 import { InboxCard } from '../InboxCard/InboxCard'
 import { ReminderModal } from '../ReminderModal/ReminderModal'
+import { TidyNotice } from '../TidyNotice/TidyNotice'
 import { useInbox } from '../../../state/inbox.queries'
 import { useMarkRead, useRevealed } from './InboxView.hooks'
 import styles from './InboxView.module.scss'
@@ -19,7 +22,7 @@ import styles from './InboxView.module.scss'
 /**
  * Уведомления IDE (ADR 0069) - вид середины окна: всё, что ждёт человека, карточками с кнопками
  * ответа, свёрнутыми до шапки (ждущие ответа - раскрыты). Вкладки - входящие, запланированные напоминания и закрытые; «Remind me» - напоминание
- * себе без ИИ.
+ * себе без ИИ, «Clean up» - уборка входящих (ADR 0290).
  */
 export const InboxView = () => {
   const { t } = useTranslation()
@@ -36,7 +39,14 @@ export const InboxView = () => {
 
   const counts = tabCounts(data)
   const readIds = readOf(items)
+  const canClean = data?.tidy?.state !== 'working' && (data?.items.some(canTidy) ?? false)
   const tabs = INBOX_TABS.map((id) => ({ id, label: t(`inbox.tabs.${id}`), count: counts[id] }))
+
+  // Ход и итог уборки - плашкой над входящими: нажали с другой вкладки - туда и ведёт.
+  const handleTidy = () => {
+    setTab('open')
+    void actions.tidy('inbox:tidy')
+  }
 
   return (
     <div className={styles.view}>
@@ -50,9 +60,14 @@ export const InboxView = () => {
           closeLabel: t('common.close'),
         }}
         actions={
-          <Button variant="ghost" icon={AlarmClock} onClick={() => setReminding(true)}>
-            {t('inbox.actions.remind')}
-          </Button>
+          <>
+            <Button variant="ghost" icon={WandSparkles} disabled={!canClean} onClick={handleTidy}>
+              {t('inbox.actions.tidy')}
+            </Button>
+            <Button variant="ghost" icon={AlarmClock} onClick={() => setReminding(true)}>
+              {t('inbox.actions.remind')}
+            </Button>
+          </>
         }
         toolbar={
           // Действие над списком - в ряду вкладок, у правого края, и стоит всегда, а нечего делать -
@@ -83,6 +98,7 @@ export const InboxView = () => {
       />
       <div className={styles.scroller}>
         <div className={styles.page}>
+          {tab === 'open' && data?.tidy && <TidyNotice tidy={data.tidy} />}
           {items.length === 0 ? (
             <EmptyState icon={Bell} title={t(`inbox.empty.${tab}`)} />
           ) : (

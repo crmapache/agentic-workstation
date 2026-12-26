@@ -237,7 +237,20 @@ describe('команды телефона уровня ACC', () => {
       ok('inbox.read', { itemIds: Array.from({ length: INBOX_READ_MAX + 1 }, () => itemId) }),
     ).toBe(false)
 
-    for (const name of ['inbox.list', 'inbox.act', 'inbox.dismiss', 'inbox.read'] as const) {
+    expect(ok('inbox.tidy', {})).toBe(true)
+    expect(ok('inbox.dropTidy', {})).toBe(true)
+    expect(ok('inbox.undoTidy', {})).toBe(true)
+    expect(ok('inbox.putBack', { itemId })).toBe(true)
+    expect(ok('inbox.putBack', {})).toBe(false)
+
+    for (const name of [
+      'inbox.list',
+      'inbox.act',
+      'inbox.dismiss',
+      'inbox.read',
+      'inbox.tidy',
+      'inbox.putBack',
+    ] as const) {
       expect(COMMAND_LIMITS[name]).toBeGreaterThan(0)
     }
   })

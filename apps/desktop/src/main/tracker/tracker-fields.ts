@@ -86,20 +86,6 @@ export const dueOf = (value: unknown): TrackerDue | null => {
 }
 
 /**
- * День группы (ADR 0181): настоящая дата календаря. null и пустая строка - группа не стоит за
- * день: модель снимает день пустой строкой, как пустым подзаголовком.
- */
-export const dayOf = (value: unknown): string | null => {
-  if (value === null || value === '') return null
-
-  const day = realDate(value)
-
-  if (!day) throw new TrackerError('badDay')
-
-  return day
-}
-
-/**
  * Повтор: правило без срока. Начало (start) можно не присылать - пустое начало правка возьмёт от
  * срока карточки; дни недели - только у недельного повтора по расписанию.
  */

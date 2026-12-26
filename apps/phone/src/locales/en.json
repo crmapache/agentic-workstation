@@ -1593,9 +1593,9 @@
     "loading": "Getting the board",
     "card": "Task",
     "noTitle": "(No title)",
-    "projects": "Tracker projects",
-    "flows": "Flows",
-    "flowChip": "{{title}} {{count}}",
+    "projects": "Lists",
+    "flows": "Weeks",
+    "flowChip": "{{title}} · {{count}}",
     "todayGroup": "Today · {{title}}",
     "openOf": "{{open}} of {{total}}",
     "noTasks": "No tasks",
@@ -1607,7 +1607,7 @@
       "title": "No board yet",
       "description": "This project has no tracker board. Make one in the IDE."
     },
-    "emptyFlow": "This flow has no groups",
+    "emptyFlow": "This list has no columns",
     "open": "Open",
     "done": "Done",
     "doing": "In progress",
@@ -1669,7 +1669,6 @@
       "resolvedBy": "Resolved by {{who}} · {{when}}"
     }
   },
-
   "jobs": {
     "title": "Scheduled tasks",
     "loading": "Getting the tasks",
@@ -1894,6 +1893,21 @@
     "scheduled": "Scheduled",
     "shows": "Shows {{at}}",
     "clearClosed": "Clear closed",
+    "tidy": {
+      "start": "Clean up",
+      "working": "AI is picking what still matters",
+      "cancel": "Cancel",
+      "retry": "Try again",
+      "undo": "Undo",
+      "nothing": "Nothing to clear: everything here still matters",
+      "cleared_one": "Cleared {{count}} that no longer matters",
+      "cleared_other": "Cleared {{count}} that no longer matter",
+      "putBack": "Put back",
+      "failures": {
+        "noAnswer": "Not cleaned up: the AI did not answer.",
+        "failed": "Not cleaned up: something went wrong in the IDE."
+      }
+    },
     "newReminder": "New reminder",
     "cancelReminder": "Cancel reminder",
     "answers": "Your answer",
@@ -1955,7 +1969,8 @@
       "dismissed": "dismissed",
       "withdrawn": "no longer asked",
       "cancelled": "cancelled",
-      "answered": "answered"
+      "answered": "answered",
+      "tidied": "cleared by AI"
     },
     "progress": {
       "queued": "Queued: starts when the current run ends",

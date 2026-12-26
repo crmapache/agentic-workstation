@@ -35,7 +35,7 @@ const machine = async (cloud: FakeCloud, remote = 'github.com/me/app') => {
 }
 
 const projectTitles = async (kit: Awaited<ReturnType<typeof machine>>) =>
-  (await kit.service.board(PLACE)).projects.map((project) => project.title)
+  (await kit.service.board(PLACE)).lists.map((project) => project.title)
 
 describe('синхронизация двух компьютеров', () => {
   it('доска первого появляется на втором, проект узнаётся по origin', async () => {
@@ -43,7 +43,7 @@ describe('синхронизация двух компьютеров', () => {
     const mac = await machine(cloud)
     const windows = await machine(cloud)
 
-    await mac.make({ kind: 'project.create', title: 'Релиз' })
+    await mac.make({ kind: 'list.create', title: 'Релиз', template: 'board', columns: [] })
     await mac.sync.syncOnce()
     await windows.sync.syncOnce()
 
@@ -61,8 +61,8 @@ describe('синхронизация двух компьютеров', () => {
     const mac = await machine(cloud)
     const windows = await machine(cloud)
 
-    await mac.make({ kind: 'project.create', title: 'С мака' })
-    await windows.make({ kind: 'project.create', title: 'С винды' })
+    await mac.make({ kind: 'list.create', title: 'С мака', template: 'board', columns: [] })
+    await windows.make({ kind: 'list.create', title: 'С винды', template: 'board', columns: [] })
     await mac.sync.syncOnce()
     await windows.sync.syncOnce()
     await mac.sync.syncOnce()
@@ -78,12 +78,17 @@ describe('синхронизация двух компьютеров', () => {
     const cloud = new FakeCloud()
     const mac = await machine(cloud)
     const windows = await machine(cloud)
-    const projectId = await mac.make({ kind: 'project.create', title: 'Релиз' })
+    const listId = await mac.make({
+      kind: 'list.create',
+      title: 'Релиз',
+      template: 'board',
+      columns: [],
+    })
 
     await mac.sync.syncOnce()
     await windows.sync.syncOnce()
-    await mac.apply({ kind: 'project.update', id: projectId, title: 'Релиз 2' })
-    await windows.apply({ kind: 'project.update', id: projectId, description: 'Описание' })
+    await mac.apply({ kind: 'list.update', id: listId, title: 'Релиз 2' })
+    await windows.apply({ kind: 'list.update', id: listId, description: 'Описание' })
     await mac.sync.syncOnce()
     await windows.sync.syncOnce()
     await mac.sync.syncOnce()
@@ -91,17 +96,19 @@ describe('синхронизация двух компьютеров', () => {
     for (const kit of [mac, windows]) {
       const board = await kit.service.board(PLACE)
 
-      expect([board.projects[0]?.title, board.projects[0]?.description]).toEqual([
-        'Релиз 2',
-        'Описание',
-      ])
+      expect([board.lists[0]?.title, board.lists[0]?.description]).toEqual(['Релиз 2', 'Описание'])
     }
   })
 
   it('запись, обогнанная другим компьютером, сливается и уходит снова', async () => {
     const cloud = new FakeCloud()
     const mac = await machine(cloud)
-    const projectId = await mac.make({ kind: 'project.create', title: 'Релиз' })
+    const listId = await mac.make({
+      kind: 'list.create',
+      title: 'Релиз',
+      template: 'board',
+      columns: [],
+    })
 
     await mac.sync.syncOnce()
 
@@ -115,7 +122,7 @@ describe('синхронизация двух компьютеров', () => {
         push: async (records) => {
           if (!overtaken) {
             overtaken = true
-            await mac.apply({ kind: 'project.update', id: projectId, title: 'С мака' })
+            await mac.apply({ kind: 'list.update', id: listId, title: 'С мака' })
             await mac.sync.syncOnce()
           }
 
@@ -128,7 +135,7 @@ describe('синхронизация двух компьютеров', () => {
 
     closers.push(() => windowsKit.service.close())
     await windows.syncOnce()
-    await windowsKit.apply({ kind: 'project.update', id: projectId, description: 'С винды' })
+    await windowsKit.apply({ kind: 'list.update', id: listId, description: 'С винды' })
     overtaken = false
     await windows.syncOnce()
     await mac.sync.syncOnce()
@@ -138,17 +145,15 @@ describe('синхронизация двух компьютеров', () => {
 
     const board = await mac.service.board(PLACE)
 
-    expect([board.projects[0]?.title, board.projects[0]?.description]).toEqual([
-      'С мака',
-      'С винды',
-    ])
+    expect([board.lists[0]?.title, board.lists[0]?.description]).toEqual(['С мака', 'С винды'])
   })
 
   it('забор страницами и чужой ключ не открывает записи', async () => {
     const cloud = new FakeCloud(2)
     const mac = await machine(cloud)
 
-    for (const title of ['A', 'B', 'C', 'D']) await mac.make({ kind: 'project.create', title })
+    for (const title of ['A', 'B', 'C', 'D'])
+      await mac.make({ kind: 'list.create', title, template: 'board', columns: [] })
     await mac.sync.syncOnce()
 
     const windows = await machine(cloud)
@@ -171,6 +176,6 @@ describe('синхронизация двух компьютеров', () => {
     closers.push(() => stranger.service.close())
     await strangerSync.syncOnce()
 
-    expect((await stranger.service.board(PLACE)).projects).toEqual([])
+    expect((await stranger.service.board(PLACE)).lists).toEqual([])
   })
 })

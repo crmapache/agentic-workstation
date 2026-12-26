@@ -1,4 +1,5 @@
 import { foldWord } from '@shared/claude-search-words'
+import { dayTitle } from '@shared/tracker-days'
 import type {
   TrackerHit,
   TrackerSnippet,
@@ -9,11 +10,12 @@ import { wordRanges, searchWords, matchesNumber, TRACKER_HITS_LIMIT } from '@sha
 
 import { resolutionOf } from './tracker-authors'
 import { commentRecordsOf } from './tracker-comments-view'
+import { templateOf } from './tracker-groups'
 import { cardNumberOf } from './tracker-numbers'
 import { obstaclesOf } from './tracker-obstacles'
 import type { TrackerRecord } from './tracker-records'
-import { flagOf, textOf, valueOf, numberOf } from './tracker-records'
-import type { TrackerTree } from './tracker-tree'
+import { flagOf, textOf, valueOf, numberOf, dueDateOf } from './tracker-records'
+import type { Ranked, TrackerTree } from './tracker-tree'
 
 /**
  * Поиск по доске (ADR 0264): каждое слово запроса должно найтись хоть где-то в карточке, и чем
@@ -54,7 +56,7 @@ type CardTexts = {
   description: Text
   /** Свежие первыми: из лога показывают последнее. */
   comments: Text[]
-  /** Проект, поток и группа одной строкой: слово «понедельник» находит карточки колонки. */
+  /** Лист и колонка (или день) одной строкой: «done» находит карточки колонки, «dec 24» - дня. */
   path: string
 }
 
@@ -70,32 +72,41 @@ const commentText = (tree: TrackerTree, record: TrackerRecord): string =>
     .filter(Boolean)
     .join(' ')
 
+/** Карточки листа с названием места: колонки канбана или дня. */
+const placedCards = (
+  tree: TrackerTree,
+  list: Ranked,
+): { record: TrackerRecord; place: string }[] =>
+  templateOf(list.record) === 'week'
+    ? tree
+        .children(list.id, 'card')
+        .map(({ record }) => ({ record, place: dayTitle(dueDateOf(record)) }))
+    : tree
+        .children(list.id, 'group')
+        .flatMap((column) =>
+          tree
+            .tasks(column.id)
+            .map(({ record }) => ({ record, place: textOf(column.record, 'title') })),
+        )
+
 /** Живые карточки доски проекта, кроме архивных, по порядку доски. */
 const cardsOf = (tree: TrackerTree, spaceId: string): CardTexts[] =>
   tree
     .children(spaceId, 'project')
     .filter(({ record }) => numberOf(record, 'archivedAt') === null)
-    .flatMap((project) =>
-      tree.children(project.id, 'flow').flatMap((flow) =>
-        tree.children(flow.id, 'group').flatMap((group) => {
-          const path = foldWord(
-            [project, flow, group].map(({ record }) => textOf(record, 'title')).join(' '),
-          )
-
-          return tree.tasks(group.id).map(({ record }) => ({
-            record,
-            number: cardNumberOf(record),
-            title: text(textOf(record, 'title')),
-            subtitle: text(textOf(record, 'subtitle')),
-            obstacles: obstaclesOf(record).map((one) => text(one.text)),
-            description: text(textOf(record, 'description')),
-            comments: commentRecordsOf(tree, record.id)
-              .map((comment) => text(commentText(tree, comment)))
-              .reverse(),
-            path,
-          }))
-        }),
-      ),
+    .flatMap((list) =>
+      placedCards(tree, list).map(({ record, place }) => ({
+        record,
+        number: cardNumberOf(record),
+        title: text(textOf(record, 'title')),
+        subtitle: text(textOf(record, 'subtitle')),
+        obstacles: obstaclesOf(record).map((one) => text(one.text)),
+        description: text(textOf(record, 'description')),
+        comments: commentRecordsOf(tree, record.id)
+          .map((comment) => text(commentText(tree, comment)))
+          .reverse(),
+        path: foldWord(`${textOf(list.record, 'title')} ${place}`),
+      })),
     )
 
 const LETTER = /[\p{L}\p{N}]/u
@@ -191,7 +202,7 @@ const snippetOf = (card: CardTexts, words: readonly TrackerSearchWord[]): Tracke
 
 /**
  * Карточки доски по запросу, лучшие сверху; из равных - сначала несделанные, потом новые (номер
- * больше). Архивные проекты не ищутся: их на доске нет.
+ * больше). Архивные листы не ищутся: их на доске нет.
  */
 export const searchCards = (
   tree: TrackerTree,

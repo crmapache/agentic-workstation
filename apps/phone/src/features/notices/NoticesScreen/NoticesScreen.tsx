@@ -1,4 +1,4 @@
-import { BellOff, BellRing, AlarmClockPlus } from 'lucide-react'
+import { BellOff, BellRing, WandSparkles, AlarmClockPlus } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
 import { Button } from '@agentic-workstation/ui/Button'
@@ -16,16 +16,18 @@ import { Screen } from '../../../shell/Screen/Screen'
 import { TabBar } from '../../../shell/TabBar/TabBar'
 import { useNoticesScreen } from './NoticesScreen.hooks'
 import { NoticeSection } from './parts/NoticeSection'
+import { TidyNotice } from './parts/TidyNotice'
 
 /**
  * Уведомления IDE - вкладка телефона (ADR 0245): что ждёт человека в ленте машины, новые первыми,
- * и недавно закрытые ниже. Уведомление открывается своим экраном - там его суть и кнопки.
+ * и недавно закрытые ниже. Уведомление открывается своим экраном - там его суть и кнопки. «Clean up»
+ * у открытых - уборка ИИ (ADR 0290).
  */
 export const NoticesScreen = ({ route }: { route: RouteOf<'notices'> }) => {
   const { t } = useTranslation()
   const navigate = useRouter((state) => state.navigate)
   const screen = useNoticesScreen(route)
-  const { inbox, agentId, sections } = screen
+  const { inbox, tidy, agentId, sections } = screen
   const data = inbox.data
 
   return (
@@ -70,6 +72,15 @@ export const NoticesScreen = ({ route }: { route: RouteOf<'notices'> }) => {
       {inbox.isError && !data && (
         <LoadFailed error={inbox.error} onRetry={() => void inbox.refetch()} />
       )}
+      {tidy?.now && (
+        <TidyNotice
+          tidy={tidy.now}
+          busy={screen.tidying}
+          onStart={screen.handleTidy}
+          onDrop={screen.handleDropTidy}
+          onUndo={screen.handleUndoTidy}
+        />
+      )}
       {data?.cut && <Notice tone="warning">{t('notices.cut')}</Notice>}
       {data && data.items.length === 0 && (
         <EmptyState
@@ -82,6 +93,19 @@ export const NoticesScreen = ({ route }: { route: RouteOf<'notices'> }) => {
         <>
           <NoticeSection
             title={t('notices.open')}
+            actions={
+              tidy && (
+                <Button
+                  size="touch"
+                  variant="ghost"
+                  icon={WandSparkles}
+                  data-align-ignore="кнопка раздела у другого края шапки: крупнее его подписи и стоит с ней по середине заглавных, а не по базовой линии (ADR 0184)"
+                  disabled={!tidy.can || screen.tidying || tidy.now?.state === 'working'}
+                  onClick={screen.handleTidy}>
+                  {t('notices.tidy.start')}
+                </Button>
+              )
+            }
             items={sections.open}
             now={screen.now}
             offset={screen.offset}

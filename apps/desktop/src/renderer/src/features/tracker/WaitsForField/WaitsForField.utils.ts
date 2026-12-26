@@ -5,12 +5,10 @@ import { numberedTitle } from '@shared/tracker-text'
 
 import type { BoardSpot, WaitOption } from './WaitsForField.types'
 
-/** Все карточки открытой доски (проекты не из архива) с их группами, по порядку доски. */
+/** Все карточки открытой доски (листы не из архива) с их группами, по порядку доски. */
 export const boardSpots = (board: TrackerBoard): BoardSpot[] =>
-  board.projects.flatMap((project) =>
-    project.flows.flatMap((flow) =>
-      flow.groups.flatMap((group) => group.tasks.map((card) => ({ card, group }))),
-    ),
+  board.lists.flatMap((list) =>
+    list.groups.flatMap((group) => group.tasks.map((card) => ({ card, group }))),
   )
 
 /**

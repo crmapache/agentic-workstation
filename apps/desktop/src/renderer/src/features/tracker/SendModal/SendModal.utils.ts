@@ -15,7 +15,7 @@ export const sendingOf = (
   sending: TrackerSending,
   queueId: string | null,
 ): { cards: TrackerCard[]; waiting: TrackerCard[]; title: string } => {
-  const node = findNode(board.projects, sending.kind === 'card' ? sending.cardId : sending.groupId)
+  const node = findNode(board.lists, sending.kind === 'card' ? sending.cardId : sending.groupId)
 
   if (sending.kind === 'card') {
     const card = node?.kind === 'card' ? node.card : null

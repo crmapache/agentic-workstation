@@ -1,15 +1,15 @@
 import type {
   TrackerDue,
   TrackerCard,
-  TrackerFlow,
+  TrackerList,
   TrackerBoard,
   TrackerGroup,
   TrackerCardRef,
-  TrackerProject,
   TrackerArchived,
   TrackerObstacle,
   TrackerScenario,
 } from '@shared/tracker'
+import { dayGroupOf } from '@shared/tracker-days'
 import { cardLink, groupLink } from '@shared/tracker-link'
 
 import { checksView } from './tracker-comment-views'
@@ -72,43 +72,70 @@ export const cardView = (card: TrackerCard) => ({
   ...checksView(card.checks),
 })
 
-const groupView = (group: TrackerGroup) => ({
-  id: group.id,
-  title: group.title,
-  ...(group.subtitle && { subtitle: group.subtitle }),
-  ...(group.day && { day: group.day }),
-  tasks: group.tasks.map(cardView),
+/** Сколько сделанных карточек колонки сделанного видно без history: свежие сверху. */
+const DONE_SHOWN = 20
+
+/**
+ * Что показать без истории: у дня прошлых недель - только несделанное, у колонки сделанного - её
+ * начало. Иначе недельный лист и колонка Done растут вечно, и модель читала бы их целиком каждый
+ * день ради сегодняшней работы.
+ */
+const shownTasks = (group: TrackerGroup, monday: string | null): TrackerCard[] => {
+  if (monday === null) return group.tasks
+  if (group.day !== null && group.day < monday) return group.tasks.filter((card) => !card.done)
+
+  return group.done ? group.tasks.slice(0, DONE_SHOWN) : group.tasks
+}
+
+const groupView = (group: TrackerGroup, monday: string | null = null) => {
+  const tasks = shownTasks(group, monday)
+  const hidden = group.tasks.length - tasks.length
+
+  return {
+    id: group.id,
+    ...(group.day ? { day: group.day } : { title: group.title }),
+    ...(group.subtitle && { subtitle: group.subtitle }),
+    ...(group.done && { done_column: true }),
+    tasks: tasks.map(cardView),
+    ...(hidden > 0 && { hidden_done: hidden }),
+  }
+}
+
+/** Лист; monday - понедельник этой недели: история спрятана, null - показать всё. */
+export const listView = (list: TrackerList, monday: string | null = null) => {
+  const groups = list.groups.map((group) => groupView(group, monday))
+  // Прошедшие дни без несделанного - одним числом, а не десятками пустых строк.
+  const past = groups.filter((one) => one.tasks.length === 0 && 'day' in one)
+  const hidden = past.reduce((sum, one) => sum + (one.hidden_done ?? 0), 0)
+
+  return {
+    id: list.id,
+    title: list.title,
+    ...(list.description && { description: list.description }),
+    template: list.template,
+    groups: groups.filter((one) => !past.includes(one)),
+    ...(hidden > 0 && { hidden_done: hidden }),
+  }
+}
+
+export const archivedView = (list: TrackerArchived) => ({
+  id: list.id,
+  title: list.title,
+  ...(list.description && { description: list.description }),
+  template: list.template,
+  archived_at: timeOf(list.archivedAt),
+  purge_at: timeOf(list.purgeAt),
 })
 
-const flowView = (flow: TrackerFlow) => ({
-  id: flow.id,
-  title: flow.title,
-  ...(flow.subtitle && { subtitle: flow.subtitle }),
-  groups: flow.groups.map(groupView),
-})
-
-export const projectView = (project: TrackerProject) => ({
-  id: project.id,
-  title: project.title,
-  ...(project.description && { description: project.description }),
-  flows: project.flows.map(flowView),
-})
-
-export const archivedView = (project: TrackerArchived) => ({
-  id: project.id,
-  title: project.title,
-  ...(project.description && { description: project.description }),
-  archived_at: timeOf(project.archivedAt),
-  purge_at: timeOf(project.purgeAt),
-})
-
-/** Доска целиком или один проект трекера (onlyId). */
-export const boardView = (board: TrackerBoard, onlyId?: string) => {
+/** Доска целиком или один её лист (onlyId); monday - без истории, null - с ней. */
+export const boardView = (board: TrackerBoard, onlyId?: string, monday: string | null = null) => {
   const archived = board.archived.filter((one) => !onlyId || one.id === onlyId)
 
   return {
     project_path: board.projectPath,
-    tracker_projects: board.projects.filter((one) => !onlyId || one.id === onlyId).map(projectView),
+    lists: board.lists
+      .filter((one) => !onlyId || one.id === onlyId)
+      .map((list) => listView(list, monday)),
     ...(archived.length > 0 && { archived: archived.map(archivedView) }),
   }
 }
@@ -116,18 +143,11 @@ export const boardView = (board: TrackerBoard, onlyId?: string) => {
 /** Где на доске лежит запись: её вид и родитель. */
 export type Spot = { view: unknown; parentId: string | null }
 
-type Row = { flow: TrackerFlow; projectId: string }
-
-const flowsOf = (board: TrackerBoard): Row[] =>
-  board.projects.flatMap((project) =>
-    project.flows.map((flow) => ({ flow, projectId: project.id })),
-  )
-
 const groupsOf = (board: TrackerBoard) =>
-  flowsOf(board).flatMap(({ flow }) => flow.groups.map((group) => ({ group, flowId: flow.id })))
+  board.lists.flatMap((list) => list.groups.map((group) => ({ list, group })))
 
 const tasksOf = (board: TrackerBoard) =>
-  groupsOf(board).flatMap(({ group }) => group.tasks.map((task) => ({ task, groupId: group.id })))
+  groupsOf(board).flatMap(({ list, group }) => group.tasks.map((task) => ({ list, group, task })))
 
 /** Все карточки открытой части доски. */
 export const cardsOf = (board: TrackerBoard): TrackerCard[] =>
@@ -135,24 +155,15 @@ export const cardsOf = (board: TrackerBoard): TrackerCard[] =>
 
 /** Запись на открытой части доски (архив не смотрится); null - её там нет. */
 export const locate = (board: TrackerBoard, id: string): Spot | null => {
-  const project = board.projects.find((one) => one.id === id)
-  const flow = flowsOf(board).find((one) => one.flow.id === id)
+  const list = board.lists.find((one) => one.id === id)
   const group = groupsOf(board).find((one) => one.group.id === id)
   const card = tasksOf(board).find(({ task }) => task.id === id)
 
-  if (project) return { view: projectView(project), parentId: null }
-  if (flow) return { view: flowView(flow.flow), parentId: flow.projectId }
-  if (group) return { view: groupView(group.group), parentId: group.flowId }
+  if (list) return { view: listView(list), parentId: null }
+  if (group) return { view: groupView(group.group), parentId: group.list.id }
 
-  return card ? { view: cardView(card.task), parentId: card.groupId } : null
+  return card ? { view: cardView(card.task), parentId: card.group.id } : null
 }
-
-const placedTasks = (board: TrackerBoard) =>
-  board.projects.flatMap((project) =>
-    project.flows.flatMap((flow) =>
-      flow.groups.flatMap((group) => group.tasks.map((task) => ({ project, flow, group, task }))),
-    ),
-  )
 
 const titled = (one: { id: string; title: string }) => ({ id: one.id, title: one.title })
 
@@ -162,7 +173,7 @@ const titled = (one: { id: string; title: string }) => ({ id: one.id, title: one
  * её доску. null - на открытой части доски её нет.
  */
 export const cardPlaceView = (board: TrackerBoard, id: string) => {
-  const spot = placedTasks(board).find(({ task }) => task.id === id)
+  const spot = tasksOf(board).find(({ task }) => task.id === id)
 
   if (!spot) return null
 
@@ -171,8 +182,7 @@ export const cardPlaceView = (board: TrackerBoard, id: string) => {
     ...(spot.task.unblocks.length > 0 && { waited_by: spot.task.unblocks.map(refView) }),
     link: cardLink(id),
     project_path: board.projectPath,
-    tracker_project: titled(spot.project),
-    flow: titled(spot.flow),
+    list: titled(spot.list),
     group: titled(spot.group),
   }
 }
@@ -182,11 +192,7 @@ export const cardPlaceView = (board: TrackerBoard, id: string) => {
  * ссылка на все её задачи сразу. Задачи с их ссылками, где лежит группа и её ссылка.
  */
 export const groupPlaceView = (board: TrackerBoard, id: string) => {
-  const spot = board.projects
-    .flatMap((project) =>
-      project.flows.flatMap((flow) => flow.groups.map((group) => ({ project, flow, group }))),
-    )
-    .find(({ group }) => group.id === id)
+  const spot = groupsOf(board).find(({ group }) => group.id === id)
 
   if (!spot) return null
 
@@ -195,35 +201,34 @@ export const groupPlaceView = (board: TrackerBoard, id: string) => {
     tasks: spot.group.tasks.map((task) => ({ ...cardView(task), link: cardLink(task.id) })),
     link: groupLink(id),
     project_path: board.projectPath,
-    tracker_project: titled(spot.project),
-    flow: titled(spot.flow),
+    list: titled(spot.list),
   }
 }
 
-/** Куда встаёт запись: вкладки, потоки проекта, группы потока, задачи группы. */
-export type Slot = { kind: 'project' } | { kind: 'flow' | 'group' | 'task'; parentId: string }
+/** Куда встаёт запись: вкладки, колонки канбана, задачи группы. */
+export type Slot = { kind: 'list' } | { kind: 'group' | 'task'; parentId: string }
 
 const ids = (list: readonly { id: string }[]) => list.map((one) => one.id)
 
-/** id по порядку в месте на открытой доске; null - такого места там нет. */
+/**
+ * id по порядку в месте на открытой доске; null - такого места там нет. День недельного листа есть
+ * всегда, даже пустой: доска показывает только дни, где что-то стоит. Сам недельный лист - место без
+ * порядка: день карточке даёт её срок.
+ */
 export const slotOrder = (board: TrackerBoard, slot: Slot): string[] | null => {
-  switch (slot.kind) {
-    case 'project':
-      return ids(board.projects)
-    case 'flow': {
-      const project = board.projects.find((one) => one.id === slot.parentId)
+  if (slot.kind === 'list') return ids(board.lists)
 
-      return project ? ids(project.flows) : null
-    }
-    case 'group': {
-      const row = flowsOf(board).find((one) => one.flow.id === slot.parentId)
+  if (slot.kind === 'group') {
+    const list = board.lists.find((one) => one.id === slot.parentId)
 
-      return row ? ids(row.flow.groups) : null
-    }
-    case 'task': {
-      const row = groupsOf(board).find((one) => one.group.id === slot.parentId)
-
-      return row ? ids(row.group.tasks) : null
-    }
+    return list ? ids(list.groups) : null
   }
+
+  const group = groupsOf(board).find((one) => one.group.id === slot.parentId)?.group
+
+  if (group) return ids(group.tasks)
+
+  const listId = dayGroupOf(slot.parentId)?.listId ?? slot.parentId
+
+  return board.lists.some((one) => one.id === listId && one.template === 'week') ? [] : null
 }

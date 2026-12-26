@@ -121,18 +121,27 @@ export const markTab = (row: HTMLElement) => {
   mark.style.translate = `${here.offsetLeft}px ${here.offsetTop}px`
 }
 
+/** Мельче браузер размеров не хранит: доля, не кратная этой, копилась бы от блока к блоку. */
+const FINEST = 64
+
 /**
- * Высоты плиток - целые. Доля пикселя у одной сдвигает все ниже неё, а буквы браузер ставит на целый
- * пиксель: значок и подпись рядом с ним расходились на глаз.
+ * Высоты плиток и блоков в них - целые. Доля пикселя у одного сдвигает всё ниже него, а буквы браузер
+ * ставит на целый пиксель: значок и подпись рядом с ним расходились на глаз. Недостающую долю добавляет
+ * отступ, а не заданная высота: закрыли ответ, отобрали строки, ушла страница в печать - плитка сожмётся
+ * сама, без пустоты.
  */
-const snap = (main: HTMLElement) => {
-  const tiles = [...main.children].filter((tile) => tile instanceof HTMLElement)
-  for (const tile of tiles) tile.style.minHeight = ''
-  const heights = tiles.map((tile) => Number.parseFloat(getComputedStyle(tile).height))
-  tiles.forEach((tile, i) => {
-    const height = heights[i] ?? 0
-    if (Number.isFinite(height)) tile.style.minHeight = `${Math.ceil(height - 0.01)}px`
+const snap = (column: HTMLElement) => {
+  const parts = [...column.children].filter((part) => part instanceof HTMLElement)
+  for (const part of parts) part.style.paddingBottom = ''
+  const sizes = parts.map((part) => {
+    const { height, paddingBottom } = getComputedStyle(part)
+
+    return { part, height: Number.parseFloat(height), padding: Number.parseFloat(paddingBottom) }
   })
+  for (const { part, height, padding } of sizes) {
+    const lack = Math.round((Math.ceil(height - 0.01) - height) * FINEST) / FINEST
+    if (lack > 0) part.style.paddingBottom = `${padding + lack}px`
+  }
 }
 
 type Fit = (box: HTMLElement) => void
@@ -146,7 +155,7 @@ const byWords =
     box.classList.remove('is-fitting')
   }
 
-/** Плитки - последними: их высоту решают раскладки внутри. */
+/** Высоты - последними, изнутри наружу: их решают раскладки внутри. */
 const LAYOUTS: readonly (readonly [selector: string, fit: Fit])[] = [
   ['.flow', byWords(flow)],
   ['.table-wrap', byWords(table)],
@@ -163,6 +172,7 @@ const LAYOUTS: readonly (readonly [selector: string, fit: Fit])[] = [
   ['.sequence', byWords(sequence)],
   ['.sankey', sankey],
   ['.tab-row', markTab],
+  ['.body, .prose', snap],
   ['main', snap],
 ]
 

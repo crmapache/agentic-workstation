@@ -86,13 +86,6 @@ export type ConversationTabProps = {
   wasDragged: () => boolean
 }
 
-export type TabNameFieldProps = {
-  title: string
-  label: string
-  /** Набранное имя или null - отменили; byKey - Enter или Esc, а не уход фокуса. */
-  onDone: (name: string | null, byKey: boolean) => void
-}
-
 export type TabContextMenuProps = {
   conversation: Conversation | null
   anchor: HTMLElement | null

@@ -16,21 +16,18 @@ const boardKit = async (options: Parameters<typeof trackerKit>[0] = {}) => {
 
   kits.push(kit)
 
-  const projectId = await kit.make({ kind: 'project.create', title: 'P' })
-  const flowId = await kit.make({ kind: 'flow.create', projectId, title: 'F' })
-  const groupId = await kit.make({ kind: 'group.create', flowId, title: 'G' })
+  const listId = await kit.make({ kind: 'list.create', title: 'P', template: 'board', columns: [] })
+  const groupId = await kit.make({ kind: 'group.create', listId, title: 'G' })
   const card = (title: string, fields: Partial<TrackerCardFields> = {}) =>
     kit.make({ kind: 'card.create', groupId, fields: { title, ...fields } })
   const update = (id: string, fields: Partial<TrackerCardFields>) =>
     kit.service.apply(PLACE, { kind: 'card.update', id, fields })
 
-  return { ...kit, flowId, groupId, card, update }
+  return { ...kit, listId, groupId, card, update }
 }
 
 const cardsOf = (board: TrackerBoard): TrackerCard[] =>
-  board.projects.flatMap((project) =>
-    project.flows.flatMap((flow) => flow.groups.flatMap((group) => group.tasks)),
-  )
+  board.lists.flatMap((list) => list.groups.flatMap((group) => group.tasks))
 
 const cardIn = (board: TrackerBoard, id: string) => cardsOf(board).find((one) => one.id === id)
 
@@ -93,9 +90,11 @@ describe('задача ждёт другие (ADR 0230)', () => {
     })
 
     const other = { rootPath: '/work/other', name: 'other', home: false }
-    const project = await kit.make({ kind: 'project.create', title: 'O' }, other)
-    const flow = await kit.make({ kind: 'flow.create', projectId: project, title: 'F' }, other)
-    const group = await kit.make({ kind: 'group.create', flowId: flow, title: 'G' }, other)
+    const project = await kit.make(
+      { kind: 'list.create', title: 'O', template: 'board', columns: [] },
+      other,
+    )
+    const group = await kit.make({ kind: 'group.create', listId: project, title: 'G' }, other)
     const foreign = await kit.make(
       { kind: 'card.create', groupId: group, fields: { title: 'X' } },
       other,

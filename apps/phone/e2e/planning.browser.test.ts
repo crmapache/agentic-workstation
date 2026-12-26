@@ -29,6 +29,8 @@ const DIST = join(import.meta.dirname, '..', 'dist')
 
 let ide: Harness
 
+const planning = fakePlanning()
+
 let browser: Browser
 
 let page: Page
@@ -48,7 +50,6 @@ beforeAll(async () => {
   mkdirSync(SHOTS, { recursive: true })
   ide = await startHarness({ staticDir: DIST })
 
-  const planning = fakePlanning()
   const yesterday = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1)
 
   planning.events.push(
@@ -209,4 +210,37 @@ describe('календарь и трекер на телефоне', () => {
     await shot('planning-sent')
     expect(await page.getByRole('status').filter({ hasText: /queue/i }).count()).toBe(0)
   }, 120_000)
+
+  it('недельный лист (ADR 0289): открыт на этой неделе и сегодняшнем дне, недели - полосой', async () => {
+    const board = boardOf(
+      PROJECT_PATH,
+      [cardOf({ id: 'w-now', number: 420, title: 'Call the bank' })],
+      dayOf(today),
+    )
+    const lastWeek = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 7)
+    const past = boardOf(
+      PROJECT_PATH,
+      [cardOf({ id: 'w-old', number: 419, title: 'Old errand' })],
+      dayOf(lastWeek),
+    )
+
+    board.lists[0]?.groups.unshift(...(past.lists[0]?.groups ?? []))
+    planning.boards.set(PROJECT_PATH, board)
+    planning.revisions.tracker += 1
+    // Из очереди, где кончилась проверка выше, - обратно на доску; страница перечитывает новую.
+    await page.getByRole('button', { name: 'Back' }).click()
+    await page.getByRole('button', { name: 'Back' }).click()
+    await page.getByRole('heading', { name: /Friday/ }).waitFor()
+    await page.reload()
+    await page.getByRole('heading', { name: /^Today · / }).waitFor()
+
+    // Прошлая неделя с несделанным, эта и три вперёд; у недели всегда семь дней.
+    const weeks = page.getByRole('group', { name: 'Weeks' })
+
+    await expect.poll(() => weeks.getByRole('button').count()).toBe(5)
+    await page.getByRole('button', { name: /Call the bank/ }).waitFor()
+    await shotOf(page)('tracker-week')
+    await weeks.getByRole('button').first().click()
+    await page.getByRole('button', { name: /Old errand/ }).waitFor()
+  }, 60_000)
 })

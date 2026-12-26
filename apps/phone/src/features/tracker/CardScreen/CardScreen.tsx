@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { Badge } from '@agentic-workstation/ui/Badge'
 import { EmptyState } from '@agentic-workstation/ui/EmptyState'
 
+import { placeLine } from '../../../lib/place.utils'
 import type { RouteOf } from '../../../lib/route.types'
 import { CommandError } from '../../../state/command-error'
 import { LinkWait } from '../../../shell/LinkWait/LinkWait'
@@ -36,7 +37,7 @@ export const CardScreen = ({ route }: { route: RouteOf<'card'> }) => {
   return (
     <Screen
       title={card?.number != null ? `#${card.number}` : t('tracker.card')}
-      subtitle={card ? `${card.place.project} · ${card.place.flow}` : undefined}
+      subtitle={card ? placeLine(card.place) : undefined}
       agentId={route.agentId}
       footer={
         card &&

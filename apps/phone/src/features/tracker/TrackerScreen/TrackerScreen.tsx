@@ -13,9 +13,9 @@ import { FlowStrips } from './parts/FlowStrips'
 import { GroupCards } from './parts/GroupCards'
 
 /**
- * Доска трекера проекта IDE (ADR 0232): поток - полосой сверху, его колонки - разделами вниз, как
- * доска окна, повёрнутая под экран телефона. Новая карточка и колонка в очередь - у IDE, что
- * принимает правку с телефона (ADR 0259); потоки, колонки и порядок карточек - за Mac.
+ * Доска трекера проекта IDE (ADR 0232, 0289): листы и недели - полосами сверху, колонки или дни -
+ * разделами вниз, как доска окна, повёрнутая под экран телефона. Новая карточка и колонка в очередь - у IDE, что
+ * принимает правку с телефона (ADR 0259); листы, колонки и порядок карточек - за Mac.
  */
 export const TrackerScreen = ({ route }: { route: RouteOf<'tracker'> }) => {
   const { t } = useTranslation()
@@ -34,7 +34,15 @@ export const TrackerScreen = ({ route }: { route: RouteOf<'tracker'> }) => {
       agentId={screen.agentId}
       bodyRef={screen.bodyRef}
       banner={
-        data && current && <FlowStrips board={data} current={current} onPick={screen.handlePick} />
+        data &&
+        current && (
+          <FlowStrips
+            board={data}
+            current={current}
+            today={screen.today}
+            onPick={screen.handlePick}
+          />
+        )
       }>
       {!screen.supported && (
         <EmptyState

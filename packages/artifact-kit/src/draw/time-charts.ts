@@ -11,6 +11,12 @@ const yOf =
   (value: number) =>
     100 - ((value - low) / (high - low)) * 100
 
+/**
+ * Полосы под курсор, по одной на точку. У крайней половина приходится мимо рисунка: лист срезает её, иначе
+ * график из двух точек раздвигал бы страницу вбок и ловил бы мышь над соседней плиткой.
+ */
+const hitsOf = (hits: string) => `<div class="hits"><div>${hits}</div></div>`
+
 /** Подписи снизу. Сколько их видно на своей ширине, решает runtime/fit-labels.ts. */
 const feet = (cats: readonly string[]) => {
   const every = Math.ceil(cats.length / 8)
@@ -71,7 +77,7 @@ export const lines = (block: BlockOf<'lines'>, d: Draw) => {
   return figure(
     d,
     block,
-    `<div class="chart${isApart ? ' has-ends' : ''}" style="${room(scale, tick)}">${grid(scale, (value) => esc(tick(value)))}<div class="area-box">${canvas(paths, 'draw')}${goal}${hits}${names}</div>${feet(cats)}</div>`,
+    `<div class="chart${isApart ? ' has-ends' : ''}" style="${room(scale, tick)}">${grid(scale, (value) => esc(tick(value)))}<div class="area-box">${canvas(paths, 'draw')}${goal}${hitsOf(hits)}${names}</div>${feet(cats)}</div>`,
     legend(
       series.map((one) => one.name),
       'l',
@@ -108,7 +114,7 @@ export const areas = (block: BlockOf<'areas'>, d: Draw) => {
   return figure(
     d,
     block,
-    `<div class="chart" style="${room(scale, tick)}">${grid(scale, (value) => esc(tick(value)))}<div class="area-box">${canvas(bands, 'draw')}${hits}</div>${feet(cats)}</div>`,
+    `<div class="chart" style="${room(scale, tick)}">${grid(scale, (value) => esc(tick(value)))}<div class="area-box">${canvas(bands, 'draw')}${hitsOf(hits)}</div>${feet(cats)}</div>`,
     legend(series.map((one) => one.name)),
   )
 }

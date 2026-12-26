@@ -19,9 +19,8 @@ const boardKit = async () => {
 
   kits.push(kit)
 
-  const projectId = await kit.make({ kind: 'project.create', title: 'P' })
-  const flowId = await kit.make({ kind: 'flow.create', projectId, title: 'F' })
-  const groupId = await kit.make({ kind: 'group.create', flowId, title: 'G' })
+  const listId = await kit.make({ kind: 'list.create', title: 'P', template: 'board', columns: [] })
+  const groupId = await kit.make({ kind: 'group.create', listId, title: 'G' })
   const card = (title: string, fields: Partial<TrackerCardFields> = {}) =>
     kit.make({ kind: 'card.create', groupId, fields: { title, ...fields } })
   const update = (id: string, fields: Partial<TrackerCardFields>) =>
@@ -32,7 +31,7 @@ const boardKit = async () => {
 }
 
 const cardIn = (board: TrackerBoard, id: string): TrackerCard => {
-  const card = board.projects[0]?.flows[0]?.groups[0]?.tasks.find((one) => one.id === id)
+  const card = board.lists[0]?.groups[0]?.tasks.find((one) => one.id === id)
 
   if (!card) throw new Error('карточки нет')
 

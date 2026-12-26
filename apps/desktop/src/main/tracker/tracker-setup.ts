@@ -1,3 +1,4 @@
+import { copyFile, constants } from 'node:fs/promises'
 import { join } from 'node:path'
 
 import type { ProviderId } from '@shared/providers'
@@ -16,6 +17,7 @@ import type { StoredTracker } from './tracker-book'
 import { TrackerBook } from './tracker-book'
 import { TrackerFileDesk } from './tracker-file-desk'
 import { TrackerFileSync } from './tracker-file-sync'
+import { hasFlows } from './tracker-lists-heal'
 import { TrackerRuns } from './tracker-runs'
 import { TrackerService } from './tracker-service'
 import type { TrackerSorts } from './tracker-sorts'
@@ -58,6 +60,16 @@ export type TrackerRuntime = {
 /** Как часто убираются удалённые файлы комментариев, пролежавшие срок (ADR 0236). */
 const FILE_PURGE_EVERY_MS = 6 * 60 * 60 * 1000
 
+/** Копия книги до первого перевода; вторая поверх первой не пишется - там уже переведённое. */
+const keepCopy = async (path: string) => {
+  try {
+    await copyFile(path, `${path}.before-lists`, constants.COPYFILE_EXCL)
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'EEXIST')
+      console.warn('[tracker] копия книги до перевода не записалась:', error)
+  }
+}
+
 /**
  * Трекер задач (ADR 0101) со связкой со сценариями и запуском карточек в срок (ADR 0103).
  * Поднимается после сценариев: связи карточек читают их очереди. Облако (ADR 0102) - своё
@@ -70,9 +82,12 @@ export const startTracker = async (setup: {
   runners: ReadonlyMap<ProviderId, ScenarioProvider>
   idePrefs: Pick<IdePrefsService, 'value'>
 }): Promise<TrackerRuntime> => {
-  const book = await TrackerBook.load(
-    new JsonFile<StoredTracker>(join(setup.dataDir, 'tracker.json'), { mode: 0o600 }),
-  )
+  const path = join(setup.dataDir, 'tracker.json')
+  const book = await TrackerBook.load(new JsonFile<StoredTracker>(path, { mode: 0o600 }))
+
+  // Доски прежних версий сейчас переведутся в листы (ADR 0289): как они были - остаётся рядом.
+  if (hasFlows(book)) await keepCopy(path)
+
   let changed: (() => void) | null = null
   const store = new FileStore(join(setup.dataDir, 'tracker-files'))
 

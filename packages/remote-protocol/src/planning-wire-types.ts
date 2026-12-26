@@ -131,6 +131,10 @@ export type TrackerGroupWire = {
   hiddenDone: number
 }
 
+/**
+ * Часть листа: неделя недельного листа (семь колонок с днями, ADR 0289) или весь канбан - одной
+ * частью без названия. У IDE до листов - поток проекта трекера.
+ */
 export type TrackerFlowWire = {
   id: string
   title: string
@@ -138,15 +142,16 @@ export type TrackerFlowWire = {
   groups: TrackerGroupWire[]
 }
 
+/** Лист доски (вкладка окна); у IDE до листов - проект трекера. */
 export type TrackerProjectWire = { id: string; title: string; flows: TrackerFlowWire[] }
 
 /**
- * Доска проекта IDE: проекты трекера (вкладки окна); пусто - доски у проекта нет. clock - формат
+ * Доска проекта IDE: листы (вкладки окна); пусто - доски у проекта нет. clock - формат
  * часов IDE: срок со временем телефон пишет так же, как окно.
  */
 export type TrackerBoardWire = { projects: TrackerProjectWire[]; clock: ClockFormatWire }
 
-/** Где карточка лежит: проект трекера, поток и колонка - названиями. */
+/** Где карточка лежит: лист, его часть (у канбана - пусто) и колонка или день - названиями. */
 export type TrackerPlaceWire = { project: string; flow: string; group: string }
 
 /** Связанная карточка: кого ждёт или кто ждёт её; done - её уже можно не ждать. */

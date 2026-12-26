@@ -22,6 +22,15 @@ export type InboxInvokeContract = {
   'inbox:markRead': { request: ItemsRequest; response: InboxState }
   /** Убрать закрытые из списка. */
   'inbox:clearDone': { request: void; response: InboxState }
+  /**
+   * Уборка ленты ИИ (ADR 0290): начать (и повторить после отказа), отменить идущую или убрать её
+   * итог, вернуть всё, что она закрыла. Идёт в фоне, ход - в tidy состояния.
+   */
+  'inbox:tidy': { request: void; response: InboxState }
+  'inbox:dropTidy': { request: void; response: InboxState }
+  'inbox:undoTidy': { request: void; response: InboxState }
+  /** Вернуть в ленту одно закрытое уборкой: следующая его не тронет. */
+  'inbox:putBack': { request: { itemId: string }; response: InboxState }
   /** Напоминание себе на время - без ИИ. */
   'inbox:remind': { request: InboxReminderRequest; response: InboxOutcome }
   /**
@@ -46,6 +55,10 @@ export const INBOX_CHANNELS = {
   'inbox:dismiss': true,
   'inbox:markRead': true,
   'inbox:clearDone': true,
+  'inbox:tidy': true,
+  'inbox:dropTidy': true,
+  'inbox:undoTidy': true,
+  'inbox:putBack': true,
   'inbox:remind': true,
   'inbox:openProject': true,
 } satisfies Record<keyof InboxInvokeContract, true>

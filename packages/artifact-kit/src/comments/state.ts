@@ -11,8 +11,10 @@ export interface Layer {
   host: CommentsHost
   isOwner: boolean
   anchors: Anchors
-  /** Документ страницы: метки, контур и кнопки живут внутри него. */
+  /** Документ страницы: от него меряются места меток, контура и кнопок. */
   doc: HTMLElement
+  /** Место для них самих: стоит ровно под документом и на размер страницы не влияет. */
+  ground: HTMLElement
   lang: Lang
   w: InterfaceWords
   threads: Thread[]

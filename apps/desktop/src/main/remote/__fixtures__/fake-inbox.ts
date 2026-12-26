@@ -1,4 +1,5 @@
 import type { InboxItem, InboxAction, InboxOutcome } from '@shared/inbox'
+import type { InboxTidy } from '@shared/inbox-tidy'
 
 import type { InboxCard, InboxSources } from '../bridge/bridge-ports'
 import { PROJECT_PATH, CONVERSATION_ID } from './fake-ide'
@@ -31,6 +32,8 @@ export const noticeOf = (over: Partial<InboxItem> = {}): InboxItem => ({
   readAt: 0,
   doneAt: 0,
   outcome: '',
+  tidied: null,
+  keep: false,
   key: '',
   quiet: false,
   progress: null,
@@ -51,8 +54,9 @@ export const fakeInbox = () => {
     items: InboxItem[]
     outcome: InboxOutcome | null
     cards: Map<string, InboxCard>
-  } = { items: [], outcome: null, cards: new Map() }
-  const view = () => ({ items: state.items })
+    tidy: InboxTidy | null
+  } = { items: [], outcome: null, cards: new Map(), tidy: null }
+  const view = () => ({ items: state.items, tidy: state.tidy })
   const sources: InboxSources = {
     items: () => state.items,
     act: (request) => {
@@ -72,6 +76,13 @@ export const fakeInbox = () => {
       return state.outcome ?? { ok: true, state: view() }
     },
     clearDone: () => calls.push(['clearDone']),
+    tidy: {
+      view: () => state.tidy,
+      start: () => calls.push(['tidy']),
+      drop: () => calls.push(['dropTidy']),
+      undo: () => calls.push(['undoTidy']),
+      putBack: (itemId) => calls.push(['putBack', itemId]),
+    },
     cardOf: (reference, projectPath) => {
       calls.push(['cardOf', reference, projectPath])
 

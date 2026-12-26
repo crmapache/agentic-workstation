@@ -2,45 +2,32 @@ import { it, expect, describe } from 'vitest'
 
 import { entityOp } from './EntityModal.utils'
 
-const GROUP = { kind: 'group' as const, id: 'g', flowId: 'f' }
-const opened = { title: 'Пятница', subtitle: '', day: null }
+const COLUMN = { kind: 'group' as const, id: 'g' }
+const opened = { title: 'Done', subtitle: '', done: false }
 
-describe('окно группы: день (ADR 0181)', () => {
-  it('новая группа уносит день, правка - только тронутое', () => {
-    expect(
-      entityOp(
-        { ...GROUP, id: null },
-        { opened, title: 'Пятница', subtitle: '', day: '2026-12-11' },
-      ),
-    ).toEqual({
-      kind: 'group.create',
-      flowId: 'f',
-      title: 'Пятница',
-      subtitle: '',
-      day: '2026-12-11',
-    })
-    expect(entityOp(GROUP, { opened, title: 'Пятница', subtitle: '', day: '2026-12-11' })).toEqual({
+describe('окно листа и колонки', () => {
+  it('правка уносит только тронутое; ничего не тронули - правки нет', () => {
+    expect(entityOp(COLUMN, opened, opened)).toBeNull()
+    expect(entityOp(COLUMN, opened, { ...opened, done: true })).toEqual({
       kind: 'group.update',
       id: 'g',
-      day: '2026-12-11',
+      done: true,
     })
-    expect(
-      entityOp(GROUP, {
-        opened: { ...opened, day: '2026-12-11' },
-        title: 'Пятница',
-        subtitle: '',
-        day: null,
-      }),
-    ).toEqual({ kind: 'group.update', id: 'g', day: null })
-    expect(entityOp(GROUP, { opened, title: 'Пятница', subtitle: '', day: null })).toBeNull()
+    expect(entityOp(COLUMN, opened, { ...opened, title: 'Closed', subtitle: 'A' })).toEqual({
+      kind: 'group.update',
+      id: 'g',
+      title: 'Closed',
+      subtitle: 'A',
+    })
   })
 
-  it('у потока дня нет', () => {
-    expect(
-      entityOp(
-        { kind: 'flow', id: 'f', projectId: 'p' },
-        { opened, title: 'Неделя', subtitle: '', day: '2026-12-11' },
-      ),
-    ).toEqual({ kind: 'flow.update', id: 'f', title: 'Неделя' })
+  it('у листа подзаголовок - описание, сделанного у него нет', () => {
+    const list = { title: 'Main', subtitle: 'A', done: null }
+
+    expect(entityOp({ kind: 'list', id: 'l' }, list, { ...list, subtitle: '' })).toEqual({
+      kind: 'list.update',
+      id: 'l',
+      description: '',
+    })
   })
 })

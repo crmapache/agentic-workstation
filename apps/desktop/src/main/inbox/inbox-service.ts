@@ -6,7 +6,7 @@ import type {
   InboxProgressState,
   InboxReminderRequest,
 } from '@shared/inbox'
-import { isInboxAsking } from '@shared/inbox'
+import { canTidy, isInboxAsking } from '@shared/inbox'
 import type { Task, TaskRun } from '@shared/tasks'
 
 import type { JsonFile } from '../storage/json-file'
@@ -25,7 +25,17 @@ import {
 import { BODY_MAX, TITLE_MAX } from './inbox-notice'
 import { InboxPress } from './inbox-press'
 import type { InboxRoutes } from './inbox-press'
-import { itemOf, closeItem, keyedPost, isFromChat, pruneItems, settleStale } from './inbox-rules'
+import {
+  itemOf,
+  tidyItem,
+  closeItem,
+  keyedPost,
+  isFromChat,
+  pruneItems,
+  putBackItem,
+  settleStale,
+} from './inbox-rules'
+import type { TidyClear, InboxTidyDesk } from './tidy/tidy-desk'
 
 export type { ChatOrigin, InboxRoutes } from './inbox-press'
 
@@ -51,6 +61,8 @@ export class InboxService implements TaskInboxPort {
   calendarSync: (() => void) | null = null
   /** Карточки трекера кнопок open и run (ADR 0243); ставит связка, когда поднялся трекер. */
   cards: InboxCards | null = null
+  /** Уборка ленты ИИ (ADR 0290); ставит связка, когда поднялось всё, откуда она берёт факты. */
+  tidy: InboxTidyDesk | null = null
   /** Вопросы, ответа на которые ждёт сам вызов (хранилище, ADR 0168): id → ответ. */
   private readonly holds = new Map<string, (choice: string | null) => void>()
   private readonly press: InboxPress
@@ -90,7 +102,7 @@ export class InboxService implements TaskInboxPort {
   }
 
   view(): InboxState {
-    return { items: this.items }
+    return { items: this.items, tidy: this.tidy?.view() ?? null }
   }
 
   all(): readonly InboxItem[] {
@@ -285,6 +297,36 @@ export class InboxService implements TaskInboxPort {
     )
   }
 
+  /**
+   * Закрыть решённое уборкой ИИ (ADR 0290): только то, что ей по-прежнему можно и что с её вопроса не
+   * показали заново, - о новом модель не судила. Ответ - что закрылось.
+   */
+  tidyAway(chosen: ReadonlyMap<string, TidyClear>): string[] {
+    const now = Date.now()
+    const isChosen = (item: InboxItem) =>
+      canTidy(item) && chosen.get(item.id)?.arrivedAt === item.arrivedAt
+    const ids = this.items.filter(isChosen).map((item) => item.id)
+
+    this.update(isChosen, (item) => tidyItem(item, chosen.get(item.id)?.reason ?? '', now))
+
+    return ids
+  }
+
+  /** Вернуть закрытое уборкой; keep - вернул человек поштучно, и следующая его не тронет. */
+  putBack(ids: readonly string[], keep: boolean): InboxState {
+    this.update(
+      (item) => ids.includes(item.id),
+      (item) => putBackItem(item, keep),
+    )
+
+    return this.view()
+  }
+
+  /** Окну и телефону - лента с новым состоянием уборки; на диск оно не идёт. */
+  announce(): void {
+    this.events.onState(this.view())
+  }
+
   private update(match: (item: InboxItem) => boolean, edit: (item: InboxItem) => InboxItem) {
     let touched = false
 
@@ -307,6 +349,6 @@ export class InboxService implements TaskInboxPort {
     this.file
       .write(snapshot)
       .catch((error: unknown) => console.warn('[inbox] уведомления не записались:', error))
-    this.events.onState(this.view())
+    this.announce()
   }
 }

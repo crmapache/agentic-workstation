@@ -1,70 +1,20 @@
 import { it, expect, describe } from 'vitest'
 
-import type { TrackerCard, TrackerProject } from '@shared/tracker'
-
 import { placeOf, clipMark } from './board-drop.utils'
+import { cardOf, listOf, columnOf } from './tracker-fixture'
 import { neighboursOf } from './tracker.utils'
 import type { Rect } from './Board/Board.types'
 
-const card = (id: string): TrackerCard => ({
-  id,
-  number: null,
-  title: id,
-  subtitle: '',
-  description: '',
-  due: null,
-  repeat: null,
-  priority: 4,
-  doing: false,
-  done: false,
-  doneAt: null,
-  scenario: null,
-  autoRun: false,
-  autoRunFailure: null,
-  autoRunSent: false,
-  run: null,
-  lock: null,
-  blockedBy: [],
-  obstacles: [],
-  blockers: [],
-  blocked: false,
-  unblocks: [],
-  comments: 0,
-  checks: { open: 0, next: null },
-})
+/** Лист: в колонке g1 карточки a, a1, a2 и b, в g2 - c. */
+const LIST = listOf('l', [
+  columnOf(
+    'g1',
+    ['a', 'a1', 'a2', 'b'].map((id) => cardOf(id)),
+  ),
+  columnOf('g2', [cardOf('c')]),
+])
 
-/** Доска: два потока, в первом две группы; в группе g1 задачи a, a1, a2 и b, в g2 - c. */
-const PROJECT: TrackerProject = {
-  id: 'p',
-  title: 'P',
-  description: '',
-  flows: [
-    {
-      id: 'f1',
-      title: 'F1',
-      subtitle: '',
-      groups: [
-        {
-          id: 'g1',
-          title: 'G1',
-          subtitle: '',
-          day: null,
-          tasks: [card('a'), card('a1'), card('a2'), card('b')],
-        },
-        {
-          id: 'g2',
-          title: 'G2',
-          subtitle: '',
-          day: null,
-          tasks: [card('c')],
-        },
-      ],
-    },
-    { id: 'f2', title: 'F2', subtitle: '', groups: [] },
-  ],
-}
-
-const near = neighboursOf(PROJECT)
+const near = neighboursOf(LIST)
 const RECT: Rect = { left: 100, top: 100, width: 200, height: 80 }
 
 const cardHit = (id: string) => ({ kind: 'card' as const, id, groupId: 'g1', rect: RECT, gap: 12 })
@@ -91,7 +41,7 @@ describe('место броска карточки', () => {
   })
 
   it('колонка мимо карточек - в конец группы', () => {
-    const group = { kind: 'group' as const, id: 'g2', end: RECT, gap: 12 }
+    const group = { kind: 'group' as const, id: 'g2', end: RECT, gap: 12, next: null }
 
     expect(placeOf(group, 150, 300, { kind: 'card', id: 'a' }, near)?.place).toEqual({
       kind: 'card',
@@ -101,11 +51,38 @@ describe('место броска карточки', () => {
   })
 })
 
-describe('место группы и потока', () => {
+describe('место карточки там, где видно не всё', () => {
+  const source = { kind: 'card' as const, id: 'c' }
+
+  it('спрятанное за «Show more»: конец видимого - перед первой спрятанной', () => {
+    const group = { kind: 'group' as const, id: 'g1', end: RECT, gap: 12, next: 'a2' }
+
+    expect(placeOf(group, 150, 300, source, near)?.place).toMatchObject({ beforeId: 'a2' })
+  })
+
+  it('полоска принимает целиком, без линии; у колонки сделанного - первой', () => {
+    expect(placeOf({ kind: 'whole', id: 'g1', next: 'a' }, 0, 0, source, near)).toEqual({
+      place: { kind: 'card', groupId: 'g1', beforeId: 'a' },
+      mark: null,
+    })
+  })
+
+  it('карточки в ряд: левая половина - перед ней, линия вертикальная', () => {
+    const hit = { ...cardHit('a1'), sideways: true }
+
+    expect(placeOf(hit, 120, 170, source, near)).toEqual({
+      place: { kind: 'card', groupId: 'g1', beforeId: 'a1' },
+      mark: { axis: 'v', x: 94, y: 100, length: 80 },
+    })
+    expect(placeOf(hit, 280, 110, source, near)?.place).toMatchObject({ beforeId: 'a2' })
+  })
+})
+
+describe('место колонки', () => {
   // Ряд: g1 - колонка шире своей шапки, g2 правее, зазор 16.
   const row = {
     kind: 'row' as const,
-    flowId: 'f1',
+    listId: 'l',
     columns: [
       { id: 'g1', rect: { ...RECT, width: 500 }, head: RECT },
       { id: 'g2', rect: { ...RECT, left: 616 }, head: { ...RECT, left: 616 } },
@@ -118,34 +95,25 @@ describe('место группы и потока', () => {
   it('по середине шапки, линия - посреди зазора во всю высоту ряда', () => {
     // Правее середины шапки, но левее середины широкой колонки - всё равно «после».
     expect(placeOf(row, 250, 140, { kind: 'group', id: 'g2' }, near)).toEqual({
-      place: { kind: 'group', flowId: 'f1', beforeId: 'g2' },
+      place: { kind: 'group', listId: 'l', beforeId: 'g2' },
       mark: { axis: 'v', x: 608, y: 50, length: 400 },
     })
     expect(placeOf(row, 120, 140, { kind: 'group', id: 'g2' }, near)?.place).toMatchObject({
       beforeId: 'g1',
     })
-    // Правее всех колонок - в конец потока, линия - после последней.
+    // Правее всех колонок - в конец листа, линия - после последней.
     expect(placeOf(row, 900, 140, { kind: 'group', id: 'g1' }, near)).toMatchObject({
       place: { beforeId: null },
       mark: { x: 824 },
     })
   })
 
-  it('пустой ряд - в конец потока у кнопки новой группы', () => {
-    const empty = { ...row, flowId: 'f2', columns: [] }
+  it('пустой ряд - в конец листа у кнопки новой колонки', () => {
+    const empty = { ...row, listId: 'l2', columns: [] }
 
     expect(placeOf(empty, 120, 140, { kind: 'group', id: 'g1' }, near)).toMatchObject({
-      place: { kind: 'group', flowId: 'f2', beforeId: null },
+      place: { kind: 'group', listId: 'l2', beforeId: null },
       mark: { x: 832 },
-    })
-  })
-
-  it('поток - выше или ниже потока под рукой', () => {
-    const flow = { kind: 'flow' as const, id: 'f1', rect: RECT, gap: 24 }
-
-    expect(placeOf(flow, 150, 170, { kind: 'flow', id: 'f2' }, near)?.place).toEqual({
-      kind: 'flow',
-      beforeId: 'f2',
     })
   })
 })

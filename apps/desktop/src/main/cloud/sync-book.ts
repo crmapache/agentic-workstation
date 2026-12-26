@@ -25,6 +25,9 @@ export type SyncChange = 'local' | 'remote'
 
 const SAVE_DELAY_MS = 300
 
+/** Хвост отметки поля, которое перевёл convert: в отметках часов этого знака нет, и он старше всех их знаков. */
+const CONVERTED = '~'
+
 /**
  * Книга облака (ADR 0102, 0168, 0208): записи с отметками часов, версии облака, курсор забора и
  * правила синхронизации - одни на все книги. Своя правка ставит полю отметку и метку «не
@@ -112,6 +115,60 @@ export abstract class SyncBook<
     }
 
     return changed
+  }
+
+  /**
+   * Перевод записи прежней версии IDE в новый вид (ADR 0289) - не правка человека. Отметка поля -
+   * прежняя с хвостом: позже неё самой, но раньше любой настоящей правки. Поэтому перевод на
+   * компьютере с устаревшей копией не затирает того, что на другом уже переставили, а два
+   * компьютера, переводя одну запись, пишут одно и то же. У нового поля отметка - от самой поздней
+   * у записи. Слушателей не зовёт: пачка заканчивается одним changed. Возвращает, поменялось ли
+   * что-то.
+   */
+  convert(id: string, values: Record<string, unknown>): boolean {
+    const entry = this.entries.get(id)
+
+    if (!entry) return false
+
+    const { fields } = entry.record
+    const latest = stampsOf(entry.record).reduce((last, one) => (one > last ? one : last), '')
+    let changed = false
+
+    for (const [name, value] of Object.entries(values)) {
+      const current = fields[name]
+
+      if (current && JSON.stringify(current[0]) === JSON.stringify(value)) continue
+
+      fields[name] = [value, `${current?.[1] ?? latest}${CONVERTED}`]
+      changed = true
+    }
+
+    if (changed) entry.dirty = true
+
+    return changed
+  }
+
+  /**
+   * Запись, на которую раскладывается прежняя (второй лист из одного проекта, ADR 0289): id и
+   * отметки выводятся из той, откуда она взята, - два компьютера заводят одну и ту же. Уже есть -
+   * не трогается. Слушателей не зовёт, как convert.
+   */
+  adopt(kind: K, id: string, values: Record<string, unknown>, sourceId: string) {
+    const source = this.entries.get(sourceId)
+
+    if (!source || this.entries.has(id)) return
+
+    const stamp = stampsOf(source.record).reduce((last, one) => (one > last ? one : last), '')
+    const fields = Object.fromEntries(
+      Object.entries(values).map(([name, value]) => [name, [value, `${stamp}${CONVERTED}`]]),
+    ) as SyncRecord['fields']
+
+    this.entries.set(id, {
+      record: { id, kind, fields },
+      rev: 0,
+      dirty: true,
+      ...(source.here && { here: true }),
+    })
   }
 
   // --- облако -------------------------------------------------------------------------------

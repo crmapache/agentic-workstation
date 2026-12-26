@@ -45,6 +45,26 @@ export const createInboxHandlers = (
   'inbox:dismiss': ({ itemIds }) => inbox.dismiss(idsOf(itemIds)),
   'inbox:markRead': ({ itemIds }) => inbox.markRead(idsOf(itemIds)),
   'inbox:clearDone': () => inbox.clearDone(),
+  'inbox:tidy': () => {
+    inbox.tidy?.start()
+
+    return inbox.view()
+  },
+  'inbox:dropTidy': () => {
+    inbox.tidy?.drop()
+
+    return inbox.view()
+  },
+  'inbox:undoTidy': () => {
+    inbox.tidy?.undo()
+
+    return inbox.view()
+  },
+  'inbox:putBack': ({ itemId }) => {
+    assertString(itemId, 'itemId')
+
+    return inbox.putBack([itemId], true)
+  },
   'inbox:remind': ({ title, body, deliverAt }) => {
     assertString(title, 'title')
     assertString(body, 'body')

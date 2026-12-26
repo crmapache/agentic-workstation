@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import type { InboxItemWire } from '@agentic-workstation/remote-protocol/inbox-wire-types'
@@ -13,6 +14,7 @@ export const NoticeSection = ({
   title,
   items,
   folded,
+  actions,
   now,
   offset,
   onOpen,
@@ -21,6 +23,8 @@ export const NoticeSection = ({
   items: readonly InboxItemWire[]
   /** Сколько строк видно до «ещё N»; нет - все. */
   folded?: number | undefined
+  /** Действие над всем разделом справа в его шапке. */
+  actions?: ReactNode | undefined
   now: number
   offset: number
   onOpen: (itemId: string) => void
@@ -32,7 +36,7 @@ export const NoticeSection = ({
   if (items.length === 0) return null
 
   return (
-    <Section size="sm" title={title} count={items.length}>
+    <Section size="sm" title={title} count={items.length} actions={actions}>
       <ListGroup label={title}>
         {shown.map((item) => (
           <NoticeRow

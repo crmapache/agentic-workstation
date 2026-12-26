@@ -17,7 +17,7 @@ import styles from './ArchiveModal.module.scss'
 import type { ArchiveModalProps } from './ArchiveModal.types'
 
 /**
- * Архив проектов трекера: убранный проект лежит здесь 30 дней и удаляется сам. Его можно
+ * Архив листов: убранный лист лежит здесь 30 дней и удаляется сам. Его можно
  * вернуть вкладкой или удалить сразу - после вопроса: это необратимо на всех компьютерах.
  */
 export const ArchiveModal = ({ archived }: ArchiveModalProps) => {
@@ -29,7 +29,7 @@ export const ArchiveModal = ({ archived }: ArchiveModalProps) => {
 
   const handleClose = () => open(null)
   const handlePurge = async () => {
-    if (purging) await apply({ kind: 'project.purge', id: purging.id })
+    if (purging) await apply({ kind: 'list.purge', id: purging.id })
 
     setPurging(null)
   }
@@ -45,13 +45,13 @@ export const ArchiveModal = ({ archived }: ArchiveModalProps) => {
         <EmptyState icon={Archive} title={t('tracker.archive.empty')} />
       ) : (
         <ul className={styles.list}>
-          {archived.map((project) => (
-            <li key={project.id} className={styles.row}>
+          {archived.map((list) => (
+            <li key={list.id} className={styles.row}>
               <span className={styles.text}>
-                <span className={styles.title}>{project.title}</span>
+                <span className={styles.title}>{list.title}</span>
                 <span className={styles.when}>
                   {t('tracker.archive.purgeIn', {
-                    count: Math.max(1, Math.ceil((project.purgeAt - now) / DAY_MS)),
+                    count: Math.max(1, Math.ceil((list.purgeAt - now) / DAY_MS)),
                   })}
                 </span>
               </span>
@@ -59,10 +59,10 @@ export const ArchiveModal = ({ archived }: ArchiveModalProps) => {
                 variant="secondary"
                 size="sm"
                 icon={ArchiveRestore}
-                onClick={() => void apply({ kind: 'project.restore', id: project.id })}>
+                onClick={() => void apply({ kind: 'list.restore', id: list.id })}>
                 {t('tracker.archive.restore')}
               </Button>
-              <Button variant="ghost" size="sm" icon={Trash2} onClick={() => setPurging(project)}>
+              <Button variant="ghost" size="sm" icon={Trash2} onClick={() => setPurging(list)}>
                 {t('tracker.archive.deleteNow')}
               </Button>
             </li>

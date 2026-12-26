@@ -1,4 +1,15 @@
+import { Columns3, CalendarRange } from 'lucide-react'
+import type { LucideIcon } from 'lucide-react'
+
+import type { TrackerTemplate } from '@shared/tracker'
+
 import type { RepeatPreset } from './tracker.types'
+
+/** Значок шаблона листа: на вкладке, в выборе шаблона и в архиве. */
+export const TEMPLATE_ICONS: Record<TrackerTemplate, LucideIcon> = {
+  week: CalendarRange,
+  board: Columns3,
+}
 
 /** Как часто доска сверяет «сегодня»: «Today» на карточках сменится на «Yesterday» в полночь. */
 export const DAY_TICK_MS = 60_000

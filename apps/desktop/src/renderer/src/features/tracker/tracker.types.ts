@@ -3,22 +3,20 @@ import type {
   TrackerDue,
   TrackerCard,
   TrackerCode,
-  TrackerFlow,
+  TrackerList,
   TrackerBoard,
   TrackerGroup,
-  TrackerProject,
   TrackerSendCode,
 } from '@shared/tracker'
 
 import type { BadgeTone } from '@agentic-workstation/ui/Badge.types'
 
-/** Что правится в окне по центру: карточка, новая карточка или заголовок проекта, потока, группы. */
+/** Что правится в окне по центру: карточка, новая карточка, лист или колонка канбана. */
 export type TrackerEditor =
   | { kind: 'card'; cardId: string }
   | { kind: 'newCard'; groupId: string }
-  | { kind: 'project'; id: string | null }
-  | { kind: 'flow'; id: string | null; projectId: string }
-  | { kind: 'group'; id: string | null; flowId: string }
+  | { kind: 'list'; id: string }
+  | { kind: 'group'; id: string }
 
 /** Готовое правило повтора: от дня срока (неделя - его день недели, месяц - число, год - дата). */
 export type RepeatPreset = 'daily' | 'weekdays' | 'weekly' | 'monthly' | 'yearly'
@@ -32,7 +30,11 @@ export type TrackerDialog = 'archive'
  * Карточка, к которой доску просят встать: найдена поиском или открыта кнопкой уведомления. Каждая
  * просьба - новый объект: ту же карточку можно показать ещё раз.
  */
-export type TrackerReveal = { cardId: string }
+export type TrackerReveal = {
+  cardId: string
+  /** Только подсветить: страница остаётся, где была. */
+  still?: boolean
+}
 
 /** Почему не вышла правка или отправка в очередь - уведомлением в углу окна. */
 export type TrackerFailure = TrackerCode | TrackerSendCode
@@ -46,7 +48,7 @@ export type TrackerFailure = TrackerCode | TrackerSendCode
  * был верным).
  */
 export type TrackerUndo =
-  | { kind: 'card' | 'group' | 'flow' | 'comment'; ids: string[]; projectId: string }
+  | { kind: 'card' | 'group' | 'comment'; ids: string[]; projectId: string }
   | { kind: 'repeat'; due: TrackerDue; ops: TrackerOp[]; projectId: string }
   | { kind: 'sort'; title: string; why: string; op: TrackerOp | null; projectId: string }
   | null
@@ -56,16 +58,9 @@ export type TrackerApplied = { ok: boolean; created: string | null; board: Track
 
 /** Узел доски по id (findNode) - со всеми родителями: кто ищет, берёт нужного. */
 export type TrackerNode =
-  | { kind: 'project'; project: TrackerProject }
-  | { kind: 'flow'; flow: TrackerFlow; project: TrackerProject }
-  | { kind: 'group'; group: TrackerGroup; flow: TrackerFlow; project: TrackerProject }
-  | {
-      kind: 'card'
-      card: TrackerCard
-      group: TrackerGroup
-      flow: TrackerFlow
-      project: TrackerProject
-    }
+  | { kind: 'list'; list: TrackerList }
+  | { kind: 'group'; group: TrackerGroup; list: TrackerList }
+  | { kind: 'card'; card: TrackerCard; group: TrackerGroup; list: TrackerList }
 
 /** Прогон сценария карточки меткой: тон состояния и его слово («Queued», «Failed»). */
 export type RunBadge = { tone: BadgeTone; label: string }

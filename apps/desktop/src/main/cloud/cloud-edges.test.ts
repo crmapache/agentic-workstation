@@ -38,7 +38,7 @@ const machine = async (cloud: FakeCloud, options: { now?: () => number } = {}) =
 }
 
 const tasksOf = async (kit: Awaited<ReturnType<typeof machine>>) =>
-  (await kit.service.board(PLACE)).projects[0]?.flows[0]?.groups.map((group) => [
+  (await kit.service.board(PLACE)).lists[0]?.groups.map((group) => [
     group.title,
     ...group.tasks.map((task) => [task.title, ...task.blockers.map((one) => one.title)]),
   ])
@@ -47,9 +47,8 @@ const tasksOf = async (kit: Awaited<ReturnType<typeof machine>>) =>
 const twoMachines = async () => {
   const cloud = new FakeCloud()
   const mac = await machine(cloud)
-  const projectId = await mac.make({ kind: 'project.create', title: 'P' })
-  const flowId = await mac.make({ kind: 'flow.create', projectId, title: 'F' })
-  const groupId = await mac.make({ kind: 'group.create', flowId, title: 'G' })
+  const listId = await mac.make({ kind: 'list.create', title: 'P', template: 'board', columns: [] })
+  const groupId = await mac.make({ kind: 'group.create', listId, title: 'G' })
 
   await mac.sync.syncOnce()
 
@@ -58,7 +57,7 @@ const twoMachines = async () => {
   await windows.sync.syncOnce()
   await windows.service.board(PLACE)
 
-  return { cloud, mac, windows, projectId, flowId, groupId }
+  return { cloud, mac, windows, listId, groupId }
 }
 
 describe('встречные правки двух машин', () => {
@@ -113,10 +112,7 @@ describe('встречные правки двух машин', () => {
     // Круг человек разрывает сам: снятое ожидание снова открывает обе.
     const { board } = await mac.apply({ kind: 'card.update', id: a, fields: { blockedBy: [] } })
 
-    expect(board.projects[0]?.flows[0]?.groups[0]?.tasks.map((one) => one.blocked)).toEqual([
-      false,
-      true,
-    ])
+    expect(board.lists[0]?.groups[0]?.tasks.map((one) => one.blocked)).toEqual([false, true])
   })
 })
 
@@ -126,9 +122,13 @@ describe('повторяющаяся карточка', () => {
     const now = () => new Date(2026, 10, 17, 12).getTime()
     const cloud = new FakeCloud()
     const mac = await machine(cloud, { now })
-    const projectId = await mac.make({ kind: 'project.create', title: 'P' })
-    const flowId = await mac.make({ kind: 'flow.create', projectId, title: 'F' })
-    const groupId = await mac.make({ kind: 'group.create', flowId, title: 'G' })
+    const listId = await mac.make({
+      kind: 'list.create',
+      title: 'P',
+      template: 'board',
+      columns: [],
+    })
+    const groupId = await mac.make({ kind: 'group.create', listId, title: 'G' })
     const card = await mac.make({
       kind: 'card.create',
       groupId,
@@ -152,7 +152,7 @@ describe('повторяющаяся карточка', () => {
     await mac.sync.syncOnce()
 
     const dueOf = async (kit: typeof mac) =>
-      (await kit.service.board(PLACE)).projects[0]?.flows[0]?.groups[0]?.tasks[0]?.due
+      (await kit.service.board(PLACE)).lists[0]?.groups[0]?.tasks[0]?.due
 
     expect(await dueOf(mac)).toEqual({ date: '2026-11-23', time: null })
     expect(await dueOf(windows)).toEqual({ date: '2026-11-23', time: null })
@@ -184,9 +184,14 @@ describe('срок архива', () => {
     let now = 1_000_000
     const cloud = new FakeCloud()
     const mac = await machine(cloud, { now: () => now })
-    const projectId = await mac.make({ kind: 'project.create', title: 'Живой' })
+    const listId = await mac.make({
+      kind: 'list.create',
+      title: 'Живой',
+      template: 'board',
+      columns: [],
+    })
 
-    await mac.apply({ kind: 'project.archive', id: projectId })
+    await mac.apply({ kind: 'list.archive', id: listId })
     await mac.sync.syncOnce()
 
     const stale = await trackerKit({
@@ -205,13 +210,13 @@ describe('срок архива', () => {
     )
 
     now += 5 * DAY
-    await mac.apply({ kind: 'project.restore', id: projectId })
+    await mac.apply({ kind: 'list.restore', id: listId })
     await mac.sync.syncOnce()
     now += 26 * DAY
 
     // Вторая машина просыпается через месяц: срок по её копии вышел, но сверки ещё не было.
     await stale.service.board(PLACE)
-    expect(stale.book.get(projectId)?.fields.deleted).toBeUndefined()
+    expect(stale.book.get(listId)?.fields.deleted).toBeUndefined()
 
     const sync = new CloudSync({
       collection: stale.book,
@@ -223,6 +228,6 @@ describe('срок архива', () => {
     await sync.syncOnce()
     stale.service.markSynced()
 
-    expect((await stale.service.board(PLACE)).projects.map((one) => one.title)).toEqual(['Живой'])
+    expect((await stale.service.board(PLACE)).lists.map((one) => one.title)).toEqual(['Живой'])
   })
 })

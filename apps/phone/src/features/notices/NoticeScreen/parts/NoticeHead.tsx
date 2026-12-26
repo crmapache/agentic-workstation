@@ -9,7 +9,7 @@ import { momentText } from '../../../../lib/time.utils'
 
 /**
  * Шапка уведомления: заголовок, где и от кого, когда, и состояние метками - новое, тихое, ход
- * запуска кнопки run, чем закрыто.
+ * запуска кнопки run, чем закрыто; закрытое уборкой ИИ (ADR 0290) - ещё и почему.
  */
 export const NoticeHead = ({
   item,
@@ -54,6 +54,7 @@ export const NoticeHead = ({
           <Badge variant="status">{t('notices.closedWith', { outcome: outcomeText })}</Badge>
         )}
       </div>
+      {item.tidied?.reason && <p className={styles.where}>{item.tidied.reason}</p>}
     </div>
   )
 }

@@ -1,15 +1,23 @@
 import type { TrackerOp, TrackerRepeated, TrackerCardFields } from '@shared/tracker'
+import { dayGroupId } from '@shared/tracker-days'
 import { isHeld } from '@shared/tracker-waits'
 
 import { timingOf, completeCard } from './tracker-complete'
-import { dayFollower } from './tracker-day'
+import { dueInPlace, dueFieldsFor } from './tracker-day'
 import { cardFieldsOf, TrackerError } from './tracker-fields'
+import { groupOn, groupIdOf, followDone } from './tracker-groups'
 import type { OpContext } from './tracker-guards'
-import { openBranch, slotBefore, assertBlockers, assertOpenFields } from './tracker-guards'
+import {
+  openGroup,
+  openBranch,
+  slotBefore,
+  assertBlockers,
+  assertOpenFields,
+} from './tracker-guards'
 import { nextCardNumber } from './tracker-numbers'
 import { obstaclesOf, obstacleFields, withObstacleIds } from './tracker-obstacles'
 import type { TrackerRecord } from './tracker-records'
-import { flagOf, valueOf } from './tracker-records'
+import { refOf, flagOf, valueOf, dueDateOf } from './tracker-records'
 import type { TrackerTree } from './tracker-tree'
 import { blockerIdsOf } from './tracker-tree'
 import { dueValue, blockersOf, repeatValue } from './tracker-view'
@@ -84,19 +92,24 @@ const assertFree = (
 }
 
 /**
- * Новая карточка - задача группы (без beforeId - в конец). Номер - следующий по всему аккаунту
- * (ADR 0229) и сразу, без связи с облаком тоже: совпадение с номером другой машины сведёт
- * healNumbers. Ждать может задачи, которые уже есть на доске, и обстоятельства словами (ADR 0274);
- * ждущая не рождается сделанной.
+ * Новая карточка - задача группы (без beforeId - в конец). На недельном листе её день - срок: свой,
+ * а без него - день, в который её кладут (ADR 0289). В колонке сделанного она рождается сделанной,
+ * а сделанная - в ней. Номер - следующий по всему аккаунту (ADR 0229) и сразу, без связи с облаком
+ * тоже: совпадение с номером другой машины сведёт healNumbers. Ждать может задачи, которые уже есть
+ * на доске, и обстоятельства словами (ADR 0274); ждущая не рождается сделанной.
  */
 export const createCard = (ctx: OpContext, tree: TrackerTree, op: CardCreate): string => {
-  const { autoRun, obstacles = [], ...parsed } = cardFieldsOf(op.fields)
+  const place = openGroup(ctx, tree, op.groupId)
+  const { autoRun, obstacles = [], ...given } = cardFieldsOf(op.fields)
+  const due = dueInPlace(place, given.due)
+  const parsed = { ...given, ...(due !== undefined && { due }) }
   const fields: Omit<CardRecordFields, 'title'> & Partial<CardRecordFields> = {
     ...EMPTY_CARD,
     ...parsed,
     ...timingOf({ due: null, repeat: null }, parsed, ctx.now),
   }
 
+  if (place.kind === 'column' && flagOf(place.holder, 'done')) fields.done = true
   // Повторяющаяся карточка сделанной не рождается: «сделано» у неё - сдвиг срока.
   if (fields.repeat) fields.done = false
   // Сделанная - уже не в работе (ADR 0158).
@@ -105,7 +118,6 @@ export const createCard = (ctx: OpContext, tree: TrackerTree, op: CardCreate): s
   const waiting = obstacleFields(null, withObstacleIds(null, obstacles), ctx.now)
 
   checkSize({ ...fields, ...waiting })
-  openBranch(ctx, tree, op.groupId, 'group')
   assertBlockers(ctx, tree, null, fields.blockedBy)
 
   const waits =
@@ -118,15 +130,20 @@ export const createCard = (ctx: OpContext, tree: TrackerTree, op: CardCreate): s
 
   if ((fields.done || fields.doing) && waits) throw new TrackerError('blocked')
 
+  // Соседи - карточки того же дня: день недельного листа решает срок, а не присланная группа.
+  const groupId =
+    place.kind === 'day' ? dayGroupId(place.holder.id, fields.due?.date ?? null) : place.id
   const id = ctx.book.create('card', {
     ...fields,
     ...waiting,
-    group: op.groupId,
-    rank: slotBefore(ctx, tree.tasks(op.groupId), op.beforeId ?? null),
+    group: place.holder.id,
+    rank: slotBefore(ctx, tree.tasks(groupId), op.beforeId ?? null),
     number: nextCardNumber(ctx.book.records()),
     doneAt: fields.done ? ctx.now : null,
   })
+  const card = ctx.book.get(id)
 
+  if (card && fields.done) followDone(ctx.book, tree, card)
   setAutoRun(ctx, id, autoRun)
 
   return id
@@ -183,31 +200,86 @@ export const updateCard = (
     ...fields,
   })
 
+  const wasOn = dueDateOf(card)
+
   ctx.book.write(card.id, fields, true)
+  if (dueDateOf(card) !== wasOn) putLast(ctx, tree, card)
   // Без сценария запускать в срок нечего: отвязка выключает и запуск, если его не прислали.
   setAutoRun(ctx, card.id, autoRun ?? (fields.scenario === null ? false : undefined))
 
   if (done === undefined || done === flagOf(card, 'done')) return null
   if (done) return completeCard(ctx.book, tree, card, ctx.now)
 
-  ctx.book.write(card.id, { done: false, doneAt: null, doneByRun: false }, true)
+  openAgain(ctx, tree, card)
 
   return null
 }
 
+/** Снятая галочка: карточка снова открыта и уходит из колонки сделанного. */
+const openAgain = (ctx: OpContext, tree: TrackerTree, card: TrackerRecord) => {
+  ctx.book.write(card.id, { done: false, doneAt: null, doneByRun: false }, true)
+  followDone(ctx.book, tree, card)
+}
+
+/** Срок сменили - на недельном листе карточка встала в другой день, последней в нём. */
+const putLast = (ctx: OpContext, tree: TrackerTree, card: TrackerRecord) => {
+  const place = groupOn(tree, refOf(card, 'group') ?? '')
+
+  if (place?.kind !== 'day') return
+
+  const tasks = tree.tasks(groupIdOf(tree, card)).filter((one) => one.id !== card.id)
+
+  ctx.book.write(card.id, { rank: slotBefore(ctx, tasks, null) }, true)
+}
+
 /**
  * Перенос карточки в группу (в ту же - смена порядка). Задачи, которые её ждут, остаются на своих
- * местах: они держатся за неё ожиданием, а не местом (ADR 0230). В колонку за день - со сроком на
- * этот день (dayFollower).
+ * местах: они держатся за неё ожиданием, а не местом (ADR 0230). День недельного листа - со сроком
+ * на него, колонка сделанного - с отметкой «сделано», а из неё - со снятой (ADR 0289).
+ * Повторяющаяся в колонке сделанного не остаётся: сделан её круг, и она стоит, где стояла, со
+ * следующим сроком. Ответ - сдвиг повторяющейся для «Undo».
  */
-export const moveCard = (ctx: OpContext, tree: TrackerTree, op: CardMove) => {
+export const moveCard = (
+  ctx: OpContext,
+  tree: TrackerTree,
+  op: CardMove,
+): TrackerRepeated | null => {
   const card = openBranch(ctx, tree, op.id, 'card')
-  const followDay = dayFollower(ctx, tree, card)
+  const place = openGroup(ctx, tree, op.groupId)
+  const from = refOf(card, 'group') ?? ''
+  const column = tree.alive(from, 'group')
+  const closes = place.kind === 'column' && flagOf(place.holder, 'done') && !flagOf(card, 'done')
+  const opens =
+    column !== undefined &&
+    column.id !== place.holder.id &&
+    flagOf(column, 'done') &&
+    flagOf(card, 'done') &&
+    !flagOf(place.holder, 'done')
 
-  openBranch(ctx, tree, op.groupId, 'group')
+  if (closes) assertFree(ctx, tree, card, { done: true })
+  if (closes && repeatValue(card)) return completeCard(ctx.book, tree, card, ctx.now)
 
-  const list = tree.tasks(op.groupId).filter((one) => one.id !== card.id)
+  const dueFields = dueFieldsFor(ctx, card, place)
+  // Недельный лист без дня: карточка встаёт в день своего срока.
+  const groupId =
+    place.kind === 'day' && place.date === undefined
+      ? dayGroupId(place.holder.id, dueDateOf(card))
+      : place.id
+  const list = tree.tasks(groupId).filter((one) => one.id !== card.id)
 
-  ctx.book.write(card.id, { group: op.groupId, rank: slotBefore(ctx, list, op.beforeId) }, true)
-  followDay(op.groupId)
+  ctx.book.write(
+    card.id,
+    {
+      group: place.holder.id,
+      rank: slotBefore(ctx, list, op.beforeId),
+      ...dueFields,
+      ...(closes && column && { cameFrom: column.id }),
+    },
+    true,
+  )
+
+  if (closes) completeCard(ctx.book, tree, card, ctx.now)
+  if (opens) ctx.book.write(card.id, { done: false, doneAt: null, doneByRun: false }, true)
+
+  return null
 }

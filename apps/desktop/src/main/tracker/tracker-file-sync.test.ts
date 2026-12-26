@@ -62,9 +62,8 @@ const syncKit = async () => {
   kits.push(kit)
   kit.book.switchAccount('account-x')
 
-  const projectId = await kit.make({ kind: 'project.create', title: 'P' })
-  const flowId = await kit.make({ kind: 'flow.create', projectId, title: 'F' })
-  const groupId = await kit.make({ kind: 'group.create', flowId, title: 'G' })
+  const listId = await kit.make({ kind: 'list.create', title: 'P', template: 'board', columns: [] })
+  const groupId = await kit.make({ kind: 'group.create', listId, title: 'G' })
   const cardId = await kit.make({ kind: 'card.create', groupId, fields: { title: 'T' } })
   const cloud = fakeParts()
   let ready = true

@@ -1,4 +1,4 @@
-import { join, basename } from 'node:path'
+import { join } from 'node:path'
 
 import type { BrowserWindow } from 'electron'
 import { Notification, powerMonitor } from 'electron'
@@ -29,6 +29,7 @@ import type { ServiceAiService } from '../service-ai/service-ai-service'
 import type { StatsService } from '../statistics/stats-service'
 import { JsonFile } from '../storage/json-file'
 import { openExternalWeb } from '../window/open-external'
+import { projectName } from '../workspace/project-name'
 import type { WorkspaceService } from '../workspace/workspace-service'
 import type { PanelRegistry } from '../agents/panel/panel-registry'
 import { CheckBridge } from './check-bridge'
@@ -78,13 +79,6 @@ export type Tasks = {
   writings: TaskWritings
   shutdown: () => Promise<void>
 }
-
-/** Имя проекта уведомления, как во вкладке; закрытый - по папке, ничьё - пусто (ADR 0238). */
-const projectName = (rootPath: string, workspace: WorkspaceService): string =>
-  rootPath
-    ? (workspace.getState().projects.find((project) => project.rootPath === rootPath)?.name ??
-      basename(rootPath))
-    : ''
 
 /**
  * Окно на виду - баннер ОС не нужен: карточка уже в углу окна. Все звуки IDE выключены -
@@ -254,6 +248,7 @@ export const startTasks = async (setup: TasksSetup): Promise<Tasks> => {
     writings,
     shutdown: () => {
       writings.stopAll()
+      inbox.tidy?.stop()
       bridge.close()
       clearInterval(clock)
       clearTimeout(first)

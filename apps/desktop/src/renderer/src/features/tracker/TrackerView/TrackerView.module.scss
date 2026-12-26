@@ -1,15 +1,11 @@
 @use '@agentic-workstation/ui/mixins' as *;
 
-// Вид середины окна: шапка с вкладками прибита сверху, страница листается под ней.
+// Вид середины окна: шапка с вкладками прибита сверху, под ней доска листает себя сама.
 .view {
   @include view-frame;
 }
 
-.scroller {
-  @include view-scroller;
-}
-
-.page {
+.empty {
   @include view-page(var(--space-6));
 }
 

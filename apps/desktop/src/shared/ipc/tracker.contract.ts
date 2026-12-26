@@ -89,7 +89,7 @@ export type TrackerEventContract = {
    * Открыть окно карточки (кнопка уведомления, ADR 0243): проект уже вкладкой, окну - вид
    * трекера, вкладка проекта трекера и сама карточка.
    */
-  'tracker:reveal': { projectPath: string; trackerProjectId: string; cardId: string }
+  'tracker:reveal': { projectPath: string; listId: string; cardId: string }
 }
 
 /** Каналы этой части в рантайме: их разворачивает INVOKE_CHANNELS. */

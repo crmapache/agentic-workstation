@@ -23,9 +23,8 @@ it('крупное - файлы карточек и страницы по раз
   const store = new FileStore(join(pages.dir, 'tracker-files'))
   const kit = await trackerKit({ files: store })
   close = () => kit.service.close()
-  const projectId = await kit.make({ kind: 'project.create', title: 'P' })
-  const flowId = await kit.make({ kind: 'flow.create', projectId, title: 'F' })
-  const groupId = await kit.make({ kind: 'group.create', flowId, title: 'G' })
+  const listId = await kit.make({ kind: 'list.create', title: 'P', template: 'board', columns: [] })
+  const groupId = await kit.make({ kind: 'group.create', listId, title: 'G' })
   const cardId = await kit.make({ kind: 'card.create', groupId, fields: { title: 'Задача' } })
   const staged = async (name: string, size: number) => {
     const path = join(pages.dir, name)

@@ -1,17 +1,12 @@
+import { localMoment } from '@shared/local-time'
 import { isRecord } from '@shared/records'
-import type {
-  TrackerDue,
-  TrackerCard,
-  TrackerFlow,
-  TrackerGroup,
-  TrackerProject,
-} from '@shared/tracker'
+import type { TrackerDue, TrackerCard, TrackerList, TrackerGroup } from '@shared/tracker'
 import { isInQueue } from '@shared/tracker'
 import { numberedTitle } from '@shared/tracker-text'
 import { openWaits } from '@shared/tracker-waits'
 
 /** Группа на доске с тем, что вокруг: проект и поток говорят модели, о чём работа. */
-export type SortPlace = { project: TrackerProject; flow: TrackerFlow; group: TrackerGroup }
+export type SortPlace = { list: TrackerList; group: TrackerGroup }
 
 /** Ответ модели: ключи задач сверху вниз и почему так. */
 export type SortAnswer = { order: string[]; why: string }
@@ -37,8 +32,6 @@ export const SORT_SCHEMA = {
 export const sortKeyOf = (card: Pick<TrackerCard, 'id' | 'number'>): string =>
   card.number === null ? card.id : `#${card.number}`
 
-const two = (value: number) => String(value).padStart(2, '0')
-
 const weekday = (date: Date) => date.toLocaleDateString('en-US', { weekday: 'long' })
 
 /** «Thursday 2026-12-24»: день недели модель сама считает с ошибками. */
@@ -50,13 +43,6 @@ const dayWords = (day: string): string => {
 
 const dueWords = (due: TrackerDue): string =>
   due.time ? `${dayWords(due.date)} ${due.time}` : dayWords(due.date)
-
-const nowWords = (now: number): string => {
-  const at = new Date(now)
-  const day = `${at.getFullYear()}-${two(at.getMonth() + 1)}-${two(at.getDate())}`
-
-  return `${dayWords(day)} ${two(at.getHours())}:${two(at.getMinutes())}`
-}
 
 const cut = (text: string, limit: number): string =>
   text.length > limit ? `${text.slice(0, limit)} [cut]` : text
@@ -104,7 +90,7 @@ const cardWords = (
  * письма и чужие слова.
  */
 export const sortPrompt = (
-  { project, flow, group }: SortPlace,
+  { list, group }: SortPlace,
   now: number,
   cardOf: (id: string) => TrackerCard | undefined,
   logOf: (id: string) => string,
@@ -116,9 +102,8 @@ export const sortPrompt = (
   return [
     'You sort the tasks of one column of a task board, so that the person who works through it from top to bottom does the right thing first.',
     [
-      `Now: ${nowWords(now)}, local time of the person.`,
-      `Tracker project: ${project.title}${project.description ? ` - ${cut(project.description, TEXT_MAX)}` : ''}`,
-      `Flow: ${flow.title}${flow.subtitle ? ` - ${flow.subtitle}` : ''}`,
+      `Now: ${localMoment(now)}, local time of the person.`,
+      `List: ${list.title}${list.description ? ` - ${cut(list.description, TEXT_MAX)}` : ''}`,
       `Column: ${group.title}${group.subtitle ? ` - ${group.subtitle}` : ''}${group.day ? ` (the column of ${dayWords(group.day)})` : ''}`,
     ].join('\n'),
     [

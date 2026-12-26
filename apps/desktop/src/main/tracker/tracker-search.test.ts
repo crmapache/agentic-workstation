@@ -20,18 +20,20 @@ const boardKit = async () => {
 
   kits.push(kit)
 
-  const projectId = await kit.make({ kind: 'project.create', title: 'Main' })
-  const flowId = await kit.make({ kind: 'flow.create', projectId, title: 'Неделя 51' })
-  const monday = await kit.make({ kind: 'group.create', flowId, title: 'Понедельник' })
-  const tuesday = await kit.make({ kind: 'group.create', flowId, title: 'Вторник' })
+  const listId = await kit.make({
+    kind: 'list.create',
+    title: 'Main',
+    template: 'board',
+    columns: [],
+  })
+  const monday = await kit.make({ kind: 'group.create', listId, title: 'Понедельник' })
+  const tuesday = await kit.make({ kind: 'group.create', listId, title: 'Вторник' })
   const card = (title: string, fields: Record<string, unknown> = {}, groupId = monday) =>
     kit.make({ kind: 'card.create', groupId, fields: { title, ...fields } })
   const find = async (query: string) => {
     const { hits, total } = await kit.service.search(PLACE, query)
     const board = await kit.service.board(PLACE)
-    const cards = board.projects.flatMap((one) =>
-      one.flows.flatMap((flow) => flow.groups.flatMap((group) => group.tasks)),
-    )
+    const cards = board.lists.flatMap((list) => list.groups.flatMap((group) => group.tasks))
 
     return {
       total,
@@ -40,7 +42,7 @@ const boardKit = async () => {
     }
   }
 
-  return { ...kit, projectId, tuesday, card, find }
+  return { ...kit, listId, tuesday, card, find }
 }
 
 describe('поиск по доске (ADR 0264)', () => {
@@ -157,12 +159,15 @@ describe('поиск по доске (ADR 0264)', () => {
   })
 
   it('удалённые, архивные и чужие карточки не находятся', async () => {
-    const { apply, make, card, find, service, projectId } = await boardKit()
+    const { apply, make, card, find, service, listId } = await boardKit()
 
     await apply({ kind: 'card.delete', id: await card('Созвон удалён') })
 
     const other = { rootPath: '/work/other', name: 'other', home: false }
-    const elsewhere = await make({ kind: 'project.create', title: 'Созвон' }, other)
+    const elsewhere = await make(
+      { kind: 'list.create', title: 'Созвон', template: 'board', columns: [] },
+      other,
+    )
 
     expect(elsewhere).not.toBe('')
     expect((await find('созвон')).total).toBe(0)
@@ -170,7 +175,7 @@ describe('поиск по доске (ADR 0264)', () => {
     await card('Созвон')
     expect((await find('созвон')).total).toBe(1)
 
-    await apply({ kind: 'project.archive', id: projectId })
+    await apply({ kind: 'list.archive', id: listId })
     expect((await service.search(PLACE, 'созвон')).total).toBe(0)
   })
 

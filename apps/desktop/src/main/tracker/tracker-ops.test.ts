@@ -12,23 +12,26 @@ afterEach(async () => {
   await Promise.all(kits.splice(0).map((kit) => kit.service.close()))
 })
 
-/** Доска с проектом, потоком и группой. */
+/** Доска с листом канбана и колонкой. */
 const boardKit = async (now?: () => number) => {
   const kit = await trackerKit(now ? { now } : {})
 
   kits.push(kit)
 
-  const projectId = await kit.make({ kind: 'project.create', title: 'Релиз' })
-  const flowId = await kit.make({ kind: 'flow.create', projectId, title: 'Бэкенд' })
-  const groupId = await kit.make({ kind: 'group.create', flowId, title: 'Неделя 1' })
+  const listId = await kit.make({
+    kind: 'list.create',
+    title: 'Релиз',
+    template: 'board',
+    columns: [],
+  })
+  const groupId = await kit.make({ kind: 'group.create', listId, title: 'Неделя 1' })
   const card = (title: string, extra: { beforeId?: string } = {}) =>
     kit.make({ kind: 'card.create', groupId, fields: { title }, ...extra })
 
-  return { ...kit, projectId, flowId, groupId, card }
+  return { ...kit, listId, groupId, card }
 }
 
-const titles = (board: TrackerBoard) =>
-  board.projects[0]?.flows[0]?.groups[0]?.tasks.map((task) => task.title)
+const titles = (board: TrackerBoard) => board.lists[0]?.groups[0]?.tasks.map((task) => task.title)
 
 describe('доска', () => {
   it('задачи по порядку', async () => {
@@ -47,7 +50,7 @@ describe('доска', () => {
 
     await card('B')
     const { board } = await apply({ kind: 'card.update', id: first, fields: { done: true } })
-    const tasks = board.projects[0]?.flows[0]?.groups[0]?.tasks ?? []
+    const tasks = board.lists[0]?.groups[0]?.tasks ?? []
 
     expect(tasks.map((task) => [task.title, task.done, task.doneAt])).toEqual([
       ['A', true, 5000],
@@ -56,18 +59,18 @@ describe('доска', () => {
 
     const undone = await apply({ kind: 'card.update', id: first, fields: { done: false } })
 
-    expect(undone.board.projects[0]?.flows[0]?.groups[0]?.tasks[0]?.doneAt).toBeNull()
+    expect(undone.board.lists[0]?.groups[0]?.tasks[0]?.doneAt).toBeNull()
   })
 
   it('карточка переезжает в другую группу и меняет место в своей', async () => {
-    const { card, apply, make, flowId, groupId } = await boardKit()
+    const { card, apply, make, listId, groupId } = await boardKit()
     const a = await card('A')
     const b = await card('B')
-    const other = await make({ kind: 'group.create', flowId, title: 'Неделя 2' })
+    const other = await make({ kind: 'group.create', listId, title: 'Неделя 2' })
 
     await apply({ kind: 'card.move', id: b, groupId, beforeId: a })
     const { board } = await apply({ kind: 'card.move', id: a, groupId: other, beforeId: null })
-    const groups = board.projects[0]?.flows[0]?.groups ?? []
+    const groups = board.lists[0]?.groups ?? []
 
     expect(groups.map((group) => group.tasks.map((task) => task.title))).toEqual([['B'], ['A']])
   })
@@ -110,7 +113,7 @@ describe('доска', () => {
       id: a,
       fields: { due: { date: '2026-11-21', time: '09:30' }, priority: 1, subtitle: ' sub ' },
     })
-    const task = fine.board.projects[0]?.flows[0]?.groups[0]?.tasks[0]
+    const task = fine.board.lists[0]?.groups[0]?.tasks[0]
 
     expect([task?.due, task?.priority, task?.subtitle]).toEqual([
       { date: '2026-11-21', time: '09:30' },
@@ -120,25 +123,25 @@ describe('доска', () => {
   })
 })
 
-describe('проекты трекера', () => {
+describe('листы', () => {
   it('архив: не правится, возвращается, удаляется сам через 30 дней', async () => {
     let now = 1_000_000
     const kit = await boardKit(() => now)
 
-    await kit.apply({ kind: 'project.archive', id: kit.projectId })
+    await kit.apply({ kind: 'list.archive', id: kit.listId })
     const refused = await kit.service.apply(PLACE, {
-      kind: 'flow.create',
-      projectId: kit.projectId,
+      kind: 'group.create',
+      listId: kit.listId,
       title: 'X',
     })
 
     expect(refused).toEqual({ ok: false, code: 'archived' })
 
-    const back = await kit.apply({ kind: 'project.restore', id: kit.projectId })
+    const back = await kit.apply({ kind: 'list.restore', id: kit.listId })
 
-    expect(back.board.projects.map((project) => project.title)).toEqual(['Релиз'])
+    expect(back.board.lists.map((list) => list.title)).toEqual(['Релиз'])
 
-    const archived = await kit.apply({ kind: 'project.archive', id: kit.projectId })
+    const archived = await kit.apply({ kind: 'list.archive', id: kit.listId })
 
     expect(archived.board.archived[0]?.purgeAt).toBe(now + 30 * DAY)
 
@@ -154,14 +157,19 @@ describe('проекты трекера', () => {
 
   it('порядок вкладок и правка другой доски', async () => {
     const kit = await boardKit()
-    const second = await kit.make({ kind: 'project.create', title: 'Второй' })
-    const moved = await kit.apply({ kind: 'project.move', id: second, beforeId: kit.projectId })
+    const second = await kit.make({
+      kind: 'list.create',
+      title: 'Второй',
+      template: 'board',
+      columns: [],
+    })
+    const moved = await kit.apply({ kind: 'list.move', id: second, beforeId: kit.listId })
 
-    expect(moved.board.projects.map((project) => project.title)).toEqual(['Второй', 'Релиз'])
+    expect(moved.board.lists.map((list) => list.title)).toEqual(['Второй', 'Релиз'])
 
     const elsewhere = await kit.service.apply(
       { rootPath: '/work/other', name: 'other', home: false },
-      { kind: 'project.update', id: second, title: 'Чужой' },
+      { kind: 'list.update', id: second, title: 'Чужой' },
     )
 
     expect(elsewhere).toEqual({ ok: false, code: 'wrongBoard' })
@@ -182,11 +190,29 @@ describe('проекты трекера', () => {
       beforeId: second ?? null,
       fields: { title: 'Между' },
     })
-    const ids = (await kit.service.board(PLACE)).projects[0]?.flows[0]?.groups[0]?.tasks.map(
-      (task) => task.id,
-    )
+    const ids = (await kit.service.board(PLACE)).lists[0]?.groups[0]?.tasks.map((task) => task.id)
 
     expect(ids).toEqual([first, added, second])
+  })
+
+  it('бросок среди многих с одним местом соседей не переставляет', async () => {
+    const kit = await boardKit()
+    const ids = [await kit.card('A'), await kit.card('B'), await kit.card('C'), await kit.card('D')]
+    const last = await kit.card('Последняя')
+
+    // Первые карточки разных колонок прежней недели сошлись в одном дне с одним местом.
+    for (const id of ids) kit.book.write(id, { rank: kit.book.get(ids[0] ?? '')?.fields.rank?.[0] })
+
+    const [first, ...rest] = [...ids].sort()
+    const added = await kit.make({
+      kind: 'card.create',
+      groupId: kit.groupId,
+      beforeId: rest[0] ?? null,
+      fields: { title: 'Между' },
+    })
+    const now = (await kit.service.board(PLACE)).lists[0]?.groups[0]?.tasks.map((task) => task.id)
+
+    expect(now).toEqual([first, added, ...rest, last])
   })
 
   it('карточка больше потолка облака в байтах - отказ, а не вечное «syncing»', async () => {

@@ -1,0 +1,392 @@
+@use '@agentic-workstation/ui/mixins' as *;
+
+// Высоты строк шапок - чётными пикселями: метки и счётчики встают на середину без половинки.
+$head-line: round(calc(1em * var(--line-height-normal)), 2px);
+
+// Недели листаются страницей, поверх неё - только «This week».
+.scroller {
+  @include view-scroller;
+}
+
+.page {
+  @include view-page(var(--space-3));
+}
+
+.weeks {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.week {
+  scroll-margin-top: var(--space-4);
+}
+
+.back {
+  position: absolute;
+  right: var(--space-4);
+  bottom: var(--space-4);
+  z-index: var(--z-sticky);
+  border-radius: var(--radius-md);
+  background-color: var(--color-surface-raised);
+}
+
+.tail {
+  display: flex;
+}
+
+// --- полоса над неделей
+
+.rail {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.left {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.undated {
+  display: flex;
+  margin-left: auto;
+  border-radius: var(--radius-md);
+  outline: var(--border-width) solid transparent;
+}
+
+.undated.over {
+  background-color: var(--color-accent-soft);
+  outline-color: var(--color-accent-border);
+}
+
+// --- прошлые недели
+
+.past {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.line {
+  @include button-reset;
+  @include interactive-surface(var(--color-surface-raised), var(--color-surface-raised-hover));
+
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: var(--size-control-lg);
+  padding: 0 var(--space-3);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background-color: var(--color-surface-panel);
+  text-align: left;
+}
+
+.lineTitle {
+  @include cap-centered;
+
+  min-width: var(--size-tab-min);
+  color: var(--color-fg);
+  font-weight: var(--font-weight-semibold);
+}
+
+// Столбики дней: сколько карточек было, у пустого дня - черта у низа.
+.bars {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-0-5);
+  height: var(--space-4);
+}
+
+.bar {
+  display: block;
+  width: var(--space-1-5);
+  min-height: var(--space-0-5);
+  border-radius: var(--border-width);
+  background-color: var(--color-fg-subtle);
+}
+
+.barEmpty {
+  background-color: var(--color-border-strong);
+}
+
+.total {
+  @include code-font;
+  @include cap-centered;
+
+  margin-left: auto;
+  color: var(--color-fg-subtle);
+  font-size: var(--font-size-xs);
+  white-space: nowrap;
+}
+
+// --- карточки без срока
+
+.tray {
+  overflow: clip;
+  border: var(--border-width) dashed var(--color-border-strong);
+  border-radius: var(--radius-xl);
+}
+
+.trayRow {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  overflow-x: auto;
+}
+
+.trayCard {
+  display: flex;
+  flex: none;
+  width: var(--size-tile-min);
+
+  > * {
+    flex: 1;
+    min-width: 0;
+  }
+}
+
+// --- неделя
+
+// Лист светлее страницы (ADR 0223): шапка полосой сверху, под линией дни.
+.sheet {
+  display: flex;
+  flex-direction: column;
+  overflow: clip;
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-xl);
+  background-color: var(--color-surface-panel);
+}
+
+.current {
+  border-color: var(--color-border-strong);
+}
+
+// Даты и счётчик - на одной базовой линии, стрелка и метка - по середине строки. Высота постоянная:
+// счётчик на базовой линии заголовка иначе тянул бы шапку на дробный пиксель.
+.head {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  height: calc(1lh + 2 * var(--space-2));
+  padding: var(--space-2) var(--space-3);
+  font-size: var(--font-size-lg);
+  line-height: $head-line;
+
+  > :not(.title, .total) {
+    align-self: center;
+  }
+}
+
+.headButton {
+  @include button-reset;
+  @include interactive-surface;
+
+  display: flex;
+  width: 100%;
+  padding: var(--space-2) var(--space-3);
+  font-size: var(--font-size-lg);
+  line-height: $head-line;
+  text-align: left;
+}
+
+.chevron {
+  display: block;
+  flex: none;
+  width: var(--size-icon-md);
+  height: var(--size-icon-md);
+  color: var(--color-fg-muted);
+}
+
+.chevronOpen {
+  transform: rotate(90deg);
+}
+
+.title {
+  @include cap-centered;
+
+  color: var(--color-fg-strong);
+  font-weight: var(--font-weight-semibold);
+}
+
+// Отступы ряда - те же числа в WeekBoard.constants.ts: по ним считается, каким дням хватит места.
+// Листается вбок неделя только в совсем узкой середине, где дню не остаётся и ширины подписи.
+.days {
+  display: flex;
+  align-items: stretch;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  overflow-x: auto;
+  border-top: var(--border-width) solid var(--color-border);
+}
+
+.day {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: calc(var(--size-tab-min-narrow) + var(--space-6));
+}
+
+// Шапка дня - утопленная плашка, как шапка колонки канбана; за неё день тянут, нажатие сворачивает.
+.dayHead {
+  @include interactive-surface(var(--color-surface-raised), var(--color-surface-raised-hover));
+
+  position: relative;
+  display: flex;
+  min-width: 0;
+  height: calc(1lh + 2 * var(--space-2));
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-lg);
+  background-color: var(--color-surface-sunken);
+  line-height: $head-line;
+  user-select: none;
+
+  // «⋯» видна под рукой: на семи шапках в ряд она шумела бы громче самих дней.
+  @media (hover: hover) {
+    &:hover .dayTools {
+      opacity: 1;
+      pointer-events: auto;
+    }
+  }
+
+  &:focus-within .dayTools {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+
+.dayFold {
+  @include button-reset;
+
+  display: flex;
+  flex: 1;
+  align-items: baseline;
+  gap: var(--space-2);
+  min-width: 0;
+  color: inherit;
+  text-align: left;
+}
+
+.dayTitle {
+  @include truncate;
+  @include cap-centered;
+
+  color: var(--color-fg);
+  font-weight: var(--font-weight-semibold);
+}
+
+.todayMark {
+  @include cap-centered;
+}
+
+.today .dayTitle,
+.todayMark {
+  color: var(--color-fg-accent);
+}
+
+.count {
+  @include code-font;
+  @include cap-centered;
+
+  margin-left: auto;
+  color: var(--color-fg-subtle);
+  font-size: var(--font-size-xs);
+}
+
+// Поверх счётчика, а не колонкой рядом: место под невидимую кнопку резало бы дату узкого дня.
+.dayTools {
+  @include control-on-line;
+
+  position: absolute;
+  top: var(--space-2);
+  right: var(--space-2);
+  display: flex;
+  border-radius: var(--radius-sm);
+  background-color: var(--color-surface-raised);
+  opacity: 0;
+  pointer-events: none;
+}
+
+// Тихий день - полоска ростом с неделю.
+.strip {
+  @include button-reset;
+  @include interactive-surface(var(--color-surface-raised), var(--color-surface-raised-hover));
+
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1);
+  width: calc(var(--size-control-lg) + var(--space-2));
+  padding: var(--space-2) 0;
+  border: var(--border-width) solid transparent;
+  border-radius: var(--radius-lg);
+  background-color: var(--color-surface-sunken);
+}
+
+// Раскрытых дней нет вовсе - полоски делят неделю поровну, день недели и число в одну строку.
+.stripWide {
+  flex: 1 1 0;
+  flex-direction: row;
+  justify-content: center;
+  gap: var(--space-1-5);
+  width: auto;
+  min-width: 0;
+  height: var(--size-control-lg);
+  padding: 0;
+}
+
+.strip.over {
+  border-color: var(--color-accent-border);
+  background-color: var(--color-accent-soft);
+}
+
+.stripDay {
+  @include cap-centered;
+
+  color: var(--color-fg-subtle);
+  font-size: var(--font-size-xs);
+  line-height: $head-line;
+}
+
+.stripDate {
+  @include cap-centered;
+
+  color: var(--color-fg-muted);
+  font-weight: var(--font-weight-semibold);
+  line-height: $head-line;
+}
+
+.today.strip .stripDate {
+  color: var(--color-fg-accent);
+}
+
+.stripCount {
+  display: flex;
+  align-items: center;
+  gap: var(--space-0-5);
+  color: var(--color-success);
+  font-size: var(--font-size-xs);
+  line-height: $head-line;
+}
+
+.stripOpen {
+  color: var(--color-fg-muted);
+}
+
+.stripCheck {
+  display: block;
+  width: var(--size-icon-xs);
+  height: var(--size-icon-xs);
+}
+
+.stripNumber {
+  @include code-font;
+  @include cap-centered;
+}

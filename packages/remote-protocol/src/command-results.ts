@@ -105,6 +105,10 @@ type Results = {
   'inbox.read': unknown
   'inbox.remind': unknown
   'inbox.clearDone': unknown
+  'inbox.tidy': unknown
+  'inbox.dropTidy': unknown
+  'inbox.undoTidy': unknown
+  'inbox.putBack': unknown
   // Сценарии.
   'scenarios.shelves': ShelvesWire
   'scenarios.fetch': ScenarioWire

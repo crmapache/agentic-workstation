@@ -12,7 +12,7 @@ import { placeOfPath } from '../connectors/kinds/workstation/tracker-args'
  */
 
 /** Где окну открыть карточку: проект IDE, проект трекера (вкладка доски) и сама карточка. */
-export type CardReveal = { projectPath: string; trackerProjectId: string; cardId: string }
+export type CardReveal = { projectPath: string; listId: string; cardId: string }
 
 export type InboxCards = {
   /** id карточки на доске проекта по ссылке, номеру или id; null - там такой нет. */
@@ -60,13 +60,11 @@ export const inboxCards = (
     if (!cardId || !path) return null
 
     const board = await ports.tracker.board(placeOfPath(path, ports))
-    const project = board.projects.find((one) =>
-      one.flows.some((flow) =>
-        flow.groups.some((group) => group.tasks.some((card) => card.id === cardId)),
-      ),
+    const list = board.lists.find((one) =>
+      one.groups.some((group) => group.tasks.some((card) => card.id === cardId)),
     )
 
-    return project ? { projectPath: path, trackerProjectId: project.id, cardId } : null
+    return list ? { projectPath: path, listId: list.id, cardId } : null
   }
 
   return {

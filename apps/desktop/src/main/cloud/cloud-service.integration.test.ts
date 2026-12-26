@@ -114,7 +114,7 @@ const until = async (check: () => Promise<boolean> | boolean, ms = 8000) => {
 }
 
 const titles = async (kit: Awaited<ReturnType<typeof machine>>) =>
-  (await kit.service.board(PLACE)).projects.map((project) => project.title).sort()
+  (await kit.service.board(PLACE)).lists.map((project) => project.title).sort()
 
 /** Последний сигнал свежести вида kind и его время. */
 const lastSignal = (signals: string[], kind: string) => {
@@ -149,7 +149,7 @@ describe('облако на настоящем сервере', () => {
     const url = await serverAt()
     const mac = await machine(url)
 
-    await mac.make({ kind: 'project.create', title: 'С мака' })
+    await mac.make({ kind: 'list.create', title: 'С мака', template: 'board', columns: [] })
     await until(() => mac.cloud.state().status === 'synced')
     expect(mac.cloud.state().keySaved).toBe(false)
 
@@ -158,7 +158,7 @@ describe('облако на настоящем сервере', () => {
 
     const windows = await machine(url)
 
-    await windows.make({ kind: 'project.create', title: 'С винды' })
+    await windows.make({ kind: 'list.create', title: 'С винды', template: 'board', columns: [] })
     expect(windows.cloud.state().accountId).not.toBe(mac.cloud.state().accountId)
 
     const outcome = await windows.cloud.useKey(mac.clipboard())
@@ -171,11 +171,11 @@ describe('облако на настоящем сервере', () => {
     await until(async () => (await titles(mac)).length === 2)
     expect(await titles(mac)).toEqual(['С винды', 'С мака'])
 
-    const [first] = (await mac.service.board(PLACE)).projects
+    const [first] = (await mac.service.board(PLACE)).lists
 
     if (!first) throw new Error('нет проекта')
 
-    await mac.apply({ kind: 'project.update', id: first.id, title: 'Переименовал на маке' })
+    await mac.apply({ kind: 'list.update', id: first.id, title: 'Переименовал на маке' })
     await until(async () => (await titles(windows)).includes('Переименовал на маке'))
     await until(() => mac.cloud.state().pending === 0 && windows.cloud.state().pending === 0)
   })
@@ -183,9 +183,13 @@ describe('облако на настоящем сервере', () => {
   it('файл комментария доезжает до второго компьютера шифром частей (ADR 0236)', async () => {
     const url = await serverAt()
     const mac = await machine(url)
-    const projectId = await mac.make({ kind: 'project.create', title: 'P' })
-    const flowId = await mac.make({ kind: 'flow.create', projectId, title: 'F' })
-    const groupId = await mac.make({ kind: 'group.create', flowId, title: 'G' })
+    const listId = await mac.make({
+      kind: 'list.create',
+      title: 'P',
+      template: 'board',
+      columns: [],
+    })
+    const groupId = await mac.make({ kind: 'group.create', listId, title: 'G' })
     const cardId = await mac.make({ kind: 'card.create', groupId, fields: { title: 'T' } })
     const path = join(mac.home, 'shot.png')
 
@@ -228,7 +232,7 @@ describe('облако на настоящем сервере', () => {
     const url = await serverAt()
     const mac = await machine(url)
 
-    await mac.make({ kind: 'project.create', title: 'Доска' })
+    await mac.make({ kind: 'list.create', title: 'Доска', template: 'board', columns: [] })
     await until(() => mac.cloud.state().status === 'synced')
     await mac.cloud.close()
 
@@ -258,7 +262,7 @@ describe('облако на настоящем сервере', () => {
   it('без сервера - offline, правки ждут и уходят, когда сервер есть', async () => {
     const mac = await machine('http://127.0.0.1:9')
 
-    await mac.make({ kind: 'project.create', title: 'Офлайн' })
+    await mac.make({ kind: 'list.create', title: 'Офлайн', template: 'board', columns: [] })
     await until(() => mac.cloud.state().status === 'offline')
     expect(mac.cloud.state().pending).toBeGreaterThan(0)
 

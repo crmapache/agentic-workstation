@@ -1,12 +1,16 @@
 @use '@agentic-workstation/ui/mixins' as *;
 
-// Карточка доски - плитка ширины колонки. Сверху у ждущей - полоса «Waits for» (ADR 0230), под ней
+// Высота строки заголовка - целыми пикселями: дробная копилась по колонке, и номер в одной карточке
+// стоял ровно с галочкой, а через три - на полпикселя ниже.
+$title-line: round(calc(1em * var(--line-height-snug)), 1px);
+
+// Карточка доски - плитка во всю ширину своей колонки или дня. Сверху у ждущей - полоса «Waits for» (ADR 0230), под ней
 // тело, снизу - подвал сценария через линию во всю ширину (ADR 0183).
 .card {
   position: relative;
   display: flex;
   flex-direction: column;
-  width: var(--size-tile-min);
+  width: 100%;
   border: var(--border-width) solid var(--color-border);
   border-radius: var(--radius-lg);
   background: var(--color-surface-raised);
@@ -193,7 +197,7 @@
   display: inline-flex;
   border-radius: var(--radius-xs);
   font-size: var(--font-size-md);
-  line-height: var(--line-height-snug);
+  line-height: $title-line;
 }
 
 .text {
@@ -214,7 +218,7 @@
   color: var(--color-fg);
   font-size: var(--font-size-md);
   font-weight: var(--font-weight-semibold);
-  line-height: var(--line-height-snug);
+  line-height: $title-line;
   text-align: left;
   cursor: pointer;
 }
@@ -242,7 +246,7 @@
   gap: var(--space-0-5);
   padding: var(--space-0-5);
   font-size: var(--font-size-md);
-  line-height: var(--line-height-snug);
+  line-height: $title-line;
   border-radius: var(--radius-md);
   background: var(--color-surface-raised);
   opacity: 0;

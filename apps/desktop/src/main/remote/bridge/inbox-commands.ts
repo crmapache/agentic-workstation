@@ -7,7 +7,7 @@ import type { Command, CommandArgs } from '@agentic-workstation/remote-protocol/
 import type { BridgePorts, InboxSources } from './bridge-ports'
 import type { Outcome } from './command-ledger'
 import type { Redact } from './fit'
-import { fitInbox, inboxItemsWire, takesFromPhone } from './inbox-wire'
+import { fitInbox, tidyWire, inboxItemsWire, takesFromPhone } from './inbox-wire'
 import { done, fail } from './outcomes'
 import type { ProjectKeys } from './project-keys'
 import { READ_BUDGET } from './reads-fit'
@@ -53,7 +53,7 @@ export class InboxCommands {
       case 'inbox.list': {
         const { items, scheduled } = await inboxItemsWire(sources, this.keys())
 
-        return done(fitInbox(items, READ_BUDGET, this.redact(), scheduled))
+        return done(fitInbox(items, READ_BUDGET, this.redact(), scheduled, tidyWire(sources)))
       }
       case 'inbox.act':
         return this.act(sources, command.args)
@@ -75,6 +75,25 @@ export class InboxCommands {
       }
       case 'inbox.clearDone':
         sources.clearDone()
+
+        return done()
+      case 'inbox.tidy':
+        sources.tidy.start()
+
+        return done()
+      case 'inbox.dropTidy':
+        sources.tidy.drop()
+
+        return done()
+      case 'inbox.undoTidy':
+        sources.tidy.undo()
+
+        return done()
+      case 'inbox.putBack':
+        if (!sources.items().some((one) => one.id === command.args.itemId && one.tidied))
+          return fail('refused', 'noticeGone')
+
+        sources.tidy.putBack(command.args.itemId)
 
         return done()
     }

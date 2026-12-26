@@ -19,25 +19,24 @@ import {
 } from './workstation-args'
 import { trackerSendError } from './workstation-words'
 
-const KINDS = ['project', 'flow', 'group', 'card'] as const
+const KINDS = ['list', 'group', 'card'] as const
 
 type Kind = (typeof KINDS)[number]
 
 /** Куда можно перенести запись каждого вида: остальные аргументы места - ошибка модели. */
 const TARGETS: Record<Kind, readonly string[]> = {
-  project: [],
-  flow: ['tracker_project_id'],
-  group: ['flow_id'],
+  list: [],
+  group: ['list_id'],
   card: ['group_id'],
 }
 
-const TARGET_KEYS = ['tracker_project_id', 'flow_id', 'group_id']
+const TARGET_KEYS = ['list_id', 'group_id']
 
 const KIND_ARG = { type: 'string', enum: [...KINDS] }
 
 /**
- * Правка переноса и место, куда встаёт запись. Не названное место - нынешнее: поток остаётся в
- * своём проекте, карточка - в своей группе.
+ * Правка переноса и место, куда встаёт запись. Не названное место - нынешнее: колонка остаётся на
+ * своём листе, карточка - в своей группе.
  */
 const moveOf = (
   args: Record<string, unknown>,
@@ -50,22 +49,14 @@ const moveOf = (
   const parentOr = (key: string) => stringArg(args, key) ?? here?.parentId ?? ''
 
   switch (kind) {
-    case 'project':
-      return { op: { kind: 'project.move', id, beforeId }, slot: { kind: 'project' } }
-    case 'flow': {
-      const projectId = parentOr('tracker_project_id')
-
-      return {
-        op: { kind: 'flow.move', id, projectId, beforeId },
-        slot: { kind: 'flow', parentId: projectId },
-      }
-    }
+    case 'list':
+      return { op: { kind: 'list.move', id, beforeId }, slot: { kind: 'list' } }
     case 'group': {
-      const flowId = parentOr('flow_id')
+      const listId = parentOr('list_id')
 
       return {
-        op: { kind: 'group.move', id, flowId, beforeId },
-        slot: { kind: 'group', parentId: flowId },
+        op: { kind: 'group.move', id, listId, beforeId },
+        slot: { kind: 'group', parentId: listId },
       }
     }
     case 'card': {
@@ -80,7 +71,7 @@ const moveOf = (
 }
 
 /**
- * Карточки, срок которых сдвинул перенос (ADR 0181): карточка, вставшая в группу за день. Модель
+ * Карточки, срок которых сдвинул перенос (ADR 0289): карточка, вставшая в другой день. Модель
  * видит новый срок, а не узнаёт его следующим чтением.
  */
 const redatedOf = (before: TrackerBoard, after: TrackerBoard) => {
@@ -150,9 +141,9 @@ export const TRACKER_MOVE_TOOLS: NativeTool<WorkstationPorts>[] = [
   {
     name: 'tracker_move',
     description: [
-      'Move a tracker project, flow, group or card; before_id puts it before that sibling, without it - last.',
-      'A flow can go to another tracker project, a group to another flow, a card to another group (group_id). Without a target it stays where it is and only changes order. Cards waiting for a moved card keep their places.',
-      'A card moved into another group that has a day gets that day as its due; due_moved lists the cards whose due changed.',
+      'Move a list, a group (a column of a kanban list) or a card; before_id puts it before that sibling, without it - last.',
+      'A column can go to another kanban list (list_id), a card to another group (group_id: a column, a day of a weekly list or the weekly list itself - then its due is its day). Without a target it stays where it is and only changes order. Cards waiting for a moved card keep their places.',
+      'A card moved to another day gets that day as its due (its time stays); due_moved lists the cards whose due changed. A card moved into a done column is done, moved out of it - open again.',
     ].join(' '),
     access: 'write',
     inputSchema: {
@@ -162,8 +153,7 @@ export const TRACKER_MOVE_TOOLS: NativeTool<WorkstationPorts>[] = [
         kind: KIND_ARG,
         id: { type: 'string' },
         before_id: { type: 'string' },
-        tracker_project_id: { type: 'string', description: 'Flow: the tracker project to go to.' },
-        flow_id: { type: 'string', description: 'Group: the flow to go to.' },
+        list_id: { type: 'string', description: 'Group: the kanban list to go to.' },
         group_id: { type: 'string', description: 'Card: goes to this group.' },
       },
       required: ['kind', 'id'],
@@ -196,7 +186,7 @@ export const TRACKER_MOVE_TOOLS: NativeTool<WorkstationPorts>[] = [
   },
   {
     name: 'tracker_delete',
-    description: `Delete from the board. A tracker project goes to the archive: restorable with tracker_restore_project for ${TRACKER_ARCHIVE_DAYS} days, then deleted for good. A flow, group or card is deleted at once with everything in it and you cannot bring it back - mark finished cards done instead. Cards that waited for a deleted card stop waiting for it.`,
+    description: `Delete from the board. A list goes to the archive: restorable with tracker_restore_list for ${TRACKER_ARCHIVE_DAYS} days, then deleted for good. A group (a column of a kanban list) or a card is deleted at once with everything in it and you cannot bring it back - mark finished cards done instead. Cards that waited for a deleted card stop waiting for it.`,
     access: 'write',
     inputSchema: {
       type: 'object',
@@ -208,25 +198,25 @@ export const TRACKER_MOVE_TOOLS: NativeTool<WorkstationPorts>[] = [
       const id = stringArg(args, 'id', true)
       const place = trackerPlaceOf(args, call, ports)
 
-      if (kind !== 'project') {
+      if (kind !== 'list') {
         const outcome = await applied(ports, place, { kind: `${kind}.delete`, id })
 
         return { deleted: outcome.removed }
       }
 
-      const outcome = await applied(ports, place, { kind: 'project.archive', id })
+      const outcome = await applied(ports, place, { kind: 'list.archive', id })
       const archived = outcome.board.archived.find((one) => one.id === id)
 
       return {
         archived: id,
         purge_at: archived ? timeOf(archived.purgeAt) : '',
-        note: 'Restorable with tracker_restore_project until purge_at.',
+        note: 'Restorable with tracker_restore_list until purge_at.',
       }
     },
   },
   {
-    name: 'tracker_restore_project',
-    description: 'Bring an archived tracker project back from the archive, as the last tab.',
+    name: 'tracker_restore_list',
+    description: 'Bring an archived list back from the archive, as the last tab.',
     access: 'write',
     inputSchema: {
       type: 'object',
@@ -236,17 +226,17 @@ export const TRACKER_MOVE_TOOLS: NativeTool<WorkstationPorts>[] = [
     run: async (args, ports, call) => {
       const id = stringArg(args, 'id', true)
       const outcome = await applied(ports, trackerPlaceOf(args, call, ports), {
-        kind: 'project.restore',
+        kind: 'list.restore',
         id,
       })
 
-      return { restored: id, title: outcome.board.projects.find((one) => one.id === id)?.title }
+      return { restored: id, title: outcome.board.lists.find((one) => one.id === id)?.title }
     },
   },
   {
     name: 'tracker_send_to_queue',
     description: [
-      'Send cards to a scenario queue: a whole group (group_id: its tasks top-down, a card it waits for going before it; a card without a scenario goes in as a placeholder at its place, which the queue passes without running; cards done, already waiting or running in a queue, or waiting for cards the queue will not do before them (not done and not sent ahead of them with a scenario) stay out; a group with no card to run is refused) or one card (card_id, it needs a scenario and nothing to wait for, unless that is already in the same queue).',
+      'Send cards to a scenario queue: a whole group (group_id - a column or a day of a weekly list: its tasks top-down, a card it waits for going before it; a card without a scenario goes in as a placeholder at its place, which the queue passes without running; cards done, already waiting or running in a queue, or waiting for cards the queue will not do before them (not done and not sent ahead of them with a scenario) stay out; a group with no card to run is refused) or one card (card_id, it needs a scenario and nothing to wait for, unless that is already in the same queue).',
       'Each card runs its scenario with the card text; a card whose queue item is done gets marked done (a repeating card moves to its next due instead).',
       'Into a new queue named after the group (worktree and working hours optional) or the end of an existing one (queue_id from list_queues). A new queue without a worktree waits its turn while another queue works in the project folder and starts by itself when the folder is free. All cards are checked before the first one goes.',
     ].join(' '),

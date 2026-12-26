@@ -18,11 +18,12 @@ import { useNoticeScreen } from './NoticeScreen.hooks'
 import styles from './NoticeScreen.module.scss'
 import { NoticeButtons } from './parts/NoticeButtons'
 import { NoticeHead } from './parts/NoticeHead'
+import { PutBackButton } from './parts/PutBackButton'
 
 /**
  * Уведомление IDE целиком (ADR 0245): заголовок, где и от кого, у разрешения - что хотят сделать,
  * суть разметкой, поле своих слов для reply и run и кнопки внизу под пальцем. Закрытое говорит,
- * чем закрыто, и показывает ход запуска, который начала его кнопка.
+ * чем закрыто, и показывает ход запуска, который начала его кнопка; закрытое уборкой ИИ можно вернуть.
  */
 export const NoticeScreen = ({ route }: { route: RouteOf<'notice'> }) => {
   const { t } = useTranslation()
@@ -35,9 +36,11 @@ export const NoticeScreen = ({ route }: { route: RouteOf<'notice'> }) => {
       agentId={agentId}
       footer={
         item &&
-        isOpen(item) && (
+        (isOpen(item) ? (
           <NoticeButtons agentId={agentId} item={item} words={words} answers={answers} />
-        )
+        ) : (
+          item.tidied && <PutBackButton agentId={agentId} itemId={item.id} />
+        ))
       }>
       {!inbox.data && !inbox.isError && <LinkWait agentId={agentId} label={t('notices.loading')} />}
       {inbox.isError && !inbox.data && (

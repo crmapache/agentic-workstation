@@ -355,7 +355,7 @@ export const CARD_FIELDS_SCHEMA = {
     type: 'array',
     items: { type: 'string' },
     description:
-      'The cards this one waits for: it can be done only after all of them are - several allowed, from any group or flow of the board. Links, numbers (#412) or ids; the whole list, empty to clear.',
+      'The cards this one waits for: it can be done only after all of them are - several allowed, from any list of the board. Links, numbers (#412) or ids; the whole list, empty to clear.',
   },
   obstacles: {
     type: 'array',

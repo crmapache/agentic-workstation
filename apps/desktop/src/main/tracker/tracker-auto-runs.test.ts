@@ -30,9 +30,8 @@ const setup = async (options: { waitForSync?: boolean; shelf?: string[] } = {}) 
   const fake = scenariosFake(shelf)
   const runs = new TrackerRuns(kit.service, fake.port, () => clock.now)
   const autoRuns = new TrackerAutoRuns(kit.service, runs, () => clock.now)
-  const projectId = await kit.make({ kind: 'project.create', title: 'P' })
-  const flowId = await kit.make({ kind: 'flow.create', projectId, title: 'F' })
-  const groupId = await kit.make({ kind: 'group.create', flowId, title: 'G' })
+  const listId = await kit.make({ kind: 'list.create', title: 'P', template: 'board', columns: [] })
+  const groupId = await kit.make({ kind: 'group.create', listId, title: 'G' })
   const card = (due: TrackerDue, extra: { repeat?: TrackerRepeat; scenarioId?: string } = {}) =>
     kit.make({
       kind: 'card.create',
@@ -50,22 +49,21 @@ const setup = async (options: { waitForSync?: boolean; shelf?: string[] } = {}) 
         ...(extra.repeat ? { repeat: extra.repeat } : {}),
       },
     })
-  const task = async () =>
-    (await kit.service.board(PLACE)).projects[0]?.flows[0]?.groups[0]?.tasks[0]
+  const task = async () => (await kit.service.board(PLACE)).lists[0]?.groups[0]?.tasks[0]
 
   closers.push(async () => {
     await autoRuns.stop()
     await kit.service.close()
   })
 
-  return { ...kit, ...fake, shelf, clock, runs, autoRuns, card, task, projectId }
+  return { ...kit, ...fake, shelf, clock, runs, autoRuns, card, task, listId }
 }
 
 describe('запуск в срок', () => {
   it('ждущая в срок не уходит, а дожидается своих и уходит сама (ADR 0230)', async () => {
     const kit = await setup()
     const id = await kit.card({ date: '2026-11-16', time: '09:00' })
-    const groupId = (await kit.service.board(PLACE)).projects[0]?.flows[0]?.groups[0]?.id ?? ''
+    const groupId = (await kit.service.board(PLACE)).lists[0]?.groups[0]?.id ?? ''
     const review = await kit.make({ kind: 'card.create', groupId, fields: { title: 'Ревью' } })
 
     await kit.apply({ kind: 'card.update', id, fields: { blockedBy: [review] } })
@@ -86,7 +84,7 @@ describe('запуск в срок', () => {
   it('ждущую, которую руками поставили в очередь за той, кого она ждёт, срок не трогает', async () => {
     const kit = await setup()
     const id = await kit.card({ date: '2026-11-16', time: '09:00' })
-    const groupId = (await kit.service.board(PLACE)).projects[0]?.flows[0]?.groups[0]?.id ?? ''
+    const groupId = (await kit.service.board(PLACE)).lists[0]?.groups[0]?.id ?? ''
     const build = await kit.make({
       kind: 'card.create',
       groupId,
@@ -261,7 +259,7 @@ describe('запуск в срок', () => {
     expect([kit.started.length, (await kit.task())?.autoRun]).toEqual([1, false])
 
     await kit.apply({ kind: 'card.update', id, fields: { autoRun: true } })
-    await kit.apply({ kind: 'project.archive', id: kit.projectId })
+    await kit.apply({ kind: 'list.archive', id: kit.listId })
     await kit.autoRuns.tick()
     expect(kit.started).toHaveLength(1)
   })

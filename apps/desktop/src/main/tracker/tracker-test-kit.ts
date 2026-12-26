@@ -77,9 +77,8 @@ export const runsKit = async (shelf: Scenario[], now?: () => number) => {
   const kit = await trackerKit(now ? { now } : {})
   const fake = scenariosFake(shelf)
   const runs = new TrackerRuns(kit.service, fake.port, () => 7000)
-  const projectId = await kit.make({ kind: 'project.create', title: 'P' })
-  const flowId = await kit.make({ kind: 'flow.create', projectId, title: 'F' })
-  const groupId = await kit.make({ kind: 'group.create', flowId, title: 'Неделя 1' })
+  const listId = await kit.make({ kind: 'list.create', title: 'P', template: 'board', columns: [] })
+  const groupId = await kit.make({ kind: 'group.create', listId, title: 'Неделя 1' })
   const card = (
     title: string,
     bound: Partial<TrackerScenario> | null,
@@ -99,5 +98,5 @@ export const runsKit = async (shelf: Scenario[], now?: () => number) => {
       },
     })
 
-  return { ...kit, ...fake, runs, groupId, card }
+  return { ...kit, ...fake, runs, listId, groupId, card }
 }

@@ -40,7 +40,7 @@ export const TrackerSearch = ({ project, board }: TrackerSearchProps) => {
     if (!found) return
 
     setIsOpen(false)
-    showCard(project.rootPath, found.trackerProjectId, found.card.id)
+    showCard(project.rootPath, found.listId, found.card.id)
   }
 
   useFindKey(input, () => {

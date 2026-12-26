@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import clsx from 'clsx'
-import { X } from 'lucide-react'
+import { X, Undo2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
 import { outcomeOf, isInboxAsking } from '@shared/inbox'
@@ -30,7 +30,8 @@ import { QuestionAnswer } from './parts/QuestionAnswer'
  * Уведомление карточкой: вид (вопрос, отчёт, напоминание) с иконкой, а у уведомления проекта - с
  * его значком на месте иконки и именем первым в строке (ADR 0238); от кого и когда, суть и
  * кнопки ответа. Ждущее ответа - тоном внимания, непрочитанное в ленте - меткой «New». Закрытое
- * говорит, чем закрыто, без кнопок ответа. «В новый чат» и «Copy link» в шапке - у любого (ADR 0256).
+ * говорит, чем закрыто, без кнопок ответа, а закрытое уборкой ИИ - почему, и его можно вернуть (ADR
+ * 0290). «В новый чат» и «Copy link» в шапке - у любого (ADR 0256).
  * На виде уведомлений свёрнута до шапки, кроме ждущей ответа (collapsible). Та же карточка стоит в окне прогона задания
  * (через InboxCardContext).
  */
@@ -115,6 +116,14 @@ export const InboxCard = ({
                 onClick={() => void actions.dismiss([item.id])}
               />
             )}
+            {item.tidied && (
+              <IconButton
+                icon={Undo2}
+                size="sm"
+                label={t('inbox.actions.putBack')}
+                onClick={() => void actions.putBack(item.id)}
+              />
+            )}
           </>
         }>
         <div className={styles.body}>
@@ -131,7 +140,9 @@ export const InboxCard = ({
           {isOpen && <ItemButtons item={item} text={feedback} actions={buttonsOf(item, inRun)} />}
           {!isOpen && (
             <div className={styles.outcome}>
-              {t('inbox.meta.outcome', { outcome: outcomeText })}
+              {item.tidied?.reason
+                ? t('inbox.meta.tidied', { reason: item.tidied.reason })
+                : t('inbox.meta.outcome', { outcome: outcomeText })}
             </div>
           )}
           {item.progress && (

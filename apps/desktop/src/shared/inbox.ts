@@ -1,4 +1,5 @@
 import type { Question, QuestionAnswers } from './conversation'
+import type { InboxTidy, InboxTidied } from './inbox-tidy'
 import type { ProviderId } from './providers'
 
 /**
@@ -127,8 +128,12 @@ export type InboxItem = {
   readAt: number
   /** 0 - открыто; иначе закрыто (ответ, кнопка, крестик, вопрос снят). */
   doneAt: number
-  /** Чем закрыто: подпись нажатой кнопки или слово (dismissed, answered, withdrawn). */
+  /** Чем закрыто: подпись нажатой кнопки или слово (dismissed, answered, withdrawn, tidied). */
   outcome: string
+  /** Закрыла уборка ИИ (ADR 0290): почему и как вернуть; null - закрыто не ею или открыто. */
+  tidied: InboxTidied | null
+  /** Человек вернул его после уборки: следующая его не трогает. */
+  keep: boolean
   /**
    * Ключ замены (ADR 0243): новое уведомление с тем же ключом в том же проекте встаёт на место
    * прежнего, а не рядом. Пусто - без ключа.
@@ -143,6 +148,8 @@ export type InboxItem = {
 export type InboxState = {
   /** Открытые, запланированные и недавно закрытые - новые первыми. */
   items: InboxItem[]
+  /** Уборка ленты ИИ (ADR 0290): идёт, кончилась или отказ; null - показывать нечего. */
+  tidy: InboxTidy | null
 }
 
 /** Нажатие кнопки: text - свои слова (ответ, замечание к плану), answers - ответ на вопросы. */
@@ -194,9 +201,20 @@ export const isInboxAsking = (item: InboxItem): boolean =>
  * Сколько ждёт человека - число на иконке вида: вопросы прогонов и всё непрочитанное
  * открытое. Прочитанный отчёт счёт не держит, вопрос держит, пока на него не ответили.
  */
-export const inboxCount = (state: InboxState): number =>
+export const inboxCount = (state: Pick<InboxState, 'items'>): number =>
   state.items.filter((item) => isInboxOpen(item) && (isInboxAsking(item) || item.readAt === 0))
     .length
+
+/**
+ * Может ли уборка ИИ закрыть это уведомление (ADR 0290): показанное и открытое. Не трогает она то,
+ * что стоит без человека: вопрос, разрешение и план (закрыть их - отказать прогону), просьбу вписать
+ * значения в хранилище (заполненную IDE закрывает сама) - и то, что человек сам вернул после уборки.
+ */
+export const canTidy = (item: InboxItem): boolean =>
+  isInboxOpen(item) &&
+  !isInboxAsking(item) &&
+  !item.keep &&
+  !item.actions.some((action) => action.kind === 'openVault')
 
 /** Где уведомление сейчас: ждёт своего срока, на виду, закрыто. Этими словами его видит модель. */
 export type InboxItemState = 'scheduled' | 'open' | 'done'
@@ -205,7 +223,7 @@ export const inboxStateOf = (item: InboxItem): InboxItemState =>
   item.doneAt !== 0 ? 'done' : item.arrivedAt > 0 ? 'open' : 'scheduled'
 
 /** Слова закрытия; остальное в outcome - подпись нажатой кнопки или ответ как есть. */
-const OUTCOME_WORDS = ['dismissed', 'withdrawn', 'cancelled', 'answered'] as const
+const OUTCOME_WORDS = ['dismissed', 'withdrawn', 'cancelled', 'answered', 'tidied'] as const
 
 export type InboxOutcomeWord = (typeof OUTCOME_WORDS)[number]
 

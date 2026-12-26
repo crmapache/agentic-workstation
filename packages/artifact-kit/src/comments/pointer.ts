@@ -21,10 +21,10 @@ export interface Pointer {
   setLang(): void
 }
 
-const CHROME = '.cm-panel, .cm-toggle, .cm-layer, .cm-bubble, .lang, .jump, dialog'
+const CHROME = '.cm-panel, .cm-toggle, .cm-layer, .lang, .jump, dialog'
 
 export const pointerOf = (layer: Layer, marks: Marks): Pointer => {
-  const { doc, anchors } = layer
+  const { doc, ground, anchors } = layer
   const { blocks, nameOf } = anchors
   const root = document.documentElement
   const { ghost } = marks
@@ -49,7 +49,7 @@ export const pointerOf = (layer: Layer, marks: Marks): Pointer => {
       layer.draw()
     } else layer.start({ block })
   })
-  doc.append(bubble, plus)
+  ground.append(bubble, plus)
 
   const placePlus = () => {
     if (!hovered) return

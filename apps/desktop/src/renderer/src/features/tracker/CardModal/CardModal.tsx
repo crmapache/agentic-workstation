@@ -39,6 +39,7 @@ export const CardModal = (props: CardModalProps) => {
   const { apply } = useTrackerActions()
   const edit = useTrackerStore((state) => state.edit)
   const openSend = useTrackerStore((state) => state.openSend)
+  const light = useTrackerStore((state) => state.light)
   const now = useNow(false, 0)
   const today = new Date(now).setHours(0, 0, 0, 0)
   const lock = card?.lock ?? null
@@ -56,6 +57,9 @@ export const CardModal = (props: CardModalProps) => {
       if (Object.keys(fields).length === 0) return props.card.id
 
       const { ok } = await apply({ kind: 'card.update', id: props.card.id, fields })
+
+      // Новый срок на недельном листе - новое место: за окном видно, куда карточка встала.
+      if (ok && fields.due !== undefined) light(props.card.id)
 
       return ok ? props.card.id : null
     }

@@ -3,8 +3,11 @@ import { useCallback } from 'react'
 import { Pin } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
+import { OWN_TITLE_MAX } from '@shared/conversation'
+
 import { ClosableTab } from '@agentic-workstation/ui/ClosableTab'
 import { openWhenReleased } from '@agentic-workstation/ui/Popover.utils'
+import { TabNameField } from '@agentic-workstation/ui/TabNameField'
 
 import { FORK_MARK, PIN_ICON_SIZE } from '../ConversationTabs.constants'
 import styles from '../ConversationTabs.module.scss'
@@ -18,7 +21,6 @@ import { useRequestCloseTab } from '../../tab-close.hooks'
 import { isClosableTab } from '../../tab-close.utils'
 import { StatusDot } from '../../StatusDot/StatusDot'
 import { dotState } from '../../StatusDot/StatusDot.utils'
-import { TabNameField } from './TabNameField'
 
 /**
  * Вкладка разговора: точка состояния с подсказкой словами, булавка у головы закреплённой
@@ -146,7 +148,12 @@ export const ConversationTab = ({
       }
       editor={
         isNaming && (
-          <TabNameField title={name} label={t('agentPanel.tabs.rename')} onDone={handleNamed} />
+          <TabNameField
+            title={name}
+            label={t('agentPanel.tabs.rename')}
+            maxLength={OWN_TITLE_MAX}
+            onDone={handleNamed}
+          />
         )
       }
       onMouseDown={handleMouseDown}

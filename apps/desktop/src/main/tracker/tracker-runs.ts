@@ -25,8 +25,9 @@ import { dueKey } from '@shared/tracker-repeat'
 import type { RunLink } from './tracker-book'
 import { completeCard } from './tracker-complete'
 import { TrackerError } from './tracker-fields'
-import { own, openBranch } from './tracker-guards'
-import { flagOf, textOf } from './tracker-records'
+import { groupTitle as groupTitleOf } from './tracker-groups'
+import { own, openGroup } from './tracker-guards'
+import { flagOf } from './tracker-records'
 import { inputsOf, RunTexts } from './tracker-run-texts'
 import type { TrackerService } from './tracker-service'
 import type { TrackerPlace } from './tracker-spaces'
@@ -173,9 +174,9 @@ export class TrackerRuns {
 
     try {
       if (request.source.kind === 'group') {
-        const group = openBranch(ctx, tree, request.source.groupId, 'group')
+        const group = openGroup(ctx, tree, request.source.groupId)
 
-        groupTitle = textOf(group, 'title')
+        groupTitle = groupTitleOf(group)
         // Ждущие то, что очередь не сделает раньше них, остаются на доске (ADR 0230).
         cards = queuePlan(
           tree

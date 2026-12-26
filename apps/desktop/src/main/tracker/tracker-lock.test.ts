@@ -30,9 +30,7 @@ const sentCard = async () => {
 
   const cardNow = async () => {
     const board = await kit.service.board(PLACE)
-    const cards = board.projects.flatMap((project) =>
-      project.flows.flatMap((flow) => flow.groups.flatMap((group) => group.tasks)),
-    )
+    const cards = board.lists.flatMap((list) => list.groups.flatMap((group) => group.tasks))
 
     return cards.find((card) => card.id === id)
   }
@@ -187,7 +185,7 @@ describe('карточка со сценарием в работе', () => {
       target: { kind: 'new', worktree: false },
     })
 
-    const tasks = (await kit.service.board(PLACE)).projects[0]?.flows[0]?.groups[0]?.tasks ?? []
+    const tasks = (await kit.service.board(PLACE)).lists[0]?.groups[0]?.tasks ?? []
 
     expect(tasks.map((task) => [task.id, task.lock])).toEqual([
       [byHand, null],
@@ -220,8 +218,7 @@ describe('карточка со сценарием в работе', () => {
       target: { kind: 'new', worktree: false },
     })
 
-    const lockOf = async () =>
-      (await kit.service.board(PLACE)).projects[0]?.flows[0]?.groups[0]?.tasks[0]?.lock
+    const lockOf = async () => (await kit.service.board(PLACE)).lists[0]?.groups[0]?.tasks[0]?.lock
 
     expect(await lockOf()).toBe('run')
 

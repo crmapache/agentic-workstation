@@ -50,6 +50,7 @@ export const OUTCOME_WORDS: ReadonlySet<string> = new Set([
   'withdrawn',
   'cancelled',
   'answered',
+  'tidied',
 ])
 
 /** Сколько закрытых видно сразу: утром важно, что ждёт, а закрытое - справка. */

@@ -114,7 +114,7 @@ export const planningSources = (
 export const inboxSources = (
   inbox: Pick<
     InboxService,
-    'all' | 'act' | 'dismiss' | 'markRead' | 'cards' | 'remind' | 'clearDone'
+    'all' | 'act' | 'dismiss' | 'markRead' | 'cards' | 'remind' | 'clearDone' | 'tidy' | 'putBack'
   >,
 ): InboxSources => ({
   items: () => inbox.all(),
@@ -123,6 +123,13 @@ export const inboxSources = (
   markRead: (itemIds) => inbox.markRead(itemIds),
   remind: (request) => inbox.remind(request),
   clearDone: () => inbox.clearDone(),
+  tidy: {
+    view: () => inbox.tidy?.view() ?? null,
+    start: () => inbox.tidy?.start(),
+    drop: () => inbox.tidy?.drop(),
+    undo: () => inbox.tidy?.undo(),
+    putBack: (itemId) => inbox.putBack([itemId], true),
+  },
   cardOf: async (reference, projectPath) => {
     const card = await inbox.cards?.find(reference, projectPath)
 

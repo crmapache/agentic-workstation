@@ -31,11 +31,9 @@ const boardKit = async (today = '2026-11-16') => {
 
   kits.push(kit)
 
-  const projectId = await kit.make({ kind: 'project.create', title: 'P' })
-  const flowId = await kit.make({ kind: 'flow.create', projectId, title: 'F' })
-  const groupId = await kit.make({ kind: 'group.create', flowId, title: 'G' })
-  const cards = async () =>
-    (await kit.service.board(PLACE)).projects[0]?.flows[0]?.groups[0]?.tasks ?? []
+  const listId = await kit.make({ kind: 'list.create', title: 'P', template: 'board', columns: [] })
+  const groupId = await kit.make({ kind: 'group.create', listId, title: 'G' })
+  const cards = async () => (await kit.service.board(PLACE)).lists[0]?.groups[0]?.tasks ?? []
 
   return {
     ...kit,
@@ -44,7 +42,7 @@ const boardKit = async (today = '2026-11-16') => {
   }
 }
 
-const firstTask = (board: TrackerBoard) => board.projects[0]?.flows[0]?.groups[0]?.tasks[0]
+const firstTask = (board: TrackerBoard) => board.lists[0]?.groups[0]?.tasks[0]
 
 describe('повтор и срок', () => {
   it('повтор без срока ставит срок на свой первый день', async () => {
@@ -172,7 +170,7 @@ describe('сделано у повторяющейся', () => {
 
     const done = await kit.apply({ kind: 'card.update', id, fields: { done: true } })
     const stepOf = (board: TrackerBoard) =>
-      board.projects[0]?.flows[0]?.groups[0]?.tasks.find((one) => one.id === step)
+      board.lists[0]?.groups[0]?.tasks.find((one) => one.id === step)
 
     expect([firstTask(done.board)?.done, firstTask(done.board)?.due]).toEqual([
       false,

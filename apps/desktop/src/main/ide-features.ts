@@ -57,6 +57,7 @@ import { latestSaying } from './claude/feed/latest-saying'
 import { latestStep } from './claude/feed/latest-step'
 import type { SearchDesk } from './claude/search/search-desk'
 import type { CommitPushDesk } from './git/commit-push/commit-push'
+import { wireInboxTidy } from './inbox/tidy/tidy-setup'
 import type { InboxPort, TasksPort, PlanningPort } from './remote/bridge/bridge-ports'
 import type { DeskPort } from './remote/bridge/desk-ports'
 
@@ -246,6 +247,13 @@ export const startIdeFeatures = async (setup: {
     inbox: automation.inbox,
     secrets: secrets.book,
     clockFormat: () => idePrefs.value.clockFormat,
+  })
+  // Уборка уведомлений (ADR 0290) знает, что уже решилось, от заданий, трекера и календаря.
+  wireInboxTidy({
+    ...setup,
+    ...automation,
+    tracker: tracker.tracker,
+    calendar: calendar.service,
   })
   // Коннектор самой IDE оживает, когда поднялось всё, чем он управляет.
   const ports = workstationPorts({

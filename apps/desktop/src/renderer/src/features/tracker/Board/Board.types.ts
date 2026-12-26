@@ -1,15 +1,14 @@
-import type { RefObject, MouseEvent } from 'react'
+import type { MouseEvent } from 'react'
 
-import type { TrackerProject } from '@shared/tracker'
+import type { TrackerList } from '@shared/tracker'
 
-/** Что несут: карточку, группу или поток. */
-export type DragSource = { kind: 'card' | 'group' | 'flow'; id: string }
+/** Что несут: карточку или группу - колонку канбана либо день (день несут только в чат). */
+export type DragSource = { kind: 'card' | 'group'; id: string }
 
 /** Куда положат: место в списке своего вида (beforeId - перед ним, null - в конец). */
 export type DropPlace =
   | { kind: 'card'; groupId: string; beforeId: string | null }
-  | { kind: 'group'; flowId: string; beforeId: string | null }
-  | { kind: 'flow'; beforeId: string | null }
+  | { kind: 'group'; listId: string; beforeId: string | null }
 
 /**
  * Куда бросили: место на доске или поле чата ИИ (карточку и группу - чипом в поле, ADR 0127,
@@ -26,22 +25,31 @@ export type Rect = { left: number; top: number; width: number; height: number }
 export type RowColumn = { id: string; rect: Rect; head: Rect }
 
 /**
- * То, над чем рука: карточка, колонка группы (для карточки), ряд групп (для группы), поток.
- * gap - зазор до соседа в пикселях: линия места встаёт посреди него, а не на краю одного из
- * соседей, - «после A» и «перед B» тогда одна и та же линия.
+ * То, над чем рука: карточка (sideways - они стоят в ряд, а не столбцом), колонка или день мимо
+ * карточек, полоска, которая принимает целиком, ряд колонок канбана (для колонки). gap - зазор до
+ * соседа в пикселях: линия места встаёт посреди него, а не на краю одного из соседей, - «после A» и
+ * «перед B» тогда одна и та же линия. next у группы - первая карточка, спрятанная за «Show more»:
+ * конец видимого - перед ней, а не в конце колонки, которого не видно.
  */
 export type DropHit =
-  | { kind: 'card'; id: string; groupId: string; rect: Rect; gap: number }
-  | { kind: 'group'; id: string; end: Rect | null; gap: number }
+  | {
+      kind: 'card'
+      id: string
+      groupId: string
+      rect: Rect
+      gap: number
+      sideways?: boolean | undefined
+    }
+  | { kind: 'group'; id: string; end: Rect | null; gap: number; next: string | null }
+  | { kind: 'whole'; id: string; next: string | null }
   | {
       kind: 'row'
-      flowId: string
+      listId: string
       columns: RowColumn[]
       box: Rect
       end: Rect | null
       gap: number
     }
-  | { kind: 'flow'; id: string; rect: Rect; gap: number }
 
 /**
  * Картина жеста: что несут, где рука, размер и захват призрака, место. chat - поле чата под
@@ -55,6 +63,8 @@ export type BoardDrag = {
   place: DropPlace | null
   mark: DropMark | null
   chat: string | null
+  /** Полоска под рукой: примет карточку целиком и подсвечена вместо линии места. */
+  over: string | null
 }
 
 export type BoardDragApi = {
@@ -63,10 +73,6 @@ export type BoardDragApi = {
   press: (event: MouseEvent<HTMLElement>, source: DragSource) => void
 }
 
-export type BoardProps = {
-  project: TrackerProject
-  /** Страница, которая листается сверху вниз: у её края она едет за рукой сама. */
-  scroller: RefObject<HTMLElement | null>
-}
+export type BoardProps = { list: TrackerList }
 
 export type DragLayerProps = { drag: BoardDrag; title: string }

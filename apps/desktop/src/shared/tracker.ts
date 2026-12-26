@@ -3,9 +3,9 @@ import type { ScenarioCode, ScenarioScope } from './scenarios'
 import type { TrackerChecks, TrackerCommentOp } from './tracker-comments'
 
 /**
- * Трекер задач (ADR 0101): у каждого проекта IDE своя доска - проекты трекера вкладками, в них
- * потоки, в потоке группы колонками по порядку работы, в группе задачи сверху вниз. Задача может
- * ждать другие задачи доски (ADR 0230): пока они не сделаны, она недоступна. Доска хранится у IDE и
+ * Трекер задач (ADR 0101, 0289): у каждого проекта IDE своя доска - листы вкладками, у листа свой
+ * шаблон: недели с колонками-днями или канбан, в колонке задачи сверху вниз. Задача может ждать
+ * другие задачи доски (ADR 0230): пока они не сделаны, она недоступна. Доска хранится у IDE и
  * синхронизируется с облаком шифром (ADR 0102). Здесь - то, что видит окно и инструменты MCP.
  */
 
@@ -41,7 +41,7 @@ export type TrackerRepeat = {
   fromDone: boolean
 }
 
-/** Сколько живёт проект трекера в архиве до удаления. */
+/** Сколько живёт лист в архиве до удаления. */
 export const TRACKER_ARCHIVE_DAYS = 30
 
 /**
@@ -206,31 +206,58 @@ export type TrackerCard = TrackerCardFields & {
 }
 
 /**
- * Группа - колонка задач. day - день колонки `YYYY-MM-DD`, когда группа стоит за день (поток
- * недели с колонками по дням): карточка, перенесённая в неё, получает этот день сроком (ADR 0181).
+ * Шаблон листа (ADR 0289): week - ряд на неделю и колонка на день, место карточки - её срок; board -
+ * канбан: колонки человека, карточки переносят из одной в другую. Шаблон выбирают, заводя лист, и
+ * он не меняется.
+ */
+export type TrackerTemplate = 'week' | 'board'
+
+export const TRACKER_TEMPLATES: readonly TrackerTemplate[] = ['week', 'board']
+
+/** Колонка нового канбана: название и «сделано» ли она. */
+export type TrackerColumnDraft = { title: string; done?: boolean }
+
+/** Колонки канбана, если не названы свои. */
+export const BOARD_COLUMNS: readonly TrackerColumnDraft[] = [
+  { title: 'To do' },
+  { title: 'In progress' },
+  { title: 'Done', done: true },
+]
+
+/**
+ * Группа - колонка канбана или день недельного листа. У дня day - его дата `YYYY-MM-DD`, а id
+ * выводится из листа и даты (dayGroupId): записи у дня нет, карточка стоит в нём своим сроком;
+ * карточки без срока - в группе с day null (isDay отличает её от колонки). done - колонка
+ * сделанного: карточка, перенесённая в неё, сделана, а отмеченная сделанной переезжает в неё сама.
  */
 export type TrackerGroup = {
   id: string
   title: string
   subtitle: string
+  isDay: boolean
   day: string | null
+  done: boolean
   tasks: TrackerCard[]
 }
 
-export type TrackerFlow = { id: string; title: string; subtitle: string; groups: TrackerGroup[] }
-
-export type TrackerProject = {
+/**
+ * Лист трекера - вкладка доски проекта IDE. У недельного groups - только дни, где что-то есть, по
+ * порядку, и карточки без срока последними: пустые дни рисует тот, кто показывает неделю.
+ */
+export type TrackerList = {
   id: string
   title: string
   description: string
-  flows: TrackerFlow[]
+  template: TrackerTemplate
+  groups: TrackerGroup[]
 }
 
-/** Проект в архиве: когда убран и когда удалится сам. */
+/** Лист в архиве: когда убран и когда удалится сам. */
 export type TrackerArchived = {
   id: string
   title: string
   description: string
+  template: TrackerTemplate
   archivedAt: number
   purgeAt: number
 }
@@ -238,37 +265,38 @@ export type TrackerArchived = {
 /** Доска проекта IDE. */
 export type TrackerBoard = {
   projectPath: string
-  projects: TrackerProject[]
+  lists: TrackerList[]
   archived: TrackerArchived[]
 }
 
 /** Правка доски одним действием. beforeId - место «перед этим», null - в конец. */
 export type TrackerOp =
-  | { kind: 'project.create'; title: string; description?: string }
-  | { kind: 'project.update'; id: string; title?: string; description?: string }
-  | { kind: 'project.move'; id: string; beforeId: string | null }
-  | { kind: 'project.archive'; id: string }
-  | { kind: 'project.restore'; id: string }
-  | { kind: 'project.purge'; id: string }
-  | { kind: 'flow.create'; projectId: string; title: string; subtitle?: string }
-  | { kind: 'flow.update'; id: string; title?: string; subtitle?: string }
-  | { kind: 'flow.move'; id: string; projectId: string; beforeId: string | null }
-  | { kind: 'flow.delete'; id: string }
   | {
-      kind: 'group.create'
-      flowId: string
+      kind: 'list.create'
       title: string
-      subtitle?: string
-      day?: string | null
+      description?: string
+      template: TrackerTemplate
+      /** Колонки канбана слева направо; нет - BOARD_COLUMNS. У недельного листа их не бывает. */
+      columns?: readonly TrackerColumnDraft[]
     }
-  | { kind: 'group.update'; id: string; title?: string; subtitle?: string; day?: string | null }
-  | { kind: 'group.move'; id: string; flowId: string; beforeId: string | null }
+  | { kind: 'list.update'; id: string; title?: string; description?: string }
+  | { kind: 'list.move'; id: string; beforeId: string | null }
+  | { kind: 'list.archive'; id: string }
+  | { kind: 'list.restore'; id: string }
+  | { kind: 'list.purge'; id: string }
+  /** Колонка канбана; done - она колонка сделанного (такая на листе одна: прежняя перестаёт). */
+  | { kind: 'group.create'; listId: string; title: string; subtitle?: string; done?: boolean }
+  | { kind: 'group.update'; id: string; title?: string; subtitle?: string; done?: boolean }
+  | { kind: 'group.move'; id: string; listId: string; beforeId: string | null }
   /**
    * Порядок задач группы целиком (сортировка ИИ, ADR 0275): order - id карточек сверху вниз. Задача
    * группы, которой в order нет (добавили, пока сортировали), остаётся за ними.
    */
   | { kind: 'group.sort'; id: string; order: string[] }
   | { kind: 'group.delete'; id: string }
+  /**
+   * groupId - колонка, день недельного листа или сам недельный лист: тогда день - срок карточки.
+   */
   | {
       kind: 'card.create'
       groupId: string
@@ -289,7 +317,8 @@ export type TrackerCode =
   | 'wrongBoard'
   | 'badTitle'
   | 'badDue'
-  | 'badDay'
+  | 'notBoard'
+  | 'badTemplate'
   | 'badRepeat'
   | 'badBlocker'
   | 'badObstacle'

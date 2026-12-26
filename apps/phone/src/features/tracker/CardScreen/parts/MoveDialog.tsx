@@ -8,8 +8,8 @@ import { Dialog } from '@agentic-workstation/ui/Dialog'
 import { OptionList } from '../../../../shell/OptionList/OptionList'
 
 /**
- * Колонки того проекта трекера, где лежит карточка, - строками «поток · колонка». Перенос - в конец
- * колонки: порядок внутри неё правят за столом.
+ * Колонки листа, где лежит карточка, - строками; у недельного - дни «неделя · день». Перенос - в
+ * конец колонки: порядок внутри неё правят за столом.
  */
 export const groupsAround = (board: TrackerBoardWire | undefined, groupId: string) => {
   const project = board?.projects.find((one) =>
@@ -70,7 +70,9 @@ export const MoveDialog = ({
         label={t('cardEdit.move.title')}
         options={groups.map((group) => ({
           value: group.id,
-          label: t('cardEdit.move.groupIn', { flow: group.flow, group: group.title }),
+          label: group.flow
+            ? t('cardEdit.move.groupIn', { flow: group.flow, group: group.title })
+            : group.title,
         }))}
         isSelected={(value) => value === picked}
         onSelect={setPicked}

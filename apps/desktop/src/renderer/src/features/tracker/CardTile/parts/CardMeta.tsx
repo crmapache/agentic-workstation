@@ -7,7 +7,7 @@ import {
   CirclePlay,
   CalendarDays,
   AlarmClockOff,
-  MessageSquare,
+  MessageCircle,
 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
@@ -16,7 +16,7 @@ import { Badge } from '@agentic-workstation/ui/Badge'
 import styles from '../CardTile.module.scss'
 import type { CardMetaProps } from '../CardTile.types'
 import { useDueLabel, useRepeatLabel } from '../../tracker.hooks'
-import { dueTone, priorityTone } from '../../tracker.utils'
+import { dueTone, dueInDay, priorityTone } from '../../tracker.utils'
 import { CardRefButton } from './CardRefButton'
 
 /**
@@ -24,12 +24,15 @@ import { CardRefButton } from './CardRefButton'
  * номерами тех, кто её ждёт (ADR 0230: пока она не сделана, они стоят), срок (со знаком повтора),
  * приоритет, ссылка из описания хостом, открытые пункты с ближайшим сроком проверки тем же тоном,
  * что срок карточки (ADR 0237: свой срок, срок карточки он не трогает), сколько комментариев (ADR
- * 0236) и «запуск в срок не ушёл». Сценарий с прогоном сюда не
+ * 0236; значок - круглый: у квадратного хвостик тянет рисунок ниже середины метки) и «запуск в срок
+ * не ушёл». В дне недельного листа от срока остаётся то, чего шапка дня не
+ * говорит (dueInDay). Сценарий с прогоном сюда не
  * входит - он подвалом (CardScenario, ADR 0183).
  */
-export const CardMeta = ({ card, today, preview }: CardMetaProps) => {
+export const CardMeta = ({ card, today, preview, inDay }: CardMetaProps) => {
   const { t } = useTranslation()
   const dueLabel = useDueLabel(card.due, today)
+  const due = inDay ? dueInDay(card, today) : card.due && 'whole'
   const checkLabel = useDueLabel(card.checks.next, today)
   const repeatLabel = useRepeatLabel()
   const priority = priorityTone(card.priority)
@@ -44,7 +47,7 @@ export const CardMeta = ({ card, today, preview }: CardMetaProps) => {
   if (
     !card.doing &&
     holds.length === 0 &&
-    !card.due &&
+    !due &&
     !priority &&
     !link &&
     !didNotStart &&
@@ -68,9 +71,9 @@ export const CardMeta = ({ card, today, preview }: CardMetaProps) => {
           ))}
         </Badge>
       )}
-      {card.due && (
+      {card.due && due && (
         <Badge tone={dueTone(card.due, today, card.done)} variant="soft" icon={CalendarDays}>
-          {dueLabel}
+          {due === 'time' ? card.due.time : dueLabel}
           {card.repeat && (
             <Repeat
               className={styles.metaIcon}
@@ -102,7 +105,7 @@ export const CardMeta = ({ card, today, preview }: CardMetaProps) => {
       {card.comments > 0 && (
         <Badge
           variant="soft"
-          icon={MessageSquare}
+          icon={MessageCircle}
           iconLabel={t('tracker.card.comments', { count: card.comments })}>
           {card.comments}
         </Badge>

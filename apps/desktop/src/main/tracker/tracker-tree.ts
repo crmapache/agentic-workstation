@@ -1,13 +1,19 @@
+import { dayGroupOf } from '@shared/tracker-days'
+
 import { byRank } from './tracker-rank'
 import type { RecordKind, TrackerRecord } from './tracker-records'
-import { refOf, textOf, isAlive, valueOf } from './tracker-records'
+import { refOf, textOf, isAlive, valueOf, dueDateOf } from './tracker-records'
 
 /**
  * Дерево доски поверх записей: кто чей ребёнок и в каком пространстве запись. Родитель - поле
- * записи (проект → space, поток → project, группа → flow, карточка → group, комментарий → card,
- * файл → comment), поэтому перенос -
- * правка одного поля, а дерево строится заново на каждый взгляд. Кто кого ждёт (ADR 0230) - не
- * родство: поле blockedBy карточки, его читают waitsFor и waitingFor.
+ * записи (лист → space, колонка → flow, карточка → group, комментарий → card, файл → comment),
+ * поэтому перенос - правка одного поля, а дерево строится заново на каждый взгляд. Кто кого ждёт
+ * (ADR 0230) - не родство: поле blockedBy карточки, его читают waitsFor и waitingFor.
+ *
+ * Лист - запись вида project (ADR 0289): вид записи облака не меняется. Поля-родители тоже прежние,
+ * чтобы встречная правка старой версии IDE спорила с переводом, а не ложилась рядом: в flow колонки
+ * лежит id листа, в group карточки - id колонки или, на недельном листе, самого листа. Запись flow
+ * бывает только прежней: healLists переводит поток в лист, а сама она остаётся, и доска её не видит.
  */
 
 /** Поле-родитель записи каждого вида. */
@@ -79,7 +85,7 @@ export class TrackerTree {
     for (const card of this.all('card')) {
       let top: TrackerRecord | undefined = card
 
-      // Карточка → группа → поток → проект → пространство: вверх, пока всё живо.
+      // Карточка → колонка → лист → пространство: вверх, пока всё живо.
       while (top && isAlive(top) && top.kind !== 'space')
         top = this.byId.get(this.parentOf(top) ?? '')
 
@@ -97,9 +103,16 @@ export class TrackerTree {
       .sort(byRank)
   }
 
-  /** Задачи группы сверху вниз. */
+  /**
+   * Задачи группы сверху вниз: колонки канбана или дня недельного листа (день - срок карточки, ADR
+   * 0289).
+   */
   tasks(groupId: string): Ranked[] {
-    return this.children(groupId, 'card')
+    const day = dayGroupOf(groupId)
+
+    return day
+      ? this.children(day.listId, 'card').filter(({ record }) => dueDateOf(record) === day.date)
+      : this.children(groupId, 'card')
   }
 
   /** Живые карточки, которых ждёт карточка, по порядку её поля (удалённую ждать незачем). */

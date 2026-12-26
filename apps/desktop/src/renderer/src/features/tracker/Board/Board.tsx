@@ -1,15 +1,11 @@
-import { useMemo } from 'react'
-import { Plus } from 'lucide-react'
-import { useTranslation } from 'react-i18next'
-
-import { Button } from '@agentic-workstation/ui/Button'
+import { useRef, useMemo, useEffect, useCallback } from 'react'
 
 import { useBoardReveal } from '../tracker-reveal.hooks'
 import { useTrackerActions } from '../tracker.actions'
 import { DAY_TICK_MS } from '../tracker.constants'
-import { useTrackerStore } from '../tracker.store'
 import { neighboursOf } from '../tracker.utils'
-import { FlowSection } from '../FlowSection/FlowSection'
+import { KanbanBoard } from '../KanbanBoard/KanbanBoard'
+import { WeekBoard } from '../WeekBoard/WeekBoard'
 import { useNow } from '../../../lib/now.hooks'
 import { dropIntoChat } from '../../../state/chat-drop.store'
 import type { BoardContextValue } from './Board.context'
@@ -21,55 +17,50 @@ import { opOf, titleOf, stepPlace, chatChipOf } from './Board.utils'
 import { DragLayer } from './parts/DragLayer'
 
 /**
- * Доска проекта трекера: потоки сверху вниз, в каждом - группы колонками. Здесь живёт
- * перетаскивание всего, что на доске, и сдвиг на шаг из меню и клавиш: части доски берут их из
- * контекста.
+ * Открытый лист трекера (ADR 0289): недели или канбан - по его шаблону. Здесь живёт то, что у
+ * шаблонов общее: перетаскивание, сдвиг на шаг из меню и клавиш и показ найденной карточки - части
+ * доски берут их из контекста.
  */
-export const Board = ({ project, scroller }: BoardProps) => {
-  const { t } = useTranslation()
+export const Board = ({ list }: BoardProps) => {
   const { apply } = useTrackerActions()
-  const edit = useTrackerStore((state) => state.edit)
+  const root = useRef<HTMLDivElement | null>(null)
+  const latest = useRef({ list, apply })
   const now = useNow(true, DAY_TICK_MS)
-  const neighbours = useMemo(() => neighboursOf(project), [project])
+  const neighbours = useMemo(() => neighboursOf(list), [list])
   const today = new Date(now).setHours(0, 0, 0, 0)
-  const reveal = useBoardReveal(project, scroller)
-  const { drag, press } = useBoardDrag(neighbours, scroller, (source, drop) => {
+  const reveal = useBoardReveal(list, root)
+  const { drag, press } = useBoardDrag(neighbours, root, (source, drop) => {
     // Карточка или группа в поле чата - чипом (ADR 0113, 0230): на чипе заголовок, модели - ссылка
     // и текст карточки или ссылка на группу с её задачами.
-    const chip = drop.kind === 'chat' ? chatChipOf(project, source.id) : null
+    const chip = drop.kind === 'chat' ? chatChipOf(list, source.id) : null
 
-    if (drop.kind === 'place') void apply(opOf(project.id, source, drop.place))
+    if (drop.kind === 'place') void apply(opOf(source, drop.place))
     else if (chip) dropIntoChat(drop.zone, chip)
   })
-  const moveBy = (source: DragSource, delta: -1 | 1) => {
-    const place = stepPlace(project, source, delta)
 
-    if (place) void apply(opOf(project.id, source, place))
-  }
-  const board: BoardContextValue = {
-    press,
-    draggingId: drag?.source.id ?? null,
-    reveal,
-    today,
-    moveBy,
-  }
+  useEffect(() => {
+    latest.current = { list, apply }
+  })
+
+  const moveBy = useCallback((source: DragSource, delta: -1 | 1) => {
+    const place = stepPlace(latest.current.list, source, delta)
+
+    if (place) void latest.current.apply(opOf(source, place))
+  }, [])
+  const draggingId = drag?.source.id ?? null
+  const overId = drag?.over ?? null
+  // Рука едет - меняется только призрак: сотни карточек доски не перерисовываются на каждый пиксель.
+  const board = useMemo<BoardContextValue>(
+    () => ({ press, draggingId, overId, reveal, today, moveBy }),
+    [press, draggingId, overId, reveal, today, moveBy],
+  )
 
   return (
     <BoardContext value={board}>
-      <div className={styles.board}>
-        {project.flows.map((flow) => (
-          <FlowSection key={flow.id} flow={flow} projectId={project.id} />
-        ))}
-        <div className={styles.newFlow}>
-          <Button
-            variant="dashed"
-            icon={Plus}
-            onClick={() => edit({ kind: 'flow', id: null, projectId: project.id })}>
-            {t('tracker.flow.new')}
-          </Button>
-        </div>
+      <div ref={root} className={styles.board}>
+        {list.template === 'week' ? <WeekBoard list={list} /> : <KanbanBoard list={list} />}
       </div>
-      {drag && <DragLayer drag={drag} title={titleOf(project, drag.source)} />}
+      {drag && <DragLayer drag={drag} title={titleOf(list, drag.source)} />}
     </BoardContext>
   )
 }

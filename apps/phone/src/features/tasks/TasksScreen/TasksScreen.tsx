@@ -91,7 +91,10 @@ export const TasksScreen = ({ route }: { route: RouteOf<'tasks'> }) => {
             today={screen.today}
             clock={data.clock}
             placeOf={(task) =>
-              [screen.filter ? null : screen.nameOf(task.projectKey), task.place.flow]
+              [
+                screen.filter ? null : screen.nameOf(task.projectKey),
+                task.place.flow || task.place.project,
+              ]
                 .filter(Boolean)
                 .join(' · ')
             }

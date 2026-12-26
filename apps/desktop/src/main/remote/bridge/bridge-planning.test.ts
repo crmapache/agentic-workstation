@@ -1,5 +1,6 @@
 import { it, expect, describe, afterEach } from 'vitest'
 
+import { mondayOf, shiftDate, weekTitle } from '@shared/tracker-days'
 import { dateOfDay, todayNumber } from '@shared/tracker-repeat'
 
 import type { InventoryMessage } from '@agentic-workstation/remote-protocol/agent-messages'
@@ -200,16 +201,40 @@ describe('трекер с телефона (ADR 0232)', () => {
       [...many('now'), cardOf({ id: 'open', title: 'Open' })],
       today,
     )
-    const past = boardOf(PROJECT_PATH, many('old'))
+    const past = shiftDate(today, -7)
 
-    board.projects[0]?.flows.unshift({ ...past.projects[0]!.flows[0]!, id: 'flow-0' })
+    board.lists[0]?.groups.unshift(...boardOf(PROJECT_PATH, many('old'), past).lists[0]!.groups)
     planning.boards.set(PROJECT_PATH, board)
 
     const wire = dataOf<TrackerBoardWire>(await command('tracker.board', { projectKey: KEY }))
     const [old, current] = wire.projects[0]?.flows ?? []
+    const dayIn = (flow: typeof old, day: string) => flow?.groups.find((one) => one.day === day)
 
-    expect(old?.groups[0]).toMatchObject({ cards: [], hiddenDone: 400 })
-    expect(current?.groups[0]?.cards.some((card) => card.id === 'open')).toBe(true)
+    expect(dayIn(old, past)).toMatchObject({ cards: [], hiddenDone: 400 })
+    expect(dayIn(current, today)?.cards.some((card) => card.id === 'open')).toBe(true)
+  })
+
+  it('недельный лист: неделя - потоком из семи дней, пустые впереди есть, без срока - своим', async () => {
+    const { command, planning } = planningSetup()
+    const today = dateOfDay(todayNumber(Date.now()))
+    const board = boardOf(PROJECT_PATH, [cardOf({ id: 'now' })], today)
+
+    board.lists[0]?.groups.push({
+      ...boardOf(PROJECT_PATH, [cardOf({ id: 'someday' })]).lists[0]!.groups[0]!,
+      id: 'tp-1_none',
+      title: 'No date',
+      isDay: true,
+    })
+    planning.boards.set(PROJECT_PATH, board)
+
+    const wire = dataOf<TrackerBoardWire>(await command('tracker.board', { projectKey: KEY }))
+    const flows = wire.projects[0]?.flows ?? []
+
+    expect(flows).toHaveLength(5)
+    expect(flows.slice(0, 4).map((flow) => flow.groups.length)).toEqual([7, 7, 7, 7])
+    expect(flows[0]?.title).toBe(weekTitle(mondayOf(today)))
+    expect(flows[0]?.groups.find((one) => one.day === today)?.cards[0]?.id).toBe('now')
+    expect(flows[4]).toMatchObject({ title: 'No date', groups: [{ id: 'tp-1_none', day: null }] })
   })
 
   it('карточка целиком: место, описание, связи, сценарий по имени; нет - notFound', async () => {
@@ -234,7 +259,7 @@ describe('трекер с телефона (ADR 0232)', () => {
 
     expect(card).toMatchObject({
       number: 12,
-      place: { project: 'Main', flow: 'This week', group: 'Friday' },
+      place: { project: 'Main', flow: '', group: 'Friday' },
       description: '## Steps\n1. Run',
       unblocks: [{ id: 'x', number: 13, title: 'Next', done: false }],
       scenario: { name: null },
@@ -264,7 +289,7 @@ describe('трекер с телефона (ADR 0232)', () => {
 
     expect(tasks.map((task) => task.id)).toEqual(['doing', 'day', 'timed', 'late', 'none'])
     expect(tasks.every((task) => task.projectKey === KEY)).toBe(true)
-    expect(tasks[0]?.place).toEqual({ project: 'Main', flow: 'This week', group: 'Friday' })
+    expect(tasks[0]?.place).toEqual({ project: 'Main', flow: '', group: 'Friday' })
     expect(cut).toBe(false)
   })
   it('сделанная с открытым пунктом - в списке; пункт на сегодня поднимает карточку вперёд', async () => {

@@ -1,54 +1,46 @@
 import type { TrackerDue } from '@shared/tracker'
 import { isLockedWith } from '@shared/tracker'
 
+import { TrackerError } from './tracker-fields'
+import type { GroupPlace } from './tracker-groups'
 import type { OpContext } from './tracker-guards'
 import type { TrackerRecord } from './tracker-records'
-import { refOf, flagOf, valueOf } from './tracker-records'
-import type { TrackerTree } from './tracker-tree'
-import { cardLock, dueValue, groupDay } from './tracker-view'
+import { flagOf, valueOf, dueDateOf } from './tracker-records'
+import { cardLock, dueValue } from './tracker-view'
 
 /**
- * Колонка за день (ADR 0181): поток недели с колонками по дням держит срок карточки в своей
- * колонке. Перенос в такую колонку - то же, что перенос срока на её день.
+ * День недельного листа - срок карточки (ADR 0289): перенести её на другой день и сменить ей срок -
+ * одна и та же правка, поэтому место и дата не расходятся никогда.
  */
+
+/** Срок новой карточки: прислан - он, нет - день, в который её кладут. */
+export const dueInPlace = (
+  place: GroupPlace,
+  due: TrackerDue | null | undefined,
+): TrackerDue | null | undefined =>
+  due || place.kind !== 'day' || !place.date ? due : { date: place.date, time: null }
 
 /**
- * Закрыта ли карточка (ADR 0110): её срок - поле сценария, а у повторяющейся ещё и круг, который
- * ждёт прогон. Такой срок перенос не трогает.
+ * Поля срока карточки, которую переносят в день: дата - его, время срока остаётся; в «без срока» -
+ * срок снят вместе с повтором. Пусто - день прежний или место не день. Срок закрытой карточки (ADR
+ * 0110) - поле её сценария, а у повторяющейся ещё и круг, который ждёт прогон: в другой день она не
+ * переносится. Правило, скрытое без срока, с новым сроком не оживает - человек видел «Does not
+ * repeat».
  */
-const isClosed = (ctx: OpContext, record: TrackerRecord) =>
-  isLockedWith(cardLock(record, ctx.local), flagOf(record, 'done'))
+export const dueFieldsFor = (
+  ctx: OpContext,
+  card: TrackerRecord,
+  place: GroupPlace,
+): Record<string, unknown> => {
+  if (place.kind !== 'day' || place.date === undefined || place.date === dueDateOf(card)) return {}
+  if (isLockedWith(cardLock(card, ctx.local), flagOf(card, 'done')))
+    throw new TrackerError('locked')
+  if (place.date === null) return { due: null, repeat: null }
 
-/**
- * Новый срок карточки, если она не закрыта. Правило, скрытое без срока, не оживает с новым
- * сроком - как у правки карточки (человек видел «Does not repeat»).
- */
-const setDue = (ctx: OpContext, record: TrackerRecord, due: TrackerDue) => {
-  if (isClosed(ctx, record)) return
+  const due = dueValue(card)
 
-  const hidden = dueValue(record) === null && valueOf(record, 'repeat') ? { repeat: null } : {}
-
-  ctx.book.write(record.id, { due, ...hidden }, true)
-}
-
-/**
- * Срок перенесённой карточки. Колонка, куда она встала, стоит за день, и это другая колонка:
- * карточка встаёт на этот день (время срока остаётся, без срока - весь день). Перенос внутри
- * колонки и в колонку без дня срок не меняет. Задачи, которые её ждут, остаются на своих днях:
- * они держатся за неё ожиданием, а не местом (ADR 0230).
- *
- * Зовётся до переноса: запись карточки меняется на месте, и после переноса прежней колонки по
- * доске уже не видно. Ответ - что сделать после, с колонкой, куда встала.
- */
-export const dayFollower = (ctx: OpContext, tree: TrackerTree, card: TrackerRecord) => {
-  const from = refOf(card, 'group')
-
-  return (to: string) => {
-    const day = from === to ? null : groupDay(tree.alive(to, 'group'))
-
-    // Закрытая карточка едет без смены срока.
-    if (!day || isClosed(ctx, card)) return
-
-    setDue(ctx, card, { date: day, time: dueValue(card)?.time ?? null })
+  return {
+    due: { date: place.date, time: due?.time ?? null },
+    ...(due === null && valueOf(card, 'repeat') ? { repeat: null } : {}),
   }
 }

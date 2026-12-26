@@ -43,14 +43,12 @@ const placeOf = (ask: TrackerSortAsk): TrackerPlace => ({
   home: ask.home,
 })
 
-/** Группа на открытой части доски; null - удалили или проект ушёл в архив. */
+/** Группа на открытой части доски; null - удалили, день опустел или лист ушёл в архив. */
 const groupOn = (board: TrackerBoard, groupId: string): SortPlace | null => {
-  for (const project of board.projects) {
-    for (const flow of project.flows) {
-      const group = flow.groups.find((one) => one.id === groupId)
+  for (const list of board.lists) {
+    const group = list.groups.find((one) => one.id === groupId)
 
-      if (group) return { project, flow, group }
-    }
+    if (group) return { list, group }
   }
 
   return null
@@ -58,10 +56,8 @@ const groupOn = (board: TrackerBoard, groupId: string): SortPlace | null => {
 
 const cardsById = (board: TrackerBoard): Map<string, TrackerCard> =>
   new Map(
-    board.projects.flatMap((project) =>
-      project.flows.flatMap((flow) =>
-        flow.groups.flatMap((group) => group.tasks.map((card) => [card.id, card] as const)),
-      ),
+    board.lists.flatMap((list) =>
+      list.groups.flatMap((group) => group.tasks.map((card) => [card.id, card] as const)),
     ),
   )
 

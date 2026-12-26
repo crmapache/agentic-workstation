@@ -123,7 +123,7 @@ describe('кнопка run (ADR 0243)', () => {
 
   it('карточка уходит в очередь своего сценария, open открывает окно карточки', async () => {
     const { tasks, inbox } = await harness.start(() => ({ kind: 'say', text: 'ok' }))
-    const reveal = { projectPath: harness.dir, trackerProjectId: 'tp', cardId: 'c12' }
+    const reveal = { projectPath: harness.dir, listId: 'tp', cardId: 'c12' }
     const cards: InboxCards = {
       idIn: (reference) => (reference === '#12' ? 'c12' : null),
       find: vi.fn(() => Promise.resolve(reveal)),

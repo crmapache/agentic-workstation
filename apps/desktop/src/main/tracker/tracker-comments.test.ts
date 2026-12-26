@@ -24,9 +24,8 @@ const commentKit = async (now?: () => number) => {
 
   kits.push(kit)
 
-  const projectId = await kit.make({ kind: 'project.create', title: 'P' })
-  const flowId = await kit.make({ kind: 'flow.create', projectId, title: 'F' })
-  const groupId = await kit.make({ kind: 'group.create', flowId, title: 'G' })
+  const listId = await kit.make({ kind: 'list.create', title: 'P', template: 'board', columns: [] })
+  const groupId = await kit.make({ kind: 'group.create', listId, title: 'G' })
   const cardId = await kit.make({ kind: 'card.create', groupId, fields: { title: 'Задача' } })
   const shot = async (name = 'shot.png', body = 'png bytes') => {
     const path = join(dir, name)
@@ -36,11 +35,11 @@ const commentKit = async (now?: () => number) => {
     return store.stageFrom(path)
   }
 
-  return { ...kit, dir, store, projectId, cardId, shot }
+  return { ...kit, dir, store, listId, cardId, shot }
 }
 
 const countOf = (board: TrackerBoard, cardId: string) =>
-  board.projects[0]?.flows[0]?.groups[0]?.tasks.find((one) => one.id === cardId)?.comments
+  board.lists[0]?.groups[0]?.tasks.find((one) => one.id === cardId)?.comments
 
 describe('комментарии карточки (ADR 0236)', () => {
   it('лог по времени: текст, автор, файлы; описание карточки не трогается', async () => {
@@ -161,7 +160,7 @@ describe('комментарии карточки (ADR 0236)', () => {
 
     expect(await kit.service.comments({ ...PLACE, rootPath: '/other' }, kit.cardId)).toBeNull()
 
-    await kit.apply({ kind: 'project.archive', id: kit.projectId })
+    await kit.apply({ kind: 'list.archive', id: kit.listId })
 
     expect(
       await kit.service.apply(PLACE, { kind: 'comment.create', cardId: kit.cardId, text: 'z' }),
@@ -200,7 +199,7 @@ describe('комментарии карточки (ADR 0236)', () => {
 
 describe('открытые комментарии - пункты со сроком (ADR 0237)', () => {
   const cardIn = (board: TrackerBoard, id: string) =>
-    board.projects[0]?.flows[0]?.groups[0]?.tasks.find((one) => one.id === id)
+    board.lists[0]?.groups[0]?.tasks.find((one) => one.id === id)
 
   it('пункт со сроком считается на карточке, ближайший срок - среди открытых, срок карточки не трогается', async () => {
     let clock = 1000

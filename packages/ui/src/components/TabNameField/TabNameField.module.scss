@@ -1,0 +1,15 @@
+@use '../../styles/mixins' as *;
+
+// Поле имени на месте имени: тот же кегль, ширина - по набранному, а не во всю вкладку.
+.nameField {
+  @include field-frame;
+
+  min-width: var(--size-tab-min-narrow);
+  height: var(--size-control-sm);
+  padding: 0 var(--space-1-5);
+  border-radius: var(--radius-sm);
+  color: var(--color-fg-strong);
+  font: inherit;
+  outline: none;
+  field-sizing: content;
+}

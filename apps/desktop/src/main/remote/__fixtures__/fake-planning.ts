@@ -17,6 +17,7 @@ import type {
   TrackerSendRequest,
 } from '@shared/tracker'
 import type { TrackerFile, TrackerComment } from '@shared/tracker-comments'
+import { dayTitle, dayGroupId } from '@shared/tracker-days'
 
 import type { PlanningSources } from '../bridge/bridge-ports'
 import type { TrackerPlace } from '../../tracker/tracker-spaces'
@@ -118,26 +119,34 @@ export const cardOf = (over: Partial<TrackerCard> & { id: string }): TrackerCard
   ...over,
 })
 
-export const boardOf = (projectPath: string, cards: TrackerCard[], day: string | null = null) =>
-  ({
-    projectPath,
-    archived: [],
-    projects: [
-      {
-        id: 'tp-1',
-        title: 'Main',
-        description: '',
-        flows: [
-          {
-            id: 'flow-1',
-            title: 'This week',
-            subtitle: '',
-            groups: [{ id: 'g-1', title: 'Friday', subtitle: '', day, tasks: cards }],
-          },
-        ],
-      },
-    ],
-  }) satisfies TrackerBoard
+/** Доска с одним листом: без дня - канбан с колонкой Friday, с днём - недельный лист. */
+export const boardOf = (
+  projectPath: string,
+  cards: TrackerCard[],
+  day: string | null = null,
+): TrackerBoard => ({
+  projectPath,
+  archived: [],
+  lists: [
+    {
+      id: 'tp-1',
+      title: 'Main',
+      description: '',
+      template: day ? 'week' : 'board',
+      groups: [
+        {
+          id: day ? dayGroupId('tp-1', day) : 'g-1',
+          title: day ? dayTitle(day) : 'Friday',
+          subtitle: '',
+          isDay: day !== null,
+          day,
+          done: false,
+          tasks: cards,
+        },
+      ],
+    },
+  ],
+})
 
 export const fileOf = (over: Partial<TrackerFile> & { id: string }): TrackerFile => ({
   name: `${over.id}.png`,

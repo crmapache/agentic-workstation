@@ -136,9 +136,13 @@ const machine = async (
   }
   /** Своя доска с карточкой: ей есть что терять при входе в чужой аккаунт. */
   const ownBoard = async () => {
-    const projectId = await board.make({ kind: 'project.create', title: 'Своя' })
-    const flowId = await board.make({ kind: 'flow.create', projectId, title: 'Поток' })
-    const groupId = await board.make({ kind: 'group.create', flowId, title: 'Группа' })
+    const listId = await board.make({
+      kind: 'list.create',
+      title: 'Своя',
+      template: 'board',
+      columns: [],
+    })
+    const groupId = await board.make({ kind: 'group.create', listId, title: 'Группа' })
 
     await board.make({ kind: 'card.create', groupId, fields: { title: 'Карточка' } })
   }
@@ -169,7 +173,7 @@ describe('аккаунт по почте', () => {
   it('новая почта привязывается к ключу компьютера: доски остаются, компьютер в списке', async () => {
     const mac = await machine(await server(), 'Mac')
 
-    await mac.board.make({ kind: 'project.create', title: 'Доска' })
+    await mac.board.make({ kind: 'list.create', title: 'Доска', template: 'board', columns: [] })
     await synced(mac)
 
     const before = mac.cloud.state().accountId
@@ -204,7 +208,7 @@ describe('аккаунт по почте', () => {
     const home = await server()
     const mac = await machine(home, 'Mac')
 
-    await mac.board.make({ kind: 'project.create', title: 'Доска' })
+    await mac.board.make({ kind: 'list.create', title: 'Доска', template: 'board', columns: [] })
     await mac.signIn()
     await synced(mac)
 
@@ -256,7 +260,7 @@ describe('аккаунт по почте', () => {
     const home = await server()
     const mac = await machine(home, 'Mac')
 
-    await mac.board.make({ kind: 'project.create', title: 'С мака' })
+    await mac.board.make({ kind: 'list.create', title: 'С мака', template: 'board', columns: [] })
     await mac.signIn()
     await synced(mac)
 
@@ -281,7 +285,7 @@ describe('аккаунт по почте', () => {
     const home = await server()
     const mac = await machine(home, 'Mac')
 
-    await mac.board.make({ kind: 'project.create', title: 'С мака' })
+    await mac.board.make({ kind: 'list.create', title: 'С мака', template: 'board', columns: [] })
     await mac.signIn()
     await synced(mac)
 
@@ -328,7 +332,7 @@ describe('аккаунт по почте', () => {
   it('выход оставляет всё здесь, повторный вход - без вопросов', async () => {
     const mac = await machine(await server(), 'Mac')
 
-    await mac.board.make({ kind: 'project.create', title: 'Доска' })
+    await mac.board.make({ kind: 'list.create', title: 'Доска', template: 'board', columns: [] })
     await mac.signIn()
     await synced(mac)
     await mac.account.signOut()
@@ -345,7 +349,7 @@ describe('аккаунт по почте', () => {
     const home = await server()
     const mac = await machine(home, 'Mac')
 
-    await mac.board.make({ kind: 'project.create', title: 'Доска' })
+    await mac.board.make({ kind: 'list.create', title: 'Доска', template: 'board', columns: [] })
     await mac.signIn()
     await synced(mac)
 

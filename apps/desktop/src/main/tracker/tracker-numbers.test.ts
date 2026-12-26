@@ -20,15 +20,17 @@ const groupIn = async (
   kit: Awaited<ReturnType<typeof trackerKit>>,
   place: TrackerPlace = PLACE,
 ) => {
-  const projectId = await kit.make({ kind: 'project.create', title: 'P' }, place)
-  const flowId = await kit.make({ kind: 'flow.create', projectId, title: 'F' }, place)
-  const groupId = await kit.make({ kind: 'group.create', flowId, title: 'G' }, place)
+  const listId = await kit.make(
+    { kind: 'list.create', title: 'P', template: 'board', columns: [] },
+    place,
+  )
+  const groupId = await kit.make({ kind: 'group.create', listId, title: 'G' }, place)
 
   return (title: string) => kit.make({ kind: 'card.create', groupId, fields: { title } }, place)
 }
 
 const numbersOf = (board: TrackerBoard) =>
-  board.projects[0]?.flows[0]?.groups[0]?.tasks.map((task) => [task.title, task.number])
+  board.lists[0]?.groups[0]?.tasks.map((task) => [task.title, task.number])
 
 /** Карточка в книге в обход правок - как пришла бы с машины, где номеров ещё не было. */
 const bare = (book: TrackerBook, title: string, extra: Record<string, unknown> = {}) =>

@@ -89,14 +89,14 @@
     "ai": {
       "description": "Which AI does the background work of the IDE",
       "provider": "Provider",
-      "providerHint": "Names queues, checks goals, drafts tasks and scenarios",
+      "providerHint": "Names queues, checks goals, drafts tasks and scenarios, cleans up notifications",
       "model": "Model",
       "modelHint": "Default: a cheap model for checks and a stronger one for drafts",
       "defaultModel": "Default for each job",
       "missing": "Not installed on this computer",
       "help": {
         "label": "About background AI",
-        "text": "Besides your chats, the IDE asks an AI for small jobs on its own: a short name for a scenario queue, a check whether something a goal waits for has happened, a draft of a task or a scenario from your words. Here you choose who does them.\n\nClaude Code uses Haiku for checks and Sonnet or better for drafts unless you pick a model. Codex, Kimi Code and open models use the model you pick, or their own default. A local model costs nothing but may write weaker drafts.\n\nAntigravity works only in its own chat. With a personal Google sign-in, Google's terms don't allow it to work unattended or on prompts written by another app, so the IDE gives it none of these jobs and no scenarios, tasks or connectors.\nTerms: https://antigravity.google/terms?hl=en\nFAQ: https://antigravity.google/docs/faq.md"
+        "text": "Besides your chats, the IDE asks an AI for small jobs on its own: a short name for a scenario queue, a check whether something a goal waits for has happened, a draft of a task or a scenario from your words, a cleanup of your notifications. Here you choose who does them.\n\nClaude Code uses Haiku for checks, Sonnet for the cleanup and Sonnet or better for drafts unless you pick a model. Codex, Kimi Code and open models use the model you pick, or their own default. A local model costs nothing but may write weaker drafts.\n\nAntigravity works only in its own chat. With a personal Google sign-in, Google's terms don't allow it to work unattended or on prompts written by another app, so the IDE gives it none of these jobs and no scenarios, tasks or connectors.\nTerms: https://antigravity.google/terms?hl=en\nFAQ: https://antigravity.google/docs/faq.md"
       }
     },
     "appearanceDescription": "How the IDE looks",
@@ -196,11 +196,11 @@
       "addFallback": "Add a fallback"
     },
     "tracker": {
-      "description": "Sort with AI in the menu of a task group",
+      "description": "Sort with AI in the menu of a column or a day",
       "sortTitle": "Who sorts the tasks",
       "primary": "Sorts the tasks",
       "helpLabel": "About sorting with AI",
-      "help": "Sort with AI in the menu of a group puts what should be done first at the top. The AI reads the open tasks of the group - text, due dates, priorities, what waits for what, the latest comments - and weighs what being late would cost, not only the priority flag. Done tasks go to the bottom, and a task never stands above the one it waits for.\n\nIt works in the background, usually from a few seconds to a couple of minutes. When it is done, a note says why the order is like this, and Undo brings the old one back.\n\nIf the AI you choose here fails - a limit, the CLI is missing, an error - the next one in the list is asked. The texts of the tasks go to that AI provider."
+      "help": "Sort with AI in the menu of a column or a day puts what should be done first at the top. The AI reads its open tasks - text, due dates, priorities, what waits for what, the latest comments - and weighs what being late would cost, not only the priority flag. Done tasks go to the bottom, and a task never stands above the one it waits for.\n\nIt works in the background, usually from a few seconds to a couple of minutes. When it is done, a note says why the order is like this, and Undo brings the old one back.\n\nIf the AI you choose here fails - a limit, the CLI is missing, an error - the next one in the list is asked. The texts of the tasks go to that AI provider."
     },
     "voice": {
       "description": "Talk to an agent by voice from the panel or from your phone. Deepgram turns speech into text and reads the answers out; the agent thinks in a normal chat in Home.",
@@ -4442,7 +4442,7 @@
     "help": {
       "label": "About notifications",
       "title": "Notifications",
-      "text": "Everything that needs you lands here: questions and permission requests of task runs, their reports and failures, and notifications or reminders an AI sends you from any chat or task.\n\nCards show only their header: what it is, from whom and when. Click the header or the arrow to read the rest. Questions, permissions and plans that wait for your answer stay open, and so does a card you came to from a banner.\n\nA card you have not opened yet is marked New and counts in the number on the bell. It turns read once you open it, and Dismiss read clears the cards you have already read.\n\nButtons answer right here: allow a command, pick an option, open the file, or send your choice back into the conversation that asked.\n\nThe two icons in the header work on any card, closed ones too. Send to new chat puts the notification into a new chat in its project, and you press Send. Copy link gives a link that any chat in the IDE understands.\n\nWhen the IDE is in the background, a system banner shows up too. Sounds follow Settings → Sounds."
+      "text": "Everything that needs you lands here: questions and permission requests of task runs, their reports and failures, and notifications or reminders an AI sends you from any chat or task.\n\nCards show only their header: what it is, from whom and when. Click the header or the arrow to read the rest. Questions, permissions and plans that wait for your answer stay open, and so does a card you came to from a banner.\n\nA card you have not opened yet is marked New and counts in the number on the bell. It turns read once you open it, and Dismiss read clears the cards you have already read.\n\nClean up has an AI go through the whole list and clear what is over, solved since or needs nothing from you: a past call, a failed task that has run fine later, an old repeat. Questions, permissions and plans that wait for you always stay. Cleared cards are in Done with the reason; Undo returns them all, Put back returns one, and the next cleanup leaves it alone.\n\nButtons answer right here: allow a command, pick an option, open the file, or send your choice back into the conversation that asked.\n\nThe two icons in the header work on any card, closed ones too. Send to new chat puts the notification into a new chat in its project, and you press Send. Copy link gives a link that any chat in the IDE understands.\n\nWhen the IDE is in the background, a system banner shows up too. Sounds follow Settings → Sounds."
     },
     "tabs": {
       "label": "Notifications sections",
@@ -4473,9 +4473,26 @@
       "runAgain": "Run again",
       "resume": "Continue",
       "dismissRead": "Dismiss read",
+      "tidy": "Clean up",
+      "putBack": "Put back",
       "expand": "Expand",
       "collapse": "Collapse",
       "run": "Run now"
+    },
+    "tidy": {
+      "working": "Picking what still matters",
+      "cancel": "Cancel",
+      "retry": "Try again",
+      "undo": "Undo",
+      "nothing": "Nothing to clear: everything here still matters",
+      "cleared_one": "Cleared {{count}} notification that no longer matters",
+      "cleared_other": "Cleared {{count}} notifications that no longer matter",
+      "where_one": "It is in Done with the reason",
+      "where_other": "They are in Done, each with the reason",
+      "failures": {
+        "noAnswer": "Not cleaned up: the AI did not answer. Choose who does it in Settings → AI.",
+        "failed": "Not cleaned up: something went wrong in the IDE."
+      }
     },
     "kinds": {
       "question": "Question",
@@ -4494,6 +4511,7 @@
     "meta": {
       "due": "Due {{when}}",
       "outcome": "Closed: {{outcome}}",
+      "tidied": "Cleared by AI: {{reason}}",
       "unread": "New"
     },
     "link": {
@@ -4504,7 +4522,8 @@
       "dismissed": "dismissed",
       "withdrawn": "no longer asked",
       "cancelled": "cancelled",
-      "answered": "answered"
+      "answered": "answered",
+      "tidied": "cleared by AI"
     },
     "question": {
       "other": "Your own answer",
@@ -4672,18 +4691,16 @@
     "help": {
       "label": "About the tracker",
       "title": "Tracker",
-      "text": "Your own task board for this project. Projects are tabs; inside a project, flows hold groups of tasks in the order you do them. A task can wait for other tasks, from any group or flow, and for anything else in your own words, like a reply from someone: until all of it is done the task is blocked, with a Waits for strip on top. Your own words stand there as items - tick them off when they happen. The tasks others wait for show Unblocks. Set it in the task's window.\n\nSort with AI in the menu of a group puts what should be done first at the top; the model is in Settings → Tracker.\n\nDrag tabs, flows, groups and cards to reorder them, or use Alt and the arrow keys on a card. Done cards stay where they are.\n\nSearch looks through every tab of the board: card numbers, titles, descriptions, comments and the names of flows and groups. Pick a card and it opens, with the board moved to its place behind it.\n\nBind a scenario to a card, then send a whole group to a scenario queue from the group's menu: its open cards go in, in board order, a task it waits for going first. A task waiting for something the queue will not do before it stays on the board; once the task it waits for stands in a queue, it can be sent there too and runs after it. A card without a scenario stands in the queue greyed out, and the queue passes it. When a card's run is done, the card is marked done.\n\nThe board scrolls sideways with the bar at the bottom of the window, and opens at the first column with something left to do.\n\nA group can stand for a day, like a column of a week. Set its day in the group: a card moved into it gets that day as its due date.\n\nAI in this IDE can read and edit the board through the Agentic Workstation connector. It puts the steps of one piece of work into a group, makes a task wait for the ones it needs first, like checking later that a task worked, and asks you before adding a flow or a tracker project.\n\nImplement in a card's menu starts a new chat with the AI you pick and puts the card into it; you send it when you are ready. Copy link gives a link to the card: paste it into any chat in the IDE, and the AI there reads the card by it. Drag a card, or a group by its header, into a chat field: a group goes in as a link to all of its tasks at once.\n\nThe board syncs to your cloud encrypted with your account key."
+      "text": "Your own task board for this project. A board has lists - the tabs - and each list has its template, chosen when you make it.\n\nWeekly: a row for each week, a column for each day. The due date of a card is its place: change the date and the card moves to that day, drag it to another day and the date changes. This week is on top, the next ones below, past weeks open from the button above. When there is not enough room, empty and finished days fold into strips; press a strip to open it, press the day to fold it. Cards without a date wait behind No date.\n\nKanban: your own columns, like To do, In progress, Done. Drag cards between them, scroll each column on its own, fold any column into a strip. In the column of done cards the tick and the place are one thing: a card moved there is done, a card marked done goes there by itself.\n\nA task can wait for other tasks, from any list, and for anything else in your own words, like a reply from someone: until all of it is done the task is blocked, with a Waits for strip on top. Your own words stand there as items - tick them off when they happen. The tasks others wait for show Unblocks. Set it in the task's window.\n\nSort with AI in the menu of a column or a day puts what should be done first at the top; the model is in Settings → Tracker.\n\nDrag tabs, columns and cards to reorder them, or use Alt and the arrow keys on a card.\n\nSearch looks through every tab of the board: card numbers, titles, descriptions, comments and the names of lists, columns and days. Pick a card and it opens, with the board moved to its place behind it.\n\nBind a scenario to a card, then send a whole column or day to a scenario queue from its menu: its open cards go in, in board order, a task it waits for going first. A task waiting for something the queue will not do before it stays on the board; once the task it waits for stands in a queue, it can be sent there too and runs after it. A card without a scenario stands in the queue greyed out, and the queue passes it. When a card's run is done, the card is marked done.\n\nAI in this IDE can read and edit the board through the Agentic Workstation connector. It puts work for a day into the weekly list and other work into the kanban list it belongs to, makes a task wait for the ones it needs first, like checking later that a task worked, and asks you before adding a list.\n\nImplement in a card's menu starts a new chat with the AI you pick and puts the card into it; you send it when you are ready. Copy link gives a link to the card: paste it into any chat in the IDE, and the AI there reads the card by it. Drag a card, or a column or a day by its header, into a chat field: a column goes in as a link to all of its tasks at once.\n\nThe board syncs to your cloud encrypted with your account key."
     },
     "empty": {
-      "noProject": "Open a project to see its board",
-      "title": "No projects yet",
-      "note": "Projects are tabs of this board: each holds its own flows, groups and tasks.",
-      "create": "New project"
+      "noProject": "Open a project to see its board"
     },
     "tabs": {
-      "label": "Tracker projects",
-      "new": "New project",
-      "menu": "Project actions",
+      "label": "Lists",
+      "new": "New list",
+      "name": "List name",
+      "menu": "List actions",
       "edit": "Rename and describe",
       "archive": "Archive",
       "moveLeft": "Move left",
@@ -4696,35 +4713,55 @@
       "empty": "No cards match",
       "more": "Showing {{count}} of {{total}}. Type more to narrow them down."
     },
-    "flow": {
-      "new": "New flow",
-      "expand": "Expand {{title}}",
-      "collapse": "Collapse {{title}}",
-      "menu": "Flow actions",
-      "edit": "Rename",
-      "addGroup": "New group",
-      "moveUp": "Move up",
-      "moveDown": "Move down",
-      "delete": "Delete flow",
-      "groups_one": "{{count}} group",
-      "groups_other": "{{count}} groups",
-      "tasks_one": "{{count}} task",
-      "tasks_other": "{{count}} tasks",
-      "emptyFlow": "No groups yet",
-      "summary": "{{groups}} · {{tasks}}"
+    "newList": {
+      "title": "Choose a template",
+      "week": {
+        "title": "Weekly",
+        "note": "A row for each week, a column for each day. The date of a card is its place.",
+        "name": "Weeks"
+      },
+      "board": {
+        "title": "Kanban",
+        "note": "Columns like To do, In progress, Done. Drag cards between them.",
+        "name": "Board"
+      }
+    },
+    "week": {
+      "thisWeek": "This week",
+      "nextWeek": "Next week",
+      "lastWeek": "Last week",
+      "empty": "No tasks",
+      "doneOf": "{{done}} of {{count}} done",
+      "past": "Past weeks · {{count}}",
+      "notDone": "{{count}} not done",
+      "moveToToday": "Move to today",
+      "noDate": "No date",
+      "noDateCount": "No date · {{count}}",
+      "showMore_one": "Show {{count}} more week",
+      "showMore_other": "Show {{count}} more weeks",
+      "openDay": "Open {{day}}",
+      "foldDay": "Fold {{day}}",
+      "dayMenu": "Actions for {{day}}",
+      "moreDone": "Show {{count}} more done",
+      "moreShort": "{{count}} more"
     },
     "group": {
-      "new": "New group",
-      "menu": "Group actions",
+      "new": "New column",
+      "menu": "Column actions",
       "edit": "Edit",
       "send": "Send to queue",
       "sort": "Sort with AI",
       "sortTooFew": "Needs two open tasks",
       "moveLeft": "Move left",
       "moveRight": "Move right",
-      "delete": "Delete group",
+      "delete": "Delete column",
       "addTask": "Add task",
-      "titlePlaceholder": "Group name"
+      "addShort": "Add",
+      "titlePlaceholder": "Column name",
+      "fold": "Fold into a strip",
+      "unfold": "Open {{title}}",
+      "doneColumn": "Cards here are done",
+      "showMore": "Show {{next}} more of {{count}}"
     },
     "sorting": {
       "text": "Sorting with AI",
@@ -4732,7 +4769,7 @@
       "retry": "Try again",
       "failures": {
         "noAnswer": "Not sorted: the AI did not answer. Choose who sorts in Settings → Tracker.",
-        "gone": "Not sorted: this group is no longer on the board.",
+        "gone": "Not sorted: this column is no longer on the board.",
         "failed": "Not sorted: something went wrong in the IDE."
       }
     },
@@ -4761,7 +4798,10 @@
       "taskPlaceholder": "Task name, Enter to add",
       "comments_one": "{{count}} comment",
       "comments_other": "{{count}} comments",
-      "checks": "{{count}} open"
+      "checks": "{{count}} open",
+      "taskShort": "Task name",
+      "moveTo": "Move to",
+      "nextWeek": "Next week"
     },
     "quickAdd": {
       "label": "New card name",
@@ -4874,7 +4914,7 @@
       "provider": "Runs on",
       "providerDefault": "Scenario's choice ({{name}})",
       "questions": "Questions of {{name}}",
-      "inputsHelp": "A task card: title, subtitle, description, due date, priority and status. The description is the task itself; what happens next goes into comments under it - text, screenshots and files - so the card keeps a log of the work. The AI adds its news there too instead of rewriting the description. A comment can be an open item - something still to check by its own date: waiting for an answer, a promise, a check. Resolve it with how it was resolved (quote the answer, link the message); it stays in the log, quieter, and Reopen opens it again. The tile shows how many items are open and the nearest check date, red when it is overdue; the card's own due date stays as it is. Files of comments sync to your other computers through the cloud, encrypted with your account key. In progress marks a card someone is working on now, you or the AI; Done clears it. Done cards stay where they are on the board.\n\nA card can wait for other tasks of the board, from any group or flow, and for anything else in your own words - a reply from someone, a release, access: Waits for. Until all of it is done the card is blocked - it cannot be marked done or in progress, or run at its due time; its run waits and starts on its own once nothing holds it. It can go to a queue early only when every task it waits for already stands in that queue: it runs after them. A task that waits for this one, directly or through others, can't be picked: both would wait forever. Your own words stand on the card as items: tick each one when it happens, right on the board.\n\nA repeating card works like in Todoist: marking it done moves its due date to the next time and lets the tasks waiting for it go for that time; the done ones reopen. Repeat counts from the schedule, or from the day it is done.\n\nBind a scenario to send the card to a scenario queue, alone or with its whole group. In the scenario's fields {{card}} is the whole card with its comments, {{title}}, {{subtitle}}, {{description}} and {{comments}} its parts. They are filled in when the card is sent, and again when its text changes while it waits in the queue. When the run is done, the card is marked done.\n\nWhile the card waits in its queue or its scenario runs (paused too), and after the scenario has done it, only its text and the status can change: the scenario, its fields and the due date already went to the run. A run that has started took the card as it was, so a new text only renames the card. A failed or stopped run opens the card again, and so does moving a card its scenario has done out of Done.\n\nRun at the due time sends the card to a new queue by itself when its due time comes. It is kept on this computer only, so other computers do not run it too; a time missed while the IDE was closed runs when it opens.",
+      "inputsHelp": "A task card: title, subtitle, description, due date, priority and status. The description is the task itself; what happens next goes into comments under it - text, screenshots and files - so the card keeps a log of the work. The AI adds its news there too instead of rewriting the description. A comment can be an open item - something still to check by its own date: waiting for an answer, a promise, a check. Resolve it with how it was resolved (quote the answer, link the message); it stays in the log, quieter, and Reopen opens it again. The tile shows how many items are open and the nearest check date, red when it is overdue; the card's own due date stays as it is. Files of comments sync to your other computers through the cloud, encrypted with your account key. In progress marks a card someone is working on now, you or the AI; Done clears it. In a weekly list done cards stay on their day; in a kanban list they go to the column of done cards.\n\nA card can wait for other tasks of the board, from any list, and for anything else in your own words - a reply from someone, a release, access: Waits for. Until all of it is done the card is blocked - it cannot be marked done or in progress, or run at its due time; its run waits and starts on its own once nothing holds it. It can go to a queue early only when every task it waits for already stands in that queue: it runs after them. A task that waits for this one, directly or through others, can't be picked: both would wait forever. Your own words stand on the card as items: tick each one when it happens, right on the board.\n\nA repeating card works like in Todoist: marking it done moves its due date to the next time and lets the tasks waiting for it go for that time; the done ones reopen. Repeat counts from the schedule, or from the day it is done.\n\nBind a scenario to send the card to a scenario queue, alone or with its whole column or day. In the scenario's fields {{card}} is the whole card with its comments, {{title}}, {{subtitle}}, {{description}} and {{comments}} its parts. They are filled in when the card is sent, and again when its text changes while it waits in the queue. When the run is done, the card is marked done.\n\nWhile the card waits in its queue or its scenario runs (paused too), and after the scenario has done it, only its text and the status can change: the scenario, its fields and the due date already went to the run. A run that has started took the card as it was, so a new text only renames the card. A failed or stopped run opens the card again, and so does moving a card its scenario has done out of Done.\n\nRun at the due time sends the card to a new queue by itself when its due time comes. It is kept on this computer only, so other computers do not run it too; a time missed while the IDE was closed runs when it opens.",
       "inputsHelpLabel": "About this window",
       "save": "Save",
       "create": "Add",
@@ -4901,29 +4941,21 @@
       "removeWait": "Stop waiting for {{wait}}"
     },
     "entity": {
-      "newProject": "New project",
-      "editProject": "Project",
-      "newFlow": "New flow",
-      "editFlow": "Flow",
-      "newGroup": "New group",
-      "editGroup": "Group",
+      "editList": "List",
+      "editGroup": "Column",
       "title": "Title",
       "subtitle": "Subtitle",
       "description": "Description",
-      "day": "Day",
-      "addDay": "Set a day",
-      "clearDay": "Remove day",
-      "dayHelpLabel": "About the day",
-      "dayHelp": "Give a group a day when it stands for one day, like a column of a week.\n\nA card you move into it from another group gets that day as its due date and keeps its time. Tasks waiting for the card stay where they are.\n\nMoving cards within the group, or into a group without a day, leaves due dates as they are.",
+      "doneColumn": "Column of done cards",
+      "doneColumnNote": "A card moved here is done, and a card marked done goes here by itself. A list has one such column.",
       "save": "Save",
-      "create": "Create",
       "cancel": "Cancel"
     },
     "send": {
       "title": "Send to queue",
       "group": "Cards of {{title}}",
       "card": "Card",
-      "none": "No open cards with a scenario in this group.",
+      "none": "No open cards with a scenario here.",
       "held_one": "The card waits for something this queue will not do before it.",
       "held_other": "The cards wait for something this queue will not do before them.",
       "skipped": "Cards without a scenario go in greyed out, and the queue passes them. Done cards, cards already in a queue and cards waiting for something the queue will not do before them stay out.",
@@ -4945,29 +4977,20 @@
     },
     "archive": {
       "button": "Archive",
-      "title": "Archived projects",
+      "title": "Archived lists",
       "empty": "Nothing in the archive.",
       "restore": "Restore",
       "deleteNow": "Delete now",
       "purgeIn_one": "Deleted in {{count}} day",
       "purgeIn_other": "Deleted in {{count}} days",
       "confirmTitle": "Delete {{title}}?",
-      "confirmText": "The project, its flows, groups and cards are deleted on every computer.",
+      "confirmText": "The list and its cards are deleted on every computer.",
       "confirm": "Delete",
-      "cancel": "Cancel"
-    },
-    "confirm": {
-      "flowTitle": "Delete {{title}}?",
-      "flowText": "Its groups and cards are deleted too. You can undo right after.",
-      "groupTitle": "Delete {{title}}?",
-      "groupText": "Its cards are deleted too. You can undo right after.",
-      "delete": "Delete",
       "cancel": "Cancel"
     },
     "undo": {
       "card": "Card deleted",
-      "group": "Group deleted",
-      "flow": "Flow deleted",
+      "group": "Column deleted",
       "action": "Undo",
       "repeat": "Done. Next time: {{when}}",
       "comment": "Comment deleted",
@@ -4979,14 +5002,15 @@
       "wrongBoard": "It belongs to another project's board.",
       "badTitle": "Give it a name.",
       "badDue": "That due date is not a real date.",
-      "badDay": "That day is not a real date.",
+      "notBoard": "A weekly list has days, not columns.",
+      "badTemplate": "Choose a template: weekly or kanban.",
       "badBlocker": "A task cannot wait for itself or for a task that waits for it.",
       "badObstacle": "Say in a few words what it waits for, up to 20 items.",
       "blocked": "It waits for something that is not done yet.",
       "badScenario": "The scenario binding is not valid.",
       "tooLong": "That text is too long.",
-      "archived": "The project is archived. Restore it first.",
-      "notArchived": "The project is not in the archive.",
+      "archived": "The list is archived. Restore it first.",
+      "notArchived": "The list is not in the archive.",
       "nothingToSend": "No open cards with a scenario to send.",
       "noScenario": "Bind a scenario to the card first.",
       "alreadyQueued": "This card is already in a queue.",

@@ -22,6 +22,9 @@ export const useNoticesScreen = (route: RouteOf<'notices'>) => {
   const clearDone = useCommand(agentId, 'inbox.clearDone')
   // Напоминания и очистка - у IDE со вторым набором команд (ADR 0259); старая их не знает.
   const desk = useDesk(agentId)
+  const tidyUp = useCommand(agentId, 'inbox.tidy')
+  const dropTidy = useCommand(agentId, 'inbox.dropTidy')
+  const undoTidy = useCommand(agentId, 'inbox.undoTidy')
   const sections = sectionsOf(inbox.data?.items ?? [])
 
   return {
@@ -37,6 +40,12 @@ export const useNoticesScreen = (route: RouteOf<'notices'>) => {
     clearing: clearDone.isPending,
     handleClear: () => clearDone.mutate({}),
     handleRemind: () => navigate({ name: 'remind', agentId }),
+    // Уборка ИИ (ADR 0290) - у IDE, которая её знает: у старой поля нет, и кнопки нет.
+    tidy: inbox.data?.tidy,
+    tidying: tidyUp.isPending || dropTidy.isPending || undoTidy.isPending,
+    handleTidy: () => tidyUp.mutate({}),
+    handleDropTidy: () => dropTidy.mutate({}),
+    handleUndoTidy: () => undoTidy.mutate({}),
     machine: inventory?.machine.label,
     supported: inventory ? inventory.inbox !== undefined : true,
     handleOpen: (itemId: string) => navigate({ name: 'notice', agentId, itemId }),

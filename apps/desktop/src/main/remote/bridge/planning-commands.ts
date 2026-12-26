@@ -110,7 +110,7 @@ export class PlanningCommands {
     if (!board) return done({ projects: [], clock })
 
     const today = dateOfDay(todayNumber(this.now()))
-    const fitted = fitBoard(boardWire(board, clock), today, READ_BUDGET, this.redact())
+    const fitted = fitBoard(boardWire(board, clock, today), today, READ_BUDGET, this.redact())
 
     return fitted ? done(fitted) : fail('failed', 'tooBig')
   }

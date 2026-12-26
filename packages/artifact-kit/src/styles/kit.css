@@ -346,6 +346,7 @@ button:active {
 
 /* Шапка */
 .aw-sheet {
+  position: relative;
   container: sheet / inline-size;
 }
 /* Колонка, в которой стоят блоки: по ней они и меряют себя */
@@ -355,9 +356,12 @@ button:active {
 .tab-page > div {
   container: column / inline-size;
 }
-.doc {
+/* Место меток комментариев (cm-ground) стоит ровно под документом: колонка у них одна */
+:is(.doc, .cm-ground) {
   max-width: 1180px;
   margin: 0 auto;
+}
+.doc {
   padding: 0 24px;
   /* Переносятся только длинные слова: короткое встаёт на новую строку целиком */
   hyphens: auto;

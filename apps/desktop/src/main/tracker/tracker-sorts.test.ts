@@ -2,6 +2,7 @@ import { it, expect, describe, afterEach } from 'vitest'
 
 import type { AiChoice } from '@shared/ide-prefs'
 import type { TrackerCardFields } from '@shared/tracker'
+import { dayGroupId } from '@shared/tracker-days'
 import type { TrackerSorted, TrackerSorting } from '@shared/tracker-sort'
 
 import type { AskProvider } from '../providers/ask-provider'
@@ -31,14 +32,8 @@ const sortKit = async (answers: (() => AskOnceResult | Promise<AskOnceResult>)[]
 
   kits.push(kit)
 
-  const projectId = await kit.make({ kind: 'project.create', title: 'Improving' })
-  const flowId = await kit.make({ kind: 'flow.create', projectId, title: 'Неделя' })
-  const groupId = await kit.make({
-    kind: 'group.create',
-    flowId,
-    title: 'Четверг',
-    day: '2026-12-24',
-  })
+  const listId = await kit.make({ kind: 'list.create', title: 'Improving', template: 'week' })
+  const groupId = dayGroupId(listId, '2026-12-24')
   const asked: Asked[] = []
   const sorted: TrackerSorted[] = []
   let views: TrackerSorting[] = []
@@ -60,7 +55,7 @@ const sortKit = async (answers: (() => AskOnceResult | Promise<AskOnceResult>)[]
   const card = (title: string, fields: Partial<TrackerCardFields> = {}) =>
     kit.make({ kind: 'card.create', groupId, fields: { title, ...fields } })
   const titles = async () =>
-    (await kit.service.board(PLACE)).projects[0]?.flows[0]?.groups[0]?.tasks.map((one) => one.title)
+    (await kit.service.board(PLACE)).lists[0]?.groups[0]?.tasks.map((one) => one.title)
   const settled = async () => {
     await expect.poll(() => views.filter((one) => !one.failure).length).toBe(0)
 
@@ -90,7 +85,7 @@ describe('сортировка группы ИИ (ADR 0275)', () => {
     expect(await kit.titles()).toEqual(['Ответить банку', 'Табель', 'Почта'])
     expect(kit.asked[0]).toMatchObject({ provider: 'claude', model: 'opus', effort: 'xhigh' })
     expect(kit.sorted).toMatchObject([
-      { projectPath: PLACE.rootPath, title: 'Четверг', why: 'Сначала #3.' },
+      { projectPath: PLACE.rootPath, title: 'Thu, Dec 24', why: 'Сначала #3.' },
     ])
 
     const undo = kit.sorted[0]?.undo
@@ -123,7 +118,7 @@ describe('сортировка группы ИИ (ADR 0275)', () => {
     expect(prompt).toContain('the column of Thursday 2026-12-24')
     expect(prompt).toContain('Due: Thursday 2026-12-24 10:00. Priority: 1.')
     expect(prompt).toContain('Waits for: #1 Ревью; ответ Кори.')
-    expect(prompt).toContain('Holds up other tasks: #2 Мерж.')
+    expect(prompt).toContain('Holds up other tasks: #2 Мерж')
     expect(prompt).toContain('Кори ждёт до обеда')
     expect(prompt).toContain('not to sort: #3 Созвон')
     expect(prompt).not.toContain('секрет сделанного')
@@ -203,10 +198,13 @@ describe('сортировка группы ИИ (ADR 0275)', () => {
     expect(await kit.titles()).toEqual(['C', 'B', 'Новая', 'A'])
   })
 
-  it('группу удалили - отказ, который можно убрать', async () => {
+  it('день опустел (колонку удалили) - отказ, который можно убрать', async () => {
     const kit = await sortKit([
       async () => {
-        await kit.apply({ kind: 'group.delete', id: kit.groupId })
+        const [list] = (await kit.service.board(PLACE)).lists
+
+        for (const { id } of list?.groups[0]?.tasks ?? [])
+          await kit.apply({ kind: 'card.delete', id })
 
         return says(['#2', '#1'])()
       },

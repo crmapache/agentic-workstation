@@ -9,7 +9,7 @@ export type TrackerSearchProps = { project: Project; board: TrackerBoard }
 /** Найденная карточка с её местом на доске: вкладка, куда идти, и путь словами. */
 export type FoundCard = {
   card: TrackerCard
-  trackerProjectId: string
+  listId: string
   path: string
   snippet: TrackerSnippet | null
 }

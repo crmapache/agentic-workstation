@@ -2,6 +2,7 @@ import { it, expect, describe } from 'vitest'
 
 import type { TrackerCard, TrackerBoard } from '@shared/tracker'
 
+import { listOf, columnOf } from '../tracker-fixture'
 import { sendingOf, startQueueOf } from './SendModal.utils'
 
 /** Карточка со сценарием; waits - кого ждёт: id - очередь, где та стоит (null - ни в какой). */
@@ -41,21 +42,7 @@ const card = (id: string, waits: Record<string, string | null> = {}): TrackerCar
 const boardOf = (tasks: TrackerCard[]): TrackerBoard => ({
   projectPath: '/p',
   archived: [],
-  projects: [
-    {
-      id: 'p',
-      title: 'P',
-      description: '',
-      flows: [
-        {
-          id: 'f',
-          title: 'F',
-          subtitle: '',
-          groups: [{ id: 'g', title: 'G', subtitle: '', day: null, tasks }],
-        },
-      ],
-    },
-  ],
+  lists: [listOf('p', [columnOf('g', tasks, { title: 'G' })])],
 })
 
 const QUEUES = ['q1', 'q2']

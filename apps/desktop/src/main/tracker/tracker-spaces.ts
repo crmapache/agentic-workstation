@@ -146,9 +146,9 @@ export const findSpace = (
 
 /**
  * Два компьютера завели пространство одного проекта, пока не видели друг друга (первый запуск
- * до первой синхронизации): проекты трекера переезжают в главное (живое с меньшим id), лишние
- * удаляются, привязки переставляются. Проекты подбираются и из уже удалённого двойника: другая
- * машина могла завести в нём проект, ещё не зная о слиянии. Правило одно на всех компьютерах -
+ * до первой синхронизации): листы переезжают в главное (живое с меньшим id), лишние
+ * удаляются, привязки переставляются. Листы подбираются и из уже удалённого двойника: другая
+ * машина могла завести в нём лист, ещё не зная о слиянии. Правило одно на всех компьютерах -
  * они сходятся к одному пространству.
  */
 export const mergeTwinSpaces = (book: TrackerBook): boolean => {
@@ -172,9 +172,9 @@ export const mergeTwinSpaces = (book: TrackerBook): boolean => {
     if (!main) continue
 
     for (const twin of all.filter((id) => id !== main)) {
-      for (const project of tree.all('project')) {
-        if (refOf(project, 'space') === twin && isAlive(project)) {
-          book.write(project.id, { space: main }, true)
+      for (const list of tree.all('project')) {
+        if (refOf(list, 'space') === twin && isAlive(list)) {
+          book.write(list.id, { space: main }, true)
           changed = true
         }
       }

@@ -48,6 +48,16 @@
   stroke-width: 2;
   vector-effect: non-scaling-stroke;
 }
+/* Запас по краям - точкам: на первой и последней они вдвое шире своего места */
+.hits {
+  position: absolute;
+  inset: -12px;
+  overflow: clip;
+}
+.hits > div {
+  position: absolute;
+  inset: 12px;
+}
 .hit {
   position: absolute;
   top: 0;

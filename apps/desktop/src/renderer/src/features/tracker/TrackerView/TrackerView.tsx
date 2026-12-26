@@ -1,60 +1,35 @@
-import { useRef, useEffect } from 'react'
-import { Plus, Archive, SquareKanban } from 'lucide-react'
+import { Archive, SquareKanban } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
-import { Button } from '@agentic-workstation/ui/Button'
 import { EmptyState } from '@agentic-workstation/ui/EmptyState'
 import { IconButton } from '@agentic-workstation/ui/IconButton'
 import { PageHeader } from '@agentic-workstation/ui/PageHeader'
 
 import { useTrackerStore } from '../tracker.store'
 import { Board } from '../Board/Board'
+import { NewList } from '../NewList/NewList'
 import { TrackerSearch } from '../TrackerSearch/TrackerSearch'
 import { TrackerTabs } from '../TrackerTabs/TrackerTabs'
 import { useCloudButton } from '../../../state/cloud-button.context'
 import { useTrackerBoard } from '../../../state/tracker.queries'
 import { useActiveProject } from '../../../state/workspace.queries'
+import { useLists } from './TrackerView.hooks'
 import styles from './TrackerView.module.scss'
 import { TrackerModals } from './parts/TrackerModals'
 
 /**
- * Трекер задач (ADR 0101) - вид середины окна: доска открытого проекта IDE. Проекты трекера -
- * вкладки в шапке, справа от них поиск по всей доске (ADR 0264), под ними потоки с группами
- * колонками. У каждого проекта IDE своя доска; она хранится шифром в облаке (ADR 0102), значок
- * облака - в шапке.
+ * Трекер задач (ADR 0101, 0289) - вид середины окна: доска открытого проекта IDE. Листы - вкладки в
+ * шапке, справа от них поиск по всей доске (ADR 0264), под ними открытый лист своим шаблоном:
+ * недели или канбан. У каждого проекта IDE своя доска; она хранится шифром в облаке (ADR 0102),
+ * значок облака - в шапке.
  */
 export const TrackerView = () => {
   const { t } = useTranslation()
   const project = useActiveProject()
   const cloudButton = useCloudButton()
   const { data: board } = useTrackerBoard(project)
-  const stored = useTrackerStore((state) =>
-    project ? state.activeByPath[project.rootPath] : undefined,
-  )
-  const setActive = useTrackerStore((state) => state.setActive)
-  const edit = useTrackerStore((state) => state.edit)
   const open = useTrackerStore((state) => state.open)
-  const scroller = useRef<HTMLDivElement | null>(null)
-  const projects = board?.projects ?? []
-  const active = projects.find((one) => one.id === stored) ?? projects[0] ?? null
-  const archived = board?.archived.length ?? 0
-  const shownId = active?.id ?? null
-  const rootPath = project?.rootPath ?? null
-
-  // Показанная вкладка запоминается сразу, а не с первого клика: иначе перенос вкладки в начало
-  // ряда (или новый проект трекера первым) молча сменил бы открытую доску.
-  useEffect(() => {
-    if (rootPath && shownId && stored !== shownId) setActive(rootPath, shownId)
-  }, [rootPath, shownId, stored, setActive])
-
-  const handleActivate = (id: string) => {
-    if (project) setActive(project.rootPath, id)
-  }
-  const newProject = (
-    <Button icon={Plus} onClick={() => edit({ kind: 'project', id: null })}>
-      {t('tracker.empty.create')}
-    </Button>
-  )
+  const lists = useLists(project?.rootPath ?? null, board)
 
   return (
     <div className={styles.view}>
@@ -70,7 +45,7 @@ export const TrackerView = () => {
         actions={
           project && (
             <div className={styles.actions}>
-              {archived > 0 && (
+              {(board?.archived.length ?? 0) > 0 && (
                 <IconButton
                   icon={Archive}
                   label={t('tracker.archive.title')}
@@ -84,37 +59,34 @@ export const TrackerView = () => {
         toolbar={
           project &&
           board &&
-          projects.length > 0 && (
+          lists.lists.length > 0 && (
             <>
               <TrackerTabs
-                projects={projects}
-                activeId={active?.id ?? null}
-                onActivate={handleActivate}
+                lists={lists.lists}
+                activeId={lists.active?.id ?? null}
+                isDrafting={lists.isDrafting}
+                namingId={lists.namingId}
+                onActivate={lists.activate}
+                onDraft={lists.draft}
+                onCancelDraft={lists.cancelDraft}
+                onNamed={lists.name}
               />
               <TrackerSearch key={project.rootPath} project={project} board={board} />
             </>
           )
         }
       />
-      <div ref={scroller} className={styles.scroller}>
-        <div className={styles.page}>
-          {!project ? (
-            <EmptyState icon={SquareKanban} title={t('tracker.empty.noProject')} />
-          ) : !active ? (
-            board && (
-              <EmptyState
-                icon={SquareKanban}
-                title={t('tracker.empty.title')}
-                description={t('tracker.empty.note')}
-                action={newProject}
-              />
-            )
-          ) : (
-            <Board project={active} scroller={scroller} />
-          )}
+      {!project && (
+        <div className={styles.empty}>
+          <EmptyState icon={SquareKanban} title={t('tracker.empty.noProject')} />
         </div>
-      </div>
-      {board && <TrackerModals board={board} onCreatedProject={handleActivate} />}
+      )}
+      {lists.isDrafting ? (
+        <NewList onPick={(template) => void lists.create(template)} />
+      ) : (
+        lists.active && <Board key={lists.active.id} list={lists.active} />
+      )}
+      {board && <TrackerModals board={board} />}
     </div>
   )
 }

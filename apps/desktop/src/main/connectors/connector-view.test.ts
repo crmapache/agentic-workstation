@@ -353,8 +353,8 @@ describe('instructionsFor', () => {
     expect(text.length).toBeLessThanOrEqual(CLAUDE_INSTRUCTIONS_MAX)
     expect(text).toContain('tracker_add_cards')
     // Раскладка трекера (ADR 0111) - в пояснении: описания инструментов модель видит не сразу.
-    expect(text).toContain('Steps of one job are tasks of one group')
-    expect(text).toContain('suggest a new flow and wait for a yes')
+    expect(text).toContain('Steps of one job are tasks in order')
+    expect(text).toContain('suggest a new one and wait for a yes')
     // Ссылка на карточку (ADR 0113) и её номер (ADR 0229) - человек кладёт их в чат первым словом.
     expect(text).toContain('aw://tracker/card/<id> and a number like #412 are tracker cards')
     // Сделал работу карточки - закрой её сам (ADR 0265): голая ссылка и номер этих слов не несут.

@@ -1800,9 +1800,11 @@ input[type='range']:hover::-webkit-slider-thumb {
 .file-tree li > .cap {
   max-width: 100%;
 }
+/* Строка ниже, чем у имени: на одной базовой линии она выпирала и сбивала ряды с целых пикселей */
 .file-tree small {
   color: var(--ink-2);
   font-size: 14px;
+  line-height: 20px;
 }
 .file-tree ul {
   flex: 0 0 calc(100% + 19px);
@@ -2424,7 +2426,7 @@ input[type='range']:hover::-webkit-slider-thumb {
 }
 
 @container sheet (min-width: 1001px) {
-  [data-kind='article'] .doc {
+  [data-kind='article'] :is(.doc, .cm-ground) {
     max-width: 1236px;
   }
   [data-kind='article'] .cover {

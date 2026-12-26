@@ -206,36 +206,31 @@ const ideOf = async (allowed?: (path: string) => boolean) => {
       json: result.isError ? ({} as Json) : (JSON.parse(text) as Json),
     }
   }
-  /** Проект трекера, поток и группа - инструментами, как сделала бы модель. */
+  /** Лист канбана и колонка - инструментами, как сделала бы модель. */
   const columns = async (launch = IN_WEB, project?: string) => {
     const where = project ? { project } : {}
-    const tab = (await call('tracker_save_project', { ...where, title: 'Release' }, launch)).json
-    const flow = (
+    const list = (
       await call(
-        'tracker_save_flow',
-        { ...where, tracker_project_id: tab.id, title: 'Backend', subtitle: 'API' },
+        'tracker_save_list',
+        { ...where, title: 'Release', template: 'board', columns: [{ title: 'Week 1' }] },
         launch,
       )
-    ).json
-    const group = (
-      await call('tracker_save_group', { ...where, flow_id: flow.id, title: 'Week 1' }, launch)
-    ).json
+    ).json as unknown as { id: string; groups: { id: string }[] }
 
-    return { projectId: tab.id, flowId: flow.id, groupId: group.id }
+    return { listId: list.id, groupId: list.groups[0]?.id ?? '' }
   }
   const card = async (args: Record<string, unknown>) =>
     (await call('tracker_save_card', args)).json.id
   const tasks = async () => {
     const { json } = await call('tracker_board', {})
     const board = json as unknown as {
-      tracker_projects: {
-        flows: { groups: { tasks: { title: string; waits_for?: { title: string }[] }[] }[] }[]
-      }[]
+      lists: { groups: { tasks: { title: string; waits_for?: { title: string }[] }[] }[] }[]
     }
 
-    return (board.tracker_projects[0]?.flows[0]?.groups.flatMap((group) => group.tasks) ?? []).map(
-      (task) => [task.title, ...(task.waits_for ?? []).map((one) => one.title)],
-    )
+    return (board.lists[0]?.groups.flatMap((group) => group.tasks) ?? []).map((task) => [
+      task.title,
+      ...(task.waits_for ?? []).map((one) => one.title),
+    ])
   }
 
   return { call, columns, card, tasks, started, refuse, filesRoot, service: kit.service }
@@ -243,52 +238,45 @@ const ideOf = async (allowed?: (path: string) => boolean) => {
 
 describe('трекер в инструментах самой IDE', () => {
   // Раскладка работы (ADR 0111) живёт только в словах для модели - тест держит её от тихой потери.
-  it('описания учат раскладке: шаги - задачи группы, ждущая - после своих, поток и проект - с согласия', () => {
+  it('описания учат раскладке: работа на день - в недельный лист, шаги - по порядку, ждущая - после своих, лист - с согласия', () => {
     const said = (name: string) =>
       JSON.stringify(TRACKER_TOOLS.find((tool) => tool.name === name) ?? null)
 
-    expect(said('tracker_board')).toContain('steps of one piece of work are tasks of one group')
+    expect(said('tracker_board')).toContain('a job for a day goes to the weekly list with its due')
+    expect(said('tracker_board')).toContain('its steps as tasks in order')
     expect(said('tracker_board')).toContain('can start only after others are done waits for them')
     expect(said('tracker_add_cards')).toContain('waits_for_steps')
     expect(said('tracker_save_card')).toContain('it is blocked')
-    expect(said('tracker_save_flow')).toContain('only when the user asks for it or agrees')
-    expect(said('tracker_save_project')).toContain('only for a very weighty reason')
-    expect(said('tracker_save_group')).toContain('without asking')
+    expect(said('tracker_save_list')).toContain('only when the user asks for it or agrees')
   })
 
   it('доска коротко: id на каждом уровне, номер карточки, пустое не пишется, срок - как его принимают', async () => {
     const { call, columns, card } = await ideOf()
-    const { projectId, flowId, groupId } = await columns()
+    const { listId, groupId } = await columns()
     const a = await card({ group_id: groupId, title: 'A', due: '2026-11-21 9:30', priority: 1 })
     const a2 = await card({ group_id: groupId, title: ' A2 ', waits_for: [a], description: 'Why' })
 
     expect((await call('tracker_board', {})).json).toEqual({
       project_path: WEB,
-      tracker_projects: [
+      lists: [
         {
-          id: projectId,
+          id: listId,
           title: 'Release',
-          flows: [
+          template: 'board',
+          groups: [
             {
-              id: flowId,
-              title: 'Backend',
-              subtitle: 'API',
-              groups: [
+              id: groupId,
+              title: 'Week 1',
+              tasks: [
+                { id: a, number: 1, title: 'A', due: '2026-11-21 09:30', priority: 1 },
                 {
-                  id: groupId,
-                  title: 'Week 1',
-                  tasks: [
-                    { id: a, number: 1, title: 'A', due: '2026-11-21 09:30', priority: 1 },
-                    {
-                      id: a2,
-                      number: 2,
-                      title: 'A2',
-                      description: 'Why',
-                      priority: 4,
-                      waits_for: [{ id: a, number: 1, title: 'A' }],
-                      blocked: true,
-                    },
-                  ],
+                  id: a2,
+                  number: 2,
+                  title: 'A2',
+                  description: 'Why',
+                  priority: 4,
+                  waits_for: [{ id: a, number: 1, title: 'A' }],
+                  blocked: true,
                 },
               ],
             },
@@ -422,9 +410,9 @@ describe('трекер в инструментах самой IDE', () => {
     expect(await tasks()).toEqual([])
   })
 
-  it('перенос: порядок, в другую группу, поток в другой проект; чужое место - отказ', async () => {
+  it('перенос: порядок, в другую колонку, колонка на другой лист; чужое место - отказ', async () => {
     const { call, columns, card, tasks } = await ideOf()
-    const { groupId, flowId } = await columns()
+    const { listId, groupId } = await columns()
     const a = await card({ group_id: groupId, title: 'A' })
     const b = await card({ group_id: groupId, title: 'B' })
     const c = await card({ group_id: groupId, title: 'C' })
@@ -433,68 +421,114 @@ describe('трекер в инструментах самой IDE', () => {
       moved: c,
       order: [c, a, b],
     })
-    const week2 = (await call('tracker_save_group', { flow_id: flowId, title: 'Week 2' })).json.id
+    const week2 = (await call('tracker_save_group', { list_id: listId, title: 'Week 2' })).json.id
 
     await call('tracker_move', { kind: 'card', id: b, group_id: week2 })
     expect(await tasks()).toEqual([['C'], ['A'], ['B']])
     expect((await call('tracker_move', { kind: 'card', id: b, before_id: c })).text).toBe(
       `"before_id" ${c} is not there. In order: nothing yet.`,
     )
-    expect((await call('tracker_move', { kind: 'flow', id: flowId, group_id: groupId })).text).toBe(
-      'group_id: not a place for a flow.',
+    expect((await call('tracker_move', { kind: 'list', id: listId, group_id: groupId })).text).toBe(
+      'group_id: not a place for a list.',
     )
 
-    const other = (await call('tracker_save_project', { title: 'Other' })).json.id
-    const moved = await call('tracker_move', {
-      kind: 'flow',
-      id: flowId,
-      tracker_project_id: other,
+    const other = (
+      await call('tracker_save_list', { title: 'Other', template: 'board', columns: [] })
+    ).json.id
+    const moved = await call('tracker_move', { kind: 'group', id: week2, list_id: other })
+
+    expect(moved.json).toEqual({ moved: week2, order: [week2] })
+  })
+
+  it('недельный лист (ADR 0289): место карточки - срок, перенос называет сдвинутые сроки', async () => {
+    const { call, card } = await ideOf()
+    const week = (await call('tracker_save_list', { title: 'Weeks', template: 'week' })).json.id
+    const reply = await card({ group_id: week, title: 'Reply', due: '2099-12-09 08:00' })
+
+    await card({ group_id: week, title: 'Someday' })
+
+    const friday = `${week}_2099-12-11`
+
+    expect(
+      (await call('tracker_move', { kind: 'card', id: reply, group_id: friday })).json,
+    ).toEqual({
+      moved: reply,
+      order: [reply],
+      due_moved: [{ id: reply, due: '2099-12-11 08:00' }],
     })
-
-    expect(moved.json).toEqual({ moved: flowId, order: [flowId] })
+    expect(
+      (await call('tracker_move', { kind: 'card', id: reply, group_id: friday })).json,
+    ).toEqual({
+      moved: reply,
+      order: [reply],
+    })
+    expect((await call('tracker_board', { list_id: week })).json['lists']).toMatchObject([
+      {
+        template: 'week',
+        groups: [
+          { id: friday, day: '2099-12-11', tasks: [{ title: 'Reply' }] },
+          { id: `${week}_none`, title: 'No date', tasks: [{ title: 'Someday' }] },
+        ],
+      },
+    ])
+    expect((await call('tracker_save_group', { list_id: week, title: 'X' })).text).toContain(
+      'A weekly list has no columns',
+    )
   })
 
-  it('колонка за день (ADR 0181): день группы, перенос называет сдвинутые сроки, пустая строка снимает', async () => {
+  it('история спрятана: у прошлых недель видно несделанное, history показывает всё', async () => {
+    const { call, card } = await ideOf()
+    const week = (await call('tracker_save_list', { title: 'Weeks', template: 'week' })).json.id
+
+    await card({ group_id: week, title: 'Old done', due: '2026-01-05', done: true })
+    await card({ group_id: week, title: 'Left', due: '2026-01-06' })
+    await card({ group_id: week, title: 'Done too', due: '2026-01-06', done: true })
+
+    expect((await call('tracker_board', {})).json['lists']).toMatchObject([
+      {
+        hidden_done: 1,
+        groups: [{ day: '2026-01-06', tasks: [{ title: 'Left' }], hidden_done: 1 }],
+      },
+    ])
+
+    const [all] = (await call('tracker_board', { history: true })).json['lists'] as Json[]
+
+    expect(all).not.toHaveProperty('hidden_done')
+    expect(all?.['groups']).toHaveLength(2)
+  })
+
+  it('колонка сделанного: отметка переносит в неё, tracker_save_group её назначает', async () => {
     const { call, columns, card } = await ideOf()
-    const { flowId, groupId } = await columns()
-    const friday = (
-      await call('tracker_save_group', { flow_id: flowId, title: 'Friday', day: '2026-12-11' })
+    const { listId, groupId } = await columns()
+    const a = await card({ group_id: groupId, title: 'A' })
+    const done = (
+      await call('tracker_save_group', { list_id: listId, title: 'Closed', done: true })
     ).json
-    const reply = await card({ group_id: groupId, title: 'Reply', due: '2026-12-09 08:00' })
-    await card({ group_id: groupId, waits_for: [reply], title: 'Check', due: '2026-12-10' })
 
-    expect(friday).toMatchObject({ title: 'Friday', day: '2026-12-11', tasks: [] })
-    expect(
-      (await call('tracker_move', { kind: 'card', id: reply, group_id: friday.id })).json,
-    ).toEqual({ moved: reply, order: [reply], due_moved: [{ id: reply, due: '2026-12-11 08:00' }] })
-    expect(
-      (await call('tracker_move', { kind: 'card', id: reply, group_id: friday.id })).json,
-    ).toEqual({ moved: reply, order: [reply] })
-    expect((await call('tracker_save_group', { id: friday.id, day: '' })).json).not.toHaveProperty(
-      'day',
-    )
-    expect((await call('tracker_save_group', { id: friday.id, day: 'Friday' })).text).toBe(
-      'The day of a group is not a real date: YYYY-MM-DD, or an empty string to clear it.',
-    )
-    expect(JSON.stringify(TRACKER_TOOLS)).toContain('gets that day as its due')
+    expect(done).toMatchObject({ title: 'Closed', done_column: true })
+    await call('tracker_save_card', { id: a, done: true })
+    expect((await call('tracker_card', { card: a })).json).toMatchObject({
+      done: true,
+      group: { id: done.id, title: 'Closed' },
+    })
   })
 
-  it('удаление: проект - в архив с датой и назад, ветка - сразу со всем, что в ней', async () => {
+  it('удаление: лист - в архив с датой и назад, колонка - сразу со всем, что в ней', async () => {
     const { call, columns, card } = await ideOf()
-    const { projectId, groupId } = await columns()
+    const { listId, groupId } = await columns()
     const a = await card({ group_id: groupId, title: 'A' })
 
     expect((await call('tracker_delete', { kind: 'card', id: a })).json).toEqual({ deleted: [a] })
 
-    const archived = await call('tracker_delete', { kind: 'project', id: projectId })
+    const archived = await call('tracker_delete', { kind: 'list', id: listId })
     const board = (await call('tracker_board', {})).json
 
-    expect(archived.json['archived']).toBe(projectId)
+    expect(archived.json['archived']).toBe(listId)
     expect(archived.json['purge_at']).toMatch(/^\d{4}-\d{2}-\d{2}T/)
-    expect(board['tracker_projects']).toEqual([])
+    expect(board['lists']).toEqual([])
     expect(board['archived']).toEqual([
       expect.objectContaining({
-        id: projectId,
+        id: listId,
         title: 'Release',
         purge_at: archived.json['purge_at'],
       }),
@@ -502,8 +536,8 @@ describe('трекер в инструментах самой IDE', () => {
     expect((await call('tracker_save_group', { id: groupId, title: 'X' })).text).toContain(
       'archived: restore it first',
     )
-    expect((await call('tracker_restore_project', { id: projectId })).json).toEqual({
-      restored: projectId,
+    expect((await call('tracker_restore_list', { id: listId })).json).toEqual({
+      restored: listId,
       title: 'Release',
     })
   })
@@ -512,7 +546,7 @@ describe('трекер в инструментах самой IDE', () => {
     const { call, columns } = await ideOf()
     const { groupId } = await columns()
 
-    expect((await call('tracker_save_project', { title: '   ' })).text).toBe(
+    expect((await call('tracker_save_list', { title: '   ', template: 'board' })).text).toBe(
       'A title is required: one line, not empty.',
     )
     expect((await call('tracker_save_card', { id: 'nope', title: 'x' })).text).toContain(
@@ -618,7 +652,7 @@ describe('трекер в инструментах самой IDE', () => {
 
   it('карточка по ссылке из чата: с местом на доске, кого ждёт и кто ждёт её', async () => {
     const { call, columns, card } = await ideOf()
-    const { projectId, flowId, groupId } = await columns()
+    const { listId, groupId } = await columns()
     const task = await card({ group_id: groupId, title: 'Fix the warning', description: 'Why' })
     const check = await card({ group_id: groupId, waits_for: [task], title: 'Check later' })
     const read = (await call('tracker_card', { card: `aw://tracker/card/${task}` })).json
@@ -632,8 +666,7 @@ describe('трекер в инструментах самой IDE', () => {
       waited_by: [{ id: check, number: 2, title: 'Check later' }],
       link: `aw://tracker/card/${task}`,
       project_path: WEB,
-      tracker_project: { id: projectId, title: 'Release' },
-      flow: { id: flowId, title: 'Backend' },
+      list: { id: listId, title: 'Release' },
       group: { id: groupId, title: 'Week 1' },
     })
     expect((await call('tracker_card', { card: check })).json).toMatchObject({
@@ -867,7 +900,7 @@ describe('трекер в инструментах самой IDE', () => {
 
   it('группа по ссылке из чата (ADR 0230): задачи со ссылками, место на доске', async () => {
     const { call, columns, card } = await ideOf()
-    const { projectId, flowId, groupId } = await columns()
+    const { listId, groupId } = await columns()
     const task = await card({ group_id: groupId, title: 'Fix the warning' })
     const read = (await call('tracker_group', { group: `aw://tracker/group/${groupId}` })).json
 
@@ -885,8 +918,7 @@ describe('трекер в инструментах самой IDE', () => {
       ],
       link: `aw://tracker/group/${groupId}`,
       project_path: WEB,
-      tracker_project: { id: projectId, title: 'Release' },
-      flow: { id: flowId, title: 'Backend' },
+      list: { id: listId, title: 'Release' },
     })
     expect((await call('tracker_group', { group: 'nope' })).text).toContain('no such group')
   })
@@ -986,7 +1018,7 @@ describe('трекер в инструментах самой IDE', () => {
 
     expect((await call('tracker_board', { project: 'api' })).text).toContain('No project api')
     expect((await call('tracker_board', {}, IN_API)).text).toContain('turned off for /work/api')
-    expect((await call('tracker_save_project', { id: away.projectId, title: 'Mine' })).text).toBe(
+    expect((await call('tracker_save_list', { id: away.listId, title: 'Mine' })).text).toBe(
       'That id is on the board of another project.',
     )
     expect((await call('tracker_send_to_queue', { group_id: away.groupId })).error).toBe(true)
@@ -994,6 +1026,6 @@ describe('трекер в инструментах самой IDE', () => {
     const outside = (await call('tracker_board', { project: 'api' }, OUTSIDE)).json
 
     expect(outside['project_path']).toBe(API)
-    expect((outside['tracker_projects'] as Json[])[0]?.title).toBe('Release')
+    expect((outside['lists'] as Json[])[0]?.title).toBe('Release')
   })
 })

@@ -17,3 +17,15 @@ export const localIso = (ms: number): string => {
 
   return `${date}T${clock}${sign}${pad(Math.floor(shift / 60))}:${pad(shift % 60)}`
 }
+
+/**
+ * Момент для модели словами: «Friday 2026-12-26 09:32», местным временем. День недели назван: сама
+ * модель считает его с ошибками.
+ */
+export const localMoment = (ms: number): string => {
+  const at = new Date(ms)
+  const day = at.toLocaleDateString('en-US', { weekday: 'long' })
+  const date = `${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad(at.getDate())}`
+
+  return `${day} ${date} ${pad(at.getHours())}:${pad(at.getMinutes())}`
+}

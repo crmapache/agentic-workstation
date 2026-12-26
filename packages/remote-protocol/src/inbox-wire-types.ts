@@ -43,8 +43,8 @@ export type InboxProgressWire = { state: string; at: number }
  * Уведомление. kind - question, permission, plan, report, failure, message, reminder; tone - info,
  * attention, success, danger. body - Markdown, урезанный с пометкой, если длинный. source - от
  * кого (имя задания, вкладка разговора). Время - мс по часам IDE; readAt и doneAt 0 - не
- * прочитано, открыто. outcome - чем закрыто: слово (dismissed, withdrawn, cancelled, answered) или
- * подпись нажатой кнопки.
+ * прочитано, открыто. outcome - чем закрыто: слово (dismissed, withdrawn, cancelled, answered,
+ * tidied) или подпись нажатой кнопки.
  */
 export type InboxItemWire = {
   id: string
@@ -69,6 +69,11 @@ export type InboxItemWire = {
   readAt: number
   doneAt: number
   outcome: string
+  /**
+   * Закрыла уборка ИИ (ADR 0290): почему - её словами; такое можно вернуть (inbox.putBack). null -
+   * закрыто иначе или открыто; нет поля - IDE старше.
+   */
+  tidied?: { reason: string } | null | undefined
   progress: InboxProgressWire | null
   actions: InboxActionWire[]
   /** Когда показать (мс, часы IDE): у запланированного напоминания - в будущем. Нет поля - IDE старше. */
@@ -105,6 +110,22 @@ export type InboxListWire = {
    * старше.
    */
   scheduled?: InboxItemWire[] | undefined
+  /** Уборка ленты ИИ (ADR 0290); нет поля - IDE старше и уборки не знает. */
+  tidy?: InboxTidyWire | undefined
+}
+
+/**
+ * Уборка ленты. can - есть что разбирать: открытое, которое ИИ разрешено закрыть. now - идёт
+ * (working), кончилась (done: сколько закрыто и есть ли что вернуть) или отказ (failed: noAnswer -
+ * модель не ответила, detail - её слова); null - показывать нечего.
+ */
+export type InboxTidyWire = {
+  can: boolean
+  now:
+    | { state: 'working' }
+    | { state: 'done'; cleared: number; canUndo: boolean }
+    | { state: 'failed'; error: string; detail: string }
+    | null
 }
 
 /**

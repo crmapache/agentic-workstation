@@ -26,15 +26,16 @@ describe('доска для чтения со стороны (телефон, AD
 
     kits.push(kit)
 
-    const projectId = await kit.make({ kind: 'project.create', title: 'Work' })
+    const listId = await kit.make({
+      kind: 'list.create',
+      title: 'Work',
+      template: 'board',
+      columns: [],
+    })
     const clone = { rootPath: '/elsewhere/app', name: 'app', home: false }
 
-    expect((await kit.service.boardIfAny(PLACE))?.projects.map((one) => one.id)).toEqual([
-      projectId,
-    ])
-    expect((await kit.service.boardIfAny(clone))?.projects.map((one) => one.id)).toEqual([
-      projectId,
-    ])
+    expect((await kit.service.boardIfAny(PLACE))?.lists.map((one) => one.id)).toEqual([listId])
+    expect((await kit.service.boardIfAny(clone))?.lists.map((one) => one.id)).toEqual([listId])
     expect(kit.book.binding(clone.rootPath)).toBeNull()
   })
 
@@ -45,7 +46,7 @@ describe('доска для чтения со стороны (телефон, AD
 
     const before = kit.service.revision
 
-    await kit.make({ kind: 'project.create', title: 'Work' })
+    await kit.make({ kind: 'list.create', title: 'Work', template: 'board', columns: [] })
     await settle()
 
     const afterEdit = kit.service.revision

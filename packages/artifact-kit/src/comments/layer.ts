@@ -1,4 +1,4 @@
-import { all, isCalm } from '../runtime/dom.ts'
+import { el, all, isCalm } from '../runtime/dom.ts'
 import type { Lang } from '../schema/plain.ts'
 import { interfaceWords } from '../words/interface.ts'
 import { isRange, anchorsOf } from './anchors.ts'
@@ -44,6 +44,17 @@ const memory = (key: string) => ({
   },
 })
 
+/**
+ * Лист поверх страницы, на котором стоят метки, контур и кнопки. Погашенные остаются там, где их видели,
+ * а страница потом бывает и короче (ADR 0287): лист срезает их своим краем, и прокрутка от них не растёт.
+ */
+const groundOver = (doc: HTMLElement) => {
+  const ground = el('div', { className: 'cm-ground' })
+  doc.after(el('div', { className: 'cm-layer' }, ground))
+
+  return ground
+}
+
 export const mountComments = (
   host: CommentsHost,
   { key, lang, isOpen }: { key: string; lang: Lang; isOpen?: boolean | undefined },
@@ -58,6 +69,7 @@ export const mountComments = (
     isOwner: host.me.uid === OWNER,
     anchors: anchorsOf(doc),
     doc,
+    ground: groundOver(doc),
     lang,
     w: interfaceWords(lang),
     threads: host.threads,

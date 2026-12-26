@@ -2,6 +2,7 @@ import { it, expect, describe } from 'vitest'
 
 import type { TrackerCard, TrackerBoard } from '@shared/tracker'
 
+import { listOf, columnOf } from '../tracker-fixture'
 import {
   boardSpots,
   chosenRefs,
@@ -43,35 +44,11 @@ const card = (id: string, number: number, blockedBy: string[] = []): TrackerCard
 const BOARD: TrackerBoard = {
   projectPath: '/p',
   archived: [],
-  projects: [
-    {
-      id: 'p',
-      title: 'P',
-      description: '',
-      flows: [
-        {
-          id: 'f',
-          title: 'F',
-          subtitle: '',
-          groups: [
-            {
-              id: 'g1',
-              title: 'G1',
-              subtitle: '',
-              day: null,
-              tasks: [card('a', 1), card('b', 2, ['a'])],
-            },
-            {
-              id: 'g2',
-              title: 'G2',
-              subtitle: '',
-              day: null,
-              tasks: [card('c', 13, ['b']), card('d', 4)],
-            },
-          ],
-        },
-      ],
-    },
+  lists: [
+    listOf('p', [
+      columnOf('g1', [card('a', 1), card('b', 2, ['a'])]),
+      columnOf('g2', [card('c', 13, ['b']), card('d', 4)]),
+    ]),
   ],
 }
 

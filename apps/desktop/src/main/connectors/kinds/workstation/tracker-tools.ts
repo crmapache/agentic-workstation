@@ -1,5 +1,9 @@
-import type { TrackerOp, TrackerBoard } from '@shared/tracker'
+import { isRecord } from '@shared/records'
+import type { TrackerBoard, TrackerColumnDraft } from '@shared/tracker'
+import { BOARD_COLUMNS, TRACKER_TEMPLATES } from '@shared/tracker'
+import { mondayOf } from '@shared/tracker-days'
 import { groupIdOf } from '@shared/tracker-link'
+import { dateOfDay, todayNumber } from '@shared/tracker-repeat'
 
 import { stringArg, ArgumentError } from '../native-tools'
 import type { NativeCall, NativeTool } from '../native-tools'
@@ -19,7 +23,7 @@ import { TRACKER_COMMENT_TOOLS } from './tracker-comment-tools'
 import { logView } from './tracker-comment-views'
 import { TRACKER_MOVE_TOOLS } from './tracker-move-tools'
 import { boardView, cardPlaceView, groupPlaceView } from './tracker-views'
-import { PROJECT_ARG } from './workstation-args'
+import { oneOfArg, PROJECT_ARG } from './workstation-args'
 import { trackerError } from './workstation-words'
 
 const idArg = (what: string) => ({
@@ -27,58 +31,33 @@ const idArg = (what: string) => ({
   description: `The ${what} to change (give only what changes). Without it a new one is made.`,
 })
 
-/** День группы (ADR 0181): только у группы, пустая строка - снять. */
-const DAY_ARG = {
-  type: 'string',
-  description:
-    'Group only: YYYY-MM-DD when the group stands for one day (a flow of a week with a column per day). Cards moved into it get that day as their due. Empty string - not a day.',
+/** Колонки нового канбана: названия слева направо, сделанная - отметкой. */
+const columnsArg = (args: Record<string, unknown>): TrackerColumnDraft[] | undefined => {
+  const value = args['columns']
+
+  if (value === undefined) return undefined
+  if (!Array.isArray(value))
+    throw new ArgumentError('"columns" is a list of titles or { title, done }')
+
+  return value.map((one: unknown): TrackerColumnDraft => {
+    if (typeof one === 'string') return { title: one }
+    if (!isRecord(one) || typeof one['title'] !== 'string')
+      throw new ArgumentError('Each of "columns" is a title or { title, done }')
+
+    return { title: one['title'], done: one['done'] === true }
+  })
 }
 
-/** Поток или группа: оба - заголовок и подзаголовок под родителем; новый встаёт в его конец. */
-const branchTool = (
-  kind: 'flow' | 'group',
-  parentKey: 'tracker_project_id' | 'flow_id',
-  description: string,
-): NativeTool<WorkstationPorts> => ({
-  name: `tracker_save_${kind}`,
-  description,
-  access: 'write',
-  inputSchema: {
-    type: 'object',
-    properties: {
-      project: PROJECT_ARG,
-      id: idArg(kind),
-      [parentKey]: { type: 'string', description: `New ${kind} only: where it goes (at the end).` },
-      title: { type: 'string' },
-      subtitle: { type: 'string' },
-      ...(kind === 'group' && { day: DAY_ARG }),
-    },
-  },
-  run: (args, ports, call) => {
-    const id = stringArg(args, 'id')
-    const text = present({
-      title: textArg(args, 'title'),
-      subtitle: textArg(args, 'subtitle'),
-      ...(kind === 'group' && { day: textArg(args, 'day') }),
-    })
+const doneArg = (args: Record<string, unknown>): boolean | undefined => {
+  const value = args['done']
 
-    if (id) {
-      noMove(args, [parentKey])
+  if (value === undefined || typeof value === 'boolean') return value
 
-      return savedView(args, call, ports, { kind: `${kind}.update`, id, ...text })
-    }
+  throw new ArgumentError('"done" must be true or false')
+}
 
-    const parent = stringArg(args, parentKey, true)
-    // Пустой заголовок отклоняет правка трекера - словами badTitle, а не «нужна строка».
-    const title = textArg(args, 'title') ?? ''
-    const op: TrackerOp =
-      kind === 'flow'
-        ? { kind: 'flow.create', projectId: parent, ...text, title }
-        : { kind: 'group.create', flowId: parent, ...text, title }
-
-    return savedView(args, call, ports, op)
-  },
-})
+/** Понедельник этой недели по часам машины: раньше него доска показывает только несделанное. */
+const thisMonday = () => mondayOf(dateOfDay(todayNumber(Date.now())))
 
 /**
  * Запись по ссылке из чата (карточка - ADR 0113, группа - ADR 0230) на досках, которые видит
@@ -107,18 +86,20 @@ const foundOn = async <T>(
 }
 
 /**
- * Трекер задач (ADR 0101): доска проекта IDE и её правка - проекты трекера, потоки, группы,
- * карточки, перенос, удаление и отправка карточек в очередь сценариев.
+ * Трекер задач (ADR 0101, 0289): доска проекта IDE и её правка - листы, колонки канбана, карточки,
+ * перенос, удаление и отправка карточек в очередь сценариев.
  */
 export const TRACKER_TOOLS: NativeTool<WorkstationPorts>[] = [
   {
     name: 'tracker_board',
     description: [
-      'The task tracker of a project: tracker projects (tabs) hold flows; a flow holds groups (columns left to right in work order: the leftmost is done first, a new group goes last, on the right); a group holds tasks (cards, top-down). A task may wait for other tasks of the board, from any group or flow (waits_for), and for things that are not cards, in words (obstacles: a reply, a release, access): until all of them are done it is blocked - it cannot be marked done, in progress or sent to a queue.',
-      'Laying out work: the steps of one piece of work are tasks of one group, in order - a new sequence gets its own group in the flow it belongs to. A task that can start only after others are done waits for them - like checking later, once new data comes in, that a task really worked (give it a due if the time is known).',
-      "Tracker projects and flows are the user's: put cards into the ones that fit. If no flow fits, suggest a new one and make it only after the user agrees; suggest a new tracker project only for a very weighty reason - the user makes those.",
+      'The task tracker of a project: lists (tabs of the board), each with its template. A weekly list (template week) is a row per week and a column per day: the due of a card is its place, so changing the due moves it and moving it to a day changes the due; cards without a due stand under "No date". A kanban list (template board) has columns the user names (To do, In progress, Done), and cards are moved between them.',
+      'groups are the columns: of a kanban list left to right, of a weekly list the days that have cards (day is the date). A group holds tasks (cards, top-down). A column with done_column: true and done: true of a card are the same thing: a card moved there is done, a card marked done goes there itself and comes back when reopened.',
+      'A task may wait for other tasks of the board, from any list (waits_for), and for things that are not cards, in words (obstacles: a reply, a release, access): until all of them are done it is blocked - it cannot be marked done, in progress or sent to a queue.',
+      'Laying out work: a job for a day goes to the weekly list with its due; other work goes to the first column of the kanban list it belongs to, its steps as tasks in order. A task that can start only after others are done waits for them - like checking later, once new data comes in, that a task really worked (give it a due if the time is known).',
+      "Lists are the user's: put cards into the ones that fit. If none fits, suggest a new one and make it only after the user agrees.",
       'A card may be bound to a scenario: sent to a queue (tracker_send_to_queue) it runs that scenario with the card text and is marked done when its queue item is done (a repeating card moves to its next due instead - do not mark it done again).',
-      'A group with a day stands for that day (a flow of a week with a column per day): a card moved into it from another group gets that day as its due (its time stays), and the tasks waiting for it stay where they are. Give the day to every group you make for one day.',
+      'Without history past weeks show only what is not done and a done column its latest cards; hidden_done says how many done cards are left out, history: true shows them all.',
       'Ids here are what the other tracker_* tools take; number is the card number the user sees before its title (#412), one count across all projects. Empty fields are left out; priority 1 is most urgent, 4 none; in_progress and done show only when true; due is local time; run is the queue item of the card on this computer.',
       'locked: run - the scenario of the card is queued or running, locked: done - it has done the card; a locked card takes only title, subtitle, description, in_progress and done. A new text of a card still waiting in its queue reaches its run.',
     ].join(' '),
@@ -127,24 +108,28 @@ export const TRACKER_TOOLS: NativeTool<WorkstationPorts>[] = [
       type: 'object',
       properties: {
         project: PROJECT_ARG,
-        tracker_project_id: { type: 'string', description: 'Only this tracker project.' },
+        list_id: { type: 'string', description: 'Only this list.' },
+        history: {
+          type: 'boolean',
+          description: 'Also the done cards of past weeks and all of a done column. Default false.',
+        },
       },
     },
     run: async (args, ports, call) => {
       const board = await ports.tracker.board(trackerPlaceOf(args, call, ports))
-      const only = stringArg(args, 'tracker_project_id')
+      const only = stringArg(args, 'list_id')
 
-      if (only && ![...board.projects, ...board.archived].some((one) => one.id === only))
-        throw trackerError('notFound', 'tracker_project_id')
+      if (only && ![...board.lists, ...board.archived].some((one) => one.id === only))
+        throw trackerError('notFound', 'list_id')
 
-      return boardView(board, only)
+      return boardView(board, only, args['history'] === true ? null : thisMonday())
     },
   },
   {
     name: 'tracker_card',
     description: [
       'One tracker card by its link aw://tracker/card/<id>, its id or its number (#412 - the user sees it before the card title and names cards by it): the user puts such links and numbers into the chat to point at a card (to implement it, to discuss it). Implemented it - close it yourself once the work is done and checked: tracker_save_card, done: true.',
-      'Gives the card (with the cards it waits for and waited_by - the cards waiting for it), its link, where it lies (project_path, tracker project, flow and group) and its comments - the log of the work after the description, oldest first, with paths of attached files on this computer: open_comments (items still to check, each with its due) always in full, then the latest of the rest, comment_total and earlier_comments.',
+      'Gives the card (with the cards it waits for and waited_by - the cards waiting for it), its link, where it lies (project_path, list and group - a column or a day) and its comments - the log of the work after the description, oldest first, with paths of attached files on this computer: open_comments (items still to check, each with its due) always in full, then the latest of the rest, comment_total and earlier_comments.',
       'The card is looked for on every board this conversation may see, its own project first; project narrows it to one board.',
       'tracker_save_card and tracker_comment take the same link or number and find the board themselves; the other tracker_* tools take its id, and its project_path as project.',
     ].join(' '),
@@ -182,8 +167,8 @@ export const TRACKER_TOOLS: NativeTool<WorkstationPorts>[] = [
   {
     name: 'tracker_group',
     description: [
-      'One tracker group by its link aw://tracker/group/<id> or its id: the user drags a group header into the chat to point at all of its tasks at once - the whole column, not one task of it.',
-      'Gives the group, its tasks in board order (each with its link, the cards it waits for and whether it is blocked) and where it lies: project_path, tracker project and flow.',
+      'One tracker group by its link aw://tracker/group/<id> or its id: the user drags the header of a column or a day into the chat to point at all of its tasks at once, not one of them.',
+      'Gives the group, its tasks in board order (each with its link, the cards it waits for and whether it is blocked) and where it lies: project_path and list.',
       'The group is looked for on every board this conversation may see, its own project first; project narrows it to one board.',
     ].join(' '),
     access: 'read',
@@ -207,51 +192,106 @@ export const TRACKER_TOOLS: NativeTool<WorkstationPorts>[] = [
     },
   },
   {
-    name: 'tracker_save_project',
+    name: 'tracker_save_list',
     description: [
-      'Create a tracker project (a tab of the board; a new one goes last) or change its title or description.',
-      'Make a new one only when the user asks for it or agrees to it: the user makes tracker projects, so suggest one only for a very weighty reason, and put work into the existing ones.',
+      'Create a list (a tab of the board; a new one goes last) or change its title or description. The template is chosen once, when the list is made: week - weeks with a column per day, board - kanban columns.',
+      'Make a new one only when the user asks for it or agrees to it: put work into the lists there are.',
     ].join(' '),
     access: 'write',
     inputSchema: {
       type: 'object',
       properties: {
         project: PROJECT_ARG,
-        id: idArg('tracker project'),
+        id: idArg('list'),
         title: { type: 'string' },
         description: { type: 'string' },
+        template: {
+          type: 'string',
+          enum: [...TRACKER_TEMPLATES],
+          description: 'New list only.',
+        },
+        columns: {
+          type: 'array',
+          description: `New kanban list only: its columns left to right; done: true marks the one for done cards. Default: ${BOARD_COLUMNS.map((one) => one.title).join(', ')}.`,
+          items: {
+            type: 'object',
+            properties: { title: { type: 'string' }, done: { type: 'boolean' } },
+            required: ['title'],
+          },
+        },
       },
     },
     run: (args, ports, call) => {
       const id = stringArg(args, 'id')
+      const title = textArg(args, 'title')
       const description = textArg(args, 'description')
-      const op: TrackerOp = id
-        ? { kind: 'project.update', id, ...present({ title: textArg(args, 'title'), description }) }
-        : {
-            kind: 'project.create',
-            title: textArg(args, 'title') ?? '',
-            description: description ?? '',
-          }
 
-      return savedView(args, call, ports, op)
+      if (id) {
+        if (args['template'] !== undefined || args['columns'] !== undefined)
+          throw new ArgumentError(
+            'template and columns are for a new list: the template does not change, columns are changed with tracker_save_group.',
+          )
+
+        return savedView(args, call, ports, {
+          kind: 'list.update',
+          id,
+          ...present({ title, description }),
+        })
+      }
+
+      const columns = columnsArg(args)
+
+      return savedView(args, call, ports, {
+        kind: 'list.create',
+        title: title ?? '',
+        description: description ?? '',
+        template: oneOfArg(args, 'template', TRACKER_TEMPLATES),
+        ...(columns && { columns }),
+      })
     },
   },
-  branchTool(
-    'flow',
-    'tracker_project_id',
-    [
-      'Create a flow (a row of groups inside a tracker project) or change its title or subtitle.',
-      'Make a new one only when the user asks for it or agrees to your suggestion: put work into the flow that fits, and if none does, suggest one first.',
+  {
+    name: 'tracker_save_group',
+    description: [
+      'Create a column of a kanban list (list_id; a new one goes last) or change its title, subtitle or done.',
+      'done: true makes it the column of done cards: a card moved into it is done, a card marked done goes there itself. A list has one such column: the one before it becomes an ordinary one.',
+      'A weekly list has no columns to make: its days are always there.',
     ].join(' '),
-  ),
-  branchTool(
-    'group',
-    'flow_id',
-    [
-      'Create a group (a column of tasks inside a flow; groups go left to right in work order, the first to do on the left; a new one goes last) or change its title, subtitle or day.',
-      'A group is one piece of work, its tasks are the steps in order: a new sequence of steps gets its own group without asking.',
-    ].join(' '),
-  ),
+    access: 'write',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        project: PROJECT_ARG,
+        id: idArg('column'),
+        list_id: { type: 'string', description: 'New column only: the kanban list it goes to.' },
+        title: { type: 'string' },
+        subtitle: { type: 'string' },
+        done: { type: 'boolean', description: 'The column of done cards.' },
+      },
+    },
+    run: (args, ports, call) => {
+      const id = stringArg(args, 'id')
+      const text = present({
+        title: textArg(args, 'title'),
+        subtitle: textArg(args, 'subtitle'),
+        done: doneArg(args),
+      })
+
+      if (id) {
+        noMove(args, ['list_id'])
+
+        return savedView(args, call, ports, { kind: 'group.update', id, ...text })
+      }
+
+      return savedView(args, call, ports, {
+        kind: 'group.create',
+        listId: stringArg(args, 'list_id', true),
+        ...text,
+        // Пустой заголовок отклоняет правка трекера - словами badTitle, а не «нужна строка».
+        title: text.title ?? '',
+      })
+    },
+  },
   ...TRACKER_CARD_TOOLS,
   ...TRACKER_COMMENT_TOOLS,
   ...TRACKER_MOVE_TOOLS,

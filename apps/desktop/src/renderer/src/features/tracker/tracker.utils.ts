@@ -2,15 +2,16 @@ import { parseDay } from '@shared/task-clock'
 import type {
   TrackerDue,
   TrackerCard,
+  TrackerList,
   TrackerGroup,
   TrackerRepeat,
   TrackerCardRun,
-  TrackerProject,
   TrackerPriority,
   TrackerRepeatUnit,
 } from '@shared/tracker'
 import { isInQueue } from '@shared/tracker'
-import { dayNumber, weekdayOf } from '@shared/tracker-repeat'
+import { shiftDate, dayGroupOf } from '@shared/tracker-days'
+import { dateOfDay, dayNumber, weekdayOf, todayNumber } from '@shared/tracker-repeat'
 
 import type { BadgeTone } from '@agentic-workstation/ui/Badge.types'
 
@@ -40,6 +41,22 @@ export const dueTone = (due: TrackerDue, today: number, done: boolean): BadgeTon
   const days = daysBetween(today, day)
 
   return days < 0 ? 'danger' : days === 0 ? 'accent' : 'neutral'
+}
+
+/**
+ * Что от срока карточки показать в дне недельного листа: сам день говорит шапка. whole - срок
+ * словами: просрочен («Yesterday» красным) или повторяется; time - только время; null - ничего.
+ */
+export const dueInDay = (
+  card: Pick<TrackerCard, 'due' | 'done' | 'repeat'>,
+  today: number,
+): 'whole' | 'time' | null => {
+  const { due } = card
+
+  if (!due) return null
+  if (dueTone(due, today, card.done) === 'danger' || (card.repeat && !due.time)) return 'whole'
+
+  return due.time ? 'time' : null
 }
 
 /** Тон приоритета как в Todoist: P1 - красный, P2 - жёлтый, P3 - мятный, P4 - не показывается. */
@@ -74,43 +91,51 @@ export const queueCardsOf = (group: TrackerGroup, queueId: string | null = null)
       !(!card.scenario && queueId !== null && card.run?.queueId === queueId),
   )
 
-/** Соседи для перетаскивания: кто следующий в группе, в потоке, на доске. */
+/** Соседи для перетаскивания: кто следующий в группе и среди колонок листа. */
 export type BoardNeighbours = {
   nextTask: Map<string, string | null>
   nextGroup: Map<string, string | null>
-  nextFlow: Map<string, string | null>
-  /** Группа задачи и поток группы: «то же место» - только в своём же списке. */
+  /** Группа карточки: «то же место» - только в своей же группе. */
   groupOf: Map<string, string>
-  flowOf: Map<string, string>
 }
 
 const nextOf = (ids: readonly string[]) =>
   new Map(ids.map((id, index) => [id, ids[index + 1] ?? null]))
 
-export const neighboursOf = (project: TrackerProject): BoardNeighbours => {
+export const neighboursOf = (list: TrackerList): BoardNeighbours => {
   const neighbours: BoardNeighbours = {
     nextTask: new Map(),
-    nextGroup: new Map(),
-    nextFlow: nextOf(project.flows.map((flow) => flow.id)),
+    nextGroup: nextOf(list.groups.map((group) => group.id)),
     groupOf: new Map(),
-    flowOf: new Map(),
   }
 
-  for (const flow of project.flows) {
-    for (const [id, next] of nextOf(flow.groups.map((group) => group.id)))
-      neighbours.nextGroup.set(id, next)
+  for (const group of list.groups) {
+    for (const [id, next] of nextOf(group.tasks.map((task) => task.id)))
+      neighbours.nextTask.set(id, next)
 
-    for (const group of flow.groups) {
-      neighbours.flowOf.set(group.id, flow.id)
-
-      for (const [id, next] of nextOf(group.tasks.map((task) => task.id)))
-        neighbours.nextTask.set(id, next)
-
-      for (const task of group.tasks) neighbours.groupOf.set(task.id, group.id)
-    }
+    for (const task of group.tasks) neighbours.groupOf.set(task.id, group.id)
   }
 
   return neighbours
+}
+
+/** Дни старше этого из памяти свёрнутого уходят: их недели уже в прошлом списком. */
+const KEEP_FOLDS_DAYS = 60
+
+/** Свёрнутое без давних дней: иначе запись росла бы на семь дней каждую неделю, пока жива IDE. */
+export const keptFolds = (
+  folded: Readonly<Record<string, boolean>>,
+  now: number,
+): Record<string, boolean> => {
+  const oldest = shiftDate(dateOfDay(todayNumber(now)), -KEEP_FOLDS_DAYS)
+
+  return Object.fromEntries(
+    Object.entries(folded).filter(([id]) => {
+      const date = dayGroupOf(id)?.date
+
+      return !date || date >= oldest
+    }),
+  )
 }
 
 /**
@@ -177,23 +202,19 @@ export const repeatWords = (repeat: TrackerRepeat): RepeatWords => {
 }
 
 /**
- * Один обход доски проект → поток → группа → карточка для поиска по id: окна,
- * отправка и призрак перетаскивания берут узел отсюда, а не обходят доску каждый по-своему.
+ * Один обход доски лист → группа → карточка для поиска по id: окна, отправка и призрак
+ * перетаскивания берут узел отсюда, а не обходят доску каждый по-своему.
  */
-export const findNode = (projects: readonly TrackerProject[], id: string): TrackerNode | null => {
-  for (const project of projects) {
-    if (project.id === id) return { kind: 'project', project }
+export const findNode = (lists: readonly TrackerList[], id: string): TrackerNode | null => {
+  for (const list of lists) {
+    if (list.id === id) return { kind: 'list', list }
 
-    for (const flow of project.flows) {
-      if (flow.id === id) return { kind: 'flow', flow, project }
+    for (const group of list.groups) {
+      if (group.id === id) return { kind: 'group', group, list }
 
-      for (const group of flow.groups) {
-        if (group.id === id) return { kind: 'group', group, flow, project }
+      const card = group.tasks.find((one) => one.id === id)
 
-        const card = group.tasks.find((one) => one.id === id)
-
-        if (card) return { kind: 'card', card, group, flow, project }
-      }
+      if (card) return { kind: 'card', card, group, list }
     }
   }
 

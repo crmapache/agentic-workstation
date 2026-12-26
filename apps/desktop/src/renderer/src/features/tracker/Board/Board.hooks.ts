@@ -30,57 +30,51 @@ const gapOf = (node: Element | null, axis: 'column' | 'row'): number => {
 }
 
 /**
- * Ряд групп под рукой целиком: колонки по порядку с шапками - место группы считается по всему
+ * Ряд колонок канбана под рукой целиком, по порядку с шапками: место колонки считается по всему
  * ряду, а не только по колонке, над которой рука (в зазоре между колонками она ни над одной).
  */
 const rowAt = (under: Element): DropHit | null => {
-  const row = under.closest<HTMLElement>('[data-flow-row]')
+  const row = under.closest<HTMLElement>('[data-columns]')
 
-  if (!row?.dataset.flowRow) return null
+  if (!row?.dataset.columns) return null
 
-  const track = row.querySelector('[data-flow-track]')
   const end = row.querySelector('[data-row-end]')
-  const columns = [...row.querySelectorAll<HTMLElement>('[data-group-column]')].map((column) => ({
-    id: column.dataset.groupColumn ?? '',
+  const columns = [
+    ...row.querySelectorAll<HTMLElement>('[data-group-column], [data-group-whole]'),
+  ].map((column) => ({
+    id: column.dataset.groupColumn ?? column.dataset.groupWhole ?? '',
     rect: rectOf(column),
     head: rectOf(column.querySelector('header') ?? column),
   }))
 
   return {
     kind: 'row',
-    flowId: row.dataset.flowRow,
+    listId: row.dataset.columns,
     columns,
     box: rectOf(row),
     end: end ? rectOf(end) : null,
-    gap: gapOf(track, 'column'),
+    gap: gapOf(row, 'column'),
   }
 }
 
-/** Что под рукой: ближайший размеченный узел доски (data-атрибуты карточек, колонок, потоков). */
+/** Что под рукой: ближайший размеченный узел доски (data-атрибуты карточек, колонок, полосок). */
 const hitAt = (x: number, y: number, kind: DragSource['kind']): DropHit | null => {
   const under = document.elementFromPoint(x, y)
 
   if (!under) return null
-
-  if (kind === 'flow') {
-    const flow = under.closest<HTMLElement>('[data-flow]')
-
-    return flow?.dataset.flow
-      ? {
-          kind: 'flow',
-          id: flow.dataset.flow,
-          rect: rectOf(flow),
-          gap: gapOf(flow.parentElement, 'row'),
-        }
-      : null
-  }
-
   if (kind === 'group') return rowAt(under)
+
+  const whole = under.closest<HTMLElement>('[data-group-whole]')
+
+  if (whole?.dataset.groupWhole)
+    return { kind: 'whole', id: whole.dataset.groupWhole, next: whole.dataset.next ?? null }
 
   const card = under.closest<HTMLElement>('[data-card]')
   const column = under.closest<HTMLElement>('[data-group-column]')
-  // Задачи стоят в теле колонки (GroupBody): зазор между ними - зазор тела.
-  const body = column?.querySelector('[data-group-body]') ?? null
+  // Задачи стоят в теле колонки: зазор между ними - зазор тела.
+  const body = column?.querySelector<HTMLElement>('[data-group-body]') ?? null
+  const sideways = body?.dataset.sideways !== undefined
+  const gap = gapOf(body, sideways ? 'column' : 'row')
 
   if (card?.dataset.card && card.dataset.group !== undefined)
     return {
@@ -88,65 +82,72 @@ const hitAt = (x: number, y: number, kind: DragSource['kind']): DropHit | null =
       id: card.dataset.card,
       groupId: card.dataset.group,
       rect: rectOf(card),
-      gap: gapOf(body, 'row'),
+      gap,
+      sideways,
     }
 
   if (column?.dataset.groupColumn) {
-    const end = column.querySelector('[data-group-end]')
+    const end = column.querySelector<HTMLElement>('[data-group-end]')
 
     return {
       kind: 'group',
       id: column.dataset.groupColumn,
       end: end ? rectOf(end) : null,
-      gap: gapOf(end?.parentElement ?? null, 'row'),
+      gap,
+      next: end?.dataset.next ?? null,
     }
   }
 
   return null
 }
 
-/** Ряд групп под рукой листается вбок, страница - сверху вниз: шаг у края, если есть куда. */
-const autoScroll = (scroller: HTMLElement | null, x: number, y: number) => {
-  const row = document.elementFromPoint(x, y)?.closest<HTMLElement>('[data-flow-row]')
+const stepAlong = (at: number, from: number, to: number, scrolled: number, room: number) =>
+  autoScrollStep(
+    at,
+    { left: from, right: to },
+    { before: scrolled, after: room - scrolled },
+    AUTO_SCROLL_EDGE_PX,
+    AUTO_SCROLL_MAX_STEP_PX,
+  )
 
-  if (row) {
-    const box = row.getBoundingClientRect()
+/**
+ * Всё листаемое под рукой едет за ней у своего края: колонка и страница недель - сверху вниз, ряд
+ * колонок - вбок. Листаемые части доски помечены data-board-scroll.
+ */
+const autoScroll = (x: number, y: number) => {
+  let node = document.elementFromPoint(x, y)?.closest<HTMLElement>('[data-board-scroll]') ?? null
 
-    row.scrollLeft += autoScrollStep(
+  while (node) {
+    const box = node.getBoundingClientRect()
+
+    node.scrollLeft += stepAlong(
       x,
-      box,
-      { before: row.scrollLeft, after: row.scrollWidth - row.clientWidth - row.scrollLeft },
-      AUTO_SCROLL_EDGE_PX,
-      AUTO_SCROLL_MAX_STEP_PX,
+      box.left,
+      box.right,
+      node.scrollLeft,
+      node.scrollWidth - node.clientWidth,
     )
-  }
-
-  if (scroller) {
-    const box = scroller.getBoundingClientRect()
-
-    scroller.scrollTop += autoScrollStep(
+    node.scrollTop += stepAlong(
       y,
-      { left: box.top, right: box.bottom },
-      {
-        before: scroller.scrollTop,
-        after: scroller.scrollHeight - scroller.clientHeight - scroller.scrollTop,
-      },
-      AUTO_SCROLL_EDGE_PX,
-      AUTO_SCROLL_MAX_STEP_PX,
+      box.top,
+      box.bottom,
+      node.scrollTop,
+      node.scrollHeight - node.clientHeight,
     )
+    node = node.parentElement?.closest<HTMLElement>('[data-board-scroll]') ?? null
   }
 }
 
 /**
- * Перетаскивание по доске: карточки (в группах и цепочках), группы (между потоками), потоки.
- * Порог 4 пикселя, под рукой - призрак того, что несут, место показывает линия. У края ряда и
- * страницы - прокрутка сама. Esc - отмена; своё же место не предлагается вовсе. Карточку и группу
- * (за шапку) можно вынести с доски в поле чата ИИ - оно подсвечивается и примет их чипом (ADR 0127,
- * 0230); поток в чат не бросают.
+ * Перетаскивание по доске: карточки между колонками и днями, колонки канбана. Порог 4 пикселя, под
+ * рукой - призрак того, что несут, место показывает линия, а полоска, которая принимает целиком, -
+ * подсветкой. У края колонки, ряда и страницы - прокрутка сама. Esc - отмена; своё же место не
+ * предлагается вовсе. Карточку, колонку и день (за шапку) можно вынести с доски в поле чата ИИ -
+ * оно подсвечивается и примет их чипом (ADR 0127, 0230).
  */
 export const useBoardDrag = (
   neighbours: BoardNeighbours,
-  scroller: RefObject<HTMLElement | null>,
+  root: RefObject<HTMLElement | null>,
   onDrop: (source: DragSource, drop: BoardDrop) => void,
 ): BoardDragApi => {
   const [drag, setDrag] = useState<BoardDrag | null>(null)
@@ -184,12 +185,13 @@ export const useBoardDrag = (
         if (!current) return
 
         const { neighbours } = latest.current
-        const chat = source.kind === 'flow' ? null : chatDropAt(pointer.x, pointer.y)
+        const chat = chatDropAt(pointer.x, pointer.y)
         const hit = chat ? null : hitAt(pointer.x, pointer.y, source.kind)
         const found = hit ? placeOf(hit, pointer.x, pointer.y, source, neighbours) : null
         // Место, где несомое и так стоит, не показывается: бросок туда ничего не меняет.
         const placed = found && !isSamePlace(source, found.place, neighbours) ? found : null
-        const view = scroller.current ? rectOf(scroller.current) : null
+        const view = root.current ? rectOf(root.current) : null
+        const mark = placed?.mark ?? null
 
         useChatDropStore.getState().setOver(chat)
         current = {
@@ -197,14 +199,15 @@ export const useBoardDrag = (
           x: pointer.x,
           y: pointer.y,
           place: placed?.place ?? null,
-          mark: placed && view ? clipMark(placed.mark, view) : (placed?.mark ?? null),
+          mark: mark && view ? clipMark(mark, view) : mark,
           chat,
+          over: placed && hit?.kind === 'whole' ? hit.id : null,
         }
         setDrag(current)
       }
       const tick = () => {
         // Над полем чата доска не листается: рука ушла с неё бросать, а не искать место.
-        if (!current?.chat) autoScroll(scroller.current, pointer.x, pointer.y)
+        if (!current?.chat) autoScroll(pointer.x, pointer.y)
         update()
         frame.current = requestAnimationFrame(tick)
       }
@@ -243,6 +246,7 @@ export const useBoardDrag = (
             place: null,
             mark: null,
             chat: null,
+            over: null,
           }
           frame.current = requestAnimationFrame(tick)
         }
@@ -262,7 +266,7 @@ export const useBoardDrag = (
       window.addEventListener('mouseup', handleUp)
       window.addEventListener('keydown', handleKey, true)
     },
-    [scroller],
+    [root],
   )
 
   return { drag, press }

@@ -5,6 +5,8 @@ import type { TrackerAuthor } from '@shared/tracker-comments'
 import type { TrackerBook } from './tracker-book'
 import type { StagedFiles } from './tracker-comment-ops'
 import { TrackerError } from './tracker-fields'
+import type { GroupPlace } from './tracker-groups'
+import { groupOn, templateOf } from './tracker-groups'
 import { rankBefore, rankBetween } from './tracker-rank'
 import type { RecordKind, TrackerRecord } from './tracker-records'
 import { numberOf } from './tracker-records'
@@ -48,23 +50,43 @@ export const own = (
   return record
 }
 
-/** Проект, куда можно класть: в архиве - отказ. */
-export const openProject = (ctx: OpContext, tree: TrackerTree, id: string) => {
-  const project = own(ctx, tree, id, 'project')
+/** Лист, куда можно класть: в архиве - отказ. */
+export const openList = (ctx: OpContext, tree: TrackerTree, id: string) => {
+  const list = own(ctx, tree, id, 'project')
 
-  if (numberOf(project, 'archivedAt') !== null) throw new TrackerError('archived')
+  if (numberOf(list, 'archivedAt') !== null) throw new TrackerError('archived')
 
-  return project
+  return list
 }
 
-/** Ветка, в которой лежит запись, не в архиве: поток и группу архивного проекта не правят. */
+/** Лист канбана: у недельного колонок нет, его дни выводятся из сроков (ADR 0289). */
+export const openBoard = (ctx: OpContext, tree: TrackerTree, id: string) => {
+  const list = openList(ctx, tree, id)
+
+  if (templateOf(list) !== 'board') throw new TrackerError('notBoard')
+
+  return list
+}
+
+/** Запись на листе не из архива: колонку и карточку архивного листа не правят. */
 export const openBranch = (ctx: OpContext, tree: TrackerTree, id: string, kind: RecordKind) => {
   const record = own(ctx, tree, id, kind)
-  const project = tree.ancestor(id, 'project')
+  const list = tree.ancestor(id, 'project')
 
-  if (project && numberOf(project, 'archivedAt') !== null) throw new TrackerError('archived')
+  if (list && numberOf(list, 'archivedAt') !== null) throw new TrackerError('archived')
 
   return record
+}
+
+/** Группа, куда кладут карточку: колонка канбана, день недельного листа или сам этот лист. */
+export const openGroup = (ctx: OpContext, tree: TrackerTree, id: string): GroupPlace => {
+  const place = groupOn(tree, id)
+
+  if (!place) throw new TrackerError('notFound')
+
+  openBranch(ctx, tree, place.holder.id, place.holder.kind)
+
+  return place
 }
 
 /**
@@ -108,14 +130,15 @@ export const assertBlockers = (
   }
 }
 
-/** Живые проекты доски не из архива, по месту. */
-export const openProjects = (tree: TrackerTree, spaceId: string) =>
+/** Живые листы доски не из архива, по месту. */
+export const openLists = (tree: TrackerTree, spaceId: string) =>
   tree.children(spaceId, 'project').filter((one) => numberOf(one.record, 'archivedAt') === null)
 
 /**
- * Место перед beforeId в списке (null - в конец). Два соседа с одним местом (вставки с двух
- * машин в одну мс) между собой места не оставляют: сначала второй из них сдвигается чуть дальше,
- * и новое встаёт ровно туда, где была линия броска.
+ * Место перед beforeId в списке (null - в конец). Соседи с одним местом (вставки с двух машин в
+ * одну мс, первые карточки разных колонок, сошедшиеся в одном дне) между собой места не оставляют:
+ * сначала все, кто стоит с ними после линии броска, сдвигаются чуть дальше по порядку, и новое
+ * встаёт ровно туда, где была линия.
  */
 export const slotBefore = (
   ctx: OpContext,
@@ -124,16 +147,18 @@ export const slotBefore = (
 ): string => {
   const index = beforeId === null ? -1 : list.findIndex((item) => item.id === beforeId)
   const previous = index > 0 ? list[index - 1] : undefined
-  const next = index > 0 ? list[index] : undefined
 
-  if (previous && next && previous.rank === next.rank) {
-    const after = list.slice(index + 1).find((item) => item.rank > next.rank)?.rank ?? null
-    const moved = rankBetween(next.rank, after)
+  if (!previous || previous.rank !== list[index]?.rank) return rankBefore(list, beforeId)
 
-    ctx.book.write(next.id, { rank: moved }, true)
+  const equal = list.slice(index).filter((item) => item.rank === previous.rank)
+  const after = list[index + equal.length]?.rank ?? null
+  const slot = rankBetween(previous.rank, after)
+  let last = slot
 
-    return rankBetween(previous.rank, moved)
+  for (const item of equal) {
+    last = rankBetween(last, after)
+    ctx.book.write(item.id, { rank: last }, true)
   }
 
-  return rankBefore(list, beforeId)
+  return slot
 }
