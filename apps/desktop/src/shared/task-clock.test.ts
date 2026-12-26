@@ -1,7 +1,7 @@
-import { it, expect, describe } from 'vitest'
+import { it, vi, expect, describe, afterEach } from 'vitest'
 
-import { nextDue, GRACE_MS, parseDay, dueVerdict, intervalMinutes } from './task-clock'
-import type { TaskSchedule } from './tasks'
+import { nextDue, GRACE_MS, parseDay, inNewZone, dueVerdict, intervalMinutes } from './task-clock'
+import type { Task, TaskSchedule } from './tasks'
 import { MINUTE_MS } from './time-units'
 
 const schedule = (patch: Partial<TaskSchedule>): TaskSchedule => ({
@@ -178,5 +178,46 @@ describe('dueVerdict', () => {
     expect(dueVerdict({ enabled: true, nextAt: now + MINUTE_MS, catchUp: true }, now)).toBe('wait')
     expect(dueVerdict({ enabled: false, nextAt: now - MINUTE_MS, catchUp: true }, now)).toBe('wait')
     expect(dueVerdict({ enabled: true, nextAt: 0, catchUp: true }, now)).toBe('wait')
+  })
+})
+
+describe('a computer in another time zone', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs()
+  })
+
+  /** Полдень 28 декабря 2026 в Коста-Рике, в Мадриде - семь вечера. */
+  const NOW = Date.UTC(2026, 11, 28, 18)
+  const moved = (rhythm: Partial<TaskSchedule>, patch: Partial<Task> = {}): Task => {
+    vi.stubEnv('TZ', 'America/Costa_Rica')
+
+    const set = schedule(rhythm)
+    const nextAt = nextDue(set, NOW)
+    const task = { kind: 'schedule', enabled: true, skipAt: 0, schedule: set, nextAt, ...patch }
+
+    vi.stubEnv('TZ', 'Europe/Madrid')
+
+    return inNewZone(task as Task, NOW)
+  }
+
+  it('runs a rhythm by the clock of the new place', () => {
+    expect(moved({ repeat: 'daily' }).nextAt).toBe(Date.UTC(2026, 11, 29, 8))
+  })
+
+  it('keeps the moment of a one-time run and rewrites its day and hour', () => {
+    const task = moved({ repeat: 'once', date: '2026-12-28', at: 21 * 60 })
+
+    expect(task.nextAt).toBe(Date.UTC(2026, 11, 29, 3))
+    expect(task.schedule).toMatchObject({ date: '2026-12-29', at: 4 * 60 })
+  })
+
+  it('carries the skipped run along, and leaves a due that has come', () => {
+    const skipped = Date.UTC(2026, 11, 29, 15)
+
+    expect(moved({ repeat: 'daily' }, { nextAt: skipped, skipAt: skipped }).skipAt).toBe(
+      Date.UTC(2026, 11, 29, 8),
+    )
+    expect(moved({ repeat: 'daily' }, { nextAt: NOW - 1 }).nextAt).toBe(NOW - 1)
+    expect(moved({ repeat: 'daily' }, { enabled: false, nextAt: 0 }).nextAt).toBe(0)
   })
 })

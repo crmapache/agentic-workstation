@@ -4,7 +4,7 @@ import { wallClockAt, wallTimeToUtc, offsetMinutesAt } from '@shared/zone-time'
 import { pad2, dayHour, dialHour } from '@agentic-workstation/ui/TimeField.utils'
 
 import { hhmmOfMinutes } from '../../../lib/dates.utils'
-import { zoneCity, sortedZones } from '../../../lib/time-zones.utils'
+import { zoneCity, clockShort, sortedZones } from '../../../lib/time-zones.utils'
 import type { ZoneRowModel } from './TimeZones.types'
 
 /** «9», «9:30», «930», «21.30», «9:30 pm», «9p» - час, минуты и половина дня. */
@@ -69,6 +69,7 @@ export const zoneRows = (
     return {
       timeZone,
       city: zoneCity(timeZone),
+      short: clockShort(moment, timeZone),
       isLocal: timeZone === local,
       shift: offsetMinutesAt(moment, timeZone) - localOffset,
       day,

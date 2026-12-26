@@ -94,6 +94,16 @@ const NO_REACT_FC = {
 }
 
 /**
+ * Intl запоминает пояс в миг создания: готовый форматтер после перелёта пишет старое время, а новый
+ * в постоянной застынет так же (ADR 0293).
+ */
+const ZONE_SYNTAX = ['NewExpression', 'CallExpression'].map((call) => ({
+  selector: `${call}[callee.object.name='Intl'][callee.property.name='DateTimeFormat']:not(:has(Property[key.name='timeZone']))`,
+  message:
+    'Intl.DateTimeFormat без пояса застывает в том, где его создали: момент - localFormat (shared/local-format.ts), дата без часов - timeZone: UTC, имя пояса - machineTimeZone (ADR 0293).',
+}))
+
+/**
  * Разметка интерфейса - окна IDE, дизайн-системы и телефона: стили только в .module.scss, иконки -
  * lucide, подсказка - Tooltip, текст - через i18n, без React.FC.
  */
@@ -425,6 +435,12 @@ export default defineConfig(
     },
   },
 
+  // Время на часах компьютера: форматтер не должен пережить смену пояса.
+  {
+    files: ['apps/desktop/src/main/**/*.ts', 'apps/desktop/src/shared/**/*.ts'],
+    rules: { 'no-restricted-syntax': ['error', ...ZONE_SYNTAX] },
+  },
+
   // Общий контракт импортируют все три процесса - в нём только типы и чистые данные.
   {
     files: ['apps/desktop/src/shared/**/*.ts'],
@@ -590,7 +606,7 @@ export default defineConfig(
           paths: [NO_REACT_FC],
         },
       ],
-      'no-restricted-syntax': ['error', ...INTERFACE_SYNTAX],
+      'no-restricted-syntax': ['error', ...INTERFACE_SYNTAX, ...ZONE_SYNTAX],
     },
   },
 
@@ -615,7 +631,7 @@ export default defineConfig(
           paths: [NO_REACT_FC],
         },
       ],
-      'no-restricted-syntax': ['error', ...INTERFACE_SYNTAX],
+      'no-restricted-syntax': ['error', ...INTERFACE_SYNTAX, ...ZONE_SYNTAX],
     },
   },
 

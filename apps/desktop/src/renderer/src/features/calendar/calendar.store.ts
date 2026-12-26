@@ -6,8 +6,11 @@ import type { SidebarTab, CalendarMode, SourceEditing } from './calendar.types'
 
 type CalendarStore = {
   mode: CalendarMode
-  /** Местная полночь дня, вокруг которого период; null - сегодня. */
-  anchor: number | null
+  /**
+   * День, вокруг которого период, «2026-12-28»; null - сегодня. Датой, а не моментом: полночь одного
+   * пояса - вчерашний вечер другого, и после перелёта календарь показывал бы соседний день.
+   */
+  anchor: string | null
   /** Окно источника: новый (null), правка (id) или закрыто (undefined). */
   editing: SourceEditing
   /** Боковая панель рядом с сеткой: в узкой середине её прячут, отдавая место дням. */
@@ -23,7 +26,7 @@ type CalendarStore = {
   /** Ширина боковой панели, px; null - по умолчанию (токен). Тянут ручкой у её края. */
   sidebarWidth: number | null
   setMode: (mode: CalendarMode) => void
-  setAnchor: (anchor: number | null) => void
+  setAnchor: (anchor: string | null) => void
   edit: (sourceId: string | null) => void
   closeEditor: () => void
   toggleSources: () => void

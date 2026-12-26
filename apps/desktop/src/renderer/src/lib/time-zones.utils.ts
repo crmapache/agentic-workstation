@@ -5,7 +5,7 @@
 
 import { offsetMinutesAt } from '@shared/zone-time'
 
-import { RENAMED_CITIES } from './time-zones.constants'
+import { CLOCK_SHORTS, RENAMED_CITIES } from './time-zones.constants'
 
 /** Город пояса: «America/Costa_Rica» - «Costa Rica», «America/Argentina/Salta» - «Salta». */
 export const zoneCity = (timeZone: string): string =>
@@ -28,6 +28,52 @@ export const gmtLabel = (ms: number, timeZone: string): string => {
   const offset = offsetMinutesAt(ms, timeZone)
 
   return offset === 0 ? 'GMT' : `GMT${signedHours(offset)}`
+}
+
+/** Как пояс назван в стиле Intl: «Central Time», «Central Standard Time», «CST». */
+export const clockName = (
+  ms: number,
+  timeZone: string,
+  style: 'long' | 'short' | 'longGeneric' | 'shortGeneric',
+): string =>
+  new Intl.DateTimeFormat('en-US', { timeZone, timeZoneName: style })
+    .formatToParts(ms)
+    .find((part) => part.type === 'timeZoneName')?.value ?? ''
+
+/** Сокращение часов по их полному имени: из своего словаря, американские - из Intl; нет - пусто. */
+export const shortOf = (long: string, ms: number, timeZone: string): string => {
+  const known = CLOCK_SHORTS[long]
+
+  if (known) return known
+
+  const short = clockName(ms, timeZone, 'short')
+
+  return /^[A-Z]{2,5}$/.test(short) ? short : ''
+}
+
+/** Сокращение часов пояса в момент: зимой «CST», летом «CDT». */
+export const clockShort = (ms: number, timeZone: string): string =>
+  shortOf(clockName(ms, timeZone, 'long'), ms, timeZone)
+
+/**
+ * Имя пояса без оглядки на сезон: «Central Time»; там, где стрелок не переводят, - «Central Standard
+ * Time», «India Standard Time». У безымянного - пусто.
+ */
+export const clockTitle = (timeZone: string): string => {
+  if (timeZone === 'UTC') return 'Coordinated Universal Time'
+
+  const generic = clockName(Date.UTC(2026, 0, 15), timeZone, 'longGeneric')
+
+  return generic.startsWith('GMT') ? '' : generic
+}
+
+/** Пояс одной строкой под городом: «Central Time (CST) · GMT-6». */
+export const zoneNote = (ms: number, timeZone: string): string => {
+  const title = clockTitle(timeZone)
+  const short = clockShort(ms, timeZone)
+  const name = title && short ? `${title} (${short})` : title || short
+
+  return [name, gmtLabel(ms, timeZone)].filter(Boolean).join(' · ')
 }
 
 /** Пояса с запада на восток, как часы идут по карте; одинаковые часы - по имени города. */

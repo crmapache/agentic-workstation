@@ -1,6 +1,9 @@
+import type { MouseEvent } from 'react'
+
 import type { SecretScope, SecretsView, SecretEntryView } from '@shared/secrets'
 
 import type { FolderGroup, SectionGroups } from '../vault.types'
+import type { DragPoint, ReorderView } from '../../../lib/reorder-drag.types'
 
 export type EntrySectionProps = {
   scope: SecretScope
@@ -10,7 +13,25 @@ export type EntrySectionProps = {
   isSearching: boolean
 }
 
-export type EntryTilesProps = { entries: SecretEntryView[]; projectPath: string }
+export type EntryTilesProps = {
+  entries: SecretEntryView[]
+  projectPath: string
+  /** Идёт поиск: видна часть группы, и место среди найденного ничего не значит - плитки не носят. */
+  isSearching: boolean
+}
+
+export type EntryTileProps = {
+  entry: SecretEntryView
+  /** Её окно открыто. */
+  selected: boolean
+  movable: boolean
+  /** Картина жеста сетки: несут ли эту плитку и на сколько она сдвинута. */
+  view: ReorderView<DragPoint>
+  register: (id: string, node: HTMLDivElement | null) => void
+  onPress: (event: MouseEvent<HTMLDivElement>, id: string) => void
+  onOpen: () => void
+  onFavorite: (favorite: boolean) => void
+}
 
 export type FolderGroupProps = {
   group: FolderGroup

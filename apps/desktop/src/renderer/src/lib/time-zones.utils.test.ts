@@ -1,6 +1,13 @@
 import { it, expect, describe } from 'vitest'
 
-import { gmtLabel, zoneCity, signedHours, sortedZones } from './time-zones.utils'
+import {
+  gmtLabel,
+  zoneCity,
+  zoneNote,
+  clockShort,
+  signedHours,
+  sortedZones,
+} from './time-zones.utils'
 
 const WINTER = Date.UTC(2026, 11, 22, 12)
 const SUMMER = Date.UTC(2026, 6, 1, 12)
@@ -23,6 +30,15 @@ describe('time zones in words', () => {
     expect(gmtLabel(SUMMER, 'Europe/Madrid')).toBe('GMT+2')
     expect(gmtLabel(WINTER, 'Asia/Calcutta')).toBe('GMT+5:30')
     expect(gmtLabel(WINTER, 'Europe/London')).toBe('GMT')
+  })
+
+  it('calls the clock by the short name people say, by season', () => {
+    expect(clockShort(WINTER, 'America/Chicago')).toBe('CST')
+    expect(clockShort(SUMMER, 'America/Chicago')).toBe('CDT')
+    expect(clockShort(SUMMER, 'Europe/London')).toBe('BST')
+    expect(clockShort(WINTER, 'Asia/Almaty')).toBe('')
+    expect(zoneNote(WINTER, 'America/Chicago')).toBe('Central Time (CST) · GMT-6')
+    expect(zoneNote(WINTER, 'America/Costa_Rica')).toBe('Central Standard Time (CST) · GMT-6')
   })
 
   it('goes from west to east', () => {

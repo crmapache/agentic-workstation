@@ -6,6 +6,7 @@ import { parseStoredSource, parseCalendarSettings } from '@shared/calendar-parse
 import type { MoveRecord } from '@shared/calendar-review'
 import type { CalendarSettings } from '@shared/calendar-settings'
 import { DEFAULT_CALENDAR_SETTINGS } from '@shared/calendar-settings'
+import { isTimeZone } from '@shared/zone-time'
 
 import { JsonFile } from '../storage/json-file'
 import type { Vault } from '../storage/vault'
@@ -69,6 +70,7 @@ const syncOf = (value: unknown): SourceSync => {
     failure: CALENDAR_FAILURES.find((failure) => failure === value['failure']) ?? null,
     warning: value['warning'] === 'suspicious-empty' ? 'suspicious-empty' : null,
     count: numberOrNull(value['count']) ?? 0,
+    zone: typeof value['zone'] === 'string' && isTimeZone(value['zone']) ? value['zone'] : null,
   }
 }
 

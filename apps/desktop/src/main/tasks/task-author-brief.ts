@@ -1,5 +1,7 @@
 import { GOAL_BUDGETS, GOAL_LIFE_DAYS } from '@shared/goals'
+import { localFormat } from '@shared/local-format'
 import { TASK_KINDS, TASK_STEPS, TASK_REPEATS } from '@shared/tasks'
+import { machineTimeZone } from '@shared/zone-time'
 
 /**
  * Слова, которыми IDE просит модель написать задание из фразы человека, и форма ответа. По-
@@ -100,7 +102,7 @@ const RULES = [
   '- lifeDays, budgetUsd, outbound: limits of a goal. lifeDays - how many days to keep trying without a result. budgetUsd - the most the whole goal may spend. outbound - "drafts" when messages to people should stay drafts the person sends, "confirm" when each message waits for the person to press a button, "free" only when the person says plainly that messages to people may go without asking them (like "send it yourself", "post it without asking me"). For kind "schedule" use 7, 5 and "confirm".',
 ].join('\n')
 
-const DAY = new Intl.DateTimeFormat('en-GB', {
+const DAY = localFormat('en-GB', {
   weekday: 'long',
   day: 'numeric',
   month: 'long',
@@ -114,7 +116,7 @@ const nowLine = (now: Date) =>
   [
     `Now: ${DAY.format(now)} (${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}),`,
     `${pad(now.getHours())}:${pad(now.getMinutes())} local time`,
-    `(${Intl.DateTimeFormat().resolvedOptions().timeZone}).`,
+    `(${machineTimeZone()}).`,
   ].join(' ')
 
 const connectorLines = (connectors: readonly AuthorConnector[]) =>

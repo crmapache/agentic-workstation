@@ -53,7 +53,7 @@ export const VaultView = () => {
           </div>
         }
       />
-      <div className={styles.scroller}>
+      <div className={styles.scroller} data-grid-scroll="">
         <div className={styles.page}>
           {view && <VaultBody view={view} onCreate={handleCreate} />}
         </div>

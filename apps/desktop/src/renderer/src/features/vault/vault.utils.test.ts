@@ -8,6 +8,7 @@ import { serviceLook, serviceIconIds } from '@agentic-workstation/ui/ServiceIcon
 import { GENERAL_LOOKS } from './vault-icons.constants'
 import { KIND_LOOKS } from './vault.constants'
 import {
+  groupIds,
   iconLook,
   siteHref,
   firstHost,
@@ -15,7 +16,6 @@ import {
   iconOwnerOf,
   secondsLeft,
   matchesQuery,
-  filterEntries,
   groupByFolder,
 } from './vault.utils'
 import { totpLabel } from './EntryDetails/EntryDetails.utils'
@@ -36,6 +36,7 @@ const entry = (patch: Partial<SecretEntryView>): SecretEntryView => ({
   fields: [],
   vars: [],
   access: 'allow',
+  favorite: false,
   createdAt: 0,
   updatedAt: 0,
   usedAt: 0,
@@ -80,17 +81,6 @@ describe('поиск по хранилищу', () => {
     expect(matchesQuery(keys, 'api_key')).toBe(true)
     expect(matchesQuery(login, 'gitlab')).toBe(false)
   })
-
-  it('пустой поиск пропускает всё, а записи идут по алфавиту без учёта регистра', () => {
-    const list = [
-      entry({ id: 'b', title: 'stripe' }),
-      entry({ id: 'a', title: 'AWS' }),
-      entry({ id: 'c', title: 'Github' }),
-    ]
-
-    expect(filterEntries(list, '  ').map((one) => one.id)).toEqual(['a', 'c', 'b'])
-    expect(filterEntries(list, 'hub').map((one) => one.id)).toEqual(['c'])
-  })
 })
 
 describe('папки раздела', () => {
@@ -110,10 +100,10 @@ describe('папки раздела', () => {
     loose: groups.loose.map((one) => one.id),
   })
 
-  it('без поиска - все папки раздела, пустые тоже, и записи без папки', () => {
+  it('без поиска - все папки раздела, пустые тоже, и записи без папки, в порядке хранилища', () => {
     expect(ids(groupByFolder(list, folders, 'project', ''))).toEqual({
       folders: [
-        ['Banks', ['bbva', 'chase']],
+        ['Banks', ['chase', 'bbva']],
         ['Empty', []],
       ],
       loose: ['github', 'lost'],
@@ -130,13 +120,28 @@ describe('папки раздела', () => {
       loose: [],
     })
     expect(ids(groupByFolder(list, folders, 'project', 'bank'))).toEqual({
-      folders: [['Banks', ['bbva', 'chase']]],
+      folders: [['Banks', ['chase', 'bbva']]],
       loose: [],
     })
     expect(ids(groupByFolder(list, folders, 'project', 'git'))).toEqual({
       folders: [],
       loose: ['github'],
     })
+  })
+})
+
+describe('группа записи', () => {
+  it('соседи по папке или разделу, по порядку; записи нет - пусто', () => {
+    const list = [
+      entry({ id: 'a' }),
+      entry({ id: 'b', folder: 'f1' }),
+      entry({ id: 'c' }),
+      entry({ id: 'd', scope: 'everywhere' }),
+    ]
+
+    expect(groupIds(list, 'c')).toEqual(['a', 'c'])
+    expect(groupIds(list, 'b')).toEqual(['b'])
+    expect(groupIds(list, 'gone')).toEqual([])
   })
 })
 

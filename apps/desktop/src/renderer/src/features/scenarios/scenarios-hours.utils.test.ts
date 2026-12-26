@@ -1,10 +1,10 @@
 import { it, expect, describe } from 'vitest'
 
+import { nextHourDue } from '@shared/scenario-clock'
 import type { ScenarioSchedule } from '@shared/scenarios'
 
 import { clockOfMinutes } from '../../lib/dates.utils'
 import {
-  nextDue,
   countdown,
   isoWeekday,
   defaultHour,
@@ -36,7 +36,9 @@ describe('hours', () => {
   it('finds the next weekly day', () => {
     const from = new Date(2026, 9, 19, 12, 0).getTime()
 
-    expect(new Date(nextDue({ at: 8 * 60, repeat: 'weekly', weekday: 5 }, from)).getDay()).toBe(5)
+    expect(new Date(nextHourDue({ at: 8 * 60, repeat: 'weekly', weekday: 5 }, from)).getDay()).toBe(
+      5,
+    )
     expect(countdown(90 * 60_000)).toBe('1h')
   })
 
@@ -45,7 +47,7 @@ describe('hours', () => {
     const saturday = new Date(2026, 9, 24, 12, 0).getTime()
 
     expect(
-      new Date(nextDue({ at: 9 * 60, repeat: 'weekdays', weekday: 1 }, saturday)).getDay(),
+      new Date(nextHourDue({ at: 9 * 60, repeat: 'weekdays', weekday: 1 }, saturday)).getDay(),
     ).toBe(1)
     expect(isoWeekday(new Date(2026, 9, 25, 12, 0).getTime())).toBe(7)
   })

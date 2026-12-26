@@ -2,6 +2,7 @@ import type { CalendarSource } from '@shared/calendar'
 import type { CalendarMeeting } from '@shared/calendar-overlaps'
 import type { MoveRecord, OverlapView } from '@shared/calendar-review'
 import type { CalendarSettings } from '@shared/calendar-settings'
+import { localFormat } from '@shared/local-format'
 import {
   clockWords,
   HELD_WORDS,
@@ -16,7 +17,7 @@ const MOVES_LISTED = 15
 /** Повторов встречи с тем же названием: видно, что это регулярная встреча. */
 const REPEATS_LISTED = 6
 
-const day = new Intl.DateTimeFormat('en-US', { weekday: 'short', month: 'short', day: 'numeric' })
+const day = localFormat('en-US', { weekday: 'short', month: 'short', day: 'numeric' })
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 
@@ -97,7 +98,7 @@ export const overlapBrief = (input: BriefInput): { label: string; text: string }
       '',
       'Two of my calls overlap. Study both and suggest how to resolve it.',
       '',
-      `Overlap: ${span(view.start, view.end)}${view.soft ? ', one of the calls is tentative' : ''}. Times are local, ${input.zone}. My working hours: ${workDays}, ${hours}.`,
+      `Overlap: ${span(view.start, view.end)}${view.soft ? ', one of the calls is tentative' : ''}. Times are local, ${input.zone}. My working hours: ${workDays}, ${hours}${settings.workZone ? ` in ${settings.workZone}` : ''}.`,
       '',
       ...meetingLines(1, view.a, input),
       '',

@@ -12,7 +12,7 @@ import { it, expect, afterAll, describe, beforeAll } from 'vitest'
 
 import type { ProviderId } from '@shared/providers'
 import { MINUTE_MS } from '@shared/time-units'
-import { wallTimeToUtc } from '@shared/zone-time'
+import { wallTimeToUtc, machineTimeZone } from '@shared/zone-time'
 
 import { signInEntry } from '../calendar-sign-ins'
 import type { AiSource } from '../calendar-sync'
@@ -266,6 +266,7 @@ describe.skipIf(!ready)(`чтение календаря ИИ (${PROVIDER}:${MOD
     profile: hub.profiles()[0]?.key ?? '',
     url: `${base}${path}`,
     instructions: '',
+    timeZone: null,
     allowClicks,
     signIn,
     screen: null,
@@ -411,7 +412,8 @@ describe.skipIf(!ready)(`чтение календаря ИИ (${PROVIDER}:${MOD
       providers: [PROVIDER as ProviderId],
       dataDir: dir,
       now: () => Date.now(),
-      machineZone: () => Intl.DateTimeFormat().resolvedOptions().timeZone,
+      machineZone: machineTimeZone,
+      knownZone: () => null,
       signIns: (id) => signInEntry(kit.book, id),
       away: () => false,
       keepAwake: () => () => undefined,

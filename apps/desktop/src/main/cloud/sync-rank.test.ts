@@ -1,6 +1,6 @@
 import { it, expect, describe } from 'vitest'
 
-import { byRank, rerank, rankBefore, rankBetween } from './tracker-rank'
+import { byRank, rerank, rankBefore, rankBetween } from './sync-rank'
 
 describe('rankBetween', () => {
   it('всегда строго между соседями', () => {
@@ -114,5 +114,18 @@ describe('rerank', () => {
     const sorted = list.map((one) => ({ ...one, rank: moved.get(one.id) ?? one.rank })).sort(byRank)
 
     expect(sorted.map((one) => one.id)).toEqual(['y', 'x', 'z'])
+  })
+  it('пустое место - ещё не расставлено: своё получает всегда, расставленные стоят где стояли', () => {
+    const list = [
+      { id: 'a', rank: '' },
+      { id: 'b', rank: 'm' },
+      { id: 'c', rank: '' },
+    ]
+    const moved = rerank(list)
+    const sorted = list.map((one) => ({ ...one, rank: moved.get(one.id) ?? one.rank })).sort(byRank)
+
+    expect([...moved.keys()]).toEqual(['a', 'c'])
+    expect(sorted.map((one) => one.id)).toEqual(['a', 'b', 'c'])
+    expect(rerank([{ id: 'a', rank: '' }]).get('a')).toBeTruthy()
   })
 })

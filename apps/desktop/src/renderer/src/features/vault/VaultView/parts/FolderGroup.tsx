@@ -53,7 +53,7 @@ export const FolderGroup = ({ group, projectPath, isSearching }: FolderGroupProp
       {isExpanded && (
         <div className={styles.folderBody}>
           {entries.length > 0 ? (
-            <EntryTiles entries={entries} projectPath={projectPath} />
+            <EntryTiles entries={entries} projectPath={projectPath} isSearching={isSearching} />
           ) : (
             <p className={styles.folderEmpty}>{t('vault.folders.empty')}</p>
           )}

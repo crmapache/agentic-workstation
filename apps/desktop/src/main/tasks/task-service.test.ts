@@ -1,8 +1,8 @@
-import { it, expect, describe, afterEach, beforeEach } from 'vitest'
+import { it, vi, expect, describe, afterEach, beforeEach } from 'vitest'
 
 import type { InboxItem } from '@shared/inbox'
 import type { ScenarioCode } from '@shared/scenarios'
-import { MINUTE_MS } from '@shared/time-units'
+import { HOUR_MS, MINUTE_MS } from '@shared/time-units'
 
 import { InboxAgent } from '../inbox/inbox-agent'
 import { settle } from '../scenarios/engine/__fixtures__/fake-cli'
@@ -23,7 +23,11 @@ beforeEach(async () => {
   ;({ dir, clis, arrived } = harness)
 })
 
-afterEach(() => harness.close())
+afterEach(() => {
+  vi.useRealTimers()
+
+  return harness.close()
+})
 
 describe('TaskService', () => {
   it('runs a task and reports its last words to the notifications', async () => {
@@ -42,6 +46,32 @@ describe('TaskService', () => {
     expect(arrived.map((item) => [item.kind, item.body])).toEqual([
       ['report', 'Invoice #12 is ready.'],
     ])
+  })
+
+  it('stops a run past its ceiling, the sleep of the computer aside', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+
+    const { tasks } = await start(() => ({ kind: 'silent' }))
+    const started = await tasks.runNow(await saved(tasks))
+    const state = () => (started.ok ? tasks.run(started.runId)?.state : null)
+    /** Время вперёд тактами часов: шаг короче минуты - работа, длиннее - сон. */
+    const pass = async (ms: number, step: number) => {
+      for (let passed = 0; passed < ms; passed += step) {
+        vi.setSystemTime(Date.now() + step)
+        await tasks.tick()
+      }
+    }
+
+    await settle()
+    await pass(HOUR_MS, MINUTE_MS / 2)
+    await pass(5 * HOUR_MS, 5 * HOUR_MS)
+    await pass(HOUR_MS, MINUTE_MS / 2)
+
+    expect(state()).toBe('running')
+
+    await pass(HOUR_MS + MINUTE_MS, MINUTE_MS / 2)
+
+    expect(state()).toBe('failed')
   })
 
   it('asks for a permission in the notifications and goes on when it is allowed', async () => {

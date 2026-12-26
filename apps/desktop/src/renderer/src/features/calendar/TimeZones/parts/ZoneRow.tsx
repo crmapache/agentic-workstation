@@ -9,7 +9,7 @@ import { signedHours } from '../../../../lib/time-zones.utils'
 import { ZoneTimeField } from './ZoneTimeField'
 
 /**
- * Пояс в панели: город, под ним разница со своими часами и день, справа поле времени. День, который
+ * Пояс в панели: город, под ним сокращение (CST), разница со своими часами и день, справа поле времени. День, который
  * не совпал со своим, выделен: звонок «завтра» легче всего проглядеть.
  */
 export const ZoneRow = ({ row, onPick }: ZoneRowProps) => {
@@ -24,6 +24,7 @@ export const ZoneRow = ({ row, onPick }: ZoneRowProps) => {
       <div className={styles.place}>
         <span className={styles.city}>{row.city}</span>
         <span className={styles.note}>
+          {row.short && `${row.short} · `}
           {row.isLocal ? t('calendar.timeZones.yours') : shift}
           {' · '}
           <span className={clsx(row.isOtherDay && styles.otherDay)}>

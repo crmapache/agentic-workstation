@@ -1,12 +1,11 @@
 import type { CalendarSource } from '@shared/calendar'
 import { MINUTE_MS, SECOND_MS } from '@shared/time-units'
+import { workDayAt, isWorkTime, workDayStart } from '@shared/work-time'
 
 import {
   awayCard,
-  localDay,
   AWAY_CARD,
   staleCard,
-  isWorkTime,
   morningDue,
   morningPlan,
   leftForScreen,
@@ -14,7 +13,6 @@ import {
 import { dueReminders, reminderCard } from './calendar-reminders'
 import type { CalendarService } from './calendar-service'
 import type { CalendarSync } from './calendar-sync'
-import { localMidnight } from './calendar-window'
 import type { CalendarNotices } from './ai/calendar-sign-in'
 
 /** Тик часов: напоминание приходит не позже полуминуты после срока. */
@@ -125,7 +123,8 @@ export class CalendarClock {
     else if (waiting.length && this.away()) this.sync.retryAway()
 
     const card = this.waitCard
-    const today = localMidnight(now)
+    const { settings } = this.service
+    const today = workDayStart(settings, now)
 
     if (card?.sources.every((id) => (this.service.lastOkAt(id) ?? 0) >= today)) {
       this.closeWaitCard('done')
@@ -136,7 +135,7 @@ export class CalendarClock {
         sources
           .map((id) => this.service.source(id))
           .filter((source): source is CalendarSource => source !== null),
-        now,
+        workDayAt(settings, now),
       )
 
       this.closeWaitCard('withdrawn')
@@ -153,14 +152,15 @@ export class CalendarClock {
     this.resumed = true
 
     const { settings, marks } = this.service
+    const today = workDayAt(settings, now)
 
-    if (settings.morningSync !== 'sync' || marks.morningOn !== localDay(now)) return
+    if (settings.morningSync !== 'sync' || marks.morningOn !== today) return
 
     const left = this.service
       .state()
-      .sources.filter((source) => !source.needsSetup && leftForScreen(source, now))
+      .sources.filter((source) => !source.needsSetup && leftForScreen(settings, source, now))
       .map((source) => source.id)
-    const card = this.notices.openId(`${AWAY_CARD}${localDay(now)}:`)
+    const card = this.notices.openId(`${AWAY_CARD}${today}:`)
 
     if (card) this.waitCard = { id: card, sources: left }
     if (isWorkTime(settings, now)) this.sync.awaitAway(left)

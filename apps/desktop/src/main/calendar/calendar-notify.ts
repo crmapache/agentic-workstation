@@ -4,6 +4,7 @@ import type { OverlapView } from '@shared/calendar-review'
 import type { ClockFormat } from '@shared/clock'
 import { clockText } from '@shared/clock'
 import type { InboxItem } from '@shared/inbox'
+import { localFormat } from '@shared/local-format'
 
 import { action, blankItem } from '../inbox/inbox-items'
 
@@ -28,7 +29,7 @@ export const overlapNews = <T extends Pick<OverlapView, 'key' | 'end'>>(
 }
 
 /** День накладки: «Tue, Nov 24»; час к нему - по формату часов IDE (ADR 0206), как в окне. */
-const day = new Intl.DateTimeFormat('en-US', { weekday: 'short', month: 'short', day: 'numeric' })
+const day = localFormat('en-US', { weekday: 'short', month: 'short', day: 'numeric' })
 
 const titleOf = (meeting: CalendarMeeting) => meeting.event.title || '(No title)'
 

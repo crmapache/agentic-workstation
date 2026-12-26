@@ -53,6 +53,7 @@ const entry = (patch: Partial<SecretEntryView>): SecretEntryView => ({
   fields: [],
   vars: [],
   access: 'allow',
+  favorite: false,
   createdAt: 0,
   updatedAt: 0,
   usedAt: 0,

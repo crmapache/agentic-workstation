@@ -1,5 +1,7 @@
 import type { ClockFormat } from '@shared/clock'
 import { clockParts } from '@shared/clock'
+import type { LocalFormat } from '@shared/local-format'
+import { localFormat } from '@shared/local-format'
 
 import { clockLabel, daysBetween } from '../../lib/dates.utils'
 
@@ -9,14 +11,14 @@ import { clockLabel, daysBetween } from '../../lib/dates.utils'
  * кончилась. Час - по формату IDE (ADR 0206).
  */
 
-const DAY_AND_HOUR: Record<ClockFormat, Intl.DateTimeFormat> = {
-  '12h': new Intl.DateTimeFormat('en-US', { day: 'numeric', month: 'short', ...clockParts('12h') }),
-  '24h': new Intl.DateTimeFormat('en-US', { day: 'numeric', month: 'short', ...clockParts('24h') }),
+const DAY_AND_HOUR: Record<ClockFormat, LocalFormat> = {
+  '12h': localFormat('en-US', { day: 'numeric', month: 'short', ...clockParts('12h') }),
+  '24h': localFormat('en-US', { day: 'numeric', month: 'short', ...clockParts('24h') }),
 }
 
 /** Дата цифрами с секундами, как toLocaleString('en'): «10/19/2026, 10:11:31 PM». */
 const fullMoment = (format: ClockFormat) =>
-  new Intl.DateTimeFormat('en-US', {
+  localFormat('en-US', {
     year: 'numeric',
     month: 'numeric',
     day: 'numeric',
@@ -24,7 +26,7 @@ const fullMoment = (format: ClockFormat) =>
     second: '2-digit',
   })
 
-const FULL_MOMENT: Record<ClockFormat, Intl.DateTimeFormat> = {
+const FULL_MOMENT: Record<ClockFormat, LocalFormat> = {
   '12h': fullMoment('12h'),
   '24h': fullMoment('24h'),
 }

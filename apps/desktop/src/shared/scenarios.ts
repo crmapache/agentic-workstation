@@ -123,6 +123,8 @@ export type ScenarioSchedule = {
   inputs: Record<string, string>
   /** Ближайший срок (мс); 0 - не назначен (разовый сработал или пропущен). */
   nextAt: number
+  /** Пояс, в котором посчитан nextAt (ADR 0293); нет - запись старше. */
+  zone?: string
   lastAt: number
   /** Срок, прошедший при закрытой IDE; снимается первым сработавшим часом. */
   missedAt: number

@@ -7,16 +7,13 @@ import type {
 import type { ProviderCaps } from '@agentic-workstation/remote-protocol/wire-types'
 
 import { clockOf } from '../../../lib/clock.utils'
-import { isoDayOf, daysBetween, weekdayText, monthDayText } from '../../../lib/days.utils'
+import { addDays, isoDayOf, daysBetween, weekdayText, monthDayText } from '../../../lib/days.utils'
+
+/** Понедельник - отсчёт для имени дня недели по номеру. */
+const A_MONDAY = '2026-01-05'
 
 /** День недели повтора: 1 - понедельник … 7 - воскресенье, как в окне (ADR 0103). */
-const WEEKDAY = new Intl.DateTimeFormat('en-US', { weekday: 'short' })
-
-/** Понедельник 5 января 2026 - отсчёт для имени дня недели по номеру. */
-const MONDAY = new Date(2026, 0, 5)
-
-const weekdayName = (number: number): string =>
-  WEEKDAY.format(new Date(MONDAY.getFullYear(), MONDAY.getMonth(), MONDAY.getDate() + number - 1))
+const weekdayName = (number: number): string => weekdayText(addDays(A_MONDAY, number - 1))
 
 /**
  * Правило повтора словами: «Every day», «Every 2 weeks on Mon, Fri», «Every month after done».

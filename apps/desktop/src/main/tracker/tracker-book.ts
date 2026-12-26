@@ -130,11 +130,6 @@ export class TrackerBook extends SyncBook<RecordKind, TrackerState> {
     return this.add(kind, values, false, id)
   }
 
-  /** Сообщить о пачке тихих правок разом: одна перерисовка вместо десятка. */
-  commit() {
-    this.changed('local')
-  }
-
   /** Книга лежит целиком: первый забор из её аккаунта дошёл до конца. */
   get isWhole(): boolean {
     return this.state.whole

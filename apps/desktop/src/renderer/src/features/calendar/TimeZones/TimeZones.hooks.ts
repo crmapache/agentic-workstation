@@ -1,9 +1,9 @@
 import { useState } from 'react'
 
 import { DEFAULT_CALENDAR_SETTINGS } from '@shared/calendar-settings'
-import { machineTimeZone } from '@shared/zone-time'
 
 import { ZONE_TICK_MS } from '../calendar.constants'
+import { useMachineTimeZone } from '../../../lib/machine-zone.hooks'
 import { useNow } from '../../../lib/now.hooks'
 import { useCalendar } from '../../../state/calendar.queries'
 import type { ZoneRowModel } from './TimeZones.types'
@@ -18,7 +18,7 @@ export const useZoneBoard = () => {
   const [picked, setPicked] = useState<number | null>(null)
   const now = useNow(picked === null, ZONE_TICK_MS)
   const zones = (useCalendar().data?.settings ?? DEFAULT_CALENDAR_SETTINGS).timeZones
-  const local = machineTimeZone()
+  const local = useMachineTimeZone()
 
   const pick = (row: ZoneRowModel, minutes: number) => setPicked(momentOf(row, minutes))
 

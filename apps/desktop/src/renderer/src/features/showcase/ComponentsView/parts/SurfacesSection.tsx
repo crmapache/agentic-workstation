@@ -2,6 +2,7 @@ import {
   Pin,
   Mail,
   Plus,
+  Star,
   FilePlus,
   Sparkles,
   FolderOpen,
@@ -13,6 +14,7 @@ import { useTranslation } from 'react-i18next'
 import { Avatar } from '@agentic-workstation/ui/Avatar'
 import { Badge } from '@agentic-workstation/ui/Badge'
 import { EmptyState } from '@agentic-workstation/ui/EmptyState'
+import { IconButton } from '@agentic-workstation/ui/IconButton'
 import { Menu } from '@agentic-workstation/ui/Menu'
 import { MenuItem } from '@agentic-workstation/ui/MenuItem'
 import { MenuSection } from '@agentic-workstation/ui/MenuSection'
@@ -75,6 +77,37 @@ export const SurfacesSection = () => {
             wrapTitle
             wrapDescription
             meta={t('samples.tileWrapMeta')}
+            onClick={() => undefined}
+          />
+          <Tile
+            icon={Mail}
+            iconTone="info"
+            title={t('samples.tileStarredTitle')}
+            description={t('samples.tileDescription')}
+            meta={t('samples.tileMeta')}
+            status={<Badge tone="warning">{t('samples.tileAsks')}</Badge>}
+            action={
+              <IconButton
+                icon={Star}
+                size="sm"
+                variant="favorite"
+                label={t('samples.unstar')}
+                active
+              />
+            }
+            actionShown
+            onClick={() => undefined}
+          />
+          <Tile
+            icon={Mail}
+            iconTone="info"
+            title={t('samples.tileLiftedTitle')}
+            description={t('samples.tileDescription')}
+            meta={t('samples.tileMeta')}
+            action={
+              <IconButton icon={Star} size="sm" variant="favorite" label={t('samples.star')} />
+            }
+            lifted
             onClick={() => undefined}
           />
           <Tile

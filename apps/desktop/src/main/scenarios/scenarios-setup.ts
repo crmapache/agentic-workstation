@@ -9,6 +9,7 @@ import type { ScenarioRun } from '@shared/scenario-runs'
 
 import { broadcast } from '../ipc/broadcast'
 import type { ScenarioProvider } from '../providers/scenario-provider'
+import { onTimeZoneChange } from '../time-zone/zone-watch'
 import type { WorkspaceService } from '../workspace/workspace-service'
 import { loadReleasedHeads } from '../agents/history/released-runs'
 import { ScenarioService } from './scenario-service'
@@ -83,6 +84,7 @@ export const startScenarios = async (setup: ScenariosSetup): Promise<ScenarioSer
 
   service.projectsChanged(workspace.getState().projects.map((project) => project.rootPath))
   powerMonitor.on('resume', () => service.awake())
+  onTimeZoneChange(() => service.awake())
 
   return service
 }

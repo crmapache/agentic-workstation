@@ -33,6 +33,7 @@ export const viewOf = (
   })),
   vars: entry.vars.map(({ id, name, value }) => ({ id, name, filled: value !== '' })),
   access: entry.access,
+  favorite: entry.favorite,
   createdAt: entry.createdAt,
   updatedAt: entry.updatedAt,
   usedAt,

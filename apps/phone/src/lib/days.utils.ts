@@ -49,24 +49,32 @@ export const weekOf = (day: string): string[] => {
 export const isRealDay = (day: string): boolean =>
   /^\d{4}-\d{2}-\d{2}$/.test(day) && isoDayOf(midnightOf(day)) === day
 
-const WEEKDAY = new Intl.DateTimeFormat('en-US', { weekday: 'short' })
+/** День словами - по дате, а не по моменту: пояс телефона, в том числе новый, ему не нужен. */
+const WEEKDAY = new Intl.DateTimeFormat('en-US', { weekday: 'short', timeZone: 'UTC' })
 
 const DAY_MONTH = new Intl.DateTimeFormat('en-US', {
   weekday: 'short',
   day: 'numeric',
   month: 'short',
+  timeZone: 'UTC',
 })
 
-const MONTH_DAY = new Intl.DateTimeFormat('en-US', { day: 'numeric', month: 'short' })
+const MONTH_DAY = new Intl.DateTimeFormat('en-US', {
+  day: 'numeric',
+  month: 'short',
+  timeZone: 'UTC',
+})
+
+const dateOf = (day: string): number => Date.parse(`${day}T00:00:00Z`)
 
 /** «Mon» - день недели над числом. */
-export const weekdayText = (day: string): string => WEEKDAY.format(midnightOf(day))
+export const weekdayText = (day: string): string => WEEKDAY.format(dateOf(day))
 
 /** «Fri, Dec 18» - день в заголовке и в карточке встречи. */
-export const dayText = (day: string): string => DAY_MONTH.format(midnightOf(day))
+export const dayText = (day: string): string => DAY_MONTH.format(dateOf(day))
 
 /** «Dec 18» - срок задачи дальше недели. */
-export const monthDayText = (day: string): string => MONTH_DAY.format(midnightOf(day))
+export const monthDayText = (day: string): string => MONTH_DAY.format(dateOf(day))
 
 /** Число дня месяца: «18». */
 export const dayNumber = (day: string): number => new Date(midnightOf(day)).getDate()

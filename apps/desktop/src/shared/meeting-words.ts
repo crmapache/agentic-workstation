@@ -1,4 +1,5 @@
 import type { EventFormat, EventPerson } from './calendar'
+import { localFormat } from './local-format'
 import { MINUTE_MS } from './time-units'
 
 /**
@@ -9,7 +10,7 @@ import { MINUTE_MS } from './time-units'
 /** Гостей по именам в тексте для модели - не больше: дальше хватит числа. */
 const GUESTS_LISTED = 12
 
-const clock = new Intl.DateTimeFormat('en-US', {
+const clock = localFormat('en-US', {
   hour: '2-digit',
   minute: '2-digit',
   hourCycle: 'h23',

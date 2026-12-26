@@ -1,5 +1,6 @@
+import { nextHourDue } from '@shared/scenario-clock'
 import type { Scenario, ScenarioSchedule } from '@shared/scenarios'
-import { DAY_MS, MINUTE_MS } from '@shared/time-units'
+import { MINUTE_MS } from '@shared/time-units'
 
 /**
  * Часы отложенных запусков (ScheduleClock и Schedules в ACC): когда следующий срок, созрел ли
@@ -9,40 +10,6 @@ import { DAY_MS, MINUTE_MS } from '@shared/time-units'
 
 /** Несколько минут опоздания - это разбуженный ноутбук, а не пропущенная ночь. */
 export const GRACE_MS = 5 * MINUTE_MS
-
-/** Ближайший срок после from (мс) по местному времени машины. */
-export const nextDue = (
-  hour: Pick<ScenarioSchedule, 'at' | 'repeat' | 'weekday'>,
-  from: number,
-): number => {
-  const minutes = Math.min(Math.max(Math.round(hour.at), 0), 24 * 60 - 1)
-  const at = (moment: number) => {
-    const day = new Date(moment)
-
-    day.setHours(Math.floor(minutes / 60), minutes % 60, 0, 0)
-
-    return day
-  }
-  let day = at(from)
-
-  if (day.getTime() <= from) day = at(day.getTime() + DAY_MS)
-
-  const wanted = Math.min(Math.max(Math.round(hour.weekday), 1), 7)
-  const isoDay = (date: Date) => date.getDay() || 7
-
-  for (let step = 0; step < 8; step += 1) {
-    const weekday = isoDay(day)
-    const skip =
-      (hour.repeat === 'weekdays' && weekday >= 6) ||
-      (hour.repeat === 'weekly' && weekday !== wanted)
-
-    if (!skip) break
-
-    day = at(day.getTime() + DAY_MS)
-  }
-
-  return day.getTime()
-}
 
 /** Созрел: срок прошёл, но не дальше запаса. */
 export const isDue = (schedule: ScenarioSchedule, now: number): boolean =>
@@ -56,7 +23,7 @@ export const isMissed = (schedule: ScenarioSchedule, now: number): boolean =>
 export const armed = (schedule: ScenarioSchedule, firedAt: number): ScenarioSchedule =>
   schedule.repeat === 'once'
     ? { ...schedule, nextAt: 0 }
-    : { ...schedule, nextAt: nextDue(schedule, Math.max(firedAt, schedule.nextAt)) }
+    : { ...schedule, nextAt: nextHourDue(schedule, Math.max(firedAt, schedule.nextAt)) }
 
 /**
  * Итог часа: сработавший разовый удаляется (null), отказ остаётся с отметкой о пропуске;
@@ -162,4 +129,26 @@ export const keepSchedules = (
 
     return []
   })
+}
+
+/**
+ * Час после смены пояса компьютера (ADR 0293), как у заданий (`inNewZone`): ритм - по новым местным
+ * часам, разовый остаётся своим моментом, а его час пишется по-новому. Пришедший срок не трогается.
+ * Записи без пояса старше этого правила: их срок верен, пояс только отмечается.
+ */
+export const hourInZone = (
+  schedule: ScenarioSchedule,
+  zone: string,
+  now: number,
+): ScenarioSchedule => {
+  if (schedule.zone === zone) return schedule
+  if (!schedule.zone || schedule.nextAt <= now) return { ...schedule, zone }
+
+  if (schedule.repeat === 'once') {
+    const moment = new Date(schedule.nextAt)
+
+    return { ...schedule, zone, at: moment.getHours() * 60 + moment.getMinutes() }
+  }
+
+  return { ...schedule, zone, nextAt: nextHourDue(schedule, now) }
 }

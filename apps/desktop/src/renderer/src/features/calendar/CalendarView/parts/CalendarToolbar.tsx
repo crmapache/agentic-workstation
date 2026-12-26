@@ -14,8 +14,14 @@ import type { CalendarToolbarProps } from '../CalendarView.types'
 import { periodLabel } from '../CalendarView.utils'
 import { useCalendarStore } from '../../calendar.store'
 import type { CalendarMode } from '../../calendar.types'
-import { startOfDay, startOfMonth, steppedAnchor, nextOverlapAfter } from '../../calendar.utils'
-import { fullDayLabel, weekdayNames, monthYearLabel } from '../../../../lib/dates.utils'
+import {
+  midnightOf,
+  startOfDay,
+  startOfMonth,
+  steppedAnchor,
+  nextOverlapAfter,
+} from '../../calendar.utils'
+import { isoDay, fullDayLabel, weekdayNames, monthYearLabel } from '../../../../lib/dates.utils'
 
 /**
  * Нижний ряд шапки - две части по краям (ADR 0218). Слева «где я»: кнопка панели источников,
@@ -40,6 +46,7 @@ export const CalendarToolbar = ({
   const toggleSources = useCalendarStore((store) => store.toggleSources)
   const panelAction = t(sidebarShown ? 'calendar.sources.hide' : 'calendar.sources.showPanel')
   const today = startOfDay(now)
+  const day = anchor === null ? today : midnightOf(anchor)
   // У месяца сетка шире самого месяца: «сегодня» на экране, только если это его месяц.
   const showsToday =
     mode === 'month' ? startOfMonth(now) === period.month : period.from <= now && now < period.to
@@ -49,7 +56,7 @@ export const CalendarToolbar = ({
     label: t(`calendar.modes.${id}`),
   }))
 
-  const handleStep = (step: PeriodStep) => setAnchor(steppedAnchor(mode, anchor ?? now, step))
+  const handleStep = (step: PeriodStep) => setAnchor(isoDay(steppedAnchor(mode, day, step)))
   const handleMode = (id: CalendarMode) => setMode(id)
 
   return (
@@ -77,8 +84,8 @@ export const CalendarToolbar = ({
           atToday={showsToday}
           onToday={() => setAnchor(null)}
           onStep={handleStep}
-          onPick={setAnchor}
-          value={anchor ?? today}
+          onPick={(picked) => setAnchor(isoDay(picked))}
+          value={day}
           today={today}
           monthLabel={monthYearLabel}
           dayLabel={fullDayLabel}
@@ -94,7 +101,7 @@ export const CalendarToolbar = ({
           </Badge>
         )}
         {next !== null && (
-          <Button variant="ghost" size="sm" onClick={() => setAnchor(startOfDay(next))}>
+          <Button variant="ghost" size="sm" onClick={() => setAnchor(isoDay(next))}>
             {t('calendar.overlaps.next')}
           </Button>
         )}

@@ -97,8 +97,9 @@ export const CALENDAR_AI_SCHEMA = {
       enum: ['ok', 'partial', 'login_required', 'sign_in_failed', 'not_found', 'failed'],
     },
     time_zone: {
-      type: 'string',
-      description: 'IANA time zone the calendar shows times in, for example Europe/Madrid',
+      ...nullableText,
+      description:
+        'Zone the calendar shows times in: IANA name (Europe/Madrid) when it is named, the offset as shown (GMT-06) when only that is visible, null when the calendar shows neither',
     },
     covered_from: { type: 'string', description: 'First day you saw completely, YYYY-MM-DD' },
     covered_to: { type: 'string', description: 'Last day you saw completely, YYYY-MM-DD' },

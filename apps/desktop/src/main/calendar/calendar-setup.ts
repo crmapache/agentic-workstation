@@ -7,6 +7,7 @@ import type { ClockFormat } from '@shared/clock'
 import type { InboxItem } from '@shared/inbox'
 import type { ProviderId } from '@shared/providers'
 import { MINUTE_MS, SECOND_MS } from '@shared/time-units'
+import { machineTimeZone } from '@shared/zone-time'
 
 import type { ConnectorsService } from '../connectors/connectors-service'
 import type { InboxService } from '../inbox/inbox-service'
@@ -15,6 +16,7 @@ import type { ScenarioProvider } from '../providers/scenario-provider'
 import type { SecretBook } from '../secrets/secret-book'
 import { ELECTRON_CIPHER } from '../storage/electron-cipher'
 import { Vault } from '../storage/vault'
+import { onTimeZoneChange } from '../time-zone/zone-watch'
 import { CalendarClock } from './calendar-clock'
 import { unattendedFailureCard } from './calendar-morning'
 import { CalendarService } from './calendar-service'
@@ -43,8 +45,6 @@ export type CalendarRuntime = {
   onChanged: (listener: () => void) => void
   shutdown: () => void
 }
-
-const machineZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
 
 /**
  * Человек отошёл: столько не трогал компьютер, и экран не заперт. Меньше - мышь ещё в руке;
@@ -90,7 +90,7 @@ const directReader =
 
               if (!url) return { ok: false as const, failure: 'vault-unavailable' as const }
 
-              return readIcs(url, source.id, window, signal, machineZone())
+              return readIcs(url, source.id, window, signal, machineTimeZone())
             })()
           : { ok: false as const, failure: 'provider-unsupported' as const }
 
@@ -124,7 +124,7 @@ export const startCalendar = async (setup: {
       for (const listener of listeners) listener()
     },
     post: (item) => setup.inbox.post(item),
-    zone: machineZone,
+    zone: machineTimeZone,
     clockFormat: setup.clockFormat,
   })
   const { computer } = setup.connectors
@@ -145,7 +145,8 @@ export const startCalendar = async (setup: {
     runners: setup.runners,
     dataDir: setup.dataDir,
     now: () => Date.now(),
-    machineZone,
+    machineZone: machineTimeZone,
+    knownZone: (id) => service.lastZone(id),
     signIns: (id) => signInEntry(setup.secrets, id),
     away: isAway,
     keepAwake,
@@ -169,6 +170,12 @@ export const startCalendar = async (setup: {
   // по экрану тоже.
   setup.inbox.calendarSync = () => sync.sync(null, true)
   powerMonitor.on('resume', resumed)
+  // Компьютер сменил пояс (ADR 0293): прямые источники и утренний синк - по новым часам.
+  const unwatchZone = onTimeZoneChange(() => {
+    sync.zoneChanged()
+    void clock.tick()
+  })
+
   sync.start()
   clock.start()
 
@@ -188,6 +195,7 @@ export const startCalendar = async (setup: {
     shutdown: () => {
       unsubscribe()
       powerMonitor.off('resume', resumed)
+      unwatchZone()
       setup.inbox.calendarSync = null
       clock.stop()
       sync.stop()

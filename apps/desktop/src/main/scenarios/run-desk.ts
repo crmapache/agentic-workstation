@@ -254,6 +254,9 @@ export class RunDesk {
     const holders = [...this.live.entries()].sort(([left], [right]) => left.localeCompare(right))
 
     if (holders.length === 0) return
+
+    for (const [, holder] of holders) holder.engine.beat()
+
     if (now - this.lastLive >= LIVE_MS) this.sendLive()
 
     for (const [runId, holder] of holders) {

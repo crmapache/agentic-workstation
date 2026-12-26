@@ -128,6 +128,11 @@ export class BackgroundWork {
     )
   }
 
+  /** Компьютер спал: команды помощников во сне не шли, их полчаса - дальше. */
+  skip(slept: number): void {
+    for (const [id, since] of this.helpersCommands) this.helpersCommands.set(id, since + slept)
+  }
+
   read(message: CliMessage, now = Date.now()): void {
     if (message.type !== 'system') return
 

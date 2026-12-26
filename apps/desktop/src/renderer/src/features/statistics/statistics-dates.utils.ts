@@ -1,3 +1,4 @@
+import { localFormat } from '@shared/local-format'
 import type { StatsRange } from '@shared/statistics'
 
 import { fullDayLabel, weekdayNames, monthDayLabel, weekdayDayLabel } from '../../lib/dates.utils'
@@ -9,8 +10,8 @@ import { fullDayLabel, weekdayNames, monthDayLabel, weekdayDayLabel } from '../.
 
 const LOCALE = 'en-US'
 
-const DATE = new Intl.DateTimeFormat(LOCALE, { month: 'short', day: 'numeric', year: 'numeric' })
-const MONTH = new Intl.DateTimeFormat(LOCALE, { month: 'short' })
+const DATE = localFormat(LOCALE, { month: 'short', day: 'numeric', year: 'numeric' })
+const MONTH = localFormat(LOCALE, { month: 'short' })
 
 /** «Nov 10» - общий день года окна. */
 export const dayLabel = (ms: number): string => monthDayLabel(ms)

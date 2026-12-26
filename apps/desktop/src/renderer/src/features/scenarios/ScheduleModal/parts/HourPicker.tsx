@@ -1,10 +1,12 @@
 import { useTranslation } from 'react-i18next'
 
+import { nextHourDue } from '@shared/scenario-clock'
+
 import { TimeField } from '@agentic-workstation/ui/TimeField'
 
 import { DUE_TICK_MS } from '../ScheduleModal.constants'
 import type { HourPickerProps } from '../ScheduleModal.types'
-import { nextDue, countdown, MINUTE_STEP } from '../../scenarios-hours.utils'
+import { countdown, MINUTE_STEP } from '../../scenarios-hours.utils'
 import { weekdayClockLabel } from '../../../../lib/dates.utils'
 import { useNow } from '../../../../lib/now.hooks'
 import { useTimeFieldMeridiem } from '../../../../state/clock.hooks'
@@ -20,7 +22,7 @@ export const HourPicker = ({ hour, onChange }: HourPickerProps) => {
   const clockFormat = useClockFormat()
   const now = useNow(true, DUE_TICK_MS)
   // Сказать вслух, а не решить: срок считает главный процесс, час в прошлом - это завтра.
-  const due = nextDue(hour, now)
+  const due = nextHourDue(hour, now)
 
   const handleChange = (at: number) => onChange({ ...hour, at })
 

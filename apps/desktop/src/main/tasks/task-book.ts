@@ -18,6 +18,8 @@ export type StoredTasks = {
   runs: TaskRun[]
   /** Запуски, ждущие конца идущего прогона, по заданиям (ADR 0243). */
   queue?: Record<string, StartWish[]>
+  /** Пояс, в котором посчитаны сроки заданий (ADR 0293); нет - файл старше. */
+  zone?: string
 }
 
 /**
@@ -108,6 +110,8 @@ export class TaskBook {
     public runs: TaskRun[],
     /** Очередь запусков (ADR 0243): её держит TaskStarts, книга - пишет. */
     public queue: Map<string, StartWish[]> = new Map(),
+    /** Пояс, в котором посчитаны сроки; пусто - ещё не отмечен. */
+    public zone = '',
   ) {}
 
   static async load(
@@ -129,6 +133,7 @@ export class TaskBook {
       tasks,
       runs,
       new Map([...queue].filter(([taskId]) => known.has(taskId))),
+      typeof raw?.zone === 'string' ? raw.zone : '',
     )
 
     if (stored.some((run) => isRunLive(run.state))) await book.save()
@@ -149,6 +154,14 @@ export class TaskBook {
 
     this.tasks =
       at < 0 ? [...this.tasks, task] : this.tasks.map((one, i) => (i === at ? task : one))
+
+    return this.save()
+  }
+
+  /** Сроки заданий - в новом поясе компьютера; книга помнит, в каком они посчитаны. */
+  putZone(zone: string, tasks: readonly Task[]): Promise<boolean> {
+    this.zone = zone
+    this.tasks = [...tasks]
 
     return this.save()
   }
@@ -188,6 +201,7 @@ export class TaskBook {
       tasks: this.tasks,
       runs: this.runs,
       ...(this.queue.size > 0 && { queue: Object.fromEntries(this.queue) }),
+      ...(this.zone && { zone: this.zone }),
     }
 
     this.writing = this.writing.then(() =>

@@ -56,7 +56,7 @@ export const TrackerTabs = ({
             active={list.id === activeId && !isDrafting}
             naming={list.id === namingId}
             lifted={view.draggedId === list.id}
-            offset={view.draggedId === list.id ? view.offset : (view.shifts[list.id] ?? null)}
+            offset={view.shifts[list.id] ?? null}
             register={drag.register}
             onPress={drag.onPress}
             onActivate={onActivate}

@@ -43,6 +43,7 @@ export const COLOR_GROUPS: readonly ColorGroup[] = [
     tokens: [
       '--color-success',
       '--color-warning',
+      '--color-favorite',
       '--color-danger',
       '--color-danger-strong',
       '--color-danger-soft',

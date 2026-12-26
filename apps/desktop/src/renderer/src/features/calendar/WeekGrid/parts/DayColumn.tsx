@@ -11,18 +11,27 @@ import { EventBlock } from './EventBlock'
  * Колонка дня: линии часов, рабочее время подложкой светлее (у выходного вся колонка темнее),
  * встречи (прошедшие тише) и линия «сейчас».
  */
-export const DayColumn = ({ blocks, work, nowMinute, now, colorOf, onOpen }: DayColumnProps) => (
-  <div className={clsx(styles.day, !work && styles.dayOff)}>
+export const DayColumn = ({
+  blocks,
+  work,
+  dayOff,
+  nowMinute,
+  now,
+  colorOf,
+  onOpen,
+}: DayColumnProps) => (
+  <div className={clsx(styles.day, dayOff && styles.dayOff)}>
     {HOURS.map((hour) => (
       <span key={hour} className={styles.line} />
     ))}
-    {work && (
+    {work.map((span) => (
       <span
+        key={span.from}
         className={styles.work}
         // eslint-disable-next-line no-restricted-syntax -- рабочее время задаёт человек в настройках
-        style={workStyle(work)}
+        style={workStyle(span)}
       />
-    )}
+    ))}
     {blocks.map((block) => (
       <EventBlock
         key={block.meeting.key}

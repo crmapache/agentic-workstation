@@ -1,9 +1,11 @@
 import type { CalendarMeeting, CalendarOverlap } from '@shared/calendar-overlaps'
-import { MINUTE_MS } from '@shared/time-units'
+import type { CalendarSettings } from '@shared/calendar-settings'
+import { localFormat } from '@shared/local-format'
+import { minuteInDay, workSpansIn } from '@shared/work-time'
 
 import { isoDay } from '../../lib/dates.utils'
 import { WEEK_DAYS, DAY_MINUTES, MONTH_GRID_DAYS, MIN_BLOCK_MINUTES } from './calendar.constants'
-import type { DayBlock, ClashZone, CalendarMode, CalendarPeriod } from './calendar.types'
+import type { DayBlock, WorkSpan, ClashZone, CalendarMode, CalendarPeriod } from './calendar.types'
 
 /** Местная полночь дня момента. */
 export const startOfDay = (ms: number): number => {
@@ -18,6 +20,9 @@ export const addDays = (midnight: number, days: number): number => {
 
   return new Date(date.getFullYear(), date.getMonth(), date.getDate() + days).getTime()
 }
+
+/** Местная полночь даты «2026-12-28»: день, к которому долистали, держится датой (calendar.store). */
+export const midnightOf = (day: string): number => new Date(`${day}T00:00`).getTime()
 
 /** Понедельник недели дня: неделя сетки - с понедельника. */
 export const startOfWeek = (ms: number): number => {
@@ -82,17 +87,25 @@ export const allDayOn = (meetings: readonly CalendarMeeting[], midnight: number)
 export const isPastMeeting = ({ event }: CalendarMeeting, now: number): boolean =>
   event.allDay ? event.allDay.to <= isoDay(startOfDay(now)) : event.end <= now
 
-type Fragment = { meeting: CalendarMeeting; startMinute: number; endMinute: number }
+/** Рабочее время дня отрезками его минут; не работают - пусто. */
+export const workOn = (settings: CalendarSettings, day: number): WorkSpan[] => {
+  const next = addDays(day, 1)
 
-const minuteOf = (ms: number, midnight: number) => Math.round((ms - midnight) / MINUTE_MS)
+  return workSpansIn(settings, day, next).map((span) => ({
+    from: minuteInDay(span.from, day, next),
+    to: minuteInDay(span.to, day, next),
+  }))
+}
+
+type Fragment = { meeting: CalendarMeeting; startMinute: number; endMinute: number }
 
 /** Часть встречи со временем на этом дне: обрезана полночами, короткая - не ниже минимума. */
 const fragmentsOn = (meetings: readonly CalendarMeeting[], day: number, next: number): Fragment[] =>
   meetings
     .filter(({ event }) => !event.allDay && event.start < next && event.end > day)
     .map((meeting) => {
-      const startMinute = Math.max(0, minuteOf(meeting.event.start, day))
-      const end = Math.min(DAY_MINUTES, minuteOf(meeting.event.end, day))
+      const startMinute = minuteInDay(meeting.event.start, day, next)
+      const end = minuteInDay(meeting.event.end, day, next)
 
       return {
         meeting,
@@ -112,13 +125,14 @@ const zonesOf = (
   day: number,
 ): ClashZone[] => {
   const { meeting, startMinute, endMinute } = fragment
+  const next = addDays(day, 1)
   const length = endMinute - startMinute
 
   return overlaps
     .filter((overlap) => overlap.a === meeting.key || overlap.b === meeting.key)
     .map((overlap) => {
-      const from = Math.max(startMinute, minuteOf(overlap.start, day))
-      const to = Math.min(endMinute, minuteOf(overlap.end, day))
+      const from = Math.max(startMinute, minuteInDay(overlap.start, day, next))
+      const to = Math.min(endMinute, minuteInDay(overlap.end, day, next))
 
       return {
         top: (from - startMinute) / length,
@@ -195,7 +209,7 @@ export const percentOfDay = (minutes: number): string => `${(minutes / DAY_MINUT
 export const nextOverlapAfter = (starts: readonly number[], after: number): number | null =>
   starts.find((start) => start >= after) ?? null
 
-const WEEKDAY = new Intl.DateTimeFormat('en-US', { weekday: 'short' })
+const WEEKDAY = localFormat('en-US', { weekday: 'short' })
 
 /** День недели над колонкой: «Mon»; число - отдельной строкой под ним. */
 export const weekdayLabel = (midnight: number): string => WEEKDAY.format(midnight)

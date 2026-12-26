@@ -17,6 +17,7 @@ const outlook: AiSource = {
   profile: 'Work',
   url: 'https://outlook.office.com/calendar/view/week',
   instructions: 'Pick the account max@client.example if Outlook asks which one.',
+  timeZone: null,
   allowClicks: true,
   signIn: 'entry-1',
   screen: { connectorId: 'c', app: 'JetKVM' },

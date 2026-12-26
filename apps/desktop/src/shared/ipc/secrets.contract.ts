@@ -24,6 +24,16 @@ export type SecretsInvokeContract = {
   /** Новая запись или правка; ответ - новый вид и id записи или код отказа. */
   'secrets:save': { request: ProjectRequest & { draft: SecretDraft }; response: SecretsOutcome }
   'secrets:delete': { request: EntryRequest; response: SecretsOutcome }
+  /** Поставить запись перед beforeId в своей папке или разделе; null - в конец. */
+  'secrets:move': {
+    request: EntryRequest & { beforeId: string | null }
+    response: SecretsOutcome
+  }
+  /** Поставить или снять звезду. */
+  'secrets:setFavorite': {
+    request: EntryRequest & { favorite: boolean }
+    response: SecretsOutcome
+  }
   /** Новая папка или новое имя; ответ - новый вид и id папки или код отказа. */
   'secrets:saveFolder': {
     request: ProjectRequest & { folder: SecretFolderDraft }
@@ -52,6 +62,8 @@ export const SECRETS_CHANNELS = {
   'secrets:view': true,
   'secrets:save': true,
   'secrets:delete': true,
+  'secrets:move': true,
+  'secrets:setFavorite': true,
   'secrets:saveFolder': true,
   'secrets:deleteFolder': true,
   'secrets:reveal': true,

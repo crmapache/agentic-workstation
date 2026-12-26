@@ -88,6 +88,9 @@ paths:
   (ADR 0206): формат - настройка IDE, по умолчанию «2:05 PM». Свой `toLocaleTimeString`,
   `hourCycle` или «ЧЧ:ММ» руками для показа не писать (ревью). Поле времени - `TimeField` с
   `meridiem={useTimeFieldMeridiem()}`.
+- Форматтер даты в постоянной - только `localFormat` (`shared/local-format.ts`): `Intl.DateTimeFormat` без
+  пояса застывает в том, где его создали (ADR 0293, держит линтер). Дата без часов - `timeZone: 'UTC'`.
+  Компонент показывает день или смещение и не зовёт `useClockFormat` - подписка `useMachineTimeZone`.
 - Час как данные (хранимое «HH:MM» - `hhmmOfMinutes`, время в указаниях модели) остаётся
   24-часовым при любой настройке.
 

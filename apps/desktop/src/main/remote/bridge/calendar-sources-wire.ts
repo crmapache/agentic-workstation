@@ -109,19 +109,20 @@ export const optionsWire = (input: {
 
 /**
  * Источник из формы телефона - черновиком окна, той же проверкой (parseSourceDraft): адрес только
- * http(s), имя не пустое. Чем ИИ читает источник и запасной путь по экрану телефон не меняет:
- * у правки - прежние, у нового - как у формы окна по умолчанию. null - форма не годится.
+ * http(s), имя не пустое. Чем ИИ читает источник, пояс календаря и запасной путь по экрану телефон не
+ * меняет: у правки - прежние, у нового - как у формы окна по умолчанию. null - форма не годится.
  */
 export const draftOfEdit = (
   edit: CalendarSourceEdit,
   previous: CalendarSourceView | null,
 ): CalendarSourceDraft | null => {
   const ai = previous && 'ai' in previous ? previous.ai : undefined
+  const timeZone = previous && 'timeZone' in previous ? previous.timeZone : null
   const screen = previous?.kind === 'ai-browser' ? previous.screen : null
 
   return parseSourceDraft({
     ...edit,
-    ...(edit.kind === 'ai-browser' || edit.kind === 'ai-screen' ? { ai } : {}),
+    ...(edit.kind === 'ai-browser' || edit.kind === 'ai-screen' ? { ai, timeZone } : {}),
     ...(edit.kind === 'ai-browser' ? { screen } : {}),
   })
 }

@@ -11,6 +11,7 @@ import type { ScenarioProvider } from '../providers/scenario-provider'
 import { transcriptIn } from '../scenarios/scenario-launch'
 import type { CardAsk } from '../scenarios/engine/run-mail'
 import type { SessionSpec } from '../scenarios/engine/scenario-session'
+import { SleepMeter } from '../scenarios/engine/sleep-meter'
 import { taskBriefing } from './task-briefing'
 import { LiveRun } from './task-run'
 import type { LiveRunHost } from './task-run'
@@ -57,6 +58,7 @@ const folderExists = (path: string) =>
  */
 export class TaskDesk {
   private readonly live = new Map<string, LiveRun>()
+  private readonly sleep = new SleepMeter()
   /**
    * Задания и прогоны, которые поднимаются прямо сейчас (папка, CLI - секунды): место
    * занимается до первого ожидания, иначе двойной клик или такт посреди подъёма подняли бы второй.
@@ -217,9 +219,12 @@ export class TaskDesk {
     return Boolean(live)
   }
 
-  /** Такт часов: прогон, который работает дольше потолка, кончается сбоем. */
+  /** Такт часов: прогон, который работает дольше потолка (сон компьютера не в счёт), - сбой. */
   checkCeilings(now: number): void {
+    const slept = this.sleep.mark(now)
+
     for (const live of this.live.values()) {
+      if (slept > 0) live.skipSleep(slept)
       if (live.workedMs(now) > RUN_CEILING_MS) live.fail('tooLong')
     }
   }

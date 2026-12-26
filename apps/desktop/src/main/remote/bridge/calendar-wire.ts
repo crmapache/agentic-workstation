@@ -1,6 +1,7 @@
 import type { EventPerson, CalendarState } from '@shared/calendar'
 import type { CalendarMeeting, CalendarOverlap } from '@shared/calendar-overlaps'
 import type { ClockFormat } from '@shared/clock'
+import { workSpansIn } from '@shared/work-time'
 
 import type {
   CalendarWire,
@@ -26,6 +27,9 @@ export type CalendarInput = {
   meetings: readonly CalendarMeeting[]
   overlaps: readonly CalendarOverlap[]
   clock: ClockFormat
+  /** Период, который спросил телефон, мс. */
+  from: number
+  to: number
 }
 
 const personWire = (person: EventPerson): CalendarPersonWire => ({
@@ -54,7 +58,14 @@ const meetingWire = ({ key, event, sourceIds }: CalendarMeeting): CalendarMeetin
 })
 
 /** Календарь периода целиком, как он есть; в кадр его подгоняет fitCalendar. */
-export const calendarWire = ({ state, meetings, overlaps, clock }: CalendarInput): CalendarWire => {
+export const calendarWire = ({
+  state,
+  meetings,
+  overlaps,
+  clock,
+  from,
+  to,
+}: CalendarInput): CalendarWire => {
   const seen = new Set(state.seenOverlaps)
 
   return {
@@ -74,6 +85,7 @@ export const calendarWire = ({ state, meetings, overlaps, clock }: CalendarInput
     clock,
     workHours: { ...state.settings.workHours },
     workDays: [...state.settings.workDays],
+    ...(state.settings.workZone !== null && { workSpans: workSpansIn(state.settings, from, to) }),
     cut: false,
   }
 }

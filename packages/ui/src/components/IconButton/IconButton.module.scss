@@ -195,6 +195,24 @@
   color: inherit;
 }
 
+// Звезда избранного: отмеченное узнаётся залитой жёлтой звездой, а не нажатой кнопкой - серая
+// плашка под ней читалась бы открытой панелью.
+.favorite.active,
+.favorite.active:not(:disabled):hover {
+  background-color: transparent;
+  color: var(--color-favorite);
+
+  .glyph {
+    fill: currentcolor;
+  }
+}
+
+@media (hover: hover) {
+  .favorite.active:not(:disabled):hover {
+    background-color: var(--color-bg-hover);
+  }
+}
+
 // Позвавший (свет CallLight внутри): иконка - над светом и светлая, с отсветом повода, как
 // подпись позвавшей вкладки: серая в цветном свете читалась бы грязным пятном. Сильнее
 // наведения и выбора: свет главнее. Повод - атрибутом: класс danger уже занят вариантом.

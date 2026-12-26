@@ -205,6 +205,14 @@ export class CalendarSync {
     this.wake = setTimeout(() => this.syncDirect(0), AFTER_WAKE_MS)
   }
 
+  /**
+   * Компьютер в другом поясе (ADR 0293): прямые источники - заново. Время без пояса в файле ICS живёт
+   * по часам компьютера, а окно чтения - от местной полуночи.
+   */
+  zoneChanged(): void {
+    this.syncDirect(0)
+  }
+
   /** Прямые источники, прочитанные раньше чем staleMs назад (0 - все). */
   private syncDirect(staleMs: number): void {
     const now = this.now()

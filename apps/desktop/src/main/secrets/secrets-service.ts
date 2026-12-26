@@ -23,6 +23,7 @@ import {
   placeOfScope,
   folderOfEntry,
 } from './secret-folders'
+import { byPlace, placesAfterMove } from './secret-order'
 import type { SecretEntry, SecretFolder } from './secret-records'
 import { FOLDER_RECORD_KIND } from './secret-records'
 import { scrubPattern } from './secret-scrub'
@@ -63,14 +64,14 @@ export class SecretsService {
     return this.options.places
   }
 
-  /** Живые записи, видные в проекте: его и общие; у Home - только общие. */
+  /** Живые записи, видные в проекте, по своим местам: его и общие; у Home - только общие. */
   async visible(projectPath: string): Promise<SecretEntry[]> {
     const place = await this.options.places.keyOf(projectPath)
 
     return this.options.book
       .all()
       .filter((entry) => !entry.deleted && (entry.place === place || entry.place === HOME_PLACE))
-      .sort((a, b) => a.title.localeCompare(b.title))
+      .sort(byPlace)
   }
 
   /** Живые папки, видные в проекте, по id: его и общие; у Home - только общие. */
@@ -141,6 +142,48 @@ export class SecretsService {
     return { ok: true, view: await this.view(projectPath), id }
   }
 
+  /**
+   * Поставить запись перед beforeId в её группе - папке или разделе без папки; null - в конец
+   * (ADR 0292). Соседа в группе уже нет (убрали, пока несли) - отказ: место непонятно.
+   */
+  async move(projectPath: string, id: string, beforeId: string | null): Promise<SecretsOutcome> {
+    const { book } = this.options
+
+    if (!book.available) return { ok: false, code: 'noKeychain' }
+
+    const entry = await this.find(projectPath, id)
+
+    if (!entry) return { ok: false, code: 'notFound' }
+
+    const folders = await this.folders(projectPath)
+    const folderId = folderOfEntry(entry, folders)?.id
+    const group = (await this.visible(projectPath)).filter(
+      (one) => one.place === entry.place && folderOfEntry(one, folders)?.id === folderId,
+    )
+
+    if (beforeId !== null && !group.some((one) => one.id === beforeId))
+      return { ok: false, code: 'notFound' }
+
+    const places = placesAfterMove(group, id, beforeId)
+
+    for (const [moved, rank] of places) book.write(moved, { rank }, true)
+
+    if (places.size) book.commit()
+
+    return { ok: true, view: await this.view(projectPath), id }
+  }
+
+  async setFavorite(projectPath: string, id: string, favorite: boolean): Promise<SecretsOutcome> {
+    const { book } = this.options
+
+    if (!book.available) return { ok: false, code: 'noKeychain' }
+    if (!(await this.find(projectPath, id))) return { ok: false, code: 'notFound' }
+
+    book.write(id, { favorite })
+
+    return { ok: true, view: await this.view(projectPath), id }
+  }
+
   /** Новая папка в разделе или новое имя: имя в месте папки не повторяется. */
   async saveFolder(projectPath: string, draft: SecretFolderDraft): Promise<SecretsOutcome> {
     const { book } = this.options
@@ -171,7 +214,7 @@ export class SecretsService {
     return { ok: true, view: await this.view(projectPath), id }
   }
 
-  /** Удалить папку: её записи остаются в том же разделе, без папки. */
+  /** Удалить папку: её записи остаются в том же разделе, без папки, и встают там по алфавиту. */
   async removeFolder(projectPath: string, id: string): Promise<SecretsOutcome> {
     const { book } = this.options
 
@@ -179,7 +222,7 @@ export class SecretsService {
     if (!(await this.folders(projectPath)).has(id)) return { ok: false, code: 'notFound' }
 
     for (const entry of book.all()) {
-      if (!entry.deleted && entry.folder === id) book.write(entry.id, { folder: '' })
+      if (!entry.deleted && entry.folder === id) book.write(entry.id, { folder: '', rank: '' })
     }
 
     book.write(id, { deleted: true })

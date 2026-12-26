@@ -1,10 +1,10 @@
 import { useState } from 'react'
 
 import type { ProviderId } from '@shared/providers'
+import type { ScheduledHour } from '@shared/scenario-clock'
 import { answersOf, isRunnable, missingInputs } from '@shared/scenario-rules'
 import type { Scenario } from '@shared/scenarios'
 
-import type { ScheduledHour } from '../scenarios-hours.utils'
 import { useScenarioActions } from '../scenarios.actions'
 import { useScenariosStore } from '../scenarios.store'
 import { takesIdeWork } from '../../../lib/provider-choices'

@@ -1,14 +1,16 @@
 import { isProviderId } from '@shared/providers'
+import { nextHourDue } from '@shared/scenario-clock'
 import type { ScenarioStartOutcome } from '@shared/scenario-queues'
 import { answersOf, isRunnable, missingInputs } from '@shared/scenario-rules'
 import type { ScenarioHourRequest } from '@shared/scenario-view'
 import type { ScenarioCode, ScenarioSchedule } from '@shared/scenarios'
 import { SCENARIO_REPEATS } from '@shared/scenarios'
 
+import { settledTimeZone } from '../time-zone/settled-zone'
 import type { QueueRunner } from './queue-runner'
 import type { RunDesk } from './run-desk'
 import { scopeOf } from './store/scenario-parse'
-import { armed, isDue, nextDue, isMissed } from './store/schedule-clock'
+import { armed, isDue, isMissed } from './store/schedule-clock'
 
 /**
  * Отложенные запуски (schedule / tickHours в ACC). Сценарий, который не запускается, на время
@@ -44,7 +46,9 @@ export const scheduleHour = async (
     worktree: hour.worktree,
     provider: isProviderId(hour.provider) ? hour.provider : 'claude',
   }
-  const stored = await desk.schedules.put({ ...wanted, nextAt: nextDue(wanted, Date.now()) })
+  const zone = settledTimeZone()
+  const nextAt = nextHourDue(wanted, Date.now())
+  const stored = await desk.schedules.put({ ...wanted, nextAt, zone })
 
   return stored ? null : 'schedulesNotWritten'
 }
@@ -94,8 +98,15 @@ export const runHourNow = async (
  */
 export const tickHours = async (desk: RunDesk, runner: QueueRunner): Promise<boolean> => {
   const now = Date.now()
-  const hours = (await desk.schedules.stored()) ?? []
+  const zone = settledTimeZone()
+  let hours = (await desk.schedules.stored()) ?? []
   let moved = false
+
+  // Компьютер в другом поясе, чем при расчёте сроков: сначала сроки, потом проверка (ADR 0293).
+  if (hours.some((hour) => hour.zone !== zone)) {
+    moved = hours.some((hour) => hour.zone)
+    hours = (await desk.schedules.inZone(zone, now)) ?? []
+  }
 
   for (const hour of hours) {
     const due = hour.nextAt

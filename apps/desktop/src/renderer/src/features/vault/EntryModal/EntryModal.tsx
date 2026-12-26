@@ -14,6 +14,7 @@ import { EntryForm } from '../EntryForm/EntryForm'
 import { CODE_FIELDS } from '../EntryForm/EntryForm.constants'
 import { useEntryForm } from '../EntryForm/EntryForm.hooks'
 import { formIconOwner } from '../EntryForm/EntryForm.utils'
+import { FavoriteStar } from '../FavoriteStar/FavoriteStar'
 import type { EntryModalProps } from './EntryModal.types'
 import { DeleteDialog } from './parts/DeleteDialog'
 import { EntryFooter } from './parts/EntryFooter'
@@ -106,7 +107,15 @@ export const EntryModal = ({ view, entry, place }: EntryModalProps) => {
       headerActions={
         entry &&
         !isEditing && (
-          <Badge tone={ACCESS_TONES[entry.access]}>{t(`vault.accessBadge.${entry.access}`)}</Badge>
+          <>
+            <Badge tone={ACCESS_TONES[entry.access]}>
+              {t(`vault.accessBadge.${entry.access}`)}
+            </Badge>
+            <FavoriteStar
+              favorite={entry.favorite}
+              onChange={(favorite) => void actions.setFavorite(entry.id, favorite)}
+            />
+          </>
         )
       }
       closeLabel={t('common.close')}

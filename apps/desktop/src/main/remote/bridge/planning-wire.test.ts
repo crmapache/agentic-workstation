@@ -37,7 +37,14 @@ describe('календарь в кадр', () => {
       sourceIds: ['work'],
       event: eventOf({ key: `m${index}`, start: FRIDAY + index * HOUR, attendees: guests(50) }),
     }))
-    const wire = calendarWire({ state: calendarStateOf(), meetings, overlaps: [], clock: '12h' })
+    const wire = calendarWire({
+      state: calendarStateOf(),
+      meetings,
+      overlaps: [],
+      clock: '12h',
+      from: 0,
+      to: 1,
+    })
     const budget = sizeOf(wire) - 100
     const fitted = fitCalendar(wire, budget)
 

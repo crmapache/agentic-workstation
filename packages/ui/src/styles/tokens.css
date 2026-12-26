@@ -197,6 +197,10 @@
   /* Роли: состояния. Подложку плашки тона смешивает сама плашка (tinted-plaque) */
   --color-success: var(--palette-lime-300);
   --color-warning: var(--palette-amber-300);
+
+  /* Звезда избранного: тот же жёлтый, что у «внимания», но смысл другой - «моё любимое», а не
+     «посмотри сюда», и меняться они могут врозь. */
+  --color-favorite: var(--palette-amber-300);
   --color-danger: var(--palette-red-300);
   --color-danger-strong: var(--palette-red-400);
   --color-danger-soft: rgb(229 65 75 / 14%);

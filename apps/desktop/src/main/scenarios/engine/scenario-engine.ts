@@ -153,6 +153,11 @@ export class ScenarioEngine {
     deliverTold(e)
   }
 
+  /** Отметка часов стола: проспанное компьютером уходит из времени работы сразу, а не к такту. */
+  beat(): void {
+    if (this.e.skipSleep()) this.e.changed()
+  }
+
   pause(): void {
     const { e } = this
 
@@ -248,6 +253,7 @@ export class ScenarioEngine {
 
     this.e.clock = setInterval(() => {
       try {
+        this.beat()
         tick(this.e)
         deliverTold(this.e)
       } catch (error) {
@@ -308,6 +314,8 @@ export class ScenarioEngine {
     const { e } = this
 
     if ((isHead ? e.head : e.card) !== session) return
+
+    e.skipSleep()
 
     // Любая строка, и строки её помощников тоже: голова, ждущая агента, жива.
     if (isHead) e.headHeardAt = Date.now()

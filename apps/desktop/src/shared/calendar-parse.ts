@@ -48,6 +48,13 @@ const weeksOf = (value: unknown): number =>
     ? Math.min(Math.max(value, 1), AI_WEEKS_MAX)
     : AI_WEEKS_DEFAULT
 
+/** Один пояс: null и пусто - «как у компьютера»; непонятное - прежний. */
+const zoneOf = (value: unknown, base: string | null): string | null => {
+  if (value === null || value === '') return null
+
+  return typeof value === 'string' && isTimeZone(value) ? value : base
+}
+
 const DEFAULT_AI: AiChoice[] = [{ provider: 'claude', model: '', effort: '' }]
 
 /** Адрес http(s), который можно открыть; иначе null. */
@@ -102,6 +109,7 @@ const sharedSpecOf = (input: Record<string, unknown>, needsSetup = false): Share
   // До ADR 0177 инструкции звались подсказками: старый calendar.json читается как есть.
   const instructions = text(input['instructions'] ?? input['hints'], AI_INSTRUCTIONS_MAX)
   const ai = parseAiChain(input['ai']) ?? DEFAULT_AI
+  const timeZone = zoneOf(input['timeZone'], null)
 
   switch (input['kind']) {
     case 'google': {
@@ -124,6 +132,7 @@ const sharedSpecOf = (input: Record<string, unknown>, needsSetup = false): Share
             profile,
             url: url.href,
             instructions,
+            timeZone,
             allowClicks: flag(input['allowClicks'], false),
             signIn: text(input['signIn'], NAME_MAX * 2) || null,
             screen: screenOf(input['screen']),
@@ -141,6 +150,7 @@ const sharedSpecOf = (input: Record<string, unknown>, needsSetup = false): Share
             connectorId,
             app,
             instructions,
+            timeZone,
             weeksAhead: weeksOf(input['weeksAhead']),
             ai,
           }
@@ -261,6 +271,7 @@ export const parseCalendarSettings = (
     notifyOverlaps: flag(input['notifyOverlaps'], base.notifyOverlaps),
     workHours: workHoursOf(input['workHours'], base.workHours),
     workDays: workDaysOf(input['workDays'], base.workDays),
+    workZone: zoneOf(input['workZone'], base.workZone),
     reminders: remindersOf(input['reminders'], base.reminders),
     morningSync:
       MORNING_SYNC_MODES.find((mode) => mode === input['morningSync']) ?? base.morningSync,

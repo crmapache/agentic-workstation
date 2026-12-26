@@ -28,6 +28,7 @@ import { workModels, serviceGoalChecks } from '../providers/service-work'
 import type { ServiceAiService } from '../service-ai/service-ai-service'
 import type { StatsService } from '../statistics/stats-service'
 import { JsonFile } from '../storage/json-file'
+import { onTimeZoneChange } from '../time-zone/zone-watch'
 import { openExternalWeb } from '../window/open-external'
 import { projectName } from '../workspace/project-name'
 import type { WorkspaceService } from '../workspace/workspace-service'
@@ -242,6 +243,8 @@ export const startTasks = async (setup: TasksSetup): Promise<Tasks> => {
   first.unref()
   powerMonitor.on('resume', tick)
 
+  const unwatchZone = onTimeZoneChange(tick)
+
   return {
     tasks,
     inbox,
@@ -253,6 +256,7 @@ export const startTasks = async (setup: TasksSetup): Promise<Tasks> => {
       clearInterval(clock)
       clearTimeout(first)
       powerMonitor.off('resume', tick)
+      unwatchZone()
       connectors.goals.gate = null
       setup.inboxLink.agent = null
 

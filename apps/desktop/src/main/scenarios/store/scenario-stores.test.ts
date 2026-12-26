@@ -4,6 +4,7 @@ import { join } from 'node:path'
 
 import { it, expect, describe, afterEach, beforeEach } from 'vitest'
 
+import { nextHourDue } from '@shared/scenario-clock'
 import type { ScenarioSchedule } from '@shared/scenarios'
 
 import { HiddenBook } from './hidden-book'
@@ -11,7 +12,7 @@ import { LockedFile } from './locked-file'
 import { RunStore } from './run-store'
 import { abandoned } from './run-summary'
 import { ScenarioStore } from './scenario-store'
-import { armed, isDue, nextDue, settled, isMissed, ranByHand } from './schedule-clock'
+import { armed, isDue, settled, isMissed, ranByHand, hourInZone } from './schedule-clock'
 import { ScheduleStore } from './schedule-store'
 
 let dir = ''
@@ -45,8 +46,23 @@ describe('schedule clock', () => {
     const saturday = new Date(2026, 9, 17, 10, 0).getTime()
     const monday = new Date(2026, 9, 19, 9, 0).getTime()
 
-    expect(nextDue(hour({ repeat: 'weekdays' }), saturday)).toBe(monday)
-    expect(new Date(nextDue(hour({ repeat: 'weekly', weekday: 3 }), saturday)).getDay()).toBe(3)
+    expect(nextHourDue(hour({ repeat: 'weekdays' }), saturday)).toBe(monday)
+    expect(new Date(nextHourDue(hour({ repeat: 'weekly', weekday: 3 }), saturday)).getDay()).toBe(3)
+  })
+
+  it('moves with the computer to another time zone, a one-off keeps its moment', () => {
+    const now = new Date(2026, 9, 17, 10, 0).getTime()
+    const stale = now + 60_000
+    const once = hour({ repeat: 'once', nextAt: stale, zone: 'Asia/Tokyo' })
+    const minute = new Date(stale).getHours() * 60 + new Date(stale).getMinutes()
+
+    expect(hourInZone(hour({ nextAt: stale, zone: 'Asia/Tokyo' }), 'Here', now)).toMatchObject({
+      nextAt: new Date(2026, 9, 18, 9, 0).getTime(),
+      zone: 'Here',
+    })
+    expect(hourInZone(once, 'Here', now)).toMatchObject({ nextAt: stale, at: minute })
+    // Запись без пояса старше правила: срок верен, пояс только отмечается.
+    expect(hourInZone(hour({ nextAt: stale }), 'Here', now)).toMatchObject({ nextAt: stale })
   })
 
   it('takes an hour within its grace and calls an older one missed', () => {

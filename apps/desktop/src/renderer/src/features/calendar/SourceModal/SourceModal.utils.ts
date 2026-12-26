@@ -41,6 +41,7 @@ export const formOf = (source: CalendarSourceView | null, color: CalendarColor):
     profile: source?.kind === 'ai-browser' ? source.profile : '',
     app: source?.kind === 'ai-screen' ? source.app : '',
     instructions: source && 'instructions' in source ? source.instructions : '',
+    timeZone: source && 'timeZone' in source ? (source.timeZone ?? '') : '',
     // Новому - с кликами: без них ИИ не откроет встречу и не возьмёт звонок и людей (ADR 0116).
     allowClicks: source?.kind === 'ai-browser' ? source.allowClicks : true,
     signIn: source?.kind === 'ai-browser' ? (source.signIn ?? '') : '',
@@ -106,6 +107,7 @@ export const draftOf = (form: SourceForm, id: string | null): CalendarSourceDraf
         profile: form.profile,
         url: form.url.trim(),
         instructions: form.instructions.trim(),
+        timeZone: form.timeZone || null,
         allowClicks: form.allowClicks,
         signIn: form.signIn || null,
         screen: form.screenOn
@@ -121,6 +123,7 @@ export const draftOf = (form: SourceForm, id: string | null): CalendarSourceDraf
         connectorId: form.connectorId,
         app: form.app.trim(),
         instructions: form.instructions.trim(),
+        timeZone: form.timeZone || null,
         weeksAhead: form.weeksAhead,
         ai,
       }

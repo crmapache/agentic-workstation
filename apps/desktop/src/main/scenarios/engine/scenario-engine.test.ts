@@ -475,6 +475,110 @@ describe('ScenarioEngine, a head finishing a card itself', () => {
   })
 })
 
+describe('ScenarioEngine, the computer asleep', () => {
+  const MINUTE = 60 * 1000
+  const HOUR = 60 * MINUTE
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  /** Прогон за работой: карточка молчит, пока тест не решит иначе. */
+  const atWork = async ({
+    head = agreeableHead,
+    card: cardScript = () => ({ kind: 'silent' }),
+    onQuestion = 'head',
+  }: {
+    head?: FakeScript
+    card?: FakeScript
+    onQuestion?: Scenario['head']['onQuestion']
+  } = {}) => {
+    vi.useFakeTimers({
+      toFake: ['setInterval', 'clearInterval', 'setTimeout', 'clearTimeout', 'Date'],
+    })
+    current = harness(
+      scenarioOf([stage('s1', [card('a', 'Do it')])], { onGiveUp: 'head', onQuestion }),
+      head,
+      cardScript,
+    )
+    current.engine.begin()
+    await settle(60)
+
+    return current
+  }
+
+  /** Время работы идущего прогона или его шага - как его считают часы окна. */
+  const workedOf = (one: { startedAt: number; rested: number } | undefined) =>
+    one ? Date.now() - one.startedAt - one.rested : -1
+
+  /** Часы ушли вперёд, а таймеры стояли - так сон видит процесс. */
+  const sleepFor = async (ms: number) => {
+    vi.setSystemTime(Date.now() + ms)
+    await vi.advanceTimersByTimeAsync(TICK_MS)
+  }
+
+  it('leaves the sleep out of the time of the run and of the card', async () => {
+    const { engine } = await atWork()
+
+    await vi.advanceTimersByTimeAsync(10 * MINUTE)
+    await sleepFor(5 * HOUR)
+    await vi.advanceTimersByTimeAsync(10 * MINUTE)
+
+    const worked = workedOf(engine.run)
+
+    expect(worked).toBeGreaterThanOrEqual(20 * MINUTE)
+    expect(worked).toBeLessThanOrEqual(21 * MINUTE)
+    expect(workedOf(engine.run.steps[0])).toBe(worked)
+  })
+
+  it('does not take a card over for hours the computer slept', async () => {
+    const { engine } = await atWork()
+
+    await vi.advanceTimersByTimeAsync(HOUR)
+    await sleepFor(5 * HOUR)
+    await vi.advanceTimersByTimeAsync(HOUR)
+
+    expect(engine.run.steps[0]).toMatchObject({ state: 'running', takeOver: '' })
+
+    await vi.advanceTimersByTimeAsync(HOUR + MINUTE)
+
+    expect(engine.run.steps[0]?.takeOver).toContain('3 hours')
+  })
+
+  it('gives the main thread its half an hour awake to answer', async () => {
+    const { ended } = await atWork({ head: () => ({ kind: 'silent' }) })
+
+    await vi.advanceTimersByTimeAsync(10 * MINUTE)
+    await sleepFor(5 * HOUR)
+    await vi.advanceTimersByTimeAsync(15 * MINUTE)
+
+    expect(ended).toHaveLength(0)
+
+    await vi.advanceTimersByTimeAsync(10 * MINUTE)
+
+    expect(ended[0]?.failure).toBe('headSilent')
+  })
+
+  it('counts sleep on a question once - as the question', async () => {
+    const { engine } = await atWork({
+      card: () => ({ kind: 'ask', tool: 'Bash', input: { command: 'ls' }, then: 'Done.' }),
+      onQuestion: 'stop',
+    })
+    const before = workedOf(engine.run)
+
+    expect(engine.run.state).toBe('blocked')
+
+    await sleepFor(5 * HOUR)
+
+    expect(engine.run.rested).toBe(0)
+
+    engine.answer(true, '')
+
+    expect(engine.run.rested).toBe(5 * HOUR + TICK_MS)
+    expect(workedOf(engine.run)).toBe(before)
+  })
+})
+
 describe('ScenarioEngine, the account of the run', () => {
   const MINUTE = 60 * 1000
   const HOUR = 60 * MINUTE

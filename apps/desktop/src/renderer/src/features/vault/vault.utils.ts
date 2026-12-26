@@ -66,17 +66,18 @@ export const matchesQuery = (entry: SecretEntryView, query: string): boolean => 
   )
 }
 
-/** Записи под поиск по алфавиту имён: так их ищут глазами, как в менеджере паролей. */
-export const filterEntries = (
-  entries: readonly SecretEntryView[],
-  query: string,
-): SecretEntryView[] =>
-  entries
-    .filter((entry) => matchesQuery(entry, query))
-    .toSorted((a, b) => a.title.localeCompare(b.title, undefined, { sensitivity: 'base' }))
+/** Группа записи - её соседи по папке или разделу без папки, по порядку, и она сама. */
+export const groupIds = (entries: readonly SecretEntryView[], id: string): string[] => {
+  const own = entries.find((entry) => entry.id === id)
+
+  return entries
+    .filter((entry) => entry.scope === own?.scope && entry.folder === own.folder)
+    .map((entry) => entry.id)
+}
 
 /**
- * Записи раздела по папкам под поиск. Без поиска видны все папки, пустые тоже. С поиском - папки
+ * Записи раздела по папкам под поиск, в порядке главного процесса: как их расставили, остальные по
+ * алфавиту (ADR 0292). Без поиска видны все папки, пустые тоже. С поиском - папки
  * с найденными записями, а папка, чьё имя подходит, - со всеми своими записями. Запись, чьей
  * папки в разделе нет (удалили на другом компьютере), - без папки.
  */
@@ -89,7 +90,6 @@ export const groupByFolder = (
   const needle = query.trim().toLowerCase()
   const own = folders.filter((folder) => folder.scope === scope)
   const inScope = entries.filter((entry) => entry.scope === scope)
-  const sorted = (list: readonly SecretEntryView[]) => filterEntries(list, '')
   const isKnown = (entry: SecretEntryView) => own.some((folder) => folder.id === entry.folder)
 
   return {
@@ -98,9 +98,9 @@ export const groupByFolder = (
       const nameMatches = needle !== '' && folder.name.toLowerCase().includes(needle)
       const shown = nameMatches ? inside : inside.filter((entry) => matchesQuery(entry, query))
 
-      return !needle || shown.length > 0 ? [{ folder, entries: sorted(shown) }] : []
+      return !needle || shown.length > 0 ? [{ folder, entries: shown }] : []
     }),
-    loose: sorted(inScope.filter((entry) => !isKnown(entry) && matchesQuery(entry, query))),
+    loose: inScope.filter((entry) => !isKnown(entry) && matchesQuery(entry, query)),
   }
 }
 

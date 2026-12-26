@@ -60,6 +60,8 @@ export type SecretEntryView = {
   fields: SecretFieldView[]
   vars: SecretVarView[]
   access: SecretAccess
+  /** Отмечена звездой: на плитке она горит всегда. */
+  favorite: boolean
   createdAt: number
   updatedAt: number
   /** Когда ИИ последний раз подставлял её; 0 - не подставлял на этом компьютере. */
@@ -99,7 +101,10 @@ export type SecretsView = {
   available: boolean
   /** Открыт Home: его записи и есть общие на все проекты. */
   isHome: boolean
-  /** Записи проекта и общие; у Home - только общие. */
+  /**
+   * Записи проекта и общие; у Home - только общие. Порядок внутри папки и раздела - как их
+   * расставили, остальное по алфавиту (ADR 0292): окно его не пересортировывает.
+   */
   entries: SecretEntryView[]
   /** Папки проекта и общие по алфавиту; у Home - только общие. */
   folders: SecretFolderView[]

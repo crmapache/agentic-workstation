@@ -32,7 +32,8 @@ const rulesOf = (signIn: boolean): string[] => [
     ? '- On a sign-in page: sign in as described above. On an access error or a page that does not load: stop and answer with status "failed".'
     : '- On a sign-in page, an access error or a page that does not load: stop and answer with status "login_required" or "failed".',
   '- Report only days you actually saw completely; covered_from and covered_to are the first and last such day. Partial reading: status "partial".',
-  '- Times exactly as the calendar shows them, as wall time YYYY-MM-DDTHH:MM; time_zone is the zone the calendar shows times in.',
+  '- Times exactly as the calendar shows them, as wall time YYYY-MM-DDTHH:MM, never converted to another zone.',
+  '- time_zone is the zone the calendar shows times in: the IANA name when the calendar or the user names it, the offset as it is shown ("GMT-06") when the calendar shows only an offset, null when it shows neither. Do not guess it and do not take it from this computer.',
   '- All-day events: dates (YYYY-MM-DD), all_day true, end is the day after the last day.',
   '- A Teams, Zoom or Meet link on the event goes to join_url; otherwise null. Unknown fields: null or "unknown".',
   '- format: "call" when the event is held online or by phone (a join link, a Teams or Zoom mark, a dial-in number), "in_person" when it happens at a physical place (an address, a meeting room, a venue), "unknown" when the event does not say. Never guess it from the title alone.',
@@ -131,7 +132,12 @@ export const calendarBrief = (
     ...instructionsOf(source.instructions),
     '',
     `Read every event from ${localDate(window.from)} through ${last} (${days} days).`,
-    `Today is ${localDate(now)}. This computer's time zone is ${machineZone}; use it for time_zone if the calendar does not show another one.`,
+    `Today is ${localDate(now)} on this computer, in the time zone ${machineZone}.`,
+    ...(source.timeZone
+      ? [
+          `The user says this calendar shows times in ${source.timeZone}: answer with this time_zone.`,
+        ]
+      : []),
     '',
     ...rulesOf(way.kind === 'browser' && way.signIn !== null),
   ].join('\n')

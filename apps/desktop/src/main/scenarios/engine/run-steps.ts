@@ -204,9 +204,25 @@ export const carryOnPoint = (run: ScenarioRun): { at: number; begun: boolean } |
 }
 
 /**
- * Часы прогона идут за фазой: пауза и вопрос человеку - стоянка, остальное - работа. Стоянка
- * ложится и на карточку на доске, чтобы строка шага и общие часы не спорили о той же паузе.
+ * Вычесть стоянку из часов прогона. Она ложится и на карточку на доске, чтобы строка шага и общие
+ * часы не спорили о той же паузе.
  */
+export const restFor = (run: ScenarioRun, length: number, board: number): ScenarioRun => {
+  const onBoard = run.steps[board]
+  const open = onBoard && isStepBegun(onBoard.state) && !isStepOver(onBoard.state)
+
+  return {
+    ...run,
+    rested: run.rested + length,
+    steps: open
+      ? run.steps.map((step) =>
+          step.key === onBoard.key ? { ...step, rested: step.rested + length } : step,
+        )
+      : run.steps,
+  }
+}
+
+/** Часы прогона идут за фазой: пауза и вопрос человеку - стоянка, остальное - работа. */
 export const followClock = (
   run: ScenarioRun,
   resting: boolean,
@@ -216,18 +232,5 @@ export const followClock = (
   if (resting) return run.restingSince === 0 ? { ...run, restingSince: now } : run
   if (run.restingSince === 0) return run
 
-  const length = Math.max(0, now - run.restingSince)
-  const onBoard = run.steps[board]
-  const open = onBoard && isStepBegun(onBoard.state) && !isStepOver(onBoard.state)
-
-  return {
-    ...run,
-    rested: run.rested + length,
-    restingSince: 0,
-    steps: open
-      ? run.steps.map((step) =>
-          step.key === onBoard.key ? { ...step, rested: step.rested + length } : step,
-        )
-      : run.steps,
-  }
+  return { ...restFor(run, Math.max(0, now - run.restingSince), board), restingSince: 0 }
 }

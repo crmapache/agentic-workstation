@@ -1,7 +1,7 @@
 import type { ProviderId } from '@shared/providers'
+import type { ScheduledHour } from '@shared/scenario-clock'
 import type { Scenario, ScenarioScope } from '@shared/scenarios'
 
-import type { ScheduledHour } from '../scenarios-hours.utils'
 import type { ScenariosModal } from '../scenarios.types'
 import type { ScenariosProject } from '../ScenariosView/ScenariosView.types'
 

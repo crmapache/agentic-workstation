@@ -5,6 +5,7 @@ import type { VoiceMark } from '@shared/voice'
 
 import { isEditorNote, editorFromNote } from '../../agents/conversation/editor-note'
 import { isVoiceNote, voiceFromNote } from '../../agents/conversation/voice-note'
+import { isZoneNote } from '../../agents/conversation/zone-note'
 import type { ShellRun } from '../../agents/shell/shell-text'
 import { splitShellText } from '../../agents/shell/shell-text'
 
@@ -49,7 +50,9 @@ export const codexUserText = (content: unknown): CodexUserText => {
   const voice = texts.find(isVoiceNote)
   const skill = items.find((item) => item['type'] === 'skill' && text(item, 'name'))
   const { runs, text: own } = splitShellText(
-    texts.filter((value) => !isEditorNote(value) && !isVoiceNote(value)).join('\n\n'),
+    texts
+      .filter((value) => !isEditorNote(value) && !isVoiceNote(value) && !isZoneNote(value))
+      .join('\n\n'),
   )
 
   return {

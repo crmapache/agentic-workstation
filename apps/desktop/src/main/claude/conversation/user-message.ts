@@ -11,6 +11,7 @@ import type { ConversationRuntime } from '../../agents/conversation/conversation
 import type { Outgoing } from '../../agents/conversation/outbox'
 import { addPersonMessage } from '../../agents/conversation/person-message'
 import { voiceNote } from '../../agents/conversation/voice-note'
+import { takeZoneNote } from '../../agents/conversation/zone-note'
 import { takeReleasedFrame } from '../../agents/history/released-runs'
 import { sealOwnText } from '../../agents/shell/shell-text'
 import { claudeOf } from './claude-conversation'
@@ -27,6 +28,7 @@ const userContent = (
   { text, images }: Outgoing,
   editor: EditorRef | null,
   voice: VoiceOutgoing | null,
+  zone: string,
 ) => [
   ...images.map((image) => ({
     type: 'image',
@@ -34,6 +36,7 @@ const userContent = (
   })),
   ...(text ? [{ type: 'text', text }] : []),
   ...(voice ? [{ type: 'text', text: voiceNote(voice) }] : []),
+  ...(zone ? [{ type: 'text', text: zone }] : []),
   ...(editor ? [{ type: 'text', text: editorReminder(editor) }] : []),
 ]
 
@@ -76,7 +79,8 @@ export const writeUserMessage = (
   // Голова прогона, открытая чатом: рамка о снятой роли - перед первым словом человека.
   const frame = isSlashCommand(text) ? '' : takeReleasedFrame(runtime.meta.sessionId)
   const said = [frame, shell, own].filter(Boolean).join('\n\n')
-  const content = userContent({ text: said, images }, editor, voice)
+  const zone = isSlashCommand(text) ? '' : takeZoneNote(process)
+  const content = userContent({ text: said, images }, editor, voice, zone)
 
   process.write({ type: 'user', uuid, message: { role: 'user', content } })
   claudeOf(runtime).host.panel?.said(runtime, auto ?? null)

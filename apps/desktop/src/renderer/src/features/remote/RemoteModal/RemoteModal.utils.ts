@@ -1,6 +1,7 @@
 import qrcode from 'qrcode-generator'
 
 import type { ClockFormat } from '@shared/clock'
+import { machineTimeZone } from '@shared/zone-time'
 
 import { QR_CELL, QR_MARGIN } from './RemoteModal.constants'
 
@@ -33,4 +34,5 @@ export const seenAt = (at: number, format: ClockFormat, locale?: string): string
     dateStyle: 'medium',
     timeStyle: 'short',
     hourCycle: format === '24h' ? 'h23' : 'h12',
+    timeZone: machineTimeZone(),
   }).format(at)

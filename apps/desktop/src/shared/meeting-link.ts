@@ -1,6 +1,7 @@
 import type { CalendarEvent, CalendarSource } from './calendar'
 import type { CalendarMeeting } from './calendar-overlaps'
 import { quietLine } from './inert-tags'
+import { localFormat } from './local-format'
 import { localIso } from './local-time'
 import { clockWords, HELD_WORDS, guestsWords, personWords, durationWords } from './meeting-words'
 import type { DraftChip } from './message-draft'
@@ -54,7 +55,7 @@ export const MEETING_REFERENCE_NOTE = `${MEETING_NOTE_HEAD} as it was when the p
 
 const DAY = { weekday: 'short', year: 'numeric', month: 'short', day: 'numeric' } as const
 
-const day = new Intl.DateTimeFormat('en-US', DAY)
+const day = localFormat('en-US', DAY)
 
 /** День по дате без часов: она - полночь UTC, и местный пояс сдвинул бы её на сутки. */
 const dateDay = new Intl.DateTimeFormat('en-US', { ...DAY, timeZone: 'UTC' })

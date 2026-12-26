@@ -7,7 +7,7 @@ import { IconButton } from '@agentic-workstation/ui/IconButton'
 
 import styles from '../SettingsDialog.module.scss'
 import type { TimeZonesCardProps } from '../SettingsDialog.types'
-import { gmtLabel, zoneCity, sortedZones } from '../../../../lib/time-zones.utils'
+import { zoneCity, zoneNote, sortedZones } from '../../../../lib/time-zones.utils'
 import { SettingRow } from './SettingRow'
 import { TimeZonePicker } from './TimeZonePicker'
 
@@ -30,7 +30,7 @@ export const TimeZonesCard = ({ zones, onChange }: TimeZonesCardProps) => {
       ) : (
         <div className={styles.rows}>
           {sortedZones(zones, now).map((zone) => (
-            <SettingRow key={zone} label={zoneCity(zone)} description={gmtLabel(now, zone)}>
+            <SettingRow key={zone} label={zoneCity(zone)} description={zoneNote(now, zone)}>
               <IconButton
                 icon={X}
                 size="sm"

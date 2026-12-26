@@ -3,6 +3,7 @@ import {
   Zap,
   Play,
   Plus,
+  Star,
   Search,
   Square,
   Trash2,
@@ -112,6 +113,8 @@ export const ActionsSection = () => {
         <IconButton icon={ArrowUp} variant="primary" label={t('samples.send')} disabled />
         <IconButton icon={Square} variant="danger" label={t('samples.stop')} />
         <IconButton icon={Play} size="sm" label={t('samples.preparing')} busy />
+        <IconButton icon={Star} size="sm" variant="favorite" label={t('samples.star')} />
+        <IconButton icon={Star} size="sm" variant="favorite" label={t('samples.unstar')} active />
       </Specimen>
       <ButtonPlacesSpecimen />
 

@@ -16,6 +16,7 @@ const outlook: CalendarSourceView = {
   profile: 'Work',
   url: 'https://outlook.office.com/calendar/view/week',
   instructions: 'Pick max@client.example.',
+  timeZone: null,
   allowClicks: true,
   signIn: 'entry-1',
   screen: { connectorId: 'c', app: 'JetKVM' },
@@ -30,6 +31,7 @@ describe('SourceModal form (ADR 0177)', () => {
 
     expect(draft).toMatchObject({
       instructions: 'Pick max@client.example.',
+      timeZone: null,
       signIn: 'entry-1',
       screen: { connectorId: 'c', app: 'JetKVM' },
     })

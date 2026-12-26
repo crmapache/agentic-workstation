@@ -51,7 +51,14 @@ export const calendarSources = (calendar: Calendar): SettingSource[] => {
   const prefix = 'calendar/source/'
   const settings = 'calendar/settings/'
   const zone = 'look/zone/'
-  const FIELDS = ['notifyOverlaps', 'workHours', 'workDays', 'reminders', 'morningSync'] as const
+  const FIELDS = [
+    'notifyOverlaps',
+    'workHours',
+    'workDays',
+    'workZone',
+    'reminders',
+    'morningSync',
+  ] as const
 
   return [
     {

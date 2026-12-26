@@ -11,6 +11,7 @@ import { editorNote } from '../../agents/conversation/editor-note'
 import type { Outgoing } from '../../agents/conversation/outbox'
 import { addPersonMessage } from '../../agents/conversation/person-message'
 import { voiceNote } from '../../agents/conversation/voice-note'
+import { takeZoneNote } from '../../agents/conversation/zone-note'
 import { takeReleasedFrame } from '../../agents/history/released-runs'
 import { openCodeOf } from './opencode-conversation'
 import type { OpenCodeHeld } from './opencode-requests'
@@ -132,7 +133,14 @@ export class OpenCodeSession implements AgentSession {
     // Прогон IDE, открытый чатом: рамка о снятой роли - перед первым словом человека.
     const frame = isSlashCommand(text) ? '' : takeReleasedFrame(this.sessionId)
     const body = {
-      text: [frame, shell, text, voice ? voiceNote(voice) : '', editor ? editorNote(editor) : '']
+      text: [
+        frame,
+        shell,
+        text,
+        voice ? voiceNote(voice) : '',
+        isSlashCommand(text) ? '' : takeZoneNote(this),
+        editor ? editorNote(editor) : '',
+      ]
         .filter(Boolean)
         .join('\n\n'),
       files: message.images.map((image, index) => ({

@@ -4,6 +4,7 @@ import type { FeedItem } from '@shared/conversation-feed'
 
 import { splitEditorNote } from '../../agents/conversation/editor-note'
 import { splitVoiceNote } from '../../agents/conversation/voice-note'
+import { withoutZoneNote } from '../../agents/conversation/zone-note'
 import { splitShellText } from '../../agents/shell/shell-text'
 import { OpenCodeFeedBuilder } from './opencode-feed-builder'
 import type { ToolContext } from './opencode-tools'
@@ -60,7 +61,7 @@ const replayUser = (
   steering: boolean,
 ) => {
   const id = text(message, 'id')
-  const { text: said, editor } = splitEditorNote(text(message, 'text'))
+  const { text: said, editor } = splitEditorNote(withoutZoneNote(text(message, 'text')))
   const { text: words, voice } = splitVoiceNote(said)
   const { runs, text: own } = splitShellText(words)
   const attached = records(message['files'])

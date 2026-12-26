@@ -74,6 +74,35 @@ describe('CloudBooks', () => {
     expect(windows.tracker.records()).toEqual([])
   })
 
+  it('the order and the star come to the other computer, next to an edit made there', async () => {
+    const cloud = new FakeCloud()
+    const mac = await machine(cloud)
+    const windows = await machine(cloud)
+    const bank = await mac.secrets.save(loginDraft({ title: 'Bank' }))
+    const mail = await mac.secrets.save(loginDraft({ title: 'Mail' }))
+
+    await mac.sync.syncOnce()
+    await windows.sync.syncOnce()
+
+    // Пока на маке запись несли и отмечали, на втором компьютере ей сменили логин.
+    await mac.secrets.service.move(APP, mail, bank)
+    await mac.secrets.service.setFavorite(APP, mail, true)
+    await windows.secrets.save(
+      loginDraft({ id: mail, title: 'Mail', username: 'new@example.org', password: undefined }),
+    )
+
+    for (const one of [mac, windows, mac]) await one.sync.syncOnce()
+
+    for (const one of [mac, windows]) {
+      const { entries } = await one.secrets.service.view(APP)
+
+      expect(entries.map((entry) => [entry.title, entry.favorite, entry.username])).toEqual([
+        ['Mail', true, 'new@example.org'],
+        ['Bank', false, 'me@example.org'],
+      ])
+    }
+  })
+
   it('a new vault on a computer whose tracker synced long ago pulls the account from the start', async () => {
     const cloud = new FakeCloud()
     const first = await machine(cloud)

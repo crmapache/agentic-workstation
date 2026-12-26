@@ -7,15 +7,16 @@ import { ChoiceField } from '@agentic-workstation/ui/ChoiceField'
 import { TextArea } from '@agentic-workstation/ui/TextArea'
 
 import styles from '../SourceModal.module.scss'
-import type { SourceFieldsProps } from '../SourceModal.types'
+import type { AiFieldsProps } from '../SourceModal.types'
 import { modelChoices, providerChoices } from '../../../../lib/provider-choices'
 import { useProviders } from '../../../../state/providers.queries'
+import { CalendarZoneField } from './CalendarZoneField'
 
 /**
- * Чтение ИИ: инструкции человека о своём календаре, на сколько недель вперёд и кто читает.
+ * Чтение ИИ: инструкции человека о своём календаре, его пояс, на сколько недель вперёд и кто читает.
  * Провайдер, не прошедший проверку чтения календаря, погашен с причиной.
  */
-export const AiFields = ({ form, onChange }: SourceFieldsProps) => {
+export const AiFields = ({ form, onChange, readIn }: AiFieldsProps) => {
   const { t } = useTranslation()
   const providers = useProviders().data ?? []
   const provider = providers.find((one) => one.id === form.provider) ?? null
@@ -37,6 +38,7 @@ export const AiFields = ({ form, onChange }: SourceFieldsProps) => {
         value={form.instructions}
         onChange={(instructions) => onChange({ instructions })}
       />
+      <CalendarZoneField form={form} onChange={onChange} readIn={readIn} />
       <div className={styles.row}>
         <div className={styles.grow}>
           <ChoiceField

@@ -1,4 +1,4 @@
-import { MINUTE_MS } from './time-units'
+import { DAY_MS, MINUTE_MS } from './time-units'
 
 /** Смещение пояса в момент: «-06:00». Правила поясов и летнего времени знает Intl. */
 export const offsetAt = (moment: Date, timeZone: string): string => {
@@ -32,9 +32,27 @@ export const isTimeZone = (timeZone: string): boolean => {
   }
 }
 
-/** Пояс этого компьютера («America/Costa_Rica»). */
+/** Столько пояс компьютера не переспрашивают: спросить Intl дороже, чем написать час. */
+const ZONE_FRESH_MS = 1000
+
+let known = { zone: '', at: Number.NEGATIVE_INFINITY }
+
+/** Пояс этого компьютера прямо сейчас, мимо памяти: сторожу смены пояса (ADR 0293). */
+export const readMachineTimeZone = (): string => {
+  // eslint-disable-next-line no-restricted-syntax -- единственное место, где пояс и спрашивают
+  const zone = new Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
+
+  known = { zone, at: Date.now() }
+
+  return zone
+}
+
+/**
+ * Пояс этого компьютера («America/Costa_Rica»). Он меняется на ходу (перелёт, настройка системы),
+ * поэтому в постоянную его не кладут: зовут каждый раз, а память здесь - на секунду.
+ */
 export const machineTimeZone = (): string =>
-  new Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
+  Math.abs(Date.now() - known.at) < ZONE_FRESH_MS ? known.zone : readMachineTimeZone()
 
 /** Смещение пояса от UTC в момент, минуты: Мадрид зимой - 60. */
 export const offsetMinutesAt = (ms: number, timeZone: string): number =>
@@ -52,6 +70,10 @@ export const wallClockAt = (ms: number, timeZone: string): WallClock => {
     minutes: wall.getUTCHours() * 60 + wall.getUTCMinutes(),
   }
 }
+
+/** Дата через days дней: «2026-12-31» и 1 - «2027-01-01». */
+export const shiftDay = (day: string, days: number): string =>
+  new Date(Date.parse(`${day}T00:00:00Z`) + days * DAY_MS).toISOString().slice(0, 10)
 
 const WALL_TIME = /^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2}))?$/
 

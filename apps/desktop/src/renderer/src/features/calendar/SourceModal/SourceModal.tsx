@@ -65,7 +65,7 @@ export const SourceModal = ({ sourceId }: SourceModalProps) => {
         {!source && <KindPicker form={form} onChange={change} />}
         <CommonFields form={form} onChange={change} />
         <KindFields form={form} onChange={change} editing={source !== null} />
-        {isAi && <AiFields form={form} onChange={change} />}
+        {isAi && <AiFields form={form} onChange={change} readIn={source?.sync.zone ?? null} />}
       </div>
     </Modal>
   )

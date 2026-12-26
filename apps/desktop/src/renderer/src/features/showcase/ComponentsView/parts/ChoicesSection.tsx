@@ -26,6 +26,7 @@ import { ShowcaseSection } from '../../ShowcaseSection/ShowcaseSection'
 import { Specimen } from '../../Specimen/Specimen'
 import { DatePickerSpecimens } from './DatePickerSpecimens'
 import { PresetChipsSpecimen } from './PresetChipsSpecimen'
+import { SearchMenuSpecimen } from './SearchMenuSpecimen'
 import { TabStripSpecimen } from './TabStripSpecimen'
 
 /**
@@ -192,6 +193,8 @@ export const ChoicesSection = () => {
           </Menu>
         </div>
       </Specimen>
+
+      <SearchMenuSpecimen />
 
       <DatePickerSpecimens />
     </ShowcaseSection>

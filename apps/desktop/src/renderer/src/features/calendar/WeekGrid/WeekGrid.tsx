@@ -1,17 +1,18 @@
 import { useRef } from 'react'
 import { clsx } from 'clsx'
 
-import { isWorkDay } from '@shared/calendar-settings'
+import { isDayOff, minuteInDay, workStartMinute } from '@shared/work-time'
 
-import { blocksOn, startOfDay, weekdayLabel } from '../calendar.utils'
+import { workOn, addDays, blocksOn, startOfDay, weekdayLabel } from '../calendar.utils'
 import { gridHourLabel } from '../../../lib/dates.utils'
 import { useClockFormat } from '../../../state/ide-prefs.queries'
-import { HOURS } from './WeekGrid.constants'
+import { HOURS, PERIOD_NOON_MS } from './WeekGrid.constants'
 import { useScrollToMorning } from './WeekGrid.hooks'
 import styles from './WeekGrid.module.scss'
 import type { WeekGridProps } from './WeekGrid.types'
 import { AllDayRow } from './parts/AllDayRow'
 import { DayColumn } from './parts/DayColumn'
+import { ZoneLabel } from './parts/ZoneLabel'
 
 /**
  * Сетка недели или дня: шапка дней, полоса «весь день», часы и колонки дней со встречами.
@@ -31,20 +32,20 @@ export const WeekGrid = ({
   const scroller = useRef<HTMLDivElement>(null)
   const today = startOfDay(now)
   const colorOf = (sourceId: string) => sources.find((source) => source.id === sourceId)?.color ?? 0
-  const isDayOff = (day: number) => !isWorkDay(settings, day)
+  const dayOff = (day: number) => isDayOff(settings, day, addDays(day, 1))
 
-  useScrollToMorning(scroller, settings.workHours.from)
+  useScrollToMorning(scroller, workStartMinute(settings, now))
 
   return (
     <div className={clsx(styles.grid, period.days.length === 1 && styles.single)}>
       <div className={styles.head}>
-        <span className={styles.gutter} />
+        <ZoneLabel at={period.from + PERIOD_NOON_MS} />
         {period.days.map((day) => (
           <span
             key={day}
             className={clsx(
               styles.dayName,
-              isDayOff(day) && styles.dayOff,
+              dayOff(day) && styles.dayOff,
               day === today && styles.today,
             )}>
             <span className={styles.weekday}>{weekdayLabel(day)}</span>
@@ -58,7 +59,7 @@ export const WeekGrid = ({
         meetings={meetings}
         now={now}
         colorOf={colorOf}
-        isDayOff={isDayOff}
+        isDayOff={dayOff}
         onOpen={onOpen}
       />
       <div ref={scroller} className={styles.scroller}>
@@ -76,8 +77,9 @@ export const WeekGrid = ({
             <DayColumn
               key={day}
               blocks={blocksOn(meetings, overlaps, day)}
-              work={isDayOff(day) ? null : settings.workHours}
-              nowMinute={day === today ? Math.floor((now - day) / 60_000) : null}
+              work={workOn(settings, day)}
+              dayOff={dayOff(day)}
+              nowMinute={day === today ? minuteInDay(now, day, addDays(day, 1)) : null}
               now={now}
               colorOf={colorOf}
               onOpen={onOpen}

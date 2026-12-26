@@ -3,32 +3,15 @@ import { randomUUID } from 'node:crypto'
 import type { CalendarSource, CalendarFailure, CalendarSourceView } from '@shared/calendar'
 import { isAiSourceKind } from '@shared/calendar'
 import type { CalendarSettings } from '@shared/calendar-settings'
-import { isWorkDay } from '@shared/calendar-settings'
 import type { InboxItem } from '@shared/inbox'
+import { workDayAt, isWorkTime, workDayStart } from '@shared/work-time'
 
 import { action, blankItem } from '../inbox/inbox-items'
-import { localMidnight } from './calendar-window'
 import { isScreenWorthy } from './ai/calendar-ai-grant'
 
-/** Дата дня на часах этого компьютера: «2026-11-24». */
-export const localDay = (now: number): string => {
-  const date = new Date(now)
-  const pad = (value: number) => String(value).padStart(2, '0')
-
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
-}
-
-/** Идёт ли рабочее время: рабочий день и час внутри рабочих часов. */
-export const isWorkTime = (settings: CalendarSettings, now: number): boolean => {
-  const date = new Date(now)
-  const minute = date.getHours() * 60 + date.getMinutes()
-  const { from, to } = settings.workHours
-
-  return isWorkDay(settings, localMidnight(now)) && minute >= from && minute < to
-}
-
 /**
- * Пора ли утреннему синку: рабочий день, рабочее время идёт, а сегодня его ещё не было.
+ * Пора ли утреннему синку: рабочий день, рабочее время идёт, а сегодня его ещё не было. «Сегодня» -
+ * по часам пояса работы (ADR 0293): местная полночь бывает посреди рабочего дня, и синк шёл бы дважды.
  * IDE открыли к обеду - синк тогда же; после конца рабочего дня - уже завтра. Ответ - дата
  * дня, которую запомнить, или null.
  */
@@ -37,7 +20,7 @@ export const morningDue = (
   morningOn: string,
   now: number,
 ): string | null => {
-  const today = localDay(now)
+  const today = workDayAt(settings, now)
 
   if (settings.morningSync === 'off' || morningOn === today) return null
 
@@ -55,7 +38,7 @@ export const morningPlan = (
   lastOkAt: (id: string) => number | null,
   now: number,
 ): { read: CalendarSource[]; remind: CalendarSource[] } => {
-  const today = localMidnight(now)
+  const today = workDayStart(settings, now)
   const stale = sources.filter(
     (source) => isAiSourceKind(source.kind) && (lastOkAt(source.id) ?? 0) < today,
   )
@@ -90,8 +73,12 @@ export const AWAY_CARD = 'calendar-away:'
  * браузере с запасным путём, чей браузер сегодня уже сказал «не вышло». После перезапуска IDE
  * часы снова ждут для них человека, а не забывают их до завтра.
  */
-export const leftForScreen = (source: CalendarSourceView, now: number): boolean => {
-  const today = localMidnight(now)
+export const leftForScreen = (
+  settings: CalendarSettings,
+  source: CalendarSourceView,
+  now: number,
+): boolean => {
+  const today = workDayStart(settings, now)
   const { sync } = source
 
   if ((sync.lastOkAt ?? 0) >= today || !isAiSourceKind(source.kind)) return false
@@ -110,9 +97,9 @@ export const leftForScreen = (source: CalendarSourceView, now: number): boolean 
  * Экран ждёт человека (ADR 0177): ИИ прочитает его сам, когда человек отойдёт от компьютера, или
  * сразу по кнопке Sync.
  */
-export const awayCard = (sources: readonly CalendarSource[], now: number): InboxItem =>
+export const awayCard = (sources: readonly CalendarSource[], day: string): InboxItem =>
   blankItem({
-    id: `${AWAY_CARD}${localDay(now)}:${randomUUID().slice(0, 8)}`,
+    id: `${AWAY_CARD}${day}:${randomUUID().slice(0, 8)}`,
     kind: 'reminder',
     tone: 'info',
     title:

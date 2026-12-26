@@ -88,12 +88,38 @@
   font-size: var(--font-size-sm);
 }
 
-// Плитки сеткой, как у коннекторов: колонок сколько влезет, но не меньше двух.
+// Плитки сеткой, как у коннекторов: колонок сколько влезет, но не меньше двух. Ряды одной высоты -
+// этого ждёт перетаскивание (useGridDrag): заметка без строки логина ниже входа, и ряд, сменивший
+// высоту после переноса, дёрнул бы всё под собой.
 .grid {
   display: grid;
   grid-template-columns: repeat(
     auto-fill,
     minmax(min(var(--size-tile-min), calc((100% - var(--space-3)) / 2)), 1fr)
   );
+  grid-auto-rows: 1fr;
   gap: var(--space-3);
+}
+
+// Место плитки: соседи уступают его несомой переходом сдвига.
+.slot {
+  position: relative;
+  display: grid;
+  min-width: 0;
+  transition: transform var(--duration-normal) var(--easing-standard);
+}
+
+// Несомая едет за рукой без задержки, брошенная доезжает переходом - обе поверх соседей.
+.lifted,
+.dropped {
+  z-index: var(--z-sticky);
+}
+
+.lifted {
+  transition: none;
+}
+
+// Пришёл новый порядок: плитки уже стоят на своих местах, сдвиги снимаются без перехода.
+.grid[data-landing] > * {
+  transition: none;
 }

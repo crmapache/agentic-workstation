@@ -22,3 +22,14 @@ export const autoScrollStep = (
 
   return 0
 }
+
+/** Сколько узел сейчас сдвинут от своего места - у браузера, с учётом идущего перехода. */
+export const liveShift = (node: HTMLElement): { x: number; y: number } => {
+  const { transform } = getComputedStyle(node)
+
+  if (!transform || transform === 'none') return { x: 0, y: 0 }
+
+  const { m41, m42 } = new DOMMatrixReadOnly(transform)
+
+  return { x: m41, y: m42 }
+}

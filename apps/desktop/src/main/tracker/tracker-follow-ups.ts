@@ -1,5 +1,5 @@
+import { byRank, rankBetween } from '../cloud/sync-rank'
 import type { TrackerBook } from './tracker-book'
-import { byRank, rankBetween } from './tracker-rank'
 import type { TrackerRecord } from './tracker-records'
 import { refOf, textOf, isAlive } from './tracker-records'
 import { blockerIdsOf } from './tracker-tree'

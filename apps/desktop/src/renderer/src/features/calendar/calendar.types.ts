@@ -35,3 +35,6 @@ export type DayBlock = {
 
 /** Общее время накладки внутри блока встречи: верх и высота - доли высоты блока. */
 export type ClashZone = { top: number; height: number; soft: boolean }
+
+/** Рабочее время на колонке дня, минуты её суток. */
+export type WorkSpan = { from: number; to: number }

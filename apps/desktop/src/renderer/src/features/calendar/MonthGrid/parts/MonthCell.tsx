@@ -6,7 +6,7 @@ import type { MonthCellProps } from '../MonthGrid.types'
 import { MONTH_CELL_EVENTS } from '../../calendar.constants'
 import { useCalendarStore } from '../../calendar.store'
 import { isPastMeeting } from '../../calendar.utils'
-import { clockLabel, fullDayLabel } from '../../../../lib/dates.utils'
+import { isoDay, clockLabel, fullDayLabel } from '../../../../lib/dates.utils'
 import { useClockFormat } from '../../../../state/ide-prefs.queries'
 
 /**
@@ -32,7 +32,7 @@ export const MonthCell = ({
   const more = meetings.length - shown.length
 
   const handleDay = () => {
-    setAnchor(day)
+    setAnchor(isoDay(day))
     setMode('day')
   }
 

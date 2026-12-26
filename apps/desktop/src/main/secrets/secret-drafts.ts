@@ -105,9 +105,12 @@ export const draftValues = (
     if (!SECRET_KINDS.includes(draft.kind) || !SECRET_ACCESS.includes(draft.access))
       throw new DraftError('badName')
 
+    const target = { place: placeOfScope(draft.scope, place), folder: draft.folder ?? '' }
+    // Место считается среди соседей: в другой папке прежнее ничего не значит, и запись встаёт по алфавиту.
+    const isElsewhere = current?.place !== target.place || current.folder !== target.folder
     const values: Record<string, unknown> = {
-      place: placeOfScope(draft.scope, place),
-      folder: draft.folder ?? '',
+      ...target,
+      ...(current?.rank && isElsewhere ? { rank: '' } : {}),
       type: current?.kind ?? draft.kind,
       // Незнакомый значок не отказ: его выбрали в версии новее, и здесь он встанет подобранным.
       icon: limited(draft.icon ?? '', SECRET_LIMITS.icon),

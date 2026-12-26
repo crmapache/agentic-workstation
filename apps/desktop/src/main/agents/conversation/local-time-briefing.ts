@@ -1,4 +1,4 @@
-import { offsetAt } from '@shared/zone-time'
+import { offsetAt, machineTimeZone } from '@shared/zone-time'
 
 /**
  * Пояс человека для модели (ADR 0132). Команды, журналы, серверы и API печатают время в UTC, и
@@ -6,10 +6,6 @@ import { offsetAt } from '@shared/zone-time'
  * нужно «в 10:43». Сама она пояса не знает - CLI даёт ей только дату. Поэтому IDE называет пояс
  * каждой сессии, которую поднимает, и просит писать время в нём.
  */
-
-/** Пояс этого компьютера (IANA); Intl без пояса - UTC. */
-export const machineTimeZone = (): string =>
-  Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
 
 /**
  * Строка указаний про пояс. Одна строка без кавычек и апострофов: она уходит и аргументом

@@ -1,5 +1,7 @@
 import { Flag, Link, Workflow, CircleCheck, CalendarDays } from 'lucide-react'
 
+import { localFormat } from '@shared/local-format'
+
 import type { BarChartPoint } from '@agentic-workstation/ui/BarChart.types'
 import type { CalendarHeatmapDay } from '@agentic-workstation/ui/CalendarHeatmap.types'
 import type { MarkSteps } from '@agentic-workstation/ui/ChartTip.types'
@@ -240,7 +242,7 @@ const WEEK_DAY_SCALES: readonly number[] = [0.3, 1, 1.4, 0.8, 1.2, 0.9, 0.4]
 /** Первый день недели образца - воскресенье 8 ноября 2026: выходные по обоим краям. */
 const WEEK_SAMPLE_START = new Date(2026, 10, 8)
 
-const WEEK_SAMPLE_DAY = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric' })
+const WEEK_SAMPLE_DAY = localFormat('en-US', { month: 'short', day: 'numeric' })
 
 /** Неделя по часам: сутки за линией, дата - под полднем, выходные - полосой. */
 export const BAR_WEEK_SAMPLES: readonly BarChartPoint[] = WEEK_DAY_SCALES.flatMap((scale, day) =>
@@ -289,6 +291,14 @@ export const CHART_TIP_STEPS: MarkSteps = { across: 1, down: null }
 /** Данные единственной метки образца: не меняются, метка ищется один раз. */
 export const CHART_TIP_MARKS = [0] as const
 
+/** Варианты меню с поиском - имена поясов, данные, а не текст интерфейса. */
+export const SEARCH_MENU_SAMPLES = [
+  { value: 'est', label: 'Eastern Time', description: 'EST / EDT · New York' },
+  { value: 'cst', label: 'Central Time', description: 'CST / CDT · Chicago' },
+  { value: 'cet', label: 'Central European Time', description: 'CET / CEST · Berlin' },
+  { value: 'madrid', label: 'Madrid', description: 'Spain · CET' },
+] as const
+
 /** Варианты поля выбора в витрине - имена провайдеров, как в окне запуска сценария. */
 export const SELECT_SAMPLES = ['Claude Code', 'Codex', 'Gemini CLI'] as const
 
@@ -303,9 +313,9 @@ export const TIME_SAMPLE_AT = 9 * 60 + 30
 
 export const DATE_SAMPLE_MIN = new Date(2026, 9, 20).getTime()
 
-const DATE_SAMPLE_MONTH = new Intl.DateTimeFormat('en-US', { month: 'long', year: 'numeric' })
+const DATE_SAMPLE_MONTH = localFormat('en-US', { month: 'long', year: 'numeric' })
 
-const DATE_SAMPLE_DAY = new Intl.DateTimeFormat('en-US', {
+const DATE_SAMPLE_DAY = localFormat('en-US', {
   weekday: 'short',
   month: 'short',
   day: 'numeric',

@@ -14,6 +14,7 @@ const outlook: Extract<AiSource, { kind: 'ai-browser' }> = {
   profile: 'Work',
   url: 'https://outlook.office.com/calendar/view/week',
   instructions: '',
+  timeZone: null,
   allowClicks: false,
   signIn: 'entry-1',
   screen: null,

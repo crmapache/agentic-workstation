@@ -1,3 +1,4 @@
+import { localFormat } from '@shared/local-format'
 import { DAY_MS } from '@shared/time-units'
 
 import type { CalendarHeatmapDay } from '@agentic-workstation/ui/CalendarHeatmap.types'
@@ -7,7 +8,7 @@ import { weekdayDayLabel } from '../../../lib/dates.utils'
 /** Недель в образце календаря - год, как у GitHub. */
 const SAMPLE_WEEKS = 53
 
-const MONTH = new Intl.DateTimeFormat('en-US', { month: 'short' })
+const MONTH = localFormat('en-US', { month: 'short' })
 
 /**
  * Год дней для образца календаря с понедельника 10 ноября 2025: число дня - минуты из
@@ -28,7 +29,7 @@ export const calendarSample = (activity: (index: number) => number): CalendarHea
     }
   })
 
-const SHORT_DAY = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric' })
+const SHORT_DAY = localFormat('en-US', { month: 'short', day: 'numeric' })
 
 /** Понедельник недели образца листания: «сегодня» образца (14 ноября 2026) - в неделе 0. */
 const sampleWeekStart = (offset: number): Date => new Date(2026, 10, 9 + offset * 7)

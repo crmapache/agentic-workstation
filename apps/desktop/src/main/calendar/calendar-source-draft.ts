@@ -4,8 +4,8 @@ import { icsUrl, icsMask } from '@shared/calendar-parse'
 import type { Vault } from '../storage/vault'
 import { icsSecretKey } from './calendar-store'
 
-/** Поля, от которых зависит, что читается: их смена - новый снимок с нуля. */
-const specKey = (source: CalendarSource | CalendarSourceDraft): string => {
+/** Поля, от которых зависит чтение: их правка - прочитать заново. */
+const specKey = (source: CalendarSource): string => {
   const {
     id: _id,
     name: _name,
@@ -19,13 +19,37 @@ const specKey = (source: CalendarSource | CalendarSourceDraft): string => {
   return JSON.stringify(spec)
 }
 
+/**
+ * Какой это календарь: аккаунт, страница в профиле Chrome, приложение. Только их смена делает прежние
+ * встречи чужими. Инструкции, вход, пояс, запасной экран, недели и кто читает - это «как читать»: снимок
+ * остаётся. ИИ читает только вперёд, и стёртое прошлое взять было бы неоткуда (ADR 0293).
+ */
+const placeKey = (source: CalendarSource): string => {
+  switch (source.kind) {
+    case 'google':
+      return JSON.stringify([source.connectorId, source.calendarIds])
+    case 'ics':
+      return source.urlMask
+    case 'ai-browser':
+      return JSON.stringify([source.profile, source.url])
+    case 'ai-screen':
+      return source.app
+  }
+}
+
 export type DraftResult =
-  | { ok: true; source: CalendarSource; changed: boolean }
+  | {
+      ok: true
+      source: CalendarSource
+      /** Поменялось что-то в чтении: источник пора прочитать заново. */
+      changed: boolean
+      /** Это уже другой календарь: прежние встречи - не его. */
+      replaced: boolean
+    }
   | { ok: false; code: 'invalid' | 'vault-unavailable' }
 
 /**
  * Источник из формы: у ICS полная ссылка уходит в хранилище секретов, в источник - маска хоста.
- * changed - поменялось, что читается (новый, другой календарь или адрес).
  */
 export const sourceOfDraft = async (
   draft: CalendarSourceDraft,
@@ -52,13 +76,17 @@ export const sourceOfDraft = async (
     source = { ...draft, id }
   }
 
+  const replaced =
+    !previous ||
+    previous.needsSetup === true ||
+    previous.kind !== source.kind ||
+    placeKey(previous) !== placeKey(source) ||
+    (draft.kind === 'ics' && draft.url !== '')
+
   return {
     ok: true,
     source,
-    changed:
-      !previous ||
-      previous.needsSetup === true ||
-      specKey(previous) !== specKey(source) ||
-      (draft.kind === 'ics' && draft.url !== ''),
+    changed: replaced || specKey(previous) !== specKey(source),
+    replaced,
   }
 }

@@ -61,9 +61,7 @@ export const ProjectTabs = ({ callsOf, workOf }: ProjectTabsProps) => {
                   calls={callsOf?.(project.rootPath) ?? NO_CALLS}
                   work={workOf?.(project.rootPath) ?? NO_WORK}
                   lifted={view.draggedId === project.id}
-                  offset={
-                    view.draggedId === project.id ? view.offset : (view.shifts[project.id] ?? null)
-                  }
+                  offset={view.shifts[project.id] ?? null}
                   register={drag.register}
                   onPress={drag.onPress}
                   onActivate={activateProject}

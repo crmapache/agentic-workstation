@@ -94,7 +94,3 @@ export const landingOffset = (slots: readonly TabSlot[], from: number, place: nu
     ? target.start + target.size - (carried.start + carried.size)
     : target.start - carried.start
 }
-
-/** Перед какой вкладкой встать, чтобы оказаться на месте place; null - в конец ряда. */
-export const beforeOf = (ids: readonly string[], from: number, place: number): string | null =>
-  ids.filter((_, index) => index !== from)[place] ?? null

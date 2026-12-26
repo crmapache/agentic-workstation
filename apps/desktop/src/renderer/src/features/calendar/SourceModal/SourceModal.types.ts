@@ -26,6 +26,8 @@ export type SourceForm = {
   app: string
   /** Как читать этот календарь - слова человека для ИИ. */
   instructions: string
+  /** Пояс, в котором календарь показывает время; пусто - как скажет сама страница. */
+  timeZone: string
   allowClicks: boolean
   /** Общая запись входа хранилища (id); пусто - не входить. */
   signIn: string
@@ -42,6 +44,19 @@ export type SourceForm = {
 export type SourceFieldsProps = {
   form: SourceForm
   onChange: (patch: Partial<SourceForm>) => void
+}
+
+export type AiFieldsProps = SourceFieldsProps & {
+  /** В каком поясе календарь прочитан в прошлый раз; ещё не читан - null. */
+  readIn: string | null
+}
+
+export type CalendarZoneFieldProps = AiFieldsProps
+
+export type CalendarZoneMenuProps = {
+  /** Выбранный пояс; пусто - как показывает календарь. */
+  value: string
+  onPick: (timeZone: string) => void
 }
 
 export type KindFieldsProps = SourceFieldsProps & {

@@ -135,11 +135,6 @@ export class RecordBook<K extends string> extends SyncBook<K, BookState> {
     return this.add(kind, values, options.silent ?? false, options.id)
   }
 
-  /** Сообщить о пачке тихих правок разом: одна перерисовка и одна отправка вместо десятка. */
-  commit() {
-    this.changed('local')
-  }
-
   upload(fileId: string): UploadLink | null {
     return this.state.uploads[fileId] ?? null
   }

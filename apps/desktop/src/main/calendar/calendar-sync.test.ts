@@ -34,6 +34,7 @@ const outlook: CalendarSourceDraft = {
   profile: 'Work',
   url: 'https://outlook.office.com/calendar/view/week',
   instructions: 'The laptop shows Outlook in the KVM window.',
+  timeZone: null,
   allowClicks: true,
   signIn: null,
   screen: { connectorId: 'c', app: 'JetKVM' },

@@ -1,6 +1,7 @@
 import type { CSSProperties } from 'react'
 
 import type {
+  CalendarWire,
   CalendarSourceWire,
   CalendarMeetingWire,
   CalendarOverlapWire,
@@ -16,13 +17,44 @@ import {
 } from './calendar.constants'
 import type { DayBlock, StatusTag, SyncSummary } from './calendar.types'
 
-const MINUTE_MS = 60_000
-
 /** Сутки дня по часам телефона: [местная полночь, следующая полночь). */
 export const dayBounds = (day: string): { from: number; to: number } => ({
   from: midnightOf(day),
   to: midnightOf(addDays(day, 1)),
 })
+
+/** Минута дня момента now. */
+export const minuteOfDay = (now: number): number => {
+  const at = new Date(now)
+
+  return at.getHours() * 60 + at.getMinutes()
+}
+
+/**
+ * Минута суток дня, на которой стоит момент: до него - 0, после - 1440. По часам, а не по прошедшему с
+ * полуночи: в день перевода стрелок встреча в 10:00 иначе вставала бы на 9:00 (как в окне, ADR 0293).
+ */
+const minuteIn = (day: string, ms: number): number => {
+  const { from, to } = dayBounds(day)
+
+  if (ms <= from) return 0
+
+  return ms >= to ? DAY_MINUTES : minuteOfDay(ms)
+}
+
+/** Рабочее время дня отрезками его минут; выходной - пусто. Пояс работы, если он свой, посчитала IDE. */
+export const workOn = (
+  { workDays, workHours, workSpans }: Pick<CalendarWire, 'workDays' | 'workHours' | 'workSpans'>,
+  day: string,
+): { from: number; to: number }[] => {
+  if (!workSpans) {
+    return workDays.includes(new Date(midnightOf(day)).getDay()) ? [workHours] : []
+  }
+
+  return workSpans
+    .map((span) => ({ from: minuteIn(day, span.from), to: minuteIn(day, span.to) }))
+    .filter((span) => span.to > span.from)
+}
 
 /** События на весь день, задевающие день: даты сравниваются строкой, пояс не важен. */
 export const allDayOn = (meetings: readonly CalendarMeetingWire[], day: string) =>
@@ -80,21 +112,16 @@ export const blocksOn = (
   overlaps: readonly CalendarOverlapWire[],
   day: string,
 ): DayBlock[] => {
-  const { from } = dayBounds(day)
-  const minuteOf = (ms: number) => Math.round((ms - from) / MINUTE_MS)
   const clash = clashesOf(overlaps)
   const fragments = timedOn(meetings, day)
     .map((meeting) => {
-      const start = Math.max(0, minuteOf(meeting.start))
+      const start = minuteIn(day, meeting.start)
       const startMinute = Math.min(start, DAY_MINUTES - MIN_BLOCK_MINUTES)
 
       return {
         meeting,
         startMinute,
-        endMinute: Math.max(
-          Math.min(DAY_MINUTES, minuteOf(meeting.end)),
-          startMinute + MIN_BLOCK_MINUTES,
-        ),
+        endMinute: Math.max(minuteIn(day, meeting.end), startMinute + MIN_BLOCK_MINUTES),
       }
     })
     .sort((a, b) => a.startMinute - b.startMinute || b.endMinute - a.endMinute)
@@ -188,17 +215,13 @@ export const scrollMinuteOf = (
   today: string,
 ): number => {
   if (day === today) {
-    return Math.max(0, Math.round((now - midnightOf(day)) / MINUTE_MS) - SCROLL_BEFORE_NOW_MINUTES)
+    return Math.max(0, minuteOfDay(now) - SCROLL_BEFORE_NOW_MINUTES)
   }
 
   const first = Math.min(workFrom, ...blocks.map((block) => block.startMinute))
 
   return Math.max(0, first - SCROLL_BEFORE_MINUTES)
 }
-
-/** Минута дня момента now. */
-export const minuteOfDay = (now: number, day: string): number =>
-  Math.round((now - midnightOf(day)) / MINUTE_MS)
 
 const percent = (minutes: number): string => `${(minutes / DAY_MINUTES) * 100}%`
 

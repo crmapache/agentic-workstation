@@ -1,6 +1,6 @@
 import { dayGroupOf } from '@shared/tracker-days'
 
-import { byRank } from './tracker-rank'
+import { byRank } from '../cloud/sync-rank'
 import type { RecordKind, TrackerRecord } from './tracker-records'
 import { refOf, textOf, isAlive, valueOf, dueDateOf } from './tracker-records'
 

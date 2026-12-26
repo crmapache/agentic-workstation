@@ -195,3 +195,32 @@ export const dueVerdict = (
  */
 export const afterDue = (task: Pick<Task, 'schedule'>, now: number): number =>
   nextDue(task.schedule, now)
+
+/** Местный день момента, YYYY-MM-DD: так разовый запуск хранит свою дату. */
+const dayOf = (moment: Date): string =>
+  [
+    moment.getFullYear(),
+    String(moment.getMonth() + 1).padStart(2, '0'),
+    String(moment.getDate()).padStart(2, '0'),
+  ].join('-')
+
+/**
+ * Задание после смены пояса компьютера (ADR 0293). Ритм живёт по местным часам: «каждый день в 9:00»
+ * - девять утра там, где компьютер теперь, и пропуск ближайшего срока едет за сроком. Разовый - это
+ * момент («через три часа», «перед звонком»): он остаётся собой, а день и час в форме пишутся
+ * по-новому. Срок, который уже пришёл, не трогается: его берёт ближайший удар часов.
+ */
+export const inNewZone = (task: Task, now: number): Task => {
+  if (task.kind !== 'schedule' || !task.enabled || task.nextAt <= now) return task
+
+  if (task.schedule.repeat === 'once') {
+    const moment = new Date(task.nextAt)
+    const at = moment.getHours() * 60 + moment.getMinutes()
+
+    return { ...task, schedule: { ...task.schedule, date: dayOf(moment), at } }
+  }
+
+  const nextAt = afterDue(task, now)
+
+  return { ...task, nextAt, skipAt: task.skipAt === task.nextAt ? nextAt : task.skipAt }
+}

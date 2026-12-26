@@ -15,6 +15,7 @@ import { withLocalTime } from '../../agents/conversation/local-time-briefing'
 import type { Outgoing } from '../../agents/conversation/outbox'
 import { addPersonMessage } from '../../agents/conversation/person-message'
 import { voiceNote } from '../../agents/conversation/voice-note'
+import { takeZoneNote } from '../../agents/conversation/zone-note'
 import { releasedBriefing, takeReleasedFrame } from '../../agents/history/released-runs'
 import { askTabTitle } from '../../agents/tabs/model-title'
 import type { CodexSkill, CodexCommand } from './codex-commands'
@@ -66,6 +67,7 @@ const inputOf = (
   message: Outgoing,
   editor: EditorRef | null,
   voice: VoiceOutgoing | null,
+  zone: string,
 ) => [
   ...(text ? [textItem(text)] : []),
   ...message.images.map((image) => ({
@@ -73,6 +75,7 @@ const inputOf = (
     url: `data:${image.mediaType};base64,${image.data}`,
   })),
   ...(voice ? [textItem(voiceNote(voice))] : []),
+  ...(zone ? [textItem(zone)] : []),
   ...(editor ? [textItem(editorNote(editor))] : []),
 ]
 
@@ -217,13 +220,20 @@ export class CodexSession implements AgentSession {
       return this.call(...threadCommand(this.threadId, command))
     }
 
+    const zone = isSlashCommand(text) ? '' : takeZoneNote(this)
     const input =
       command?.kind === 'skill'
         ? [
             { type: 'skill', name: command.skill.name, path: command.skill.path },
-            ...inputOf([shell, command.rest].filter(Boolean).join('\n\n'), message, editor, voice),
+            ...inputOf(
+              [shell, command.rest].filter(Boolean).join('\n\n'),
+              message,
+              editor,
+              voice,
+              zone,
+            ),
           ]
-        : inputOf([shell, text].filter(Boolean).join('\n\n'), message, editor, voice)
+        : inputOf([shell, text].filter(Boolean).join('\n\n'), message, editor, voice, zone)
 
     if (steering && this.turnId) {
       this.call('turn/steer', {

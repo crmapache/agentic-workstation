@@ -47,7 +47,7 @@
 релиз с окном до 12:00, вторым - табель со сроком сегодня; P2 без срока ушёл ниже. Большую группу с
 длинными описаниями и логом не мерили; потолок ожидания одного провайдера - 8 минут.
 
-Правила держат тесты `tracker-sorts.test.ts`, `tracker-sort-order.test.ts` и `tracker-rank.test.ts`:
+Правила держат тесты `tracker-sorts.test.ts`, `tracker-sort-order.test.ts` и `sync-rank.test.ts`:
 `pnpm --filter @agentic-workstation/desktop exec vitest run src/main/tracker`.
 
 ## Последствия

@@ -8,9 +8,8 @@ import type {
 
 import styles from '../CalendarScreen.module.scss'
 import type { DayBlock } from '../../calendar.types'
-import { spanStyle, minuteOfDay } from '../../calendar.utils'
+import { workOn, spanStyle, minuteOfDay } from '../../calendar.utils'
 import { hourOf } from '../../../../lib/clock.utils'
-import { midnightOf } from '../../../../lib/days.utils'
 import { EventBlock } from './EventBlock'
 
 const HOURS = Array.from({ length: 24 }, (_, hour) => hour)
@@ -38,7 +37,6 @@ export const DayGrid = ({
   onOpen: (meeting: CalendarMeetingWire) => void
 }) => {
   const { t } = useTranslation()
-  const workDay = data.workDays.includes(new Date(midnightOf(day)).getDay())
 
   return (
     <div ref={gridRef} className={styles.grid} role="list" aria-label={t('calendar.hours')}>
@@ -57,14 +55,15 @@ export const DayGrid = ({
         {HOURS.map((hour) => (
           <span key={hour} className={styles.line} aria-hidden />
         ))}
-        {workDay && (
+        {workOn(data, day).map((span) => (
           <span
+            key={span.from}
             className={styles.work}
             aria-hidden
             // eslint-disable-next-line no-restricted-syntax -- рабочее время задаёт человек в настройках IDE
-            style={spanStyle(data.workHours.from, data.workHours.to)}
+            style={spanStyle(span.from, span.to)}
           />
-        )}
+        ))}
         {blocks.map((block) => (
           <EventBlock
             key={block.meeting.key}
@@ -80,7 +79,7 @@ export const DayGrid = ({
             className={styles.now}
             aria-hidden
             // eslint-disable-next-line no-restricted-syntax -- линия «сейчас» идёт с часами
-            style={spanStyle(minuteOfDay(now, day))}
+            style={spanStyle(minuteOfDay(now))}
           />
         )}
       </div>

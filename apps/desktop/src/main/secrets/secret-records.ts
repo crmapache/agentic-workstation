@@ -3,7 +3,6 @@ import type { SecretKind, SecretAccess } from '@shared/secrets'
 import { SECRET_KINDS, SECRET_ACCESS, DEFAULT_SECRET_ACCESS } from '@shared/secrets'
 
 import type { SyncRecord } from '../cloud/sync-records'
-import { stampsOf } from '../cloud/sync-records'
 
 /**
  * Запись хранилища (ADR 0168) - запись книги облака (cloud/sync-records.ts) рядом с записями
@@ -48,7 +47,12 @@ export type SecretEntry = {
   fields: StoredSecretField[]
   vars: StoredSecretVar[]
   access: SecretAccess
+  /** Место в своей группе, поставленное рукой (cloud/sync-rank.ts); пусто - стоит по алфавиту. */
+  rank: string
+  /** Отмечена звездой. */
+  favorite: boolean
   createdAt: number
+  /** Последняя правка самой записи: перенос плитки и звезда - не правка. */
   updatedAt: number
   deleted: boolean
 }
@@ -75,6 +79,18 @@ const stampTime = (stamp: string): number => {
 
   return Number.isFinite(ms) ? ms : 0
 }
+
+/** Поля о том, как запись стоит на странице, а не что в ней лежит. */
+const PLACING_FIELDS: readonly string[] = ['rank', 'favorite']
+
+/** Когда запись правили в последний раз; 0 - полей нет. */
+const editedAt = (record: SecretRecord): number =>
+  Math.max(
+    0,
+    ...Object.entries(record.fields)
+      .filter(([name]) => !PLACING_FIELDS.includes(name))
+      .map(([, [, stamp]]) => stampTime(stamp)),
+  )
 
 const value = (record: SecretRecord, name: string): unknown => record.fields[name]?.[0]
 
@@ -137,8 +153,10 @@ export const entryOf = (record: SecretRecord): SecretEntry => {
     fields: fieldsList(value(record, 'fields')),
     vars: varsList(value(record, 'vars')),
     access: SECRET_ACCESS.find((one) => one === access) ?? DEFAULT_SECRET_ACCESS,
+    rank: text(record, 'rank'),
+    favorite: value(record, 'favorite') === true,
     createdAt: typeof created === 'number' ? created : 0,
-    updatedAt: Math.max(0, ...stampsOf(record).map(stampTime)),
+    updatedAt: editedAt(record),
     deleted: value(record, 'deleted') === true,
   }
 }

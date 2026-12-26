@@ -37,6 +37,8 @@ export type CalendarAiDeps = {
   dataDir: string
   now: () => number
   machineZone: () => string
+  /** Пояс, в котором источник прочитан в прошлый раз; ещё не читан - null. */
+  knownZone: (sourceId: string) => string | null
   /** Общая запись входа хранилища по id, без значений; нет её или это не вход - null. */
   signIns: (id: string) => SignInEntry | null
   /** Человек отошёл от компьютера (давно не трогал, экран не заперт): экран можно брать. */
@@ -244,7 +246,11 @@ export class CalendarAiReader {
         )
       }
 
-      const result = parseCalendarAnswer(answer.output, source.id, window)
+      const result = parseCalendarAnswer(answer.output, source.id, window, {
+        fixed: source.timeZone,
+        known: this.deps.knownZone(source.id),
+        machine: this.deps.machineZone(),
+      })
 
       // Отказ страницы или ответа - словами модели в журнал: окну хватает кода причины.
       if (!result.ok) console.warn('[calendar] ИИ не прочитал календарь:', noteOf(answer.output))

@@ -21,7 +21,7 @@ export const BarButton = ({
 }: BarButtonProps) => {
   const { id, count, mark } = button
   const isLifted = view.draggedId === id
-  const offset = isLifted ? view.offset : view.shifts[id]
+  const offset = view.shifts[id]
 
   const handleRef = useCallback((node: HTMLDivElement | null) => register(id, node), [register, id])
 

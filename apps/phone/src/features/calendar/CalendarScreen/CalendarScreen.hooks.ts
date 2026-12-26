@@ -3,7 +3,7 @@ import { useRef, useLayoutEffect } from 'react'
 import type { CalendarMeetingWire } from '@agentic-workstation/remote-protocol/planning-wire-types'
 
 import { DAY_MINUTES, CALENDAR_TICK_MS } from '../calendar.constants'
-import { blocksOn, syncSummaryOf, scrollMinuteOf } from '../calendar.utils'
+import { workOn, blocksOn, syncSummaryOf, scrollMinuteOf } from '../calendar.utils'
 import { weekOf, addDays, isoDayOf, isRealDay, midnightOf } from '../../../lib/days.utils'
 import { useNow } from '../../../lib/now.hooks'
 import type { RouteOf } from '../../../lib/route.types'
@@ -36,7 +36,7 @@ export const useCalendarScreen = (route: RouteOf<'calendar'>) => {
   // Ответ прошлой недели, пока идёт новый, - не повод прокручивать: встреч нового дня в нём нет.
   const scrollMinute =
     data && !calendar.isPlaceholderData
-      ? scrollMinuteOf(day, blocks, data.workHours.from, now, today)
+      ? scrollMinuteOf(day, blocks, workOn(data, day)[0]?.from ?? data.workHours.from, now, today)
       : null
 
   // Прокрутка - раз на день, когда пришли его встречи: дальше человек листает сам.

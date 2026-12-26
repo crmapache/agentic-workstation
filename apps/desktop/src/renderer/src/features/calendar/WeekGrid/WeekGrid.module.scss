@@ -40,8 +40,23 @@
   border-bottom: var(--border-width) solid var(--color-border);
 }
 
-.gutter {
-  display: block;
+// Пояс часов - над их колонкой и на одной линии с числами дней: строка кеглем числа, в ней мелкая
+// подпись - базовая линия у них тогда общая при любом размере текста.
+.zoneLabel {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  padding: var(--space-1-5) var(--space-1-5) var(--space-1-5) 0;
+  font-size: var(--font-size-lg);
+  line-height: var(--line-height-tight);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.zoneOffset {
+  color: var(--color-fg-subtle);
+  font-size: var(--font-size-xs);
+  font-variant-numeric: tabular-nums;
 }
 
 // День в шапке - с той же линией слева, что колонка дня и клетка «весь день»: границы дней сверху

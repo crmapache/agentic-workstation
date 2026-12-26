@@ -92,6 +92,8 @@ export class PlanningCommands {
       meetings,
       overlaps,
       clock: calendar.clockFormat(),
+      from,
+      to,
     })
     const fitted = fitCalendar(wire, READ_BUDGET, this.redact())
 

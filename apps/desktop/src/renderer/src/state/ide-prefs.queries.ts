@@ -5,6 +5,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 
 import { invoke } from '../lib/ipc'
 import { useIpcEvent } from '../lib/ipc.hooks'
+import { useMachineTimeZone } from '../lib/machine-zone.hooks'
 import { QUERY_KEYS } from './query-keys'
 
 /**
@@ -18,8 +19,15 @@ export const useIdePrefs = (): IdePrefs =>
     staleTime: Infinity,
   }).data ?? DEFAULT_IDE_PREFS
 
-/** Формат часов IDE (Settings → Appearance): всё, что показывает час, берёт его отсюда (ADR 0206). */
-export const useClockFormat = (): ClockFormat => useIdePrefs().clockFormat
+/**
+ * Формат часов IDE (Settings → Appearance): всё, что показывает час, берёт его отсюда (ADR 0206).
+ * Поэтому здесь же и подписка на пояс компьютера: после перелёта каждый час на экране напишется заново.
+ */
+export const useClockFormat = (): ClockFormat => {
+  useMachineTimeZone()
+
+  return useIdePrefs().clockFormat
+}
 
 /** Держит кэш в синхроне с главным процессом. Подключается один раз, в корне окна. */
 export const useIdePrefsSync = () => {

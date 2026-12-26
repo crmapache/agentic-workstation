@@ -325,7 +325,10 @@ Code, открытые модели. Общее только
 IDE называет пояс человека и просит писать время в нём, UTC - только по делу
 (`agents/conversation/local-time-briefing.ts`, [ADR 0132](adr/0132-person-local-time-for-models.md)):
 сессии без вкладки получают строку обёрткой исполнителей в `runProviders`, панели - каждая своим
-способом передать указания. Удалить разговор насовсем ([ADR 0155](adr/0155-delete-chat-for-good.md)) -
+способом передать указания; сменился пояс посреди разговора - скрытой пометкой к сообщению
+(`zone-note.ts`). Смену пояса компьютера замечает сторож `main/time-zone/`
+([ADR 0293](adr/0293-computer-changes-time-zone.md)): переводит часы `Date` главного процесса и зовёт
+календарь, задания и сценарии. Удалить разговор насовсем ([ADR 0155](adr/0155-delete-chat-for-good.md)) -
 `AgentPanel.deleteConversation`: вкладка мимо «Recently closed», сессию стирает драйвер провайдера
 (`PanelDriver.deleteSession`: свой способ программы, где он есть, и файлы, которые она оставляет),
 следы у самой IDE - `main/chat-traces.ts` (поиск, статистика, уведомления), у окна - событие
@@ -734,7 +737,7 @@ xterm.js (`features/terminal`), место в колонке - `workbench/Termin
 чата - чипом `group`: ссылка `aw://tracker/group/<id>` на все задачи группы и задачи строками со
 ссылками (`groupChip`, ADR 0230). Данные - записи
 (пространство, лист - вид `project`, колонка - вид `group`, карточка; вид `flow` остался для прежних версий) с родителем полем, местом дробной строкой
-(`tracker-rank.ts`) и отметкой часов у каждого поля - записи книги облака (часы
+(`cloud/sync-rank.ts`) и отметкой часов у каждого поля - записи книги облака (часы
 `cloud/edit-clock.ts`, слияние `cloud/sync-records.ts`, виды доски - `tracker-records.ts`); книга -
 `userData/tracker.json` (`tracker-book.ts` поверх `cloud/sync-book.ts`); правки -
 `TrackerOp` (`tracker-ops.ts`, карточки - `tracker-card-ops.ts`), доска - `tracker-view.ts`.
@@ -882,7 +885,9 @@ IDE не работает - `HarnessInactive`), общие разборщики 
 `features/vault` под колокольчиком, главный процесс - `main/secrets/`. Записи (логин, заметка, ключи
 переменными) проекта и общие (живут в Home) - книга `SecretBook` в `secrets.vault` под шифром
 связки ключей; папки - плоские, свои у проекта и у общих, записи облака своего вида
-`secret-folder` ([ADR 0169](adr/0169-vault-folders.md), `secret-folders.ts`); проект узнаётся, как доска трекера (origin, Home, имя папки, `workspace/project-places.ts`), и
+`secret-folder` ([ADR 0169](adr/0169-vault-folders.md), `secret-folders.ts`); порядок внутри папки и
+раздела - рукой, перетаскиванием плиток, остальное по алфавиту, и звезда избранного - полями записи
+(`secret-order.ts`, жест - `lib/grid-drag.hooks.ts`, [ADR 0292](adr/0292-vault-order-and-favorites.md)); проект узнаётся, как доска трекера (origin, Home, имя папки, `workspace/project-places.ts`), и
 ключ места лежит в самой записи. Облако синхронизирует её вместе с трекером одним заходом
 (`cloud/cloud-books.ts`): вид `secret` внутри шифра; сайты, поля и переменные записи не
 считаются, запись меряется в байтах под потолок одного шифра ([ADR 0172](adr/0172-vault-entry-size-not-counts.md),
@@ -946,7 +951,11 @@ Computer Use (`computer-secret.ts` → `ComputerAgent.typeSecret`, `secret-typin
 `calendar-reminders.ts`, `calendar-morning.ts`; кнопка `syncCalendar` в карточке), и пояса панели Time
 zones ([ADR 0270](adr/0270-calendar-time-zones-panel.md)): кнопка в шапке вида
 (`features/calendar/TimeZones`), время набирают в любом поясе, остальные показывают то же мгновение;
-выбор поясов с поиском - `features/settings/time-zone-options.utils.ts`, данные - из `Intl`. Виды сетки - день,
+выбор поясов с поиском по имени, сокращению (CST) и городу - `lib/time-zone-options.utils.ts`, данные - из
+`Intl`. Пояса ([ADR 0293](adr/0293-computer-changes-time-zone.md)): сетка идёт за поясом компьютера, он
+подписан над часами; рабочие часы можно закрепить за своим (`shared/work-time.ts`), у источника ИИ - пояс
+календаря (`timeZone`, решает `ai/calendar-page-zone.ts`). Правка того, как читать источник, снимка не
+стирает - только смена самого календаря (`calendar-source-draft.ts`). Виды сетки - день,
 неделя (`WeekGrid`) и месяц (`MonthGrid`). Нижний ряд шапки ([ADR 0218](adr/0218-calendar-header-period-navigator.md),
 `CalendarToolbar`) - две части: слева кнопка панели, `ToolbarSeparator` и листание `PeriodNavigator`
 (общее со статистикой), справа накладки периода и день, неделя или месяц. Шапка дней и полоса «весь
@@ -993,7 +1002,9 @@ ADR 0066) или существующую. Очередей сколько уг�
 сценария берёт модели оттуда, а не из панели Claude. Прогон идёт только на аккаунте в работе у
 панели своего провайдера: смена аккаунта переводит идущие прогоны сразу, лимит прогон пережидает
 до сброса и продолжает сам ([ADR 0174](adr/0174-scenario-runs-on-chosen-account.md),
-`engine/engine-accounts.ts`). Расписание поднимает новую очередь; «Run now» у часа - прогон этого часа, собирает его главный процесс (`scenarios:runHour`, [ADR 0209](adr/0209-run-now-is-the-hour-run.md)). Окно: вкладки Queues (очереди только этого проекта полосами, ADR 0072; открывается первой),
+`engine/engine-accounts.ts`). Сон компьютера вычитается из времени прогона и из его потолков, как
+пауза ([ADR 0294](adr/0294-computer-sleep-is-not-work.md), `engine/sleep-meter.ts`,
+`EngineCore.skipSleep`). Расписание поднимает новую очередь; «Run now» у часа - прогон этого часа, собирает его главный процесс (`scenarios:runHour`, [ADR 0209](adr/0209-run-now-is-the-hour-run.md)). Окно: вкладки Queues (очереди только этого проекта полосами, ADR 0072; открывается первой),
 Schedule, History, Library (полки, редактор, написание с ИИ); прогон - окно по центру с таймлайном, вопросом человеку и журналом шага
 лентой провайдера (`state/conversation-log.context.ts`); число ждущих человека - на иконке вида.
 Новый сценарий словами ИИ пишет в фоне (ADR 0213): окно «New scenario» закрывается, над полками -
@@ -1019,7 +1030,7 @@ Interval ([ADR 0219](adr/0219-task-interval-rhythm.md)) - шаг из `TASK_STEP
 берут следующий; правка ритма или выключение пропуск снимают. Прогон - свой разговор CLI без вкладки: `ScenarioSession` поверх
 `providers/claude/claude-sessions.ts` (общий с сценариями подъём процесса: аккаунт панели,
 коннекторы проекта), брифинг говорит модели, что за столом никого и куда звать
-(`task-briefing.ts`); идущие прогоны, потолок 3 часа работы без ожидания человека - `task-desk.ts`,
+(`task-briefing.ts`); идущие прогоны, потолок 3 часа работы без ожидания человека и сна компьютера - `task-desk.ts`,
 `task-run.ts`. Разговоры прогонов скрыты из истории и поиска панели (`setHiddenConversations`
 теперь держит несколько источников), «Open in chat» открывает законченный прогон вкладкой. Окно:
 задания и прогоны только открытого проекта - задание принадлежит проекту, как очередь (ADR

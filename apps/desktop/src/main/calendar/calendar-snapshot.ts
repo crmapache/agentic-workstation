@@ -1,4 +1,5 @@
 import type { SourceSync, CalendarEvent, CalendarFailure } from '@shared/calendar'
+import { wallClockAt, wallTimeToUtc } from '@shared/zone-time'
 
 import type { SyncWindow } from './calendar-window'
 import { touches } from './calendar-window'
@@ -11,6 +12,8 @@ export type SourceResult =
       covered: SyncWindow
       /** Читал ИИ: пусто там, где раньше были события, - подозрительно. */
       byAi: boolean
+      /** Пояс, в котором ИИ прочитал часы календаря. */
+      zone?: string
     }
   | { ok: false; failure: CalendarFailure }
 
@@ -33,6 +36,20 @@ export const replaceCovered = (
   [...previous.filter((event) => !inWindow(covered)(event)), ...incoming.filter(inWindow(covered))]
     .filter(inWindow(kept))
     .sort((a, b) => a.start - b.start)
+
+/** Событие с теми же часами на стене, но в другом поясе: «10:00» остаётся «10:00». */
+export const sameClockIn = (event: CalendarEvent, from: string, to: string): CalendarEvent => {
+  if (event.allDay) return event
+
+  const move = (ms: number) => {
+    const { day, minutes } = wallClockAt(ms, from)
+    const pad = (value: number) => String(value).padStart(2, '0')
+
+    return wallTimeToUtc(`${day}T${pad(Math.floor(minutes / 60))}:${pad(minutes % 60)}`, to) ?? ms
+  }
+
+  return { ...event, start: move(event.start), end: move(event.end) }
+}
 
 /** ИИ вернул пусто, а раньше в этом окне событий было несколько: принять, но пометить. */
 export const isSuspiciousEmpty = (
@@ -60,5 +77,6 @@ export const syncAfter = (
         failure: null,
         warning: warned ? 'suspicious-empty' : null,
         count: snapshot.length,
+        zone: result.zone ?? null,
       }
     : { ...previous, phase: 'idle', lastTriedAt: now, failure: result.failure }

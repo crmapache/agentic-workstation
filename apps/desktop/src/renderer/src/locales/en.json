@@ -43,7 +43,7 @@
     "calendar": {
       "description": "Working time, call reminders, time zones and the morning sync of the call calendar",
       "helpLabel": "About calendar settings",
-      "help": "Working hours and days shape the grid: working time is lighter, days off are darker, and the grid opens at the start of your day. The morning sync starts with them too.\n\nCall reminders arrive in the IDE notifications, with a Join button when the call has a link. Up to three per call, each any number of minutes, hours or days before. Declined, cancelled, free and all-day events get no reminders.\n\nAt the start of the work day the IDE can read the calendars that AI reads in your browser, so the day starts with fresh calls. AI on the screen is never started by itself: it needs the mouse, so you get a reminder instead.",
+      "help": "Working hours and days shape the grid: working time is lighter, days off are darker, and the grid opens at the start of your day. The morning sync starts with them too. They follow the time zone of this computer; pick a zone for them if you travel and keep working by the hours at home.\n\nCall reminders arrive in the IDE notifications, with a Join button when the call has a link. Up to three per call, each any number of minutes, hours or days before. Declined, cancelled, free and all-day events get no reminders.\n\nAt the start of the work day the IDE can read the calendars that AI reads in your browser, so the day starts with fresh calls. AI on the screen is never started by itself: it needs the mouse, so you get a reminder instead.",
       "workTitle": "Working time",
       "workHours": "Working hours",
       "workHoursNote": "Lighter on the grid; the morning sync starts with them",
@@ -53,6 +53,9 @@
       "minute": "Minutes",
       "workDays": "Working days",
       "workDaysNote": "Other days are darker on the grid",
+      "workZone": "Working hours in",
+      "workZoneNote": "Pick a zone to keep them when you travel",
+      "ownZone": "This computer's time zone",
       "notifyTitle": "Notifications",
       "notify": "Notify about overlaps",
       "notifyNote": "A notification when a sync finds a new overlap ahead",
@@ -74,7 +77,7 @@
       "noZones": "No time zones yet",
       "addZone": "Add time zones",
       "add": "Add",
-      "searchZone": "City, country or time zone",
+      "searchZone": "City, country, CST, GMT-6",
       "noZone": "Nothing found",
       "removeZone": "Remove {{city}}",
       "syncTitle": "Sync",
@@ -1664,7 +1667,7 @@
       "help": {
         "label": "About this run",
         "title": "A run",
-        "text": "A run is one pass of a scenario. Cards do the work, each in its own conversation, and the main thread reads what every card did and decides what comes next: send it back, move on or stop.\n\nLog on a card opens that card's conversation as it is. Main thread opens the main thread's own conversation: how it read each card and why it decided what it did.\n\nWrite to the main thread at the bottom. It reads your words between cards and answers in the timeline.\n\nPause keeps everything alive and goes on from the same place. Stop cuts the current card short. A stopped or failed run can be continued: the same main thread picks up where it stood."
+        "text": "A run is one pass of a scenario. Cards do the work, each in its own conversation, and the main thread reads what every card did and decides what comes next: send it back, move on or stop.\n\nLog on a card opens that card's conversation as it is. Main thread opens the main thread's own conversation: how it read each card and why it decided what it did.\n\nWrite to the main thread at the bottom. It reads your words between cards and answers in the timeline.\n\nPause keeps everything alive and goes on from the same place. Stop cuts the current card short. A stopped or failed run can be continued: the same main thread picks up where it stood.\n\nTook is working time only. Pauses, questions waiting for you, the gap before you continue a run and the sleep of the computer are left out."
       },
       "mainThread": "Main thread",
       "mainThreadHint": "The main thread's conversation: how it read each card and why it decided what it did",
@@ -5136,7 +5139,7 @@
     "help": {
       "label": "About the calendar",
       "title": "Call calendar",
-      "text": "All your calls from every calendar you add, on one grid. Working hours are lighter and days off are darker: set them in Settings → Calendar, along with call reminders.\n\nClick a call to see its details. From there you can send it to a new AI chat or copy its link: paste the link into any chat in the IDE, and AI reads the call by it.\n\nMarks on a call:\n- Red outline and a shaded part inside - it overlaps another call. Yellow - one of the two is tentative. Once the overlap is over, the mark goes away.\n- Dashed border with a question mark - tentative: not confirmed by you or by the organizer.\n- Faded and struck through - declined or cancelled.\n\nThe Overlaps tab lists every overlap ahead. Mark one as seen and it stops glowing. Ask AI opens a new chat where AI weighs both calls, looks at how earlier conflicts went and drafts whom to write and what. It only suggests: it never sends anything and never mentions one job's calls to another.\n\nSources:\n- Google Calendar - an account connected in Connectors, read directly.\n- ICS link - a subscription link (Outlook \"Publish calendar\", iCloud, Fastmail, Calendly). Read directly.\n- AI in the browser - for calendars without a connector, such as a work Outlook: AI opens the calendar page in your Chrome, in the profile where you are signed in, and reads the next weeks. It can only open that site and read. With clicking allowed it opens events to get join links, guests and links, but never answers invites or touches other tabs.\n- AI on the screen - AI reads a calendar app through Computer Use. It takes the mouse, so it runs only when you press Sync.\n\nGoogle and ICS sources refresh by themselves every 15 minutes. Sources read by AI refresh when you press Sync and once at the start of your work day; AI on the screen only reminds you, because it needs the mouse.\n\nTime zones shows the clocks of the zones you picked in Settings → Calendar. Type a time in any of them to see it in the rest: 9:30, 930, 9:30 pm and 21:30 all work.\n\nDuplicates (the same meeting in two calendars) are shown once. Back-to-back calls, all-day events, declined and \"free\" events are not overlaps."
+      "text": "All your calls from every calendar you add, on one grid. Working hours are lighter and days off are darker: set them in Settings → Calendar, along with call reminders.\n\nClick a call to see its details. From there you can send it to a new AI chat or copy its link: paste the link into any chat in the IDE, and AI reads the call by it.\n\nMarks on a call:\n- Red outline and a shaded part inside - it overlaps another call. Yellow - one of the two is tentative. Once the overlap is over, the mark goes away.\n- Dashed border with a question mark - tentative: not confirmed by you or by the organizer.\n- Faded and struck through - declined or cancelled.\n\nThe Overlaps tab lists every overlap ahead. Mark one as seen and it stops glowing. Ask AI opens a new chat where AI weighs both calls, looks at how earlier conflicts went and drafts whom to write and what. It only suggests: it never sends anything and never mentions one job's calls to another.\n\nSources:\n- Google Calendar - an account connected in Connectors, read directly.\n- ICS link - a subscription link (Outlook \"Publish calendar\", iCloud, Fastmail, Calendly). Read directly.\n- AI in the browser - for calendars without a connector, such as a work Outlook: AI opens the calendar page in your Chrome, in the profile where you are signed in, and reads the next weeks. It can only open that site and read. With clicking allowed it opens events to get join links, guests and links, but never answers invites or touches other tabs.\n- AI on the screen - AI reads a calendar app through Computer Use. It takes the mouse, so it runs only when you press Sync.\n\nGoogle and ICS sources refresh by themselves every 15 minutes. Sources read by AI refresh when you press Sync and once at the start of your work day; AI on the screen only reminds you, because it needs the mouse.\n\nTimes on the grid follow the time zone of this computer: it is written above the hours and changes when you travel, without a restart. A calendar read by AI may show times in its own zone; set it in the calendar's settings if AI gets it wrong.\n\nTime zones shows the clocks of the zones you picked in Settings → Calendar. Type a time in any of them to see it in the rest: 9:30, 930, 9:30 pm and 21:30 all work.\n\nDuplicates (the same meeting in two calendars) are shown once. Back-to-back calls, all-day events, declined and \"free\" events are not overlaps."
     },
     "actions": {
       "add": "Add source"
@@ -5284,7 +5287,8 @@
       "computer-denied": "Computer Use needs permissions"
     },
     "grid": {
-      "allDay": "All day"
+      "allDay": "All day",
+      "zone": "Times are in your time zone: {{city}}"
     },
     "event": {
       "noTitle": "(No title)",
@@ -5422,6 +5426,10 @@
       "primary": "Main calendar of the account",
       "profile": "Chrome profile",
       "noProfiles": "No Chrome profile with the Agentic Workstation extension is connected",
+      "zone": "Time zone of the calendar",
+      "zoneAuto": "As the calendar shows it",
+      "zoneNote": "Set it if meetings come out hours off",
+      "zoneReadIn": "Last read in {{city}} time. Set it if meetings come out hours off",
       "instructions": "Instructions for AI",
       "instructionsPlaceholder": {
         "google": "",
@@ -5799,7 +5807,7 @@
     "help": {
       "label": "About the vault",
       "title": "Vault",
-      "text": "The vault keeps logins, secure notes and API keys. Entries of a project are seen only in that project. Entries marked Everywhere live in Home and are seen in every project.\n\nThe AI uses an entry by reference and never sees its values. It fills a login on the entry's websites in your Chrome or types it on screen with Computer Use, and passes API keys to commands as environment variables. A password goes only to pages of the websites listed in the entry.\n\nAI access is set for each entry: Use without asking, Ask me each time, or Never. Recent use in an entry shows who used it, what and where on this computer.\n\nEach entry gets an icon by its name and website. Pick another one in the entry if you like, the choice syncs with it.\n\nFolders sort entries inside a section. Delete a folder and its entries stay in the section, without a folder.\n\nValues stay hidden in this window too. The eye shows a value for a short time. Copy puts it on the clipboard, and the clipboard is cleared after 30 seconds.\n\nEntries sync to the IDE cloud encrypted with your account key, so the server can't read them. The cloud button at the top shows the sync and your account key. Keep the key outside the vault: on a new computer it is the only way back to your entries."
+      "text": "The vault keeps logins, secure notes and API keys. Entries of a project are seen only in that project. Entries marked Everywhere live in Home and are seen in every project.\n\nThe AI uses an entry by reference and never sees its values. It fills a login on the entry's websites in your Chrome or types it on screen with Computer Use, and passes API keys to commands as environment variables. A password goes only to pages of the websites listed in the entry.\n\nAI access is set for each entry: Use without asking, Ask me each time, or Never. Recent use in an entry shows who used it, what and where on this computer.\n\nEach entry gets an icon by its name and website. Pick another one in the entry if you like, the choice syncs with it.\n\nFolders sort entries inside a section. Delete a folder and its entries stay in the section, without a folder.\n\nDrag entries to put them in your own order inside a folder or a section. Entries you haven't moved stay below in alphabetical order. The star in the corner marks a favorite.\n\nValues stay hidden in this window too. The eye shows a value for a short time. Copy puts it on the clipboard, and the clipboard is cleared after 30 seconds.\n\nEntries sync to the IDE cloud encrypted with your account key, so the server can't read them. The cloud button at the top shows the sync and your account key. Keep the key outside the vault: on a new computer it is the only way back to your entries."
     },
     "sections": {
       "project": "This project",
@@ -5852,6 +5860,10 @@
     },
     "tile": {
       "totp": "2FA"
+    },
+    "favorite": {
+      "add": "Add to Favorites",
+      "remove": "Remove from Favorites"
     },
     "folders": {
       "new": "New folder",

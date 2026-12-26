@@ -9,6 +9,7 @@ import type { VoiceSettings } from '@shared/voice'
 import type { ChoiceOption } from '@agentic-workstation/ui/ChoiceField.types'
 
 import type { VoicePreview } from '../settings.types'
+import type { ZoneChoice } from '../../../lib/time-zone-options.types'
 import type { UpdateNews } from '../../../state/updates.types'
 
 export type SettingRowProps = {
@@ -90,6 +91,16 @@ export type WorkTimeRowsProps = {
 export type TimeZonesCardProps = {
   zones: readonly string[]
   onChange: (zones: string[]) => void
+}
+
+export type TimeZoneMenuProps = {
+  /** Отмеченные пояса; пустая строка - вариант first. */
+  selected: readonly string[]
+  /** Вариант «без пояса» первой строкой, пока ничего не набрано. */
+  first?: ZoneChoice | undefined
+  multiple?: boolean | undefined
+  isFull?: boolean | undefined
+  onPick: (zone: string) => void
 }
 
 export type ReminderRowProps = {

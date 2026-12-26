@@ -1,8 +1,8 @@
 import type { TrackerTemplate } from '@shared/tracker'
 import { dayTitle, dayGroupId, dayGroupOf } from '@shared/tracker-days'
 
+import { rankBefore } from '../cloud/sync-rank'
 import type { TrackerBook } from './tracker-book'
-import { rankBefore } from './tracker-rank'
 import type { TrackerRecord } from './tracker-records'
 import { refOf, flagOf, textOf, valueOf, dueDateOf } from './tracker-records'
 import type { TrackerTree } from './tracker-tree'

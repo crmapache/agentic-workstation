@@ -66,6 +66,7 @@ export const calendarStateOf = (): CalendarState => ({
       profile: 'Max',
       url: 'https://outlook.example/secret-page',
       instructions: 'Open the week view',
+      timeZone: null,
       allowClicks: true,
       signIn: null,
       screen: null,

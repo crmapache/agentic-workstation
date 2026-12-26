@@ -68,6 +68,11 @@ export type AiBrowserSourceSpec = {
   url: string
   /** Как читать этот календарь - слова человека; модель следует им прежде своего порядка. */
   instructions: string
+  /**
+   * В каком поясе календарь показывает время (ADR 0293), имя IANA; null - как скажет сама страница, а
+   * промолчит - как в прошлый раз (`SourceSync.zone`).
+   */
+  timeZone: string | null
   /** Можно ли нажимать кнопки листания: нужно календарю без даты в адресе. */
   allowClicks: boolean
   /**
@@ -90,6 +95,8 @@ export type AiScreenSourceSpec = {
   app: string
   /** Как читать этот календарь - слова человека. */
   instructions: string
+  /** В каком поясе календарь показывает время; null - как у источника в браузере. */
+  timeZone: string | null
   weeksAhead: number
   ai: AiChoice[]
 }
@@ -235,6 +242,8 @@ export type SourceSync = {
   warning: 'suspicious-empty' | null
   /** Событий источника в снимке. */
   count: number
+  /** В каком поясе ИИ прочитал часы календаря в последний раз; у прямых источников - null. */
+  zone: string | null
 }
 
 /** Идёт ли чтение: стоит в очереди или читается. Экран, ждущий человека, - не чтение. */
@@ -249,6 +258,7 @@ export const IDLE_SYNC: SourceSync = {
   failure: null,
   warning: null,
   count: 0,
+  zone: null,
 }
 
 export type CalendarSourceView = CalendarSource & { sync: SourceSync }

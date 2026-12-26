@@ -60,7 +60,10 @@ const ics = (
   url,
 })
 
-const browser = (name: string): CalendarSourceDraft => ({
+const browser = (
+  name: string,
+  patch: Partial<Extract<CalendarSourceDraft, { kind: 'ai-browser' }>> = {},
+): CalendarSourceDraft => ({
   id: null,
   kind: 'ai-browser',
   name,
@@ -71,11 +74,13 @@ const browser = (name: string): CalendarSourceDraft => ({
   profile: 'Work',
   url: 'https://outlook.office.com/calendar/view/week',
   instructions: '',
+  timeZone: null,
   allowClicks: false,
   signIn: null,
   screen: null,
   weeksAhead: 1,
   ai: [{ provider: 'claude', model: '', effort: '' }],
+  ...patch,
 })
 
 /** Окно, которое «прочитал» источник: эта неделя. */
@@ -123,6 +128,79 @@ describe('CalendarService', () => {
     expect(outcome.ok && service.icsUrl(outcome.id)).toBe(
       'https://cal.example/secret-token/basic.ics',
     )
+  })
+
+  const stored = async () => {
+    const { outcome } = await service.save(browser('Improving'))
+    const id = outcome.ok ? outcome.id : ''
+    const past = event(id, 'past', at(20, 10), at(20, 11))
+    const ahead = event(id, 'ahead', at(24, 10), at(24, 11))
+
+    await service.applyRead(id, {
+      ok: true,
+      events: [past, ahead],
+      covered: { from: at(16, 0), to: at(30, 0) },
+      byAi: true,
+      zone: 'America/Costa_Rica',
+    })
+
+    return id
+  }
+  const starts = () => service.eventsIn(at(1, 0), at(30, 0)).map((one) => one.start)
+
+  it('keeps the meetings when only the way of reading was edited, and reads again', async () => {
+    const id = await stored()
+    const edits = [
+      { instructions: 'Outlook Calendar. Time zone Costa Rica.' },
+      { allowClicks: true },
+      { weeksAhead: 4 },
+      { signIn: 'entry' },
+    ]
+
+    for (const edit of edits) {
+      const saved = await service.save(browser('Improving', { id, ...edit }))
+
+      expect(saved.changed).toBe(true)
+      expect(starts()).toEqual([at(20, 10), at(24, 10)])
+      expect(service.lastOkAt(id)).toBe(NOW)
+    }
+  })
+
+  it('drops them when it became another calendar', async () => {
+    const id = await stored()
+
+    await service.save(browser('Improving', { id, profile: 'Other' }))
+
+    expect(starts()).toEqual([])
+    expect(service.lastOkAt(id)).toBeNull()
+  })
+
+  it('puts the meetings on the same clock when the person corrects the zone of the calendar', async () => {
+    const id = await stored()
+    const HOUR = 60 * 60 * 1000
+
+    // «10:00» прочитали по Коста-Рике, а календарь показывал Мадрид: там 10:00 - на семь часов раньше.
+    await service.save(browser('Improving', { id, timeZone: 'Europe/Madrid' }))
+
+    expect(starts()).toEqual([at(20, 10) - 7 * HOUR, at(24, 10) - 7 * HOUR])
+    expect(service.lastZone(id)).toBe('Europe/Madrid')
+  })
+
+  it('does not call it a move when the same calendar was read in another zone', async () => {
+    const id = await stored()
+
+    await service.applyRead(id, {
+      ok: true,
+      events: [event(id, 'ahead', at(24, 3), at(24, 4))],
+      covered: WEEK,
+      byAi: true,
+      zone: 'Europe/Madrid',
+    })
+
+    expect(JSON.parse(await readFile(join(dir, 'calendar.json'), 'utf8'))).toMatchObject({
+      moves: [],
+    })
+    expect(service.lastZone(id)).toBe('Europe/Madrid')
   })
 
   it('an arrived source removed before it was connected is hidden here, a connected one is not', async () => {

@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto'
 import type { GoalLife } from '@shared/goals'
 import type { InboxProgressState } from '@shared/inbox'
 import type { StepLogPage } from '@shared/scenario-view'
-import { afterDue } from '@shared/task-clock'
+import { afterDue, inNewZone } from '@shared/task-clock'
 import type {
   Task,
   TaskRun,
@@ -15,6 +15,7 @@ import type {
 } from '@shared/tasks'
 
 import { StepLogs } from '../scenarios/step-logs'
+import { settledTimeZone } from '../time-zone/settled-zone'
 import { setHiddenConversations } from '../agents/history/hidden-conversations'
 import type { CardAsk } from '../scenarios/engine/run-mail'
 import type { TaskBook } from './task-book'
@@ -360,15 +361,17 @@ export class TaskService {
    * его уже не видит.
    */
   async tick(): Promise<void> {
+    const now = Date.now()
+
+    // До проверки занятости: долгий подъём прогона иначе выглядел бы для потолков сном компьютера.
+    this.desk.checkCeilings(now)
+
     if (this.ticking) return
 
     this.ticking = true
 
     try {
-      const now = Date.now()
-
-      this.desk.checkCeilings(now)
-
+      await this.followZone(now)
       await this.launch.due(now)
 
       this.goals.patrol.tick(now)
@@ -376,6 +379,21 @@ export class TaskService {
     } finally {
       this.ticking = false
     }
+  }
+
+  /**
+   * Компьютер в другом поясе, чем при расчёте сроков, - на ходу или пока IDE была закрыта: сроки
+   * пересчитываются до того, как их проверят (ADR 0293). Книга без пояса старше этого правила: сроки
+   * в ней верны, пояс только отмечается.
+   */
+  private async followZone(now: number): Promise<void> {
+    const zone = settledTimeZone()
+
+    if (this.book.zone === zone) return
+
+    const { tasks } = this.book
+
+    await this.book.putZone(zone, this.book.zone ? tasks.map((one) => inNewZone(one, now)) : tasks)
   }
 
   /** Выход из IDE: сторожа и процессы гаснут, записи книг дописываются до конца. */

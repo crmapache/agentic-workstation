@@ -10,8 +10,8 @@ import type {
   EventResponse,
 } from '@shared/calendar'
 import { normalTitle } from '@shared/calendar-overlaps'
-import { DAY_MS, MINUTE_MS } from '@shared/time-units'
-import { isTimeZone, wallTimeToUtc } from '@shared/zone-time'
+import { MINUTE_MS } from '@shared/time-units'
+import { shiftDay, wallTimeToUtc } from '@shared/zone-time'
 
 import type { SourceResult } from '../calendar-snapshot'
 import type { SyncWindow } from '../calendar-window'
@@ -19,6 +19,8 @@ import { eventKey, allDayRange } from '../calendar-window'
 import { eventFormatOf } from '../sources/event-format'
 import { linksOf, peopleOf, personOf } from '../sources/event-links'
 import { httpsUrl } from '../sources/join-url'
+import { pageZone } from './calendar-page-zone'
+import type { ZoneHints } from './calendar-page-zone'
 
 /** Событий от ИИ за раз: больше за восемь недель не бывает, а лишнее - мусор страницы. */
 const EVENTS_MAX = 500
@@ -45,7 +47,7 @@ const statusSchema = z.object({ status: z.enum(STATUSES) })
 
 const answerSchema = z.object({
   status: z.enum(STATUSES),
-  time_zone: z.string(),
+  time_zone: z.string().nullable(),
   covered_from: z.string().regex(DATE),
   covered_to: z.string().regex(DATE),
   note: z.string().optional(),
@@ -178,13 +180,14 @@ const eventOf = (raw: unknown, sourceId: string, zone: string): CalendarEvent | 
 
 /**
  * Ответ ИИ - прочитанным источником: события и окно, которое ИИ видел целиком (в пределах
- * спрошенного). Отказ страницы (вход, нет календаря) - причиной; ответ, где много мусора, неверный
- * пояс или пустое окно, - не принят.
+ * спрошенного). Отказ страницы (вход, нет календаря) - причиной; ответ, где много мусора, непонятный
+ * пояс или пустое окно, - не принят. В каком поясе часы страницы, решает pageZone.
  */
 export const parseCalendarAnswer = (
   output: unknown,
   sourceId: string,
   asked: SyncWindow,
+  zones: ZoneHints,
 ): SourceResult => {
   // Отказ страницы - раньше проверки дат: «нужен вход» приходит и без прочитанных дней.
   const status = statusSchema.safeParse(output)
@@ -204,19 +207,21 @@ export const parseCalendarAnswer = (
   if (!parsed.success) return { ok: false, failure: 'ai-invalid' }
 
   const answer = parsed.data
-  if (!isTimeZone(answer.time_zone)) return { ok: false, failure: 'ai-invalid' }
+  const zone = pageZone(answer.time_zone, zones, asked.from)
 
-  const from = wallTimeToUtc(answer.covered_from, answer.time_zone)
-  const toDay = wallTimeToUtc(answer.covered_to, answer.time_zone)
+  if (zone === null) return { ok: false, failure: 'ai-invalid' }
+
+  const from = wallTimeToUtc(answer.covered_from, zone)
+  const until = wallTimeToUtc(shiftDay(answer.covered_to, 1), zone)
   const covered = {
     from: Math.max(from ?? Number.NaN, asked.from),
-    to: Math.min((toDay ?? Number.NaN) + DAY_MS, asked.to),
+    to: Math.min(until ?? Number.NaN, asked.to),
   }
 
   if (!(covered.to > covered.from)) return { ok: false, failure: 'ai-invalid' }
 
   const raw = answer.events.slice(0, EVENTS_MAX)
-  const events = raw.map((one) => eventOf(one, sourceId, answer.time_zone))
+  const events = raw.map((one) => eventOf(one, sourceId, zone))
   const good = events.filter((event) => event !== null)
 
   if (raw.length > 0 && (raw.length - good.length) / raw.length > BAD_SHARE_MAX) {
@@ -225,5 +230,5 @@ export const parseCalendarAnswer = (
 
   const unique = [...new Map(good.map((event) => [event.key, event])).values()]
 
-  return { ok: true, events: unique, covered, byAi: true }
+  return { ok: true, events: unique, covered, byAi: true, zone }
 }

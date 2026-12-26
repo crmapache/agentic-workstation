@@ -136,6 +136,12 @@ export class LiveRun {
     return now - this.raisedAt - this.waitedMs - waiting
   }
 
+  /** Компьютер спал - прогон не работал; сон посреди ожидания человека уже внутри него. */
+  skipSleep(slept: number): void {
+    if (!this.waitingSince) this.waitedMs += slept
+    this.helpers.skip(slept)
+  }
+
   stop(): void {
     this.end('stopped', null, '')
   }

@@ -6,18 +6,19 @@
 
 import type { ClockFormat } from '@shared/clock'
 import { hourText, clockText, minutesClockText } from '@shared/clock'
+import { localFormat } from '@shared/local-format'
 import { DAY_MS } from '@shared/time-units'
 
 const LOCALE = 'en-US'
 
-const WEEKDAY = new Intl.DateTimeFormat(LOCALE, { weekday: 'short' })
-const WEEKDAY_DAY = new Intl.DateTimeFormat(LOCALE, {
+const WEEKDAY = localFormat(LOCALE, { weekday: 'short' })
+const WEEKDAY_DAY = localFormat(LOCALE, {
   weekday: 'short',
   month: 'short',
   day: 'numeric',
 })
-const MONTH_YEAR = new Intl.DateTimeFormat(LOCALE, { month: 'long', year: 'numeric' })
-const MONTH_DAY = new Intl.DateTimeFormat(LOCALE, { month: 'short', day: 'numeric' })
+const MONTH_YEAR = localFormat(LOCALE, { month: 'long', year: 'numeric' })
+const MONTH_DAY = localFormat(LOCALE, { month: 'short', day: 'numeric' })
 const ORDINAL = new Intl.PluralRules(LOCALE, { type: 'ordinal' })
 const ORDINAL_SUFFIX: Record<Intl.LDMLPluralRule, string> = {
   zero: 'th',
@@ -27,15 +28,18 @@ const ORDINAL_SUFFIX: Record<Intl.LDMLPluralRule, string> = {
   many: 'th',
   other: 'th',
 }
-const WEEKDAY_DATE = new Intl.DateTimeFormat(LOCALE, {
+const WEEKDAY_DATE = localFormat(LOCALE, {
   weekday: 'short',
   month: 'short',
   day: 'numeric',
   year: 'numeric',
 })
 
+/** Имена дней недели - по датам, а не по моментам: они в UTC и от пояса не зависят. */
+const WEEKDAY_NAME = new Intl.DateTimeFormat(LOCALE, { weekday: 'short', timeZone: 'UTC' })
+
 /** Понедельник, от которого считаются имена дней недели (9 ноября 2026 - понедельник). */
-const A_MONDAY = new Date(2026, 10, 9).getTime()
+const A_MONDAY = Date.UTC(2026, 10, 9)
 
 /** «2:00 PM» или «14:00» - по формату часов IDE. */
 export const clockLabel = (ms: number, format: ClockFormat): string => clockText(ms, format)
@@ -62,7 +66,7 @@ export const fullDayLabel = (ms: number): string => WEEKDAY_DATE.format(ms)
 
 /** Имена дней недели с понедельника: «Mon», «Tue»… */
 export const weekdayNames = (): string[] =>
-  Array.from({ length: 7 }, (_, index) => WEEKDAY.format(A_MONDAY + index * DAY_MS))
+  Array.from({ length: 7 }, (_, index) => WEEKDAY_NAME.format(A_MONDAY + index * DAY_MS))
 
 /** Слова для ближних дней: их даёт окно из i18n, дата - сама. */
 export type NearDayWords = { today: string; tomorrow: string; yesterday: string }

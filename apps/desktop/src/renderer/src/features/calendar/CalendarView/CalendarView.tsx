@@ -10,11 +10,12 @@ import { PageHeader } from '@agentic-workstation/ui/PageHeader'
 import { CALENDAR_TICK_MS } from '../calendar.constants'
 import { useMeetings, useCalendarViewed } from '../calendar.hooks'
 import { useCalendarStore } from '../calendar.store'
-import { periodOf } from '../calendar.utils'
+import { periodOf, midnightOf } from '../calendar.utils'
 import { Sidebar } from '../Sidebar/Sidebar'
 import { SourceModal } from '../SourceModal/SourceModal'
 import { failedCount } from '../SourcesPanel/SourcesPanel.utils'
 import { TimeZones } from '../TimeZones/TimeZones'
+import { useMachineTimeZone } from '../../../lib/machine-zone.hooks'
 import { useNow } from '../../../lib/now.hooks'
 import { useCalendar, useCalendarEvents } from '../../../state/calendar.queries'
 import { useNarrowCalendar } from './CalendarView.hooks'
@@ -45,7 +46,7 @@ export const CalendarView = () => {
   const closePeek = useCalendarStore((store) => store.closePeek)
   const view = useRef<HTMLDivElement>(null)
   const now = useNow(true, CALENDAR_TICK_MS)
-  const period = periodOf(mode, anchor ?? now)
+  const period = periodOf(mode, anchor === null ? now : midnightOf(anchor))
   const { data: events } = useCalendarEvents(period.from, period.to)
   const sources = state?.sources ?? []
   const seen = state?.seenOverlaps ?? []
@@ -55,6 +56,8 @@ export const CalendarView = () => {
   const floating = hasSources && narrow && peek
 
   useCalendarViewed()
+  // Компьютер в другом поясе - дни и часы сетки считаются заново сразу, а не с тиком часов.
+  useMachineTimeZone()
   useNarrowCalendar(view, sidebarWidth)
 
   return (

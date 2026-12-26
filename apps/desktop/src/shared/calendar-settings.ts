@@ -24,10 +24,15 @@ export const TIME_ZONES_MAX = 12
 export type CalendarSettings = {
   /** Новая накладка впереди - карточкой в уведомлениях IDE. */
   notifyOverlaps: boolean
-  /** Рабочее время, минуты от местной полуночи; to позже from. */
+  /** Рабочее время, минуты от полуночи пояса работы (workZone); to позже from. */
   workHours: { from: number; to: number }
   /** Рабочие дни по Date.getDay (0 - воскресенье); остальные на сетке - выходные. */
   workDays: number[]
+  /**
+   * Пояс рабочих часов и дней (ADR 0293), имя IANA; null - тот, где компьютер. Что из этого следует на
+   * местных часах, считает `work-time.ts`.
+   */
+  workZone: string | null
   /** За сколько минут до звонка напомнить; пусто - не напоминать. По убыванию, без повторов. */
   reminders: number[]
   morningSync: MorningSync
@@ -42,11 +47,8 @@ export const DEFAULT_CALENDAR_SETTINGS: CalendarSettings = {
   notifyOverlaps: true,
   workHours: { from: 9 * 60, to: 18 * 60 },
   workDays: [1, 2, 3, 4, 5],
+  workZone: null,
   reminders: [10],
   morningSync: 'sync',
   timeZones: [],
 }
-
-/** Рабочий ли день у местной полуночи midnight. */
-export const isWorkDay = (settings: CalendarSettings, midnight: number): boolean =>
-  settings.workDays.includes(new Date(midnight).getDay())

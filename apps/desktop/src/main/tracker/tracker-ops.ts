@@ -1,6 +1,7 @@
 import type { TrackerOp, TrackerRepeated } from '@shared/tracker'
 import { BOARD_COLUMNS, TRACKER_LIMITS, TRACKER_TEMPLATES } from '@shared/tracker'
 
+import { rerank, rankBefore, rankBetween } from '../cloud/sync-rank'
 import { moveCard, createCard, updateCard } from './tracker-card-ops'
 import { commentOp } from './tracker-comment-ops'
 import { textOf, titleOf, TrackerError } from './tracker-fields'
@@ -15,7 +16,6 @@ import {
   openBranch,
   slotBefore,
 } from './tracker-guards'
-import { rerank, rankBefore, rankBetween } from './tracker-rank'
 import { refOf, flagOf, valueOf, numberOf } from './tracker-records'
 import { TrackerTree } from './tracker-tree'
 

@@ -11,21 +11,20 @@ import type {
 } from '@shared/calendar'
 import { IDLE_SYNC, isAiSourceKind } from '@shared/calendar'
 import type { CalendarMeeting, CalendarOverlap } from '@shared/calendar-overlaps'
-import { isAhead, meetingsOf, overlapsOf, normalTitle } from '@shared/calendar-overlaps'
+import { isAhead, meetingsOf, overlapsOf } from '@shared/calendar-overlaps'
 import { parseCalendarSettings } from '@shared/calendar-parse'
 import type { OverlapView, OverlapBriefOutcome } from '@shared/calendar-review'
 import type { CalendarSettings } from '@shared/calendar-settings'
 import type { ClockFormat } from '@shared/clock'
 import type { InboxItem } from '@shared/inbox'
-import { MINUTE_MS } from '@shared/time-units'
 
-import { findMeeting } from './calendar-lookup'
+import { repeatsIn, findMeeting } from './calendar-lookup'
 import type { FoundMeeting } from './calendar-lookup'
 import { clashedIn, keepMoves, movesBetween } from './calendar-moves'
 import { overlapCard, overlapNews } from './calendar-notify'
 import { overlapBrief } from './calendar-overlap-brief'
 import type { SourceResult } from './calendar-snapshot'
-import { syncAfter, replaceCovered, isSuspiciousEmpty } from './calendar-snapshot'
+import { syncAfter, sameClockIn, replaceCovered, isSuspiciousEmpty } from './calendar-snapshot'
 import { sourceOfDraft } from './calendar-source-draft'
 import type { StoredEvents, CalendarStore, StoredCalendar } from './calendar-store'
 import { withSource, icsSecretKey, withoutSources } from './calendar-store'
@@ -127,6 +126,11 @@ export class CalendarService {
     return this.calendar.sync[id]?.lastOkAt ?? null
   }
 
+  /** В каком поясе ИИ прочитал часы календаря в прошлый раз; не читал - null. */
+  lastZone(id: string): string | null {
+    return this.calendar.sync[id]?.zone ?? null
+  }
+
   /** Полная ссылка ICS из хранилища; нет - null. */
   icsUrl(id: string): string | null {
     return this.deps.store.vault.get(icsSecretKey(id))
@@ -199,26 +203,13 @@ export class CalendarService {
 
     if (!view) return { ok: false }
 
-    const kept = keptWindow(this.deps.now())
-    const repeats = ({ event, sourceIds }: CalendarMeeting) =>
-      sourceIds
-        .flatMap((id) => this.events.bySource[id] ?? [])
-        .filter(
-          (one) =>
-            normalTitle(one.title) === normalTitle(event.title) &&
-            Math.abs(one.start - event.start) >= MINUTE_MS &&
-            touches(kept, one.start, one.end),
-        )
-        .map((one) => one.start)
-        .sort((a, b) => a - b)
-
     return {
       ok: true,
       ...overlapBrief({
         view,
         sources: this.calendar.sources,
         moves: this.calendar.moves,
-        repeats,
+        repeats: repeatsIn(this.events.bySource, keptWindow(this.deps.now())),
         settings: this.calendar.settings,
         zone: this.deps.zone(),
       }),
@@ -226,8 +217,8 @@ export class CalendarService {
   }
 
   /**
-   * Новый источник или правка. changed - поменялось, что читается (новый, другой календарь или
-   * адрес): снимок стёрт, движку пора прочитать заново.
+   * Новый источник или правка. changed - движку пора прочитать заново. Снимок стирается, только когда
+   * это уже другой календарь; пояс календаря поправили - прежние встречи встают по нему же.
    */
   async save(draft: CalendarSourceDraft): Promise<{ outcome: CalendarOutcome; changed: boolean }> {
     const previous = draft.id ? this.source(draft.id) : null
@@ -239,14 +230,17 @@ export class CalendarService {
 
     if (!result.ok) return { outcome: result, changed: false }
 
-    const { source, changed } = result
+    const { source, changed, replaced } = result
+    const readIn = this.lastZone(id)
+    const zone = 'timeZone' in source ? source.timeZone : null
 
     this.calendar = {
       ...withSource(this.calendar, source),
-      sync: changed ? { ...this.calendar.sync, [id]: IDLE_SYNC } : this.calendar.sync,
+      sync: replaced ? { ...this.calendar.sync, [id]: IDLE_SYNC } : this.calendar.sync,
     }
 
-    if (changed) await this.replaceEvents(id, [])
+    if (replaced) await this.replaceEvents(id, [])
+    else if (readIn && zone && readIn !== zone) await this.rezone(id, readIn, zone)
     await this.persist()
 
     return { outcome: { ok: true, state: this.state(), id }, changed }
@@ -333,9 +327,13 @@ export class CalendarService {
       : previous
     const warned =
       result.ok && result.byAi && isSuspiciousEmpty(previous, result.events, result.covered)
+    const zone = this.lastZone(id)
+    // Тот же календарь, прочитанный в другом поясе: встречи сдвинулись все, но никто их не переносил.
+    const isRezoned =
+      result.ok && zone !== null && result.zone !== undefined && result.zone !== zone
     // Пустой подозрительный ответ ИИ - не повод записать все встречи удалёнными.
     const moves =
-      result.ok && !warned
+      result.ok && !warned && !isRezoned
         ? movesBetween({
             previous,
             next: snapshot,
@@ -386,6 +384,20 @@ export class CalendarService {
     if (fresh.length && this.calendar.settings.notifyOverlaps) {
       this.deps.post(overlapCard(fresh, this.calendar.sources, this.deps.clockFormat()))
     }
+  }
+
+  /** Часы календаря были прочитаны не в том поясе: те же часы - в верном. */
+  private async rezone(id: string, from: string, to: string): Promise<void> {
+    const events = this.events.bySource[id] ?? []
+
+    this.calendar = {
+      ...this.calendar,
+      sync: { ...this.calendar.sync, [id]: { ...(this.calendar.sync[id] ?? IDLE_SYNC), zone: to } },
+    }
+    await this.replaceEvents(
+      id,
+      events.map((event) => sameClockIn(event, from, to)),
+    )
   }
 
   /** Снимок источника; null - стереть. Ревизия растёт: окно перечитает свой период. */

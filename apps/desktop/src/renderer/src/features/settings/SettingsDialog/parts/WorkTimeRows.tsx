@@ -8,6 +8,7 @@ import type { WorkTimeRowsProps } from '../SettingsDialog.types'
 import { weekdayNames } from '../../../../lib/dates.utils'
 import { useTimeFieldMeridiem } from '../../../../state/clock.hooks'
 import { SettingRow } from './SettingRow'
+import { WorkZoneRow } from './WorkZoneRow'
 
 /** Шаг минут рабочего времени: четверть часа - так ставят начало и конец дня. */
 const WORK_MINUTE_STEP = 15
@@ -69,6 +70,7 @@ export const WorkTimeRows = ({ settings, onChange }: WorkTimeRowsProps) => {
           ))}
         </div>
       </SettingRow>
+      <WorkZoneRow settings={settings} onChange={onChange} />
     </>
   )
 }

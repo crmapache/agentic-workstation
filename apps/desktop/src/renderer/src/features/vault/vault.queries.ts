@@ -7,6 +7,7 @@ import { useIpcEvent } from '../../lib/ipc.hooks'
 import { QUERY_KEYS } from '../../state/query-keys'
 import { useActiveProject } from '../../state/workspace.queries'
 import type { VaultResult } from './vault.types'
+import { groupIds } from './vault.utils'
 
 /**
  * Записи хранилища открытого проекта и общие (ADR 0168). Владелец - главный процесс; ключ -
@@ -31,7 +32,7 @@ export const useSecretsSync = () => {
 }
 
 /**
- * Сохранить и удалить запись или папку открытого проекта. Ответ главного процесса - новый вид, он сразу в
+ * Сохранить, переставить, отметить и удалить запись или папку открытого проекта. Ответ главного процесса - новый вид, он сразу в
  * кэш; отказ - кодом. Исключение на границе (данные не прошли проверку) - «не записано».
  */
 export const useVaultActions = () => {
@@ -77,10 +78,22 @@ export const useVaultActions = () => {
     }
   }
 
+  /** Поставить запись перед beforeId в её группе; ответ - порядок группы после переноса. */
+  const move = async (id: string, beforeId: string | null): Promise<string[] | null> => {
+    const projectId = project?.id ?? ''
+    const result = await run(() => invoke('secrets:move', { projectId, id, beforeId }))
+    const view = queryClient.getQueryData<SecretsView>(QUERY_KEYS.secrets(project?.rootPath ?? ''))
+
+    return result.ok && view ? groupIds(view.entries, id) : null
+  }
+
   return {
     isBusy: save.isPending || remove.isPending || saveFolder.isPending || removeFolder.isPending,
     save: (draft: SecretDraft) => run(() => save.mutateAsync(draft)),
     remove: (id: string) => run(() => remove.mutateAsync(id)),
+    move,
+    setFavorite: (id: string, favorite: boolean) =>
+      run(() => invoke('secrets:setFavorite', { projectId: project?.id ?? '', id, favorite })),
     saveFolder: (folder: SecretFolderDraft) => run(() => saveFolder.mutateAsync(folder)),
     removeFolder: (id: string) => run(() => removeFolder.mutateAsync(id)),
   }

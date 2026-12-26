@@ -1,5 +1,5 @@
-import type { Scenario, ScenarioRepeat, ScenarioSchedule } from '@shared/scenarios'
-import { DAY_MS } from '@shared/time-units'
+import { localFormat } from '@shared/local-format'
+import type { Scenario, ScenarioSchedule } from '@shared/scenarios'
 
 import { isoDay, daysBetween } from '../../lib/dates.utils'
 
@@ -11,9 +11,6 @@ import { isoDay, daysBetween } from '../../lib/dates.utils'
 /** Минуты в поле часа - по пять: это договор с утром, а не будильник. */
 export const MINUTE_STEP = 5
 
-/** Час, как его держит форма: минуты от полуночи, ритм и день недели (1 - понедельник). */
-export type ScheduledHour = { at: number; repeat: ScenarioRepeat; weekday: number }
-
 export const WEEKDAYS: readonly number[] = [1, 2, 3, 4, 5, 6, 7]
 
 /** Форма открывается на «примерно через час», вверх до пяти минут: не сию секунду, а как доделаю. */
@@ -22,34 +19,6 @@ export const defaultHour = (now: number): number => {
   const minutes = then.getHours() * 60 + then.getMinutes() + 60
 
   return (Math.ceil(minutes / MINUTE_STEP) * MINUTE_STEP) % (24 * 60)
-}
-
-/** Ближайший срок часа после from - чтобы форма сказала «next Mon 23:15, in 1h». */
-export const nextDue = (hour: ScheduledHour, from: number): number => {
-  const minutes = clampMinutes(hour.at)
-  const at = (moment: number) => {
-    const day = new Date(moment)
-
-    day.setHours(Math.floor(minutes / 60), minutes % 60, 0, 0)
-
-    return day
-  }
-  let day = at(from)
-
-  if (day.getTime() <= from) day = at(day.getTime() + DAY_MS)
-
-  for (let step = 0; step < 8; step += 1) {
-    const weekday = day.getDay() || 7
-    const skip =
-      (hour.repeat === 'weekdays' && weekday >= 6) ||
-      (hour.repeat === 'weekly' && weekday !== hour.weekday)
-
-    if (!skip) break
-
-    day = at(day.getTime() + DAY_MS)
-  }
-
-  return day.getTime()
 }
 
 /** День недели момента по ISO: 1 - понедельник, 7 - воскресенье (как weekday расписания). */
@@ -152,11 +121,6 @@ export const timetableOf = (
   }
 }
 
-const DAY_MINUTES = 24 * 60
-
-/** Минуты от полуночи часа - в пределах суток: час с диска мог выйти за них. */
-const clampMinutes = (at: number): number => Math.min(Math.max(Math.round(at), 0), DAY_MINUTES - 1)
-
 /**
  * Минуты от полуночи момента - час пропущенной строки. Её место - когда её пропустили, а не
  * нынешний час записи: разовый, передвинутый после пропуска, говорил бы, что пропущен в новое время.
@@ -167,7 +131,7 @@ export const minutesOfDay = (at: number): number => {
   return moment.getHours() * 60 + moment.getMinutes()
 }
 
-const dayAndDate = new Intl.DateTimeFormat('en', {
+const dayAndDate = localFormat('en', {
   weekday: 'short',
   day: 'numeric',
   month: 'short',

@@ -4,9 +4,8 @@ import { useTranslation } from 'react-i18next'
 import styles from '../OverlapsPanel.module.scss'
 import type { OverlapRowProps } from '../OverlapsPanel.types'
 import { useCalendarStore } from '../../calendar.store'
-import { startOfDay } from '../../calendar.utils'
 import { OverlapActions } from '../../OverlapActions/OverlapActions'
-import { clockLabel, weekdayDayLabel } from '../../../../lib/dates.utils'
+import { isoDay, clockLabel, weekdayDayLabel } from '../../../../lib/dates.utils'
 import { useClockFormat } from '../../../../state/ide-prefs.queries'
 import { MeetingLine } from './MeetingLine'
 
@@ -27,7 +26,7 @@ export const OverlapRow = ({ overlap, sources, withDay = false }: OverlapRowProp
         type="button"
         className={styles.jump}
         aria-label={t('calendar.overlaps.show', { time: span })}
-        onClick={() => setAnchor(startOfDay(overlap.start))}>
+        onClick={() => setAnchor(isoDay(overlap.start))}>
         <span className={clsx(styles.span, overlap.soft && styles.soft)}>
           {withDay ? `${weekdayDayLabel(overlap.start)}, ${span}` : span}
           {overlap.soft && ` · ${t('calendar.overlaps.soft')}`}

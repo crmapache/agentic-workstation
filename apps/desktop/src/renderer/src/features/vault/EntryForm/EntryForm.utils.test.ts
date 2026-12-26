@@ -36,6 +36,7 @@ const saved: SecretEntryView = {
   ],
   vars: [],
   access: 'ask',
+  favorite: false,
   createdAt: 0,
   updatedAt: 0,
   usedAt: 0,

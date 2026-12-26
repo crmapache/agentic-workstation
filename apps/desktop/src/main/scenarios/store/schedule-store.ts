@@ -6,7 +6,14 @@ import { SCENARIO_REPEATS } from '@shared/scenarios'
 
 import type { LockedFile } from './locked-file'
 import { freshId } from './scenario-parse'
-import { claimHour, settleHour, putSchedule, keepSchedules, runHourByHand } from './schedule-clock'
+import {
+  claimHour,
+  hourInZone,
+  settleHour,
+  putSchedule,
+  keepSchedules,
+  runHourByHand,
+} from './schedule-clock'
 
 const isRaw = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -94,6 +101,11 @@ export class ScheduleStore {
 
   settle(id: string, due: number, firedAt: number, ran: boolean) {
     return this.changed((list) => settleHour(list, id, due, firedAt, ran))
+  }
+
+  /** Сроки - в новом поясе компьютера (`hourInZone`); null - файл не прочитался. */
+  inZone(zone: string, now: number) {
+    return this.changed((list) => list.map((one) => hourInZone(one, zone, now)))
   }
 
   /** Итог «Run now» (ranByHand) под замком файла. */

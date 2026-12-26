@@ -68,7 +68,9 @@ export type CalendarOverlapWire = {
 
 /**
  * Календарь за период. workHours - минуты от полуночи, workDays - по Date.getDay: сетка
- * телефона открывается на начале рабочего дня, как окно. cut - не все встречи влезли в кадр
+ * телефона открывается на начале рабочего дня, как окно. workSpans - когда рабочие часы закреплены за
+ * своим поясом (ADR 0293): сами отрезки за период, мс, - пояс считает IDE, а телефон кладёт их на свои
+ * часы; нет поля - часы и дни местные или IDE старше. cut - не все встречи влезли в кадр
  * (поздние отброшены): телефон говорит об этом, а не делает вид, что дальше пусто.
  */
 export type CalendarWire = {
@@ -78,6 +80,7 @@ export type CalendarWire = {
   clock: ClockFormatWire
   workHours: { from: number; to: number }
   workDays: number[]
+  workSpans?: { from: number; to: number }[] | undefined
   cut: boolean
 }
 

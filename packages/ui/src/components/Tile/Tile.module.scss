@@ -40,6 +40,15 @@
   background-color: var(--color-bg-selected);
 }
 
+// Её несут рукой: поверх соседей, с рамкой акцента - это то, что сейчас держат.
+.lifted,
+.lifted:not(:disabled):active {
+  border-color: var(--color-accent-border);
+  background-color: var(--color-surface-raised-hover);
+  box-shadow: var(--shadow-overlay);
+  cursor: grabbing;
+}
+
 // Выключенное: тише, но читается - его открывают, чтобы включить. Плашку гасит IconPlaque.
 .muted {
   .title,
@@ -99,9 +108,10 @@
 
 // Заголовок в одну строку - серединой заглавных по середине плашки (из одних строчных, как
 // «playwright», - строчных): по рамке строки строчное имя стояло на 1,5 px выше середины своих
-// букв (ADR 0184, 0235). Переносимый заголовок ровняет first-line-cap-centered ниже.
+// букв (ADR 0184, 0235). Строка - ростом с плашку: в узкой плитке метка уходит ниже, и заголовок
+// вставал бы выше плашки и звезды. Переносимый заголовок ровняет first-line-cap-centered ниже.
 .head:not(.headWrap) > .title {
-  @include cap-centered;
+  @include cap-centered(var(--size-menu-tile));
 }
 
 .status {
@@ -168,4 +178,47 @@
   margin-top: auto;
   color: var(--color-fg-subtle);
   font-size: var(--font-size-xs);
+}
+
+// Плитка со своей кнопкой в углу: кнопка лежит поверх плитки, а не в ней, - ставит её эта рамка.
+.frame {
+  position: relative;
+  display: grid;
+  width: 100%;
+  min-width: 0;
+}
+
+// Середина кнопки - на середине плашки, где стоит и заголовок, а край её значка - на поле плитки:
+// вокруг значка у кнопки свой воздух, и по её рамке он висел бы левее текста под ним.
+.action {
+  position: absolute;
+  top: calc(
+    var(--border-width) + var(--space-3) + (var(--size-menu-tile) - var(--size-control-sm)) / 2
+  );
+  right: calc(
+    var(--border-width) + var(--space-3) - (var(--size-control-sm) - var(--size-icon-sm)) / 2
+  );
+  display: flex;
+  transition: opacity var(--duration-fast) var(--easing-standard);
+}
+
+// Под мышью и с клавиатуры, иначе спрятана. Где наведения нет (палец) - видна всегда.
+@media (hover: hover) {
+  .frame:not(:hover, :has(:focus-visible)) > .action:not(.actionShown) {
+    opacity: 0;
+  }
+}
+
+// Место кнопки у заголовка и метки занято всегда: звезда появляется, а строка не прыгает. Метка
+// здесь - в ряду с заголовком и кнопкой, а не одна в углу: вровень с верхом плашки она висела бы
+// выше звезды рядом.
+.withAction {
+  .head {
+    padding-right: calc(var(--size-icon-sm) + var(--space-2));
+  }
+
+  .status {
+    align-self: center;
+    margin-top: 0;
+  }
 }

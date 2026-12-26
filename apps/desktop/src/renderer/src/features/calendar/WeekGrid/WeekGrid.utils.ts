@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react'
 
-import type { DayBlock, ClashZone } from '../calendar.types'
+import type { DayBlock, WorkSpan, ClashZone } from '../calendar.types'
 import { percentOfDay } from '../calendar.utils'
 
 /** Место встречи на колонке дня: верх и высота - доля суток, колонка среди соседей. */
@@ -17,7 +17,7 @@ export const zoneStyle = (zone: ClashZone): CSSProperties =>
   ({ '--top': `${zone.top * 100}%`, '--height': `${zone.height * 100}%` }) as CSSProperties
 
 /** Место рабочего времени на колонке дня. */
-export const workStyle = (work: { from: number; to: number }): CSSProperties =>
+export const workStyle = (work: WorkSpan): CSSProperties =>
   ({
     '--top': percentOfDay(work.from),
     '--height': percentOfDay(work.to - work.from),

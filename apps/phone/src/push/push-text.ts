@@ -66,7 +66,7 @@ const bodyOf = (
 }
 
 const clock = (at: number): string =>
-  new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit' }).format(at)
+  new Date(at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
 
 /**
  * Уведомление по открытому пушу: кто (провайдер разговора или сценарий), где (проект), что

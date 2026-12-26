@@ -22,6 +22,7 @@ import { editorNote } from '../../agents/conversation/editor-note'
 import type { Outgoing } from '../../agents/conversation/outbox'
 import { addPersonMessage } from '../../agents/conversation/person-message'
 import { voiceNote } from '../../agents/conversation/voice-note'
+import { takeZoneNote } from '../../agents/conversation/zone-note'
 import { awaitsBackground } from '../../agents/feed/background-work'
 import { takeReleasedFrame } from '../../agents/history/released-runs'
 import { askTabTitle } from '../../agents/tabs/model-title'
@@ -363,6 +364,7 @@ export class AcpSession implements AgentSession {
       shell,
       message.text,
       voice ? voiceNote(voice) : '',
+      command ? '' : takeZoneNote(this),
       editor ? editorNote(editor) : '',
     ]
       .filter(Boolean)

@@ -1,7 +1,10 @@
 import type { CalendarEvent } from '@shared/calendar'
 import type { CalendarMeeting, CalendarOverlap } from '@shared/calendar-overlaps'
-import { meetingWith } from '@shared/calendar-overlaps'
+import { meetingWith, normalTitle } from '@shared/calendar-overlaps'
 import { MINUTE_MS } from '@shared/time-units'
+
+import type { SyncWindow } from './calendar-window'
+import { touches } from './calendar-window'
 
 /** Встреча по ссылке и накладывается ли она на другую. */
 export type FoundMeeting = { meeting: CalendarMeeting; clashing: boolean }
@@ -35,3 +38,21 @@ export const findMeeting = (
     clashing: overlaps.some(({ a, b }) => a === meeting.key || b === meeting.key),
   }
 }
+
+/**
+ * Когда ещё в тех же календарях стоит встреча с таким названием: по этим началам видно, что она
+ * регулярная.
+ */
+export const repeatsIn =
+  (bySource: Readonly<Record<string, readonly CalendarEvent[]>>, window: SyncWindow) =>
+  ({ event, sourceIds }: CalendarMeeting): number[] =>
+    sourceIds
+      .flatMap((id) => bySource[id] ?? [])
+      .filter(
+        (one) =>
+          normalTitle(one.title) === normalTitle(event.title) &&
+          Math.abs(one.start - event.start) >= MINUTE_MS &&
+          touches(window, one.start, one.end),
+      )
+      .map((one) => one.start)
+      .sort((a, b) => a - b)

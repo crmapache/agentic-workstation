@@ -47,7 +47,11 @@ export const EntrySection = ({ scope, groups, projectPath, isSearching }: EntryS
             />
           ))}
           {groups.loose.length > 0 && (
-            <EntryTiles entries={groups.loose} projectPath={projectPath} />
+            <EntryTiles
+              entries={groups.loose}
+              projectPath={projectPath}
+              isSearching={isSearching}
+            />
           )}
         </div>
       )}

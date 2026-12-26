@@ -10,6 +10,7 @@ import { midnightOf } from '../../lib/days.utils'
 import {
   dotsOn,
   isPast,
+  workOn,
   allDayOn,
   blocksOn,
   statusTagOf,
@@ -162,5 +163,21 @@ describe('сетка дня телефона', () => {
     expect(scrollMinuteOf(DAY, [], 9 * 60, at('08:40'), DAY)).toBe(7 * 60 + 40)
     expect(scrollMinuteOf('2026-12-21', blocks, 9 * 60, at('08:40'), DAY)).toBe(6 * 60 + 30)
     expect(scrollMinuteOf('2026-12-22', [], 9 * 60, at('08:40'), DAY)).toBe(8 * 60)
+  })
+})
+
+describe('рабочее время дня', () => {
+  const hours = { workDays: [5], workHours: { from: 540, to: 1080 } }
+
+  it('без своего пояса - по дням недели', () => {
+    expect(workOn(hours, DAY)).toEqual([{ from: 540, to: 1080 }])
+    expect(workOn(hours, '2026-12-19')).toEqual([])
+  })
+
+  it('со своим поясом - отрезками от IDE, разрезанными местной полуночью', () => {
+    const workSpans = [{ from: at('16:00'), to: at('01:00', '2026-12-19') }]
+
+    expect(workOn({ ...hours, workSpans }, DAY)).toEqual([{ from: 960, to: 1440 }])
+    expect(workOn({ ...hours, workSpans }, '2026-12-19')).toEqual([{ from: 0, to: 60 }])
   })
 })

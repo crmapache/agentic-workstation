@@ -15,9 +15,10 @@ export type IconButtonSize = 'xs' | 'sm' | 'md' | 'touch'
 /**
  * ghost - тихая кнопка в полосе или строке; primary - главное действие (отправить); danger -
  * необратимое (остановить ИИ в капсуле Computer Use), красным, как Button danger; tinted - внутри
- * цветной плашки (крестик Notice), в её тоне, как Button tinted.
+ * цветной плашки (крестик Notice), в её тоне, как Button tinted; favorite - звезда избранного:
+ * включённая (active) залита жёлтым без серой плашки, выключенная - тихий контур.
  */
-export type IconButtonVariant = 'ghost' | 'primary' | 'danger' | 'tinted'
+export type IconButtonVariant = 'ghost' | 'primary' | 'danger' | 'tinted' | 'favorite'
 
 /**
  * Число того, что ждёт человека, на углу кнопки (ADR 0217): мягкая капля в правом верхнем углу,

@@ -9,7 +9,7 @@ export type RunTimes = {
   finishedAt: number
   /** Промежутки до подхвата («продолжить»). */
   idle?: number | undefined
-  /** Паузы и вопросы человеку, уже закончившиеся. */
+  /** Паузы и вопросы человеку, уже закончившиеся, и сон компьютера. */
   rested?: number | undefined
   /** Идущая стоянка: с какого момента, 0 - нет. */
   restingSince?: number | undefined
@@ -22,7 +22,7 @@ export type StepTimes = {
   rested?: number | undefined
 }
 
-/** Часы прогона: время работы, без промежутка до подхвата, пауз и вопросов человеку. */
+/** Часы прогона: время работы, без промежутка до подхвата, пауз, вопросов человеку и сна. */
 export const runWorked = (run: RunTimes, now: number): number => {
   const end = run.finishedAt > 0 ? run.finishedAt : now
   const resting = run.restingSince ?? 0

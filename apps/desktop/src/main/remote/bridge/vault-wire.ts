@@ -43,8 +43,9 @@ const entryWire = (
 })
 
 /**
- * Записи проекта и общие: ждущие человека первыми, дальше - как у окна, по имени. Не влезло в кадр
- * - отпадают последние, и cut говорит об этом: телефон не делает вид, что записей нет.
+ * Записи проекта и общие: ждущие человека первыми, дальше по имени. Порядок окна здесь не годится:
+ * он свой у каждой папки (ADR 0292), а у телефона один список на все. Не влезло в кадр - отпадают
+ * последние, и cut говорит об этом: телефон не делает вид, что записей нет.
  */
 export const vaultWire = (
   view: SecretsView,
@@ -54,7 +55,11 @@ export const vaultWire = (
   const folders = new Map(view.folders.map((folder) => [folder.id, folder.name]))
   const entries = view.entries
     .map((entry) => entryWire(entry, folders))
-    .sort((a, b) => Number(b.waiting) - Number(a.waiting))
+    .sort(
+      (a, b) =>
+        Number(b.waiting) - Number(a.waiting) ||
+        a.title.localeCompare(b.title, undefined, { sensitivity: 'base' }),
+    )
   const clean = redactStrings(entries, redact) as VaultEntryWire[]
   const kept = [...clean]
 

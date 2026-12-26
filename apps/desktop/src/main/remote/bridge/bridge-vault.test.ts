@@ -71,6 +71,18 @@ describe('хранилище с телефона (ADR 0260)', () => {
       expect(wire).not.toContain(secret)
   })
 
+  it('список один на все папки - по имени, а не по местам, расставленным в окне', async () => {
+    const { command, vault } = await vaultSetup()
+    const zoom = await vault.save(loginDraft({ title: 'Zoom' }))
+    const aws = await vault.save(loginDraft({ title: 'aws' }))
+
+    await vault.kit.service.move(PROJECT_PATH, zoom, aws)
+
+    const list = dataOf<VaultWire>(await command('vault.list', { projectKey: KEY }))
+
+    expect(list.entries.map((entry) => entry.title)).toEqual(['aws', 'Zoom'])
+  })
+
   it('вписать значение: только названное, прочие секреты остаются', async () => {
     const { command, vault } = await vaultSetup()
     const id = await vault.save(loginDraft({ ...prepared, title: 'Keys' }))

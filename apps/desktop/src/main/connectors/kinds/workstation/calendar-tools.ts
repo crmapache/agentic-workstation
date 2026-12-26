@@ -1,9 +1,10 @@
 import type { EventPerson, CalendarSourceView } from '@shared/calendar'
 import { isReading, isAiSourceKind } from '@shared/calendar'
 import type { CalendarMeeting } from '@shared/calendar-overlaps'
+import { localIso } from '@shared/local-time'
 import { meetingLink, meetingKeyOf, MEETING_DATA_NOTE } from '@shared/meeting-link'
 import { DAY_MS } from '@shared/time-units'
-import { offsetAt } from '@shared/zone-time'
+import { machineTimeZone } from '@shared/zone-time'
 
 import { stringArg, booleanArg, ArgumentError } from '../native-tools'
 import type { NativeTool } from '../native-tools'
@@ -24,15 +25,6 @@ const calendarOf = (ports: WorkstationPorts): CalendarPort => {
   if (!calendar) throw new ArgumentError('The calendar is starting. Try again in a moment.')
 
   return calendar
-}
-
-/** Время этого компьютера со смещением: «2026-11-24T09:30-06:00». */
-const localIso = (ms: number): string => {
-  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone
-  const date = new Date(ms)
-  const pad = (value: number) => String(value).padStart(2, '0')
-
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}${offsetAt(date, zone)}`
 }
 
 /** Граница периода: дата - местная полночь, время - как есть; нет - fallback. */
@@ -117,7 +109,7 @@ export const CALENDAR_TOOLS: NativeTool<WorkstationPorts>[] = [
   {
     name: 'calendar_events',
     description:
-      "The user's calls and meetings from all their calendar sources (Google, ICS, work calendars read by AI) in a period, duplicates merged, with overlap marks, and when each source was last synced. Times are local to this computer.",
+      "The user's calls and meetings from all their calendar sources (Google, ICS, work calendars read by AI) in a period, duplicates merged, with overlap marks, and when each source was last synced. Times are local to this computer, in time_zone.",
     access: 'read',
     inputSchema: {
       type: 'object',
@@ -135,6 +127,7 @@ export const CALENDAR_TOOLS: NativeTool<WorkstationPorts>[] = [
         const clashing = new Set(overlaps.flatMap((overlap) => [overlap.a, overlap.b]))
 
         return {
+          time_zone: machineTimeZone(),
           sources: sourcesView(sources),
           events: meetings.map((meeting) => ({
             ...meetingView(meeting, sources),

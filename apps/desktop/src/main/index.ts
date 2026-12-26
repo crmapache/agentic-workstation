@@ -42,6 +42,7 @@ import { connectSettings } from './settings-sync/settings-sync-setup'
 import { SoundsService } from './sounds/sounds-service'
 import { JsonFile } from './storage/json-file'
 import { createTerminalService } from './terminal/terminal-setup'
+import { startTimeZoneWatch } from './time-zone/zone-watch'
 import { UpdateService } from './updates/update-service'
 import { UPDATE_FEED_URL, UPDATE_FEED_OVERRIDE_ENV } from './updates/update.constants'
 import { saveEditorBeforeQuit } from './window/editor-save'
@@ -97,6 +98,9 @@ const openMainWindow = () => {
 }
 
 const bootstrap = async () => {
+  // Раньше всех, кто считает сроки: смену пояса компьютера главный процесс сам не видит (ADR 0293).
+  startTimeZoneWatch()
+
   // Поиску по разговорам - что проекты открыли и закрыли: он поднимается позже, после
   // разговоров.
   let onWorkspace = (): void => undefined

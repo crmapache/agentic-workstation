@@ -6,8 +6,9 @@ import type { Scenario, ScenarioCard, ScenarioStage } from '@shared/scenarios'
 import type { CliMessage } from '../../claude/cli/cli-messages'
 import type { CardAsk } from './run-mail'
 import { noteStamp } from './run-mail'
-import { followClock } from './run-steps'
+import { restFor, followClock } from './run-steps'
 import type { SessionSpawn, ScenarioSession } from './scenario-session'
+import { SleepMeter } from './sleep-meter'
 import type { BackgroundWork } from './stream-reading'
 import { TurnEndings } from './stream-reading'
 
@@ -202,6 +203,7 @@ export class EngineCore {
   headHeardAt = 0
   pausedAt = 0
   pausedFor = 0
+  private readonly sleep = new SleepMeter()
   /** Ответы процессам - подключает фасад до первого процесса. */
   react: EngineReactions | null = null
 
@@ -221,12 +223,33 @@ export class EngineCore {
 
   /** Фаза и часы прогона вместе: пауза и вопрос человеку - стоянка, остальное - работа. */
   set phase(value: Phase) {
+    this.skipSleep()
     this.current = value
     this.run = followClock(this.run, value === 'paused' || value === 'blocked', this.at, Date.now())
   }
 
   get step(): RunStep | undefined {
     return this.run.steps[this.at]
+  }
+
+  /**
+   * Компьютер спал - прогон не работал: сон вычитается из часов прогона и карточки, а потолки и
+   * ожидание ответа отодвигаются на столько же. Иначе закрытая на ночь крышка «отработала» бы три
+   * часа карточки. Сон посреди паузы уже внутри неё. true - спал.
+   */
+  skipSleep(): boolean {
+    const slept = this.sleep.mark()
+
+    if (slept === 0 || this.current === 'over') return false
+    if (this.run.restingSince === 0) this.run = restFor(this.run, slept, this.at)
+    if (this.cardStartedAt > 0 && this.pausedAt === 0) this.cardStartedAt += slept
+    if (this.headAskedAt > 0) this.headAskedAt += slept
+    if (this.personAskedAt > 0) this.personAskedAt += slept
+    if (this.headHeardAt > 0) this.headHeardAt += slept
+
+    this.helpers?.skip(slept)
+
+    return true
   }
 
   stageOf(step: RunStep | undefined): ScenarioStage | undefined {
