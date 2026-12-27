@@ -149,11 +149,12 @@ const listOps = (ctx: OpContext, tree: TrackerTree, op: TrackerOp): OpDone | nul
 }
 
 /**
- * Задачи группы по присланному порядку; чужие id пропускаются, а задачи, которых в нём нет, встают
- * за ним как стояли: пока ИИ сортировал, их могли добавить.
+ * Открытые задачи группы по присланному порядку; чужие id пропускаются, а задачи, которых в нём нет,
+ * встают за ним как стояли: пока ИИ сортировал, их могли добавить. Сделанные и так внизу (ADR 0295),
+ * их место - только память, куда вернуться.
  */
 const sortGroup = (ctx: OpContext, tree: TrackerTree, groupId: string, order: string[]) => {
-  const tasks = tree.tasks(groupId)
+  const tasks = tree.tasks(groupId).filter(({ record }) => !flagOf(record, 'done'))
   const places = new Map([...new Set(order)].map((id, index) => [id, index]))
   const placeOf = (id: string) => places.get(id) ?? places.size
   // Сортировка устойчива: у задач вне порядка место одно, и они остаются как стояли.

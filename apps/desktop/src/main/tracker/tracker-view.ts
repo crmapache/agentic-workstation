@@ -27,8 +27,8 @@ import { cardNumberOf } from './tracker-numbers'
 import { obstaclesOf } from './tracker-obstacles'
 import type { TrackerRecord } from './tracker-records'
 import { flagOf, textOf, valueOf, numberOf, dueDateOf } from './tracker-records'
-import type { TrackerTree } from './tracker-tree'
-import { blockerIdsOf } from './tracker-tree'
+import type { Ranked, TrackerTree } from './tracker-tree'
+import { doneLast, blockerIdsOf } from './tracker-tree'
 
 /** Состояние элемента очереди по связи карточки; gone - элемента больше нет. */
 export type RunStateOf = (link: RunLink) => TrackerRunState
@@ -236,12 +236,12 @@ const daysOf = (
   listId: string,
   card: (record: TrackerRecord) => TrackerCard,
 ): TrackerGroup[] => {
-  const days = new Map<string | null, TrackerCard[]>()
+  const days = new Map<string | null, Ranked[]>()
 
-  for (const { record } of tree.children(listId, 'card')) {
-    const date = dueDateOf(record)
+  for (const one of tree.children(listId, 'card')) {
+    const date = dueDateOf(one.record)
 
-    days.set(date, [...(days.get(date) ?? []), card(record)])
+    days.set(date, [...(days.get(date) ?? []), one])
   }
 
   return [...days]
@@ -253,7 +253,7 @@ const daysOf = (
       isDay: true,
       day: date,
       done: false,
-      tasks,
+      tasks: doneLast(tasks).map(({ record }) => card(record)),
     }))
 }
 

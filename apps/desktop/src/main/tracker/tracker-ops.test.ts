@@ -44,7 +44,7 @@ describe('доска', () => {
     expect(titles(await service.board(PLACE))).toEqual(['C', 'A', 'B'])
   })
 
-  it('выполненная задача остаётся на месте и помнит время', async () => {
+  it('выполненная задача уходит вниз и помнит время', async () => {
     const { card, apply } = await boardKit(() => 5000)
     const first = await card('A')
 
@@ -53,8 +53,8 @@ describe('доска', () => {
     const tasks = board.lists[0]?.groups[0]?.tasks ?? []
 
     expect(tasks.map((task) => [task.title, task.done, task.doneAt])).toEqual([
-      ['A', true, 5000],
       ['B', false, null],
+      ['A', true, 5000],
     ])
 
     const undone = await apply({ kind: 'card.update', id: first, fields: { done: false } })

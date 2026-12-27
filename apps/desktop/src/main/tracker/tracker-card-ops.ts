@@ -7,13 +7,7 @@ import { dueInPlace, dueFieldsFor } from './tracker-day'
 import { cardFieldsOf, TrackerError } from './tracker-fields'
 import { groupOn, groupIdOf, followDone } from './tracker-groups'
 import type { OpContext } from './tracker-guards'
-import {
-  openGroup,
-  openBranch,
-  slotBefore,
-  assertBlockers,
-  assertOpenFields,
-} from './tracker-guards'
+import { cardSlot, openGroup, openBranch, assertBlockers, assertOpenFields } from './tracker-guards'
 import { nextCardNumber } from './tracker-numbers'
 import { obstaclesOf, obstacleFields, withObstacleIds } from './tracker-obstacles'
 import type { TrackerRecord } from './tracker-records'
@@ -137,7 +131,7 @@ export const createCard = (ctx: OpContext, tree: TrackerTree, op: CardCreate): s
     ...fields,
     ...waiting,
     group: place.holder.id,
-    rank: slotBefore(ctx, tree.tasks(groupId), op.beforeId ?? null),
+    rank: cardSlot(ctx, tree, groupId, op.beforeId ?? null),
     number: nextCardNumber(ctx.book.records()),
     doneAt: fields.done ? ctx.now : null,
   })
@@ -227,9 +221,7 @@ const putLast = (ctx: OpContext, tree: TrackerTree, card: TrackerRecord) => {
 
   if (place?.kind !== 'day') return
 
-  const tasks = tree.tasks(groupIdOf(tree, card)).filter((one) => one.id !== card.id)
-
-  ctx.book.write(card.id, { rank: slotBefore(ctx, tasks, null) }, true)
+  ctx.book.write(card.id, { rank: cardSlot(ctx, tree, groupIdOf(tree, card), null, card.id) }, true)
 }
 
 /**
@@ -265,13 +257,12 @@ export const moveCard = (
     place.kind === 'day' && place.date === undefined
       ? dayGroupId(place.holder.id, dueDateOf(card))
       : place.id
-  const list = tree.tasks(groupId).filter((one) => one.id !== card.id)
 
   ctx.book.write(
     card.id,
     {
       group: place.holder.id,
-      rank: slotBefore(ctx, list, op.beforeId),
+      rank: cardSlot(ctx, tree, groupId, op.beforeId, card.id),
       ...dueFields,
       ...(closes && column && { cameFrom: column.id }),
     },

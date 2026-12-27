@@ -31,7 +31,10 @@ const stepIn = (ids: readonly string[], id: string, delta: -1 | 1) => {
   return delta < 0 ? (ids[target] ?? null) : (ids[target + 1] ?? null)
 }
 
-/** Место на шаг выше или ниже (у колонки - левее или правее) - для клавиш и меню. */
+/**
+ * Место на шаг выше или ниже (у колонки - левее или правее) - для клавиш и меню. Открытая двигается
+ * среди открытых: ниже них - сделанные, и порядок там по времени (ADR 0295).
+ */
 export const stepPlace = (
   list: TrackerList,
   source: DragSource,
@@ -48,10 +51,13 @@ export const stepPlace = (
   }
 
   for (const group of list.groups) {
-    const taskIds = group.tasks.map((task) => task.id)
-
-    if (taskIds.includes(source.id)) {
-      const beforeId = stepIn(taskIds, source.id, delta)
+    if (group.tasks.some((task) => task.id === source.id)) {
+      const movable = group.done ? group.tasks : group.tasks.filter((task) => !task.done)
+      const beforeId = stepIn(
+        movable.map((task) => task.id),
+        source.id,
+        delta,
+      )
 
       return beforeId === undefined ? null : { kind: 'card', groupId: group.id, beforeId }
     }

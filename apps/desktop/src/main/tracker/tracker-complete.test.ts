@@ -215,7 +215,11 @@ describe('сделано у повторяющейся', () => {
       fields: { title: 'B', done: true, repeat: weekly([2]) },
     })
 
-    expect((await kit.cards())[1]?.done).toBe(false)
+    // Открытая - выше сделанной (ADR 0295).
+    expect((await kit.cards()).map((card) => [card.title, card.done])).toEqual([
+      ['B', false],
+      ['A', true],
+    ])
   })
 })
 
@@ -251,9 +255,9 @@ describe('в работе (ADR 0158)', () => {
       fields: { title: 'B', doing: true },
     })
 
-    expect((await kit.cards()).map((card) => [card.doing, card.done])).toEqual([
-      [false, true],
-      [true, false],
+    expect((await kit.cards()).map((card) => [card.title, card.doing, card.done])).toEqual([
+      ['B', true, false],
+      ['A', false, true],
     ])
   })
 

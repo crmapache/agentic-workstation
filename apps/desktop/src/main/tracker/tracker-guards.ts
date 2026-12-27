@@ -9,7 +9,7 @@ import { TrackerError } from './tracker-fields'
 import type { GroupPlace } from './tracker-groups'
 import { groupOn, templateOf } from './tracker-groups'
 import type { RecordKind, TrackerRecord } from './tracker-records'
-import { numberOf } from './tracker-records'
+import { flagOf, numberOf } from './tracker-records'
 import type { Ranked, TrackerTree } from './tracker-tree'
 import type { CardLocal } from './tracker-view'
 import { cardOf } from './tracker-view'
@@ -161,4 +161,26 @@ export const slotBefore = (
   }
 
   return slot
+}
+
+/**
+ * Место карточки в группе перед beforeId (null - в конец), сама она не в счёт. Сделанные стоят внизу
+ * при любом своём месте (doneLast, ADR 0295), поэтому «перед сделанной» - это в конец открытых, а не
+ * туда, где она стояла раньше. В колонке сделанного порядок свой, по месту.
+ */
+export const cardSlot = (
+  ctx: OpContext,
+  tree: TrackerTree,
+  groupId: string,
+  beforeId: string | null,
+  cardId: string | null = null,
+): string => {
+  const before = beforeId === null ? undefined : tree.alive(beforeId, 'card')
+  const isBelow = before && flagOf(before, 'done') && !tree.isDoneColumn(groupId)
+
+  return slotBefore(
+    ctx,
+    tree.slots(groupId).filter((one) => one.id !== cardId),
+    isBelow ? null : beforeId,
+  )
 }

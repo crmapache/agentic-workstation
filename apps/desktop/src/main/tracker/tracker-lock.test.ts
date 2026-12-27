@@ -188,9 +188,9 @@ describe('карточка со сценарием в работе', () => {
     const tasks = (await kit.service.board(PLACE)).lists[0]?.groups[0]?.tasks ?? []
 
     expect(tasks.map((task) => [task.id, task.lock])).toEqual([
-      [byHand, null],
       [note, null],
       [expect.any(String), 'run'],
+      [byHand, null],
     ])
   })
 

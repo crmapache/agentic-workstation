@@ -50,6 +50,18 @@ describe('шаг клавишами и меню', () => {
     expect(stepPlace(LIST, { kind: 'group', id: 'g2' }, 1)).toBeNull()
   })
 
+  it('открытая двигается среди открытых, сделанная стоит по времени (ADR 0295)', () => {
+    const list = listOf('l', [
+      columnOf('g', [cardOf('a'), cardOf('b'), cardOf('c', { done: true, doneAt: 1 })]),
+      columnOf('ready', [cardOf('x', { done: true }), cardOf('y', { done: true })], { done: true }),
+    ])
+
+    expect(stepPlace(list, { kind: 'card', id: 'a' }, 1)).toMatchObject({ beforeId: null })
+    expect(stepPlace(list, { kind: 'card', id: 'b' }, 1)).toBeNull()
+    expect(stepPlace(list, { kind: 'card', id: 'c' }, -1)).toBeNull()
+    expect(stepPlace(list, { kind: 'card', id: 'y' }, -1)).toMatchObject({ beforeId: 'x' })
+  })
+
   it('правка броска', () => {
     expect(
       opOf({ kind: 'group', id: 'g2' }, { kind: 'group', listId: 'l', beforeId: 'g1' }),

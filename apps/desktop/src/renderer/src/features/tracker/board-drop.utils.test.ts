@@ -1,6 +1,6 @@
 import { it, expect, describe } from 'vitest'
 
-import { placeOf, clipMark } from './board-drop.utils'
+import { placeOf, clipMark, landingOf } from './board-drop.utils'
 import { cardOf, listOf, columnOf } from './tracker-fixture'
 import { neighboursOf } from './tracker.utils'
 import type { Rect } from './Board/Board.types'
@@ -136,5 +136,52 @@ describe('линия места в пределах страницы', () => {
       length: 100,
     })
     expect(clipMark({ axis: 'h', x: 900, y: 300, length: 200 }, view).length).toBe(0)
+  })
+})
+
+describe('где карточка встанет на самом деле: сделанные - внизу (ADR 0295)', () => {
+  const done = (id: string, doneAt: number) => cardOf(id, { done: true, doneAt })
+  const board = neighboursOf(
+    listOf('l', [
+      columnOf('day', [cardOf('a'), cardOf('b'), done('new', 30), done('old', 10)]),
+      columnOf('next', [cardOf('c'), done('mid', 20)]),
+      columnOf('ready', [done('r1', 5), done('r2', 40)], { done: true }),
+    ]),
+  )
+  const landing = (id: string, groupId: string, beforeId: string | null) => {
+    const place = landingOf({ kind: 'card', id }, { kind: 'card', groupId, beforeId }, board)
+
+    return place.kind === 'card' ? place.beforeId : undefined
+  }
+
+  it('открытая среди сделанных и в конце группы - под последней открытой', () => {
+    expect(landing('c', 'day', 'old')).toBe('new')
+    expect(landing('c', 'day', null)).toBe('new')
+    expect(landing('c', 'day', 'b')).toBe('b')
+  })
+
+  it('сделанная в другой группе - среди сделанных по времени, где бы её ни бросили', () => {
+    expect(landing('mid', 'day', 'a')).toBe('old')
+    expect(landing('old', 'next', 'c')).toBeNull()
+    expect(landing('new', 'next', null)).toBe('mid')
+  })
+
+  it('в своей группе сделанной двигаться некуда: место - её же', () => {
+    expect(landing('old', 'day', 'a')).toBe('old')
+  })
+
+  it('колонка сделанного - порядком от руки, а из неё карточка выходит открытой', () => {
+    expect(landing('r2', 'ready', 'r1')).toBe('r1')
+    expect(landing('a', 'ready', null)).toBeNull()
+    expect(landing('r2', 'day', 'b')).toBe('b')
+    expect(landing('r2', 'day', 'old')).toBe('new')
+  })
+
+  it('место на пустом дне, которого на доске ещё нет, и место колонки не меняются', () => {
+    expect(landing('new', 'empty', null)).toBeNull()
+
+    const place = { kind: 'group' as const, listId: 'l', beforeId: 'next' }
+
+    expect(landingOf({ kind: 'group', id: 'day' }, place, board)).toBe(place)
   })
 })

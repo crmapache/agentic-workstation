@@ -68,7 +68,7 @@ const putFirst = (
   column: string,
   extra: Record<string, unknown> = {},
 ) => {
-  const tasks = tree.tasks(column).filter((one) => one.id !== card.id)
+  const tasks = tree.slots(column).filter((one) => one.id !== card.id)
 
   book.write(
     card.id,
@@ -80,7 +80,8 @@ const putFirst = (
 /**
  * Галочка и колонка сделанного - одно и то же (ADR 0289): сделанная карточка переезжает в неё
  * первой (свежее - сверху) и помнит, откуда, а открытая снова - возвращается туда. На недельном
- * листе и на канбане без такой колонки карточка остаётся на месте. Зовётся после записи отметки.
+ * листе и на канбане без такой колонки её место прежнее, а вниз её ставит показ (doneLast, ADR 0295).
+ * Зовётся после записи отметки.
  */
 export const followDone = (book: TrackerBook, tree: TrackerTree, card: TrackerRecord) => {
   const column = tree.alive(refOf(card, 'group') ?? '', 'group')

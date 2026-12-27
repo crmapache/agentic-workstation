@@ -600,11 +600,11 @@ describe('трекер в инструментах самой IDE', () => {
       sent: [a, a2],
       skipped: [
         { id: b, why: 'no scenario: in the queue as a placeholder the queue passes' },
-        { id: c, why: 'done' },
         {
           id: d,
           why: 'waits for cards the queue will not do before it or for its obstacles - send it once they are done',
         },
+        { id: c, why: 'done' },
       ],
     })
     expect(started.map((one) => [one.target, one.hours])).toEqual([

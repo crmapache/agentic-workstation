@@ -1,7 +1,8 @@
 import type { RefObject, MouseEvent as ReactMouseEvent } from 'react'
 import { useRef, useState, useEffect, useCallback } from 'react'
 
-import { placeOf, clipMark } from '../board-drop.utils'
+import type { Placed } from '../board-drop.utils'
+import { placeOf, clipMark, landingOf, markBefore } from '../board-drop.utils'
 import type { BoardNeighbours } from '../tracker.utils'
 import { swallowEndingClick } from '../../../lib/drag-gesture'
 import {
@@ -11,7 +12,16 @@ import {
 } from '../../../lib/drag-gesture.constants'
 import { autoScrollStep } from '../../../lib/drag-gesture.utils'
 import { chatDropAt, useChatDropStore } from '../../../state/chat-drop.store'
-import type { Rect, DropHit, BoardDrag, BoardDrop, DragSource, BoardDragApi } from './Board.types'
+import type {
+  Rect,
+  DropHit,
+  DropMark,
+  BoardDrag,
+  BoardDrop,
+  DropPlace,
+  DragSource,
+  BoardDragApi,
+} from './Board.types'
 import { isSamePlace } from './Board.utils'
 
 const rectOf = (node: Element): Rect => {
@@ -57,6 +67,14 @@ const rowAt = (under: Element): DropHit | null => {
   }
 }
 
+/** Как стоят задачи группы: столбцом или в ряд, и зазор между ними - зазор её тела. */
+const layoutOf = (column: Element | null) => {
+  const body = column?.querySelector<HTMLElement>('[data-group-body]') ?? null
+  const sideways = body?.dataset.sideways !== undefined
+
+  return { sideways, gap: gapOf(body, sideways ? 'column' : 'row') }
+}
+
 /** Что под рукой: ближайший размеченный узел доски (data-атрибуты карточек, колонок, полосок). */
 const hitAt = (x: number, y: number, kind: DragSource['kind']): DropHit | null => {
   const under = document.elementFromPoint(x, y)
@@ -71,10 +89,7 @@ const hitAt = (x: number, y: number, kind: DragSource['kind']): DropHit | null =
 
   const card = under.closest<HTMLElement>('[data-card]')
   const column = under.closest<HTMLElement>('[data-group-column]')
-  // Задачи стоят в теле колонки: зазор между ними - зазор тела.
-  const body = column?.querySelector<HTMLElement>('[data-group-body]') ?? null
-  const sideways = body?.dataset.sideways !== undefined
-  const gap = gapOf(body, sideways ? 'column' : 'row')
+  const { sideways, gap } = layoutOf(column)
 
   if (card?.dataset.card && card.dataset.group !== undefined)
     return {
@@ -99,6 +114,47 @@ const hitAt = (x: number, y: number, kind: DragSource['kind']): DropHit | null =
   }
 
   return null
+}
+
+/**
+ * Линия там, где карточка встанет, когда это не место под рукой (сделанные - внизу, ADR 0295): перед
+ * карточкой, выше которой она ляжет, а нет её или она спрятана за «Show more» - перед низом группы.
+ */
+const landingMark = (root: Element, place: DropPlace): DropMark | null => {
+  if (place.kind !== 'card') return null
+
+  const column = root.querySelector(`[data-group-column="${CSS.escape(place.groupId)}"]`)
+  const card = place.beforeId && `[data-card="${CSS.escape(place.beforeId)}"]`
+  const next =
+    (card && column?.querySelector(card)) || column?.querySelector('[data-group-end]') || null
+  const { sideways, gap } = layoutOf(column)
+
+  return next && markBefore(rectOf(next), gap, sideways)
+}
+
+/**
+ * Место под рукой и линия там, где несомое ляжет. null - сюда нельзя или оно и так тут стоит: бросок
+ * ничего не изменит. Полоске, которая берёт карточку целиком, линия не нужна.
+ */
+const dropAt = (
+  hit: DropHit,
+  x: number,
+  y: number,
+  source: DragSource,
+  near: BoardNeighbours,
+  board: Element,
+): Placed | null => {
+  const found = placeOf(hit, x, y, source, near)
+
+  if (!found) return null
+
+  const place = landingOf(source, found.place, near)
+
+  if (isSamePlace(source, place, near)) return null
+
+  const mark = found.mark && place !== found.place ? landingMark(board, place) : found.mark
+
+  return { place, mark: mark && clipMark(mark, rectOf(board)) }
 }
 
 const stepAlong = (at: number, from: number, to: number, scrolled: number, room: number) =>
@@ -187,11 +243,10 @@ export const useBoardDrag = (
         const { neighbours } = latest.current
         const chat = chatDropAt(pointer.x, pointer.y)
         const hit = chat ? null : hitAt(pointer.x, pointer.y, source.kind)
-        const found = hit ? placeOf(hit, pointer.x, pointer.y, source, neighbours) : null
-        // Место, где несомое и так стоит, не показывается: бросок туда ничего не меняет.
-        const placed = found && !isSamePlace(source, found.place, neighbours) ? found : null
-        const view = root.current ? rectOf(root.current) : null
-        const mark = placed?.mark ?? null
+        const placed =
+          hit && root.current
+            ? dropAt(hit, pointer.x, pointer.y, source, neighbours, root.current)
+            : null
 
         useChatDropStore.getState().setOver(chat)
         current = {
@@ -199,7 +254,7 @@ export const useBoardDrag = (
           x: pointer.x,
           y: pointer.y,
           place: placed?.place ?? null,
-          mark: mark && view ? clipMark(mark, view) : mark,
+          mark: placed?.mark ?? null,
           chat,
           over: placed && hit?.kind === 'whole' ? hit.id : null,
         }

@@ -1,7 +1,10 @@
+import type { TrackerCard } from '@shared/tracker'
+
 import type { BoardNeighbours } from './tracker.utils'
 import type { Rect, DropHit, DropMark, DropPlace, DragSource } from './Board/Board.types'
 
-type Placed = { place: DropPlace; mark: DropMark | null }
+/** Место и линия, которая его показывает; без линии - полоска, она подсвечивается сама. */
+export type Placed = { place: DropPlace; mark: DropMark | null }
 
 const clamp = (value: number, low: number, high: number) => Math.min(Math.max(value, low), high)
 
@@ -24,6 +27,10 @@ const beside = (rect: Rect, gap: number, before: boolean): DropMark => ({
   y: rect.top,
   length: rect.height,
 })
+
+/** Линия перед соседом: над ним, а в ряду - слева от него. */
+export const markBefore = (rect: Rect, gap: number, sideways: boolean): DropMark =>
+  sideways ? beside(rect, gap, true) : above(rect, gap)
 
 /**
  * Место карточки под рукой: выше или ниже карточки в её группе (в ряду - левее или правее), над
@@ -103,6 +110,45 @@ export const placeOf = (
   near: BoardNeighbours,
 ): Placed | null =>
   source.kind === 'card' ? cardPlace(hit, x, y, source, near) : groupPlace(hit, x)
+
+/** Останется ли карточка сделанной, если её перенести: из колонки сделанного она выходит открытой. */
+const staysDone = (card: TrackerCard, near: BoardNeighbours): boolean =>
+  card.done && near.groups.get(near.groupOf.get(card.id) ?? '')?.done !== true
+
+/**
+ * Где карточка встанет на самом деле: сделанные стоят внизу группы, свежая первой (ADR 0295).
+ * Открытая ниже открытых не ляжет - место среди сделанных и в конце группы значит «под последней
+ * открытой», - а сделанная встаёт среди сделанных по времени, и в своей группе ей двигаться некуда.
+ * В колонке сделанного порядок ставит рука.
+ */
+export const landingOf = (
+  source: DragSource,
+  place: DropPlace,
+  near: BoardNeighbours,
+): DropPlace => {
+  if (place.kind !== 'card') return place
+
+  const target = near.groups.get(place.groupId)
+  const card = near.groups
+    .get(near.groupOf.get(source.id) ?? '')
+    ?.tasks.find((one) => one.id === source.id)
+
+  if (!target || !card || target.done) return place
+
+  const done = target.tasks.filter((one) => one.done)
+
+  if (staysDone(card, near)) {
+    if (target.tasks.includes(card)) return { ...place, beforeId: card.id }
+
+    const older = done.find((one) => (one.doneAt ?? 0) < (card.doneAt ?? 0))
+
+    return { ...place, beforeId: older?.id ?? null }
+  }
+
+  const before = target.tasks.find((one) => one.id === place.beforeId)
+
+  return before && !before.done ? place : { ...place, beforeId: done[0]?.id ?? null }
+}
 
 /**
  * Линия места в пределах видимой страницы: колонка за краем ряда или ряд выше шапки вида не

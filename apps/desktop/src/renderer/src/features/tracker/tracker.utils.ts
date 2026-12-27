@@ -97,6 +97,7 @@ export type BoardNeighbours = {
   nextGroup: Map<string, string | null>
   /** Группа карточки: «то же место» - только в своей же группе. */
   groupOf: Map<string, string>
+  groups: Map<string, TrackerGroup>
 }
 
 const nextOf = (ids: readonly string[]) =>
@@ -107,6 +108,7 @@ export const neighboursOf = (list: TrackerList): BoardNeighbours => {
     nextTask: new Map(),
     nextGroup: nextOf(list.groups.map((group) => group.id)),
     groupOf: new Map(),
+    groups: new Map(list.groups.map((group) => [group.id, group])),
   }
 
   for (const group of list.groups) {
