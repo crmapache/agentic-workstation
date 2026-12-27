@@ -1,18 +1,22 @@
 import type { TrackerCard } from '@shared/tracker'
+import { tierOf } from '@shared/tracker-waits'
 
 /**
  * Порядок группы по ответу ИИ (ADR 0275): открытые задачи - как назвала модель, забытые ею и
- * добавленные, пока она думала, - за ними как стояли, сделанные - вниз. Задача, которая ждёт другую
- * из этой же группы, встаёт после неё, что бы модель ни ответила: выше неё её всё равно не сделать.
+ * добавленные, пока она думала, - за ними как стояли, заблокированные - под доступными, сделанные -
+ * вниз: так группа и стоит на доске (ADR 0300). Задача, которая ждёт другую из этой же группы, встаёт
+ * после неё, что бы модель ни ответила: выше неё её всё равно не сделать.
  */
 export const sortedIds = (
-  tasks: readonly Pick<TrackerCard, 'id' | 'done' | 'blockers'>[],
+  tasks: readonly Pick<TrackerCard, 'id' | 'done' | 'blockers' | 'obstacles' | 'subtasks'>[],
   answer: readonly string[],
 ): string[] => {
   const places = new Map(answer.map((id, index) => [id, index]))
   const placeOf = (id: string) => places.get(id) ?? answer.length
   // Сортировка устойчива: у забытых место одно, и между собой они остаются как стояли.
-  const left = tasks.filter((card) => !card.done).sort((a, b) => placeOf(a.id) - placeOf(b.id))
+  const left = tasks
+    .filter((card) => !card.done)
+    .sort((a, b) => tierOf(a) - tierOf(b) || placeOf(a.id) - placeOf(b.id))
   const open = new Set(left.map((card) => card.id))
   const sorted: string[] = []
 

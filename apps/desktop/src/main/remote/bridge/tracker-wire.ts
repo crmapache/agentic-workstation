@@ -17,6 +17,7 @@ import {
 import { openSubtasks, subtasksHold, subtaskProgress } from '@shared/tracker-subtasks'
 
 import type {
+  TrackerDueWire,
   TrackerRefWire,
   ClockFormatWire,
   TrackerCardWire,
@@ -274,10 +275,14 @@ export const cardWire = (
 /** Доска проекта IDE для списка задач: чей проект (ключ) и сама доска. */
 export type KeyedBoard = { projectKey: string; board: TrackerBoard }
 
+/** Срок без времени: сравнить только дни. */
+const dayOnly = (due: TrackerDueWire | null): TrackerDueWire | null => due && { ...due, time: null }
+
 /**
  * Открытая работа всех досок: несделанные карточки и сделанные с открытыми пунктами лога (ADR
- * 0237). В работе - первыми, дальше по сроку внимания (свой срок или ближайший пункт, что раньше),
- * без него - в конце; равные - по порядку досок. Два пути одного пространства (клон, worktree)
+ * 0237). В работе - первыми, дальше по дню внимания (свой срок или ближайший пункт, что раньше), без
+ * него - в конце; внутри дня доступные выше заблокированных, как на доске (ADR 0300), потом по
+ * времени; равные - по порядку досок. Два пути одного пространства (клон, worktree)
  * дают одни карточки - они идут один раз, с первым проектом.
  */
 export const openTasks = (boards: readonly KeyedBoard[]): TrackerTaskWire[] => {
@@ -304,6 +309,8 @@ export const openTasks = (boards: readonly KeyedBoard[]): TrackerTaskWire[] => {
     .sort(
       (a, b) =>
         Number(b.task.doing) - Number(a.task.doing) ||
+        compareDue(dayOnly(attentionDue(a.task)), dayOnly(attentionDue(b.task))) ||
+        Number(a.task.blocked) - Number(b.task.blocked) ||
         compareDue(attentionDue(a.task), attentionDue(b.task)) ||
         a.index - b.index,
     )

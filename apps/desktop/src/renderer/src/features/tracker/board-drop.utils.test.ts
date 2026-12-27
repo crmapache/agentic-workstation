@@ -177,6 +177,35 @@ describe('где карточка встанет на самом деле: сд�
     expect(landing('r2', 'day', 'old')).toBe('new')
   })
 
+  it('доступная не ложится среди заблокированных, заблокированная - среди доступных (ADR 0300)', () => {
+    const held = (id: string) =>
+      cardOf(id, { obstacles: [{ id: 'o', text: 'access', done: false }], blocked: true })
+    const near = neighboursOf(
+      listOf('l', [
+        columnOf('day', [cardOf('a'), cardOf('b'), held('h1'), held('h2'), done('old', 10)]),
+        columnOf('next', [cardOf('c'), held('h3')]),
+        columnOf('free', [cardOf('d'), done('x', 10)]),
+      ]),
+    )
+    const at = (id: string, groupId: string, beforeId: string | null) => {
+      const place = landingOf({ kind: 'card', id }, { kind: 'card', groupId, beforeId }, near)
+
+      return place.kind === 'card' ? place.beforeId : undefined
+    }
+
+    // Доступная ниже своих - под последней доступной.
+    expect(at('c', 'day', 'h2')).toBe('h1')
+    expect(at('c', 'day', 'old')).toBe('h1')
+    expect(at('c', 'day', null)).toBe('h1')
+    // Заблокированная над доступными - первой среди своих, ниже сделанных - последней.
+    expect(at('h3', 'day', 'a')).toBe('h1')
+    expect(at('h3', 'day', 'h2')).toBe('h2')
+    expect(at('h3', 'day', null)).toBe('old')
+    expect(at('h3', 'free', 'd')).toBe('x')
+    // Первой в своём ярусе она и так стоит: место - её же.
+    expect(at('h1', 'day', 'a')).toBe('h1')
+  })
+
   it('место на пустом дне, которого на доске ещё нет, и место колонки не меняются', () => {
     expect(landing('new', 'empty', null)).toBeNull()
 

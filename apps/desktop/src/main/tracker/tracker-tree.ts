@@ -2,8 +2,9 @@ import { dayGroupOf } from '@shared/tracker-days'
 
 import { byRank } from '../cloud/sync-rank'
 import type { RecordKind, TrackerRecord } from './tracker-records'
-import { refOf, flagOf, textOf, isAlive, stampOf, valueOf, numberOf } from './tracker-records'
+import { refOf, flagOf, textOf, isAlive, stampOf } from './tracker-records'
 import { cardDayOf } from './tracker-subtasks'
+import { boardOrder, blockerIdsOf } from './tracker-tiers'
 
 /**
  * Дерево доски поверх записей: кто чей ребёнок и в каком пространстве запись. Родитель - поле
@@ -38,26 +39,6 @@ const rankedOf = (record: TrackerRecord): Ranked => ({
   rank: textOf(record, 'rank'),
   record,
 })
-
-/** id карточек из поля blockedBy записи: только строки, без повторов. */
-export const blockerIdsOf = (record: TrackerRecord): string[] => {
-  const value = valueOf(record, 'blockedBy')
-
-  return Array.isArray(value)
-    ? [...new Set(value.filter((id): id is string => typeof id === 'string' && id !== ''))]
-    : []
-}
-
-const doneAtOf = ({ record }: Ranked): number => numberOf(record, 'doneAt') ?? 0
-
-/**
- * Задачи сверху вниз, как их видят: открытые по месту, за ними сделанные, свежая первой (ADR 0295).
- * Место сделанной не меняется: снятая галочка возвращает её туда, где она стояла.
- */
-export const doneLast = (tasks: readonly Ranked[]): Ranked[] => [
-  ...tasks.filter(({ record }) => !flagOf(record, 'done')),
-  ...tasks.filter(({ record }) => flagOf(record, 'done')).sort((a, b) => doneAtOf(b) - doneAtOf(a)),
-]
 
 export class TrackerTree {
   private readonly byId = new Map<string, TrackerRecord>()
@@ -117,13 +98,14 @@ export class TrackerTree {
   }
 
   /**
-   * Задачи группы сверху вниз, как на доске: сделанные - внизу. В колонке сделанного сделано всё, и
-   * порядок там - по месту: свежая встаёт первой сама, остальные двигают рукой (ADR 0289).
+   * Задачи группы сверху вниз, как на доске: доступные, заблокированные, сделанные (boardOrder). В
+   * колонке сделанного сделано всё, и порядок там - по месту: свежая встаёт первой сама, остальные
+   * двигают рукой (ADR 0289).
    */
   tasks(groupId: string): Ranked[] {
     const slots = this.slots(groupId)
 
-    return this.isDoneColumn(groupId) ? slots : doneLast(slots)
+    return this.isDoneColumn(groupId) ? slots : boardOrder(this, slots)
   }
 
   /** Колонка сделанного (ADR 0289); день и обычная колонка - нет. */
@@ -143,9 +125,9 @@ export class TrackerTree {
   }
 
   /**
-   * Задачи группы по их местам, вместе с местами сделанных: колонки канбана или дня недельного листа
-   * (день карточки - dateOf). Место для вставки считают по этому списку, а не по tasks: там
-   * места идут не по возрастанию.
+   * Задачи группы по их местам, и сделанные с заблокированными тоже: колонки канбана или дня
+   * недельного листа (день карточки - dateOf). Место для вставки считают по этому списку, а не по
+   * tasks: там места идут не по возрастанию.
    */
   slots(groupId: string): Ranked[] {
     const day = dayGroupOf(groupId)

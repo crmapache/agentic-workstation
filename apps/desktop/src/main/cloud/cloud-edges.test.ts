@@ -88,7 +88,8 @@ describe('встречные правки двух машин', () => {
     await mac.sync.syncOnce()
     await windows.sync.syncOnce()
 
-    expect(await tasksOf(mac)).toEqual([['G', ['T1'], ['F', 'T1'], ['T2']]])
+    // Ждущая - под доступными (ADR 0300), и у обеих машин одинаково.
+    expect(await tasksOf(mac)).toEqual([['G', ['T1'], ['T2'], ['F', 'T1']]])
     expect(await tasksOf(windows)).toEqual(await tasksOf(mac))
     expect(t2).toBeTruthy()
   })

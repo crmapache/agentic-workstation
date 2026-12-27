@@ -16,6 +16,9 @@ import {
 } from '@shared/tracker'
 import { dayNumber } from '@shared/tracker-repeat'
 
+import type { TrackerRecord } from './tracker-records'
+import { valueOf } from './tracker-records'
+
 /**
  * Проверка полей правки: то, что пришло из окна или от модели, приводится к виду записи или
  * отказывает кодом. Окну и модели не верим - тип поля проверяется здесь, а не только в схеме.
@@ -83,6 +86,15 @@ export const dueOf = (value: unknown): TrackerDue | null => {
     throw new TrackerError('badDue')
 
   return { date: real, time: typeof time === 'string' ? time : null }
+}
+
+/** Срок записи; не прошёл бы проверку правки - читается как пустой. */
+export const dueValue = (record: TrackerRecord): TrackerDue | null => {
+  try {
+    return dueOf(valueOf(record, 'due') ?? null)
+  } catch {
+    return null
+  }
 }
 
 /**

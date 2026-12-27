@@ -1,6 +1,7 @@
 import type { DraftChip } from '@shared/message-draft'
 import type { TrackerOp, TrackerList } from '@shared/tracker'
 import { cardChip, groupChip } from '@shared/tracker-link'
+import { tierOf } from '@shared/tracker-waits'
 
 import type { BoardNeighbours } from '../tracker.utils'
 import { findNode } from '../tracker.utils'
@@ -32,8 +33,9 @@ const stepIn = (ids: readonly string[], id: string, delta: -1 | 1) => {
 }
 
 /**
- * Место на шаг выше или ниже (у колонки - левее или правее) - для клавиш и меню. Открытая двигается
- * среди открытых: ниже них - сделанные, и порядок там по времени (ADR 0295).
+ * Место на шаг выше или ниже (у колонки - левее или правее) - для клавиш и меню. Карточка двигается в
+ * своём ярусе (ADR 0300): доступная среди доступных, заблокированная среди заблокированных, а
+ * сделанные стоят по времени (ADR 0295).
  */
 export const stepPlace = (
   list: TrackerList,
@@ -51,8 +53,12 @@ export const stepPlace = (
   }
 
   for (const group of list.groups) {
-    if (group.tasks.some((task) => task.id === source.id)) {
-      const movable = group.done ? group.tasks : group.tasks.filter((task) => !task.done)
+    const card = group.tasks.find((task) => task.id === source.id)
+
+    if (card) {
+      const movable = group.done
+        ? group.tasks
+        : group.tasks.filter((task) => !task.done && tierOf(task) === tierOf(card))
       const beforeId = stepIn(
         movable.map((task) => task.id),
         source.id,

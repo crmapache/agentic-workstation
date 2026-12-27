@@ -1,4 +1,5 @@
 import type { TrackerCard } from '@shared/tracker'
+import { TIER, isHeld, tierOf } from '@shared/tracker-waits'
 
 import type { BoardNeighbours } from './tracker.utils'
 import type { Rect, DropHit, DropMark, DropPlace, DragSource } from './Board/Board.types'
@@ -116,10 +117,10 @@ const staysDone = (card: TrackerCard, near: BoardNeighbours): boolean =>
   card.done && near.groups.get(near.groupOf.get(card.id) ?? '')?.done !== true
 
 /**
- * Где карточка встанет на самом деле: сделанные стоят внизу группы, свежая первой (ADR 0295).
- * Открытая ниже открытых не ляжет - место среди сделанных и в конце группы значит «под последней
- * открытой», - а сделанная встаёт среди сделанных по времени, и в своей группе ей двигаться некуда.
- * В колонке сделанного порядок ставит рука.
+ * Где карточка встанет на самом деле: группа стоит ярусами - доступные, заблокированные, сделанные (ADR
+ * 0295, 0300), и рука двигает карточку только в своём. Брошена ниже него - встаёт последней в нём,
+ * выше - первой; сделанная встаёт среди сделанных по времени, и в своей группе ей двигаться некуда. В
+ * колонке сделанного порядок ставит рука.
  */
 export const landingOf = (
   source: DragSource,
@@ -135,19 +136,24 @@ export const landingOf = (
 
   if (!target || !card || target.done) return place
 
-  const done = target.tasks.filter((one) => one.done)
-
   if (staysDone(card, near)) {
     if (target.tasks.includes(card)) return { ...place, beforeId: card.id }
 
-    const older = done.find((one) => (one.doneAt ?? 0) < (card.doneAt ?? 0))
+    const older = target.tasks.find((one) => one.done && (one.doneAt ?? 0) < (card.doneAt ?? 0))
 
     return { ...place, beforeId: older?.id ?? null }
   }
 
+  const own = isHeld(card) ? TIER.held : TIER.free
   const before = target.tasks.find((one) => one.id === place.beforeId)
+  const tier = before ? tierOf(before) : TIER.done
 
-  return before && !before.done ? place : { ...place, beforeId: done[0]?.id ?? null }
+  if (tier === own) return place
+
+  // Выше своего яруса - к его началу, ниже - к началу следующего, то есть под последнюю в своём.
+  const next = target.tasks.find((one) => (tier < own ? tierOf(one) >= own : tierOf(one) > own))
+
+  return { ...place, beforeId: next?.id ?? null }
 }
 
 /**

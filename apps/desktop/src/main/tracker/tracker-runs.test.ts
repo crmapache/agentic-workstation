@@ -442,9 +442,9 @@ describe('ждущие карточку с подзадачами (ADR 0230, 029
 
     expect(tasks.map((one) => [one.title, one.done, one.run?.state])).toEqual([
       ['A', false, 'done'],
+      ['D', false, 'waiting'],
       ['B', false, 'gone'],
       ['C', false, 'gone'],
-      ['D', false, 'waiting'],
     ])
   })
 })

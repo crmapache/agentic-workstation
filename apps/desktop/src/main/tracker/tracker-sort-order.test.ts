@@ -6,6 +6,8 @@ const task = (id: string, waits: string[] = [], done = false) => ({
   id,
   done,
   blockers: waits.map((one) => ({ id: one, number: null, title: one, done: false, queueId: null })),
+  obstacles: [],
+  subtasks: [],
 })
 
 describe('порядок группы по ответу ИИ (ADR 0275)', () => {
@@ -29,7 +31,16 @@ describe('порядок группы по ответу ИИ (ADR 0275)', () => 
   it('ждущая встаёт после той, кого ждёт, и по цепочке', () => {
     const tasks = [task('a', ['b']), task('b', ['c']), task('c'), task('d', ['elsewhere'])]
 
-    expect(sortedIds(tasks, ['a', 'b', 'd', 'c'])).toEqual(['d', 'c', 'b', 'a'])
+    expect(sortedIds(tasks, ['a', 'b', 'd', 'c'])).toEqual(['c', 'b', 'a', 'd'])
+  })
+
+  it('заблокированная не поднимается над доступными, что бы модель ни ответила (ADR 0300)', () => {
+    const held = {
+      ...task('call'),
+      subtasks: [{ id: 's', text: 'Ask', done: false, due: null, waits: 'answer' }],
+    }
+
+    expect(sortedIds([task('a'), held, task('b')], ['call', 'b', 'a'])).toEqual(['b', 'a', 'call'])
   })
 
   it('круг ожидания не вешает сортировку', () => {

@@ -142,8 +142,8 @@ export const TRACKER_MOVE_TOOLS: NativeTool<WorkstationPorts>[] = [
     name: 'tracker_move',
     description: [
       'Move a list, a group (a column of a kanban list) or a card; before_id puts it before that sibling, without it - last.',
-      'A column can go to another kanban list (list_id), a card to another group (group_id: a column, a day of a weekly list or the weekly list itself - then its due is its day). Without a target it stays where it is and only changes order. Cards waiting for a moved card keep their places.',
-      'A card moved to another day takes along what put it on the old one - its due or the days of its subtasks left (times stay), and everything of it earlier than the new day; due_moved lists the cards whose due changed. A card moved into a done column is done (not while it has subtasks left), moved out of it - open again.',
+      'A column can go to another kanban list (list_id), a card to another group (group_id: a column, a day of a weekly list or the weekly list itself - then its due is its day). Without a target it stays where it is and only changes order. Cards waiting for a moved card keep their places. Whatever before_id says, a group shows the cards that can be taken now first, then the blocked ones, then the done ones.',
+      'A card moved to another day takes along its due and the days of its subtasks left that were on the old day or are earlier than the new one (times stay); a later due stays; due_moved lists the cards whose due changed. A card moved into a done column is done (not while it has subtasks left), moved out of it - open again.',
     ].join(' '),
     access: 'write',
     inputSchema: {

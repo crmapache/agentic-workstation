@@ -49,7 +49,11 @@ const setup = async (options: { waitForSync?: boolean; shelf?: string[] } = {}) 
         ...(extra.repeat ? { repeat: extra.repeat } : {}),
       },
     })
-  const task = async () => (await kit.service.board(PLACE)).lists[0]?.groups[0]?.tasks[0]
+  /** Карточка со сценарием, где бы она ни стояла: заблокированная уходит под доступные. */
+  const task = async () =>
+    (await kit.service.board(PLACE)).lists[0]?.groups[0]?.tasks.find(
+      (one) => one.title === 'Обновить зависимости',
+    )
 
   closers.push(async () => {
     await autoRuns.stop()

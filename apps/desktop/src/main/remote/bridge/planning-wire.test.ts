@@ -294,4 +294,24 @@ describe('пункты лога на телефон (ADR 0237)', () => {
       'undated',
     ])
   })
+
+  it('список задач: внутри дня доступные выше заблокированных, даже со временем (ADR 0300)', () => {
+    const on = (date: string, time: string | null = null) => ({
+      due: { date, time },
+      day: { date, time },
+    })
+    const board = boardOf('/p', [
+      cardOf({ id: 'held', ...on('2026-12-28', '08:00'), blocked: true }),
+      cardOf({ id: 'free', ...on('2026-12-28', '17:00') }),
+      cardOf({ id: 'first', ...on('2026-12-28', '09:00') }),
+      cardOf({ id: 'late', ...on('2026-12-27'), blocked: true }),
+    ])
+
+    expect(openTasks([{ projectKey: 'p', board }]).map((task) => task.id)).toEqual([
+      'late',
+      'first',
+      'free',
+      'held',
+    ])
+  })
 })

@@ -2,11 +2,12 @@ import { COMMENT_LIMITS } from '@shared/tracker-comments'
 import type { TrackerSubtaskOp } from '@shared/tracker-subtasks'
 import { SUBTASK_LIMITS } from '@shared/tracker-subtasks'
 import { numberedTitle } from '@shared/tracker-text'
+import { TIER } from '@shared/tracker-waits'
 
 import { rankBetween } from '../cloud/sync-rank'
 import { createCard, addSubtasks } from './tracker-card-ops'
 import { writeLog } from './tracker-comment-ops'
-import { TrackerError } from './tracker-fields'
+import { dueValue, TrackerError } from './tracker-fields'
 import { groupOn, groupIdOf, workColumn } from './tracker-groups'
 import type { OpContext } from './tracker-guards'
 import { openBranch } from './tracker-guards'
@@ -15,9 +16,9 @@ import { obstaclesOf } from './tracker-obstacles'
 import type { TrackerRecord } from './tracker-records'
 import { refOf, flagOf, textOf } from './tracker-records'
 import { subtaskOf, subtaskFieldsOf } from './tracker-subtasks'
+import { tierIn, blockerIdsOf } from './tracker-tiers'
 import type { TrackerTree } from './tracker-tree'
-import { blockerIdsOf } from './tracker-tree'
-import { cardRef, cardLock, dueValue, blockersOf, repeatValue, scenarioValue } from './tracker-view'
+import { cardRef, cardLock, blockersOf, repeatValue, scenarioValue } from './tracker-view'
 
 /**
  * Подзадача ↔ карточка (ADR 0296): шаг, выросший в свою задачу, становится карточкой, а карточка,
@@ -42,8 +43,14 @@ export const extractSubtask = (
   const place = groupOn(tree, holder)
   const leaves = !done && place?.kind === 'column' && flagOf(place.holder, 'done')
   const column = leaves ? workColumn(tree, refOf(place.holder, 'flow') ?? '', card) : null
+  const tier = done ? TIER.done : waits ? TIER.held : TIER.free
   const slots = tree.slots(groupIdOf(tree, card))
-  const next = column ? undefined : slots[slots.findIndex((one) => one.id === card.id) + 1]
+  // Под своей, а если она в другом ярусе (ADR 0300) - на то же место среди карточек своего.
+  const next = column
+    ? undefined
+    : slots
+        .slice(slots.findIndex((one) => one.id === card.id) + 1)
+        .find((one) => tierIn(tree, one.record) === tier)
 
   return createCard(ctx, tree, {
     kind: 'card.create',

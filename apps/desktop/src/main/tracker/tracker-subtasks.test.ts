@@ -315,7 +315,7 @@ describe('повтор карточки с подзадачами (ADR 0103, 029
 })
 
 describe('подзадача ↔ карточка (ADR 0296)', () => {
-  it('подзадача становится карточкой под своей: день - сроком, «ждём» - обстоятельством', async () => {
+  it('подзадача становится карточкой: день - сроком, «ждём» - обстоятельством, и стоит она среди ждущих', async () => {
     const { card, steps, idOf, make, read, service } = await boardKit()
     const id = await card('Release', [
       { text: 'Build' },
@@ -325,7 +325,7 @@ describe('подзадача ↔ карточка (ADR 0296)', () => {
     const born = await make({ kind: 'subtask.extract', id: await idOf(id, 'Ship') })
     const column = (await service.board(PLACE)).lists[1]?.groups[0]
 
-    expect(column?.tasks.map((one) => one.id)).toEqual([id, born, after])
+    expect(column?.tasks.map((one) => one.id)).toEqual([id, after, born])
     expect(await steps(id)).toEqual(['- Build'])
     expect(await read(born)).toMatchObject({
       title: 'Ship',

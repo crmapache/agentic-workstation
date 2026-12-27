@@ -50,12 +50,15 @@
   list-style: none;
 }
 
-// Высота строки - целыми чётными пикселями: дробная копилась бы по списку, и галочки съезжали бы
-// от текста.
+// Колонки: точки, галочка, текст, кнопка «ждём» под рукой, день с меню. Чего подзадача ждёт, стоит
+// второй строкой под текстом, как на плитке и на телефоне: в одной строке с текстом и днём обоим
+// тесно. Высота строки - целыми чётными пикселями: дробная копилась бы по списку, и галочки
+// съезжали бы от текста.
 .item {
   position: relative;
-  display: flex;
-  align-items: flex-start;
+  display: grid;
+  grid-template-columns: var(--space-5) var(--size-icon-md) minmax(0, 1fr) auto auto;
+  align-items: start;
   padding: var(--space-1) 0;
   font-size: var(--font-size-md);
   line-height: round(calc(1em * var(--line-height-normal)), 2px);
@@ -93,9 +96,7 @@
 
 .grip {
   display: flex;
-  flex: none;
   align-items: center;
-  width: var(--space-5);
   height: 1lh;
   color: var(--color-fg-subtle);
   opacity: 0;
@@ -113,8 +114,6 @@
   @include mark-on-first-line(var(--size-icon-md));
 
   display: flex;
-  flex: none;
-  width: var(--size-icon-md);
   border-radius: var(--radius-xs);
 }
 
@@ -129,9 +128,8 @@
   @include button-reset;
   @include first-line-cap-centered;
 
-  flex: 1;
   min-width: 0;
-  margin-left: var(--space-3);
+  margin-inline: var(--space-3) var(--space-1);
   overflow-wrap: anywhere;
   color: var(--color-fg);
   text-align: left;
@@ -145,10 +143,9 @@
 
 // Поле на месте текста, без рамки: строка не прыгает, когда её начинают править.
 .input {
-  flex: 1;
   min-width: 0;
   height: 1lh;
-  margin: 0 0 0 var(--space-3);
+  margin: 0 var(--space-1) 0 var(--space-3);
   padding: 0;
   border: none;
   outline: none;
@@ -161,21 +158,34 @@
   }
 }
 
-// Чего ждёт, день и меню - у первой строки. Длинное ожидание режется, а не теснит текст.
+// День и меню, а пока подзадача ничего не ждёт - и кнопка «ждём»: у первой строки текста.
 .tools {
   @include control-on-line;
 
   display: flex;
-  flex: 0 1 auto;
+  grid-row: 1;
   align-items: center;
   gap: var(--space-1);
-  max-width: 50%;
   height: var(--size-control-sm);
-  margin-left: var(--space-2);
+  margin-left: var(--space-1);
 }
 
+.ask {
+  grid-column: 4;
+}
+
+.day {
+  grid-column: 5;
+}
+
+// Чего ждёт - под текстом до правого края строки. Ряд flex, а не блок: в блоке обёртка подсказки
+// не сжимается, и длинное ожидание вылезало за край вместо многоточия.
 .waits {
+  display: flex;
+  grid-row: 2;
+  grid-column: 3 / -1;
   min-width: 0;
+  margin: var(--space-1) 0 0 var(--space-3);
 }
 
 .quiet {

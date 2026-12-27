@@ -389,7 +389,7 @@ describe('трекер в инструментах самой IDE', () => {
     )
   })
 
-  it('пачка из разговора: задачи по порядку, ожидание своих по номеру и доски по #, id в ответе', async () => {
+  it('пачка из разговора: задачи по порядку, ждущие ниже, ожидание своих по номеру и доски по #, id в ответе', async () => {
     const { call, columns, card, tasks } = await ideOf()
     const { groupId } = await columns()
 
@@ -406,7 +406,7 @@ describe('трекер в инструментах самой IDE', () => {
     const created = json['created'] as { id: string }[]
 
     expect(created).toHaveLength(3)
-    expect(await tasks()).toEqual([['Old'], ['Spec', 'Old'], ['Build'], ['Check', 'Spec', 'Build']])
+    expect(await tasks()).toEqual([['Old'], ['Build'], ['Spec', 'Old'], ['Check', 'Spec', 'Build']])
   })
 
   it('пачка с кривой карточкой отказывает до первой созданной и называет её', async () => {

@@ -97,7 +97,7 @@ describe('колонка сделанного (ADR 0289)', () => {
     const moved = await apply({ kind: 'card.move', id: weekly, groupId: done, beforeId: null })
 
     expect(moved.repeated?.due).toEqual({ date: '2027-01-11', time: null })
-    expect(columns(moved.board)?.[0]).toEqual(['To do', ['A', 'B', 'W']])
+    expect(columns(moved.board)?.[0]).toEqual(['To do', ['A', 'W', 'B']])
   })
 
   it('сделанная рождается в ней, а рождённая в ней - сделана', async () => {

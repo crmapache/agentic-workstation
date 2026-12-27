@@ -62,6 +62,18 @@ describe('шаг клавишами и меню', () => {
     expect(stepPlace(list, { kind: 'card', id: 'y' }, -1)).toMatchObject({ beforeId: 'x' })
   })
 
+  it('заблокированная двигается среди заблокированных, доступная - среди доступных (ADR 0300)', () => {
+    const held = { obstacles: [{ id: 'o', text: 'access', done: false }], blocked: true }
+    const list = listOf('l', [
+      columnOf('g', [cardOf('a'), cardOf('b'), cardOf('h1', held), cardOf('h2', held)]),
+    ])
+
+    expect(stepPlace(list, { kind: 'card', id: 'b' }, 1)).toBeNull()
+    expect(stepPlace(list, { kind: 'card', id: 'h1' }, -1)).toBeNull()
+    expect(stepPlace(list, { kind: 'card', id: 'h2' }, -1)).toMatchObject({ beforeId: 'h1' })
+    expect(stepPlace(list, { kind: 'card', id: 'h1' }, 1)).toMatchObject({ beforeId: null })
+  })
+
   it('правка броска', () => {
     expect(
       opOf({ kind: 'group', id: 'g2' }, { kind: 'group', listId: 'l', beforeId: 'g1' }),

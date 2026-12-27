@@ -5,11 +5,11 @@ import { dueKey } from '@shared/tracker-repeat'
 import type { FileFacts } from '../cloud/file-sync'
 import { authorOf, resolutionOf } from './tracker-authors'
 import { statusOf } from './tracker-comment-ops'
+import { dueValue } from './tracker-fields'
 import { isErased, uploadedTo } from './tracker-file-parts'
 import type { TrackerRecord } from './tracker-records'
 import { textOf, valueOf, numberOf } from './tracker-records'
 import type { TrackerTree } from './tracker-tree'
-import { dueValue } from './tracker-view'
 
 /** Файл комментария для окна и модели: где его байты сейчас и что мешает своему уйти. */
 export const fileOf = (record: TrackerRecord, facts: FileFacts): TrackerFile => {

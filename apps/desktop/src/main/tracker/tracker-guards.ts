@@ -1,6 +1,7 @@
 import type { TrackerCardFields } from '@shared/tracker'
 import { isLockedWith, TRACKER_LOCK_OPEN } from '@shared/tracker'
 import type { TrackerAuthor } from '@shared/tracker-comments'
+import { TIER } from '@shared/tracker-waits'
 
 import { rankBefore, rankBetween } from '../cloud/sync-rank'
 import type { TrackerBook } from './tracker-book'
@@ -9,7 +10,8 @@ import { TrackerError } from './tracker-fields'
 import type { GroupPlace } from './tracker-groups'
 import { groupOn, templateOf } from './tracker-groups'
 import type { RecordKind, TrackerRecord } from './tracker-records'
-import { flagOf, numberOf } from './tracker-records'
+import { numberOf } from './tracker-records'
+import { tierIn, isHeldIn } from './tracker-tiers'
 import type { Ranked, TrackerTree } from './tracker-tree'
 import type { CardLocal } from './tracker-view'
 import { cardOf } from './tracker-view'
@@ -164,23 +166,33 @@ export const slotBefore = (
 }
 
 /**
- * Место карточки в группе перед beforeId (null - в конец), сама она не в счёт. Сделанные стоят внизу
- * при любом своём месте (doneLast, ADR 0295), поэтому «перед сделанной» - это в конец открытых, а не
- * туда, где она стояла раньше. В колонке сделанного порядок свой, по месту.
+ * Место карточки в группе перед beforeId (null - в конец), сама она не в счёт. Группа стоит ярусами при
+ * любых местах (boardOrder, ADR 0295, 0300): доступная среди заблокированных или сделанных - это конец
+ * доступных, а не место, где та стояла раньше; заблокированная среди доступных - первая из
+ * заблокированных. В колонке сделанного порядок свой, по месту. card null - новая карточка.
  */
 export const cardSlot = (
   ctx: OpContext,
   tree: TrackerTree,
   groupId: string,
   beforeId: string | null,
-  cardId: string | null = null,
+  card: TrackerRecord | null,
+  isHeld: boolean = card !== null && isHeldIn(tree, card),
 ): string => {
-  const before = beforeId === null ? undefined : tree.alive(beforeId, 'card')
-  const isBelow = before && flagOf(before, 'done') && !tree.isDoneColumn(groupId)
+  const slots = tree.slots(groupId).filter((one) => one.id !== card?.id)
+  const before = slots.find((one) => one.id === beforeId)
+
+  if (!before || tree.isDoneColumn(groupId)) return slotBefore(ctx, slots, beforeId)
+
+  const own = isHeld ? TIER.held : TIER.free
+  const tier = tierIn(tree, before.record)
+
+  if (tier > own) return slotBefore(ctx, slots, null)
+  if (tier === own) return slotBefore(ctx, slots, beforeId)
 
   return slotBefore(
     ctx,
-    tree.slots(groupId).filter((one) => one.id !== cardId),
-    isBelow ? null : beforeId,
+    slots,
+    slots.find((one) => tierIn(tree, one.record) === own)?.id ?? beforeId,
   )
 }

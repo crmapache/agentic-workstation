@@ -172,11 +172,12 @@ describe('продолжения прежних версий (ADR 0120 → 0230)
 
     const board = await kit.service.board(PLACE)
 
+    // Ждущие стоят под доступными (ADR 0300), между собой - по цепочке.
     expect(cardsOf(board).map((one) => [one.title, one.blockedBy])).toEqual([
       ['A', []],
+      ['B', []],
       ['A1', [a]],
       ['A2', [a1]],
-      ['B', []],
     ])
     expect(kit.book.get(a2)?.fields.parent?.[0]).toBe('')
     expect(b).toBeTruthy()

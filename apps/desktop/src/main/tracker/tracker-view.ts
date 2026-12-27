@@ -1,6 +1,4 @@
-import { isRecord } from '@shared/records'
 import type {
-  TrackerDue,
   TrackerCard,
   TrackerList,
   TrackerLock,
@@ -22,15 +20,15 @@ import { isHeld } from '@shared/tracker-waits'
 
 import type { RunLink, AutoRunLink } from './tracker-book'
 import { checksOf } from './tracker-comments-view'
-import { dueOf, repeatOf, scenarioOf } from './tracker-fields'
+import { dueValue, repeatOf, scenarioOf } from './tracker-fields'
 import { templateOf } from './tracker-groups'
 import { cardNumberOf } from './tracker-numbers'
 import { obstaclesOf } from './tracker-obstacles'
 import type { TrackerRecord } from './tracker-records'
 import { flagOf, textOf, valueOf, numberOf } from './tracker-records'
 import { subtasksOf } from './tracker-subtasks'
+import { isMet, boardOrder, releasedOf, blockerIdsOf } from './tracker-tiers'
 import type { Ranked, TrackerTree } from './tracker-tree'
-import { doneLast, blockerIdsOf } from './tracker-tree'
 
 /** Состояние элемента очереди по связи карточки; gone - элемента больше нет. */
 export type RunStateOf = (link: RunLink) => TrackerRunState
@@ -52,9 +50,6 @@ const safely = <T>(read: () => T, fallback: T): T => {
     return fallback
   }
 }
-
-export const dueValue = (record: TrackerRecord): TrackerDue | null =>
-  safely(() => dueOf(valueOf(record, 'due') ?? null), null)
 
 /** Повтор без срока не повторяет ничего - читается как пустой. */
 export const repeatValue = (record: TrackerRecord): TrackerRepeat | null =>
@@ -114,35 +109,6 @@ const runOf = (record: TrackerRecord, local: CardLocal): TrackerCardRun | null =
 /** Почему карточка закрыта на правку (ADR 0110); null - открыта. Без дерева: только отметки. */
 export const cardLock = (record: TrackerRecord, local: CardLocal): TrackerLock | null =>
   lockOf(record, local.runs[record.id], runOf(record, local))
-
-/**
- * Круги повторяющихся карточек, которые отпустили эту (ADR 0230): поле released, id повторяющейся
- * → срок сделанного круга (dueKey). Сделанный круг не делает повторяющуюся сделанной - она уезжает
- * на следующий срок, - поэтому ждущих её отпускает отметка у них самих.
- */
-export const releasedOf = (record: TrackerRecord): Record<string, string> => {
-  const value = valueOf(record, 'released')
-
-  return isRecord(value)
-    ? Object.fromEntries(
-        Object.entries(value).filter(
-          (pair): pair is [string, string] => typeof pair[1] === 'string',
-        ),
-      )
-    : {}
-}
-
-/**
- * Ждать ли карточку blocker уже не надо: она сделана, или это повторяющаяся, чей круг отпустил
- * ждущую и с тех пор не вернулся назад (её срок позже сделанного круга; «Undo» круга вернёт срок,
- * и ждущая снова ждёт).
- */
-const isMet = (blocker: TrackerRecord, released: Record<string, string>): boolean => {
-  const round = released[blocker.id]
-  const due = dueValue(blocker)
-
-  return flagOf(blocker, 'done') || (round !== undefined && due !== null && dueKey(due) > round)
-}
 
 export const cardRef = (record: TrackerRecord, done: boolean): TrackerCardRef => ({
   id: record.id,
@@ -263,7 +229,7 @@ const daysOf = (
       isDay: true,
       day: date,
       done: false,
-      tasks: doneLast(tasks).map(({ record }) => card(record)),
+      tasks: boardOrder(tree, tasks).map(({ record }) => card(record)),
     }))
 }
 

@@ -1,4 +1,4 @@
-import type { TrackerCard } from './tracker'
+import type { TrackerCard, TrackerBlocker, TrackerObstacle } from './tracker'
 import { openSubtasks, subtasksHold } from './tracker-subtasks'
 import { numberedTitle } from './tracker-text'
 
@@ -7,7 +7,10 @@ import { numberedTitle } from './tracker-text'
  * ждут все неотмеченные (ADR 0296). Одно правило у главного процесса, окна и телефона: своё «ждёт
  * ли» в каждом месте забыло бы одно из трёх.
  */
-type Outside = Pick<TrackerCard, 'blockers' | 'obstacles'>
+type Outside = {
+  blockers: readonly Pick<TrackerBlocker, 'done'>[]
+  obstacles: readonly Pick<TrackerObstacle, 'done'>[]
+}
 type Waiting = Outside & Pick<TrackerCard, 'subtasks'>
 
 /** Держит ли карточку то, что вне её: несделанная задача или обстоятельство, которое не случилось. */
@@ -18,10 +21,23 @@ export const isHeldOutside = (card: Outside): boolean =>
 export const isHeld = (card: Waiting): boolean => isHeldOutside(card) || subtasksHold(card.subtasks)
 
 /**
+ * Ярус карточки в группе (ADR 0295, 0300): сверху то, что можно взять, ниже заблокированные, внизу
+ * сделанные. По одному правилу порядок ставит главный процесс, а окно решает, куда ляжет бросок.
+ */
+export const TIER = { free: 0, held: 1, done: 2 } as const
+
+export type BoardTier = (typeof TIER)[keyof typeof TIER]
+
+export const tierOf = (card: Waiting & { done: boolean }): BoardTier =>
+  card.done ? TIER.done : isHeld(card) ? TIER.held : TIER.free
+
+/**
  * Чего она ещё ждёт, словами: задачи - номером с заголовком, за ними обстоятельства и чего ждут
  * подзадачи, если держат карточку они.
  */
-export const openWaits = (card: Waiting): string[] => [
+export const openWaits = (
+  card: Pick<TrackerCard, 'blockers' | 'obstacles' | 'subtasks'>,
+): string[] => [
   ...card.blockers.filter((one) => !one.done).map((one) => numberedTitle(one)),
   ...card.obstacles.filter((one) => !one.done).map((one) => one.text),
   ...(subtasksHold(card.subtasks) ? openSubtasks(card.subtasks).map((one) => one.waits) : []),

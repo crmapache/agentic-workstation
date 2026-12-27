@@ -3,6 +3,7 @@ import { it, expect, describe, afterEach } from 'vitest'
 import type { TrackerBoard } from '@shared/tracker'
 import { dayGroupId } from '@shared/tracker-days'
 
+import { scenario } from './tracker-scenarios-fake'
 import { PLACE, runsKit, trackerKit } from './tracker-test-kit'
 
 const kits: { service: { close: () => Promise<void> } }[] = []
@@ -167,5 +168,52 @@ describe('недельный лист (ADR 0289): место карточки - 
 
     expect(await move(FRIDAY)).toEqual({ ok: false, code: 'locked' })
     expect(await move(THURSDAY)).toMatchObject({ ok: true })
+  })
+
+  it('закрытую сценарием, что стоит по подзадаче, переносят её дни, а срок остаётся сценарию (ADR 0296)', async () => {
+    const kit = await runsKit([scenario('fix', ['task'])])
+
+    kits.push(kit)
+
+    const listId = await kit.make({ kind: 'list.create', title: 'W', template: 'week' })
+    const create = (title: string, step: { text: string; due?: { date: string; time: null } }) =>
+      kit.make({
+        kind: 'card.create',
+        groupId: dayGroupId(listId, THURSDAY),
+        fields: {
+          title,
+          scenario: { scenarioId: 'fix', scope: 'project', provider: null, inputs: {} },
+        },
+        subtasks: [step],
+      })
+    const own = await create('A', { text: 'Send', due: { date: THURSDAY, time: null } })
+    const byDue = await create('B', { text: 'Send' })
+
+    for (const cardId of [own, byDue])
+      await kit.runs.send(PLACE, {
+        source: { kind: 'card', cardId },
+        target: { kind: 'new', worktree: false },
+      })
+
+    const move = (id: string) =>
+      kit.service.apply(PLACE, {
+        kind: 'card.move',
+        id,
+        groupId: dayGroupId(listId, FRIDAY),
+        beforeId: null,
+      })
+
+    expect(await move(own)).toMatchObject({ ok: true })
+    expect(await move(byDue)).toEqual({ ok: false, code: 'locked' })
+
+    const cards = (await kit.service.board(PLACE)).lists.flatMap((list) =>
+      list.groups.flatMap((group) => group.tasks),
+    )
+
+    expect(cards.find((one) => one.id === own)).toMatchObject({
+      lock: 'run',
+      due: { date: THURSDAY },
+      day: { date: FRIDAY },
+    })
   })
 })

@@ -7,7 +7,7 @@ import type {
 } from '@shared/tracker-subtasks'
 import { cardDay, openSubtasks, SUBTASK_LIMITS } from '@shared/tracker-subtasks'
 
-import { dueOf, TrackerError } from './tracker-fields'
+import { dueOf, dueValue, TrackerError } from './tracker-fields'
 import type { TrackerRecord } from './tracker-records'
 import { flagOf, textOf, stampOf, valueOf, numberOf } from './tracker-records'
 import type { TrackerTree } from './tracker-tree'
@@ -23,15 +23,6 @@ import type { TrackerTree } from './tracker-tree'
  * стояла бы в новом, а шаг, которого закрывший не видел, пропал бы среди сделанного.
  */
 
-/** Срок записи; не прошёл бы проверку правки - читается как пустой. */
-const dayOf = (record: TrackerRecord): TrackerDue | null => {
-  try {
-    return dueOf(valueOf(record, 'due') ?? null)
-  } catch {
-    return null
-  }
-}
-
 /** Сколько кругов повторяющейся карточки уже закрыто. */
 export const roundOf = (card: TrackerRecord | undefined): number =>
   (card && numberOf(card, 'round')) ?? 0
@@ -44,7 +35,7 @@ export const subtaskOf = (
   id: record.id,
   text: textOf(record, 'text'),
   done: flagOf(record, 'done') && (numberOf(record, 'round') ?? 0) === roundOf(card),
-  due: dayOf(record),
+  due: dueValue(record),
   waits: textOf(record, 'waits'),
 })
 
@@ -112,7 +103,7 @@ export const hasOpenSubtasks = (tree: TrackerTree, cardId: string): boolean =>
 export const cardDayOf = (tree: TrackerTree, record: TrackerRecord): TrackerDue | null =>
   cardDay({
     done: flagOf(record, 'done'),
-    due: dayOf(record),
+    due: dueValue(record),
     subtasks: subtasksOf(tree, record.id),
   })
 

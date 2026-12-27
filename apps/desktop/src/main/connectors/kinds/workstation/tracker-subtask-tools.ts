@@ -179,7 +179,7 @@ export const TRACKER_SUBTASK_TOOLS: NativeTool<WorkstationPorts>[] = [
       'Change the subtasks of a card one by one: add, mark done or not done, rename, reorder, remove, set the day and what a step waits for. Send only what changes, never the whole list: other agents and the user change the same card at the same time.',
       'Subtasks are the steps of one task inside its card. A step with another day or waiting for someone stays a subtask: give it due and waits_for (then due is the day to check). A separate result with its own description, priority or scenario is a card.',
       'Mark each one done as soon as it is done and checked, not all at the end. An answer came - empty waits_for, and the step can be done; the source of the answer goes to a comment.',
-      'The card is blocked only when every subtask left waits. On a weekly list it stands on the nearest day of its subtasks left (one without a day goes by the due of the card); the due of the card itself does not change. A card with subtasks left does not close, and a new or reopened subtask opens a done card again.',
+      'The card is blocked only when every subtask left waits. On a weekly list it stands on the nearest day of its subtasks left (one without a day goes by the due of the card); a change of a subtask does not change the due of the card itself. A card with subtasks left does not close, and a new or reopened subtask opens a done card again.',
       'Works on a card locked by its scenario too. Returns all subtasks of the card with their ids.',
     ].join(' '),
     access: 'write',

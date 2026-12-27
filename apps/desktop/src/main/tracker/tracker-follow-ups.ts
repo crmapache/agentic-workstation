@@ -2,7 +2,7 @@ import { byRank, rankBetween } from '../cloud/sync-rank'
 import type { TrackerBook } from './tracker-book'
 import type { TrackerRecord } from './tracker-records'
 import { refOf, textOf, isAlive } from './tracker-records'
-import { blockerIdsOf } from './tracker-tree'
+import { blockerIdsOf } from './tracker-tiers'
 
 /**
  * Продолжения задач (ADR 0120) больше не цепочка справа от задачи, а задачи, которые её ждут

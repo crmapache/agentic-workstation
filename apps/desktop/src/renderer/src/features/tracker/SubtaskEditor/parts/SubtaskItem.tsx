@@ -25,8 +25,8 @@ const sideOf = (event: DragEvent<HTMLElement>) => {
 
 /**
  * Подзадача в окне карточки: точки переноса, галочка, текст (нажатие - правка на месте: Enter
- * сохраняет, Esc отменяет, пустой - удаляет), «ждём», день и меню. Чего нет, то появляется под
- * рукой кнопкой: у большинства шагов нет ни дня, ни ожидания.
+ * сохраняет, Esc отменяет, пустой - удаляет), справа день и меню, под текстом - чего ждёт. Чего нет, то
+ * появляется под рукой кнопкой справа: у большинства шагов нет ни дня, ни ожидания.
  */
 export const SubtaskItem = ({
   subtask,
@@ -144,8 +144,8 @@ export const SubtaskItem = ({
           onBlur={handleSave}
         />
       )}
-      <span className={styles.tools}>
-        <SubtaskWaits subtask={subtask} onChange={(fields) => actions.update(id, fields)} />
+      <SubtaskWaits subtask={subtask} onChange={(fields) => actions.update(id, fields)} />
+      <span className={clsx(styles.tools, styles.day)}>
         <SubtaskDay
           subtask={subtask}
           today={today}

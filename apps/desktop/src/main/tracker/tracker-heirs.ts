@@ -4,13 +4,14 @@ import { SUBTASK_LIMITS } from '@shared/tracker-subtasks'
 import { stampTime } from '../cloud/edit-clock'
 import type { RecordField } from '../cloud/sync-records'
 import type { TrackerBook } from './tracker-book'
+import { dueValue } from './tracker-fields'
 import { followDone } from './tracker-groups'
 import { obstacleField } from './tracker-obstacles'
 import type { TrackerRecord } from './tracker-records'
 import { refOf, flagOf, stampOf, valueOf } from './tracker-records'
 import { roundOf, subtaskOf, tickFields } from './tracker-subtasks'
 import { TrackerTree } from './tracker-tree'
-import { dueValue, repeatValue } from './tracker-view'
+import { repeatValue } from './tracker-view'
 
 /**
  * Превратили на одном компьютере, а правили на другом (ADR 0296). Карточка, ставшая подзадачей, и

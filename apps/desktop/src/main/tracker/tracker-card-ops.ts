@@ -7,7 +7,7 @@ import { isHeldOutside } from '@shared/tracker-waits'
 import { rankBetween } from '../cloud/sync-rank'
 import { timingOf, openAgain, completeCard } from './tracker-complete'
 import { dayMoveOf, followDay, dueInPlace } from './tracker-day'
-import { cardFieldsOf, TrackerError } from './tracker-fields'
+import { dueValue, cardFieldsOf, TrackerError } from './tracker-fields'
 import { followDone } from './tracker-groups'
 import type { OpContext } from './tracker-guards'
 import { cardSlot, openGroup, openBranch, assertBlockers, assertOpenFields } from './tracker-guards'
@@ -16,9 +16,9 @@ import { obstaclesOf, obstacleFields, withObstacleIds } from './tracker-obstacle
 import type { TrackerRecord } from './tracker-records'
 import { refOf, flagOf, valueOf } from './tracker-records'
 import { subtasksOf, tickFields, hasOpenSubtasks, subtaskDraftsOf } from './tracker-subtasks'
+import { blockerIdsOf } from './tracker-tiers'
 import type { TrackerTree } from './tracker-tree'
-import { blockerIdsOf } from './tracker-tree'
-import { dueValue, blockersOf, repeatValue } from './tracker-view'
+import { blockersOf, repeatValue } from './tracker-view'
 
 type CardCreate = Extract<TrackerOp, { kind: 'card.create' }>
 type CardMove = Extract<TrackerOp, { kind: 'card.move' }>
@@ -160,13 +160,14 @@ export const createCard = (ctx: OpContext, tree: TrackerTree, op: CardCreate): s
   if (fields.done && openSubtasks(subtasks).length > 0) throw new TrackerError('openSubtasks')
 
   // Соседи - карточки того же дня: его решают срок и подзадачи, а не присланная группа.
-  const day = cardDay({ ...fields, subtasks: subtasks.map((one) => ({ id: '', ...one })) })
+  const steps = subtasks.map((one) => ({ id: '', ...one }))
+  const day = cardDay({ ...fields, subtasks: steps })
   const groupId = place.kind === 'day' ? dayGroupId(place.holder.id, day?.date ?? null) : place.id
   const id = ctx.book.create('card', {
     ...fields,
     ...waiting,
     group: place.holder.id,
-    rank: cardSlot(ctx, tree, groupId, op.beforeId ?? null),
+    rank: cardSlot(ctx, tree, groupId, op.beforeId ?? null, null, waits || subtasksHold(steps)),
     number: nextCardNumber(ctx.book.records()),
     doneAt: fields.done ? ctx.now : null,
   })
@@ -284,7 +285,7 @@ export const moveCard = (
     card.id,
     {
       group: place.holder.id,
-      rank: cardSlot(ctx, tree, groupId, op.beforeId, card.id),
+      rank: cardSlot(ctx, tree, groupId, op.beforeId, card),
       ...moved.fields,
       ...(closes && column && { cameFrom: column.id }),
     },

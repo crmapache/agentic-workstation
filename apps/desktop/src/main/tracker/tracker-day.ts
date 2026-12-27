@@ -1,8 +1,8 @@
 import type { TrackerDue } from '@shared/tracker'
 import { isLockedWith } from '@shared/tracker'
-import { daysMovedTo } from '@shared/tracker-subtasks'
+import { cardDay, daysMovedTo } from '@shared/tracker-subtasks'
 
-import { TrackerError } from './tracker-fields'
+import { dueValue, TrackerError } from './tracker-fields'
 import type { GroupPlace } from './tracker-groups'
 import { groupOn, groupIdOf } from './tracker-groups'
 import type { OpContext } from './tracker-guards'
@@ -11,7 +11,7 @@ import type { TrackerRecord } from './tracker-records'
 import { refOf, flagOf, valueOf } from './tracker-records'
 import { subtasksOf } from './tracker-subtasks'
 import type { TrackerTree } from './tracker-tree'
-import { cardLock, dueValue } from './tracker-view'
+import { cardLock } from './tracker-view'
 
 /**
  * День недельного листа (ADR 0289, 0296): карточка стоит в дне своего срока или ближайшей
@@ -38,7 +38,7 @@ type Moved = {
  * остаётся; в «без срока» - сняты срок с повтором и дни подзадач. Пусто - день прежний или место не
  * день. Срок закрытой карточки (ADR 0110) - поле её сценария, а у повторяющейся ещё и круг, который
  * ждёт прогон: карточка, которую держит он, в другой день не переносится, а та, что стоит по
- * подзадаче, - переносится. Правило, скрытое без срока, с новым сроком не оживает - человек видел
+ * подзадаче, - переносится, и срок у неё остаётся прежним. Правило, скрытое без срока, с новым сроком не оживает - человек видел
  * «Does not repeat».
  */
 export const dayMoveOf = (
@@ -52,13 +52,20 @@ export const dayMoveOf = (
 
   const done = flagOf(card, 'done')
   const current = dueValue(card)
-  const { due, subtasks } = daysMovedTo(
-    { done, due: current, subtasks: subtasksOf(tree, card.id) },
-    place.date,
-  )
+  const steps = subtasksOf(tree, card.id)
+  const { due, subtasks } = daysMovedTo({ done, due: current, subtasks: steps }, place.date)
 
   if (JSON.stringify(due) === JSON.stringify(current)) return { fields: {}, subtasks }
-  if (isLockedWith(cardLock(card, ctx.local), done)) throw new TrackerError('locked')
+
+  if (isLockedWith(cardLock(card, ctx.local), done)) {
+    const moved = steps.map((one) => ({ ...one, ...subtasks.find(({ id }) => id === one.id) }))
+
+    // Новый день дают одни подзадачи - срок, поле сценария, не трогается.
+    if ((cardDay({ done, due: current, subtasks: moved })?.date ?? null) === place.date)
+      return { fields: {}, subtasks }
+
+    throw new TrackerError('locked')
+  }
 
   return {
     fields: {
@@ -81,5 +88,5 @@ export const followDay = (
 ) => {
   if (tree.dateOf(card) === was || groupOn(tree, refOf(card, 'group') ?? '')?.kind !== 'day') return
 
-  ctx.book.write(card.id, { rank: cardSlot(ctx, tree, groupIdOf(tree, card), null, card.id) }, true)
+  ctx.book.write(card.id, { rank: cardSlot(ctx, tree, groupIdOf(tree, card), null, card) }, true)
 }

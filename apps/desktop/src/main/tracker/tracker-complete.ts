@@ -11,12 +11,14 @@ import {
 } from '@shared/tracker-repeat'
 
 import type { TrackerBook } from './tracker-book'
+import { dueValue } from './tracker-fields'
 import { followDone } from './tracker-groups'
 import { flagOf } from './tracker-records'
 import type { TrackerRecord } from './tracker-records'
 import { roundOf, closedWith, subtasksOf, tickFields } from './tracker-subtasks'
+import { releasedOf } from './tracker-tiers'
 import type { TrackerTree } from './tracker-tree'
-import { dueValue, releasedOf, repeatValue } from './tracker-view'
+import { repeatValue } from './tracker-view'
 
 /**
  * Срок и повтор карточки вместе (ADR 0103): повтор держится за срок, а отметка «сделано» у

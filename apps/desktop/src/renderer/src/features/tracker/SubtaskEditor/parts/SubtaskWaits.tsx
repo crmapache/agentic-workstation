@@ -56,7 +56,7 @@ const WaitsForm = ({ waits, onSave }: { waits: string; onSave: (waits: string) =
 }
 
 /**
- * Чего ждёт подзадача: жёлтая метка, а пока не ждёт - кнопка под рукой. «It came» снимает ожидание:
+ * Чего ждёт подзадача: жёлтая метка под текстом, а пока не ждёт - кнопка под рукой справа. «It came» снимает ожидание:
  * шаг снова можно делать, а не отмечен сделанным.
  */
 export const SubtaskWaits = ({ subtask, onChange }: SubtaskControlProps) => {
@@ -71,7 +71,7 @@ export const SubtaskWaits = ({ subtask, onChange }: SubtaskControlProps) => {
   }
 
   return (
-    <span className={clsx(styles.waits, !waits && styles.quiet)}>
+    <span className={clsx(waits ? styles.waits : [styles.tools, styles.ask, styles.quiet])}>
       <Tooltip label={waits ? `${hint}: ${waits}` : hint} placement="top">
         <button
           type="button"
