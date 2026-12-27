@@ -103,6 +103,51 @@
   font-size: var(--font-size-sm);
 }
 
+// Сделанная запись (ADR 0298) - строкой, как вызов в ленте; раскрытая продолжается под ней.
+.done {
+  padding-block: var(--space-1);
+}
+
+.done + .done,
+.comment + .done {
+  border-top: var(--border-width) solid var(--color-border);
+}
+
+.doneIcon {
+  display: block;
+  flex: none;
+  width: var(--size-icon-sm);
+  height: var(--size-icon-sm);
+}
+
+.doneLine {
+  @include cap-centered;
+
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--color-fg);
+  font-size: var(--font-size-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.doneFiles {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.doneMeta {
+  @include cap-centered;
+
+  flex: none;
+  color: var(--color-fg-subtle);
+  font-size: var(--font-size-sm);
+  white-space: nowrap;
+}
+
 .comment {
   display: flex;
   flex-direction: column;

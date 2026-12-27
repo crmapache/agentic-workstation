@@ -356,6 +356,9 @@ describe('instructionsFor', () => {
     expect(text).toContain('One task - one card; its steps are subtasks in it')
     expect(text).toContain('Mark each done as soon as it is done and checked (tracker_subtasks)')
     expect(text).toContain('suggest a new one and wait for a yes')
+    // Вид карточки (ADR 0298): отказ инструмента - страховка, а писать верно модель должна сразу.
+    expect(text).toContain('first a few plain sentences on what and why')
+    expect(text).toContain('News is a comment, one thought each')
     // Ссылка на карточку (ADR 0113) и её номер (ADR 0229) - человек кладёт их в чат первым словом.
     expect(text).toContain('aw://tracker/card/<id> and a number like #412 are tracker cards')
     // Сделал работу карточки - закрой её сам (ADR 0265): голая ссылка и номер этих слов не несут.

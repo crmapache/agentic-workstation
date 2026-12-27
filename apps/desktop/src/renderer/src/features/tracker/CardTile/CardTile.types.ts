@@ -35,6 +35,9 @@ export type CardScenarioProps = { card: TrackerCard }
 /** Полоса ожидания сверху ждущей карточки (ADR 0230). */
 export type WaitsStripProps = { card: TrackerCard }
 
+/** Обстоятельства под строкой «Waits for» (ADR 0297): на доске их только читают. */
+export type WaitsObstaclesProps = { obstacles: TrackerCard['obstacles'] }
+
 /** Галочка ждущей карточки - замок: отметить её нельзя. */
 export type WaitLockProps = { card: TrackerCard }
 

@@ -4,14 +4,12 @@ import { X, Search } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
 import { IconButton } from '@agentic-workstation/ui/IconButton'
-import { Kbd } from '@agentic-workstation/ui/Kbd'
 import { useListBox } from '@agentic-workstation/ui/ListBox.hooks'
 import { Popover } from '@agentic-workstation/ui/Popover'
 import { useFieldPopover } from '@agentic-workstation/ui/Popover.hooks'
 import { TextField } from '@agentic-workstation/ui/TextField'
 
 import { useTrackerStore } from '../tracker.store'
-import { shortcutKeys } from '../../../lib/keys'
 import { useFindKey, useCardSearch } from './TrackerSearch.hooks'
 import styles from './TrackerSearch.module.scss'
 import type { FoundCard, TrackerSearchProps } from './TrackerSearch.types'
@@ -109,9 +107,7 @@ export const TrackerSearch = ({ project, board }: TrackerSearchProps) => {
               label={t('tracker.search.clear')}
               onClick={handleClear}
             />
-          ) : (
-            <Kbd keys={shortcutKeys(['⌘', 'F'])} />
-          )
+          ) : undefined
         }
         onChange={handleChange}
         onClick={() => setIsOpen(true)}

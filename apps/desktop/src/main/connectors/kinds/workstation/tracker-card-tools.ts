@@ -19,8 +19,9 @@ import {
   trackerPlaceOf,
   CARD_FIELDS_SCHEMA,
 } from './tracker-args'
+import { checkCardStyle, checkSubtaskStyle } from './tracker-card-style'
 import { newSubtasksArg } from './tracker-subtask-args'
-import { slotOrder } from './tracker-views'
+import { cardsOf, slotOrder } from './tracker-views'
 import { PROJECT_ARG } from './workstation-args'
 import { trackerError } from './workstation-words'
 
@@ -61,6 +62,13 @@ const at = <T>(where: string, read: () => T): T => {
   }
 }
 
+/** Шаги новой карточки - строкой каждый (ADR 0298); отказ называет, который. */
+const checkSteps = (subtasks: readonly TrackerSubtaskDraft[]) => {
+  subtasks.forEach((one, index) => {
+    checkSubtaskStyle(one, `subtasks[${index}]`)
+  })
+}
+
 /**
  * Карточка пачки: разобрана и проверена той же проверкой, что у правки трекера, - отказ по
  * сроку или длине виден до первой созданной карточки.
@@ -78,6 +86,8 @@ const plannedCard = (
 
     cardFieldsOf(fields)
     subtaskDraftsOf(subtasks)
+    checkCardStyle(fields)
+    checkSteps(subtasks)
 
     return { fields, subtasks }
   })
@@ -199,7 +209,14 @@ export const TRACKER_CARD_TOOLS: NativeTool<WorkstationPorts>[] = [
 
       await checkBindings(ports, place.rootPath, [fields.scenario])
 
-      if (id) return savedView(args, call, ports, { kind: 'card.update', id, fields }, place)
+      if (id) {
+        const current = cardsOf(await ports.tracker.board(place)).find((one) => one.id === id)
+
+        // Нет такой - скажет правка; вид проверяется только у того, что меняют.
+        if (current) checkCardStyle(fields, current)
+
+        return savedView(args, call, ports, { kind: 'card.update', id, fields }, place)
+      }
 
       const groupId = stringArg(args, 'group_id')
       const beforeId = stringArg(args, 'before_id') ?? null
@@ -213,12 +230,17 @@ export const TRACKER_CARD_TOOLS: NativeTool<WorkstationPorts>[] = [
         checkBefore(await ports.tracker.board(place), beforeId, { kind: 'task', parentId: groupId })
       }
 
+      const subtasks = newSubtasksArg(args)
+
+      checkCardStyle(fields)
+      checkSteps(subtasks)
+
       return savedView(args, call, ports, {
         kind: 'card.create',
         groupId,
         beforeId,
         fields: { ...fields, title: fields.title ?? '' },
-        subtasks: newSubtasksArg(args),
+        subtasks,
       })
     },
   },

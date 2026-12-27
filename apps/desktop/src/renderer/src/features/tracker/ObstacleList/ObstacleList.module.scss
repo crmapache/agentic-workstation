@@ -1,6 +1,6 @@
 @use '@agentic-workstation/ui/mixins' as *;
 
-// Пункты один под другим во всю ширину места: полосы ожидания на плитке или колонки свойств окна.
+// Пункты один под другим во всю ширину колонки свойств окна карточки.
 .list {
   display: flex;
   flex-direction: column;
@@ -42,14 +42,6 @@
 
   min-width: 0;
   overflow-wrap: anywhere;
-}
-
-// На плитке - не выше трёх строк: длинное обстоятельство целиком читают в окне карточки.
-.compact {
-  display: -webkit-box;
-  overflow: hidden;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;
 }
 
 // Случилось - зачёркнуто и тише, но на своём месте.

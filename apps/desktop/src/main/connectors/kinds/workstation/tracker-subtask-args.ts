@@ -3,6 +3,7 @@ import type { TrackerSubtaskDraft, TrackerSubtaskFields } from '@shared/tracker-
 import { SUBTASK_LIMITS } from '@shared/tracker-subtasks'
 
 import { stringArg, ArgumentError } from '../native-tools'
+import { CARD_STYLE } from './tracker-card-style'
 import { dueArg } from './tracker-due-arg'
 
 /** Подзадачи словами модели (ADR 0296): поля одной и список новых. */
@@ -77,7 +78,7 @@ export const subtaskChangeArg = (value: unknown, where: string) => {
 
 const TEXT = {
   type: 'string',
-  description: `One short line, up to ${SUBTASK_LIMITS.text} characters: what to do. Details go to the description of the card or a comment.`,
+  description: `One step with a result in a short line, up to ${CARD_STYLE.subtask} characters: "Open the PR", "Merge it". Details go to the description of the card or a comment.`,
 }
 
 export const SUBTASK_FIELDS_SCHEMA = {

@@ -10,13 +10,6 @@
   border-top: var(--border-width) solid var(--color-border);
 }
 
-// Строка раздела: подпись слева, «Open only» справа - по середине строки.
-.headingRow {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-
 // Подпись раздела капсом, как у разделов окна; число комментариев - тише, в той же строке.
 .heading {
   @include caps-label;
@@ -25,14 +18,6 @@
   gap: var(--space-1-5);
   margin: 0;
   color: var(--color-fg-muted);
-}
-
-// Значок в плашке-переключателе: величины значка мелкой плашки, цветом её текста.
-.chipIcon {
-  display: block;
-  flex: none;
-  width: var(--size-icon-xs);
-  height: var(--size-icon-xs);
 }
 
 .count {
@@ -53,6 +38,71 @@
 .entry {
   padding-top: var(--space-4);
   border-top: var(--border-width) solid var(--color-border);
+}
+
+// Сделанные записи (ADR 0298) - строками подряд, как вызовы в ленте: за чертой от поля и открытых пунктов.
+.doneLog {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+  padding-top: var(--space-3);
+  border-top: var(--border-width) solid var(--color-border);
+}
+
+.doneList {
+  display: flex;
+  flex-direction: column;
+  align-self: stretch;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.done {
+  min-width: 0;
+}
+
+.doneIcon {
+  display: block;
+  flex: none;
+  width: var(--size-icon-sm);
+  height: var(--size-icon-sm);
+}
+
+.doneLine {
+  @include cap-centered;
+
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--color-fg);
+  font-size: var(--font-size-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.doneFiles {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.doneMeta {
+  @include cap-centered;
+
+  flex: none;
+  color: var(--color-fg-subtle);
+  font-size: var(--font-size-sm);
+  white-space: nowrap;
+}
+
+// Раскрытая запись - под своей строкой, за линией от стрелки, как тело вызова в ленте.
+.doneBody {
+  @include disclosure-body;
+
+  margin-block: var(--space-1) var(--space-3);
 }
 
 .comment {

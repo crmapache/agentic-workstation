@@ -45,7 +45,7 @@ type CardSource = Pick<TrackerCardFields, 'title' | 'subtitle' | 'description'> 
 
 /** Что модель узнаёт о логе карточки из чипа: он есть, и где его прочесть. */
 const logNote = (count: number): string =>
-  `This card has ${count} ${count === 1 ? 'comment' : 'comments'} after the description - the log of the work on it: read them with tracker_card before you continue, and add news as a new comment (tracker_comment), not into the description.`
+  `This card has ${count} ${count === 1 ? 'comment' : 'comments'} after the description - the log of the work on it: read them with tracker_card before you continue, and add news as a new comment, one thought each (tracker_comment); the description changes only when the task itself does.`
 
 /**
  * Чип карточки для поля ввода: на чипе - номер и заголовок, модели - ссылка и текст карточки,

@@ -706,8 +706,9 @@ xterm.js (`features/terminal`), место в колонке - `workbench/Termin
 прежних версий (поле `parent`) переводит в задачи `healFollowUps` (`tracker-follow-ups.ts`) после
 любой перемены книги. Кроме задач, карточка ждёт обстоятельства словами - ответ человека, релиз, доступ
 ([ADR 0274](adr/0274-tracker-card-waits-for-obstacles.md)): в виде карточки - `obstacles`, в записи -
-своё поле `obstacle:<id>` на каждое (`tracker-obstacles.ts`), на плитке и в окне - пункты с галочкой
-(`ObstacleList`); держит ли карточку хоть что-то - одно правило `isHeld` (`shared/tracker-waits.ts`).
+своё поле `obstacle:<id>` на каждое (`tracker-obstacles.ts`), в окне - пункты с галочкой
+(`ObstacleList`), на плитке их только читают (`WaitsObstacles`,
+[ADR 0297](adr/0297-tracker-obstacles-read-only-on-board.md)); держит ли карточку хоть что-то - одно правило `isHeld` (`shared/tracker-waits.ts`).
 
 Шаги одной работы - подзадачи внутри карточки ([ADR 0296](adr/0296-tracker-subtasks.md)): строка с галочкой и,
 если надо, своим днём и «ждём» словами. Каждая - запись вида `subtask` под карточкой (`tracker-subtasks.ts`),
@@ -806,13 +807,14 @@ xterm.js (`features/terminal`), место в колонке - `workbench/Termin
   положенного файла), правки `comment.*` (`tracker-comment-ops.ts`), вид - `tracker-comments-view.ts`;
   в доску лог не входит (у карточки только `comments`), окно читает его каналом `tracker:comments`
   (`features/tracker/CardComments`: поле с файлами, вставкой скриншота и броском из Finder или
-  дерева, под ним лог, свежие сверху, правка и удаление с «Undo»). У карточки с комментариями длинное
+  дерева, под ним лог: незакрытые пункты целиком, сделанное - строками, свежие сверху, раскрываются по
+  нажатию, [ADR 0298](adr/0298-tracker-card-style.md); правка и удаление с «Undo»). У карточки с комментариями длинное
   описание свёрнуто до первых строк (`Fold`), чтобы последние были видны сразу, в окне и на телефоне
   ([ADR 0268](adr/0268-tracker-log-newest-first.md)). Файлы лежат в `userData/tracker-files/<id>/<имя>`
   (`tracker-files.ts`), в облако уходят частями шифром и качаются по первому взгляду, удалённые
   уходят через 30 дней (`tracker-file-sync.ts`); показать и открыть - `tracker-file-desk.ts`. ИИ
-  пишет новости по карточке `tracker_comment`, а не правит описание (пояснение сервера и описания
-  инструментов), `tracker_card` отдаёт лог с путями файлов, `{{card}}` и `{{comments}}` сценария -
+  пишет новости по карточке `tracker_comment`, а описание правит, когда поменялась сама задача; вид карточки
+  держат инструменты (`tracker-card-style.ts`, [ADR 0298](adr/0298-tracker-card-style.md)), `tracker_card` отдаёт лог с путями файлов, `{{card}}` и `{{comments}}` сценария -
   лог текстом (`logOf`), `{{card}}` и `{{subtasks}}` - подзадачи с id (`subtasksText`).
   Прежние открытые комментарии доживают - новых не заводят ([ADR 0296](adr/0296-tracker-subtasks.md)).
   Такой комментарий - пункт ([ADR 0237](adr/0237-tracker-open-comments-with-checks.md)):
@@ -820,7 +822,7 @@ xterm.js (`features/terminal`), место в колонке - `workbench/Termin
   `comment.reopen`, `comment.update` с `open`/`due`); у карточки - сводка `checks` (сколько открытых и
   ближайший срок, `checksOf`), её срок не трогается. Плитка, начало канбана (`boardStartOf`), телефон и
   модель (`checks` в `tracker_board`, `tracker_checks`) видят просроченные пункты; в окне - «Resolve» и
-  «Reopen», строка решения, «Open only», срок - общим `DuePicker`. Автор-агент - с тем, откуда он
+  «Reopen», строка решения, срок - общим `DuePicker`. Автор-агент - с тем, откуда он
   (`call-author.ts`).
 
 **Облако IDE** ([ADR 0102](adr/0102-cloud-e2e-sync.md)) - сервер `apps/cloud`

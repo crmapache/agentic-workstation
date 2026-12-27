@@ -19,6 +19,7 @@ import { stringArg, ArgumentError } from '../native-tools'
 import type { NativeCall } from '../native-tools'
 import type { TrackerPlace } from '../../../tracker/tracker-spaces'
 import type { WorkstationPorts } from '../../../workstation/workstation-link'
+import { CARD_STYLE } from './tracker-card-style'
 import { dueArg } from './tracker-due-arg'
 import { repeatArg, autoRunArg, REPEAT_FIELDS_SCHEMA } from './tracker-repeat-args'
 import { NEW_SUBTASKS_SCHEMA } from './tracker-subtask-args'
@@ -326,12 +327,18 @@ export const checkBindings = async (
 
 /** Схема полей карточки: одна у tracker_save_card и tracker_add_cards. */
 export const CARD_FIELDS_SCHEMA = {
-  title: { type: 'string' },
-  subtitle: { type: 'string', description: 'One line under the title.' },
+  title: {
+    type: 'string',
+    description: `What to do, clear without opening the card, up to ${CARD_STYLE.title} characters.`,
+  },
+  subtitle: {
+    type: 'string',
+    description: `One phrase: what is going on now or who it waits for, up to ${CARD_STYLE.subtitle} characters.`,
+  },
   description: {
     type: 'string',
     description:
-      'The task itself, up to 20000 characters. Set it when the card is made or the task itself changes; news on the work (progress, findings, results) goes to tracker_comment, its steps to subtasks, not here.',
+      'The task itself; a new card needs it. First one to three short paragraphs in your own words: what the task is and why. Then "Done when: ...". Then a line --- and under it links, quotes, the ticket and details. Rewrite it when the task itself changes and say what changed in a comment; news on the work goes to tracker_comment, steps to subtasks, not here.',
   },
   due: {
     type: 'string',

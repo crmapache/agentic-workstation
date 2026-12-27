@@ -39,6 +39,8 @@ const WORKSPACE: WorkspaceState = {
 
 const IN_WEB: SourceLaunch = { id: 'l1', projectPath: WEB, workDir: WEB, conversationId: 'me' }
 const IN_API: SourceLaunch = { id: 'l2', projectPath: API, workDir: API, conversationId: 'api' }
+/** Описание карточек проверки: без него новую карточку инструмент не примет (ADR 0298). */
+const WHY = 'Why'
 const OUTSIDE: SourceLaunch = { id: 'outside', projectPath: '', workDir: '', conversationId: null }
 
 /** Сценарий, который можно запустить: одна стадия с карточкой. */
@@ -220,7 +222,7 @@ const ideOf = async (allowed?: (path: string) => boolean) => {
     return { listId: list.id, groupId: list.groups[0]?.id ?? '' }
   }
   const card = async (args: Record<string, unknown>) =>
-    (await call('tracker_save_card', args)).json.id
+    (await call('tracker_save_card', { description: WHY, ...args })).json.id
   const tasks = async () => {
     const { json } = await call('tracker_board', {})
     const board = json as unknown as {
@@ -280,7 +282,14 @@ describe('трекер в инструментах самой IDE', () => {
               id: groupId,
               title: 'Week 1',
               tasks: [
-                { id: a, number: 1, title: 'A', due: '2026-11-21 09:30', priority: 1 },
+                {
+                  id: a,
+                  number: 1,
+                  title: 'A',
+                  description: WHY,
+                  due: '2026-11-21 09:30',
+                  priority: 1,
+                },
                 {
                   id: a2,
                   number: 2,
@@ -361,7 +370,14 @@ describe('трекер в инструментах самой IDE', () => {
     const a = await card({ group_id: groupId, title: 'A', subtitle: 'sub', due: '2026-11-21' })
     const saved = await call('tracker_save_card', { id: a, due: '', priority: 2 })
 
-    expect(saved.json).toEqual({ id: a, number: 1, title: 'A', subtitle: 'sub', priority: 2 })
+    expect(saved.json).toEqual({
+      id: a,
+      number: 1,
+      title: 'A',
+      subtitle: 'sub',
+      description: WHY,
+      priority: 2,
+    })
     expect((await call('tracker_save_card', { id: a, group_id: groupId })).text).toBe(
       'group_id: to move it, use tracker_move.',
     )
@@ -382,9 +398,9 @@ describe('трекер в инструментах самой IDE', () => {
     const { json } = await call('tracker_add_cards', {
       group_id: groupId,
       cards: [
-        { title: 'Spec', waits_for: ['#1'] },
-        { title: 'Build', priority: 2 },
-        { title: 'Check', waits_for_steps: [1, 2] },
+        { description: WHY, title: 'Spec', waits_for: ['#1'] },
+        { description: WHY, title: 'Build', priority: 2 },
+        { description: WHY, title: 'Check', waits_for_steps: [1, 2] },
       ],
     })
     const created = json['created'] as { id: string }[]
@@ -398,17 +414,26 @@ describe('трекер в инструментах самой IDE', () => {
     const { groupId } = await columns()
     const badDate = await call('tracker_add_cards', {
       group_id: groupId,
-      cards: [{ title: 'Fine' }, { title: 'Bad', due: '2026-02-30' }],
+      cards: [
+        { description: WHY, title: 'Fine' },
+        { description: WHY, title: 'Bad', due: '2026-02-30' },
+      ],
     })
     const ahead = await call('tracker_add_cards', {
       group_id: groupId,
-      cards: [{ title: 'A', waits_for_steps: [2] }, { title: 'B' }],
+      cards: [
+        { description: WHY, title: 'A', waits_for_steps: [2] },
+        { description: WHY, title: 'B' },
+      ],
     })
     const unknown = await call('tracker_add_cards', {
       group_id: groupId,
-      cards: [{ title: 'A', waits_for: ['#99'] }],
+      cards: [{ description: WHY, title: 'A', waits_for: ['#99'] }],
     })
-    const blank = await call('tracker_add_cards', { group_id: groupId, cards: [{ title: '  ' }] })
+    const blank = await call('tracker_add_cards', {
+      group_id: groupId,
+      cards: [{ description: WHY, title: '  ' }],
+    })
 
     expect(badDate.text).toMatch(/^cards\[1\]: The due date is not a real date/)
     expect(ahead.text).toContain('cards[0].waits_for_steps: positions of cards earlier')
@@ -417,7 +442,12 @@ describe('трекер в инструментах самой IDE', () => {
     )
     expect(blank.text).toBe('cards[0]: A title is required: one line, not empty.')
     expect(
-      (await call('tracker_add_cards', { group_id: 'nope', cards: [{ title: 'A' }] })).text,
+      (
+        await call('tracker_add_cards', {
+          group_id: 'nope',
+          cards: [{ description: WHY, title: 'A' }],
+        })
+      ).text,
     ).toMatch(/^group_id: There is no such item/)
     expect(await tasks()).toEqual([])
   })
@@ -626,7 +656,7 @@ describe('трекер в инструментах самой IDE', () => {
       ],
       [{ kind: 'queue', queueId: 'queue-1' }, undefined],
     ])
-    expect(started[0]?.inputs).toEqual({ card: 'A' })
+    expect(started[0]?.inputs).toEqual({ card: `A\n\n${WHY}` })
     expect((await call('tracker_save_card', { id: a })).json).toMatchObject({
       run: { state: 'waiting', queue_id: 'queue-1', item_id: 'item-1' },
       locked: 'run',
@@ -919,6 +949,7 @@ describe('трекер в инструментах самой IDE', () => {
           id: task,
           number: 1,
           title: 'Fix the warning',
+          description: WHY,
           priority: 4,
           link: `aw://tracker/card/${task}`,
         },
@@ -957,7 +988,7 @@ describe('трекер в инструментах самой IDE', () => {
     const other = (
       await call(
         'tracker_save_card',
-        { project: 'api', group_id: away.groupId, title: 'API task' },
+        { project: 'api', group_id: away.groupId, title: 'API task', description: WHY },
         OUTSIDE,
       )
     ).json.id
@@ -979,7 +1010,7 @@ describe('трекер в инструментах самой IDE', () => {
     const secret = (
       await closed.call(
         'tracker_save_card',
-        { project: 'api', group_id: hidden.groupId, title: 'Secret' },
+        { project: 'api', group_id: hidden.groupId, title: 'Secret', description: WHY },
         OUTSIDE,
       )
     ).json.id
@@ -993,7 +1024,7 @@ describe('трекер в инструментах самой IDE', () => {
     const id = (
       await open.call(
         'tracker_save_card',
-        { project: 'api', group_id: away.groupId, title: 'API task' },
+        { project: 'api', group_id: away.groupId, title: 'API task', description: WHY },
         OUTSIDE,
       )
     ).json.id
@@ -1009,7 +1040,7 @@ describe('трекер в инструментах самой IDE', () => {
     const secret = (
       await closed.call(
         'tracker_save_card',
-        { project: 'api', group_id: hidden.groupId, title: 'Secret' },
+        { project: 'api', group_id: hidden.groupId, title: 'Secret', description: WHY },
         OUTSIDE,
       )
     ).json.id

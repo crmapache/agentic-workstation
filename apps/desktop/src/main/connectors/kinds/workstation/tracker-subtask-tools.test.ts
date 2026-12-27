@@ -15,6 +15,9 @@ const WORKSPACE: WorkspaceState = {
 }
 const CALL = { launch: { projectPath: ROOT, provider: 'claude' } } as unknown as NativeCall
 
+/** Описание карточек проверки: без него новую карточку инструмент не примет (ADR 0298). */
+const WHY = 'Why'
+
 type Json = Record<string, unknown>
 type Step = { id: string; text: string; done?: boolean; due?: string; waits_for?: string }
 
@@ -62,7 +65,7 @@ const toolsKit = async () => {
   }
   const groupId = board.groups[0]?.id ?? ''
   const make = async (args: Json) =>
-    (await call('tracker_save_card', { group_id: groupId, ...args })) as {
+    (await call('tracker_save_card', { group_id: groupId, description: WHY, ...args })) as {
       id: string
       subtasks: Step[]
     }
@@ -86,7 +89,10 @@ describe('подзадачи в инструментах (ADR 0296)', () => {
 
     const { created } = (await call('tracker_add_cards', {
       group_id: groupId,
-      cards: [{ title: 'A', subtasks: ['one', 'two'] }, { title: 'B' }],
+      cards: [
+        { description: WHY, title: 'A', subtasks: ['one', 'two'] },
+        { description: WHY, title: 'B' },
+      ],
     })) as { created: { id: string }[] }
 
     expect((await call('tracker_card', { card: created[0]?.id })).subtasks).toHaveLength(2)
@@ -97,7 +103,10 @@ describe('подзадачи в инструментах (ADR 0296)', () => {
     const { call, refusal, groupId } = await toolsKit()
     const words = await refusal('tracker_add_cards', {
       group_id: groupId,
-      cards: [{ title: 'A' }, { title: 'B', subtasks: ['x'.repeat(201)] }],
+      cards: [
+        { description: WHY, title: 'A' },
+        { description: WHY, title: 'B', subtasks: ['x'.repeat(201)] },
+      ],
     })
 
     expect(words).toContain('cards[1]')
@@ -209,6 +218,7 @@ describe('подзадачи в инструментах (ADR 0296)', () => {
     await call('tracker_save_card', {
       group_id: listId,
       title: 'Report',
+      description: WHY,
       due: '2099-01-09',
       subtasks: [
         { text: 'Send', done: true, due: '2020-01-01' },
@@ -265,12 +275,17 @@ describe('подзадачи в инструментах (ADR 0296)', () => {
   it('tracker_convert: шаг - карточкой, карточка - шагом', async () => {
     const { call, refusal, make } = await toolsKit()
     const release = await make({ title: 'Release', subtasks: ['Build', 'Ship'] })
-    const born = (await call('tracker_convert', { subtask: release.subtasks[1]?.id })) as {
+    const ship = release.subtasks[1]?.id
+
+    // Новая карточка без описания не родится, и подзадача остаётся на месте (ADR 0298).
+    expect(await refusal('tracker_convert', { subtask: ship })).toContain('needs a description')
+    expect((await call('tracker_card', { card: '#1' })).subtasks).toHaveLength(2)
+
+    const born = (await call('tracker_convert', { subtask: ship, description: WHY })) as Json & {
       id: string
-      title: string
     }
 
-    expect(born.title).toBe('Ship')
+    expect(born).toMatchObject({ title: 'Ship', description: WHY })
 
     const back = (await call('tracker_convert', {
       card: born.id,

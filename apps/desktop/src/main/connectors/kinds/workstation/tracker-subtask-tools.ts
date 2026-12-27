@@ -9,7 +9,8 @@ import type { TrackerPlace } from '../../../tracker/tracker-spaces'
 import { subtaskFieldsOf } from '../../../tracker/tracker-subtasks'
 import type { WorkstationPorts } from '../../../workstation/workstation-link'
 import { callAuthor } from './call-author'
-import { applied, cardIdArg, cardBoardOf } from './tracker-args'
+import { applied, textArg, cardIdArg, cardBoardOf } from './tracker-args'
+import { CARD_STYLE, checkCardStyle, checkSubtaskStyle } from './tracker-card-style'
 import {
   listArg,
   newSubtaskArg,
@@ -36,6 +37,8 @@ type Step = { op: TrackerOp; where: string }
 
 /** Поля проверяются той же проверкой, что у правки, - до первой записи. */
 const checked = (fields: Partial<TrackerSubtaskDraft>, where: string) => {
+  checkSubtaskStyle(fields, where)
+
   try {
     subtaskFieldsOf(fields)
   } catch (error) {
@@ -125,6 +128,12 @@ const cardOn = (board: TrackerBoard, id: string): TrackerCard => {
 
   return card
 }
+
+/** Подзадача на доске по id; нет - undefined. */
+const subtaskOn = (board: TrackerBoard, id: string) =>
+  cardsOf(board)
+    .flatMap((card) => card.subtasks)
+    .find((one) => one.id === id)
 
 /** Чем кончилось: карточка коротко, все её подзадачи и новые отдельно. */
 const outcomeView = (before: TrackerCard, after: TrackerCard) => {
@@ -232,7 +241,7 @@ export const TRACKER_SUBTASK_TOOLS: NativeTool<WorkstationPorts>[] = [
     name: 'tracker_convert',
     description: [
       'Turn a subtask into a card (subtask) or a card into a subtask of another card of the same board (card and into_card).',
-      'subtask: it becomes a card right after its own one - its text the title, its day the due, what it waits for an obstacle - and leaves the list.',
+      'subtask: it becomes a card right after its own one - its text the title (or give another), its day the due, what it waits for an obstacle - and leaves the list. The new card needs its own description.',
       'card: its title becomes the text (or give a shorter text), its due the day, what it waits for waits_for; its own subtasks follow it, its description and comments move to the log of into_card, and cards that waited for it wait for into_card. The card itself is deleted. A card with a repeat, with a scenario that has not run or in a queue does not go.',
     ].join(' '),
     access: 'write',
@@ -241,11 +250,20 @@ export const TRACKER_SUBTASK_TOOLS: NativeTool<WorkstationPorts>[] = [
       properties: {
         project: PROJECT_ARG,
         subtask: { type: 'string', description: 'The subtask id to turn into a card.' },
+        title: {
+          type: 'string',
+          description: `With subtask: the title of the new card, up to ${CARD_STYLE.title} characters. Default: the text of the subtask.`,
+        },
+        description: {
+          type: 'string',
+          description:
+            'With subtask: the description of the new card, as in tracker_save_card - what the task is and why, "Done when: ...", then --- and details.',
+        },
         card: { ...CARD_ARG, description: 'The card to turn into a subtask: link, id or number.' },
         into_card: { ...CARD_ARG, description: 'The card it goes into: link, id or number.' },
         text: {
           type: 'string',
-          description: `With card: the text of the subtask, up to ${SUBTASK_LIMITS.text} characters. Default: the title of the card.`,
+          description: `With card: the text of the subtask, up to ${CARD_STYLE.subtask} characters. Default: the title of the card.`,
         },
       },
     },
@@ -259,20 +277,38 @@ export const TRACKER_SUBTASK_TOOLS: NativeTool<WorkstationPorts>[] = [
 
       if (subtaskId) {
         const place = cardBoardOf(args, call, ports, subtaskId)
-        const outcome = await applied(
+        const subtask = subtaskOn(await ports.tracker.board(place), subtaskId)
+        const title = stringArg(args, 'title') ?? subtask?.text ?? ''
+        const description = textArg(args, 'description') ?? ''
+
+        // Вид новой карточки - до переноса: отказ не оставит её без описания. Нет подзадачи - скажет правка.
+        if (subtask) checkCardStyle({ title, description })
+
+        const { created } = await applied(
           ports,
           place,
           { kind: 'subtask.extract', id: subtaskId },
           'subtask',
           author,
         )
+        const id = created ?? ''
+        const { board } = await applied(
+          ports,
+          place,
+          { kind: 'card.update', id, fields: { title, description } },
+          'subtask',
+          author,
+        )
 
-        return cardPlaceView(outcome.board, outcome.created ?? '')
+        return cardPlaceView(board, id)
       }
 
       const { place, card } = await found(args, 'card', call, ports)
       const into = await found(args, 'into_card', call, ports)
       const text = stringArg(args, 'text')
+
+      checkSubtaskStyle({ text: text ?? card.title }, 'text')
+
       const outcome = await applied(
         ports,
         place,

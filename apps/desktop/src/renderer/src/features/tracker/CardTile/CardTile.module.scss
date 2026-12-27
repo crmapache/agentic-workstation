@@ -119,10 +119,69 @@ $title-line: round(calc(1em * var(--line-height-snug)), 1px);
   gap: var(--space-2);
 }
 
-// Обстоятельства под строкой (ADR 0274): галочки пунктов - ровно под замком, поэтому поле пункта под
-// подложку наведения выходит за полосу.
+// Обстоятельства под строкой (ADR 0274, 0297) - на доске только текст: ни подложки по наведению, ни
+// своего курсора у них нет, нажатие открывает карточку, как в любом её месте.
 .obstacles {
-  margin: var(--space-0-5) calc(-1 * var(--space-1-5)) 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: var(--space-1) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.obstacle {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  color: var(--color-fg);
+}
+
+// Знак пункта - в колонке замка, центром на середине заглавных первой строки текста.
+.obstacleMark {
+  @include mark-on-first-line(var(--size-icon-sm));
+
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--size-icon-sm);
+  height: var(--size-icon-sm);
+}
+
+.obstacleDot {
+  width: var(--size-status-dot);
+  height: var(--size-status-dot);
+  border-radius: var(--radius-full);
+  background-color: var(--color-fg-subtle);
+}
+
+.obstacleCheck {
+  display: block;
+  width: var(--size-icon-sm);
+  height: var(--size-icon-sm);
+  color: var(--color-success);
+}
+
+// Не выше трёх строк: длинное обстоятельство целиком читают в окне карточки.
+.obstacleText {
+  @include first-line-cap-centered;
+
+  display: -webkit-box;
+  overflow: hidden;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+// Случилось - зачёркнуто и тише, но на своём месте.
+.obstacleDone {
+  color: var(--color-fg-subtle);
+
+  .obstacleText {
+    text-decoration: line-through;
+  }
 }
 
 .waitsIcon {

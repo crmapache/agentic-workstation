@@ -1,3 +1,5 @@
+import type { ReactNode } from 'react'
+
 import type { TrackerDue, TrackerCard } from '@shared/tracker'
 import type {
   TrackerFile,
@@ -30,6 +32,14 @@ export type CommentItemProps = {
   editing: boolean
   today: number
   actions: CommentActions
+}
+
+/** Сделанная запись строкой; children - она же целиком, когда раскрыта. */
+export type DoneCommentProps = {
+  comment: TrackerComment
+  expanded: boolean
+  onToggle: () => void
+  children: ReactNode
 }
 
 /** Метка пункта в шапке комментария: открыт (со сроком) или решён. */

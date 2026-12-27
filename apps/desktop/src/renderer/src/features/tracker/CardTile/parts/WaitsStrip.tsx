@@ -6,14 +6,14 @@ import { waitsProgress } from '@shared/tracker-waits'
 
 import styles from '../CardTile.module.scss'
 import type { WaitsStripProps } from '../CardTile.types'
-import { ObstacleList } from '../../ObstacleList/ObstacleList'
 import { CardRefButton } from './CardRefButton'
+import { WaitsObstacles } from './WaitsObstacles'
 
 /**
  * Полоса ожидания сверху ждущей карточки (ADR 0230, вариант B прототипа): замок, «Waits for» и
  * номера задач, которых она ждёт (сделанные зачёркнуты), справа - сколько всего уже можно не ждать.
- * Под строкой - обстоятельства (ADR 0274) пунктами с галочкой: их отмечают прямо на доске. Держат
- * карточку её же подзадачи (ADR 0296) - чего они ждут, словами здесь же, а отмечают их внизу плитки.
+ * Под строкой - обстоятельства (ADR 0274) словами, только на чтение (ADR 0297). Держат карточку её же
+ * подзадачи (ADR 0296) - чего они ждут, словами здесь же, а отмечают их внизу плитки.
  */
 export const WaitsStrip = ({ card }: WaitsStripProps) => {
   const { t } = useTranslation()
@@ -33,11 +33,7 @@ export const WaitsStrip = ({ card }: WaitsStripProps) => {
         </span>
         {count > 0 && <span className={styles.waitsCount}>{`${done}/${count}`}</span>}
       </div>
-      {card.obstacles.length > 0 && (
-        <div className={styles.obstacles}>
-          <ObstacleList card={card} compact />
-        </div>
-      )}
+      {card.obstacles.length > 0 && <WaitsObstacles obstacles={card.obstacles} />}
     </div>
   )
 }
