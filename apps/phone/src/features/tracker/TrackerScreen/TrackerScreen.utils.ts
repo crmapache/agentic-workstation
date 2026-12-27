@@ -4,6 +4,7 @@ import type {
   TrackerGroupWire,
   TrackerProjectWire,
 } from '@agentic-workstation/remote-protocol/planning-wire-types'
+import { taskDay } from '@agentic-workstation/remote-protocol/tracker-attention'
 
 /** Поток на доске и его проект трекера. */
 export type PickedFlow = { project: TrackerProjectWire; flow: TrackerFlowWire }
@@ -31,7 +32,7 @@ export const pickFlow = (
 }
 
 const dueToday = (group: TrackerGroupWire, today: string) =>
-  group.cards.some((card) => !card.done && card.due?.date === today)
+  group.cards.some((card) => !card.done && taskDay(card)?.date === today)
 
 /**
  * Колонка «сегодня» потока: колонка сегодняшнего дня, а у колонок без дня - первая, где открытая

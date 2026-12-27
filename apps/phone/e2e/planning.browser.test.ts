@@ -96,6 +96,17 @@ beforeAll(async () => {
         number: 413,
         title: 'Tidy the scripts',
         scenario: { scenarioId: 'tidy', scope: 'project', provider: null, inputs: {} },
+        subtasks: [
+          { id: 's-draft', text: 'Draft the plan', done: true, due: null, waits: '' },
+          { id: 's-list', text: 'List the scripts nobody runs', done: false, due: null, waits: '' },
+          {
+            id: 's-merge',
+            text: 'Merge',
+            done: false,
+            due: { date: dayOf(today), time: null },
+            waits: 'review from Kory',
+          },
+        ],
       }),
     ]),
   )
@@ -201,6 +212,35 @@ describe('календарь и трекер на телефоне', () => {
     await page.getByRole('heading', { name: /Friday/ }).waitFor()
     await expect.poll(() => page.getByRole('button', { name: '1 done' }).count()).toBe(1)
     await shot('planning-board')
+
+    // Подзадачи (ADR 0296): отметка видна сразу, не дожидаясь доски; закрыть с неотмеченными - вопрос.
+    await page.getByRole('button', { name: /Tidy the scripts/ }).click()
+
+    const steps = page.getByRole('list', { name: 'Subtasks' })
+
+    await steps.getByRole('checkbox', { name: /Merge/ }).waitFor()
+    await shot('planning-subtasks')
+    await steps.getByRole('checkbox', { name: /List the scripts/ }).click()
+    await expect
+      .poll(() =>
+        steps.getByRole('checkbox', { name: /List the scripts/ }).getAttribute('aria-checked'),
+      )
+      .toBe('true')
+    await page.getByPlaceholder('Add a subtask').fill('Tell Kory')
+    await page.getByRole('button', { name: 'Add a subtask' }).click()
+    planning.outcomes.apply = { ok: false, code: 'openSubtasks' }
+    await page.getByRole('button', { name: 'Done', exact: true }).click()
+    await page.getByRole('dialog').getByRole('button', { name: 'Close with all done' }).click()
+    await expect
+      .poll(() => planning.ops)
+      .toEqual([
+        { kind: 'subtask.update', id: 's-list', fields: { done: true } },
+        { kind: 'subtask.create', cardId: 'c-tidy', items: [{ text: 'Tell Kory' }] },
+        { kind: 'card.update', id: 'c-tidy', fields: { done: true } },
+        { kind: 'card.update', id: 'c-tidy', fields: { done: true }, finish: true },
+      ])
+    await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click()
+    await page.getByRole('button', { name: 'Back' }).click()
 
     // Ушло в очередь - сразу её экран, без уведомления поверх (ADR 0269).
     await page.getByRole('button', { name: /Tidy the scripts/ }).click()

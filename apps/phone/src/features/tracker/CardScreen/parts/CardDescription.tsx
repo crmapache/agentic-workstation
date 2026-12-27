@@ -8,13 +8,13 @@ import styles from '../CardScreen.module.scss'
 import { Markdown } from '../../../../shell/Markdown/Markdown'
 
 /**
- * Описание карточки листом. Есть комментарии (hasLog) - длинное свёрнуто до первых строк, чтобы
- * последние из них были видны сразу, как в окне (ADR 0268). Решается при открытии: первая запись,
+ * Описание карточки листом. Ниже есть подзадачи или комментарии (hasMore) - длинное свёрнуто до
+ * первых строк, чтобы их было видно сразу, как в окне (ADR 0268). Решается при открытии: первая запись,
  * отправленная отсюда, не сворачивает описание, которое человек читает.
  */
-export const CardDescription = ({ text, hasLog }: { text: string; hasLog: boolean }) => {
+export const CardDescription = ({ text, hasMore }: { text: string; hasMore: boolean }) => {
   const { t } = useTranslation()
-  const [folds] = useState(hasLog)
+  const [folds] = useState(hasMore)
 
   return (
     <Section size="sm" title={t('tracker.description')}>

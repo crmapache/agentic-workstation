@@ -14,10 +14,12 @@ import { useBoard } from '../Board/Board.context'
 import { useCardMenu, useCardParts } from '../CardTile/CardTile.hooks'
 import styles from './CompactCard.module.scss'
 import type { CompactCardProps } from './CompactCard.types'
+import { SubtaskCount } from './parts/SubtaskCount'
 
 /**
  * Мелкая карточка дня, которому на неделе досталось мало места (ADR 0289): галочка с номером
- * строкой, под ними заголовок и метки знаками - без описания, ссылок и подвала сценария. Ведёт себя
+ * строкой, под ними заголовок и метки знаками - без описания, ссылок и подвала сценария. Подзадачам в
+ * узкой колонке не хватает места: их счёт раскрывает список поверх доски (ADR 0296). Ведёт себя
  * так же, как CardTile, а чего на ней нет - в её окне.
  */
 export const CompactCard = ({ card, groupId }: CompactCardProps) => {
@@ -25,7 +27,7 @@ export const CompactCard = ({ card, groupId }: CompactCardProps) => {
   const { today } = useBoard()
   const { isLit, isDragging, frame, titleButton, checkButton } = useCardParts(card)
   const items = useCardMenu({ card, groupId })
-  const dueLabel = useDueLabel(card.due, today)
+  const dueLabel = useDueLabel(card.day, today)
   const due = dueInDay(card, today)
   const isLate = due === 'whole' && !card.repeat
   const hasPriority = card.priority < 4 && !card.done
@@ -71,8 +73,9 @@ export const CompactCard = ({ card, groupId }: CompactCardProps) => {
         {...titleButton}>
         {card.title}
       </button>
-      {(due || hasPriority || card.doing || card.comments > 0) && (
+      {(due || hasPriority || card.doing || card.comments > 0 || card.subtasks.length > 0) && (
         <div className={styles.marks}>
+          {card.subtasks.length > 0 && <SubtaskCount card={card} today={today} />}
           {card.doing && (
             <span className={clsx(styles.mark, styles.doing)}>
               <CirclePlay role="img" aria-label={t('tracker.card.doing')} />
@@ -81,7 +84,7 @@ export const CompactCard = ({ card, groupId }: CompactCardProps) => {
           {due && (
             <span className={clsx(styles.mark, isLate && styles.late)}>
               <Clock aria-hidden />
-              <span className={styles.value}>{due === 'time' ? card.due?.time : dueLabel}</span>
+              <span className={styles.value}>{due === 'time' ? card.day?.time : dueLabel}</span>
             </span>
           )}
           {hasPriority && (

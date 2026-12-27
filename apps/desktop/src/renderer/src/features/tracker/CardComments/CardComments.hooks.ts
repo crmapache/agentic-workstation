@@ -2,7 +2,6 @@ import { useRef, useState, useEffect } from 'react'
 import type { DragEvent, KeyboardEvent, ClipboardEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import type { TrackerDue } from '@shared/tracker'
 import { COMMENT_LIMITS } from '@shared/tracker-comments'
 import type { TrackerAuthor } from '@shared/tracker-comments'
 import type { TrackerStaged } from '@shared/ipc/tracker.contract'
@@ -28,13 +27,13 @@ export const useCommentActions = (cardId: string) => {
   const { apply } = useTrackerActions()
 
   return {
-    create: (text: string, fileIds: string[], open: boolean, due: TrackerDue | null) =>
-      apply({ kind: 'comment.create', cardId, text, fileIds, open, ...(open && { due }) }),
+    create: (text: string, fileIds: string[]) =>
+      apply({ kind: 'comment.create', cardId, text, fileIds }),
     update: (id: string, edit: CommentEdit) => apply({ kind: 'comment.update', id, ...edit }),
     remove: (id: string) => apply({ kind: 'comment.delete', id }),
     resolve: (id: string, text: string) => apply({ kind: 'comment.resolve', id, text }),
     reopen: (id: string) => apply({ kind: 'comment.reopen', id }),
-    setOpen: (id: string, open: boolean) => apply({ kind: 'comment.update', id, open }),
+    makeLog: (id: string) => apply({ kind: 'comment.update', id, open: false }),
   }
 }
 
@@ -139,13 +138,11 @@ const useStagedFiles = () => {
 }
 
 /**
- * Поле нового комментария: текст, файлы, пункт со сроком (ADR 0237) и отправка; ⌘Enter
- * отправляет. После отправки поле снова - запись лога: пункт - осознанный выбор на каждый раз.
+ * Поле нового комментария: текст, файлы и отправка; ⌘Enter отправляет. То, чего ждут или проверяют к
+ * сроку, - не комментарий, а подзадача (ADR 0296).
  */
 export const useComposer = (cardId: string) => {
   const [text, setText] = useState('')
-  const [open, setOpen] = useState(false)
-  const [due, setDue] = useState<TrackerDue | null>(null)
   const [sending, setSending] = useState(false)
   const [dropping, setDropping] = useState(false)
   const staged = useStagedFiles()
@@ -159,8 +156,6 @@ export const useComposer = (cardId: string) => {
     const { ok } = await create(
       text,
       staged.files.map((one) => one.id),
-      open,
-      due,
     )
 
     setSending(false)
@@ -168,17 +163,11 @@ export const useComposer = (cardId: string) => {
     if (!ok) return
 
     setText('')
-    setOpen(false)
-    setDue(null)
     staged.sent()
   }
 
   return {
     text,
-    open,
-    due,
-    setOpen,
-    setDue,
     files: staged.files,
     adding: staged.adding,
     sending,

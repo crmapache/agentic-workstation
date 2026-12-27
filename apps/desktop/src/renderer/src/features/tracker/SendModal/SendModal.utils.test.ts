@@ -18,6 +18,8 @@ const card = (id: string, waits: Record<string, string | null> = {}): TrackerCar
   doing: false,
   done: false,
   doneAt: null,
+  subtasks: [],
+  day: null,
   scenario: { scenarioId: 'fix', scope: 'project', provider: null, inputs: {} },
   autoRun: false,
   autoRunFailure: null,

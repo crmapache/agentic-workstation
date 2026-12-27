@@ -1,4 +1,5 @@
 import type { TrackerCard, TrackerCardRef } from '@shared/tracker'
+import type { TrackerSubtask } from '@shared/tracker-subtasks'
 
 /** inDay - карточка стоит в дне недельного листа: день говорит шапка, на плитке его нет. */
 export type CardTileProps = { card: TrackerCard; groupId: string; inDay: boolean }
@@ -14,6 +15,19 @@ export type CardMetaProps = {
   today: number
   preview: CardPreview
   inDay: boolean
+  /** День карточки уже стоит на строке её следующей подзадачи: второй раз меткой его нет. */
+  isDayShown: boolean
+}
+
+/**
+ * Полоса подзадач (ADR 0296): next - следующая (null - всё отмечено), day - день недели, в котором
+ * стоит карточка; null - она не в дне.
+ */
+export type NextSubtaskProps = {
+  card: TrackerCard
+  next: TrackerSubtask | null
+  day: string | null
+  today: number
 }
 
 export type CardScenarioProps = { card: TrackerCard }

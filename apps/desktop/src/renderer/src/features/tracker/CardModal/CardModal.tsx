@@ -16,17 +16,19 @@ import { useNow } from '../../../lib/now.hooks'
 import { PLACEHOLDER_WORDS } from './CardModal.constants'
 import { useCardForm } from './CardModal.hooks'
 import styles from './CardModal.module.scss'
+import { useSubtaskDrafts } from './CardModal.subtasks.hooks'
 import type { CardModalProps } from './CardModal.types'
 import { fieldsOf, cardModalTitleKey } from './CardModal.utils'
 import { CardFields } from './parts/CardFields'
 import { CardFooter } from './parts/CardFooter'
+import { CardNotices } from './parts/CardNotices'
 import { CardView } from './parts/CardView'
 
 /**
  * Окно карточки. Открытая карточка сначала читается (CardView): заголовок, свойства и описание
  * ровным текстом, а не формой. Edit переводит в правку (CardFields): заголовок, подзаголовок,
  * описание, срок с повтором, приоритет, статус (ADR 0158), сценарий и запуск в срок; Save и
- * Cancel возвращают к чтению. Новая карточка - задача группы - сразу в правке.
+ * Cancel возвращают к чтению. Новая карточка - задача группы - сразу в правке, со своими подзадачами.
  * Карточка со сценарием в работе правит только текст и статус (ADR 0110, 0215).
  */
 export const CardModal = (props: CardModalProps) => {
@@ -34,6 +36,7 @@ export const CardModal = (props: CardModalProps) => {
   const isNew = props.mode === 'new'
   const card = props.mode === 'edit' ? props.card : null
   const form = useCardForm(props)
+  const { drafts, draftActions } = useSubtaskDrafts()
   const [editing, setEditing] = useState(isNew)
   const scenarios = useShelfScenarios()
   const { apply } = useTrackerActions()
@@ -68,6 +71,7 @@ export const CardModal = (props: CardModalProps) => {
       kind: 'card.create',
       groupId: props.groupId,
       fields: form.all(),
+      ...(drafts.length > 0 && { subtasks: drafts }),
     })
 
     return created
@@ -146,6 +150,8 @@ export const CardModal = (props: CardModalProps) => {
         {editing || !card ? (
           <CardFields
             form={form}
+            drafts={drafts}
+            draftActions={draftActions}
             scenarios={scenarios}
             board={props.board}
             card={card}
@@ -157,6 +163,7 @@ export const CardModal = (props: CardModalProps) => {
           <CardView card={card} today={today} onToggleDone={handleToggleDone} />
         )}
       </div>
+      <CardNotices />
     </Modal>
   )
 }

@@ -17,7 +17,7 @@ import type { WorkspaceState } from '@shared/workspace'
 import type { SourceLaunch } from '../../connector-source'
 import { FileStore } from '../../../cloud/file-store'
 import { TrackerRuns } from '../../../tracker/tracker-runs'
-import { trackerKit } from '../../../tracker/tracker-test-kit'
+import { trackerKit, openComment } from '../../../tracker/tracker-test-kit'
 import { WorkstationLink } from '../../../workstation/workstation-link'
 import type {
   TasksPort,
@@ -233,18 +233,30 @@ const ideOf = async (allowed?: (path: string) => boolean) => {
     ])
   }
 
-  return { call, columns, card, tasks, started, refuse, filesRoot, service: kit.service }
+  return {
+    call,
+    columns,
+    card,
+    tasks,
+    started,
+    refuse,
+    filesRoot,
+    service: kit.service,
+    book: kit.book,
+  }
 }
 
 describe('трекер в инструментах самой IDE', () => {
   // Раскладка работы (ADR 0111) живёт только в словах для модели - тест держит её от тихой потери.
-  it('описания учат раскладке: работа на день - в недельный лист, шаги - по порядку, ждущая - после своих, лист - с согласия', () => {
+  it('описания учат раскладке: одна задача - одна карточка, шаги - подзадачами, ждущая - после своих, лист - с согласия', () => {
     const said = (name: string) =>
       JSON.stringify(TRACKER_TOOLS.find((tool) => tool.name === name) ?? null)
 
-    expect(said('tracker_board')).toContain('a job for a day goes to the weekly list with its due')
-    expect(said('tracker_board')).toContain('its steps as tasks in order')
-    expect(said('tracker_board')).toContain('can start only after others are done waits for them')
+    expect(said('tracker_board')).toContain('A job for a day goes to the weekly list with its due')
+    expect(said('tracker_board')).toContain('one task - one card, its steps - its subtasks')
+    expect(said('tracker_board')).toContain('only after other tasks are done waits for them')
+    expect(said('tracker_add_cards')).toContain('do not make a card of every step')
+    expect(said('tracker_comment')).toContain('a subtask with due and waits_for')
     expect(said('tracker_add_cards')).toContain('waits_for_steps')
     expect(said('tracker_save_card')).toContain('it is blocked')
     expect(said('tracker_save_list')).toContain('only when the user asks for it or agrees')
@@ -602,7 +614,7 @@ describe('трекер в инструментах самой IDE', () => {
         { id: b, why: 'no scenario: in the queue as a placeholder the queue passes' },
         {
           id: d,
-          why: 'waits for cards the queue will not do before it or for its obstacles - send it once they are done',
+          why: 'waits for cards the queue will not do before it, for its obstacles, or every subtask left waits - send it once they are done',
         },
         { id: c, why: 'done' },
       ],
@@ -763,31 +775,28 @@ describe('трекер в инструментах самой IDE', () => {
     expect((await call('tracker_board', {})).text).toContain('"comment_count": 1')
   })
 
-  it('открытые комментарии (ADR 0237): срок, перенос, решение с источником, сводка дня', async () => {
-    const { call, columns, card } = await ideOf()
+  it('открытые комментарии прежних досок (ADR 0237): срок, перенос, решение с источником, сводка дня; новых нет', async () => {
+    const { call, columns, card, book } = await ideOf()
     const { groupId } = await columns()
     const task = await card({ group_id: groupId, title: 'Bank case', due: '2026-12-31' })
-    const fromTask = { ...IN_WEB, conversationId: 'task-run' }
-    const wait = (
-      await call(
-        'tracker_comment',
-        {
-          card: task,
-          text: 'Ждём Машу: окружение с новым BIC',
-          open: true,
-          due: '2020-01-01 12:00',
-        },
-        fromTask,
-      )
-    ).json
-    const promise = (
-      await call('tracker_comment', { card: task, text: 'Сообщить банку о релизе', open: true })
-    ).json
+    const wait = {
+      comment_id: openComment(book, task, 'Ждём Машу: окружение с новым BIC', {
+        date: '2020-01-01',
+        time: '12:00',
+      }),
+    }
+    const promise = { comment_id: openComment(book, task, 'Сообщить банку о релизе') }
 
-    expect(wait).toMatchObject({ status: 'open', due: '2020-01-01 12:00' })
+    for (const old of [{ open: true }, { due: '2026-12-20' }]) {
+      const refused = await call('tracker_comment', { card: task, text: 'x', ...old })
+
+      expect(refused.error).toBe(true)
+      expect(refused.text).toContain('tracker_subtasks')
+    }
+
     expect(
-      (await call('tracker_comment', { card: task, text: 'x', due: '2026-12-20' })).text,
-    ).toContain('only an open comment has a check date')
+      (await call('tracker_update_comment', { comment: promise.comment_id, open: true })).text,
+    ).toContain('add a subtask')
 
     for (let index = 0; index < 22; index += 1)
       await call('tracker_comment', { card: task, text: `log ${index}` })
@@ -812,7 +821,6 @@ describe('трекер в инструментах самой IDE', () => {
           status: 'open',
           due: '2020-01-01 12:00',
           overdue: true,
-          author: { provider: 'codex', via: 'task: Daily summary' },
         }),
         expect.objectContaining({ id: promise.comment_id, status: 'open' }),
       ]),
@@ -856,11 +864,10 @@ describe('трекер в инструментах самой IDE', () => {
   })
 
   it('решённый комментарий в tracker_card - со строкой решения: кто, когда и как (ADR 0237)', async () => {
-    const { call, columns, card } = await ideOf()
+    const { call, columns, card, book } = await ideOf()
     const { groupId } = await columns()
     const task = await card({ group_id: groupId, title: 'Case' })
-    const wait = (await call('tracker_comment', { card: task, text: 'Ждём ответа', open: true }))
-      .json
+    const wait = { comment_id: openComment(book, task, 'Ждём ответа') }
 
     await call(
       'tracker_resolve_comment',

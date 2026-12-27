@@ -6,6 +6,7 @@ import { TextField } from '@agentic-workstation/ui/TextField'
 
 import styles from '../CardModal.module.scss'
 import type { CardFieldsProps } from '../CardModal.types'
+import { SubtaskEditor } from '../../SubtaskEditor/SubtaskEditor'
 import { WaitsForField } from '../../WaitsForField/WaitsForField'
 import { AutoRunField } from './AutoRunField'
 import { DueFields } from './DueFields'
@@ -15,13 +16,15 @@ import { ScenarioFields } from './ScenarioFields'
 import { StatusField } from './StatusField'
 
 /**
- * Карточка в правке: заголовок, подзаголовок, описание, срок с повтором, приоритет, статус, чего
+ * Карточка в правке: заголовок, подзаголовок, описание, у новой - подзадачи (ADR 0296), срок с повтором, приоритет, статус, чего
  * она ждёт (ADR 0230, 0274), сценарий с его полями и запуск в срок. Закрытая карточка (ADR 0110) правит
  * только текст и статус (ADR 0215): остальное выключено группами. Правку начали с чтения - фокус
  * сразу в заголовок.
  */
 export const CardFields = ({
   form,
+  drafts,
+  draftActions,
   scenarios,
   board,
   card,
@@ -55,6 +58,7 @@ export const CardFields = ({
         value={form.description}
         onChange={(value) => form.set('description', value)}
       />
+      {!card && <SubtaskEditor subtasks={drafts} actions={draftActions} today={today} />}
       <fieldset disabled={isLocked} className={styles.group}>
         <DueFields form={form} today={today} />
         <RepeatField form={form} today={today} now={now} />

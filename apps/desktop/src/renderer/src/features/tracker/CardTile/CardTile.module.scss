@@ -63,6 +63,7 @@ $title-line: round(calc(1em * var(--line-height-snug)), 1px);
   }
 
   .meta,
+  .subtasks,
   .footer {
     opacity: var(--opacity-muted);
   }
@@ -286,6 +287,105 @@ $title-line: round(calc(1em * var(--line-height-snug)), 1px);
   height: var(--size-icon-xs);
   margin-left: var(--space-1);
   vertical-align: calc(0.5cap - var(--size-icon-xs) / 2);
+}
+
+// Полоса подзадач (ADR 0296): под телом через линию, над подвалом сценария. Галочка следующей - ровно под
+// галочкой карточки, поэтому поле строки под подложку наведения выходит за полосу.
+.subtasks {
+  padding: var(--space-1) var(--space-1-5);
+  border-top: var(--border-width) solid var(--color-border);
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-normal);
+  cursor: default;
+}
+
+.next {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-1);
+}
+
+.spread {
+  align-items: center;
+}
+
+// Следующая встаёт на место отмеченной снизу: видно, что строка сменилась.
+.nextRow {
+  flex: 1;
+  min-width: 0;
+  animation: arrive var(--duration-slow) var(--easing-out);
+}
+
+@keyframes arrive {
+  from {
+    opacity: 0;
+    translate: 0 var(--space-1);
+  }
+}
+
+.subtasksTitle {
+  @include caps-label;
+  @include cap-centered;
+
+  display: block;
+  padding-inline: var(--space-1-5);
+  color: var(--color-fg-muted);
+}
+
+.allDone {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-1-5);
+}
+
+.allDoneText {
+  @include cap-centered;
+
+  color: var(--color-fg-subtle);
+}
+
+// Счёт раскрывает все подзадачи; ростом с первую строку подзадачи - стоит на её середине и не
+// двигается, когда список раскрыт.
+.subtasksCount {
+  @include button-reset;
+  @include interactive-surface;
+
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1);
+  height: calc(1lh + 2 * var(--space-1));
+  padding: 0 var(--space-1-5);
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-normal);
+  border-radius: var(--radius-sm);
+}
+
+.countText {
+  @include code-font;
+  @include cap-centered;
+
+  color: var(--color-fg-subtle);
+  font-size: var(--font-size-xs);
+  line-height: round(calc(1em * var(--line-height-normal)), 2px);
+}
+
+.countDone {
+  color: var(--color-success);
+}
+
+.chevron {
+  display: block;
+  flex: none;
+  width: var(--size-icon-xs);
+  height: var(--size-icon-xs);
+  color: var(--color-fg-subtle);
+  transition: rotate var(--duration-normal) var(--easing-standard);
+}
+
+.chevronOpen {
+  rotate: 180deg;
 }
 
 // Подвал: значок сценария, имя (режется) и состояние прогона справа. Линия - во всю ширину

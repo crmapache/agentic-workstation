@@ -17,12 +17,19 @@ const undoKindOf = (
       ? 'group'
       : op.kind === 'comment.delete'
         ? 'comment'
-        : null
+        : op.kind === 'subtask.delete'
+          ? 'subtask'
+          : null
+
+/** Правка, которой карточку закрывают: на неё отвечает вопрос об оставшихся подзадачах. */
+const isClosing = (op: TrackerOp) =>
+  (op.kind === 'card.update' || op.kind === 'card.move') && !op.finish
 
 /**
  * Правки доски открытого проекта. Ответ главного процесса - новая доска, она сразу в кэш; отказ
- * - уведомлением в углу. Удаление карточки, колонки или комментария и отметка «сделано» у
- * повторяющейся карточки предлагают «Undo».
+ * - уведомлением в углу, а отказ закрыть карточку с неотмеченными подзадачами - вопросом (ADR 0296),
+ * откуда бы её ни закрывали: галочкой, переносом, статусом. Удаление карточки, колонки, комментария
+ * или подзадачи и отметка «сделано» у повторяющейся карточки предлагают «Undo».
  */
 export const useTrackerActions = () => {
   const project = useActiveProject()
@@ -30,6 +37,7 @@ export const useTrackerActions = () => {
   const fail = useTrackerStore((state) => state.fail)
   const offerUndo = useTrackerStore((state) => state.offerUndo)
   const dismiss = useTrackerStore((state) => state.dismiss)
+  const askClose = useTrackerStore((state) => state.askClose)
   const put = (board: TrackerBoard) =>
     queryClient.setQueryData(QUERY_KEYS.trackerBoard(board.projectPath), board)
 
@@ -43,7 +51,9 @@ export const useTrackerActions = () => {
     const outcome = await invoke('tracker:apply', { projectId, op })
 
     if (!outcome.ok) {
-      fail(outcome.code)
+      if (outcome.code === 'openSubtasks' && 'id' in op && isClosing(op)) {
+        if (await askClose(op.id)) return apply({ ...op, finish: true } as TrackerOp, projectId)
+      } else fail(outcome.code)
 
       return { ok: false, created: null, board: null }
     }

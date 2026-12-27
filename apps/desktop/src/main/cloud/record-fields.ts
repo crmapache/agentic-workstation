@@ -11,6 +11,9 @@ export const textOf = (record: SyncRecord, name: string): string => {
   return typeof value === 'string' ? value : ''
 }
 
+/** Отметка часов поля; поля нет - раньше всех. */
+export const stampOf = (record: SyncRecord, name: string): string => record.fields[name]?.[1] ?? ''
+
 /** id-ссылка (родитель, пространство): пустая строка и не строка - null. */
 export const refOf = (record: SyncRecord, name: string): string | null => {
   const value = valueOf(record, name)

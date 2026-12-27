@@ -43,6 +43,9 @@ export class EditClock {
   }
 }
 
+/** Когда сделана правка, по её отметке (мс). */
+export const stampTime = (stamp: string): number => parseInt(stamp, 36) || 0
+
 /** Метка компьютера для часов: случайная, своя у каждой установки IDE. */
 export const NODE_ID = /^[a-z0-9]{8}$/
 

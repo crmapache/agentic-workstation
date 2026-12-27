@@ -60,9 +60,24 @@ const trackerOpOf = (edit: TrackerEdit): TrackerOp => {
         fields: { ...cardFields(edit.fields), title: edit.fields.title },
       }
     case 'card.update':
-      return { kind: 'card.update', id: edit.cardId, fields: cardFields(edit.fields) }
+      return {
+        kind: 'card.update',
+        id: edit.cardId,
+        fields: cardFields(edit.fields),
+        ...(edit.finish && { finish: true }),
+      }
     case 'card.move':
-      return { kind: 'card.move', id: edit.cardId, groupId: edit.groupId, beforeId: edit.beforeId }
+      return {
+        kind: 'card.move',
+        id: edit.cardId,
+        groupId: edit.groupId,
+        beforeId: edit.beforeId,
+        ...(edit.finish && { finish: true }),
+      }
+    case 'subtask.mark':
+      return { kind: 'subtask.update', id: edit.subtaskId, fields: { done: edit.done } }
+    case 'subtask.add':
+      return { kind: 'subtask.create', cardId: edit.cardId, items: [{ text: edit.text }] }
     case 'comment.add':
       return { kind: 'comment.create', cardId: edit.cardId, text: edit.text }
   }

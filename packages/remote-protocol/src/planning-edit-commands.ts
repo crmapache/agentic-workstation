@@ -5,6 +5,8 @@ import { ID, TEXT, PROJECT_KEY } from './command-fields'
 /** Потолки полей карточки - те же, что у доски IDE (TRACKER_LIMITS). */
 export const CARD_TITLE_MAX = 300
 export const CARD_TEXT_MAX = 20_000
+/** Подзадача - короткая строка (SUBTASK_LIMITS у IDE). */
+export const SUBTASK_TEXT_MAX = 200
 
 /** Срок без пояса: дата и, если есть, время - как их понимает доска IDE. */
 const DUE = z
@@ -30,7 +32,8 @@ const CARD_FIELDS = {
 
 /**
  * Правка доски одним действием - часть TrackerOp окна (ADR 0259): завести и поправить карточку,
- * переставить её, дописать комментарий. Проекты, потоки, колонки, повтор, зависимости, сценарий
+ * переставить её, дописать комментарий, отметить и дописать подзадачу (ADR 0296; день, «ждём» и
+ * порядок - за столом). finish - закрыть карточку вместе с оставшимися подзадачами. Проекты, потоки, колонки, повтор, зависимости, сценарий
  * карточки и удаление - за столом.
  */
 const TRACKER_OP = z.discriminatedUnion('kind', [
@@ -39,9 +42,22 @@ const TRACKER_OP = z.discriminatedUnion('kind', [
     kind: z.literal('card.update'),
     cardId: ID,
     fields: z.object({ ...CARD_FIELDS, title: CARD_FIELDS.title.optional() }),
+    finish: z.boolean().optional(),
   }),
   /** beforeId - встать перед этой карточкой, null - в конец колонки. */
-  z.object({ kind: z.literal('card.move'), cardId: ID, groupId: ID, beforeId: ID.nullable() }),
+  z.object({
+    kind: z.literal('card.move'),
+    cardId: ID,
+    groupId: ID,
+    beforeId: ID.nullable(),
+    finish: z.boolean().optional(),
+  }),
+  z.object({ kind: z.literal('subtask.mark'), subtaskId: ID, done: z.boolean() }),
+  z.object({
+    kind: z.literal('subtask.add'),
+    cardId: ID,
+    text: z.string().trim().min(1).max(SUBTASK_TEXT_MAX),
+  }),
   z.object({ kind: z.literal('comment.add'), cardId: ID, text: TEXT.min(1) }),
 ])
 

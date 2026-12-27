@@ -2,7 +2,6 @@ import { isAbsolute } from 'node:path'
 
 import type { TrackerOp } from '@shared/tracker'
 import { COMMENT_LIMITS } from '@shared/tracker-comments'
-import { cardLink } from '@shared/tracker-link'
 
 import { MAX_FILE_BYTES } from '@agentic-workstation/cloud-protocol/api'
 
@@ -10,16 +9,17 @@ import { stringArg, ArgumentError } from '../native-tools'
 import type { NativeCall, NativeTool } from '../native-tools'
 import type { WorkstationPorts } from '../../../workstation/workstation-link'
 import { callAuthor } from './call-author'
-import { dueArg, cardIdArg, pathsWith, placeOfPath, trackerPlaceOf } from './tracker-args'
-import { dueWords, isOverdue } from './tracker-comment-views'
+import { cardIdArg, pathsWith, placeOfPath, trackerPlaceOf } from './tracker-args'
+import { TRACKER_CHECKS_TOOL } from './tracker-checks-tool'
+import { dueArg } from './tracker-due-arg'
 import { PROJECT_ARG } from './workstation-args'
 import { trackerError } from './workstation-words'
 
 /**
- * Комментарии карточки для модели (ADR 0236, 0237): лог работы под исходной задачей. Описание -
- * то, что поставили; всё новое модель дописывает комментарием, а то, что надо проверить к сроку
- * (ждём ответа, обещание, проверка), - открытым комментарием со сроком, а не отдельной карточкой.
- * Ответили или сделали - закрыть его с пояснением и источником.
+ * Комментарии карточки для модели (ADR 0236): лог работы под исходной задачей. Описание - то, что
+ * поставили; всё новое модель дописывает комментарием. То, чего ждут или проверяют к сроку, -
+ * подзадача (ADR 0296); открытые комментарии прежних досок (ADR 0237) живут, пока их не закроют, -
+ * новых не заводят.
  */
 
 const DUE_ARG = {
@@ -93,7 +93,7 @@ export const TRACKER_COMMENT_TOOLS: NativeTool<WorkstationPorts>[] = [
     name: 'tracker_comment',
     description: [
       'Add a comment to a tracker card - its log. The description is the original task and stays as it is; anything new on the card (progress, findings, a result, a change of plan) is a comment.',
-      'Something to check by a date - waiting for an answer, a promise made, a check later - is an open comment (open, due), not a separate card; when it is answered or done, resolve it (tracker_resolve_comment).',
+      'Something to do or check by a date - waiting for an answer, a promise made, a check later - is not a comment but a subtask with due and waits_for (tracker_subtasks); when the answer comes, quote it here with a link.',
       "Text is Markdown. files - absolute paths of screenshots, photos, logs or documents on this computer: they are copied into the card, synced to the user's cloud encrypted and shown under the comment.",
     ].join(' '),
     access: 'write',
@@ -106,11 +106,6 @@ export const TRACKER_COMMENT_TOOLS: NativeTool<WorkstationPorts>[] = [
         },
         project: PROJECT_ARG,
         text: { type: 'string', description: `Up to ${COMMENT_LIMITS.text} characters.` },
-        open: {
-          type: 'boolean',
-          description: 'An open item still to check, not just a log entry.',
-        },
-        due: DUE_ARG,
         files: {
           type: 'array',
           items: { type: 'string' },
@@ -124,12 +119,13 @@ export const TRACKER_COMMENT_TOOLS: NativeTool<WorkstationPorts>[] = [
       const place = placeOf(args, call, ports, id, 'card')
       const text = typeof args['text'] === 'string' ? args['text'] : ''
       const paths = filesArg(args)
-      const open = args['open'] === true
-      const due = args['due'] === undefined ? null : dueArg(args['due'])
 
+      // Прежний открытый комментарий: отказ, а не молчаливая запись в лог, - иначе ожидание пропало бы.
+      if (args['open'] === true || args['due'] !== undefined)
+        throw new ArgumentError(
+          'open, due: there are no new open comments. What has to be done or checked by a date, or waits for someone, is a subtask of the card: tracker_subtasks, add: { text, due, waits_for }.',
+        )
       if (!text.trim() && paths.length === 0) throw trackerError('emptyComment')
-      if (due && !open)
-        throw new ArgumentError('due: only an open comment has a check date (open: true).')
 
       const staged = await ports.tracker.stagePaths(paths)
       const fileIds = staged.files.map((file) => file.id)
@@ -145,7 +141,7 @@ export const TRACKER_COMMENT_TOOLS: NativeTool<WorkstationPorts>[] = [
 
       const outcome = await ports.tracker.apply(
         place,
-        { kind: 'comment.create', cardId: id, text, fileIds, open, due },
+        { kind: 'comment.create', cardId: id, text, fileIds },
         await callAuthor(ports, call),
       )
 
@@ -158,8 +154,6 @@ export const TRACKER_COMMENT_TOOLS: NativeTool<WorkstationPorts>[] = [
       return {
         comment_id: outcome.created,
         card: id,
-        ...(open && { status: 'open' }),
-        ...(due && { due: dueWords(due) }),
         ...(staged.files.length > 0 && { files: staged.files.map((file) => file.name) }),
       }
     },
@@ -167,7 +161,7 @@ export const TRACKER_COMMENT_TOOLS: NativeTool<WorkstationPorts>[] = [
   {
     name: 'tracker_update_comment',
     description:
-      'Move the check date of an open comment (due), or turn a plain comment into an open item (open: true) or back (open: false). The text of the log is not rewritten: news goes into a new comment.',
+      'An open comment of an older board: move its check date (due) or make it a plain entry of the log (open: false), once it is a subtask instead. New open comments are not made. The text of the log is not rewritten: news goes into a new comment.',
     access: 'write',
     inputSchema: {
       type: 'object',
@@ -181,16 +175,19 @@ export const TRACKER_COMMENT_TOOLS: NativeTool<WorkstationPorts>[] = [
     },
     run: (args, ports, call) => {
       const id = stringArg(args, 'comment', true)
-      const open = typeof args['open'] === 'boolean' ? args['open'] : undefined
       const due = args['due'] === undefined ? undefined : dueArg(args['due'])
 
-      if (open === undefined && due === undefined)
-        throw new ArgumentError('Give open or due: there is nothing else to change.')
+      if (args['open'] === true)
+        throw new ArgumentError(
+          'open: there are no new open comments - add a subtask (tracker_subtasks) instead.',
+        )
+      if (args['open'] === undefined && due === undefined)
+        throw new ArgumentError('Give open: false or due: there is nothing else to change.')
 
       return commentApply(args, call, ports, {
         kind: 'comment.update',
         id,
-        ...(open !== undefined && { open }),
+        ...(args['open'] === false && { open: false as const }),
         ...(due !== undefined && { due }),
       })
     },
@@ -232,48 +229,5 @@ export const TRACKER_COMMENT_TOOLS: NativeTool<WorkstationPorts>[] = [
         id: stringArg(args, 'comment', true),
       }),
   },
-  {
-    name: 'tracker_checks',
-    description:
-      'Open comments of a board in one call - what is waited for or promised, by date: overdue first, then by due, then those without a date. For a daily summary: no need to open every card.',
-    access: 'read',
-    inputSchema: { type: 'object', properties: { project: PROJECT_ARG } },
-    run: async (args, ports, call) => {
-      const place = trackerPlaceOf(args, call, ports)
-      const board = await ports.tracker.board(place)
-      const cards = board.lists.flatMap((list) =>
-        list.groups.flatMap((group) =>
-          group.tasks
-            .filter((card) => card.checks.open > 0)
-            .map((card) => ({ card, list: list.title, group: group.title })),
-        ),
-      )
-      const checks = []
-
-      for (const { card, list, group } of cards) {
-        for (const comment of (await ports.tracker.comments(place, card.id)) ?? []) {
-          if (comment.status !== 'open') continue
-
-          checks.push({
-            comment_id: comment.id,
-            ...(comment.due && { due: dueWords(comment.due) }),
-            ...(comment.due && isOverdue(comment.due) && { overdue: true }),
-            text: comment.text,
-            card: { id: card.id, number: card.number, title: card.title, link: cardLink(card.id) },
-            where: `${list} / ${group}`,
-          })
-        }
-      }
-
-      return {
-        project_path: board.projectPath,
-        checks: checks.sort(
-          (a, b) =>
-            Number(Boolean(b.overdue)) - Number(Boolean(a.overdue)) ||
-            Number(!a.due) - Number(!b.due) ||
-            (a.due ?? '').localeCompare(b.due ?? ''),
-        ),
-      }
-    },
-  },
+  TRACKER_CHECKS_TOOL,
 ]

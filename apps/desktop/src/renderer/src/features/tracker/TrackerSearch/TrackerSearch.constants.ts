@@ -1,4 +1,4 @@
-import { Lock, AlignLeft, MessageCircle } from 'lucide-react'
+import { Lock, AlignLeft, ListChecks, MessageCircle } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 
 import type { TrackerSnippet } from '@shared/tracker-search'
@@ -7,6 +7,7 @@ import type { TrackerSnippet } from '@shared/tracker-search'
 export const SNIPPET_ICONS: Record<TrackerSnippet['place'], LucideIcon> = {
   subtitle: AlignLeft,
   obstacle: Lock,
+  subtask: ListChecks,
   description: AlignLeft,
   comment: MessageCircle,
 }

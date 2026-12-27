@@ -2,11 +2,12 @@ import { dayGroupOf } from '@shared/tracker-days'
 
 import { byRank } from '../cloud/sync-rank'
 import type { RecordKind, TrackerRecord } from './tracker-records'
-import { refOf, flagOf, textOf, isAlive, valueOf, numberOf, dueDateOf } from './tracker-records'
+import { refOf, flagOf, textOf, isAlive, stampOf, valueOf, numberOf } from './tracker-records'
+import { cardDayOf } from './tracker-subtasks'
 
 /**
  * Дерево доски поверх записей: кто чей ребёнок и в каком пространстве запись. Родитель - поле
- * записи (лист → space, колонка → flow, карточка → group, комментарий → card, файл → comment),
+ * записи (лист → space, колонка → flow, карточка → group, подзадача и комментарий → card, файл → comment),
  * поэтому перенос - правка одного поля, а дерево строится заново на каждый взгляд. Кто кого ждёт
  * (ADR 0230) - не родство: поле blockedBy карточки, его читают waitsFor и waitingFor.
  *
@@ -22,6 +23,7 @@ const PARENT_FIELD: Record<Exclude<RecordKind, 'space'>, string> = {
   flow: 'project',
   group: 'flow',
   card: 'group',
+  subtask: 'card',
   comment: 'card',
   file: 'comment',
 }
@@ -132,15 +134,24 @@ export class TrackerTree {
   }
 
   /**
+   * День, в котором карточка стоит на недельном листе (ADR 0289, 0296): срок или ближайшая
+   * неотмеченная подзадача; null - среди карточек без срока. Считается каждый раз: правка меняет
+   * записи на месте.
+   */
+  dateOf(record: TrackerRecord): string | null {
+    return cardDayOf(this, record)?.date ?? null
+  }
+
+  /**
    * Задачи группы по их местам, вместе с местами сделанных: колонки канбана или дня недельного листа
-   * (день - срок карточки, ADR 0289). Место для вставки считают по этому списку, а не по tasks: там
+   * (день карточки - dateOf). Место для вставки считают по этому списку, а не по tasks: там
    * места идут не по возрастанию.
    */
   slots(groupId: string): Ranked[] {
     const day = dayGroupOf(groupId)
 
     return day
-      ? this.children(day.listId, 'card').filter(({ record }) => dueDateOf(record) === day.date)
+      ? this.children(day.listId, 'card').filter(({ record }) => this.dateOf(record) === day.date)
       : this.children(groupId, 'card')
   }
 
@@ -239,14 +250,18 @@ export class TrackerTree {
     return out
   }
 
-  /** Все живые потомки записи (для удаления каскадом). */
+  /**
+   * Живые потомки записи (для удаления каскадом). Подзадач среди них нет (ADR 0296): под удалённой
+   * карточкой их и так не видно, а живыми они возвращаются вместе с ней, кто бы её ни вернул, -
+   * «Undo», встречная правка или прежняя версия IDE, которая о них не знает.
+   */
   descendants(id: string): string[] {
     const out: string[] = []
     const walk = (parentId: string, depth: number) => {
       if (depth > MAX_DEPTH) return
 
       for (const child of this.kids.get(parentId) ?? []) {
-        if (!isAlive(child)) continue
+        if (!isAlive(child) || child.kind === 'subtask') continue
 
         out.push(child.id)
         walk(child.id, depth + 1)
@@ -256,6 +271,21 @@ export class TrackerTree {
     walk(id, 0)
 
     return out
+  }
+
+  /**
+   * Комментарии и файлы, удалённые вместе с карточкой: их отметка позже её удаления (removed), а не
+   * раньше. Подзадачи вместе с ней не удаляются - удалённую позже убрал человек.
+   */
+  removedWith(id: string, removed: string): string[] {
+    return (this.kids.get(id) ?? []).flatMap((child) => [
+      ...(flagOf(child, 'deleted') &&
+      child.kind !== 'subtask' &&
+      stampOf(child, 'deleted') > removed
+        ? [child.id]
+        : []),
+      ...this.removedWith(child.id, removed),
+    ])
   }
 
   private parentOf(record: TrackerRecord): string | null {

@@ -145,6 +145,28 @@
   @include cap-centered;
 }
 
+.subtasks {
+  display: flex;
+}
+
+.count {
+  @include button-reset;
+
+  @media (hover: hover) {
+    &:hover {
+      color: var(--color-fg-strong);
+    }
+  }
+}
+
+.countDone {
+  color: var(--color-success);
+}
+
+.panel {
+  padding: var(--space-1-5);
+}
+
 .doing {
   color: var(--color-info);
 }

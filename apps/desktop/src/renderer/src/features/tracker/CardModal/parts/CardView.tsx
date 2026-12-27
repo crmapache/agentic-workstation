@@ -4,24 +4,27 @@ import { Lock } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
 import { numberedTitle } from '@shared/tracker-text'
-import { openWaits } from '@shared/tracker-waits'
+import { openWaits, isHeldOutside } from '@shared/tracker-waits'
 
 import { letterCase } from '@agentic-workstation/ui/Badge.utils'
 import { ChoiceMark } from '@agentic-workstation/ui/ChoiceMark'
 import { Fold } from '@agentic-workstation/ui/Fold'
 
 import styles from '../CardModal.module.scss'
+import { useCardSubtasks } from '../CardModal.subtasks.hooks'
 import type { CardViewProps } from '../CardModal.types'
 import { CardComments } from '../../CardComments/CardComments'
 import { CardNumber } from '../../CardNumber/CardNumber'
+import { SubtaskEditor } from '../../SubtaskEditor/SubtaskEditor'
 import { CardDescription } from './CardDescription'
 import { CardFacts } from './CardFacts'
 
 /**
  * Карточка на чтение (окно открывается так): слева галочка «сделано» с номером (ADR 0229),
- * заголовком и подзаголовком, под ними описание ровным текстом шириной для чтения и лог
- * комментариев с полем нового (ADR 0236), справа - свойства. Есть комментарии - длинное описание
- * свёрнуто до первых строк, чтобы последние из них были видны сразу (ADR 0268). Галочка работает и
+ * заголовком и подзаголовком, под ними описание ровным текстом шириной для чтения, подзадачи (ADR
+ * 0296: правятся здесь же, без Edit) и лог комментариев с полем нового (ADR 0236), справа - свойства.
+ * Есть подзадачи или комментарии - длинное описание свёрнуто до первых строк, чтобы их было видно
+ * сразу (ADR 0268). Галочка работает и
  * здесь, как на плитке, и у закрытой карточки тоже: «сделано» ей можно (ADR 0110). У ждущей (ADR 0230) на её месте замок, а над заголовком - кого она ждёт и что
  * ей пока нельзя. Остальное правится кнопкой Edit.
  */
@@ -29,7 +32,8 @@ export const CardView = ({ card, today, onToggleDone }: CardViewProps) => {
   const { t } = useTranslation()
   // Решается при открытии: первый комментарий, отправленный отсюда, не сворачивает описание, которое
   // человек читает.
-  const [folds] = useState(card.comments > 0)
+  const [folds] = useState(card.comments > 0 || card.subtasks.length > 0)
+  const subtasks = useCardSubtasks(card)
   const waits = openWaits(card)
 
   return (
@@ -39,10 +43,12 @@ export const CardView = ({ card, today, onToggleDone }: CardViewProps) => {
           <p className={styles.waitLine}>
             <Lock className={styles.waitIcon} aria-hidden />
             <span className={styles.lockText}>
-              {t('tracker.cardModal.waitLine', {
-                count: waits.length,
-                waits: waits.join(', '),
-              })}
+              {t(
+                isHeldOutside(card)
+                  ? 'tracker.cardModal.waitLine'
+                  : 'tracker.cardModal.waitLineSubtasks',
+                { count: waits.length, waits: waits.join(', ') },
+              )}
             </span>
           </p>
         )}
@@ -78,6 +84,7 @@ export const CardView = ({ card, today, onToggleDone }: CardViewProps) => {
         ) : (
           <CardDescription text={card.description} />
         )}
+        <SubtaskEditor subtasks={card.subtasks} actions={subtasks} today={today} />
         <CardComments card={card} />
       </div>
       <CardFacts card={card} today={today} />

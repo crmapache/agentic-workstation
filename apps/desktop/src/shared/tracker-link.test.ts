@@ -22,6 +22,29 @@ describe('номер карточки словами (ADR 0229)', () => {
     const chip = cardChip({ id: 'c1', number: 412, title: 'Fix', subtitle: 'now', description: '' })
 
     expect(chip).toEqual({ kind: 'card', value: 'c1', text: '#412 Fix\nnow' })
+
+    const steps = cardChip({
+      id: 'c1',
+      number: 412,
+      title: 'Fix',
+      subtitle: '',
+      description: '',
+      subtasks: [
+        { id: 's1', text: 'Draft', done: true, due: null, waits: 'Kory' },
+        {
+          id: 's2',
+          text: 'Send',
+          done: false,
+          due: { date: '2026-12-30', time: null },
+          waits: 'Nathan',
+        },
+      ],
+    })
+
+    // Подзадачи едут с id: отмечать их модель начинает сразу, не перечитывая карточку.
+    expect(steps.text).toContain('Subtasks (1 of 2 done; mark each one done with tracker_subtasks')
+    expect(steps.text).toContain('- [x] Draft - id s1')
+    expect(steps.text).toContain('- [ ] Send - check on 2026-12-30 - waits for Nathan - id s2')
   })
 })
 
@@ -45,6 +68,11 @@ describe('ссылка на группу (ADR 0230)', () => {
           doing: true,
           blockers: [],
           obstacles: [],
+          subtasks: [
+            { id: 's1', text: 'Draft', done: true, due: null, waits: '' },
+            { id: 's2', text: 'Agree', done: false, due: null, waits: 'Kory' },
+            { id: 's3', text: 'Send', done: false, due: null, waits: '' },
+          ],
         },
         {
           id: 'b',
@@ -60,6 +88,7 @@ describe('ссылка на группу (ADR 0230)', () => {
             { id: 'o1', text: 'reply from Kory', done: false },
             { id: 'o2', text: 'access', done: true },
           ],
+          subtasks: [],
         },
       ],
     })
@@ -69,7 +98,7 @@ describe('ссылка на группу (ADR 0230)', () => {
       value: 'g',
       text: [
         'Friday · 2 tasks',
-        'Plan - in progress - aw://tracker/card/a',
+        'Plan - in progress, 1 of 3 subtasks done - aw://tracker/card/a',
         '#2 Ship - waits for Plan; reply from Kory - aw://tracker/card/b',
       ].join('\n'),
     })

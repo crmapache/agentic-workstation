@@ -176,6 +176,26 @@ export abstract class SyncBook<
     })
   }
 
+  /**
+   * Правка, сделанная в другой записи и перенесённая в эту с её же отметкой (подзадача, ставшая
+   * карточкой, ADR 0296): спорит со здешними по времени, как при слиянии, и у двух компьютеров
+   * выходит одно и то же. Слушателей не зовёт, как convert. Возвращает, поменялось ли что-то.
+   */
+  carry(id: string, fields: SyncRecord['fields']): boolean {
+    const entry = this.entries.get(id)
+
+    if (!entry) return false
+
+    const merged = mergeRecords(entry.record, { id, kind: entry.record.kind, fields })
+
+    if (sameRecords(entry.record, merged)) return false
+
+    Object.assign(entry.record.fields, merged.fields)
+    entry.dirty = true
+
+    return true
+  }
+
   // --- облако -------------------------------------------------------------------------------
 
   get account(): string | null {

@@ -96,9 +96,10 @@ export const isPictureFile = (file: Pick<TrackerFile, 'type'>): boolean =>
   file.type.startsWith('image/')
 
 /**
- * Правки комментариев - часть TrackerOp (shared/tracker.ts). open - пункт, а не запись лога (ADR
- * 0237), due - его срок; у правки open переводит запись лога в пункт и обратно (решённый - сначала
- * открыть снова), due - перенос срока пункта. resolve - решить с пояснением, reopen - открыть снова.
+ * Правки комментариев - часть TrackerOp (shared/tracker.ts). Новый - всегда запись лога: пункт, который
+ * ещё не решён, теперь подзадача (ADR 0296). Прежние открытые пункты (ADR 0237) живут, пока их не
+ * закроют: open false делает пункт записью лога (решённый - сначала открыть снова), due - перенос его
+ * срока, resolve - решить с пояснением, reopen - открыть снова.
  */
 export type TrackerCommentOp =
   | {
@@ -106,15 +107,13 @@ export type TrackerCommentOp =
       cardId: string
       text: string
       fileIds?: string[]
-      open?: boolean
-      due?: TrackerDue | null
     }
   | {
       kind: 'comment.update'
       id: string
       text?: string
       removeFileIds?: string[]
-      open?: boolean
+      open?: false
       due?: TrackerDue | null
     }
   | { kind: 'comment.delete'; id: string }

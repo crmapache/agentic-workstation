@@ -1,24 +1,20 @@
-import { CircleDot, Paperclip } from 'lucide-react'
+import { Paperclip } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
 import { Button } from '@agentic-workstation/ui/Button'
 import { IconButton } from '@agentic-workstation/ui/IconButton'
 import { TextArea } from '@agentic-workstation/ui/TextArea'
-import { ToggleChip } from '@agentic-workstation/ui/ToggleChip'
 
 import { useComposer } from '../CardComments.hooks'
 import styles from '../CardComments.module.scss'
 import type { CommentComposerProps } from '../CardComments.types'
-import { DuePicker } from '../../DuePicker/DuePicker'
 import { CommentFileChip } from './CommentFileChip'
 
 /**
  * Поле нового комментария над логом: текст, скрепка для файлов, вставка скриншота из буфера и
- * файлы, брошенные из Finder или дерева проекта. «Open item» делает его пунктом, который ещё надо
- * проверить, со своим сроком (ADR 0237): ждём ответа, обещание, проверка - на этой карточке, а не
- * отдельной. Comment и ⌘Enter отправляют.
+ * файлы, брошенные из Finder или дерева проекта. Comment и ⌘Enter отправляют.
  */
-export const CommentComposer = ({ cardId, today }: CommentComposerProps) => {
+export const CommentComposer = ({ cardId }: CommentComposerProps) => {
   const { t } = useTranslation()
   const composer = useComposer(cardId)
 
@@ -49,7 +45,6 @@ export const CommentComposer = ({ cardId, today }: CommentComposerProps) => {
           ))}
         </div>
       )}
-      {composer.open && <DuePicker due={composer.due} today={today} onChange={composer.setDue} />}
       <div className={styles.composerBar}>
         <IconButton
           icon={Paperclip}
@@ -57,13 +52,6 @@ export const CommentComposer = ({ cardId, today }: CommentComposerProps) => {
           label={t('tracker.comments.attach')}
           busy={composer.adding}
           onClick={composer.handlePick}
-        />
-        <ToggleChip
-          size="sm"
-          label={t('tracker.comments.openItem')}
-          leading={<CircleDot className={styles.chipIcon} aria-hidden />}
-          pressed={composer.open}
-          onChange={composer.setOpen}
         />
         <span className={styles.spacer} />
         <Button

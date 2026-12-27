@@ -1,0 +1,230 @@
+@use '@agentic-workstation/ui/mixins' as *;
+
+.editor {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+// Подпись раздела со счётом, полоса по подзадачам и «Hide done» - одной строкой.
+.head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--size-control-sm);
+}
+
+.title {
+  @include caps-label;
+
+  display: flex;
+  flex: none;
+  gap: var(--space-1-5);
+  margin: 0;
+  color: var(--color-fg-muted);
+}
+
+.count {
+  color: var(--color-fg-subtle);
+}
+
+.bar {
+  display: flex;
+  flex: 1;
+}
+
+.chipIcon {
+  display: block;
+  flex: none;
+  width: var(--size-icon-xs);
+  height: var(--size-icon-xs);
+}
+
+// Точки переноса - левее галочек, за полем текста: галочки стоят ровно под галочкой карточки.
+.list {
+  display: flex;
+  flex-direction: column;
+  margin: 0 0 0 calc(-1 * var(--space-5));
+  padding: 0;
+  list-style: none;
+}
+
+// Высота строки - целыми чётными пикселями: дробная копилась бы по списку, и галочки съезжали бы
+// от текста.
+.item {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  padding: var(--space-1) 0;
+  font-size: var(--font-size-md);
+  line-height: round(calc(1em * var(--line-height-normal)), 2px);
+
+  @media (hover: hover) {
+    &:hover .grip,
+    &:hover .quiet {
+      opacity: 1;
+    }
+  }
+
+  &:focus-within .quiet,
+  .quiet:has(:popover-open) {
+    opacity: 1;
+  }
+
+  // Линия места, куда встанет подзадача, - посреди зазора между строками.
+  &[data-drop]::before {
+    content: '';
+    position: absolute;
+    right: 0;
+    left: var(--space-5);
+    height: var(--border-width);
+    background-color: var(--color-accent);
+  }
+
+  &[data-drop='before']::before {
+    top: 0;
+  }
+
+  &[data-drop='after']::before {
+    bottom: 0;
+  }
+}
+
+.grip {
+  display: flex;
+  flex: none;
+  align-items: center;
+  width: var(--space-5);
+  height: 1lh;
+  color: var(--color-fg-subtle);
+  opacity: 0;
+  cursor: grab;
+
+  svg {
+    display: block;
+    width: var(--size-icon-sm);
+    height: var(--size-icon-sm);
+  }
+}
+
+.check {
+  @include button-reset;
+  @include mark-on-first-line(var(--size-icon-md));
+
+  display: flex;
+  flex: none;
+  width: var(--size-icon-md);
+  border-radius: var(--radius-xs);
+}
+
+.plus {
+  display: block;
+  width: var(--size-icon-md);
+  height: var(--size-icon-md);
+  color: var(--color-fg-subtle);
+}
+
+.text {
+  @include button-reset;
+  @include first-line-cap-centered;
+
+  flex: 1;
+  min-width: 0;
+  margin-left: var(--space-3);
+  overflow-wrap: anywhere;
+  color: var(--color-fg);
+  text-align: left;
+  cursor: text;
+}
+
+.done {
+  color: var(--color-fg-subtle);
+  text-decoration: line-through;
+}
+
+// Поле на месте текста, без рамки: строка не прыгает, когда её начинают править.
+.input {
+  flex: 1;
+  min-width: 0;
+  height: 1lh;
+  margin: 0 0 0 var(--space-3);
+  padding: 0;
+  border: none;
+  outline: none;
+  background: none;
+  color: var(--color-fg);
+  font: inherit;
+
+  &::placeholder {
+    color: var(--color-fg-subtle);
+  }
+}
+
+// Чего ждёт, день и меню - у первой строки. Длинное ожидание режется, а не теснит текст.
+.tools {
+  @include control-on-line;
+
+  display: flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: var(--space-1);
+  max-width: 50%;
+  height: var(--size-control-sm);
+  margin-left: var(--space-2);
+}
+
+.waits {
+  min-width: 0;
+}
+
+.quiet {
+  flex: none;
+  opacity: 0;
+}
+
+.control {
+  @include button-reset;
+
+  display: flex;
+  max-width: 100%;
+  border-radius: var(--radius-sm);
+}
+
+.bare {
+  @include interactive-surface;
+
+  align-items: center;
+  justify-content: center;
+  width: var(--size-control-sm);
+  height: var(--size-control-sm);
+}
+
+.controlIcon {
+  display: block;
+  width: var(--size-icon-sm);
+  height: var(--size-icon-sm);
+  color: var(--color-fg-muted);
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-2);
+}
+
+.quick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1-5);
+}
+
+.panelBar {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.spacer {
+  flex: 1;
+}

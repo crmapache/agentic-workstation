@@ -1,3 +1,5 @@
+import { useEffect } from 'react'
+import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 
 import { Button } from '@agentic-workstation/ui/Button'
@@ -13,7 +15,8 @@ import { objectKey } from '../../../lib/object-key'
 /**
  * Карточки трекера в углу окна: отказ правки или отправки (по коду) и «Undo» только что
  * удалённого, сдвинутой повторяющейся карточки или отсортированной ИИ группы (ADR 0275: с
- * объяснением порядка). «Undo» уходит само, отказ висит, пока его не закроют.
+ * объяснением порядка). «Undo» уходит само, отказ висит, пока его не закроют. Открыто окно карточки -
+ * они в том же углу, но поверх него (noticeHost).
  */
 export const TrackerNotice = () => {
   const { t } = useTranslation()
@@ -21,6 +24,7 @@ export const TrackerNotice = () => {
   const undo = useTrackerStore((state) => state.undo)
   const dismiss = useTrackerStore((state) => state.dismiss)
   const offerUndo = useTrackerStore((state) => state.offerUndo)
+  const host = useTrackerStore((state) => state.noticeHost)
   const { apply } = useTrackerActions()
   const failureText = useFailureText()
   // Часы идут, только пока видна подпись нового срока: окно живёт сутками, и «Tomorrow» без
@@ -48,7 +52,18 @@ export const TrackerNotice = () => {
     } else if (undo) await apply({ kind: 'undelete', ids: undo.ids }, undo.projectId)
   }
 
-  return (
+  const isEmpty = !undo && !failure
+
+  // Верхний слой складывается по порядку показа: место встаёт над окном, когда есть что показать.
+  useEffect(() => {
+    if (!host || isEmpty) return
+
+    host.showPopover()
+
+    return () => host.hidePopover()
+  }, [host, isEmpty])
+
+  const cards = (
     <>
       {undo && (
         <Toast
@@ -79,4 +94,6 @@ export const TrackerNotice = () => {
       )}
     </>
   )
+
+  return host ? createPortal(cards, host) : cards
 }

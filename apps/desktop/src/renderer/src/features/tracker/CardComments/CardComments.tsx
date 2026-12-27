@@ -17,8 +17,8 @@ import { CommentItem } from './parts/CommentItem'
  * Лог карточки под описанием (ADR 0236): поле нового комментария и под ним комментарии по времени,
  * свежие сверху (ADR 0268) - открыл карточку и видишь последнее, не листая.
  * Описание - исходная задача, а всё, что случилось потом, человек и ИИ дописывают сюда текстом,
- * скриншотами и файлами; то, что надо проверить к сроку, - открытым пунктом (ADR 0237).
- * «Open only» показывает одни открытые пункты: ждущее видно, не листая лог.
+ * скриншотами и файлами. Открытые пункты прежних досок (ADR 0237) живут в нём, пока их не решат:
+ * «Open only» показывает одни их. Новых нет - чего ждут, то подзадача (ADR 0296).
  */
 export const CardComments = ({ card }: CardCommentsProps) => {
   const { t } = useTranslation()
@@ -53,7 +53,7 @@ export const CardComments = ({ card }: CardCommentsProps) => {
           />
         )}
       </div>
-      <CommentComposer cardId={card.id} today={today} />
+      <CommentComposer cardId={card.id} />
       {shown.length > 0 && (
         <ol className={styles.list}>
           {shown.map((comment) => (
@@ -69,7 +69,7 @@ export const CardComments = ({ card }: CardCommentsProps) => {
                   remove: () => void actions.remove(comment.id),
                   resolve: (text) => void actions.resolve(comment.id, text),
                   reopen: () => void actions.reopen(comment.id),
-                  setOpen: (open) => void actions.setOpen(comment.id, open),
+                  makeLog: () => void actions.makeLog(comment.id),
                 }}
               />
             </li>

@@ -31,6 +31,7 @@ import { flagOf } from './tracker-records'
 import { inputsOf, RunTexts } from './tracker-run-texts'
 import type { TrackerService } from './tracker-service'
 import type { TrackerPlace } from './tracker-spaces'
+import { hasOpenSubtasks } from './tracker-subtasks'
 import { TrackerTree } from './tracker-tree'
 import { cardOf, isSameRound } from './tracker-view'
 
@@ -81,7 +82,8 @@ const refusedCard = (item: Prepared, lead: Prepared | null, code: ScenarioCode):
  * запуска и ставит их по одной в порядке доски, а ту, которую ждут, - раньше ждущей (ADR 0230):
  * первая открывает очередь (или встаёт в выбранную), остальные - за ней. Связь «карточка → элемент очереди» живёт только на этом
  * компьютере; когда элемент сделан, карточка отмечается выполненной (повторяющаяся - переезжает на
- * следующий срок) - один раз: снятую потом руками галочку очередь назад не ставит.
+ * следующий срок) - один раз: снятую потом руками галочку очередь назад не ставит. С неотмеченными
+ * подзадачами (ADR 0296) карточка остаётся открытой: прогон прошёл, а шаг не сделан или ждёт.
  */
 export class TrackerRuns {
   private states = ''
@@ -116,6 +118,7 @@ export class TrackerRuns {
     const { book } = this.tracker
     const runs = book.runs()
     const states: string[] = []
+    const unclosed: string[] = []
     let settled = false
     let tree: TrackerTree | null = null
 
@@ -137,7 +140,8 @@ export class TrackerRuns {
         // Удалённая тоже отмечается: «Undo» вернёт её сделанной.
         if (card && !flagOf(card, 'done') && isSameRound(card, link)) {
           tree ??= new TrackerTree(book.records())
-          completeCard(book, tree, card, this.now(), link.sentAt)
+          if (hasOpenSubtasks(tree, cardId)) unclosed.push(cardId)
+          else completeCard(book, tree, card, this.now(), link.sentAt)
         }
       }
 
@@ -153,6 +157,35 @@ export class TrackerRuns {
     else if (signature !== this.states) this.tracker.refresh()
 
     this.states = signature
+    this.letGo(unclosed)
+  }
+
+  /**
+   * Прогон карточки прошёл, а закрыть её нельзя: осталась подзадача (ADR 0296). Те, кто ждёт её в той
+   * же очереди, а за ними и ждущие их возвращаются на доску - как не ушли бы, знай это отправка. Идёт
+   * до шага очереди: она зовёт queuesChanged раньше, чем берёт следующий элемент.
+   */
+  private letGo(unclosed: string[]) {
+    if (unclosed.length === 0) return
+
+    const { book } = this.tracker
+    const tree = new TrackerTree(book.records())
+    const left = [...unclosed]
+
+    // Список растёт по ходу: снятая с очереди сама не будет сделана.
+    for (const id of left) {
+      const queueId = book.runs()[id]?.queueId
+
+      for (const { id: waiting } of tree.waitingFor(id)) {
+        const link = book.runs()[waiting]
+
+        if (!link || link.settled || link.queueId !== queueId || left.includes(waiting)) continue
+        if (this.stateOf(link) !== 'waiting') continue
+
+        left.push(waiting)
+        void this.scenarios.act(link.queueId, { kind: 'remove', itemId: link.itemId })
+      }
+    }
   }
 
   async send(place: TrackerPlace, request: TrackerSendRequest): Promise<TrackerSendOutcome> {

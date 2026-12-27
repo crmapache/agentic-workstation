@@ -14,6 +14,7 @@ import {
   dayGroupId,
   weeksBetween,
 } from '@shared/tracker-days'
+import { openSubtasks, subtasksHold, subtaskProgress } from '@shared/tracker-subtasks'
 
 import type {
   TrackerRefWire,
@@ -41,10 +42,17 @@ import { READ_BUDGET } from './reads-fit'
  * сценария карточки (ответы на его вопросы) и отметка запуска в срок остаются в IDE.
  */
 
+const stepsWire = (card: TrackerCard) => {
+  const { done, count } = subtaskProgress(card.subtasks)
+
+  return { done, total: count }
+}
+
 /**
  * Карточка строкой списка: номер, заголовок, метки; кого ждёт - номерами несделанных, а
- * обстоятельства, которые ещё не случились (ADR 0274), - словами; открытые
- * пункты лога - числом и ближайшим сроком (ADR 0237).
+ * обстоятельства, которые ещё не случились (ADR 0274), и чего ждут подзадачи, если держат карточку
+ * они (ADR 0296), - словами; подзадачи - счётом, открытые пункты лога - числом и ближайшим сроком
+ * (ADR 0237).
  */
 export const cardSummary = (card: TrackerCard): TrackerCardSummaryWire => ({
   id: card.id,
@@ -52,13 +60,18 @@ export const cardSummary = (card: TrackerCard): TrackerCardSummaryWire => ({
   title: card.title,
   subtitle: card.subtitle,
   due: card.due ? { ...card.due } : null,
+  day: card.day ? { ...card.day } : null,
   repeat: card.repeat !== null,
   priority: card.priority,
   doing: card.doing,
   done: card.done,
   blocked: card.blocked,
   waits: card.blockers.filter((one) => !one.done).map((one) => one.number),
-  obstacles: card.obstacles.filter((one) => !one.done).map((one) => one.text),
+  obstacles: [
+    ...card.obstacles.filter((one) => !one.done).map((one) => one.text),
+    ...(subtasksHold(card.subtasks) ? openSubtasks(card.subtasks).map((one) => one.waits) : []),
+  ],
+  ...(card.subtasks.length > 0 && { steps: stepsWire(card) }),
   run: card.run?.state ?? null,
   checks: { open: card.checks.open, next: card.checks.next ? { ...card.checks.next } : null },
 })
@@ -251,6 +264,7 @@ export const cardWire = (
   doneAt: card.doneAt,
   blockers: card.blockers.map(refWire),
   unblocks: card.unblocks.map(refWire),
+  subtasks: card.subtasks.map((one) => ({ ...one, due: one.due ? { ...one.due } : null })),
   allObstacles: card.obstacles.map(({ text, done }) => ({ text, done })),
   scenario: scenario === undefined ? null : { name: scenario },
   clock,

@@ -14,9 +14,10 @@ import type { TrackerTree } from './tracker-tree'
  * Правки комментариев карточки (ADR 0236). Комментарий - запись под карточкой, его файлы - записи
  * под ним: удаление карточки уносит их каскадом, «Undo» возвращает, правки двух машин сливаются по
  * полю, как у всей доски. Комментировать можно и закрытую карточку (ADR 0110): это не правка её
- * полей, а лог работы над ней. Архивный проект не комментируют - его доску не видно. Пункт (ADR
- * 0237) - комментарий со статусом open и, если надо, сроком; решение пишет статус и пояснение одной
- * правкой, поэтому встречные «решить» и «открыть снова» двух машин сходятся на поздней целиком.
+ * полей, а лог работы над ней. Архивный проект не комментируют - его доску не видно. Открытый пункт
+ * (ADR 0237) - комментарий со статусом open и, если надо, сроком. Новых не заводят: шаг, который
+ * ждут, - подзадача (ADR 0296), а прежние живут, пока их не решат. Решение пишет статус и пояснение
+ * одной правкой, поэтому встречные «решить» и «открыть снова» двух машин сходятся на поздней целиком.
  */
 
 /** Где правке взять файлы, которые окно или модель уже положили в папку файлов трекера. */
@@ -54,6 +55,20 @@ const takeFiles = (files: StagedFiles | null, ids: readonly string[]): TrackerSt
   return taken
 }
 
+/** Запись лога карточки от того, кто правит; возвращает её id. */
+export const writeLog = (ctx: OpContext, cardId: string, text: string): string =>
+  ctx.book.create('comment', {
+    card: cardId,
+    text,
+    author: authorText(ctx.author),
+    via: sourceValue(ctx.author),
+    createdAt: ctx.now,
+    editedAt: null,
+    status: null,
+    due: null,
+    resolution: null,
+  })
+
 const createComment = (
   ctx: OpContext,
   tree: TrackerTree,
@@ -65,19 +80,8 @@ const createComment = (
 
   if (!text && (op.fileIds ?? []).length === 0) throw new TrackerError('emptyComment')
 
-  const due = op.open ? dueOf(op.due ?? null) : null
   const files = takeFiles(ctx.files, op.fileIds ?? [])
-  const id = ctx.book.create('comment', {
-    card: op.cardId,
-    text,
-    author: authorText(ctx.author),
-    via: sourceValue(ctx.author),
-    createdAt: ctx.now,
-    editedAt: null,
-    status: op.open ? 'open' : null,
-    due,
-    resolution: null,
-  })
+  const id = writeLog(ctx, op.cardId, text)
 
   // Запись файла - под id положенного файла: под ним его байты лежат в папке трекера.
   files.forEach((file, order) => {
@@ -131,24 +135,20 @@ export const statusOf = (record: TrackerRecord): 'open' | 'resolved' | null => {
 }
 
 /**
- * Что правка меняет в пункте: запись лога ↔ открытый (решённый - сначала открыть снова, иначе
- * пропала бы его строка решения) и срок - только у пункта; запись лога, ставшая пунктом, срока не
- * имела.
+ * Что правка меняет в пункте: открытый - в запись лога (решённый - сначала открыть снова, иначе
+ * пропала бы его строка решения) и срок - только у пункта.
  */
 const checkFields = (
   status: 'open' | 'resolved' | null,
   op: Extract<TrackerCommentOp, { kind: 'comment.update' }>,
-): { status?: 'open' | null; due?: TrackerDue | null } => {
-  const opened = op.open === undefined ? status !== null : op.open
+): { status?: null; due?: TrackerDue | null } => {
+  const isLog = op.open === false
 
-  if (op.open !== undefined && status === 'resolved') throw new TrackerError('notOpen')
-  if (op.due !== undefined && op.due !== null && !opened) throw new TrackerError('notOpen')
+  if (isLog && status === 'resolved') throw new TrackerError('notOpen')
+  if (op.due && (isLog || status === null)) throw new TrackerError('notOpen')
+  if (isLog) return { status: null, due: null }
 
-  return {
-    ...(op.open !== undefined && { status: op.open ? 'open' : null }),
-    ...(op.open === false && { due: null }),
-    ...(op.due !== undefined && opened && { due: dueOf(op.due) }),
-  }
+  return op.due !== undefined && status !== null ? { due: dueOf(op.due) } : {}
 }
 
 /** Решить открытый пункт: статус, кто, когда и как - одной правкой. */

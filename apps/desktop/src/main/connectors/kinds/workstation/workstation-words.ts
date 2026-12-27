@@ -3,6 +3,7 @@ import type { TaskCode } from '@shared/tasks'
 import type { TrackerCode, TrackerSendCode } from '@shared/tracker'
 import { TRACKER_LIMITS, TRACKER_REPEAT_MAX } from '@shared/tracker'
 import { COMMENT_LIMITS } from '@shared/tracker-comments'
+import { SUBTASK_LIMITS } from '@shared/tracker-subtasks'
 
 import { MAX_FILE_BYTES } from '@agentic-workstation/cloud-protocol/api'
 
@@ -86,18 +87,23 @@ const TRACKER_WORDS: Record<TrackerCode, string> = {
     'A card waits only for live cards of its own board - not for itself and not for a card that waits for it, directly or through others.',
   badObstacle: `Obstacles are a list of up to ${TRACKER_LIMITS.obstacles}, each with its text, not empty.`,
   blocked:
-    'The card still waits: for cards that are not done yet (waits_for) or for obstacles that have not happened yet (obstacles). It can be marked done or in progress only after all of them are done. A queue takes it earlier only if every card it waits for is already waiting or running in that same queue: send it there with queue_id.',
+    'The card still waits: for cards that are not done yet (waits_for), for obstacles that have not happened yet (obstacles), or every subtask left waits for something. It can be marked done or in progress only after all of them are done. A queue takes it earlier only if every card it waits for is already waiting or running in that same queue: send it there with queue_id.',
+  openSubtasks:
+    'The card has subtasks that are not done, and a card closes only when all of them are. Do them or mark them done with tracker_subtasks if they are; one nobody needs any more - remove it there.',
+  badSubtask: `A subtask needs its text, one line, not empty; a card takes up to ${SUBTASK_LIMITS.count} subtasks.`,
+  notSubtask:
+    'That card cannot become a subtask: a card does not go into itself, and a repeat or a scenario that has not run yet would be lost - remove them first (repeat: null, scenario: null).',
   badScenario:
     'The scenario binding is wrong: scenario_id is required, scope is project or user, inputs are texts.',
-  tooLong: `Too long: a title, a subtitle or an obstacle takes up to ${TRACKER_LIMITS.title} characters, a description up to ${TRACKER_LIMITS.description}.`,
+  tooLong: `Too long: a title, a subtitle or an obstacle takes up to ${TRACKER_LIMITS.title} characters, a description up to ${TRACKER_LIMITS.description}, a subtask up to ${SUBTASK_LIMITS.text}, what it waits for up to ${SUBTASK_LIMITS.waits}.`,
   archived: 'The list is archived: restore it first with tracker_restore_list.',
   notArchived: 'The list is not archived.',
   locked:
-    'The card is locked: its scenario is queued or running for it (locked: run), or has done it (locked: done). Only title, subtitle, description, in_progress and done can change. A card done by its scenario opens again with done false or in_progress true (in the same call is fine); a queued one has to leave its queue first.',
+    'The card is locked: its scenario is queued or running for it (locked: run), or has done it (locked: done). Only title, subtitle, description, in_progress, done and its subtasks can change. A card done by its scenario opens again with done false or in_progress true (in the same call is fine); a queued one has to leave its queue first.',
   emptyComment: 'A comment needs text or at least one file.',
   badFile: `A file is not there or too big: give absolute paths of existing files, each up to ${MAX_FILE_BYTES / 1024 / 1024} MB, up to ${COMMENT_LIMITS.files} files a comment.`,
   notOpen:
-    'Only an open comment can be resolved or have a check date, only a resolved one can be reopened, and a resolved comment has to be reopened before it turns back into a plain one.',
+    'Only an open comment can be resolved or have a check date, only a resolved one can be reopened, and a resolved comment has to be reopened before it turns back into a plain one. New open comments are not made: a step to wait for is a subtask (tracker_subtasks).',
 }
 
 /** Отказы отправки в очередь: трекера, сценариев и два своих - пусто и нет сценария. */

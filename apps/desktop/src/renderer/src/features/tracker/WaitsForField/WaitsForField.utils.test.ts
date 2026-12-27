@@ -25,6 +25,8 @@ const card = (id: string, number: number, blockedBy: string[] = []): TrackerCard
   doing: false,
   done: false,
   doneAt: null,
+  subtasks: [],
+  day: null,
   scenario: null,
   autoRun: false,
   autoRunFailure: null,

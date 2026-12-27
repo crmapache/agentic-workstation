@@ -1,0 +1,13 @@
+// Что осталось - списком, который не растит окно выше экрана.
+.left {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  max-height: 40vh;
+  margin: 0;
+  padding-left: var(--space-5);
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+  color: var(--color-fg);
+  font-size: var(--font-size-sm);
+}

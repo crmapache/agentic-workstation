@@ -15,6 +15,8 @@ export const cardOf = (id: string, fields: Partial<TrackerCard> = {}): TrackerCa
   doing: false,
   done: false,
   doneAt: null,
+  subtasks: [],
+  day: fields.due ?? null,
   scenario: null,
   autoRun: false,
   autoRunFailure: null,

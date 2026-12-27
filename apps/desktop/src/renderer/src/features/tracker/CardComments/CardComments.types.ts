@@ -12,8 +12,8 @@ export type CardCommentsProps = { card: TrackerCard }
 export type CommentEdit = { text: string; removeFileIds: string[]; due?: TrackerDue | null }
 
 /**
- * Что можно сделать с комментарием в логе: править на месте, удалить с «Undo», решить пункт с
- * пояснением, открыть решённый снова, сделать запись лога пунктом и обратно (ADR 0237).
+ * Что можно сделать с комментарием в логе: править на месте, удалить с «Undo», а с прежним открытым
+ * пунктом (ADR 0237) - решить с пояснением, открыть решённый снова, оставить записью лога.
  */
 export type CommentActions = {
   edit: () => void
@@ -22,7 +22,7 @@ export type CommentActions = {
   remove: () => void
   resolve: (text: string) => void
   reopen: () => void
-  setOpen: (open: boolean) => void
+  makeLog: () => void
 }
 
 export type CommentItemProps = {
@@ -60,8 +60,8 @@ export type CommentFileChipProps = {
   onRemove?: (() => void) | undefined
 }
 
-/** Поле нового комментария: текст, приложенные файлы, пункт со сроком и отправка. */
-export type CommentComposerProps = { cardId: string; today: number }
+/** Поле нового комментария: текст, приложенные файлы и отправка. */
+export type CommentComposerProps = { cardId: string }
 
 /** Правка комментария на месте: текст, какие файлы убрать и у пункта - срок. */
 export type CommentEditorProps = {

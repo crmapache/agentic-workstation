@@ -292,6 +292,11 @@
       "label": "Add a comment",
       "placeholder": "Write to the log of the task",
       "send": "Add"
+    },
+    "close": {
+      "title": "Close with subtasks left?",
+      "text": "Some subtasks are not done yet. They will be marked done with the task.",
+      "confirm": "Close with all done"
     }
   },
   "calendarSources": {
@@ -485,7 +490,9 @@
         "tooLong": "This value is too long for the Vault.",
         "notWritten": "The IDE could not save the Vault to disk.",
         "badFolder": "The folder of this entry is gone."
-      }
+      },
+      "openSubtasks": "Some subtasks are not done yet. Finish them first.",
+      "badSubtask": "A subtask needs a few words, and a task takes up to 50 of them."
     },
     "questionGone": "This question was already answered.",
     "runMoved": "The run changed since this screen was drawn. Check it and try again.",
@@ -1667,6 +1674,11 @@
       "open": "Open",
       "resolved": "Resolved",
       "resolvedBy": "Resolved by {{who}} · {{when}}"
+    },
+    "dueAhead": "Due {{when}}",
+    "subtasks": {
+      "title": "Subtasks",
+      "add": "Add a subtask"
     }
   },
   "jobs": {

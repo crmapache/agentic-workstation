@@ -55,7 +55,7 @@ it('комментарий и решение сохраняют дословны
       remove: vi.fn(),
       resolve: vi.fn(),
       reopen: vi.fn(),
-      setOpen: vi.fn(),
+      makeLog: vi.fn(),
     },
   })
   const html = renderToStaticMarkup(

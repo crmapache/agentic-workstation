@@ -10,6 +10,7 @@ import {
   dueLabel,
   findNode,
   keptFolds,
+  keptSpread,
   repeatWords,
 } from './tracker.utils'
 
@@ -87,6 +88,19 @@ describe('память свёрнутого', () => {
     const folds = { column: true, 'l_2026-09-01': false, 'l_2026-11-16': true, l_none: true }
 
     expect(Object.keys(keptFolds(folds, TODAY))).toEqual(['column', 'l_2026-11-16', 'l_none'])
+  })
+})
+
+describe('раскрытые подзадачи на плитках (ADR 0296)', () => {
+  it('раскрытая встаёт последней, свёрнутая уходит, давние - первыми', () => {
+    const many = Object.fromEntries(
+      Array.from({ length: 100 }, (_, at) => [`c${at}`, true as const]),
+    )
+    const more = keptSpread(many, 'new', true)
+
+    expect(Object.keys(more)).toHaveLength(100)
+    expect([more['c0'], more['c1'], more['new']]).toEqual([undefined, true, true])
+    expect(keptSpread({ a: true, b: true }, 'a', false)).toEqual({ b: true })
   })
 })
 

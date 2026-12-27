@@ -4,7 +4,7 @@ import { dayTitle, dayGroupId, dayGroupOf } from '@shared/tracker-days'
 import { rankBefore } from '../cloud/sync-rank'
 import type { TrackerBook } from './tracker-book'
 import type { TrackerRecord } from './tracker-records'
-import { refOf, flagOf, textOf, valueOf, dueDateOf } from './tracker-records'
+import { refOf, flagOf, textOf, valueOf } from './tracker-records'
 import type { TrackerTree } from './tracker-tree'
 
 /**
@@ -19,7 +19,7 @@ export const templateOf = (list: TrackerRecord): TrackerTemplate =>
 /**
  * Группа доски. holder - запись, на которую ссылается карточка (поле group): колонка или сам
  * недельный лист. date - день; null - карточки без срока; undefined - недельный лист без дня:
- * карточка встаёт на день своего срока.
+ * карточка встаёт на свой день.
  */
 export type GroupPlace =
   | { kind: 'column'; id: string; holder: TrackerRecord }
@@ -53,12 +53,23 @@ export const groupTitle = (place: GroupPlace): string =>
 export const groupIdOf = (tree: TrackerTree, card: TrackerRecord): string => {
   const holder = refOf(card, 'group') ?? ''
 
-  return tree.alive(holder, 'project') ? dayGroupId(holder, dueDateOf(card)) : holder
+  return tree.alive(holder, 'project') ? dayGroupId(holder, tree.dateOf(card)) : holder
 }
 
 /** Колонка сделанного у листа канбана; null - её нет, сделанное гаснет на своём месте. */
 export const doneColumn = (tree: TrackerTree, listId: string): TrackerRecord | null =>
   tree.children(listId, 'group').find(({ record }) => flagOf(record, 'done'))?.record ?? null
+
+/** Колонка для открытой карточки: откуда её закрыли, а нет такой - первая, где не сделанное. */
+export const workColumn = (
+  tree: TrackerTree,
+  listId: string,
+  card: TrackerRecord,
+): TrackerRecord | null => {
+  const open = tree.children(listId, 'group').filter(({ record }) => !flagOf(record, 'done'))
+
+  return (open.find(({ id }) => id === refOf(card, 'cameFrom')) ?? open[0])?.record ?? null
+}
 
 /** Поставить карточку первой в колонку. */
 const putFirst = (
@@ -98,8 +109,7 @@ export const followDone = (book: TrackerBook, tree: TrackerTree, card: TrackerRe
     return
   }
 
-  const open = tree.children(listId, 'group').filter(({ record }) => !flagOf(record, 'done'))
-  const target = open.find(({ id }) => id === refOf(card, 'cameFrom')) ?? open[0]
+  const target = workColumn(tree, listId, card)
 
   if (target) putFirst(book, tree, card, target.id)
 }

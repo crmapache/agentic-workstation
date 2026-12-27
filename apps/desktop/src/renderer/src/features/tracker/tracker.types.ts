@@ -26,6 +26,9 @@ export type TrackerSending = { kind: 'group'; groupId: string } | { kind: 'card'
 
 export type TrackerDialog = 'archive'
 
+/** Вопрос «закрыть вместе с оставшимися подзадачами?» и куда вернуть ответ (ADR 0296). */
+export type TrackerClosing = { cardId: string; answer: (closes: boolean) => void }
+
 /**
  * Карточка, к которой доску просят встать: найдена поиском или открыта кнопкой уведомления. Каждая
  * просьба - новый объект: ту же карточку можно показать ещё раз.
@@ -48,7 +51,7 @@ export type TrackerFailure = TrackerCode | TrackerSendCode
  * был верным).
  */
 export type TrackerUndo =
-  | { kind: 'card' | 'group' | 'comment'; ids: string[]; projectId: string }
+  | { kind: 'card' | 'group' | 'comment' | 'subtask'; ids: string[]; projectId: string }
   | { kind: 'repeat'; due: TrackerDue; ops: TrackerOp[]; projectId: string }
   | { kind: 'sort'; title: string; why: string; op: TrackerOp | null; projectId: string }
   | null

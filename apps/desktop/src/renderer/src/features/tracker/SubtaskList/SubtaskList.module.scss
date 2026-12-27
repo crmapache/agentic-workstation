@@ -1,0 +1,114 @@
+@use '@agentic-workstation/ui/mixins' as *;
+
+// Подзадачи одна под другой во всю ширину места: полосы внизу плитки или панели поверх доски.
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0-5);
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+// Строка - кнопка: галочка у первой строки текста, под текстом - чего ждёт и день. Вид - как у
+// обстоятельств (ObstacleList): на одной плитке стоят оба списка.
+.row {
+  @include button-reset;
+  @include interactive-surface;
+
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  width: 100%;
+  min-width: 0;
+  padding: var(--space-1) var(--space-1-5);
+  border-radius: var(--radius-sm);
+  color: var(--color-fg);
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-normal);
+  text-align: left;
+}
+
+.mark {
+  @include mark-on-first-line(var(--size-icon-md));
+
+  display: flex;
+  flex: none;
+}
+
+.body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+// Не выше трёх строк: длинную подзадачу целиком читают в окне карточки.
+.text {
+  @include first-line-cap-centered;
+
+  display: -webkit-box;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+// Следующая на плитке - в две строки: плитка не растёт от длинного шага.
+.short {
+  -webkit-line-clamp: 2;
+}
+
+// Сделана - зачёркнута и тише, но на своём месте: порядок шагов виден и после.
+.done {
+  color: var(--color-fg-subtle);
+  text-decoration: line-through;
+}
+
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-3);
+  min-width: 0;
+}
+
+.fact {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+  color: var(--color-fg-muted);
+  font-size: var(--font-size-xs);
+  line-height: round(calc(1em * var(--line-height-normal)), 2px);
+
+  svg {
+    display: block;
+    flex: none;
+    width: var(--size-icon-xs);
+    height: var(--size-icon-xs);
+  }
+
+  &[data-tone='accent'] {
+    color: var(--color-fg-accent);
+  }
+
+  &[data-tone='danger'] {
+    color: var(--color-danger);
+  }
+}
+
+.waits {
+  color: var(--color-warning);
+}
+
+.wait {
+  @include truncate;
+  @include cap-centered;
+}
+
+.day {
+  @include cap-centered;
+
+  white-space: nowrap;
+}

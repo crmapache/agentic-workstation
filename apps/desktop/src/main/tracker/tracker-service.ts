@@ -9,7 +9,8 @@ import type { TrackerBook } from './tracker-book'
 import { logText, commentsOf } from './tracker-comments-view'
 import { TrackerError } from './tracker-fields'
 import { healFollowUps } from './tracker-follow-ups'
-import { healOrphans } from './tracker-heal'
+import { healOrphans, healFinished } from './tracker-heal'
+import { healHeirs } from './tracker-heirs'
 import { healLists } from './tracker-lists-heal'
 import { healNumbers, cardWithNumber } from './tracker-numbers'
 import { applyOp } from './tracker-ops'
@@ -90,6 +91,7 @@ export class TrackerService {
       // Пришло из облака: двойники пространств и сироты встречных удалений сводятся здесь.
       if (change === 'remote') {
         mergeTwinSpaces(options.book)
+        healHeirs(options.book)
         healOrphans(options.book)
       }
 
@@ -106,6 +108,7 @@ export class TrackerService {
       // сразу. Только по сверенной копии: иначе машина раздала бы номера карточкам, номера
       // которых уже лежат в облаке.
       if (this.isSettled) healNumbers(options.book)
+      if (this.isSettled && change === 'remote') healFinished(options.book)
 
       this.scheduleRedraw()
     })
@@ -296,6 +299,7 @@ export class TrackerService {
     this.book.markWhole()
     healLists(this.book)
     healNumbers(this.book)
+    healFinished(this.book)
     this.purgeExpired()
   }
 

@@ -107,7 +107,7 @@ const skippedOf = (
           : card.run?.state === 'waiting' || card.run?.state === 'running'
             ? 'already in a queue'
             : card.blocked
-              ? 'waits for cards the queue will not do before it or for its obstacles - send it once they are done'
+              ? 'waits for cards the queue will not do before it, for its obstacles, or every subtask left waits - send it once they are done'
               : !card.scenario
                 ? 'no scenario: already a placeholder in this queue'
                 : 'not sent',
@@ -143,7 +143,7 @@ export const TRACKER_MOVE_TOOLS: NativeTool<WorkstationPorts>[] = [
     description: [
       'Move a list, a group (a column of a kanban list) or a card; before_id puts it before that sibling, without it - last.',
       'A column can go to another kanban list (list_id), a card to another group (group_id: a column, a day of a weekly list or the weekly list itself - then its due is its day). Without a target it stays where it is and only changes order. Cards waiting for a moved card keep their places.',
-      'A card moved to another day gets that day as its due (its time stays); due_moved lists the cards whose due changed. A card moved into a done column is done, moved out of it - open again.',
+      'A card moved to another day takes along what put it on the old one - its due or the days of its subtasks left (times stay), and everything of it earlier than the new day; due_moved lists the cards whose due changed. A card moved into a done column is done (not while it has subtasks left), moved out of it - open again.',
     ].join(' '),
     access: 'write',
     inputSchema: {
@@ -237,7 +237,7 @@ export const TRACKER_MOVE_TOOLS: NativeTool<WorkstationPorts>[] = [
     name: 'tracker_send_to_queue',
     description: [
       'Send cards to a scenario queue: a whole group (group_id - a column or a day of a weekly list: its tasks top-down, a card it waits for going before it; a card without a scenario goes in as a placeholder at its place, which the queue passes without running; cards done, already waiting or running in a queue, or waiting for cards the queue will not do before them (not done and not sent ahead of them with a scenario) stay out; a group with no card to run is refused) or one card (card_id, it needs a scenario and nothing to wait for, unless that is already in the same queue).',
-      'Each card runs its scenario with the card text; a card whose queue item is done gets marked done (a repeating card moves to its next due instead).',
+      'Each card runs its scenario with the card text; a card whose queue item is done gets marked done (a repeating card moves to its next due instead), unless it has subtasks left - then it stays open.',
       'Into a new queue named after the group (worktree and working hours optional) or the end of an existing one (queue_id from list_queues). A new queue without a worktree waits its turn while another queue works in the project folder and starts by itself when the folder is free. All cards are checked before the first one goes.',
     ].join(' '),
     access: 'write',

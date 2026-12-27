@@ -35,6 +35,7 @@ const textPrint = (card: LoggedCard): string =>
     card.title,
     card.subtitle,
     card.description,
+    card.subtasks,
     card.log ?? '',
     card.scenario?.inputs ?? null,
   ])

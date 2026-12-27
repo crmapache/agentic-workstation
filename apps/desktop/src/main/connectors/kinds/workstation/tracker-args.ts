@@ -4,7 +4,6 @@ import { isRecord } from '@shared/records'
 import { SCENARIO_SCOPES } from '@shared/scenarios'
 import type {
   TrackerOp,
-  TrackerDue,
   TrackerBoard,
   TrackerObstacle,
   TrackerPriority,
@@ -12,15 +11,19 @@ import type {
   TrackerCardFields,
 } from '@shared/tracker'
 import { TRACKER_PRIORITIES } from '@shared/tracker'
+import type { TrackerAuthor } from '@shared/tracker-comments'
 import { cardIdOf, cardNumberIn } from '@shared/tracker-link'
+import { openSubtasks } from '@shared/tracker-subtasks'
 
 import { stringArg, ArgumentError } from '../native-tools'
 import type { NativeCall } from '../native-tools'
 import type { TrackerPlace } from '../../../tracker/tracker-spaces'
 import type { WorkstationPorts } from '../../../workstation/workstation-link'
+import { dueArg } from './tracker-due-arg'
 import { repeatArg, autoRunArg, REPEAT_FIELDS_SCHEMA } from './tracker-repeat-args'
+import { NEW_SUBTASKS_SCHEMA } from './tracker-subtask-args'
 import type { Slot } from './tracker-views'
-import { locate, dueText, slotOrder } from './tracker-views'
+import { locate, cardsOf, dueText, slotOrder } from './tracker-views'
 import {
   oneOfArg,
   inputsArg,
@@ -84,18 +87,35 @@ export const cardBoardOf = (
   return path === undefined ? trackerPlaceOf(args, call, ports) : placeOfPath(path, ports)
 }
 
+/**
+ * Что осталось в карточке, которую не дали закрыть (ADR 0296): неотмеченные подзадачи с id и чего
+ * ждут - модель видит, что доделать, не читая карточку заново.
+ */
+const leftOf = (board: TrackerBoard, op: TrackerOp): string => {
+  const card = 'id' in op ? cardsOf(board).find((one) => one.id === op.id) : undefined
+  const left = openSubtasks(card?.subtasks ?? []).map(
+    (one) => `"${one.text}"${one.waits ? ` (waits for ${one.waits})` : ''} - id ${one.id}`,
+  )
+
+  return left.length > 0 ? ` Left: ${left.join('; ')}.` : ''
+}
+
 /** Правка доски; отказ - словами, where - что из пачки не прошло. */
 export const applied = async (
   ports: WorkstationPorts,
   place: TrackerPlace,
   op: TrackerOp,
   where?: string,
+  author?: TrackerAuthor,
 ) => {
-  const outcome = await ports.tracker.apply(place, op)
+  const outcome = await ports.tracker.apply(place, op, author)
 
-  if (!outcome.ok) throw trackerError(outcome.code, where)
+  if (outcome.ok) return outcome
+  if (outcome.code !== 'openSubtasks') throw trackerError(outcome.code, where)
 
-  return outcome
+  const { message } = trackerError(outcome.code, where)
+
+  throw new ArgumentError(message + leftOf(await ports.tracker.board(place), op))
 }
 
 /** Сохранённое - как его покажет доска (place - чья): модель видит, что легло, и id нового. */
@@ -161,28 +181,6 @@ export const textArg = (args: Record<string, unknown>, key: string): string | un
   if (typeof value !== 'string') throw new ArgumentError(`"${key}" must be a string`)
 
   return value
-}
-
-const DUE = /^(\d{4}-\d{2}-\d{2})(?:[ T](\d{1,2}):(\d{2}))?$/
-
-/**
- * Срок одной строкой - так же, как его показывает tracker_board: модель пишет то, что прочла.
- * null или '' - снять срок.
- */
-export const dueArg = (value: unknown): TrackerDue | null => {
-  if (value === null || value === '') return null
-
-  const match = typeof value === 'string' ? DUE.exec(value.trim()) : null
-
-  if (!match?.[1])
-    throw new ArgumentError(
-      '"due" is YYYY-MM-DD or YYYY-MM-DD HH:MM (local time of this computer), empty to clear',
-    )
-
-  return {
-    date: match[1],
-    time: match[2] && match[3] ? `${match[2].padStart(2, '0')}:${match[3]}` : null,
-  }
 }
 
 const priorityArg = (value: unknown): TrackerPriority => {
@@ -333,12 +331,12 @@ export const CARD_FIELDS_SCHEMA = {
   description: {
     type: 'string',
     description:
-      'The task itself, up to 20000 characters. Set it when the card is made or the task itself changes; news on the work (progress, findings, results) goes to tracker_comment, not here.',
+      'The task itself, up to 20000 characters. Set it when the card is made or the task itself changes; news on the work (progress, findings, results) goes to tracker_comment, its steps to subtasks, not here.',
   },
   due: {
     type: 'string',
     description:
-      'YYYY-MM-DD or YYYY-MM-DD HH:MM, local time. Empty or null clears it (and its repeat).',
+      'The due of the whole card, YYYY-MM-DD or YYYY-MM-DD HH:MM, local time. Empty or null clears it (and its repeat). A step with another day has its own due (subtasks).',
   },
   // Без enum: Gemini (Antigravity) принимает перечисление только у строк.
   priority: { type: 'number', description: '1 (most urgent), 2, 3 or 4 (none, the default).' },
@@ -349,7 +347,8 @@ export const CARD_FIELDS_SCHEMA = {
   },
   done: {
     type: 'boolean',
-    description: 'A card that still waits for something (blocked) cannot be marked done.',
+    description:
+      'A card that still waits for something (blocked) or has subtasks left cannot be marked done.',
   },
   waits_for: {
     type: 'array',
@@ -360,7 +359,7 @@ export const CARD_FIELDS_SCHEMA = {
   obstacles: {
     type: 'array',
     description:
-      'What else the card waits for that is not a card, each in short words: an answer from a person, a release, access. Until every one has happened (done: true) the card is blocked. The whole list as it should be, with the ones already there (known by their text); empty to clear.',
+      'Only what stops the whole card - without it nothing in it can be started (access, a release) - and is not a card, each in short words. When one step waits for something, that is a subtask with waits_for. Until every one has happened (done: true) the card is blocked. The whole list as it should be, with the ones already there (known by their text); empty to clear.',
     items: {
       type: 'object',
       properties: {
@@ -370,10 +369,11 @@ export const CARD_FIELDS_SCHEMA = {
       required: ['text'],
     },
   },
+  subtasks: NEW_SUBTASKS_SCHEMA,
   scenario: {
     type: 'object',
     description:
-      'Scenario the card runs when sent to a queue (list_scenarios); null unbinds. Input values may hold {{card}} (title, subtitle and description together), {{title}}, {{subtitle}}, {{description}} - filled in at send time. An input not given: the first one gets {{card}}, others stay empty.',
+      'Scenario the card runs when sent to a queue (list_scenarios); null unbinds. Input values may hold {{card}} (title, subtitle, description and subtasks together), {{title}}, {{subtitle}}, {{description}}, {{subtasks}} - filled in at send time. An input not given: the first one gets {{card}}, others stay empty.',
     properties: {
       scenario_id: { type: 'string' },
       scope: { type: 'string', enum: [...SCENARIO_SCOPES], description: 'Default project.' },

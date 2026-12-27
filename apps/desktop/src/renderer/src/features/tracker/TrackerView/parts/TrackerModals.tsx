@@ -3,14 +3,20 @@ import { findCard, entityTexts } from '../TrackerView.utils'
 import { useTrackerStore } from '../../tracker.store'
 import { ArchiveModal } from '../../ArchiveModal/ArchiveModal'
 import { CardModal } from '../../CardModal/CardModal'
+import { CloseCardDialog } from '../../CloseCardDialog/CloseCardDialog'
 import { EntityModal } from '../../EntityModal/EntityModal'
 import { SendModal } from '../../SendModal/SendModal'
 
-/** Окна трекера по центру: карточка, лист или колонка, отправка в очередь, архив. */
+/**
+ * Окна трекера по центру: карточка, лист или колонка, отправка в очередь, архив и вопрос о
+ * подзадачах закрываемой карточки - последним, поверх её окна.
+ */
 export const TrackerModals = ({ board }: TrackerModalsProps) => {
   const editor = useTrackerStore((state) => state.editor)
   const sending = useTrackerStore((state) => state.sending)
   const dialog = useTrackerStore((state) => state.dialog)
+  const closing = useTrackerStore((state) => state.closing)
+  const closed = closing && findCard(board, closing.cardId)
   const card = editor?.kind === 'card' ? findCard(board, editor.cardId) : null
   const entity = editor?.kind === 'list' || editor?.kind === 'group' ? editor : null
   const texts = entity && entityTexts(board, entity)
@@ -26,6 +32,7 @@ export const TrackerModals = ({ board }: TrackerModalsProps) => {
       )}
       {sending && <SendModal sending={sending} board={board} />}
       {dialog === 'archive' && <ArchiveModal archived={board.archived} />}
+      {closing && closed && <CloseCardDialog card={closed} onAnswer={closing.answer} />}
     </>
   )
 }

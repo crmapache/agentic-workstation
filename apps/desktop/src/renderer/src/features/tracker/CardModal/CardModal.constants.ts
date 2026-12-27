@@ -15,6 +15,7 @@ export const PLACEHOLDER_WORDS = {
   title: '{{title}}',
   subtitle: '{{subtitle}}',
   description: '{{description}}',
+  subtasks: '{{subtasks}}',
   comments: '{{comments}}',
 }
 

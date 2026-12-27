@@ -8,6 +8,9 @@ import type {
   TrackerPriority,
   TrackerScenario,
 } from '@shared/tracker'
+import type { TrackerSubtask } from '@shared/tracker-subtasks'
+
+import type { SubtaskActions } from '../SubtaskEditor/SubtaskEditor.types'
 
 /**
  * Открытая карточка или новая: в какую группу. board - доска, из которой выбирают, кого карточка
@@ -66,8 +69,13 @@ export type RepeatCustomProps = { form: CardFormApi; repeat: TrackerRepeat; toda
 /** card - открытая карточка (null - новая): прошлый отказ и «на этот срок уже уходила». */
 export type AutoRunFieldProps = { form: CardFormApi; card: TrackerCard | null; now: number }
 
-/** Тело окна в правке: поля карточки; card - открытая (null - новая). */
+/**
+ * Тело окна в правке: поля карточки; card - открытая (null - новая). drafts - подзадачи новой: у
+ * открытой они правятся на чтении, сразу и по одной (ADR 0296).
+ */
 export type CardFieldsProps = {
+  drafts: TrackerSubtask[]
+  draftActions: SubtaskActions
   form: CardFormApi
   scenarios: readonly Scenario[]
   board: TrackerBoard

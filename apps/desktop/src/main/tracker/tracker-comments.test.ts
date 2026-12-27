@@ -8,7 +8,7 @@ import type { TrackerDue, TrackerBoard } from '@shared/tracker'
 import { expandCardText } from '@shared/tracker-text'
 
 import { FileStore } from '../cloud/file-store'
-import { PLACE, trackerKit } from './tracker-test-kit'
+import { PLACE, trackerKit, openComment } from './tracker-test-kit'
 
 const kits: { service: { close: () => Promise<void> } }[] = []
 
@@ -204,10 +204,10 @@ describe('открытые комментарии - пункты со сроко
   it('пункт со сроком считается на карточке, ближайший срок - среди открытых, срок карточки не трогается', async () => {
     let clock = 1000
     const kit = await commentKit(() => clock)
-    const create = (text: string, open: boolean, due: TrackerDue | null = null) => {
+    const create = (text: string, due: TrackerDue | null = null) => {
       clock += 1
 
-      return kit.make({ kind: 'comment.create', cardId: kit.cardId, text, open, due })
+      return openComment(kit.book, kit.cardId, text, due, clock)
     }
 
     await kit.apply({
@@ -215,13 +215,12 @@ describe('открытые комментарии - пункты со сроко
       id: kit.cardId,
       fields: { due: { date: '2026-12-31', time: null } },
     })
-    await create('Ждём Машу: окружение с новым BIC', true, { date: '2026-12-18', time: '12:00' })
-    const denis = await create('Ждём Дениса: счета в ЦС', true, {
-      date: '2026-12-21',
-      time: '08:00',
-    })
-    await create('Обещали банку сообщить о релизе', true)
-    await create('Просто запись лога', false)
+    create('Ждём Машу: окружение с новым BIC', { date: '2026-12-18', time: '12:00' })
+    const denis = create('Ждём Дениса: счета в ЦС', { date: '2026-12-21', time: '08:00' })
+
+    create('Обещали банку сообщить о релизе')
+    clock += 1
+    await kit.apply({ kind: 'comment.create', cardId: kit.cardId, text: 'Просто запись лога' })
 
     let card = cardIn(await kit.service.board(PLACE), kit.cardId)
 
@@ -245,12 +244,9 @@ describe('открытые комментарии - пункты со сроко
   it('решить с пояснением и открыть снова; решённый остаётся в логе на месте', async () => {
     let clock = 1000
     const kit = await commentKit(() => clock)
-    const id = await kit.make({
-      kind: 'comment.create',
-      cardId: kit.cardId,
-      text: 'Ждём Машу',
-      open: true,
-      due: { date: '2026-12-18', time: '12:00' },
+    const id = openComment(kit.book, kit.cardId, 'Ждём Машу', {
+      date: '2026-12-18',
+      time: '12:00',
     })
 
     clock = 5000
@@ -294,49 +290,44 @@ describe('открытые комментарии - пункты со сроко
     })
   })
 
-  it('запись лога становится пунктом и обратно; срок - только у пункта, решённый - сначала открыть', async () => {
+  it('новых пунктов нет (ADR 0296): прежний становится записью лога; срок - только у пункта, решённый - сначала открыть', async () => {
     const kit = await commentKit()
-    const id = await kit.make({ kind: 'comment.create', cardId: kit.cardId, text: 'x' })
+    const log = await kit.make({ kind: 'comment.create', cardId: kit.cardId, text: 'x' })
+    const id = openComment(kit.book, kit.cardId, 'Ждём')
+    const shown = async () =>
+      (await kit.service.comments(PLACE, kit.cardId))?.find((one) => one.id === id)
     const due = { date: '2026-12-20', time: null }
 
-    expect(await kit.service.apply(PLACE, { kind: 'comment.update', id, due })).toEqual({
+    expect(await kit.service.apply(PLACE, { kind: 'comment.update', id: log, due })).toEqual({
       ok: false,
       code: 'notOpen',
     })
 
-    await kit.apply({ kind: 'comment.update', id, open: true, due })
-    expect((await kit.service.comments(PLACE, kit.cardId))?.[0]).toMatchObject({
-      status: 'open',
-      due,
-    })
+    await kit.apply({ kind: 'comment.update', id, due })
+    expect(await shown()).toMatchObject({ status: 'open', due })
 
     await kit.apply({ kind: 'comment.update', id, open: false })
-    expect((await kit.service.comments(PLACE, kit.cardId))?.[0]).toMatchObject({
-      status: null,
-      due: null,
-    })
+    expect(await shown()).toMatchObject({ status: null, due: null })
 
-    await kit.apply({ kind: 'comment.update', id, open: true })
-    await kit.apply({ kind: 'comment.resolve', id, text: 'done' })
-    expect(await kit.service.apply(PLACE, { kind: 'comment.update', id, open: false })).toEqual({
-      ok: false,
-      code: 'notOpen',
-    })
+    const other = openComment(kit.book, kit.cardId, 'Ждём ещё')
+
     expect(
       await kit.service.apply(PLACE, {
-        kind: 'comment.create',
-        cardId: kit.cardId,
-        text: 'y',
-        open: true,
+        kind: 'comment.update',
+        id: other,
         due: { date: '2026-02-30', time: null },
       }),
     ).toEqual({ ok: false, code: 'badDue' })
+    await kit.apply({ kind: 'comment.resolve', id: other, text: 'done' })
+    expect(
+      await kit.service.apply(PLACE, { kind: 'comment.update', id: other, open: false }),
+    ).toEqual({ ok: false, code: 'notOpen' })
   })
 
   it('встречные «решить» и «открыть снова» двух машин сходятся на поздней правке целиком', async () => {
     let clock = 1000
     const kit = await commentKit(() => clock)
-    const id = await kit.make({ kind: 'comment.create', cardId: kit.cardId, text: 'x', open: true })
+    const id = openComment(kit.book, kit.cardId, 'x')
     const before = structuredClone(kit.book.get(id)!)
 
     clock = 2000

@@ -1,5 +1,7 @@
 import type { DraftChip } from './message-draft'
 import type { TrackerCard, TrackerCardFields } from './tracker'
+import type { TrackerSubtask } from './tracker-subtasks'
+import { subtaskProgress } from './tracker-subtasks'
 import { cardText, numberedTitle } from './tracker-text'
 import { openWaits } from './tracker-waits'
 
@@ -36,6 +38,7 @@ export const cardNumberIn = (reference: string): number | null => {
 type CardSource = Pick<TrackerCardFields, 'title' | 'subtitle' | 'description'> & {
   id: string
   number: number | null
+  subtasks?: readonly TrackerSubtask[] | undefined
   /** Сколько комментариев (ADR 0236): сам лог в чип не едет - его дочитывает tracker_card. */
   comments?: number | undefined
 }
@@ -70,7 +73,7 @@ export const cardChip = (card: CardSource): DraftChip => ({
  * сообщение оборвано.
  */
 export const CARD_CLOSE_NOTE =
-  'When the work of this card is done and checked in this chat, close the card yourself, without being asked: tracker_save_card with this link as id and done: true. If something is left or waits for the user, keep it open and say what in a comment (tracker_comment). If the user only asks about the card, leave it as it is.'
+  'When the work of this card is done and checked in this chat, close the card yourself, without being asked: tracker_save_card with this link as id and done: true. A card with subtasks left does not close. If something is left or waits for someone, keep it open and leave that as a subtask (tracker_subtasks), with what it waits for and the day to check it. If the user only asks about the card, leave it as it is.'
 
 /** Начало ссылки на группу (ADR 0230); за ним - id группы. Путь повторяет имя tracker_group. */
 export const TRACKER_GROUP_LINK = 'aw://tracker/group/'
@@ -90,11 +93,11 @@ export const groupIdOf = (reference: string): string => {
  * 0265). Слова - в самом сообщении: их видит любой провайдер, и с выключенным коннектором IDE тоже.
  */
 export const GROUP_REFERENCE_NOTE =
-  'A whole group (column) of the tracker board: this reference means all of its tasks together, in board order, not one of them. A task in full: tracker_card with its link; the group anew: tracker_group with the group link. When you do these tasks, close each one yourself as soon as it is done and checked, without being asked: tracker_save_card with its link as id and done: true; if something is left or waits for the user, keep it open and say what in a comment (tracker_comment).'
+  'A whole group (column) of the tracker board: this reference means all of its tasks together, in board order, not one of them. A task in full: tracker_card with its link; the group anew: tracker_group with the group link. When you do these tasks, close each one yourself as soon as it is done and checked, without being asked: tracker_save_card with its link as id and done: true; if something is left or waits for someone, keep it open and leave that as a subtask (tracker_subtasks).'
 
 type GroupTask = Pick<
   TrackerCard,
-  'id' | 'number' | 'title' | 'done' | 'doing' | 'blockers' | 'obstacles'
+  'id' | 'number' | 'title' | 'done' | 'doing' | 'blockers' | 'obstacles' | 'subtasks'
 >
 
 /** Состояние задачи словами для модели: сделана, ждёт кого-то, в работе или к работе. */
@@ -102,9 +105,13 @@ const taskState = (card: GroupTask): string => {
   const waits = openWaits(card)
 
   if (card.done) return 'done'
-  if (waits.length > 0) return `waits for ${waits.join('; ')}`
 
-  return card.doing ? 'in progress' : 'to do'
+  const { done, count } = subtaskProgress(card.subtasks)
+  const steps = count > 0 ? `, ${done} of ${count} subtasks done` : ''
+
+  if (waits.length > 0) return `waits for ${waits.join('; ')}${steps}`
+
+  return `${card.doing ? 'in progress' : 'to do'}${steps}`
 }
 
 /**

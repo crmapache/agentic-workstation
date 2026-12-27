@@ -21,6 +21,11 @@ export type ListRowProps = {
   aside?: ReactNode | undefined
   /** Есть - строка нажимается целиком и ведёт дальше (стрелка справа). */
   onClick?: (() => void) | undefined
+  /**
+   * Отметка строки (подзадача): нажатие ставит или снимает её, а не ведёт дальше, - без стрелки. Есть
+   * только вместе с onClick.
+   */
+  checked?: boolean | undefined
   /** Приглушённая: недавний проект, закрытая очередь. */
   muted?: boolean | undefined
   /**

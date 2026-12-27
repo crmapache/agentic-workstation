@@ -59,6 +59,8 @@ export type StoredTracker = {
   cursor: number
   /** Первый забор из аккаунта дошёл до конца: до него доски в книге лежат не целиком. */
   whole: boolean
+  /** Виды записей, которые знала версия IDE, писавшая файл (ADR 0296). */
+  kinds: readonly string[]
   records: Record<string, StoredEntry>
   bindings: Record<string, string>
   runs: Record<string, RunLink>
@@ -67,12 +69,24 @@ export type StoredTracker = {
 }
 
 /**
- * Память о прежнем месте, а не родство: колонка, откуда карточку закрыли, поток прежней доски и его
- * лист (ADR 0289). Иначе карточка, унесённая с оставленной здесь доски, не ушла бы в облако.
+ * Память, а не родство: колонка, откуда карточку закрыли, поток прежней доски и его лист (ADR 0289),
+ * чем стала превращённая запись (ADR 0296). Иначе карточка, унесённая с оставленной здесь доски, не ушла бы в облако.
  */
-const PAST_FIELDS: ReadonlySet<string> = new Set(['cameFrom', 'from', 'list'])
+const PAST_FIELDS: ReadonlySet<string> = new Set(['cameFrom', 'from', 'list', 'became'])
 
-type TrackerState = Omit<StoredTracker, 'version' | 'node' | 'records'>
+type TrackerState = Omit<StoredTracker, 'version' | 'node' | 'records' | 'kinds'>
+
+/**
+ * Откуда продолжать забор. Записи вида, которого прежняя версия IDE не знала, она прошла мимо, а
+ * курсор ушёл дальше: обновлённая книга не увидела бы их никогда. Поэтому после появления нового вида
+ * аккаунт забирается с начала - уже слитое пропускается.
+ */
+const cursorOf = (stored: Record<string, unknown>): number => {
+  const known: readonly unknown[] = Array.isArray(stored.kinds) ? stored.kinds : []
+  const isCurrent = RECORD_KINDS.every((kind) => known.includes(kind))
+
+  return isCurrent && typeof stored.cursor === 'number' && stored.cursor >= 0 ? stored.cursor : 0
+}
 
 /**
  * Записи трекера в памяти и на диске - книга облака (cloud/sync-book.ts): своя правка ставит
@@ -101,7 +115,7 @@ export class TrackerBook extends SyncBook<RecordKind, TrackerState> {
       entriesOf(stored.records),
       {
         account: typeof stored.account === 'string' ? stored.account : null,
-        cursor: typeof stored.cursor === 'number' && stored.cursor >= 0 ? stored.cursor : 0,
+        cursor: cursorOf(stored),
         // Файл прежней версии отметки не знает: он с этого компьютера и цел. Файла нет - забирать всё.
         whole: typeof stored.whole === 'boolean' ? stored.whole : isRecord(stored.records),
         bindings: stringsOf(stored.bindings),
@@ -233,7 +247,13 @@ export class TrackerBook extends SyncBook<RecordKind, TrackerState> {
       }
     }
 
-    const stored: StoredTracker = { version: 1, node: this.node, ...this.state, records }
+    const stored: StoredTracker = {
+      version: 1,
+      node: this.node,
+      ...this.state,
+      kinds: RECORD_KINDS,
+      records,
+    }
 
     return { write: () => this.file.write(stored), label: 'tracker' }
   }

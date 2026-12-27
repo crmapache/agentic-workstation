@@ -14,7 +14,8 @@ const workCardsOf = (group: TrackerGroup): TrackerCard[] =>
  * День, которого карточка ждёт: позже сегодня; null - карточка - работа уже сейчас. Работа сейчас -
  * невыполненная без срока, со сроком сегодня или прошедшим, в работе - и любая, у которой пункт
  * пора проверить сегодня или он просрочен. Срок, который не читается датой, - тоже сейчас:
- * сказать, что он впереди, нечем. Срок карточки и срок пункта - разные: ждёт она ближайшего.
+ * сказать, что он впереди, нечем. День карточки знает и её подзадачи (ADR 0296), срок пункта - свой:
+ * ждёт она ближайшего.
  */
 const waitingDayOf = (card: TrackerCard, today: number): number | null => {
   const check = card.checks.next ? dueDayOf(card.checks.next) : null
@@ -22,7 +23,7 @@ const waitingDayOf = (card: TrackerCard, today: number): number | null => {
   if (check !== null && check <= today) return null
   if (card.done) return check
 
-  const day = card.due && !card.doing ? dueDayOf(card.due) : null
+  const day = card.day && !card.doing ? dueDayOf(card.day) : null
 
   if (day === null || day <= today) return null
 

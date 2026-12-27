@@ -133,6 +133,7 @@ describe('CloudBooks', () => {
       'flow',
       'group',
       'card',
+      'subtask',
       'comment',
       'file',
       'secret',

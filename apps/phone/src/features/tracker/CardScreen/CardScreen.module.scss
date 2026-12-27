@@ -265,6 +265,18 @@
   gap: var(--space-2);
 }
 
+// Новая подзадача: поле во всю ширину и кнопка рядом, одного роста.
+.newSubtask {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.newSubtaskField {
+  flex: 1;
+  min-width: 0;
+}
+
 // Новая запись лога: поле и кнопка под ним, кнопка - у правого края.
 .commentForm {
   display: flex;

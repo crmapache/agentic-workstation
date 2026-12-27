@@ -94,6 +94,8 @@ export const calendarStateOf = (): CalendarState => ({
 })
 
 export const cardOf = (over: Partial<TrackerCard> & { id: string }): TrackerCard => ({
+  subtasks: [],
+  day: over.due ?? null,
   title: over.id,
   subtitle: '',
   description: '',

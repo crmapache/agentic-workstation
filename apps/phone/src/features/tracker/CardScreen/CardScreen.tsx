@@ -20,12 +20,14 @@ import { CardComments } from './parts/CardComments'
 import { CardDescription } from './parts/CardDescription'
 import { CardFacts } from './parts/CardFacts'
 import { CardRefs } from './parts/CardRefs'
+import { CardSubtasks } from './parts/CardSubtasks'
 import { CommentForm } from './parts/CommentForm'
 
 /**
  * Карточка трекера целиком (ADR 0232): состояние, номер и заголовок, метки, где лежит, повтор и
- * сценарий, кого ждёт и кого держит, описание разметкой, поле новой записи и лог комментариев,
- * свежие сверху (ADR 0236, 0268); есть комментарии - длинное описание свёрнуто. У IDE, что
+ * сценарий, кого ждёт и кого держит, описание разметкой, подзадачи с галочками (ADR 0296), поле новой записи
+ * и лог комментариев, свежие сверху (ADR 0236, 0268); есть подзадачи или комментарии - длинное
+ * описание свёрнуто. У IDE, что
  * принимает правку с телефона (ADR 0259), - сделано, правка, перенос, очередь и запись в лог.
  */
 export const CardScreen = ({ route }: { route: RouteOf<'card'> }) => {
@@ -93,7 +95,22 @@ export const CardScreen = ({ route }: { route: RouteOf<'card'> }) => {
             <CardDescription
               key={card.id}
               text={card.description}
-              hasLog={(card.comments?.length ?? 0) + (card.earlierComments ?? 0) > 0}
+              hasMore={
+                (card.subtasks?.length ?? 0) +
+                  (card.comments?.length ?? 0) +
+                  (card.earlierComments ?? 0) >
+                0
+              }
+            />
+          )}
+          {card.subtasks && (
+            <CardSubtasks
+              agentId={route.agentId}
+              projectKey={route.projectKey}
+              card={card}
+              subtasks={card.subtasks}
+              today={today}
+              editable={editable}
             />
           )}
           {editable && (

@@ -94,6 +94,18 @@ export type TrackerDueWire = { date: string; time: string | null }
 export type TrackerChecksWire = { open: number; next: TrackerDueWire | null }
 
 /**
+ * Подзадача карточки (ADR 0296): текст, галочка, свой день (null - по сроку карточки) и чего она
+ * ждёт словами (пусто - можно делать).
+ */
+export type TrackerSubtaskWire = {
+  id: string
+  text: string
+  done: boolean
+  due: TrackerDueWire | null
+  waits: string
+}
+
+/**
  * Карточка в списке: номер (null - ещё не выдан), заголовок, срок, повторяется ли, приоритет
  * (1 - самый срочный, 4 - без), в работе, сделана, ждёт ли (blocked) и номера тех несделанных, кого
  * ждёт (waits; null - у той карточки нет номера). run - состояние её прогона в очереди сценариев
@@ -112,10 +124,17 @@ export type TrackerCardSummaryWire = {
   blocked: boolean
   waits: (number | null)[]
   /**
-   * Чего ещё ждёт, кроме задач (ADR 0274): тексты обстоятельств, которые не случились. Нет поля -
-   * IDE старше.
+   * Чего ещё ждёт, кроме задач (ADR 0274): тексты обстоятельств, которые не случились, и чего ждут
+   * подзадачи, если держат карточку они (ADR 0296). Нет поля - IDE старше.
    */
   obstacles?: string[] | undefined
+  /**
+   * День карточки (ADR 0296): срок или ближайшая неотмеченная подзадача - по нему она стоит на неделе и
+   * ждёт человека, а due - срок всей задачи. Нет поля - IDE старше.
+   */
+  day?: TrackerDueWire | null | undefined
+  /** Сколько подзадач сделано и сколько всего. Нет поля - их нет или IDE старше. */
+  steps?: { done: number; total: number } | undefined
   run: string | null
   /** Открытые пункты лога (ADR 0237). Нет поля - IDE старше. */
   checks?: TrackerChecksWire | undefined
@@ -231,6 +250,8 @@ export type TrackerCardWire = TrackerCardSummaryWire & {
   doneAt: number | null
   blockers: TrackerRefWire[]
   unblocks: TrackerRefWire[]
+  /** Подзадачи по порядку (ADR 0296). Нет поля - IDE старше: отмечать их с телефона нельзя. */
+  subtasks?: TrackerSubtaskWire[] | undefined
   /** Все обстоятельства карточки, и случившиеся (ADR 0274). Нет поля - IDE старше. */
   allObstacles?: { text: string; done: boolean }[] | undefined
   scenario: { name: string | null } | null

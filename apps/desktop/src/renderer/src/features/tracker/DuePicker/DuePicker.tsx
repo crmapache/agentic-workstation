@@ -26,7 +26,7 @@ import type { DuePickerProps } from './DuePicker.types'
  * Срок трекера: день и, если нужно, время; оба убираются крестиком. Общий у карточки (её срок -
  * срок всего дела) и открытого комментария (когда проверить, ADR 0237).
  */
-export const DuePicker = ({ due, today, onChange }: DuePickerProps) => {
+export const DuePicker = ({ due, today, addLabel, onChange }: DuePickerProps) => {
   const { t } = useTranslation()
   const meridiem = useTimeFieldMeridiem()
 
@@ -49,7 +49,7 @@ export const DuePicker = ({ due, today, onChange }: DuePickerProps) => {
     return (
       <div className={styles.row}>
         <Button variant="dashed" size="sm" icon={CalendarDays} onClick={handleAddDate}>
-          {t('tracker.cardModal.addDate')}
+          {addLabel ?? t('tracker.cardModal.addDate')}
         </Button>
       </div>
     )

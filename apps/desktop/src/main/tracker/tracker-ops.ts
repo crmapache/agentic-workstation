@@ -17,6 +17,7 @@ import {
   slotBefore,
 } from './tracker-guards'
 import { refOf, flagOf, valueOf, numberOf } from './tracker-records'
+import { subtaskOp, settleSubtasks } from './tracker-subtask-ops'
 import { TrackerTree } from './tracker-tree'
 
 type ListCreate = Extract<TrackerOp, { kind: 'list.create' }>
@@ -226,12 +227,33 @@ const groupOps = (ctx: OpContext, tree: TrackerTree, op: TrackerOp): OpDone | nu
   }
 }
 
+/** «Undo» удаления; вернувшаяся неотмеченная подзадача открывает свою закрытую карточку. */
+const undelete = (ctx: OpContext, tree: TrackerTree, ids: readonly string[]) => {
+  const own = ids.flatMap((id) => {
+    const record = tree.get(id)
+
+    return record && tree.spaceOf(id) === ctx.spaceId ? [record] : []
+  })
+  const cards = own.flatMap((record) => {
+    const card = record.kind === 'subtask' && tree.alive(refOf(record, 'card') ?? '', 'card')
+
+    return card ? [{ card, was: tree.dateOf(card) }] : []
+  })
+
+  for (const { id } of own) ctx.book.write(id, { deleted: false }, true)
+  for (const { card, was } of cards) settleSubtasks(ctx, card, was)
+}
+
 const cardOps = (ctx: OpContext, tree: TrackerTree, op: TrackerOp): OpDone | null => {
   switch (op.kind) {
     case 'card.create':
       return done(createCard(ctx, tree, op))
     case 'card.update':
-      return done(null, [], updateCard(ctx, tree, own(ctx, tree, op.id, 'card'), op.fields))
+      return done(
+        null,
+        [],
+        updateCard(ctx, tree, own(ctx, tree, op.id, 'card'), op.fields, op.finish),
+      )
     case 'card.move':
       return done(null, [], moveCard(ctx, tree, op))
     case 'card.delete':
@@ -239,10 +261,7 @@ const cardOps = (ctx: OpContext, tree: TrackerTree, op: TrackerOp): OpDone | nul
 
       return done(null, remove(ctx, tree, op.id))
     case 'undelete':
-      for (const id of op.ids) {
-        if (tree.get(id) && tree.spaceOf(id) === ctx.spaceId)
-          ctx.book.write(id, { deleted: false }, true)
-      }
+      undelete(ctx, tree, op.ids)
 
       return done()
     default:
@@ -256,9 +275,10 @@ const cardOps = (ctx: OpContext, tree: TrackerTree, op: TrackerOp): OpDone | nul
  */
 export const applyOp = (ctx: OpContext, op: TrackerOp): OpDone => {
   const tree = new TrackerTree(ctx.book.records())
-  const comment = commentOp(ctx, tree, op, (id) => remove(ctx, tree, id))
+  const erase = (id: string) => remove(ctx, tree, id)
+  const inside = commentOp(ctx, tree, op, erase) ?? subtaskOp(ctx, tree, op, erase)
   const result =
-    (comment && done(comment.created, comment.removed)) ??
+    (inside && done(inside.created, inside.removed)) ??
     listOps(ctx, tree, op) ??
     groupOps(ctx, tree, op) ??
     cardOps(ctx, tree, op) ??

@@ -7,7 +7,7 @@ import type { TrackerDueWire, TrackerCardSummaryWire } from './planning-wire-typ
  * показал бы «сегодня» задачу, которую IDE отрезала как позднюю.
  */
 
-type AttentionFields = Pick<TrackerCardSummaryWire, 'due' | 'done' | 'checks'>
+type AttentionFields = Pick<TrackerCardSummaryWire, 'due' | 'day' | 'done' | 'checks'>
 
 /**
  * Сравнение сроков: без срока - после любого, день без времени - раньше того же дня со временем.
@@ -23,13 +23,19 @@ export const compareDue = (a: TrackerDueWire | null, b: TrackerDueWire | null): 
 }
 
 /**
- * Срок внимания задачи: ближайший из её собственного срока, пока она не сделана, и срока
+ * День задачи: срок или ближайшая неотмеченная подзадача (ADR 0296); IDE старше подзадач - срок.
+ */
+export const taskDay = (task: Pick<AttentionFields, 'due' | 'day'>): TrackerDueWire | null =>
+  task.day === undefined ? task.due : task.day
+
+/**
+ * Срок внимания задачи: ближайший из её собственного дня, пока она не сделана, и срока
  * ближайшего открытого пункта лога. Пункт на сегодня поднимает в «сегодня» и карточку со сроком
  * позже или без срока, и уже сделанную: проверка - тоже работа. null - по дате ждать нечего. IDE
  * старше пунктов (поля checks нет) - собственный срок.
  */
 export const attentionDue = (task: AttentionFields): TrackerDueWire | null => {
-  const own = task.done ? null : task.due
+  const own = task.done ? null : taskDay(task)
   const check = task.checks?.next ?? null
 
   return compareDue(own, check) <= 0 ? own : check

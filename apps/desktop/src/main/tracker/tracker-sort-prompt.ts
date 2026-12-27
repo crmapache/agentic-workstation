@@ -2,6 +2,7 @@ import { localMoment } from '@shared/local-time'
 import { isRecord } from '@shared/records'
 import type { TrackerDue, TrackerCard, TrackerList, TrackerGroup } from '@shared/tracker'
 import { isInQueue } from '@shared/tracker'
+import { openSubtasks } from '@shared/tracker-subtasks'
 import { numberedTitle } from '@shared/tracker-text'
 import { openWaits } from '@shared/tracker-waits'
 
@@ -15,6 +16,8 @@ export type SortAnswer = { order: string[]; why: string }
 const TEXTS_MAX = 60_000
 /** Потолок описания и потолок лога одной задачи, пока задач немного. */
 const TEXT_MAX = 2_000
+/** Неотмеченных подзадач одной карточки: дальше первых для порядка не важно. */
+const STEPS_MAX = 8
 /** Объяснение порядка - строка в уведомлении, а не отчёт. */
 const WHY_MAX = 400
 
@@ -51,6 +54,20 @@ const cut = (text: string, limit: number): string =>
 const tail = (text: string, limit: number): string =>
   text.length > limit ? `[earlier entries cut] ${text.slice(-limit)}` : text
 
+/** Что из карточки осталось: первые неотмеченные подзадачи со своими днями и чего они ждут. */
+const stepsWords = (card: TrackerCard): string => {
+  const open = openSubtasks(card.subtasks)
+  const shown = open
+    .slice(0, STEPS_MAX)
+    .map((one) =>
+      [one.text, one.due ? dueWords(one.due) : '', one.waits ? `waits for ${one.waits}` : '']
+        .filter(Boolean)
+        .join(', '),
+    )
+
+  return `Subtasks left: ${open.length} of ${card.subtasks.length}. ${shown.join('; ')}${open.length > shown.length ? '; ...' : ''}.`
+}
+
 const cardWords = (
   card: TrackerCard,
   log: string,
@@ -61,7 +78,7 @@ const cardWords = (
   const waitedBy = card.unblocks
     .filter((one) => !one.done)
     .map((one) => {
-      const due = cardOf(one.id)?.due
+      const due = cardOf(one.id)?.day
 
       return due ? `${numberedTitle(one)} (due ${dueWords(due)})` : numberedTitle(one)
     })
@@ -71,6 +88,7 @@ const cardWords = (
     card.subtitle,
     `Due: ${card.due ? dueWords(card.due) : 'none'}${card.repeat ? ' (repeats)' : ''}. Priority: ${card.priority === 4 ? 'none' : card.priority}.`,
     card.doing ? 'In progress now.' : '',
+    openSubtasks(card.subtasks).length > 0 ? stepsWords(card) : '',
     isInQueue(card.run) ? 'Already in a queue: an AI agent does it without the person.' : '',
     waits.length > 0 ? `BLOCKED, can't be done yet. Waits for: ${waits.join('; ')}.` : '',
     waitedBy.length > 0 ? `Holds up other tasks: ${waitedBy.join('; ')}.` : '',

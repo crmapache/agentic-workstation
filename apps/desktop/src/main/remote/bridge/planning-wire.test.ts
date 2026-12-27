@@ -251,6 +251,28 @@ describe('пункты лога на телефон (ADR 0237)', () => {
     expect(sizeOf(fitted)).toBeLessThanOrEqual(4_000)
   })
 
+  it('подзадачи (ADR 0296): сводка - счётом и днём карточки, чего ждут - когда держат они; карточка - целиком', () => {
+    const wait = { id: 's2', text: 'Merge', done: false, due: null, waits: 'review from Kory' }
+    const card = cardOf({
+      id: 'steps',
+      due: { date: '2026-12-31', time: null },
+      day: { date: '2026-12-28', time: null },
+      subtasks: [{ id: 's1', text: 'Send', done: true, due: null, waits: 'Bill' }, wait],
+      blocked: true,
+    })
+
+    expect(cardSummary(card)).toMatchObject({
+      due: { date: '2026-12-31', time: null },
+      day: { date: '2026-12-28', time: null },
+      steps: { done: 1, total: 2 },
+      obstacles: ['review from Kory'],
+    })
+    expect(cardSummary(cardOf({ id: 'plain' }))).not.toHaveProperty('steps')
+    expect(
+      cardWire(card, { project: '', flow: '', group: '' }, undefined, '24h').subtasks,
+    ).toHaveLength(2)
+  })
+
   it('сводка карточки несёт открытые пункты; список задач - по сроку внимания и с сделанными', () => {
     const next = { date: '2026-12-18', time: null }
     const board = boardOf('/p', [

@@ -10,11 +10,8 @@ const card = (id: string, done: boolean): TrackerCard => cardOf(id, { done })
 /** Местная полночь 8 декабря 2026: «сегодня» доски в тестах. */
 const TODAY = new Date(2026, 11, 8).getTime()
 
-const dated = (id: string, date: string, fields: Partial<TrackerCard> = {}): TrackerCard => ({
-  ...card(id, false),
-  due: { date, time: null },
-  ...fields,
-})
+const dated = (id: string, date: string, fields: Partial<TrackerCard> = {}): TrackerCard =>
+  cardOf(id, { due: { date, time: null }, ...fields })
 
 describe('куда встаёт доска при открытии', () => {
   it('к первой колонке, где есть невыполненное, - и не первым в ней', () => {

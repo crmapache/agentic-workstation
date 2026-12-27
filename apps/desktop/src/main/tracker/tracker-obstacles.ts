@@ -14,6 +14,9 @@ import type { TrackerRecord } from './tracker-records'
 
 const FIELD = 'obstacle:'
 
+/** Поле записи обстоятельства с этим id. */
+export const obstacleField = (id: string): string => `${FIELD}${id}`
+
 /** Обстоятельство в записи; at - когда появилось, по нему и порядок. */
 type Stored = { text: string; done: boolean; at: number }
 
@@ -66,11 +69,11 @@ export const obstacleFields = (
 ): Record<string, Stored | null> => {
   const current = new Map((record ? entriesOf(record) : []).map(({ id, stored }) => [id, stored]))
   const fields: Record<string, Stored | null> = Object.fromEntries(
-    [...current.keys()].map((id) => [`${FIELD}${id}`, null]),
+    [...current.keys()].map((id) => [obstacleField(id), null]),
   )
 
   list.forEach(({ id, text, done }, index) => {
-    fields[`${FIELD}${id}`] = { text, done, at: current.get(id)?.at ?? now + index }
+    fields[obstacleField(id)] = { text, done, at: current.get(id)?.at ?? now + index }
   })
 
   return fields

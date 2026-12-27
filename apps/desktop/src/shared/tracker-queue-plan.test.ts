@@ -34,6 +34,8 @@ const card = (
   obstacles: [],
   autoRun: false,
   doneAt: null,
+  subtasks: [],
+  day: null,
   run: extra.run ?? null,
   autoRunFailure: null,
   autoRunSent: false,
@@ -54,6 +56,22 @@ const card = (
 const ids = (cards: TrackerCard[]) => cards.map((one) => one.id)
 
 describe('порядок отправки в очередь (ADR 0230)', () => {
+  it('ждут все оставшиеся подзадачи - карточка остаётся на доске; хоть одну можно делать - уходит (ADR 0296)', () => {
+    const steps = (waits: string[]) =>
+      waits.map((one, index) => ({
+        id: `s${index}`,
+        text: 'x',
+        done: false,
+        due: null,
+        waits: one,
+      }))
+    const held = { ...card('held'), subtasks: steps(['Nathan', 'Kory']) }
+    const open = { ...card('open'), subtasks: steps(['Nathan', '']) }
+
+    expect(ids(queuePlan([held, open], null).send)).toEqual(['open'])
+    expect([canSendCard(held), canSendCard(open)]).toEqual([false, true])
+  })
+
   it('без ожиданий - порядок доски', () => {
     const plan = queuePlan([card('a'), card('b'), card('c')], null)
 

@@ -4694,7 +4694,7 @@
     "help": {
       "label": "About the tracker",
       "title": "Tracker",
-      "text": "Your own task board for this project. A board has lists - the tabs - and each list has its template, chosen when you make it.\n\nWeekly: a row for each week, a column for each day. The due date of a card is its place: change the date and the card moves to that day, drag it to another day and the date changes. This week is on top, the next ones below, past weeks open from the button above. When there is not enough room, empty and finished days fold into strips; press a strip to open it, press the day to fold it. Cards without a date wait behind No date.\n\nKanban: your own columns, like To do, In progress, Done. Drag cards between them, scroll each column on its own, fold any column into a strip. In the column of done cards the tick and the place are one thing: a card moved there is done, a card marked done goes there by itself.\n\nA task can wait for other tasks, from any list, and for anything else in your own words, like a reply from someone: until all of it is done the task is blocked, with a Waits for strip on top. Your own words stand there as items - tick them off when they happen. The tasks others wait for show Unblocks. Set it in the task's window.\n\nSort with AI in the menu of a column or a day puts what should be done first at the top; the model is in Settings → Tracker.\n\nDrag tabs, columns and cards to reorder them, or use Alt and the arrow keys on a card.\n\nSearch looks through every tab of the board: card numbers, titles, descriptions, comments and the names of lists, columns and days. Pick a card and it opens, with the board moved to its place behind it.\n\nBind a scenario to a card, then send a whole column or day to a scenario queue from its menu: its open cards go in, in board order, a task it waits for going first. A task waiting for something the queue will not do before it stays on the board; once the task it waits for stands in a queue, it can be sent there too and runs after it. A card without a scenario stands in the queue greyed out, and the queue passes it. When a card's run is done, the card is marked done.\n\nAI in this IDE can read and edit the board through the Agentic Workstation connector. It puts work for a day into the weekly list and other work into the kanban list it belongs to, makes a task wait for the ones it needs first, like checking later that a task worked, and asks you before adding a list.\n\nImplement in a card's menu starts a new chat with the AI you pick and puts the card into it; you send it when you are ready. Copy link gives a link to the card: paste it into any chat in the IDE, and the AI there reads the card by it. Drag a card, or a column or a day by its header, into a chat field: a column goes in as a link to all of its tasks at once.\n\nThe board syncs to your cloud encrypted with your account key."
+      "text": "Your own task board for this project. A board has lists - the tabs - and each list has its template, chosen when you make it.\n\nWeekly: a row for each week, a column for each day. A card stands on its due date or on the nearest day of its subtasks: change the date and the card moves, drag it to another day and the date changes. This week is on top, the next ones below, past weeks open from the button above. When there is not enough room, empty and finished days fold into strips; press a strip to open it, press the day to fold it. Cards without a date wait behind No date.\n\nKanban: your own columns, like To do, In progress, Done. Drag cards between them, scroll each column on its own, fold any column into a strip. In the column of done cards the tick and the place are one thing: a card moved there is done, a card marked done goes there by itself.\n\nA task can wait for other tasks, from any list, and for anything else in your own words, like a reply from someone: until all of it is done the task is blocked, with a Waits for strip on top. Your own words stand there as items - tick them off when they happen. The tasks others wait for show Unblocks. Set it in the task's window.\n\nA task holds its steps as subtasks. The card shows the next one with a tick, its day and what it waits for; press the count to see them all. A weekly card stands on the nearest day of its steps left and moves on by itself as you tick them.\n\nSort with AI in the menu of a column or a day puts what should be done first at the top; the model is in Settings → Tracker.\n\nDrag tabs, columns and cards to reorder them, or use Alt and the arrow keys on a card.\n\nSearch looks through every tab of the board: card numbers, titles, subtasks, descriptions, comments and the names of lists, columns and days. Pick a card and it opens, with the board moved to its place behind it.\n\nBind a scenario to a card, then send a whole column or day to a scenario queue from its menu: its open cards go in, in board order, a task it waits for going first. A task waiting for something the queue will not do before it stays on the board; once the task it waits for stands in a queue, it can be sent there too and runs after it. A card without a scenario stands in the queue greyed out, and the queue passes it. When a card's run is done, the card is marked done.\n\nAI in this IDE can read and edit the board through the Agentic Workstation connector. It puts work for a day into the weekly list and other work into the kanban list it belongs to, keeps the steps of one job, what waits for someone and later checks as subtasks of its card, makes a task wait for the ones it needs first, and asks you before adding a list.\n\nImplement in a card's menu starts a new chat with the AI you pick and puts the card into it; you send it when you are ready. Copy link gives a link to the card: paste it into any chat in the IDE, and the AI there reads the card by it. Drag a card, or a column or a day by its header, into a chat field: a column goes in as a link to all of its tasks at once.\n\nThe board syncs to your cloud encrypted with your account key."
     },
     "empty": {
       "noProject": "Open a project to see its board"
@@ -4804,7 +4804,36 @@
       "checks": "{{count}} open",
       "taskShort": "Task name",
       "moveTo": "Move to",
-      "nextWeek": "Next week"
+      "nextWeek": "Next week",
+      "dueAhead": "Due {{when}}"
+    },
+    "subtasks": {
+      "title": "Subtasks",
+      "progress": "{{done}} of {{count}} subtasks done",
+      "showAll": "Show all subtasks, {{done}} of {{count}} done",
+      "fold": "Fold subtasks, {{done}} of {{count}} done",
+      "allDone": "All subtasks done",
+      "hideDone": "Hide done",
+      "add": "Add a subtask",
+      "addFirst": "Add subtasks",
+      "text": "Subtask text",
+      "menu": "Actions for {{text}}",
+      "makeCard": "Make it a card",
+      "delete": "Delete",
+      "day": "Day",
+      "checkDay": "When to check",
+      "nextMonday": "Next Monday",
+      "waitsPlaceholder": "Who or what: a review from Kory",
+      "came": "It came",
+      "pickDate": "Pick a date"
+    },
+    "closeCard": {
+      "title_one": "{{count}} subtask is not done",
+      "title_other": "{{count}} subtasks are not done",
+      "note": "Mark what is left done and close the card, or leave the card open.",
+      "waiting": "{{text}} (waits for {{waits}})",
+      "keep": "Leave open",
+      "close": "Close with all done"
     },
     "quickAdd": {
       "label": "New card name",
@@ -4917,7 +4946,7 @@
       "provider": "Runs on",
       "providerDefault": "Scenario's choice ({{name}})",
       "questions": "Questions of {{name}}",
-      "inputsHelp": "A task card: title, subtitle, description, due date, priority and status. The description is the task itself; what happens next goes into comments under it - text, screenshots and files - so the card keeps a log of the work. The AI adds its news there too instead of rewriting the description. A comment can be an open item - something still to check by its own date: waiting for an answer, a promise, a check. Resolve it with how it was resolved (quote the answer, link the message); it stays in the log, quieter, and Reopen opens it again. The tile shows how many items are open and the nearest check date, red when it is overdue; the card's own due date stays as it is. Files of comments sync to your other computers through the cloud, encrypted with your account key. In progress marks a card someone is working on now, you or the AI; Done clears it. In a weekly list done cards stay on their day; in a kanban list they go to the column of done cards.\n\nA card can wait for other tasks of the board, from any list, and for anything else in your own words - a reply from someone, a release, access: Waits for. Until all of it is done the card is blocked - it cannot be marked done or in progress, or run at its due time; its run waits and starts on its own once nothing holds it. It can go to a queue early only when every task it waits for already stands in that queue: it runs after them. A task that waits for this one, directly or through others, can't be picked: both would wait forever. Your own words stand on the card as items: tick each one when it happens, right on the board.\n\nA repeating card works like in Todoist: marking it done moves its due date to the next time and lets the tasks waiting for it go for that time; the done ones reopen. Repeat counts from the schedule, or from the day it is done.\n\nBind a scenario to send the card to a scenario queue, alone or with its whole column or day. In the scenario's fields {{card}} is the whole card with its comments, {{title}}, {{subtitle}}, {{description}} and {{comments}} its parts. They are filled in when the card is sent, and again when its text changes while it waits in the queue. When the run is done, the card is marked done.\n\nWhile the card waits in its queue or its scenario runs (paused too), and after the scenario has done it, only its text and the status can change: the scenario, its fields and the due date already went to the run. A run that has started took the card as it was, so a new text only renames the card. A failed or stopped run opens the card again, and so does moving a card its scenario has done out of Done.\n\nRun at the due time sends the card to a new queue by itself when its due time comes. It is kept on this computer only, so other computers do not run it too; a time missed while the IDE was closed runs when it opens.",
+      "inputsHelp": "A task card: title, subtitle, description, due date, priority and status. The description is the task itself; what happens next goes into comments under it - text, screenshots and files - so the card keeps a log of the work. The AI adds its news there too instead of rewriting the description. Files of comments sync to your other computers through the cloud, encrypted with your account key. In progress marks a card someone is working on now, you or the AI; Done clears it. In a weekly list done cards stay on their day; in a kanban list they go to the column of done cards.\n\nSubtasks are the steps of the task, right under the description. Click the text to change it, Enter in the last line adds one, a pasted list turns into subtasks, drag the dots to reorder. A step can have its own day and wait for someone or something: then its day is when to check, and It came lets it go. The other steps go on meanwhile; the card is blocked only when every step left waits. In a weekly list the card stands on the nearest day of its steps left, and its own due date stays as it is. A card with steps left asks before it closes. Make it a card in the menu of a step moves it out into its own task.\n\nA card can wait for other tasks of the board, from any list, and for anything else that stops all of it, in your own words - access, a release: Waits for. Until all of it is done the card is blocked - it cannot be marked done or in progress, or run at its due time; its run waits and starts on its own once nothing holds it. It can go to a queue early only when every task it waits for already stands in that queue: it runs after them. A task that waits for this one, directly or through others, can't be picked: both would wait forever. Your own words stand on the card as items: tick each one when it happens, right on the board.\n\nA repeating card works like in Todoist: marking it done moves its due date to the next time and lets the tasks waiting for it go for that time; the done ones reopen, and its subtasks start over, their days moved along. Repeat counts from the schedule, or from the day it is done.\n\nBind a scenario to send the card to a scenario queue, alone or with its whole column or day. In the scenario's fields {{card}} is the whole card with its subtasks and comments, {{title}}, {{subtitle}}, {{description}}, {{subtasks}} and {{comments}} its parts. They are filled in when the card is sent, and again when its text changes while it waits in the queue. When the run is done, the card is marked done, unless it has subtasks left.\n\nWhile the card waits in its queue or its scenario runs (paused too), and after the scenario has done it, only its text, subtasks and the status can change: the scenario, its fields and the due date already went to the run. A run that has started took the card as it was, so a new text only renames the card. A failed or stopped run opens the card again, and so does moving a card its scenario has done out of Done.\n\nRun at the due time sends the card to a new queue by itself when its due time comes. It is kept on this computer only, so other computers do not run it too; a time missed while the IDE was closed runs when it opens.",
       "inputsHelpLabel": "About this window",
       "save": "Save",
       "create": "Add",
@@ -4928,8 +4957,8 @@
       "nextMonth": "Next month",
       "run": "Run",
       "locked": {
-        "run": "The scenario of this card is queued or running: only the text and the status can change.",
-        "done": "The scenario has done this card: only the text and the status can change. Set another status to edit the rest."
+        "run": "The scenario of this card is queued or running: only the text, the subtasks and the status can change.",
+        "done": "The scenario has done this card: only the text, the subtasks and the status can change. Set another status to edit the rest."
       },
       "waitsFor": "Waits for",
       "waitsForDone": "Waits for · {{done}}/{{count}} done",
@@ -4937,11 +4966,13 @@
       "waitLine_one": "Waits for {{waits}}. It can be marked done, in progress or sent to a queue once that is done.",
       "waitLine_other": "Waits for {{waits}}. It can be marked done, in progress or sent to a queue once all of that is done.",
       "waitsForPlaceholder": "Anything it waits for, or a task: #number, words of its title",
-      "waitsForHint": "As many as you need. Press Enter to add your own words: a reply from someone, a release, access. Tick them off on the card when they happen.",
+      "waitsForHint": "What stops the whole card. Press Enter to add your own words: access, a release. Tick them off on the card when they happen. If only one step waits, set it on that subtask.",
       "waitsForEmpty": "No task with this number that it can wait for.",
       "waitForText": "Wait for \"{{text}}\"",
       "waitForTextNote": "your own words",
-      "removeWait": "Stop waiting for {{wait}}"
+      "removeWait": "Stop waiting for {{wait}}",
+      "waitLineSubtasks_one": "The only subtask left waits for {{waits}}. The card opens when it can be done.",
+      "waitLineSubtasks_other": "Every subtask left waits: {{waits}}. The card opens when one of them can be done."
     },
     "entity": {
       "editList": "List",
@@ -4998,7 +5029,8 @@
       "repeat": "Done. Next time: {{when}}",
       "comment": "Comment deleted",
       "sort": "{{group}}: sorted by AI",
-      "sortSame": "{{group}}: already in the right order"
+      "sortSame": "{{group}}: already in the right order",
+      "subtask": "Subtask deleted"
     },
     "codes": {
       "notFound": "It is no longer on the board.",
@@ -5019,10 +5051,13 @@
       "alreadyQueued": "This card is already in a queue.",
       "unknown": "Something went wrong.",
       "badRepeat": "The repeat is not valid.",
-      "locked": "Only the text and the status can change while its scenario is queued or running, or after it has done the card.",
+      "locked": "Only the text, the subtasks and the status can change while its scenario is queued or running, or after it has done the card.",
       "emptyComment": "Write something or attach a file.",
       "badFile": "A file was not attached: it is gone, a folder, or over 50 MB. Up to 20 files a comment.",
-      "notOpen": "Only an open item can be resolved or get a check date, and only a resolved one can be reopened."
+      "notOpen": "Only an open item can be resolved or get a check date, and only a resolved one can be reopened.",
+      "openSubtasks": "It has subtasks that are not done yet.",
+      "badSubtask": "A subtask needs a few words, and a card takes up to 50 of them.",
+      "notSubtask": "This card cannot become a subtask: it repeats, has a scenario to run, or is the same card."
     },
     "comments": {
       "title": "Comments",
@@ -5056,9 +5091,7 @@
       "resolveLabel": "How it was resolved",
       "resolvePlaceholder": "How it was resolved: quote the answer, link the message",
       "resolvedBy": "Resolved by {{who}} · {{when}}",
-      "makeOpen": "Make it an open item",
       "makeLog": "Make it a log entry",
-      "openItem": "Open item",
       "openOnly": "Open only · {{count}}",
       "erased": "deleted",
       "erasedHint": "Deleted for good to free up storage"

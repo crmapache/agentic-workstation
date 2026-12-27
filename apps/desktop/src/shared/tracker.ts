@@ -1,6 +1,7 @@
 import type { QueueHours, QueueTarget, QueueItemState } from './scenario-queues'
 import type { ScenarioCode, ScenarioScope } from './scenarios'
 import type { TrackerChecks, TrackerCommentOp } from './tracker-comments'
+import type { TrackerSubtask, TrackerSubtaskOp, TrackerSubtaskDraft } from './tracker-subtasks'
 
 /**
  * Трекер задач (ADR 0101, 0289): у каждого проекта IDE своя доска - листы вкладками, у листа свой
@@ -60,9 +61,9 @@ export const TRACKER_LIMITS = {
 
 /**
  * Сценарий карточки: какой сценарий и чем заполнить его поля. В значениях полей - подстановки
- * `{{card}}` (заголовок, подзаголовок, описание и лог вместе), `{{title}}`, `{{subtitle}}`,
- * `{{description}}`, `{{comments}}` (лог, ADR 0236): они раскрываются при отправке, так что правка
- * карточки после привязки не теряется. provider null - исполнитель, которого выбрал сам сценарий.
+ * `{{card}}` (заголовок, подзаголовок, описание, подзадачи и лог вместе), `{{title}}`,
+ * `{{subtitle}}`, `{{description}}`, `{{subtasks}}` (ADR 0296), `{{comments}}` (лог, ADR 0236): они
+ * раскрываются при отправке, так что правка карточки после привязки не теряется. provider null - исполнитель, которого выбрал сам сценарий.
  */
 export type TrackerScenario = {
   scenarioId: string
@@ -77,6 +78,7 @@ export const TRACKER_PLACEHOLDERS = [
   'title',
   'subtitle',
   'description',
+  'subtasks',
   'comments',
 ] as const
 
@@ -126,8 +128,8 @@ export const isLockedWith = (lock: TrackerLock | null, done: boolean): boolean =
   lock === 'run' || (lock === 'done' && done)
 
 /**
- * Обстоятельство, которого карточка ждёт, - словами, а не карточкой (ADR 0274): ответ человека,
- * релиз, доступ. done - случилось, ждать его больше не надо. id - свой у каждого: правки двух машин
+ * Обстоятельство, которого карточка ждёт, - словами, а не карточкой (ADR 0274): то, без чего нельзя
+ * начать вообще ничего (доступ, релиз). Ждёт один шаг - это подзадача с «ждём» (ADR 0296). done - случилось, ждать его больше не надо. id - свой у каждого: правки двух машин
  * сливаются по обстоятельству; пустой id - новое (или то же по тексту, если такое уже есть).
  */
 export type TrackerObstacle = { id: string; text: string; done: boolean }
@@ -176,6 +178,13 @@ export type TrackerCard = TrackerCardFields & {
    */
   number: number | null
   doneAt: number | null
+  /** Подзадачи по порядку (ADR 0296). Правятся по одной своими правками, а не полем карточки. */
+  subtasks: TrackerSubtask[]
+  /**
+   * День карточки (cardDay): место на недельном листе и срок, к которому она ждёт человека. Без
+   * подзадач с днём - её срок; считается показом и в запись не пишется.
+   */
+  day: TrackerDue | null
   /** Прогон по карточке на этом компьютере; null - не отправлялась или давно. */
   run: TrackerCardRun | null
   /** Почему запуск в срок не поставил карточку в очередь; null - не отказывал. */
@@ -187,8 +196,8 @@ export type TrackerCard = TrackerCardFields & {
   /** Кого ждёт, по порядку blockedBy: живые карточки (удалённая ждать перестаёт). */
   blockers: TrackerBlocker[]
   /**
-   * Ждёт: не сделана, а хоть одну из blockers ещё нельзя не ждать или хоть одно из obstacles ещё не
-   * случилось. Галочки и очереди нет.
+   * Ждёт: не сделана, а хоть одну из blockers ещё нельзя не ждать, хоть одно из obstacles ещё не
+   * случилось или ждут все неотмеченные подзадачи. Галочки и очереди нет.
    */
   blocked: boolean
   /** Кто ждёт её - живые карточки, у которых она в blockedBy. */
@@ -296,16 +305,23 @@ export type TrackerOp =
   | { kind: 'group.delete'; id: string }
   /**
    * groupId - колонка, день недельного листа или сам недельный лист: тогда день - срок карточки.
+   * subtasks - сразу с подзадачами: карточка встаёт с ними целиком или не встаёт.
    */
   | {
       kind: 'card.create'
       groupId: string
       beforeId?: string | null
       fields: Partial<TrackerCardFields> & { title: string }
+      subtasks?: readonly TrackerSubtaskDraft[]
     }
-  | { kind: 'card.update'; id: string; fields: Partial<TrackerCardFields> }
-  | { kind: 'card.move'; id: string; groupId: string; beforeId: string | null }
+  /**
+   * finish - вместе с «сделано» отметить и оставшиеся подзадачи: ответ человека на вопрос окна. Без
+   * него карточка с неотмеченными подзадачами не закрывается (openSubtasks).
+   */
+  | { kind: 'card.update'; id: string; fields: Partial<TrackerCardFields>; finish?: boolean }
+  | { kind: 'card.move'; id: string; groupId: string; beforeId: string | null; finish?: boolean }
   | { kind: 'card.delete'; id: string }
+  | TrackerSubtaskOp
   | TrackerCommentOp
   | { kind: 'undelete'; ids: string[] }
 
@@ -323,6 +339,10 @@ export type TrackerCode =
   | 'badBlocker'
   | 'badObstacle'
   | 'blocked'
+  /** Подзадачи: остались неотмеченные; пустая, лишняя или длинная; карточке ею не стать. */
+  | 'openSubtasks'
+  | 'badSubtask'
+  | 'notSubtask'
   | 'badScenario'
   | 'tooLong'
   | 'archived'

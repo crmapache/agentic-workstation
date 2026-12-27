@@ -11,9 +11,11 @@ import type {
 } from '@shared/tracker'
 import { dayGroupOf } from '@shared/tracker-days'
 import { cardLink, groupLink } from '@shared/tracker-link'
+import { dueKey } from '@shared/tracker-repeat'
 
 import { checksView } from './tracker-comment-views'
 import { repeatView, autoRunView } from './tracker-repeat-args'
+import { subtaskList, subtasksBrief } from './tracker-subtask-views'
 import { timeOf } from './workstation-args'
 
 /**
@@ -22,8 +24,10 @@ import { timeOf } from './workstation-args'
  */
 
 /** Срок так же, как его принимают инструменты: «2026-11-21» или «2026-11-21 09:30». */
-export const dueText = (due: TrackerDue): string =>
-  due.time ? `${due.date} ${due.time}` : due.date
+export const dueText = (due: TrackerDue): string => dueKey(due)
+
+/** Подзадачи: счётом - на доске, где карточек сотни, целиком - где карточку читают и правят. */
+type SubtasksAs = typeof subtasksBrief | typeof subtaskList
 
 const scenarioView = (scenario: TrackerScenario) => ({
   scenario_id: scenario.scenarioId,
@@ -46,13 +50,15 @@ const obstacleView = (obstacle: TrackerObstacle) => ({
   ...(obstacle.done && { done: true }),
 })
 
-export const cardView = (card: TrackerCard) => ({
+export const cardView = (card: TrackerCard, subtasks: SubtasksAs = subtasksBrief) => ({
   id: card.id,
   ...(card.number !== null && { number: card.number }),
   title: card.title,
   ...(card.subtitle && { subtitle: card.subtitle }),
   ...(card.description && { description: card.description }),
   ...(card.due && { due: dueText(card.due) }),
+  // День на недельном листе, когда он не срок: карточка стоит по ближайшей подзадаче (ADR 0296).
+  ...(card.day && card.day.date !== card.due?.date && { day: card.day.date }),
   ...(card.repeat && { repeat: repeatView(card.repeat) }),
   priority: card.priority,
   ...(card.doing && { in_progress: true }),
@@ -60,6 +66,7 @@ export const cardView = (card: TrackerCard) => ({
   ...(card.blockers.length > 0 && { waits_for: card.blockers.map(refView) }),
   ...(card.obstacles.length > 0 && { obstacles: card.obstacles.map(obstacleView) }),
   ...(card.blocked && { blocked: true }),
+  ...subtasks(card.subtasks),
   ...(card.scenario && { scenario: scenarioView(card.scenario) }),
   ...autoRunView(card),
   ...(card.run && {
@@ -96,7 +103,7 @@ const groupView = (group: TrackerGroup, monday: string | null = null) => {
     ...(group.day ? { day: group.day } : { title: group.title }),
     ...(group.subtitle && { subtitle: group.subtitle }),
     ...(group.done && { done_column: true }),
-    tasks: tasks.map(cardView),
+    tasks: tasks.map((card) => cardView(card)),
     ...(hidden > 0 && { hidden_done: hidden }),
   }
 }
@@ -162,7 +169,7 @@ export const locate = (board: TrackerBoard, id: string): Spot | null => {
   if (list) return { view: listView(list), parentId: null }
   if (group) return { view: groupView(group.group), parentId: group.list.id }
 
-  return card ? { view: cardView(card.task), parentId: card.group.id } : null
+  return card ? { view: cardView(card.task, subtaskList), parentId: card.group.id } : null
 }
 
 const titled = (one: { id: string; title: string }) => ({ id: one.id, title: one.title })
@@ -178,7 +185,7 @@ export const cardPlaceView = (board: TrackerBoard, id: string) => {
   if (!spot) return null
 
   return {
-    ...cardView(spot.task),
+    ...cardView(spot.task, subtaskList),
     ...(spot.task.unblocks.length > 0 && { waited_by: spot.task.unblocks.map(refView) }),
     link: cardLink(id),
     project_path: board.projectPath,
@@ -198,7 +205,10 @@ export const groupPlaceView = (board: TrackerBoard, id: string) => {
 
   return {
     ...groupView(spot.group),
-    tasks: spot.group.tasks.map((task) => ({ ...cardView(task), link: cardLink(task.id) })),
+    tasks: spot.group.tasks.map((task) => ({
+      ...cardView(task, subtaskList),
+      link: cardLink(task.id),
+    })),
     link: groupLink(id),
     project_path: board.projectPath,
     list: titled(spot.list),

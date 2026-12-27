@@ -76,6 +76,34 @@ describe('карточка со сценарием в работе', () => {
     expect((await kit.cardNow())?.title).toBe('C')
   })
 
+  it('подзадачи закрытой карточки правит и сам прогон; с неотмеченной она после прогона открыта (ADR 0296)', async () => {
+    const kit = await sentCard()
+    const add = (text: string) =>
+      kit.tryOp({ kind: 'subtask.create', cardId: kit.id, items: [{ text }] })
+
+    expect(await add('Build')).toBe('ok')
+    expect(await add('Ship')).toBe('ok')
+    await kit.runs.texts.follow()
+    // Ждущий прогон берёт карточку с подзадачами и их id: отмечать их будет он.
+    expect(kit.item.inputs.task).toContain('Subtasks (0 of 2 done')
+
+    const [build, ship] = (await kit.cardNow())?.subtasks ?? []
+
+    kit.item.state = 'running'
+    kit.runs.queuesChanged()
+    expect(await kit.tryOp({ kind: 'subtask.update', id: build!.id, fields: { done: true } })).toBe(
+      'ok',
+    )
+
+    kit.item.state = 'done'
+    kit.runs.queuesChanged()
+    expect(await kit.cardNow()).toMatchObject({ done: false, lock: null, run: { state: 'done' } })
+    expect(await kit.tryOp({ kind: 'subtask.update', id: ship!.id, fields: { done: true } })).toBe(
+      'ok',
+    )
+    expect(await kit.update({ done: true })).toBe('ok')
+  })
+
   it('текст ждущей карточки доезжает до её элемента очереди, начатый прогон его не берёт', async () => {
     const kit = await sentCard()
 

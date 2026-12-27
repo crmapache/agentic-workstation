@@ -2,7 +2,7 @@ import { it, expect, describe, afterEach } from 'vitest'
 
 import { TRACKER_HITS_LIMIT } from '@shared/tracker-search'
 
-import { PLACE, trackerKit } from './tracker-test-kit'
+import { PLACE, trackerKit, openComment } from './tracker-test-kit'
 
 const kits: { service: { close: () => Promise<void> } }[] = []
 
@@ -123,7 +123,7 @@ describe('поиск по доске (ADR 0264)', () => {
   })
 
   it('кусок - откуда нашлось: описание вокруг слова, свежий комментарий, решение пункта', async () => {
-    const { apply, make, card, find } = await boardKit()
+    const { apply, book, card, find } = await boardKit()
 
     await card('Описание', {
       description: `${'начало '.repeat(20)}\n\nключ ${'конец '.repeat(60)}`,
@@ -141,7 +141,7 @@ describe('поиск по доске (ADR 0264)', () => {
     await apply({ kind: 'comment.create', cardId: logged, text: 'пароль новый' })
     expect((await find('пароль')).snippets).toEqual([{ place: 'comment', text: 'пароль новый' }])
 
-    const open = await make({ kind: 'comment.create', cardId: logged, text: 'ждём', open: true })
+    const open = openComment(book, logged, 'ждём')
 
     await apply({ kind: 'comment.resolve', id: open, text: 'ответили письмом' })
     expect((await find('письмом')).snippets).toEqual([

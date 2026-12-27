@@ -3,7 +3,13 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 import type { Scenario } from '@shared/scenarios'
-import type { TrackerOp, TrackerBoard, TrackerOutcome, TrackerScenario } from '@shared/tracker'
+import type {
+  TrackerOp,
+  TrackerDue,
+  TrackerBoard,
+  TrackerOutcome,
+  TrackerScenario,
+} from '@shared/tracker'
 
 import type { FileStore } from '../cloud/file-store'
 import { JsonFile } from '../storage/json-file'
@@ -16,6 +22,19 @@ import type { TrackerPlace } from './tracker-spaces'
 
 /** Проект IDE для проверок трекера. */
 export const PLACE: TrackerPlace = { rootPath: '/work/app', name: 'app', home: false }
+
+/**
+ * Открытый комментарий, каким его заводила версия IDE до подзадач (ADR 0237, 0296): новых правка не
+ * создаёт, а прежние на досках живут, пока их не решат.
+ */
+export const openComment = (
+  book: TrackerBook,
+  cardId: string,
+  text: string,
+  due: TrackerDue | null = null,
+  createdAt = 1,
+): string =>
+  book.create('comment', { card: cardId, text, author: 'person', createdAt, status: 'open', due })
 
 /** Книга во временной папке: настоящий файл, как в IDE. */
 export const bookIn = async (now: () => number = Date.now) => {

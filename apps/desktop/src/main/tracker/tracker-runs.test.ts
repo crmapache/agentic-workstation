@@ -394,3 +394,57 @@ describe('статус карточки', () => {
     expect((await send()).ok).toBe(true)
   })
 })
+
+describe('ждущие карточку с подзадачами (ADR 0230, 0296)', () => {
+  const send = (kit: Awaited<ReturnType<typeof setup>>) =>
+    kit.runs.send(PLACE, {
+      source: { kind: 'group', groupId: kit.groupId },
+      target: { kind: 'new', worktree: false },
+    })
+  const step = (kit: Awaited<ReturnType<typeof setup>>, cardId: string, waits = '') =>
+    kit.apply({ kind: 'subtask.create', cardId, items: [{ text: 'Review', waits }] })
+
+  it('подзадача кого-то ждёт - прогон карточку не закроет, и ждущая её остаётся на доске', async () => {
+    const kit = await setup([scenario('fix', ['task'])])
+    const a = await kit.card('A', {})
+
+    await kit.card('B', {}, { blockedBy: [a] })
+    await step(kit, a)
+    await step(kit, a, 'Nathan')
+    await send(kit)
+
+    expect(kit.started.map((one) => one.inputs.task?.split('\n')[0])).toEqual(['A'])
+
+    const [, b] = (await kit.service.board(PLACE)).lists[0]?.groups[0]?.tasks ?? []
+
+    expect(b?.blockers[0]?.queueId).toBeNull()
+  })
+
+  it('прогон прошёл, а шаг остался: ждущие её, и те, кто ждёт их, уходят из очереди на доску', async () => {
+    const kit = await setup([scenario('fix', ['task'])])
+    const a = await kit.card('A', {})
+    const b = await kit.card('B', {}, { blockedBy: [a] })
+
+    await kit.card('C', {}, { blockedBy: [b] })
+    await kit.card('D', {})
+    await step(kit, a)
+    await send(kit)
+    expect(kit.started).toHaveLength(4)
+
+    const [first] = kit.queues[0]?.items ?? []
+
+    first!.state = 'done'
+    kit.runs.queuesChanged()
+
+    expect(kit.queues[0]?.items.map((one) => one.inputs.task?.split('\n')[0])).toEqual(['A', 'D'])
+
+    const tasks = (await kit.service.board(PLACE)).lists[0]?.groups[0]?.tasks ?? []
+
+    expect(tasks.map((one) => [one.title, one.done, one.run?.state])).toEqual([
+      ['A', false, 'done'],
+      ['B', false, 'gone'],
+      ['C', false, 'gone'],
+      ['D', false, 'waiting'],
+    ])
+  })
+})

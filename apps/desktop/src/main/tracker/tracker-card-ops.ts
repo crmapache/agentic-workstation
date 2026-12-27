@@ -1,17 +1,21 @@
 import type { TrackerOp, TrackerRepeated, TrackerCardFields } from '@shared/tracker'
 import { dayGroupId } from '@shared/tracker-days'
-import { isHeld } from '@shared/tracker-waits'
+import type { TrackerSubtaskFields } from '@shared/tracker-subtasks'
+import { cardDay, openSubtasks, subtasksHold } from '@shared/tracker-subtasks'
+import { isHeldOutside } from '@shared/tracker-waits'
 
-import { timingOf, completeCard } from './tracker-complete'
-import { dueInPlace, dueFieldsFor } from './tracker-day'
+import { rankBetween } from '../cloud/sync-rank'
+import { timingOf, openAgain, completeCard } from './tracker-complete'
+import { dayMoveOf, followDay, dueInPlace } from './tracker-day'
 import { cardFieldsOf, TrackerError } from './tracker-fields'
-import { groupOn, groupIdOf, followDone } from './tracker-groups'
+import { followDone } from './tracker-groups'
 import type { OpContext } from './tracker-guards'
 import { cardSlot, openGroup, openBranch, assertBlockers, assertOpenFields } from './tracker-guards'
 import { nextCardNumber } from './tracker-numbers'
 import { obstaclesOf, obstacleFields, withObstacleIds } from './tracker-obstacles'
 import type { TrackerRecord } from './tracker-records'
-import { refOf, flagOf, valueOf, dueDateOf } from './tracker-records'
+import { refOf, flagOf, valueOf } from './tracker-records'
+import { subtasksOf, tickFields, hasOpenSubtasks, subtaskDraftsOf } from './tracker-subtasks'
 import type { TrackerTree } from './tracker-tree'
 import { blockerIdsOf } from './tracker-tree'
 import { dueValue, blockersOf, repeatValue } from './tracker-view'
@@ -65,24 +69,52 @@ const setAutoRun = (ctx: OpContext, cardId: string, on: boolean | undefined) => 
 /**
  * Отметки «сделано» и «в работе» - только у карточки, которой ничего не надо ждать (ADR 0230, 0274):
  * ждущая недоступна, пока не сделано и не случилось то, чего она ждёт. Чего она ждёт, - уже с этой
- * правкой. Снять отметку можно всегда.
+ * правкой. «В работе» держат и её подзадачи, когда ждут все оставшиеся (ADR 0296); «сделано» - любая
+ * неотмеченная, если человек не ответил, что закрывает и их (finish). Снять отметку можно всегда.
  */
 const assertFree = (
   ctx: OpContext,
   tree: TrackerTree,
   card: TrackerRecord,
   fields: Partial<TrackerCardFields>,
+  finish = false,
 ) => {
-  const marks =
-    (fields.done === true && !flagOf(card, 'done')) ||
-    (fields.doing === true && !flagOf(card, 'doing'))
+  const closes = fields.done === true && !flagOf(card, 'done')
+  const starts = fields.doing === true && !flagOf(card, 'doing')
+
+  if (!closes && !starts) return
 
   const waits = {
     blockers: blockersOf(tree, card, ctx.local, fields.blockedBy ?? blockerIdsOf(card)),
     obstacles: fields.obstacles ?? obstaclesOf(card),
   }
 
-  if (marks && isHeld(waits)) throw new TrackerError('blocked')
+  if (isHeldOutside(waits)) throw new TrackerError('blocked')
+  if (closes && !finish && hasOpenSubtasks(tree, card.id)) throw new TrackerError('openSubtasks')
+  if (!closes && subtasksHold(subtasksOf(tree, card.id))) throw new TrackerError('blocked')
+}
+
+/** Подзадачи записями под карточкой, по порядку: с места first, раньше места before (null - в конец). */
+export const addSubtasks = (
+  ctx: OpContext,
+  cardId: string,
+  items: readonly TrackerSubtaskFields[],
+  first: string = rankBetween(null, null),
+  before: string | null = null,
+): string[] => {
+  const card = ctx.book.get(cardId)
+  let rank = first
+
+  return items.map((fields, index) => {
+    if (index > 0) rank = rankBetween(rank, before)
+
+    return ctx.book.create('subtask', {
+      card: cardId,
+      ...fields,
+      ...tickFields(null, card, fields.done),
+      rank,
+    })
+  })
 }
 
 /**
@@ -90,11 +122,13 @@ const assertFree = (
  * а без него - день, в который её кладут (ADR 0289). В колонке сделанного она рождается сделанной,
  * а сделанная - в ней. Номер - следующий по всему аккаунту (ADR 0229) и сразу, без связи с облаком
  * тоже: совпадение с номером другой машины сведёт healNumbers. Ждать может задачи, которые уже есть
- * на доске, и обстоятельства словами (ADR 0274); ждущая не рождается сделанной.
+ * на доске, и обстоятельства словами (ADR 0274); ждущая не рождается сделанной, и с неотмеченными
+ * подзадачами (ADR 0296) - тоже.
  */
 export const createCard = (ctx: OpContext, tree: TrackerTree, op: CardCreate): string => {
   const place = openGroup(ctx, tree, op.groupId)
   const { autoRun, obstacles = [], ...given } = cardFieldsOf(op.fields)
+  const subtasks = subtaskDraftsOf(op.subtasks ?? [])
   const due = dueInPlace(place, given.due)
   const parsed = { ...given, ...(due !== undefined && { due }) }
   const fields: Omit<CardRecordFields, 'title'> & Partial<CardRecordFields> = {
@@ -123,10 +157,11 @@ export const createCard = (ctx: OpContext, tree: TrackerTree, op: CardCreate): s
     })
 
   if ((fields.done || fields.doing) && waits) throw new TrackerError('blocked')
+  if (fields.done && openSubtasks(subtasks).length > 0) throw new TrackerError('openSubtasks')
 
-  // Соседи - карточки того же дня: день недельного листа решает срок, а не присланная группа.
-  const groupId =
-    place.kind === 'day' ? dayGroupId(place.holder.id, fields.due?.date ?? null) : place.id
+  // Соседи - карточки того же дня: его решают срок и подзадачи, а не присланная группа.
+  const day = cardDay({ ...fields, subtasks: subtasks.map((one) => ({ id: '', ...one })) })
+  const groupId = place.kind === 'day' ? dayGroupId(place.holder.id, day?.date ?? null) : place.id
   const id = ctx.book.create('card', {
     ...fields,
     ...waiting,
@@ -137,6 +172,7 @@ export const createCard = (ctx: OpContext, tree: TrackerTree, op: CardCreate): s
   })
   const card = ctx.book.get(id)
 
+  addSubtasks(ctx, id, subtasks)
   if (card && fields.done) followDone(ctx.book, tree, card)
   setAutoRun(ctx, id, autoRun)
 
@@ -146,14 +182,15 @@ export const createCard = (ctx: OpContext, tree: TrackerTree, op: CardCreate): s
 /**
  * Правка полей карточки. Отметка «сделано» ставит время выполнения, а у повторяющейся - сдвигает
  * срок (completeCard); снятая отметка время и отметку прогона снимает. Карточка со сценарием в
- * работе принимает только текст, «в работе» и «сделано» (ADR 0110, 0158, 0215). Ответ - сдвиг
- * повторяющейся для «Undo».
+ * работе принимает только текст, «в работе» и «сделано» (ADR 0110, 0158, 0215). finish - вместе с
+ * «сделано» отметить оставшиеся подзадачи. Ответ - сдвиг повторяющейся для «Undo».
  */
 export const updateCard = (
   ctx: OpContext,
   tree: TrackerTree,
   card: TrackerRecord,
   raw: Partial<TrackerCardFields>,
+  finish = false,
 ): TrackerRepeated | null => {
   const incoming = cardFieldsOf(raw)
 
@@ -172,7 +209,7 @@ export const updateCard = (
 
   assertOpenFields(ctx, tree, card, incoming)
   if (incoming.blockedBy) assertBlockers(ctx, tree, card.id, incoming.blockedBy)
-  assertFree(ctx, tree, card, incoming)
+  assertFree(ctx, tree, card, incoming, finish)
 
   const { autoRun, obstacles, ...parsed } = incoming
   const { done: sent, ...fields } = {
@@ -194,40 +231,25 @@ export const updateCard = (
     ...fields,
   })
 
-  const wasOn = dueDateOf(card)
+  const wasOn = tree.dateOf(card)
 
   ctx.book.write(card.id, fields, true)
-  if (dueDateOf(card) !== wasOn) putLast(ctx, tree, card)
+  followDay(ctx, tree, card, wasOn)
   // Без сценария запускать в срок нечего: отвязка выключает и запуск, если его не прислали.
   setAutoRun(ctx, card.id, autoRun ?? (fields.scenario === null ? false : undefined))
 
   if (done === undefined || done === flagOf(card, 'done')) return null
   if (done) return completeCard(ctx.book, tree, card, ctx.now)
 
-  openAgain(ctx, tree, card)
+  openAgain(ctx.book, tree, card)
 
   return null
 }
 
-/** Снятая галочка: карточка снова открыта и уходит из колонки сделанного. */
-const openAgain = (ctx: OpContext, tree: TrackerTree, card: TrackerRecord) => {
-  ctx.book.write(card.id, { done: false, doneAt: null, doneByRun: false }, true)
-  followDone(ctx.book, tree, card)
-}
-
-/** Срок сменили - на недельном листе карточка встала в другой день, последней в нём. */
-const putLast = (ctx: OpContext, tree: TrackerTree, card: TrackerRecord) => {
-  const place = groupOn(tree, refOf(card, 'group') ?? '')
-
-  if (place?.kind !== 'day') return
-
-  ctx.book.write(card.id, { rank: cardSlot(ctx, tree, groupIdOf(tree, card), null, card.id) }, true)
-}
-
 /**
  * Перенос карточки в группу (в ту же - смена порядка). Задачи, которые её ждут, остаются на своих
- * местах: они держатся за неё ожиданием, а не местом (ADR 0230). День недельного листа - со сроком
- * на него, колонка сделанного - с отметкой «сделано», а из неё - со снятой (ADR 0289).
+ * местах: они держатся за неё ожиданием, а не местом (ADR 0230). День недельного листа - со сроком и
+ * подзадачами на него (dayMoveOf), колонка сделанного - с отметкой «сделано», а из неё - со снятой (ADR 0289).
  * Повторяющаяся в колонке сделанного не остаётся: сделан её круг, и она стоит, где стояла, со
  * следующим сроком. Ответ - сдвиг повторяющейся для «Undo».
  */
@@ -248,14 +270,14 @@ export const moveCard = (
     flagOf(card, 'done') &&
     !flagOf(place.holder, 'done')
 
-  if (closes) assertFree(ctx, tree, card, { done: true })
+  if (closes) assertFree(ctx, tree, card, { done: true }, op.finish)
   if (closes && repeatValue(card)) return completeCard(ctx.book, tree, card, ctx.now)
 
-  const dueFields = dueFieldsFor(ctx, card, place)
+  const moved = dayMoveOf(ctx, tree, card, place)
   // Недельный лист без дня: карточка встаёт в день своего срока.
   const groupId =
     place.kind === 'day' && place.date === undefined
-      ? dayGroupId(place.holder.id, dueDateOf(card))
+      ? dayGroupId(place.holder.id, tree.dateOf(card))
       : place.id
 
   ctx.book.write(
@@ -263,12 +285,13 @@ export const moveCard = (
     {
       group: place.holder.id,
       rank: cardSlot(ctx, tree, groupId, op.beforeId, card.id),
-      ...dueFields,
+      ...moved.fields,
       ...(closes && column && { cameFrom: column.id }),
     },
     true,
   )
 
+  for (const { id, due } of moved.subtasks) ctx.book.write(id, { due }, true)
   if (closes) completeCard(ctx.book, tree, card, ctx.now)
   if (opens) ctx.book.write(card.id, { done: false, doneAt: null, doneByRun: false }, true)
 

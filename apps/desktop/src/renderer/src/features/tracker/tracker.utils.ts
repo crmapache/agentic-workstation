@@ -44,14 +44,15 @@ export const dueTone = (due: TrackerDue, today: number, done: boolean): BadgeTon
 }
 
 /**
- * Что от срока карточки показать в дне недельного листа: сам день говорит шапка. whole - срок
- * словами: просрочен («Yesterday» красным) или повторяется; time - только время; null - ничего.
+ * Что от дня карточки (или подзадачи) показать в дне недельного листа: сам день говорит шапка.
+ * whole - словами: просрочен («Yesterday» красным) или повторяется; time - только время; null -
+ * ничего.
  */
 export const dueInDay = (
-  card: Pick<TrackerCard, 'due' | 'done' | 'repeat'>,
+  card: Pick<TrackerCard, 'day' | 'done' | 'repeat'>,
   today: number,
 ): 'whole' | 'time' | null => {
-  const { due } = card
+  const { day: due } = card
 
   if (!due) return null
   if (dueTone(due, today, card.done) === 'danger' || (card.repeat && !due.time)) return 'whole'
@@ -138,6 +139,21 @@ export const keptFolds = (
       return !date || date >= oldest
     }),
   )
+}
+
+/** Сколько карточек с раскрытыми подзадачами помнить: давно раскрытые уходят первыми. */
+const KEEP_SPREAD = 100
+
+/** Раскрытые карточки после нажатия: раскрытая сейчас - последней. */
+export const keptSpread = (
+  spread: Readonly<Record<string, true>>,
+  cardId: string,
+  isSpread: boolean,
+): Record<string, true> => {
+  const others = Object.keys(spread).filter((id) => id !== cardId)
+  const ids = isSpread ? [...others, cardId].slice(-KEEP_SPREAD) : others
+
+  return Object.fromEntries(ids.map((id) => [id, true as const]))
 }
 
 /**

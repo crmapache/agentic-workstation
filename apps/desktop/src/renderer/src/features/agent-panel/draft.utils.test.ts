@@ -111,6 +111,7 @@ describe('черновик для модели', () => {
           doing: false,
           blockers: [],
           obstacles: [],
+          subtasks: [],
         },
         {
           id: 'b',
@@ -120,6 +121,7 @@ describe('черновик для модели', () => {
           doing: false,
           blockers: [{ id: 'x', number: 3, title: 'Review', done: false, queueId: null }],
           obstacles: [],
+          subtasks: [],
         },
       ],
     })

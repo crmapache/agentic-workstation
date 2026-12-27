@@ -17,6 +17,7 @@ import type {
 import { isInQueue, TRACKER_PRIORITIES, TRACKER_ARCHIVE_DAYS } from '@shared/tracker'
 import { dayTitle, dayGroupId } from '@shared/tracker-days'
 import { dueKey } from '@shared/tracker-repeat'
+import { cardDay, canRunClose } from '@shared/tracker-subtasks'
 import { isHeld } from '@shared/tracker-waits'
 
 import type { RunLink, AutoRunLink } from './tracker-book'
@@ -26,7 +27,8 @@ import { templateOf } from './tracker-groups'
 import { cardNumberOf } from './tracker-numbers'
 import { obstaclesOf } from './tracker-obstacles'
 import type { TrackerRecord } from './tracker-records'
-import { flagOf, textOf, valueOf, numberOf, dueDateOf } from './tracker-records'
+import { flagOf, textOf, valueOf, numberOf } from './tracker-records'
+import { subtasksOf } from './tracker-subtasks'
 import type { Ranked, TrackerTree } from './tracker-tree'
 import { doneLast, blockerIdsOf } from './tracker-tree'
 
@@ -58,7 +60,7 @@ export const dueValue = (record: TrackerRecord): TrackerDue | null =>
 export const repeatValue = (record: TrackerRecord): TrackerRepeat | null =>
   dueValue(record) ? safely(() => repeatOf(valueOf(record, 'repeat') ?? null), null) : null
 
-const scenarioValue = (record: TrackerRecord): TrackerScenario | null =>
+export const scenarioValue = (record: TrackerRecord): TrackerScenario | null =>
   safely(() => scenarioOf(valueOf(record, 'scenario') ?? null), null)
 
 const priorityValue = (record: TrackerRecord): TrackerPriority => {
@@ -150,11 +152,14 @@ export const cardRef = (record: TrackerRecord, done: boolean): TrackerCardRef =>
 })
 
 /**
- * Очередь, где стоит сценарий карточки на нынешний круг; null - не стоит. Пометка и прогон прошлого
- * круга повторяющейся не в счёт: карточку они не сделают.
+ * Очередь, где стоит сценарий карточки на нынешний круг; null - не стоит. Пометка, прогон прошлого
+ * круга повторяющейся и карточка, чья подзадача кого-то ждёт (ADR 0296), не в счёт: сделанной она не
+ * станет.
  */
-const queueOf = (record: TrackerRecord, local: CardLocal): string | null =>
-  cardLock(record, local) === 'run' ? (local.runs[record.id]?.queueId ?? null) : null
+const queueOf = (tree: TrackerTree, record: TrackerRecord, local: CardLocal): string | null =>
+  cardLock(record, local) === 'run' && canRunClose(subtasksOf(tree, record.id))
+    ? (local.runs[record.id]?.queueId ?? null)
+    : null
 
 /**
  * Кого ждёт карточка: живые из её blockedBy. done - ждать её уже не надо: сделана или её круг
@@ -171,7 +176,9 @@ export const blockersOf = (
   return ids.flatMap((id) => {
     const one = tree.alive(id, 'card')
 
-    return one ? [{ ...cardRef(one, isMet(one, released)), queueId: queueOf(one, local) }] : []
+    return one
+      ? [{ ...cardRef(one, isMet(one, released)), queueId: queueOf(tree, one, local) }]
+      : []
   })
 }
 
@@ -183,6 +190,7 @@ export const cardOf = (record: TrackerRecord, local: CardLocal, tree: TrackerTre
   const run = runOf(record, local)
   const blockers = blockersOf(tree, record, local)
   const obstacles = obstaclesOf(record)
+  const subtasks = subtasksOf(tree, record.id)
   const done = flagOf(record, 'done')
 
   return {
@@ -198,6 +206,8 @@ export const cardOf = (record: TrackerRecord, local: CardLocal, tree: TrackerTre
     doing: flagOf(record, 'doing') && !done,
     done,
     doneAt: numberOf(record, 'doneAt'),
+    subtasks,
+    day: cardDay({ done, due, subtasks }),
     scenario: scenarioValue(record),
     blockedBy: blockers.map((one) => one.id),
     obstacles,
@@ -207,7 +217,7 @@ export const cardOf = (record: TrackerRecord, local: CardLocal, tree: TrackerTre
     run,
     lock: lockOf(record, link, run),
     blockers,
-    blocked: !done && isHeld({ blockers, obstacles }),
+    blocked: !done && isHeld({ blockers, obstacles, subtasks }),
     unblocks: tree.waitingFor(record.id).map((one) => cardRef(one, flagOf(one, 'done'))),
     comments: tree.children(record.id, 'comment').length,
     checks: checksOf(tree, record.id),
@@ -239,7 +249,7 @@ const daysOf = (
   const days = new Map<string | null, Ranked[]>()
 
   for (const one of tree.children(listId, 'card')) {
-    const date = dueDateOf(one.record)
+    const date = tree.dateOf(one.record)
 
     days.set(date, [...(days.get(date) ?? []), one])
   }

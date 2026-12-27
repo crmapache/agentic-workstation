@@ -10,7 +10,7 @@ import type {
 } from '@shared/scenario-queues'
 import type { Scenario } from '@shared/scenarios'
 
-import { retextItem } from '../scenarios/queues/queue-rules'
+import { removeItem, retextItem } from '../scenarios/queues/queue-rules'
 import { scopeOf } from '../scenarios/store/scenario-parse'
 
 /**
@@ -111,8 +111,12 @@ export const scenariosFake = (shelf: Scenario[]) => {
 
         return place(request.target, { placeholder: true, scenarioName: request.title })
       },
-      act: (_queueId: string, action: QueueAction) => {
+      act: (queueId: string, action: QueueAction) => {
         actions.push(action)
+
+        const queue = queues.find((one) => one.id === queueId)
+
+        if (queue && action.kind === 'remove') queue.items = removeItem(queue, action.itemId).items
 
         return Promise.resolve(null)
       },

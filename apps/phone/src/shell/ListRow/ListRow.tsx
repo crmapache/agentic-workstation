@@ -20,6 +20,7 @@ export const ListRow = ({
   trailing,
   aside,
   onClick,
+  checked,
   muted,
   wrap,
   markFirstLine,
@@ -64,6 +65,8 @@ export const ListRow = ({
     <div role="listitem" className={styles.item}>
       <button
         type="button"
+        role={checked === undefined ? undefined : 'checkbox'}
+        aria-checked={checked}
         className={clsx(
           styles.row,
           styles.pressable,
@@ -72,7 +75,9 @@ export const ListRow = ({
         )}
         onClick={onClick}>
         {content}
-        <ChevronRight className={styles.chevron} size={ROW_CHEVRON_SIZE} aria-hidden />
+        {checked === undefined && (
+          <ChevronRight className={styles.chevron} size={ROW_CHEVRON_SIZE} aria-hidden />
+        )}
       </button>
       {side}
     </div>

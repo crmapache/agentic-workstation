@@ -1,4 +1,5 @@
 import type { TrackerOp, TrackerDue, TrackerRepeat, TrackerRepeated } from '@shared/tracker'
+import { shiftDate } from '@shared/tracker-days'
 import {
   dueKey,
   dateOfDay,
@@ -13,6 +14,7 @@ import type { TrackerBook } from './tracker-book'
 import { followDone } from './tracker-groups'
 import { flagOf } from './tracker-records'
 import type { TrackerRecord } from './tracker-records'
+import { roundOf, closedWith, subtasksOf, tickFields } from './tracker-subtasks'
 import type { TrackerTree } from './tracker-tree'
 import { dueValue, releasedOf, repeatValue } from './tracker-view'
 
@@ -75,11 +77,41 @@ export const timingOf = (
 }
 
 /**
+ * Подзадачи повторяющейся в новом круге (ADR 0296): снова не отмечены, а их дни сдвинуты вместе со
+ * сроком карточки. Чего ждали, остаётся: в новом круге ждут того же. Зовётся до записи нового круга
+ * карточке: после неё прежние галочки уже не читаются. Ответ - правки «Undo».
+ */
+const nextRound = (
+  book: TrackerBook,
+  tree: TrackerTree,
+  cardId: string,
+  from: TrackerDue,
+  to: TrackerDue,
+): TrackerOp[] => {
+  const days = (dayNumber(to.date) ?? 0) - (dayNumber(from.date) ?? 0)
+
+  return subtasksOf(tree, cardId).map(({ id, done, due }): TrackerOp => {
+    book.write(id, { done: false, due: due && { ...due, date: shiftDate(due.date, days) } }, true)
+
+    return { kind: 'subtask.update', id, fields: { done, due } }
+  })
+}
+
+/** Снятая галочка: карточка снова открыта и уходит из колонки сделанного. */
+export const openAgain = (book: TrackerBook, tree: TrackerTree, card: TrackerRecord) => {
+  book.write(card.id, { done: false, doneAt: null, doneByRun: false }, true)
+  followDone(book, tree, card)
+}
+
+/**
  * Отметить карточку сделанной. Повторяющаяся не гаснет: срок уходит на следующий день правила, а
  * задачи, которые её ждут, этот круг отпускает (released, ADR 0230): иначе они ждали бы её вечно -
  * сделанной она не бывает. Сделанные из них снова открыты - их черёд в новом круге. sentAt - когда её
  * отправили прогоном, если отмечает очередь (nextRepeat); сделанная очередью закрыта на правку
- * (doneByRun, ADR 0110). На канбане с колонкой сделанного карточка уезжает в неё (ADR 0289). Ответ - что вернёт «Undo»; null - обычная карточка, она просто сделана.
+ * (doneByRun, ADR 0110). На канбане с колонкой сделанного карточка уезжает в неё (ADR 0289). Можно ли
+ * закрывать с неотмеченными подзадачами, решает тот, кто зовёт (ADR 0296): здесь оставшиеся отмечены
+ * вместе с карточкой, а у повторяющейся начат их новый круг. Ответ - что вернёт «Undo»; null -
+ * обычная карточка, она просто сделана.
  */
 export const completeCard = (
   book: TrackerBook,
@@ -94,7 +126,20 @@ export const completeCard = (
   const wasDoing = flagOf(card, 'doing')
 
   if (!repeat || !due) {
-    book.write(card.id, { done: true, doneAt: now, doneByRun: sentAt !== null, doing: false }, true)
+    for (const { id, record } of tree.children(card.id, 'subtask'))
+      book.write(id, tickFields(record, card, true), true)
+
+    book.write(
+      card.id,
+      {
+        done: true,
+        doneAt: now,
+        doneByRun: sentAt !== null,
+        doing: false,
+        closed: closedWith(tree, card.id),
+      },
+      true,
+    )
     followDone(book, tree, card)
 
     return null
@@ -103,11 +148,20 @@ export const completeCard = (
   const next = nextRepeat(repeat, due, now, sentAt)
   const waiting = tree.waitingFor(card.id)
   const reopened = waiting.filter((one) => flagOf(one, 'done')).map((one) => one.id)
+  const steps = nextRound(book, tree, card.id, due, next)
 
   // Карточка, сделанная до того, как у неё появился повтор, снова открыта: дальше её круг.
   book.write(
     card.id,
-    { due: next, done: false, doneAt: null, doneByRun: false, doing: false },
+    {
+      due: next,
+      done: false,
+      doneAt: null,
+      doneByRun: false,
+      doing: false,
+      // Галочки прошлого круга, приехавшие с другого компьютера, в новом не стоят (ADR 0296).
+      ...(steps.length > 0 && { round: roundOf(card) + 1 }),
+    },
     true,
   )
 
@@ -115,14 +169,12 @@ export const completeCard = (
     book.write(one.id, { released: { ...releasedOf(one), [card.id]: dueKey(due) } }, true)
   }
 
-  for (const one of waiting.filter(({ id }) => reopened.includes(id))) {
-    book.write(one.id, { done: false, doneAt: null, doneByRun: false }, true)
-    followDone(book, tree, one)
-  }
+  for (const one of waiting.filter(({ id }) => reopened.includes(id))) openAgain(book, tree, one)
 
   // Сначала снова сделанные ждущие, потом прежний срок: со сроком назад круг их уже не отпускает, и
-  // «сделано» ждущей отказало бы.
+  // «сделано» ждущей отказало бы. Подзадачи - до срока: их отметки держат карточку в её дне.
   const undo: TrackerOp[] = [
+    ...steps,
     ...reopened.map((id): TrackerOp => ({ kind: 'card.update', id, fields: { done: true } })),
     { kind: 'card.update', id: card.id, fields: { due, ...(wasDoing && { doing: true }) } },
   ]

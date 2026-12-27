@@ -55,6 +55,24 @@ describe('правка трекера с телефона (ADR 0259)', () => {
     ])
   })
 
+  it('подзадачи (ADR 0296): отметить, дописать и закрыть карточку вместе с оставшимися', async () => {
+    const { command, planning } = editSetup()
+    const apply = (op: object) => command('tracker.apply', { projectKey: KEY, op })
+
+    await apply({ kind: 'subtask.mark', subtaskId: 's-1', done: true })
+    await apply({ kind: 'subtask.add', cardId: 'c-1', text: ' Call back ' })
+    await apply({ kind: 'card.update', cardId: 'c-1', fields: { done: true }, finish: true })
+
+    expect(planning.ops).toEqual([
+      { kind: 'subtask.update', id: 's-1', fields: { done: true } },
+      { kind: 'subtask.create', cardId: 'c-1', items: [{ text: 'Call back' }] },
+      { kind: 'card.update', id: 'c-1', fields: { done: true }, finish: true },
+    ])
+    expect(
+      await apply({ kind: 'subtask.add', cardId: 'c-1', text: 'x'.repeat(201) }),
+    ).toMatchObject({ ok: false })
+  })
+
   it('доску правка не заводит; отказ доски - её кодом, повтор - новым сроком', async () => {
     const { command, planning } = editSetup()
     const recent = projectKey(RECENT_PATH)

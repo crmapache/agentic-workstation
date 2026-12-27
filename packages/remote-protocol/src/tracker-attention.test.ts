@@ -51,6 +51,14 @@ describe('срок внимания задачи (ADR 0237)', () => {
     expect(attentionDue(task(null))).toBeNull()
   })
 
+  it('день карточки знает и подзадачи (ADR 0296): он вместо срока; IDE старше подзадач - срок', () => {
+    const own = task(day('2026-12-25'))
+
+    expect(attentionDue({ ...own, day: day('2026-12-18') })).toEqual(day('2026-12-18'))
+    expect(attentionDue({ ...own, day: null })).toBeNull()
+    expect(attentionDue(own)).toEqual(day('2026-12-25'))
+  })
+
   it('у сделанной свой срок не в счёт - только пункты', () => {
     expect(attentionDue(task(day('2026-12-10'), undefined, true))).toBeNull()
     expect(

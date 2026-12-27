@@ -155,7 +155,7 @@ const useDayMoves = ({ card, groupId }: CardMenuArgs): ActionBranch | null => {
         key: 'noDate',
         icon: CalendarX,
         label: t('tracker.week.noDate'),
-        disabled: card.due === null,
+        disabled: card.day === null,
         onSelect: () => void moveTo(null),
       },
     ],

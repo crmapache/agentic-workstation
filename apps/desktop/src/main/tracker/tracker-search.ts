@@ -14,7 +14,8 @@ import { templateOf } from './tracker-groups'
 import { cardNumberOf } from './tracker-numbers'
 import { obstaclesOf } from './tracker-obstacles'
 import type { TrackerRecord } from './tracker-records'
-import { flagOf, textOf, valueOf, numberOf, dueDateOf } from './tracker-records'
+import { flagOf, textOf, valueOf, numberOf } from './tracker-records'
+import { subtasksOf } from './tracker-subtasks'
 import type { Ranked, TrackerTree } from './tracker-tree'
 
 /**
@@ -31,6 +32,7 @@ const WEIGHT = {
   title: 60,
   subtitle: 40,
   obstacle: 30,
+  subtask: 30,
   description: 20,
   comment: 10,
   path: 5,
@@ -53,6 +55,8 @@ type CardTexts = {
   subtitle: Text
   /** Обстоятельства, которых она ждёт (ADR 0274): «ответ Кори» помнят чаще заголовка. */
   obstacles: Text[]
+  /** Подзадачи и чего они ждут (ADR 0296). */
+  subtasks: Text[]
   description: Text
   /** Свежие первыми: из лога показывают последнее. */
   comments: Text[]
@@ -80,7 +84,7 @@ const placedCards = (
   templateOf(list.record) === 'week'
     ? tree
         .children(list.id, 'card')
-        .map(({ record }) => ({ record, place: dayTitle(dueDateOf(record)) }))
+        .map(({ record }) => ({ record, place: dayTitle(tree.dateOf(record)) }))
     : tree
         .children(list.id, 'group')
         .flatMap((column) =>
@@ -101,6 +105,9 @@ const cardsOf = (tree: TrackerTree, spaceId: string): CardTexts[] =>
         title: text(textOf(record, 'title')),
         subtitle: text(textOf(record, 'subtitle')),
         obstacles: obstaclesOf(record).map((one) => text(one.text)),
+        subtasks: subtasksOf(tree, record.id).map((one) =>
+          text([one.text, one.waits].filter(Boolean).join(' - ')),
+        ),
         description: text(textOf(record, 'description')),
         comments: commentRecordsOf(tree, record.id)
           .map((comment) => text(commentText(tree, comment)))
@@ -132,6 +139,7 @@ const weightOf = (card: CardTexts, word: TrackerSearchWord): number => {
     return startsWord(card.title.folded, needle) ? WEIGHT.titleStart : WEIGHT.title
   if (card.subtitle.folded.includes(needle)) return WEIGHT.subtitle
   if (card.obstacles.some((one) => one.folded.includes(needle))) return WEIGHT.obstacle
+  if (card.subtasks.some((one) => one.folded.includes(needle))) return WEIGHT.subtask
   if (card.description.folded.includes(needle)) return WEIGHT.description
   if (card.comments.some((one) => one.folded.includes(needle))) return WEIGHT.comment
 
@@ -171,7 +179,7 @@ const cutAround = (raw: string, words: readonly TrackerSearchWord[]): string => 
 
 /**
  * Где нашлось то, чего нет в номере и заголовке: текст, в котором таких слов больше всего, при
- * равенстве - по порядку подзаголовок, обстоятельство, описание, свежий комментарий. Всё видно в подписи карточки
+ * равенстве - по порядку подзаголовок, обстоятельство, подзадача, описание, свежий комментарий. Всё видно в подписи карточки
  * или в её месте на доске - null.
  */
 const snippetOf = (card: CardTexts, words: readonly TrackerSearchWord[]): TrackerSnippet | null => {
@@ -182,6 +190,7 @@ const snippetOf = (card: CardTexts, words: readonly TrackerSearchWord[]): Tracke
   const places: { place: TrackerSnippet['place']; one: Text }[] = [
     { place: 'subtitle', one: card.subtitle },
     ...card.obstacles.map((one) => ({ place: 'obstacle' as const, one })),
+    ...card.subtasks.map((one) => ({ place: 'subtask' as const, one })),
     { place: 'description', one: card.description },
     ...card.comments.map((one) => ({ place: 'comment' as const, one })),
   ]

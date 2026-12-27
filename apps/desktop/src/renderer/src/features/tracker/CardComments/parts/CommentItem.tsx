@@ -1,14 +1,6 @@
 import { useState } from 'react'
 import { clsx } from 'clsx'
-import {
-  User,
-  Pencil,
-  Trash2,
-  CircleDot,
-  RotateCcw,
-  CircleCheck,
-  MessageCircle,
-} from 'lucide-react'
+import { User, Pencil, Trash2, RotateCcw, CircleCheck, MessageCircle } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
 import { letterCase } from '@agentic-workstation/ui/Badge.utils'
@@ -33,7 +25,7 @@ import { ResolutionLine } from './ResolutionLine'
  * Комментарий в логе карточки: кто написал (человек или ИИ - значком провайдера, именем и тем,
  * откуда он), когда и правили ли, метка пункта, текст в Markdown и файлы. У
  * открытого пункта - «Resolve» (с пояснением), у решённого - «Reopen»; решённый тише и со строкой
- * решения, но на своём месте (ADR 0237). Меню «⋯» - править, пункт ↔ запись лога, удалить.
+ * решения, но на своём месте (ADR 0237). Меню «⋯» - править, оставить пункт записью лога, удалить.
  */
 export const CommentItem = ({ comment, editing, today, actions }: CommentItemProps) => {
   const { t } = useTranslation()
@@ -47,25 +39,16 @@ export const CommentItem = ({ comment, editing, today, actions }: CommentItemPro
   const open = comment.status === 'open'
   const items: ActionLeaf[] = [
     { key: 'edit', icon: Pencil, label: t('tracker.comments.edit'), onSelect: actions.edit },
-    ...(comment.status === null
+    ...(open
       ? [
           {
-            key: 'open',
-            icon: CircleDot,
-            label: t('tracker.comments.makeOpen'),
-            onSelect: () => actions.setOpen(true),
+            key: 'log',
+            icon: MessageCircle,
+            label: t('tracker.comments.makeLog'),
+            onSelect: actions.makeLog,
           },
         ]
-      : open
-        ? [
-            {
-              key: 'log',
-              icon: MessageCircle,
-              label: t('tracker.comments.makeLog'),
-              onSelect: () => actions.setOpen(false),
-            },
-          ]
-        : []),
+      : []),
     {
       key: 'delete',
       icon: Trash2,

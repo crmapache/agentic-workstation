@@ -28,6 +28,12 @@ const OP_KINDS = {
   'card.update': true,
   'card.move': true,
   'card.delete': true,
+  'card.absorb': true,
+  'subtask.create': true,
+  'subtask.update': true,
+  'subtask.move': true,
+  'subtask.delete': true,
+  'subtask.extract': true,
   'comment.create': true,
   'comment.update': true,
   'comment.delete': true,
@@ -37,7 +43,7 @@ const OP_KINDS = {
 } satisfies Record<TrackerOpKind, true>
 
 /** Поля со строкой (id и шаблон листа): должны быть строкой, если есть. */
-const ID_FIELDS = ['id', 'listId', 'groupId', 'cardId', 'template'] as const
+const ID_FIELDS = ['id', 'listId', 'groupId', 'cardId', 'intoId', 'template'] as const
 /** Поля «место»: строка или null. */
 const PLACE_FIELDS = ['beforeId'] as const
 /** Поля текста: строка, если есть. */
@@ -69,11 +75,12 @@ export const parseTrackerOp = (value: unknown): TrackerOp => {
     if (value[name] !== undefined) assertString(value[name], name)
   }
 
-  if (value.fields !== undefined && !isObject(value.fields))
-    throw new Error('Поля карточки - не объект')
+  if ((value.fields !== undefined || value.kind === 'subtask.update') && !isObject(value.fields))
+    throw new Error('Поля карточки или подзадачи - не объект')
 
-  // Пункт комментария (ADR 0237) открыт; колонка - сделанного (ADR 0289): да или нет.
-  for (const name of ['open', 'done'] as const) {
+  // Пункт комментария (ADR 0237) открыт; колонка - сделанного (ADR 0289); закрыть карточку вместе с
+  // подзадачами (ADR 0296): да или нет.
+  for (const name of ['open', 'done', 'finish'] as const) {
     if (value[name] !== undefined && typeof value[name] !== 'boolean')
       throw new Error(`${name} - не да/нет`)
   }
@@ -83,6 +90,15 @@ export const parseTrackerOp = (value: unknown): TrackerOp => {
     !(Array.isArray(value.columns) && value.columns.every(isObject))
   )
     throw new Error('columns - не список колонок')
+
+  // Подзадачи (ADR 0296): новой карточки и пачкой в готовую; поля каждой проверит правка.
+  for (const name of ['subtasks', 'items'] as const) {
+    const list = value[name]
+
+    if (list === undefined && !(name === 'items' && value.kind === 'subtask.create')) continue
+    if (!(Array.isArray(list) && list.every(isObject)))
+      throw new Error(`${name} - не список подзадач`)
+  }
 
   for (const name of ID_LISTS) {
     const list = value[name]
