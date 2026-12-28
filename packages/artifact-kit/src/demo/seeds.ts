@@ -1,5 +1,6 @@
 import type { Thread, Message } from '../comments/thread.ts'
 import { OWNER } from '../comments/thread.ts'
+import { DEMO_GUEST } from './local-host.ts'
 
 /** Начальные ветки примеров: время - минутами назад, подпись считается под язык того, кто смотрит. */
 const born = Date.now()
@@ -47,6 +48,22 @@ export const SEEDS: Record<string, Thread[]> = {
           50,
           'The retries came from new tests. They were fixed on Friday, so this number should drop next week.',
         ),
+      ],
+    },
+    // Ветка самого гостя: ему ответили, пока его не было (ADR 0305).
+    {
+      id: 's4',
+      at: { block: 'Runs by hour' },
+      messages: [
+        say('m7', DEMO_GUEST, 'Corey', 240, 'Why is there nothing at night?'),
+        say(
+          'm8',
+          OWNER,
+          'Max',
+          30,
+          'The queues waited for a yes from a person. I will add a line about it.',
+        ),
+        say('m9', OWNER, 'Claude', 5, 'Added the line under the chart.', 'claude'),
       ],
     },
     {

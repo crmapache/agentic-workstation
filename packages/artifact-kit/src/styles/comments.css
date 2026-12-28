@@ -126,6 +126,10 @@
   opacity: 1;
   scale: 1;
 }
+.cm-pin.is-fresh b {
+  background: var(--deep);
+  color: #fff;
+}
 .cm-bubble,
 .cm-plus {
   position: absolute;
@@ -226,6 +230,17 @@
 .cm-toggle.is-empty b {
   display: none;
 }
+/* Гостю ответили, пока его не было: кнопка говорит об этом сама. */
+.cm-toggle.is-fresh {
+  background: var(--deep);
+  color: #fff;
+}
+.cm-toggle.is-fresh .ic {
+  color: inherit;
+}
+.cm-toggle.is-fresh:hover {
+  background: color-mix(in oklab, var(--deep) 86%, #fff);
+}
 /* В конце страницы кнопка висит над подвалом: запас, чтобы она не накрыла ссылку и жалобу */
 .aw-body:has(> .cm-toggle) .page-foot {
   padding-bottom: 88px;
@@ -289,6 +304,10 @@
   border-radius: 12px;
   color: var(--ink-2);
 }
+.cm-round[hidden],
+.cm-who em[hidden] {
+  display: none;
+}
 .cm-title .cm-round {
   background: rgb(255 255 255 / 60%);
 }
@@ -299,6 +318,9 @@
 .cm-top .cm-round:hover {
   background: var(--tile);
   color: var(--ink);
+}
+.cm-top .cm-link.is-done {
+  color: var(--good-deep);
 }
 .cm-top .cm-settle:hover {
   background: var(--good-soft);
@@ -516,6 +538,10 @@
 .cm-message + .cm-message {
   margin-top: 16px;
 }
+/* К новому ответу лист подъезжает так, чтобы над ним осталось, на что ответили. */
+.cm-message.is-new {
+  scroll-margin-top: 96px;
+}
 .cm-who {
   display: flex;
   align-items: center;
@@ -536,6 +562,10 @@
   font-size: 12px;
   font-weight: 600;
   line-height: 20px;
+}
+.cm-who .cm-new {
+  background: var(--deep);
+  color: #fff;
 }
 .cm-aside {
   position: relative;

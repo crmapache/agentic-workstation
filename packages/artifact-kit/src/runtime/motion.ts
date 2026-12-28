@@ -65,6 +65,11 @@ export const mountMotion = (onSettled: () => void) => {
   addEventListener('beforeprint', () => tiles.forEach((tile) => tile.classList.add('is-in')))
 }
 
+const SHAKE = ['0', '-5px', '4px', '-2px', '0'].map((translate) => ({ translate }))
+
+/** Не вышло: коротко качнуть то, что нажали. */
+export const shake = (node: HTMLElement) => node.animate(SHAKE, { duration: 260 })
+
 /** Появление и уход строки списка: высота, прозрачность и отступ вместе, соседи едут плавно. */
 export const enter = (node: HTMLElement) => {
   if (isCalm() || !node.isConnected) return

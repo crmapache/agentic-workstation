@@ -877,7 +877,8 @@ Settings → Account; кладёт его workbench (`state/cloud-button.context
 подписан им самим ([ADR 0291](adr/0291-ai-signs-its-comments.md), `artifact-threads.ts`), а по просьбе человека - его
 именем и после его «да» ([ADR 0304](adr/0304-ai-answers-in-the-users-name.md), `artifact-confirm.ts`). Публичная сторона
 ([ADR 0279](adr/0279-public-artifact-pages.md)) - `artifact-site.ts` в IDE и `apps/cloud/src/page*.ts` на
-сервере: второй домен того же приложения, маршрут выбирается по `Host`.
+сервере: второй домен того же приложения, маршрут выбирается по `Host`. Об ответе гостю говорит ссылка на ветку,
+которую шлёт сам автор, а вернувшемуся страница помечает новое ([ADR 0305](adr/0305-answer-link-instead-of-notifications.md)).
 
 **Настройки между компьютерами** ([ADR 0280](adr/0280-settings-travel-between-computers.md)) -
 `main/settings-sync/`: книга `settings-book.ts` (запись на имя), сверка трёх значений `settings-sync.ts`, на чём

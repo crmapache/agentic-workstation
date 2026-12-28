@@ -113,6 +113,8 @@ export const panelOf = (layer: Layer, onPick: () => void): Panel => {
   const toggleName = capNode()
   const toggleCount = capNode()
   const show = () => {
+    const [waiting] = layer.fresh.threads()
+    if (waiting) return layer.visit(waiting.id)
     layer.open = true
     layer.draw()
   }
@@ -207,11 +209,13 @@ export const panelOf = (layer: Layer, onPick: () => void): Panel => {
       node.inert = !open
       toggle.classList.toggle('is-off', open)
       toggle.inert = open
-      toggle.classList.toggle('is-empty', !opened)
+      const waiting = layer.fresh.threads().length
+      toggle.classList.toggle('is-fresh', waiting > 0)
+      toggle.classList.toggle('is-empty', !opened && !waiting)
       say(title, w.comments)
       say(count, threads.length)
-      say(toggleName, w.comments)
-      say(toggleCount, opened)
+      say(toggleName, waiting ? w.freshAnswers : w.comments)
+      say(toggleCount, waiting || opened)
       nameIt(closeButton, w.close)
       tabs.dataset.tab = tab
       for (const one of tabNodes) {

@@ -3,11 +3,12 @@ import { el, say, nameIt, capNode, setFold, foldNode, iconButton } from '../runt
 import { enter } from '../runtime/motion.ts'
 import { composerOf } from './composer.ts'
 import type { Composer } from './composer.ts'
-import { faceOf, whenOf } from './face.ts'
+import { linkButton } from './link.ts'
+import { messageOf } from './message.ts'
 import { NEW } from './state.ts'
 import type { Layer } from './state.ts'
-import { sideOf, isQuote, spotName } from './thread.ts'
-import type { Place, Thread, Message } from './thread.ts'
+import { isQuote, spotName } from './thread.ts'
+import type { Place, Thread } from './thread.ts'
 
 /**
  * Карточки панели. Узел живёт, пока жива ветка: не пересоздаётся, поэтому всё меняется плавно и
@@ -17,58 +18,6 @@ export interface Card<Data> {
   node: HTMLElement
   composer: Composer
   update(data: Data): void
-}
-
-const messageOf = (layer: Layer, threadId: string, first: Message) => {
-  const time = capNode('', 'cm-time')
-  const side = sideOf(first)
-  const mark = side === 'guest' ? null : capNode()
-  const drop = () => {
-    const thread = layer.threads.find((one) => one.id === threadId)
-    if (!thread) return
-    // Последнее живое сообщение уносит с собой и ветку.
-    if (thread.messages.filter((one) => !one.gone).length === 1) {
-      layer.change(
-        (list) => list.filter((one) => one.id !== threadId),
-        () => layer.host.removeThread(threadId),
-      )
-
-      return
-    }
-    const clear = (one: Message) => (one.id === first.id ? { ...one, text: '', gone: true } : one)
-    layer.change(
-      (list) =>
-        list.map((one) =>
-          one.id === threadId ? { ...one, messages: one.messages.map(clear) } : one,
-        ),
-      () => layer.host.removeMessage(threadId, first.id),
-    )
-  }
-  const isMine = layer.isOwner || first.uid === layer.host.me.uid
-  const remove = isMine ? iconButton('trash', 'cm-remove', drop, 15) : null
-  const body = el('p', { className: 'cm-text', dir: 'auto', textContent: first.text })
-  const head = el(
-    'div',
-    { className: 'cm-who' },
-    el('b', { dir: 'auto' }, capNode(first.by)),
-    mark && el('em', {}, mark),
-    el('span', { className: 'cm-grow' }),
-    el('span', { className: 'cm-aside' }, time, remove),
-  )
-  const node = el('div', { className: 'cm-message' }, faceOf(first), el('div', {}, head, body))
-
-  return {
-    node,
-    update(message: Message) {
-      say(time, whenOf(message.time, layer.lang))
-      if (mark) say(mark, side === 'ai' ? layer.w.ai : layer.w.author)
-      if (remove) nameIt(remove, layer.w.remove)
-      if (!message.gone) return
-      node.classList.add('is-gone')
-      remove?.remove()
-      say(body, layer.w.removed)
-    },
-  }
 }
 
 /** Подвижная ссылка на место: значок, цитата или имя блока. */
@@ -98,15 +47,11 @@ const stripOf = (layer: Layer, at: Place, onclick: () => void) => {
 
 export const cardOf = (layer: Layer, first: Thread): Card<Thread> => {
   const { id } = first
-  const open = () => {
-    layer.focus(id)
-    layer.scrollTo(first.at)
-  }
   const toggle = () => {
     if (layer.active === id) {
       layer.release()
       layer.draw()
-    } else open()
+    } else layer.visit(id)
   }
   const strip = stripOf(layer, first.at, toggle)
   const isMine = layer.isOwner || first.messages[0]?.uid === layer.host.me.uid
@@ -128,6 +73,7 @@ export const cardOf = (layer: Layer, first: Thread): Card<Thread> => {
     layer.draw()
   }
   const drop = iconButton('trash', 'cm-round', () => ask(layer.asking === id ? null : id), 16)
+  const link = linkButton(layer, id)
   const mine = el('span', { className: 'cm-mine', innerHTML: icon('lock', 14) })
   const sure = el('p')
   const noName = capNode()
@@ -185,6 +131,7 @@ export const cardOf = (layer: Layer, first: Thread): Card<Thread> => {
     { className: 'cm-top' },
     strip.node,
     first.mine && mine,
+    link.node,
     layer.isOwner && drop,
     isMine && settle,
   )
@@ -221,6 +168,7 @@ export const cardOf = (layer: Layer, first: Thread): Card<Thread> => {
       settle.innerHTML = icon(thread.resolved ? 'rotate-ccw' : 'check', thread.resolved ? 16 : 17)
       nameIt(drop, words.removeThread)
       nameIt(mine, words.mine)
+      link.update(Boolean(thread.mine))
       say(sure, words.sure.replace('{n}', String(thread.messages.length)))
       say(noName, words.cancel)
       say(yesName, words.remove)
@@ -233,7 +181,7 @@ export const cardOf = (layer: Layer, first: Thread): Card<Thread> => {
           list.append(view.node)
           if (isDrawn && layer.open) enter(view.node)
         }
-        view.update(message)
+        view.update(message, thread)
       }
       isDrawn = true
       const alive = new Set(thread.messages.map((one) => one.id))

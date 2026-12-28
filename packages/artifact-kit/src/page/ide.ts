@@ -56,6 +56,7 @@ const listen = (page: Page) => {
     if (message.aw === 'palette') page.setPalette(message.palette)
     else if (message.aw === 'threads') onThreads(message.threads)
     else if (message.aw === 'open-comments') page.openComments(message.threadId)
+    else if (message.aw === 'address') page.setAddress(message.address)
     else if (message.aw === 'rest')
       all<HTMLMediaElement>(document, 'video, audio').forEach((one) => one.pause())
     else {

@@ -28,6 +28,8 @@ export const usePageBridge = ({ card, commentsAsk, isShown }: PageFrameProps) =>
   const [state, setState] = useState<FrameState>('loading')
   const { send } = useToChat(card)
   const { id, palette, version } = card
+  // Ссылка на ветку - только пока гости видят комментарии (ADR 0305).
+  const address = card.guests ? card.link : null
 
   const tell = useCallback((message: ToPage) => {
     frame.current?.contentWindow?.postMessage(message, PAGE_ORIGIN)
@@ -50,6 +52,7 @@ export const usePageBridge = ({ card, commentsAsk, isShown }: PageFrameProps) =>
       case 'ready':
         setState('ready')
         tell({ aw: 'palette', palette: paletteOf(palette) })
+        tell({ aw: 'address', address })
         if (commentsAsk > 0) tell({ aw: 'open-comments' })
         break
       case 'missing':
@@ -92,6 +95,7 @@ export const usePageBridge = ({ card, commentsAsk, isShown }: PageFrameProps) =>
   }, [])
 
   useEffect(() => tell({ aw: 'palette', palette: paletteOf(palette) }), [palette, tell])
+  useEffect(() => tell({ aw: 'address', address }), [address, tell])
   useEffect(() => {
     if (commentsAsk > 0) tell({ aw: 'open-comments' })
   }, [commentsAsk, tell])

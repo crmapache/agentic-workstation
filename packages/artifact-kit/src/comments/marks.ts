@@ -83,6 +83,7 @@ export const marksOf = (layer: Layer): Marks => {
     host: HTMLElement,
     page: DOMRect,
     taken: [number, number][],
+    fresh: ReadonlySet<string>,
   ) => {
     const pin = pins.get(thread.id) ?? pinOf(thread)
     pins.set(thread.id, pin)
@@ -94,6 +95,7 @@ export const marksOf = (layer: Layer): Marks => {
     )
     node.classList.toggle('is-active', thread.id === layer.active && layer.open)
     node.classList.toggle('is-many', count > 1)
+    node.classList.toggle('is-fresh', fresh.has(thread.id))
     say(number, count)
     const place = placeOf(spot, host, page)
     const [x] = place
@@ -123,6 +125,7 @@ export const marksOf = (layer: Layer): Marks => {
     const strong: Range[] = []
     const taken: [number, number][] = []
     const used = new Set<string>()
+    const fresh = new Set(layer.fresh.threads().map((one) => one.id))
     let target: HTMLElement | null = null
     for (const thread of layer.threads) {
       const isActive = thread.id === layer.active && layer.open
@@ -138,7 +141,7 @@ export const marksOf = (layer: Layer): Marks => {
       // В статье на телефоне полей нет: ветку открывает сама подсвеченная цитата.
       if (isQuote(thread.at) && host.matches('.prose') && innerWidth <= 760) continue
       used.add(thread.id)
-      drawPin(thread, spot, host, page, taken)
+      drawPin(thread, spot, host, page, taken, fresh)
     }
     dropPins(used)
     if (layer.draft && layer.active === NEW && layer.open) {

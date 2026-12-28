@@ -80,6 +80,7 @@ mountPage({
   lang: langOf(params.get('lang')) ?? pickLang(),
   comments: params.get('comments') === 'off' ? null : localComments(key, isOwner, SEEDS[name]),
   isCommentsOpen: params.has('open') || undefined,
+  address: params.has('private') ? null : location.origin + location.pathname + location.search,
   isGuest: !isOwner,
   report: () => Promise.resolve(),
 })

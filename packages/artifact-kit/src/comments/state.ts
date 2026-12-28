@@ -1,6 +1,7 @@
 import type { Lang } from '../schema/plain.ts'
 import type { InterfaceWords } from '../words/interface.ts'
 import type { Anchors } from './anchors.ts'
+import type { Fresh } from './fresh.ts'
 import type { Place, Thread, CommentsHost } from './thread.ts'
 
 /** Черновик новой ветки живёт под этим именем рядом с id настоящих. */
@@ -34,10 +35,16 @@ export interface Layer {
   picking: number
   /** Ветки, чьи последние слова не ушли. */
   failed: Set<string>
+  /** Адрес, по которому страницу и её ветки видят другие; null - такого нет. */
+  address: string | null
+  /** Ответы, которых гость ещё не видел. */
+  fresh: Fresh
 
   draw: () => void
   keep: () => void
   focus(id: string, isField?: boolean): void
+  /** Открыть ветку и показать её место на странице. */
+  visit(id: string): void
   release: () => void
   start(at: Place): void
   dropDraft: () => void

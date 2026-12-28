@@ -1,7 +1,9 @@
-import { el, all, isCalm } from '../runtime/dom.ts'
+import { el, all, scrollKind } from '../runtime/dom.ts'
 import type { Lang } from '../schema/plain.ts'
 import { interfaceWords } from '../words/interface.ts'
 import { isRange, anchorsOf } from './anchors.ts'
+import { freshOf } from './fresh.ts'
+import type { Fresh } from './fresh.ts'
 import { marksOf } from './marks.ts'
 import { panelOf } from './panel.ts'
 import { pointerOf } from './pointer.ts'
@@ -16,6 +18,8 @@ export interface Comments {
   /** Страница сдвинулась: метки и контур встают по новым местам. */
   redraw(): void
   open(threadId?: string): void
+  /** Страницу открыли другим или закрыли: ссылки на ветки появляются и пропадают. */
+  setAddress(address: string | null): void
 }
 
 interface Kept {
@@ -24,6 +28,13 @@ interface Kept {
   active?: string | null
   draft?: Place | null
   texts?: Record<string, string>
+}
+
+interface CommentsSetup {
+  key: string
+  lang: Lang
+  isOpen?: boolean | undefined
+  address: string | null
 }
 
 /** Начатое переживает и смену языка, и перезагрузку - но только в этой вкладке. */
@@ -57,13 +68,14 @@ const groundOver = (doc: HTMLElement) => {
 
 export const mountComments = (
   host: CommentsHost,
-  { key, lang, isOpen }: { key: string; lang: Lang; isOpen?: boolean | undefined },
+  { key, lang, isOpen, address }: CommentsSetup,
 ): Comments => {
   const doc = document.querySelector<HTMLElement>('.doc')
   if (!doc) throw new Error('Страница не нарисована')
   const session = memory(`aw-comments:${key}`)
   const kept = session.read()
 
+  let fresh: Fresh | null = null
   const layer: Layer = {
     host,
     isOwner: host.me.uid === OWNER,
@@ -84,6 +96,10 @@ export const mountComments = (
     asking: null,
     picking: -1,
     failed: new Set(),
+    address,
+    get fresh() {
+      return (fresh ??= freshOf(layer, key))
+    },
 
     draw() {
       panel.update()
@@ -103,11 +119,20 @@ export const mountComments = (
       layer.draw()
       const card = panel.card(id)
       if (isField) card?.composer.focus()
-      setTimeout(
-        () =>
-          card?.node.scrollIntoView({ block: 'nearest', behavior: isCalm() ? 'auto' : 'smooth' }),
-        60,
-      )
+      // Новый ответ в длинной ветке стоит внизу: показать надо его, а не её начало.
+      setTimeout(() => {
+        const answer = card?.node.querySelector('.cm-message.is-new')
+        const node = answer ?? card?.node
+        node?.scrollIntoView({ block: answer ? 'start' : 'nearest', behavior: scrollKind() })
+      }, 60)
+    },
+    visit(id) {
+      layer.focus(id)
+      const thread = layer.threads.find((one) => one.id === id)
+      if (!thread) return
+      // Панель отодвигает лист, и блоки переезжают: место ищем, когда он встал.
+      const moves = document.body.getAnimations().map((one) => one.finished)
+      void Promise.allSettled(moves).then(() => layer.scrollTo(thread.at))
     },
     /** Снять выделение. Пустой черновик уходит совсем, начатый остаётся карточкой. */
     release() {
@@ -143,7 +168,7 @@ export const mountComments = (
       const room = innerWidth > 760 ? innerHeight : innerHeight * 0.34
       if (box.top >= 60 && box.bottom <= room - 40) return
       const top = box.top + scrollY - Math.max(70, (room - box.height) / 2)
-      scrollTo({ top, behavior: isCalm() ? 'auto' : 'smooth' })
+      scrollTo({ top, behavior: scrollKind() })
     },
     send(id, text) {
       const message: Message = {
@@ -263,13 +288,15 @@ export const mountComments = (
     redraw: settle,
     open(threadId) {
       if (threadId && layer.threads.some((one) => one.id === threadId)) {
-        layer.focus(threadId)
-        const thread = layer.threads.find((one) => one.id === threadId)
-        if (thread) layer.scrollTo(thread.at)
+        layer.visit(threadId)
 
         return
       }
       layer.open = true
+      layer.draw()
+    },
+    setAddress(next) {
+      layer.address = next
       layer.draw()
     },
   }

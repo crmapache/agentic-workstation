@@ -1,5 +1,6 @@
 import { icon } from '../draw/html.ts'
 import { el, say, nameIt, capNode, setFold, foldNode } from '../runtime/dom.ts'
+import { shake } from '../runtime/motion.ts'
 import { face } from './face.ts'
 import type { Layer } from './state.ts'
 import { NAME_MAX, TEXT_MAX } from './thread.ts'
@@ -10,8 +11,6 @@ export interface Composer {
   focus(): void
   update(hint: string, action: string): void
 }
-
-const SHAKE = ['0', '-5px', '4px', '-2px', '0'].map((translate) => ({ translate }))
 
 export const composerOf = (
   layer: Layer,
@@ -86,7 +85,7 @@ export const composerOf = (
       if (!name) {
         error.textContent = layer.w.needName
         setFold(errorFold, true)
-        box.animate(SHAKE, { duration: 260 })
+        shake(box)
         who.focus()
 
         return

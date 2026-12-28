@@ -1,6 +1,9 @@
 import type { Thread, CommentsHost } from '../comments/thread.ts'
 import { OWNER } from '../comments/thread.ts'
 
+/** Гость витрины: в примерах у него уже есть ветка с ответом. */
+export const DEMO_GUEST = 'guest-1'
+
 /** Комментарии витрины: живут в этой вкладке браузера, сети и сервера нет. */
 export const localComments = (
   key: string,
@@ -22,7 +25,7 @@ export const localComments = (
     save((threads ?? []).map((one) => (one.id === id ? change(one) : one)))
 
   return {
-    me: isOwner ? { uid: OWNER, name: 'Max' } : { uid: 'guest-1', name: '' },
+    me: isOwner ? { uid: OWNER, name: 'Max' } : { uid: DEMO_GUEST, name: '' },
     threads,
     onThreads: (listener) => {
       tell = listener

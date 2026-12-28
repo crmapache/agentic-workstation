@@ -47,6 +47,8 @@ export type ToPage =
   | { aw: 'palette'; palette: Palette }
   | { aw: 'threads'; threads: Thread[] }
   | { aw: 'open-comments'; threadId?: string | undefined }
+  /** Публичный адрес, по которому гости видят комментарии; null - такого нет. */
+  | { aw: 'address'; address: string | null }
   /** Человек ушёл в другой проект: звук и видео замолкают, остальное ждёт на месте. */
   | { aw: 'rest' }
   | { aw: 'done'; call: number; ok: boolean }

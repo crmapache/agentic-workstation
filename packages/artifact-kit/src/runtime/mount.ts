@@ -31,6 +31,8 @@ export interface PageHost {
   lang: Lang
   comments: CommentsHost | null
   isCommentsOpen?: boolean | undefined
+  /** Публичный адрес страницы: по нему гость открывает ветку. Приватную никто не увидит - его нет. */
+  address?: string | null
   /** Гостю - список языков и жалоба, автору в IDE они не нужны. */
   isGuest: boolean
   report?(reason: Reason): Promise<void>
@@ -42,6 +44,7 @@ export interface PageHost {
 export interface Page {
   setPalette(palette: Palette): void
   openComments(threadId?: string): void
+  setAddress(address: string | null): void
   /** Страница на экране, буквы свои, раскладка примерена: дальше она с места не сойдёт. */
   settled: Promise<void>
 }
@@ -104,7 +107,12 @@ export const mountPage = (host: PageHost): Page => {
     })
   }
   if (host.comments) {
-    comments = mountComments(host.comments, { key: host.key, lang, isOpen: host.isCommentsOpen })
+    comments = mountComments(host.comments, {
+      key: host.key,
+      lang,
+      isOpen: host.isCommentsOpen,
+      address: host.address ?? null,
+    })
   }
   mountBehavior(words)
   mountLinks(host)
@@ -118,6 +126,7 @@ export const mountPage = (host: PageHost): Page => {
       root.dataset.palette = palette
     },
     openComments: (threadId) => comments?.open(threadId),
+    setAddress: (address) => comments?.setAddress(address),
     settled: settled.then(() => comments?.redraw()),
   }
 }

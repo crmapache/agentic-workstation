@@ -1,9 +1,11 @@
 import '../styles/index.css'
 
+import { threadIn } from '../comments/link.ts'
 import type { Thread, Message, CommentsHost } from '../comments/thread.ts'
 import { kept } from '../runtime/dom.ts'
 import { pickLang } from '../runtime/language.ts'
 import { mountPage } from '../runtime/mount.ts'
+import type { Page } from '../runtime/mount.ts'
 import { fileUrl } from './messages.ts'
 import type { PageData } from './messages.ts'
 
@@ -46,7 +48,10 @@ interface Fresh {
 
 const words = ({ id, by, text }: Message) => ({ id, by, text })
 
-/** Ветки приходят сами: раз в полминуты, пока вкладка на экране, и сразу, как на неё вернулись. */
+/**
+ * Ветки приходят сами: раз в полминуты, пока вкладка на экране, и сразу, как на неё вернулись. Отдаёт
+ * «спросить сейчас».
+ */
 const watch = (revision: number, tell: (threads: Thread[]) => void) => {
   let known = revision
   const refresh = async () => {
@@ -63,6 +68,28 @@ const watch = (revision: number, tell: (threads: Thread[]) => void) => {
   }
   setInterval(() => void refresh(), POLL)
   document.addEventListener('visibilitychange', () => void refresh())
+
+  return refresh
+}
+
+/** Ветка из адреса. Сам адрес возвращается к голому: та же ссылка сработает и второй раз. */
+const askedThread = (): string | null => {
+  const id = threadIn(location.hash)
+  if (id) history.replaceState(history.state, '', location.pathname + location.search)
+
+  return id
+}
+
+/** Гость пришёл по ссылке на ветку (ADR 0305) - сразу или на уже открытой странице. */
+const followLinks = async (page: Page, asked: string | null, refresh: () => Promise<void>) => {
+  addEventListener('hashchange', () => {
+    const id = askedThread()
+    // Ответ мог прийти позже, чем открыли страницу: сначала свежие слова.
+    if (id) void refresh().then(() => page.openComments(id))
+  })
+  // Место ветки - по готовой раскладке: по чужим буквам прокрутка уехала бы на глазах.
+  await page.settled
+  if (asked) page.openComments(asked)
 }
 
 const start = async () => {
@@ -71,12 +98,19 @@ const start = async () => {
   ) as PageData | null
   if (!data) return
   let host: CommentsHost | null = null
+  let refresh = () => Promise.resolve()
+  let asked: string | null = null
   if (data.canComment) {
     const fresh = (await (await call('GET', 'threads')).json()) as Fresh
+    const id = askedThread()
+    // Ветку могли удалить: тогда по ссылке открывается просто страница, а не пустая панель.
+    if (fresh.threads.some((one) => one.id === id)) asked = id
     host = {
       me: { uid: fresh.me, name: kept.read('aw-guest-name') ?? '' },
       threads: fresh.threads,
-      onThreads: (listener) => watch(fresh.revision, listener),
+      onThreads: (listener) => {
+        refresh = watch(fresh.revision, listener)
+      },
       add: async ({ id, at, message }) =>
         void (await call('POST', 'threads', { id, at, message: words(message) })),
       reply: async (id, message) =>
@@ -89,16 +123,19 @@ const start = async () => {
       rename: (name) => kept.write('aw-guest-name', name),
     }
   }
-  mountPage({
+  const page = mountPage({
     key: data.key,
     doc: data.doc,
     info: data.info,
     urlOf: (src) => `/${slug}/${fileUrl(src)}`,
     lang: pickLang(),
     comments: host,
+    isCommentsOpen: asked ? true : undefined,
+    address: `${location.origin}/${slug}`,
     isGuest: true,
     report: async (reason) => void (await call('POST', 'report', { reason })),
   })
+  if (host) await followLinks(page, asked, () => refresh())
 }
 
 void start()
