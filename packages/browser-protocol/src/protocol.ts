@@ -192,8 +192,11 @@ export type BrowserEvents = {
   'group-removed': { groupId: number }
   /** Отладчик отключился сам: вкладку закрыли или человек нажал «Отмена» в плашке Chrome. */
   'debugger-detached': { tabId: number; reason: string }
-  /** Событие CDP из белого списка расширения (консоль, загрузка страницы, диалоги). */
-  'cdp-event': { tabId: number; method: string; params: unknown }
+  /**
+   * Событие CDP из белого списка расширения (консоль, загрузка страницы, диалоги, окно выбора файла).
+   * frame - фрейм другого процесса, где оно случилось; нет - сама вкладка (или прежняя сборка).
+   */
+  'cdp-event': { tabId: number; method: string; params: unknown; frame?: string | undefined }
   /** Человек нажал Stop в окне расширения. */
   'session-stop': { sessionId: string }
   /** named - имя дал человек; false - снова имя по умолчанию (профиль Chrome или браузер). */

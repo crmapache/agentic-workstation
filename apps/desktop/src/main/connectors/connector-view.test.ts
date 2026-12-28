@@ -4,9 +4,10 @@ import { CONNECTOR_ALIAS_MAX, CONNECTOR_ALIASES_MAX } from '@shared/connector-al
 import { EVERYWHERE } from '@shared/connector-availability'
 import { CONNECTOR_DESCRIPTION_MAX, CONNECTOR_INSTRUCTIONS_MAX } from '@shared/connectors'
 
+import { GUARD_NOTES } from '../attachments/attachment-guide'
 import type { StoredConnector } from './connector-store'
 import { statusOf, connectorView, instructionsFor } from './connector-view'
-import { guardsSends, toolOpenFor, isCheckedSend } from './outbound-gate'
+import { isOpenFor, guardsSends, toolOpenFor, isCheckedSend } from './outbound-gate'
 import { SEND_RULE } from './kinds/browser/browser-guide'
 import { computerGuide, COMPUTER_GUIDE } from './kinds/computer/computer-guide'
 
@@ -78,6 +79,33 @@ describe('toolOpenFor', () => {
     expect(isCheckedSend('browser', 'send')).toBe(true)
     expect(isCheckedSend('browser', 'upload')).toBe(false)
     expect(isCheckedSend('gmail', 'send')).toBe(false)
+  })
+
+  // ADR 0302: в проекте с замком загрузка проверенного файла открыта сама, а его инструментов в
+  // остальных проектах нет.
+  it('инструменты проверенных файлов - только в проекте с замком', () => {
+    const open = (kind: 'browser' | 'computer' | 'workstation', name: string, isGuarded: boolean) =>
+      isOpenFor(
+        { kind, toolOverrides: {} },
+        { name, access: name === 'check_file' ? 'write' : 'outbound' },
+        null,
+        isGuarded,
+      )
+
+    expect(open('browser', 'upload', false)).toBe(false)
+    expect(open('browser', 'upload', true)).toBe(true)
+    expect(open('computer', 'attach_file', false)).toBe(false)
+    expect(open('computer', 'attach_file', true)).toBe(true)
+    expect(open('workstation', 'check_file', false)).toBe(false)
+    expect(open('workstation', 'check_file', true)).toBe(true)
+    expect(
+      isOpenFor(
+        { kind: 'browser', toolOverrides: {} },
+        { name: 'upload', access: 'outbound' },
+        'drafts',
+        true,
+      ),
+    ).toBe(false)
   })
 
   it('код держит отправку только у поручения без человека', () => {
@@ -291,6 +319,23 @@ describe('instructionsFor', () => {
     ).replace(COMPUTER_GUIDE, computerGuide(true))
 
     expect(onWindows.length).toBeLessThanOrEqual(CLAUDE_INSTRUCTIONS_MAX)
+  })
+
+  // Проект с замком (ADR 0302): терминал он не держит, поэтому правило о файлах обязано дойти целиком и
+  // не спорить с советом выбирать файл в системном окне.
+  it('правило о проверенных файлах доходит целиком и отменяет выбор файла в системном окне', () => {
+    const description = 'x'.repeat(CONNECTOR_DESCRIPTION_MAX)
+
+    for (const kind of ['browser', 'computer', 'workstation'] as const) {
+      const stored = { ...connector, kind, label: '', account: null, tools: [], description }
+      const text = instructionsFor(stored, live, null, '/p', ['computer'], null, true)
+      const note = GUARD_NOTES[kind] ?? 'missing'
+
+      expect(text).toContain(note)
+      expect(text.indexOf(note) + note.length).toBeLessThanOrEqual(CLAUDE_INSTRUCTIONS_MAX)
+      expect(text).not.toMatch(/pick the file in the dialog with the computer tools/)
+      expect(instructionsFor(stored, live, null, '/p', ['computer'])).not.toContain(note)
+    }
   })
 
   // Правило отправки (ADR 0240, 0247) стоит в правилах вида - раньше слов человека, заметок о

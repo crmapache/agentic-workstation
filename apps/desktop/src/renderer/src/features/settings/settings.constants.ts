@@ -12,6 +12,7 @@ export const SETTINGS_SECTION_IDS = [
   'voice',
   'git',
   'tracker',
+  'attachments',
   'calendar',
   'updates',
 ] as const

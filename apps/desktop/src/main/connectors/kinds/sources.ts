@@ -8,6 +8,7 @@ import type { ConnectorSource } from '../connector-source'
 import type { StoredConnector } from '../connector-store'
 import { isRemoteKind, REMOTE_MCP_URL } from '../connectors.constants'
 import type { GoogleClient } from '../oauth/google-oauth'
+import type { AttachmentLink } from '../../attachments/attachment-desk'
 import type { BrowserChecksLink } from '../../browser/browser-checks'
 import type { BrowserHub } from '../../browser/browser-hub'
 import type { ProfileOpening } from '../../browser/chrome-profiles'
@@ -49,6 +50,8 @@ export type SourceDeps = {
   workstation?: WorkstationLink | null | undefined
   /** Хранилище секретов (ADR 0168): Vault и ссылки на секреты в Browser и Computer; в тестах нет. */
   secrets?: SecretsLink | null | undefined
+  /** Полка проверенных файлов (ADR 0302): замок проектов и проверка; в тестах нет. */
+  attachments?: AttachmentLink | null | undefined
   /** Открыть окно браузера в закрытом профиле по имени (ADR 0053); в тестах нет. */
   openBrowserProfile?: ((name: string) => Promise<ProfileOpening>) | undefined
   /** Что человек сказал про этот коннектор в проекте (ADR 0053); ставит живой коннектор. */
@@ -130,21 +133,30 @@ export const createSource = (
               }
             : null,
           deps.browserTalk,
+          deps.attachments ?? null,
         ),
       )
     // Computer Use: один агент на машину, источник - инструменты поверх него.
     case 'computer':
       return ownOr(deps.computer, (computer) =>
-        createComputerSource(computer.agent, () => computer.idle(), deps.secrets ?? null),
+        createComputerSource(
+          computer.agent,
+          () => computer.idle(),
+          deps.secrets ?? null,
+          deps.attachments ?? null,
+        ),
       )
     // Показ Walkthrough (ADR 0134): метки и такт - поверх того же Computer Use.
     case 'walkthrough':
       return ownOr(deps.computer, (computer) =>
-        createWalkthroughSource({
-          desk: computer.walkthrough,
-          computer: computer.agent,
-          dial: computer.dial,
-        }),
+        createWalkthroughSource(
+          {
+            desk: computer.walkthrough,
+            computer: computer.agent,
+            dial: computer.dial,
+          },
+          deps.attachments ?? null,
+        ),
       )
     // Уведомления IDE (ADR 0069): свои инструменты поверх ленты уведомлений.
     case 'notifications':
@@ -152,7 +164,11 @@ export const createSource = (
     // Сама IDE (ADR 0090): проекты, сценарии, задания и разговоры - её же сервисами.
     case 'workstation':
       return ownOr(deps.workstation, (workstation) =>
-        createWorkstationSource(workstation, (path) => deps.availableIn?.(path) ?? true),
+        createWorkstationSource(
+          workstation,
+          (path) => deps.availableIn?.(path) ?? true,
+          deps.attachments ?? null,
+        ),
       )
     // Хранилище секретов (ADR 0168): значения подставляет главный процесс, модели - только имена.
     case 'vault':

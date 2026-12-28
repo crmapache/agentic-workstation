@@ -26,6 +26,7 @@ export const agentCall = (call: NativeCall): AgentCall => ({
   workDir: call.launch?.workDir ?? null,
   signal: call.signal,
   pinnedProfile: call.launch?.pin?.browserProfile ?? null,
+  guardsFiles: Boolean(call.files),
 })
 
 /** Домен хоста: два последних слова, у «co.uk» и подобных - три. */

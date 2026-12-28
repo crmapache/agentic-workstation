@@ -1,10 +1,12 @@
 import { NativeSource, ArgumentError } from '../native-tools'
 import type { NativeTool } from '../native-tools'
+import type { AttachmentLink } from '../../../attachments/attachment-desk'
 import type { WorkstationLink, WorkstationPorts } from '../../../workstation/workstation-link'
 import { scopedPorts } from '../../../workstation/workstation-scope'
 import { ARTIFACT_TOOLS } from './artifact-tools'
 import { CALENDAR_TOOLS } from './calendar-tools'
 import { CONVERSATION_TOOLS } from './conversation-tools'
+import { FILE_TOOLS } from './file-tools'
 import { HARNESS_TOOLS } from './harness-tools'
 import { PROJECT_TOOLS } from './project-tools'
 import { QUEUE_TOOLS } from './queue-tools'
@@ -33,6 +35,7 @@ export const WORKSTATION_TOOLS: NativeTool<WorkstationPorts>[] = [
   ...UPDATE_TOOLS,
   ...HARNESS_TOOLS,
   ...ARTIFACT_TOOLS,
+  ...FILE_TOOLS,
 ]
 
 /** Инструменты на чтение: шлюз разрешает их CLI без вопроса человеку. */
@@ -56,4 +59,5 @@ const ready =
 export const createWorkstationSource = (
   link: WorkstationLink,
   allowed: (projectPath: string) => boolean = () => true,
-) => new NativeSource(WORKSTATION_TOOLS.map(ready(allowed)), link, [ArgumentError])
+  attachments: AttachmentLink | null = null,
+) => new NativeSource(WORKSTATION_TOOLS.map(ready(allowed)), link, [ArgumentError], { attachments })

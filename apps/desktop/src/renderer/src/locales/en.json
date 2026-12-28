@@ -25,6 +25,7 @@
       "ai": "AI",
       "git": "Git",
       "tracker": "Tracker",
+      "attachments": "Attachments",
       "voice": "Voice",
       "calendar": "Calendar",
       "updates": "Updates"
@@ -204,6 +205,15 @@
       "primary": "Sorts the tasks",
       "helpLabel": "About sorting with AI",
       "help": "Sort with AI in the menu of a column or a day puts what should be done first at the top. The AI reads its open tasks - text, due dates, priorities, what waits for what, the latest comments - and weighs what being late would cost, not only the priority flag. Done tasks go to the bottom, and a task never stands above the one it waits for.\n\nIt works in the background, usually from a few seconds to a couple of minutes. When it is done, a note says why the order is like this, and Undo brings the old one back.\n\nIf the AI you choose here fails - a limit, the CLI is missing, an error - the next one in the list is asked. The texts of the tasks go to that AI provider."
+    },
+    "attachments": {
+      "description": "Which files AI may attach to messages, emails and forms",
+      "title": "Only checked files leave the project",
+      "on": "AI attaches only files that were checked",
+      "off": "AI attaches any file",
+      "switch": "Only checked files leave {{name}}",
+      "helpLabel": "About checked files",
+      "help": "With this on, AI working in the project can't pick a file from your computer and attach it. It first puts a copy on the project's shelf. Another AI, which has not seen the chat, opens the copy and checks it: the right document, the right version, the right person, nothing extra. Files with keys and passwords are never taken.\n\nThen you see a card with the first page in the chat. When you say to send, exactly that copy goes. A new version or another recipient is checked again. If the check stops a file you know is right, allow it on its card.\n\nThis covers the browser, the screen and connectors, for every AI provider. Commands in the terminal are not covered. The content of each file goes to the AI provider you chose in Settings, AI."
     },
     "voice": {
       "description": "Talk to an agent by voice from the panel or from your phone. Deepgram turns speech into text and reads the answers out; the agent thinks in a normal chat in Home.",
@@ -937,6 +947,7 @@
         "type": "Typing",
         "key": "Pressing {{detail}}",
         "open_app": "Opening {{detail}}",
+        "attach_file": "Attaching {{detail}}",
         "send": "Sending the message"
       }
     }
@@ -3808,6 +3819,21 @@
       "title": "The panel hit an error",
       "text": "Reloading is safe: your conversations live in the {{cli}} processes behind the panel and survive it.",
       "button": "Reload the panel"
+    },
+    "checkedFile": {
+      "title": "File to send",
+      "name": "File",
+      "ready": "Checked",
+      "allowed": "Allowed by you",
+      "refused": "Not passed",
+      "unchecked": "Not checked",
+      "recipient": "For",
+      "what": "The AI says it is",
+      "seen": "What the check found",
+      "why": "Why",
+      "open": "Open",
+      "openNamed": "Open {{name}}",
+      "allow": "Allow this file"
     }
   },
   "statusBar": {

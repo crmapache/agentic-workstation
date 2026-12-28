@@ -3,6 +3,8 @@ import { join } from 'node:path'
 import { app } from 'electron'
 import type { BrowserWindow } from 'electron'
 
+import { AttachmentLink } from '../attachments/attachment-desk'
+import { AttachmentGuard } from '../attachments/attachment-guard'
 import { createBrowserRuntime } from '../browser/browser-setup'
 import { ComputerRuntime } from '../computer/computer-runtime'
 import type { InboxLink } from '../inbox/inbox-agent'
@@ -89,6 +91,8 @@ export const startConnectors = async (links: ProviderLinks): Promise<ConnectorsS
       workstation: new WorkstationLink(),
       // Хранилище секретов (ADR 0168) поднимется вместе с трекером и встанет в эту связь.
       secrets: new SecretsLink(),
+      // Замок проектов (ADR 0302) известен до первого вызова, проверка поднимется с возможностями IDE.
+      attachments: new AttachmentLink(await AttachmentGuard.open(userData)),
       outsideFile: new JsonFile<StoredOutside>(join(userData, OUTSIDE_FILE)),
       outsidePort: outsidePort(),
     },

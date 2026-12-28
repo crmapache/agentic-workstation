@@ -3,6 +3,7 @@ import {
   Bot,
   Palette,
   Volume2,
+  Paperclip,
   AudioLines,
   CircleUser,
   CalendarDays,
@@ -16,6 +17,7 @@ import type { LucideIcon } from 'lucide-react'
 import type { SettingsSection } from '../settings.types'
 import { AccountPane } from '../AccountPane/AccountPane'
 import { AppearancePane } from './parts/AppearancePane'
+import { AttachmentsPane } from './parts/AttachmentsPane'
 import { CalendarPane } from './parts/CalendarPane'
 import { ChatPane } from './parts/ChatPane'
 import { GitPane } from './parts/GitPane'
@@ -38,6 +40,7 @@ export const SECTIONS: Record<SettingsSection, { icon: LucideIcon; Pane: Compone
   voice: { icon: AudioLines, Pane: VoicePane },
   git: { icon: GitCommitHorizontal, Pane: GitPane },
   tracker: { icon: SquareKanban, Pane: TrackerPane },
+  attachments: { icon: Paperclip, Pane: AttachmentsPane },
   calendar: { icon: CalendarDays, Pane: CalendarPane },
   updates: { icon: CircleArrowUp, Pane: UpdatesPane },
 }

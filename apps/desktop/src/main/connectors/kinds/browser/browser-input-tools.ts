@@ -12,6 +12,7 @@ import {
   selectOptions,
 } from '../../../browser/page-actions'
 import type { FieldCheck, MouseButton } from '../../../browser/page-actions'
+import { isPaste } from '../../../browser/page-files'
 import { pageDelta, pagePoint } from '../../../browser/page-point'
 import { scrollLine } from '../../../browser/page-scroll-info'
 import { markDraft } from '../../../browser/page-send'
@@ -249,6 +250,11 @@ export const BROWSER_INPUT_TOOLS: NativeTool<BrowserAgent>[] = [
       const page = await agent.page(agentCall(call), tabArg(args))
 
       if (guardsSends(call.launch?.outbound)) await refuseSendKeys(page, keys)
+
+      // Вставка приложила бы файл из буфера мимо проверки (ADR 0302).
+      const pasting = call.files && isPaste(keys) ? await call.files.pasteRefusal() : null
+
+      if (pasting) throw new ArgumentError(`${pasting} Nothing was pressed.`)
 
       return act(page, () => press(page, keys))
     },

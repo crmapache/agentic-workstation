@@ -46,7 +46,8 @@ const ALLOWED_WITHOUT_ASK: Record<ConnectorKind, 'server' | readonly string[]> =
   computer: [],
   walkthrough: WALKTHROUGH_READ_TOOLS,
   notifications: 'server',
-  workstation: WORKSTATION_READ_TOOLS,
+  // Проверка файла (ADR 0302) кладёт копию к себе и спрашивает служебный ИИ: наружу ничего не уходит.
+  workstation: [...WORKSTATION_READ_TOOLS, 'check_file'],
   vault: ['vault_list', 'vault_update', 'vault_delete'],
   mcp: [],
   command: [],

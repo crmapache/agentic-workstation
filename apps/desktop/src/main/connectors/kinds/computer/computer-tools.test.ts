@@ -61,6 +61,7 @@ describe('computer tools', () => {
     const access = Object.fromEntries(COMPUTER_TOOLS.map((tool) => [tool.name, tool.access]))
 
     expect(access).toEqual({
+      attach_file: 'outbound',
       screenshot: 'read',
       zoom: 'read',
       click: 'write',

@@ -1,6 +1,7 @@
 import { ToolOutput, NativeSource } from '../native-tools'
 import type { NativeTool } from '../native-tools'
 import { toolJson } from '../../connector-source'
+import type { AttachmentLink } from '../../../attachments/attachment-desk'
 import { BrowserAgent } from '../../../browser/browser-agent'
 import { BrowserChecks } from '../../../browser/browser-checks'
 import type { BrowserChecksLink } from '../../../browser/browser-checks'
@@ -81,6 +82,7 @@ export const createBrowserSource = (
   secrets: SecretsLink | null = null,
   checks: { link: BrowserChecksLink; usable: (projectPath: string) => boolean } | null = null,
   talk?: LiveTalk,
+  attachments?: AttachmentLink | null,
 ): NativeSource<BrowserAgent> => {
   const agent = new BrowserAgent(hub, { projectProfile, openProfile, talk })
   // Проверки заданий читают вкладки тем же агентом (ADR 0241): его сессии и сводка расширению.
@@ -98,5 +100,6 @@ export const createBrowserSource = (
       return agent.dispose()
     },
     secrets,
+    attachments,
   })
 }

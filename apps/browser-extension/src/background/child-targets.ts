@@ -87,6 +87,11 @@ export class ChildTargets {
     return null
   }
 
+  /** Фрейм, чья это сессия; сессии уже нет - null. */
+  frameOf(tabId: number, sessionId: string): string | null {
+    return this.byTab.get(tabId)?.get(sessionId)?.frameId ?? null
+  }
+
   list(tabId: number): FrameTarget[] {
     return [...(this.byTab.get(tabId)?.values() ?? [])].map(({ frameId, url }) => ({
       frameId,

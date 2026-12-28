@@ -196,7 +196,7 @@ export class BrowserAgent {
     const session = this.session(call)
     const profileKey = await this.reachProfile(session, profile, call)
     const tab = await this.openHeld(session, profileKey, url, call.signal)
-    const page = await this.control.attach(session, tab, call.signal)
+    const page = await this.control.attach(session, tab, call)
 
     if (url) await page.settle(url, 15_000)
 
@@ -280,7 +280,7 @@ export class BrowserAgent {
 
     this.pushSummaries(profileKey)
 
-    const page = await this.control.attach(session, tab, call.signal)
+    const page = await this.control.attach(session, tab, call)
 
     if (!this.isLive(session)) {
       await this.control.letGo(tab)
@@ -302,7 +302,7 @@ export class BrowserAgent {
       session.current = held.key
       this.left.workAgain(session, held)
 
-      return this.control.attach(session, held, call.signal)
+      return this.control.attach(session, held, call)
     }
 
     if (!wanted) throw new BrowserError('bad-request', noTab(session.closed))

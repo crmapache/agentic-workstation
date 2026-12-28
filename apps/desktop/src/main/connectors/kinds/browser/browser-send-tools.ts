@@ -1,14 +1,15 @@
 import { stat } from 'node:fs/promises'
 import { basename, isAbsolute } from 'node:path'
 
-import { stringArg, ArgumentError, stringListArg } from '../native-tools'
+import { stringArg, booleanArg, ArgumentError, stringListArg } from '../native-tools'
 import type { NativeTool } from '../native-tools'
 import type { BrowserAgent } from '../../../browser/browser-agent'
 import { BrowserError } from '../../../browser/browser-error'
 import type { HeldTab } from '../../../browser/browser-sessions'
 import { REF_PATTERN } from '../../../browser/frame-refs'
 import type { Page } from '../../../browser/page'
-import { click, press, uploadFiles } from '../../../browser/page-actions'
+import { click, press } from '../../../browser/page-actions'
+import { dropFiles, attachFiles, fillFileInput } from '../../../browser/page-files'
 import { draftFor, markRead, forgetDraft, readSendState } from '../../../browser/page-send'
 import type { AttachedFile } from '../../../browser/page-send'
 import {
@@ -96,6 +97,16 @@ const versionRefusal = async (
   return null
 }
 
+/**
+ * Файлы, которые IDE сама положила на страницу, а send их не назвал (ADR 0302). Страница показывает
+ * превью без имени, и обычная сверка лишний файл не увидит, но в проекте с замком известно, что там.
+ */
+const unlisted = (tab: HeldTab, files: readonly string[]): string[] =>
+  (tab.attachedFiles ?? []).map(({ path }) => path).filter((path) => !files.includes(path))
+
+const hiddenRefusal = (paths: readonly string[]): string =>
+  `You attached ${paths.map((path) => basename(path)).join(', ')} here, and the page shows an attachment without a name, but files does not list it. Nothing was sent: list it if the user approved it, or remove it from the message.`
+
 /** Поле после нажатия: держит то же сообщение - оно могло не уйти. */
 const STILL_THERE =
   'The field still holds the message, so it may not have gone. Take a snapshot and see whether it is in the conversation before anything else: never send it twice.'
@@ -130,7 +141,7 @@ const sendTool: NativeTool<BrowserAgent> = {
     const button = refNamed(args, 'button')
     const key = SEND_KEYS.find((one) => one === args['key'])
     const text = typeof args['text'] === 'string' ? args['text'] : ''
-    const files = stringListArg(args, 'files')
+    const named = stringListArg(args, 'files')
 
     if (!field) throw new ArgumentError('"field" is required: the ref of the message field.')
 
@@ -140,6 +151,10 @@ const sendTool: NativeTool<BrowserAgent> = {
       throw new ArgumentError('Pass one of "button" (the send button ref) or "key".')
     }
 
+    // В проекте с замком уходят только копии с полки, чьи карточки человек уже видел (ADR 0302).
+    const files = call.files
+      ? (await call.files.takeApproved(named)).map((entry) => call.files?.pathOf(entry) ?? '')
+      : named
     const page = await agent.page(agentCall(call), tabArg(args))
     const draft = draftFor(page.tab, text)
     const version = await versionRefusal(files, page.tab.attachedFiles ?? [])
@@ -155,6 +170,10 @@ const sendTool: NativeTool<BrowserAgent> = {
           'The message field is not focused, so the key would go elsewhere. Nothing was sent: click the field first, or send with its button.',
         )
       }
+
+      const hidden = call.files && state.unnamed > 0 ? unlisted(page.tab, files) : []
+
+      if (hidden.length) throw new BrowserError('bad-request', hiddenRefusal(hidden))
 
       const verdict = judgeSend({
         approved: text,
@@ -215,26 +234,58 @@ const outcome = async (page: Page, field: string, text: string, draft: Draft | n
   return { sent: true }
 }
 
+/**
+ * Загрузка в обычном проекте - в поле файла и только из папки разговора; в проекте с замком (ADR 0302) -
+ * любой проверенный файл с полки: в поле, по кнопке загрузки, на просьбу страницы или перетаскиванием.
+ */
 const uploadTool: NativeTool<BrowserAgent> = {
   name: 'upload',
   description:
-    "Put files into a file input element (ref) - no system file dialog. Only files inside this conversation's project folder (absolute paths).",
+    "Attach files to a page - no system file dialog. files: absolute paths inside this conversation's project folder, into a file input (ref). In a project that sends only checked files: files from check_file (aw://attachment/...), and ref may also be the page's upload button - it is clicked and gets the files; without ref - the page already asked for a file; drop: true - drop them on ref (a message field, a drop area). Some sites send a file the moment it is attached: there the user approves first.",
   access: 'outbound',
   inputSchema: schema(
-    { ...TAB_PROPERTY, ...REF_PROPERTY, files: { type: 'array', items: { type: 'string' } } },
-    ['ref', 'files'],
+    {
+      ...TAB_PROPERTY,
+      ...REF_PROPERTY,
+      files: { type: 'array', items: { type: 'string' } },
+      drop: { type: 'boolean' },
+    },
+    ['files'],
   ),
   run: async (args, agent, call) => {
     const at = agentCall(call)
-    const ref = refArg(args, true)
-    const files = await filesArg(args, at.workDir)
+    const desk = call.files
+    const ref = refArg(args)
+    const isDrop = booleanArg(args, 'drop', false)
+
+    if (!ref && (isDrop || !desk)) throw new ArgumentError('"ref" is required.')
+
+    const files = desk
+      ? (await desk.take(namedFiles(args))).map((entry) => desk.pathOf(entry))
+      : await filesArg(args, at.workDir)
     const page = await agent.page(at, tabArg(args))
-    const result = await act(page, () => uploadFiles(page, ref, files))
+    const result = await act(page, async () => {
+      if (isDrop && ref) return dropFiles(page, ref, files)
+      if (desk) return attachFiles(page, ref, files)
+      if (ref && !(await fillFileInput(page, ref, files))) {
+        throw new BrowserError('bad-request', `Element ${ref} is not a file input.`)
+      }
+    })
 
     await rememberAttached(page.tab, files)
 
-    return result
+    return { ...result, attached: files.map((file) => basename(file)), check: CHECK_ATTACHED }
   },
+}
+
+const CHECK_ATTACHED = 'Take a snapshot: each file must show next to the field, and no other one.'
+
+const namedFiles = (args: Record<string, unknown>): string[] => {
+  const files = stringListArg(args, 'files')
+
+  if (!files.length) throw new ArgumentError('"files" must name files from check_file.')
+
+  return files
 }
 
 export const BROWSER_SEND_TOOLS: NativeTool<BrowserAgent>[] = [uploadTool, sendTool]

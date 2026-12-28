@@ -14,9 +14,9 @@ import type {
 } from '@shared/connectors'
 import { walkthroughMissing } from '@shared/walkthrough'
 
-import type { BrowserChecksLink } from '../browser/browser-checks'
+import type { AttachmentLink } from '../attachments/attachment-desk'
+import type { BrowserRuntime } from '../browser/browser-runtime'
 import type { DebugBarControl } from '../browser/debug-bar-control'
-import type { LiveTalk } from '../browser/live-talk'
 import type { ComputerRuntime } from '../computer/computer-runtime'
 import type { SecretsLink } from '../secrets/secrets-link'
 import type { WorkstationLink } from '../workstation/workstation-link'
@@ -76,13 +76,9 @@ export class ConnectorsService {
   /** Что человек говорит модели о коннекторе: описание, алиасы, инструкции по проектам. */
   readonly words: ConnectorWords
 
-  /** Чтение вкладок Chrome проверками заданий (ADR 0241) - через коннектор Browser. */
-  get browserTalk(): LiveTalk {
-    return this.places.browser.talk
-  }
-
-  get browserChecks(): BrowserChecksLink {
-    return this.places.browser.checks
+  /** Мост в Chrome: чтение вкладок проверками заданий (ADR 0241) и конец звонка (ADR 0273). */
+  get browserBridge(): Pick<BrowserRuntime, 'talk' | 'checks'> {
+    return this.places.browser
   }
 
   private constructor(
@@ -219,6 +215,11 @@ export class ConnectorsService {
   /** Связь с хранилищем секретов (ADR 0168): в неё встанет хранилище, когда поднимется. */
   get secrets(): SecretsLink {
     return this.places.secrets
+  }
+
+  /** Полка проверенных файлов (ADR 0302): в неё встанет проверка, когда поднимется. */
+  get attachments(): AttachmentLink {
+    return this.places.attachments
   }
 
   /** Computer Use (ADR 0057): капсула зовёт его паузу и остановку, окно - разрешения. */

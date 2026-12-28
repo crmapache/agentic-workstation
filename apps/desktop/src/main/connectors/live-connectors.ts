@@ -49,6 +49,7 @@ export class LiveConnectors {
         inbox: this.places.inbox,
         workstation: this.places.workstation,
         secrets: this.places.secrets,
+        attachments: this.places.attachments,
         openBrowserProfile: (name) => this.places.browser.openProfile(name),
       },
       {
@@ -72,6 +73,7 @@ export class LiveConnectors {
             )
             .map((other) => other.kind),
         gate: this.gate,
+        attachments: this.places.attachments,
         ...(connector.kind === 'browser'
           ? { account: () => browserAccount(this.places.browser.state()) }
           : {}),

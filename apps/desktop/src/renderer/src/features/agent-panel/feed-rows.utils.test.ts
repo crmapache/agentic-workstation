@@ -4,7 +4,7 @@ import { it, expect, describe } from 'vitest'
 import type { FeedItem, ToolAction, ToolFeedItem } from '@shared/conversation-feed'
 
 import { diffStats, rowsFromPatch } from './diff.utils'
-import { sameRow, rowIdOfItem, savedPageId, buildFeedRows } from './feed-rows.utils'
+import { sameRow, rowIdOfItem, savedPageId, buildFeedRows, checkedFileId } from './feed-rows.utils'
 import { formatTokens, relativePath, touchesFiles, formatDuration } from './panel.utils'
 
 /** Вид действия по имени - как его поставил бы драйвер Claude. */
@@ -113,6 +113,49 @@ describe('строки ленты', () => {
     expect(rowIdOfItem(rows, 'b')).toBe('group:a')
     expect(rowIdOfItem(rows, 'x')).toBe('agent')
     expect(rowIdOfItem(rows, 'gone')).toBeUndefined()
+  })
+})
+
+describe('файл, который ИИ проверил для людей', () => {
+  const check = (id: string, file: string, isPassed = true): ToolFeedItem => ({
+    ...tool(id, 'mcp__workstation__check_file'),
+    status: isPassed ? 'done' : 'error',
+    result: {
+      text: `{\n  "checked": true,\n  "file": "aw://attachment/${file}"\n}`,
+      isError: !isPassed,
+      truncated: false,
+    },
+  })
+
+  it('карточка стоит у последней проверки, и у непропущенного файла тоже', () => {
+    const rows = buildFeedRows([
+      check('a', 'f1', false),
+      text('t'),
+      check('b', 'f1'),
+      check('c', 'f2'),
+    ])
+
+    expect(rows.map((row) => row.kind)).toEqual([
+      'tools',
+      'assistant',
+      'tools',
+      'file',
+      'tools',
+      'file',
+    ])
+    expect(rows.flatMap((row) => (row.kind === 'file' ? row.attachmentId : []))).toEqual([
+      'f1',
+      'f2',
+    ])
+  })
+
+  it('список полки и загрузка файла карточку не ставят', () => {
+    const listed: ToolFeedItem = {
+      ...check('a', 'f1'),
+      result: { text: 'aw://attachment/f1', isError: false, truncated: false },
+    }
+
+    expect(checkedFileId(listed)).toBeNull()
   })
 })
 

@@ -39,6 +39,32 @@ export const isCheckedSend = (kind: ConnectorKind, tool: string): boolean =>
   CHECKED_SEND[kind] === tool
 
 /**
+ * Загрузка проверенного файла в проекте с замком (ADR 0302): файл уже проверил другой ИИ, а окно
+ * выбора файла закрыто, поэтому открыта, пока человек не выключит её сам. Без замка у Browser - обычная
+ * отправка, выключенная по умолчанию.
+ */
+const CHECKED_FILES: Partial<Record<ConnectorKind, string>> = {
+  browser: 'upload',
+  computer: 'attach_file',
+}
+
+/** Инструменты, которые есть только в проекте с замком: в остальных им нечего делать. */
+const GUARDED_ONLY: Partial<Record<ConnectorKind, readonly string[]>> = {
+  computer: ['attach_file'],
+  workstation: ['check_file', 'checked_files'],
+}
+
+/** Коннекторы, у которых замок меняет инструменты и пояснение. */
+export const GUARDED_KINDS: ReadonlySet<ConnectorKind> = new Set([
+  'browser',
+  'computer',
+  'workstation',
+])
+
+export const isGuardedOnly = (kind: ConnectorKind, tool: string): boolean =>
+  GUARDED_ONLY[kind]?.includes(tool) ?? false
+
+/**
  * Открыт ли инструмент разговору. Обычный разговор - как настроил человек (отправка выключена,
  * пока он не включит; отправка со сверкой - включена). Поручение со своим правилом: drafts -
  * отправки нет вовсе; confirm и free - отправка открыта (каждую по confirm подтверждает человек),
@@ -57,17 +83,23 @@ export const toolOpenFor = (
   return outbound === 'drafts' ? false : (override ?? true)
 }
 
-/** Открыт ли инструмент коннектора разговору: toolOpenFor с настройкой человека и видом отправки. */
+/**
+ * Открыт ли инструмент коннектора разговору: toolOpenFor с настройкой человека и видом отправки.
+ * isGuarded - проект прикладывает только проверенные файлы (ADR 0302).
+ */
 export const isOpenFor = (
   connector: Pick<StoredConnector, 'kind' | 'toolOverrides'>,
   tool: { name: string; access: ToolAccess },
   outbound: GoalOutbound | null,
+  isGuarded = false,
 ): boolean =>
+  (isGuarded || !isGuardedOnly(connector.kind, tool.name)) &&
   toolOpenFor(
     tool.access,
     connector.toolOverrides[tool.name],
     outbound,
-    isCheckedSend(connector.kind, tool.name),
+    isCheckedSend(connector.kind, tool.name) ||
+      (isGuarded && CHECKED_FILES[connector.kind] === tool.name),
   )
 
 /**

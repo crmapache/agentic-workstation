@@ -1,4 +1,4 @@
-import type { EventMessage } from '@agentic-workstation/browser-protocol/protocol'
+import type { EventMessage, BrowserEvents } from '@agentic-workstation/browser-protocol/protocol'
 
 import { tabGone } from './browser-agent-words'
 import type { HubPort } from './browser-hub'
@@ -6,6 +6,7 @@ import { tabKey } from './browser-sessions'
 import type { HeldTab, BrowserSession, BrowserSessions } from './browser-sessions'
 import { appendConsole, consoleEntryOf } from './console-log'
 import type { LoadWaitList } from './load-waits'
+import { chooserOf } from './page-files'
 
 /** Что событиям расширения нужно от агента браузера. */
 export type EventContext = {
@@ -24,6 +25,9 @@ const STOPPED =
 
 const CANCELED =
   'The user pressed Cancel on the "started debugging this browser" bar in Chrome: the browser session ended. Ask the user before using the browser again.'
+
+const ASKS_FOR_FILE =
+  'The page asks for a file, and its file picker does not open in this project: call upload without ref, with files you checked with check_file.'
 
 const leaveRefused = (tabId: number) =>
   `The page in tab ${tabId} has unsaved changes and asked before leaving. It is the user's tab, so the agent stayed on the page. Ask the user before leaving it.`
@@ -64,7 +68,7 @@ export const handleBrowserEvent = (
   } else if (event.name === 'debugger-detached') {
     debuggerDetached(context, profileKey, event.data.tabId, event.data.reason)
   } else if (event.name === 'cdp-event') {
-    cdpEvent(context, profileKey, event.data.tabId, event.data.method, event.data.params)
+    cdpEvent(context, profileKey, event.data)
   } else if (event.name === 'session-stop' && sessions.get(event.data.sessionId)) {
     stopSession(context, event.data.sessionId, STOPPED)
   }
@@ -138,9 +142,7 @@ const debuggerDetached = (
 const cdpEvent = (
   context: EventContext,
   profileKey: string,
-  tabId: number,
-  method: string,
-  params: unknown,
+  { tabId, method, params, frame }: BrowserEvents['cdp-event'],
 ): void => {
   const key = tabKey(profileKey, tabId)
   const held = heldTab(context, profileKey, tabId)
@@ -153,6 +155,13 @@ const cdpEvent = (
   if (method === 'Page.frameNavigated' && isMainFrame(params)) {
     held.tab.refs.clear()
     held.tab.scriptNumbers = undefined
+
+    return
+  }
+
+  if (method === 'Page.fileChooserOpened') {
+    held.tab.chooser = chooserOf(params, frame, context.now()) ?? undefined
+    if (held.tab.chooser && !held.tab.awaitsChooser) held.session.notes.push(ASKS_FOR_FILE)
 
     return
   }

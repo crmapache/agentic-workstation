@@ -1,6 +1,6 @@
 import { it, expect, describe } from 'vitest'
 
-import { sceneOf, stackAt, isSameStack, isKeylessProgram } from './screen-scene'
+import { sceneOf, stackAt, ownersAt, isSameStack, isKeylessProgram } from './screen-scene'
 import type { RawWindow, SceneWindow } from './screen-scene'
 
 const OWN_PID = 100
@@ -90,5 +90,30 @@ describe('screen scene', () => {
     expect(isSameStack([at(1, 0, 0)], [at(1, 0, 1)])).toBe(false)
     expect(isSameStack([at(1, 0, 0)], [at(1, 0, 0), at(2, 0, 0)])).toBe(false)
     expect(isSameStack([], [])).toBe(true)
+  })
+})
+
+// Чьё место на экране (ADR 0302): по программам этих окон ищется окно выбора файла.
+describe('ownersAt', () => {
+  it('окно выбора над обычным окном - обе программы, ниже - уже ничьи', () => {
+    const rows = [
+      raw({ id: 1, pid: 10, isOrdinary: false }),
+      raw({ id: 2, pid: 20 }),
+      raw({ id: 3, pid: 30 }),
+    ]
+
+    expect(ownersAt(rows, OWN_PID, null)).toEqual([10, 20])
+    expect(ownersAt(rows, OWN_PID, { x: 5, y: 5 })).toEqual([10, 20])
+    expect(ownersAt(rows, OWN_PID, { x: 500, y: 5 })).toEqual([])
+  })
+
+  it('своя стрелка ИИ и окна системы без клавиатуры место не занимают', () => {
+    const rows = [
+      raw({ id: 1, pid: OWN_PID, isOrdinary: false, isCaptured: false }),
+      raw({ id: 2, pid: 5, isOrdinary: false, isKeyless: true }),
+      raw({ id: 3, pid: 20 }),
+    ]
+
+    expect(ownersAt(rows, OWN_PID, null)).toEqual([20])
   })
 })

@@ -3,7 +3,7 @@ import { SET_VALUE, setsValue, sameFieldValue, fieldValueRefused } from './field
 import { pickMs, keyGapMs, settleMs } from './human-motion'
 import type { Page } from './page'
 import { click } from './page-click'
-import { callOn, nodeCdp } from './page-nodes'
+import { callOn } from './page-nodes'
 import type { Point, Target } from './page-nodes'
 import { wheel, moveTo, viewportOf } from './page-pointer'
 import { aimOf, revealByHand } from './page-reveal'
@@ -240,20 +240,4 @@ const viewportCenter = async (page: Page): Promise<Point> => {
   const { width, height } = await viewportOf(page)
 
   return { x: Math.round(width / 2), y: Math.round(height / 2) }
-}
-
-const IS_FILE_INPUT = `function () {
-  return this instanceof HTMLInputElement && this.type === 'file'
-}`
-
-/**
- * Файлы с диска в поле выбора файла - без системного окна. Сначала - что элемент на месте и
- * это поле файла: по устаревшей ссылке файл ушёл бы в чужое поле.
- */
-export const uploadFiles = async (page: Page, ref: string, files: readonly string[]) => {
-  if (!(await callOn<boolean>(page, ref, IS_FILE_INPUT))) {
-    throw new BrowserError('bad-request', `Element ${ref} is not a file input.`)
-  }
-
-  await nodeCdp(page, ref, 'DOM.setFileInputFiles', { files: [...files] })
 }

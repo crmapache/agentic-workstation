@@ -4,6 +4,8 @@ import type { AgentEventContract, AgentInvokeContract } from './agent.contract'
 import { AGENT_EVENTS, AGENT_CHANNELS } from './agent.contract'
 import type { ArtifactsEventContract, ArtifactsInvokeContract } from './artifacts.contract'
 import { ARTIFACTS_EVENTS, ARTIFACTS_CHANNELS } from './artifacts.contract'
+import type { AttachmentsEventContract, AttachmentsInvokeContract } from './attachments.contract'
+import { ATTACHMENTS_EVENTS, ATTACHMENTS_CHANNELS } from './attachments.contract'
 import type { CalendarEventContract, CalendarInvokeContract } from './calendar.contract'
 import { CALENDAR_EVENTS, CALENDAR_CHANNELS } from './calendar.contract'
 import type { ClaudeComposerInvokeContract } from './claude-composer.contract'
@@ -99,6 +101,7 @@ export type AreaInvokeContract = AgentInvokeContract &
   ClaudeSearchInvokeContract &
   FsPathsInvokeContract &
   FileOpsInvokeContract &
+  AttachmentsInvokeContract &
   FavoritesInvokeContract &
   LocalHistoryInvokeContract &
   ProjectSyncInvokeContract &
@@ -136,6 +139,7 @@ export type AreaEventContract = AgentEventContract &
   ClaudePanelEventContract &
   ClaudeSearchEventContract &
   ProjectSyncEventContract &
+  AttachmentsEventContract &
   FavoritesEventContract &
   LocalHistoryEventContract &
   GitChangesEventContract &
@@ -176,6 +180,7 @@ export const AREA_CHANNELS = {
   ...CLAUDE_SEARCH_CHANNELS,
   ...FS_PATHS_CHANNELS,
   ...FILE_OPS_CHANNELS,
+  ...ATTACHMENTS_CHANNELS,
   ...FAVORITES_CHANNELS,
   ...LOCAL_HISTORY_CHANNELS,
   ...PROJECT_SYNC_CHANNELS,
@@ -216,6 +221,7 @@ export const AREA_EVENTS = {
   ...CLAUDE_PANEL_EVENTS,
   ...CLAUDE_SEARCH_EVENTS,
   ...PROJECT_SYNC_EVENTS,
+  ...ATTACHMENTS_EVENTS,
   ...FAVORITES_EVENTS,
   ...LOCAL_HISTORY_EVENTS,
   ...GIT_CHANGES_EVENTS,

@@ -846,7 +846,19 @@
       "deepgram": "Deepgram was not answering",
       "shutdown": "the IDE closed"
     },
-    "voice": "By voice"
+    "voice": "By voice",
+    "checkedFile": {
+      "title": "File to send",
+      "name": "File",
+      "recipient": "For",
+      "what": "The AI says it is",
+      "seen": "What the check found",
+      "status": {
+        "ready": "Checked",
+        "refused": "Not passed",
+        "unchecked": "Not checked"
+      }
+    }
   },
   "pending": {
     "more_one": "{{count}} more after this",

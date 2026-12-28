@@ -72,7 +72,12 @@ export const computerSendTool = (
       )
     }
 
-    const request = { text, files: stringListArg(args, 'files'), at, expect, chord }
+    const named = stringListArg(args, 'files')
+    // В проекте с замком - только проверенные файлы, чьи карточки человек уже видел (ADR 0302).
+    const files = call.files
+      ? (await call.files.takeApproved(named)).map((entry) => entry.name)
+      : named
+    const request = { text, files, at, expect, chord }
 
     return answer(await agent.send(deskCall(call, stepOf(args, 'send')), request))
   },

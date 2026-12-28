@@ -39,6 +39,12 @@ const SRCDOC_ATTEMPTS = 3
 const CLOSE_WAIT_MS = 1_000
 
 /**
+ * Страница просит файл, а окно выбора Chrome придержал: IDE сама положит туда проверенный (ADR 0302).
+ * Единственное событие, которое нужно и из фреймов других процессов: форма с файлом бывает в iframe.
+ */
+const FILE_CHOOSER = 'Page.fileChooserOpened'
+
+/**
  * События CDP, которые нужны IDE: консоль (инструмент console), загрузка страницы (ожидание
  * после перехода) и диалоги alert/confirm (иначе страница встанет). Остальное - не пересылать.
  */
@@ -49,6 +55,7 @@ const FORWARDED = new Set([
   'Page.loadEventFired',
   'Page.frameNavigated',
   'Page.javascriptDialogOpening',
+  FILE_CHOOSER,
 ])
 
 /**
@@ -90,7 +97,16 @@ export class Debuggers {
         return
       }
 
-      // События фреймов других процессов IDE не нужны: консоль, загрузка и диалоги - главного.
+      if (sessionId !== undefined && method === FILE_CHOOSER) {
+        const frame = this.children.frameOf(tabId, sessionId)
+
+        if (frame)
+          this.emit({ type: 'event', name: 'cdp-event', data: { tabId, method, params, frame } })
+
+        return
+      }
+
+      // Остальные события фреймов других процессов IDE не нужны: консоль, загрузка и диалоги - главного.
       if (sessionId === undefined && FORWARDED.has(method)) {
         this.emit({ type: 'event', name: 'cdp-event', data: { tabId, method, params } })
       }

@@ -9,6 +9,7 @@ import { parseChord, PLATFORM_KEYMAP } from './computer-keys'
 import { HOLD_IDLE_MS, SCREEN_REST_MS } from './computer.constants'
 import type * as Constants from './computer.constants'
 import type { Point, InputDriver } from './computer.types'
+import { FileGuard } from './file-guard'
 import type { KeyApp, KeyTarget } from './key-target'
 import type { SceneWindow } from './screen-scene'
 import type { SecretDecide } from './secret-typing'
@@ -127,12 +128,22 @@ const machine = () => {
     })
   const desk = new ComputerDesk(() => undefined, clock)
   const finished: string[] = []
+  const hand = new ComputerHand(input, {
+    random: () => 0.5,
+    now: () => 0,
+    sleep: () => Promise.resolve(),
+  })
+  /** Открыто ли у приложения впереди окно выбора файла. */
+  const dialog = { isOpen: false }
   const agent = new ComputerAgent({
     desk,
-    hand: new ComputerHand(input, {
-      random: () => 0.5,
-      now: () => 0,
-      sleep: () => Promise.resolve(),
+    hand,
+    files: new FileGuard({
+      panel: { hasFocus: () => dialog.isOpen, isAt: () => dialog.isOpen },
+      hand,
+      keys: PLATFORM_KEYMAP,
+      hasGoToFolder: true,
+      elementAt: undefined,
     }),
     access: () => ({ supported: true, needsPermissions: true, accessibility: true, screen: true }),
     passThrough: () => undefined,
@@ -152,6 +163,7 @@ const machine = () => {
 
   return {
     agent,
+    dialog,
     finished,
     desk,
     presses,

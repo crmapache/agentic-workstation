@@ -3,6 +3,7 @@ import type { ConnectorsState, ConnectorInProject } from '@shared/connectors'
 
 import { withInProject } from './connector-in-project'
 import type { ConnectorRegistry } from './connector-registry'
+import { GUARDED_KINDS } from './outbound-gate'
 
 /** Что словам человека нужно от сервиса коннекторов: реестр и весть «сервер поменялся». */
 export type WordsHost = {
@@ -48,6 +49,16 @@ export class ConnectorWords {
     await registry.update(id, { aliases: kept })
 
     return this.host.changedServer(id)
+  }
+
+  /**
+   * Замок проекта закрыли или сняли (ADR 0302): у коннекторов, которые прикладывают файлы, другие
+   * инструменты и пояснение.
+   */
+  filesGuarded(): void {
+    for (const { id, kind } of this.host.registry.connectors) {
+      if (GUARDED_KINDS.has(kind)) this.host.changedServer(id)
+    }
   }
 
   /** Инструкции и профиль Chrome коннектора в проекте. Пустые - запись стирается. */

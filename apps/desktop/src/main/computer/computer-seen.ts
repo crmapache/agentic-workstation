@@ -93,6 +93,10 @@ export const glance = (witness: ScreenWitness, now: number): Glance => {
   }
 }
 
+/** Сколько мс назад был последний ввод мыши и клавиатуры (и руки ИИ); не знаем - null. */
+export const quietSince = ({ inputAt }: Glance, now: number): number | null =>
+  inputAt === null ? null : now - inputAt
+
 /**
  * Почему снимок не годится для действия, не глядя на экран: его нет, после него была пауза или
  * перерыв (человек мог работать сам), дисплей уже не тот. Годится - null.

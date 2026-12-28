@@ -42,6 +42,9 @@ export const QUERY_KEYS = {
   /** Артефакты (ADR 0278): полка и страницы, которые пишет ИИ. */
   artifacts: ['artifacts', 'state'],
   settingsSync: ['settings-sync'] as const,
+  /** Файлы, которые ИИ прикладывает людям (ADR 0302): закрытые проекты и карточка файла. */
+  attachmentGuard: ['attachments', 'guard'] as const,
+  attachmentCard: (id: string) => ['attachments', 'card', id],
   bigItems: ['big-items'] as const,
   /** Версии артефакта; показанная - в ключе: вернули другую - список свежий. */
   artifactVersions: (id: string, shown: string) => ['artifacts', 'versions', id, shown],

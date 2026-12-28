@@ -13,6 +13,7 @@ import { startSyncedBooks } from './synced-books'
 import type { SyncedBooks } from './synced-books'
 import { artifactConfirm } from './artifacts/artifact-confirm'
 import { artifactsPort } from './artifacts/artifact-port'
+import type { AttachmentsRuntime } from './attachments/attachment-setup'
 import type { CalendarRuntime } from './calendar/calendar-setup'
 import { startCalendar } from './calendar/calendar-setup'
 import type { ClaudeService } from './claude/claude-service'
@@ -108,6 +109,8 @@ export type IdeFeatures = {
   harness: HarnessService
   /** Книги облачного аккаунта: хранилище, артефакты, настройки и само облако. */
   synced: SyncedBooks
+  /** Файлы, которые ИИ прикладывает людям: замок проектов и проверка (ADR 0302). */
+  attachments: AttachmentsRuntime
   /** Выход из IDE: связь с телефонами гаснет, прогоны пишутся остановленными, база закрывается. */
   shutdown: () => Promise<void>
 }
@@ -167,13 +170,13 @@ export const startIdeFeatures = async (setup: {
     },
     onCall: (call) => {
       computer.callChanged(call)
-      setup.connectors.browserTalk.changed(call?.conversationId ?? null)
+      setup.connectors.browserBridge.talk.changed(call?.conversationId ?? null)
     },
     onEnded: (call, reason) => computer.callEnded(call, reason),
   })
 
   wireWalkthrough({ computer, voice, panels: () => panelsPort(claude, setup.panels), isReady })
-  const { commitPush, harness } = await startServiceDesks({ ...setup, idePrefs })
+  const { commitPush, harness, attachments } = await startServiceDesks({ ...setup, idePrefs })
   const scenarios = await startScenarios({
     ...setup,
     providers: [...runners.values()],
@@ -304,7 +307,7 @@ export const startIdeFeatures = async (setup: {
   }
   taps.onRun = (run) => remote.runChanged(run)
   statistics.observe('claude', claude.getState())
-  eraseChatTraces({ ...setup, stats: statistics.stats, inbox: automation.inbox })
+  eraseChatTraces({ ...setup, ...statistics, ...automation, files: attachments.service })
 
   return {
     scenarios,
@@ -322,6 +325,7 @@ export const startIdeFeatures = async (setup: {
     calendar,
     harness,
     synced,
+    attachments,
     observeState: (provider, state) => {
       secrets.observe(provider, state)
       voice.service.state(provider, state)
@@ -335,7 +339,7 @@ export const startIdeFeatures = async (setup: {
       voice.service.feed(patch)
 
       tellComputer(computer, patch)
-      setup.connectors.browserTalk.heard(patch)
+      setup.connectors.browserBridge.talk.heard(patch)
     },
     observeCall: (call) => remote.called(call),
     projectsChanged: () => {

@@ -12,7 +12,7 @@ import { EventLine } from './EventLine'
 import { ShellItem } from './ShellItem'
 import { StubItem } from './StubItem'
 import { ThinkingItem } from './ThinkingItem'
-import { ToolItem } from './ToolItem'
+import { ToolStep } from './ToolStep'
 import { TurnLine } from './TurnLine'
 import { UserItem } from './UserItem'
 
@@ -65,7 +65,7 @@ export const FeedItemView = memo(
       case 'thinking':
         return <ThinkingItem item={item} />
       case 'tool':
-        return <ToolItem item={item} steps={steps} fleet={actions?.fleet} />
+        return <ToolStep item={item} steps={steps} fleet={actions?.fleet} />
       case 'shell':
         return <ShellItem item={item} />
       case 'turn':

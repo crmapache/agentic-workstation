@@ -42,6 +42,8 @@ export type FeedRow =
   | { kind: 'artifact'; id: string; item: ToolFeedItem }
   /** Страница, которую агент сохранил (ADR 0278): карточка с обложкой у последнего сохранения. */
   | { kind: 'page'; id: string; item: ToolFeedItem; artifactId: string }
+  /** Файл, который ИИ проверил, чтобы приложить людям (ADR 0302): человек видит, что уйдёт. */
+  | { kind: 'file'; id: string; item: ToolFeedItem; attachmentId: string }
   | { kind: 'question'; id: string; item: ToolFeedItem }
   | { kind: 'turn'; id: string; item: TurnFeedItem }
   | { kind: 'notice'; id: string; item: NoticeFeedItem }

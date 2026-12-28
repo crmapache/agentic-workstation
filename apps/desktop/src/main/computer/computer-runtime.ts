@@ -41,6 +41,7 @@ import { grabRegion, listDisplays } from './computer-screen'
 import { CURSOR_MARK_FILE } from './computer.constants'
 import type { SystemCursor } from './computer.types'
 import { macKeys } from './mac-keys'
+import { systemFileGuard } from './system-file-guard'
 import {
   fileMark,
   createWindowsCursor,
@@ -131,15 +132,18 @@ export class ComputerRuntime {
           this.marks.hiddenFromShot(() => this.panel.hiddenFromShot(shoot)),
         ),
       )
+    // Отправку людям код держит только у поручения без человека (ADR 0247): спрашивает стол.
+    const hand = new ComputerHand(
+      withPointer(input, this.pointer),
+      LIVE_MOTION,
+      PLATFORM_KEYMAP,
+      () => this.desk.guardsSends,
+    )
+
     this.agent = new ComputerAgent({
       desk: this.desk,
-      // Отправку людям код держит только у поручения без человека (ADR 0247): спрашивает стол.
-      hand: new ComputerHand(
-        withPointer(input, this.pointer),
-        LIVE_MOTION,
-        PLATFORM_KEYMAP,
-        () => this.desk.guardsSends,
-      ),
+      hand,
+      files: systemFileGuard(hand, input.elementAt),
       // Каждый вызов - свежие разрешения: человек мог снять их посреди работы, а macOS тогда
       // молча выбрасывает события, и рука думала бы, что действует.
       access: () => this.recheck(),

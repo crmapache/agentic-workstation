@@ -148,7 +148,8 @@ const uiaPort = () => (uia ??= loadUiaPort(winNative))
 
 const winNative = () => (native ??= loadWinNative())
 
-const toPixels = (at: Point) =>
+/** Точка экрана Electron - пикселями Windows: у каждого монитора свой масштаб. */
+export const toPixels = (at: Point) =>
   screen.dipToScreenPoint({ x: Math.round(at.x), y: Math.round(at.y) })
 
 /**

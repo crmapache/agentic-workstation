@@ -1,5 +1,6 @@
 import { useAccountSync } from '../../state/account.queries'
 import { useArtifactsSync } from '../../state/artifacts.queries'
+import { useAttachmentEvents } from '../../state/attachments.queries'
 import { useCalendarSync } from '../../state/calendar.queries'
 import { useCloudSync } from '../../state/cloud.queries'
 import { useComputerReturnSync } from '../../state/computer-return.hooks'
@@ -77,6 +78,7 @@ export const MainProcessSync = () => {
   useCloudSync()
   useArtifactsSync()
   useSettingsSyncEvents()
+  useAttachmentEvents()
   useCalendarSync()
   useHarnessSync()
   useConnectionsSync()

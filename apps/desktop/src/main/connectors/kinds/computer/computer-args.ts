@@ -29,6 +29,7 @@ export const deskCall = (call: NativeCall, step: DeskStep): DeskCall => ({
   step,
   signal: call.signal,
   guardsSends: guardsSends(call.launch?.outbound),
+  files: call.files ?? undefined,
 })
 
 /** Слова модели о шаге не длиннее этого: строка капсулы одна. */

@@ -3,6 +3,7 @@ import type { Tool, CallToolResult } from '@modelcontextprotocol/sdk/types.js'
 
 import { toolJson, toolError, SignedOutError } from '../connector-source'
 import type { SourceTool, SourceLaunch, ConnectorSource } from '../connector-source'
+import type { AttachmentDesk, AttachmentLink } from '../../attachments/attachment-desk'
 import type { SecretsLink } from '../../secrets/secrets-link'
 
 /** Аргументы вызова не те: модель увидит текст и поправит вызов. */
@@ -12,12 +13,14 @@ export class ArgumentError extends Error {}
  * Чей вызов: процесс разговора (вызов не через шлюз - null) и отмена провайдером. Нужен
  * инструментам, которые держат что-то на разговор, - сессии браузера. secrets - хранилище
  * секретов (ADR 0168) у источников, чьи инструменты подставляют значения по ссылке (Browser,
- * Computer Use); у остальных его нет.
+ * Computer Use); у остальных его нет. files - стол проверенных файлов (ADR 0302): есть только в
+ * проекте, откуда уходят одни проверенные файлы.
  */
 export type NativeCall = {
   launch: SourceLaunch | null
   signal: AbortSignal | undefined
   secrets?: SecretsLink | null | undefined
+  files?: AttachmentDesk | null | undefined
 }
 
 /**
@@ -52,6 +55,8 @@ export type NativeHooks = {
   dispose?: () => Promise<void>
   /** Хранилище секретов: инструменты источника подставляют значения по ссылке (ADR 0168). */
   secrets?: SecretsLink | null | undefined
+  /** Полка проверенных файлов: в проекте с замком источник прикладывает только с неё (ADR 0302). */
+  attachments?: AttachmentLink | null | undefined
 }
 
 /** Ошибки, текст которых модели полезен: неверные аргументы и отказ сервиса. */
@@ -97,6 +102,7 @@ export class NativeSource<Api> implements ConnectorSource {
         launch: launch ?? null,
         signal,
         secrets: this.hooks.secrets ?? null,
+        files: this.hooks.attachments?.deskFor(launch) ?? null,
       })
 
       return value instanceof ToolOutput ? value.result : toolJson(value)

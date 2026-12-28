@@ -24,6 +24,9 @@ export type SettingRowProps = {
   children: ReactNode
 }
 
+/** Строка проекта в разделе Attachments (ADR 0302). */
+export type GuardRowProps = { projectPath: string; isGuarded: boolean }
+
 export type SoundRowProps = {
   event: SoundEvent
   isOn: boolean

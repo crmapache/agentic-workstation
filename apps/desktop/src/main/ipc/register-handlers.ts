@@ -3,6 +3,7 @@ import { shell } from 'electron'
 import type { ApplicationMenu } from '../menu'
 import type { SyncedBooks } from '../synced-books'
 import type { ArtifactsRuntime } from '../artifacts/artifact-setup'
+import type { AttachmentsRuntime } from '../attachments/attachment-setup'
 import type { CalendarRuntime } from '../calendar/calendar-setup'
 import type { ClaudeService } from '../claude/claude-service'
 import type { CliUpdatesService } from '../cli-updates/cli-updates-service'
@@ -41,6 +42,7 @@ import { createAccountHandlers } from './account-handlers'
 import { createAccountsHandlers } from './accounts-handlers'
 import { createAgentHandlers } from './agent-handlers'
 import { createArtifactsHandlers } from './artifacts-handlers'
+import { createAttachmentsHandlers } from './attachments-handlers'
 import { createCalendarHandlers } from './calendar-handlers'
 import { createClaudeHandlers } from './claude-handlers'
 import { createClaudePanelHandlers } from './claude-panel-handlers'
@@ -88,6 +90,7 @@ type Services = HandlerContext & {
   files: FileOpsService
   /** Избранное проектов (ADR 0266): вид Favorites левой панели. */
   favorites: FavoritesService
+  attachments: AttachmentsRuntime
   updates: UpdateService
   search: SearchService
   claude: ClaudeService
@@ -173,6 +176,7 @@ export const createInvokeHandlers = (services: Services): InvokeHandlers => {
     ...createFsHandlers(workspace, search),
     ...createFileOpsHandlers(workspace, services.files),
     ...createFavoritesHandlers(workspace, services.favorites),
+    ...createAttachmentsHandlers(services.attachments),
     ...createLocalHistoryHandlers(workspace, history),
     ...createSoundsHandlers(services.sounds),
     ...createMemorySaverHandlers(services.memorySaver),

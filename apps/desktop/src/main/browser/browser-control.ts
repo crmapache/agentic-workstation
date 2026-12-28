@@ -1,6 +1,7 @@
 import { isAgentGroup } from '@agentic-workstation/browser-protocol/protocol'
 import type { BrowserMethod, BrowserMethods } from '@agentic-workstation/browser-protocol/protocol'
 
+import type { AgentCall } from './browser-agent.types'
 import { BrowserError, frameBlockedText } from './browser-error'
 import type { HubPort } from './browser-hub'
 import { tabKey } from './browser-sessions'
@@ -10,6 +11,7 @@ import type { Pace, Motion } from './human-motion'
 import type { LoadWaitList } from './load-waits'
 import { Page } from './page'
 import { settleDocument } from './page-documents'
+import { freeFileChooser, holdFileChooser } from './page-files'
 import { sitePace } from './site-pace'
 import { thaw } from './tab-thaw'
 
@@ -41,8 +43,15 @@ const offLimits = (tab: HeldTab, reason: string) =>
 export class TabControl {
   constructor(private readonly deps: ControlDeps) {}
 
-  /** Вкладка для вызова инструмента: разбужена, отладчик подключается, если его ещё нет. */
-  async attach(session: BrowserSession, tab: HeldTab, signal?: AbortSignal): Promise<Page> {
+  /**
+   * Вкладка для вызова инструмента: разбужена, отладчик подключается, если его ещё нет. В проекте с
+   * замком (guardsFiles, ADR 0302) окно выбора файла в ней придержано.
+   */
+  async attach(
+    session: BrowserSession,
+    tab: HeldTab,
+    { signal, guardsFiles = false }: Pick<AgentCall, 'signal' | 'guardsFiles'>,
+  ): Promise<Page> {
     const page = new Page(
       this.deps.hub,
       tab,
@@ -58,10 +67,13 @@ export class TabControl {
     )
 
     tab.lastUsed = this.deps.now()
+    tab.guardsFiles = guardsFiles
 
     if (!tab.attached) await this.connect(session, tab, signal)
 
     await thaw(this.deps.hub, tab)
+    if (tab.guardsFiles) await holdFileChooser(page)
+    else if (tab.holdsChooser) await freeFileChooser(page)
     await settleDocument(page)
 
     return page
@@ -208,6 +220,7 @@ export class TabControl {
 
     tab.attached = true
     tab.offline = false
+    tab.holdsChooser = false
 
     for (const method of DOMAINS) await this.cdpQuiet(tab, method)
 

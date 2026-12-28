@@ -1,4 +1,6 @@
+import { toShot } from './computer-geometry'
 import type { Seen } from './computer-seen'
+import type { Point } from './computer.types'
 import type { Frame } from './screen-settle'
 
 /**
@@ -18,6 +20,17 @@ export class ShotMemory {
 
   pixelsOf(key: string): Frame | undefined {
     return this.pixels.get(key)
+  }
+
+  /** Точки экрана - в пиксели последнего снимка; снимка нет или точка на другом дисплее - null. */
+  toPixels(key: string, points: readonly Point[]): Point[] | null {
+    const frame = this.seen.get(key)?.frame
+
+    if (!frame) return null
+
+    const pixels = points.map((point) => toShot(frame, point))
+
+    return pixels.every((pixel) => pixel !== null) ? pixels : null
   }
 
   /** Модель получила снимок: он и есть то, что она видела. */

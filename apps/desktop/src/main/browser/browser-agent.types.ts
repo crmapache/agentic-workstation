@@ -15,6 +15,8 @@ export type AgentCall = {
   signal?: AbortSignal | undefined
   /** Профиль, закреплённый за процессом (ADR 0114): главнее названного моделью и проектного. */
   pinnedProfile?: string | null | undefined
+  /** Проект разговора прикладывает только проверенные файлы (ADR 0302). */
+  guardsFiles?: boolean | undefined
   /** Имя сессии в окне расширения; нет - имя проекта. У проверок заданий своё (ADR 0241). */
   title?: string | undefined
 }

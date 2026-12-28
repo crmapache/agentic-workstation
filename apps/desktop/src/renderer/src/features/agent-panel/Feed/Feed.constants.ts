@@ -42,6 +42,7 @@ export const ROW_RHYTHM: Record<FeedRow['kind'], RowRhythm> = {
   plan: 'block',
   artifact: 'block',
   page: 'block',
+  file: 'block',
   question: 'block',
   shell: 'block',
   compact: 'block',

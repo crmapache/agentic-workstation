@@ -1,6 +1,8 @@
 import type { CapsuleView, CapsuleActivity } from '@shared/computer'
 import type { ProviderId } from '@shared/providers'
 
+import type { FileRules } from './file-guard'
+
 /** Шаг вызова для строки капсулы: слова модели о нём или само действие. */
 export type DeskStep = Exclude<CapsuleActivity, { kind: 'said' }>
 
@@ -26,6 +28,8 @@ export type DeskCall = {
    * пояснение.
    */
   guardsSends?: boolean | undefined
+  /** Проект прикладывает только проверенные файлы (ADR 0302); нет - файлы выбирает сама модель. */
+  files?: FileRules | undefined
   /**
    * Только взгляд на экран (снимок, его область): мышь и клавиатуру он не трогает и экран у человека
    * не берёт (ADR 0253) - капсула и стрелка встают с первым действием, а не пока модель решает.

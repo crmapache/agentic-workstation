@@ -106,3 +106,9 @@ export const updateCheckNote = (
 
   return t('settings.updates.auto')
 }
+
+/** Проекты раздела Attachments: открытые вкладками и закрытые, где стоит замок. */
+export const guardRows = (
+  projects: readonly { rootPath: string }[],
+  guarded: readonly string[],
+): string[] => [...new Set([...projects.map(({ rootPath }) => rootPath), ...guarded])]

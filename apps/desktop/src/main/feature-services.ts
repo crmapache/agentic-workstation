@@ -24,4 +24,5 @@ export const featureServices = (features: IdeFeatures) => ({
   artifacts: features.synced.artifacts,
   settingsSync: features.synced.settings,
   space: features.synced,
+  attachments: features.attachments,
 })

@@ -1,6 +1,7 @@
 import { numberArg, stringArg, booleanArg, ToolOutput, NativeSource } from '../native-tools'
 import type { NativeTool } from '../native-tools'
 import { SECRET_PROPERTY } from '../browser/browser-secret'
+import type { AttachmentLink } from '../../../attachments/attachment-desk'
 import type { ComputerAgent } from '../../../computer/computer-agent'
 import type { ComputerAnswer } from '../../../computer/computer-agent.types'
 import { ComputerError } from '../../../computer/computer-error'
@@ -17,6 +18,7 @@ import {
   DONE_PROPERTY,
   POINT_PROPERTIES,
 } from './computer-args'
+import { computerAttachTool } from './computer-attach-tool'
 import { computerSendTool } from './computer-send-tool'
 import {
   runSteps,
@@ -238,6 +240,7 @@ const TOOLS: readonly NativeTool<ComputerAgent>[] = [
       return answer(await agent.openApp(deskCall(call, stepOf(args, 'open_app', name)), name))
     },
   },
+  computerAttachTool(answer, AFTER),
   computerSendTool(answer, AFTER),
 ]
 
@@ -252,9 +255,11 @@ export const createComputerSource = (
   agent: ComputerAgent,
   idle: () => void,
   secrets: SecretsLink | null = null,
+  attachments: AttachmentLink | null = null,
 ) =>
   new NativeSource(COMPUTER_TOOLS, agent, [ComputerError, SecretError], {
     secrets,
+    attachments,
     release: (launch) => agent.release(launch.conversationId ?? launch.id),
     idle: (conversationId) => agent.idle(conversationId),
     endConversation: (conversationId) => agent.endConversation(conversationId),

@@ -3,6 +3,7 @@ import type { SessionSummary } from '@agentic-workstation/browser-protocol/proto
 import type { DraftBook } from '../send-gate/send-drafts'
 import type { ConsoleEntry } from './console-log'
 import type { Point } from './human-motion'
+import type { FileChooser } from './page-files'
 import type { PagePicture } from './page-point'
 import type { PageLines, AttachedFile } from './page-send'
 import { RefBook, newRefNumbers } from './ref-book'
@@ -68,6 +69,17 @@ export type HeldTab = {
   seen?: PageLines | undefined
   /** Черновики сообщений людям: переписка, какой модель её прочла до набора (ADR 0240, 0255). */
   drafts?: DraftBook | undefined
+  /**
+   * Проект разговора прикладывает только проверенные файлы (ADR 0302): окно выбора файла в этой
+   * вкладке Chrome придерживает и сообщает о просьбе страницы (page-files.ts).
+   */
+  guardsFiles?: boolean | undefined
+  /** Chrome уже придерживает окно выбора в главной сессии; отладчик подключили заново - нет. */
+  holdsChooser?: boolean | undefined
+  /** Страница просит файл: окно выбора не открылось, ответит upload. */
+  chooser?: FileChooser | undefined
+  /** upload сам нажал кнопку и ждёт просьбы: говорить о ней модели незачем. */
+  awaitsChooser?: boolean | undefined
   /** Файлы, положенные в поле загрузки с начала черновика, - путь и версия (ADR 0240). */
   attachedFiles?: AttachedFile[] | undefined
 }

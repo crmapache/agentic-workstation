@@ -1,10 +1,10 @@
 import type { ComputerPermission } from '@shared/computer'
 
-import { isMultiline } from '../browser/typed-lines'
 import { assertComputerAccess } from './computer-access'
 import type { Aim, ComputerPort, ComputerAnswer } from './computer-agent.types'
 import { openApp } from './computer-apps'
 import {
+  pointerOf,
   pausedNote,
   scrollNote,
   waitedNote,
@@ -25,6 +25,7 @@ import {
   glance,
   outdated,
   LOOK_AGAIN,
+  quietSince,
   SHOOT_AGAIN,
   changedSince,
   isTouchedSince,
@@ -39,11 +40,15 @@ import { waitPlan, AFTER_OPEN, AFTER_ACTION } from './screen-settle'
 import { secretHands, typeSecretAt } from './secret-typing'
 import type { SecretDecide } from './secret-typing'
 import { ShotMemory } from './shot-memory'
+import { typedNote } from './typed-note'
 
 const MISMATCH_NEXT = 'Look at this screenshot before you click again.'
 
 /** Клавиатуре точка не нужна: под капсулой она не бьёт никогда, а сверяются окна перед ней. */
 const NOWHERE = (): Point[] => []
+
+/** Куда бьёт мышь: точка снимка модели - точкой экрана. */
+const aimedAt = (at: Point) => (frame: ShotFrame) => [toScreen(frame, at.x, at.y)]
 
 /**
  * Computer Use (ADR 0057): снимки экрана и действия настоящими мышью и клавиатурой от имени
@@ -105,11 +110,12 @@ export class ComputerAgent {
     at: { x: number; y: number },
     options: { button: MouseButton; count: number; chord: KeyChord | null; expect?: string },
   ): Promise<ComputerAnswer> {
-    const target = (frame: ShotFrame) => [toScreen(frame, at.x, at.y)]
-
-    return this.act(call, target, async (frame, signal) => {
+    return this.act(call, aimedAt(at), async (frame, signal) => {
       const point = toScreen(frame, at.x, at.y)
       const modifiers = options.chord?.modifiers ?? []
+
+      if (call.files) await this.port.files.beforeClick(call.files, point)
+
       const seen = await this.port.hand.click(
         point,
         frame.display.bounds,
@@ -122,9 +128,7 @@ export class ComputerAgent {
   }
 
   move(call: DeskCall, at: { x: number; y: number }): Promise<ComputerAnswer> {
-    const target = (frame: ShotFrame) => [toScreen(frame, at.x, at.y)]
-
-    return this.act(call, target, async (frame, signal) => {
+    return this.act(call, aimedAt(at), async (frame, signal) => {
       await this.port.hand.hover(toScreen(frame, at.x, at.y), frame.display.bounds, signal)
 
       return `The pointer is at (${at.x}, ${at.y}).`
@@ -144,6 +148,8 @@ export class ComputerAgent {
     return this.act(call, ends, async (frame, signal) => {
       const [start, end] = ends(frame) as [Point, Point]
 
+      if (call.files) this.port.files.beforeDrag(start, end)
+
       await this.port.hand.drag(start, end, frame.display.bounds, signal)
 
       return `Dragged from (${from.x}, ${from.y}) to (${to.x}, ${to.y}).`
@@ -155,13 +161,11 @@ export class ComputerAgent {
     at: { x: number; y: number },
     by: { down: number; right: number },
   ): Promise<ComputerAnswer> {
-    const target = (frame: ShotFrame) => [toScreen(frame, at.x, at.y)]
-
     return this.act(
       call,
-      target,
+      aimedAt(at),
       async (frame, signal) => {
-        const [point] = target(frame) as [Point]
+        const point = toScreen(frame, at.x, at.y)
 
         await this.port.hand.scroll(point, frame.display.bounds, by.down, by.right, signal)
 
@@ -177,14 +181,12 @@ export class ComputerAgent {
    */
   type(call: DeskCall, text: string, submit: boolean): Promise<ComputerAnswer> {
     return this.act(call, NOWHERE, async (_frame, signal) => {
+      if (call.files) this.port.files.beforeTyping()
+
       this.sender.beforeTyping(call.key, text)
       await this.port.hand.type(text, signal, submit)
 
-      if (submit) return `Typed ${text.length} characters and pressed Return.`
-
-      const lines = isMultiline(text) ? '; line breaks went in as Shift+Return' : ''
-
-      return `Typed ${text.length} characters${lines}. Check the field in this screenshot: the text, the lines, the right chat. A message to people goes only with send, after the user approves this text.`
+      return typedNote(text, submit)
     })
   }
 
@@ -214,10 +216,17 @@ export class ComputerAgent {
 
   key(call: DeskCall, chord: KeyChord, label: string, repeat: number): Promise<ComputerAnswer> {
     return this.act(call, NOWHERE, async (_frame, signal) => {
+      if (call.files) await this.port.files.beforeKey(call.files, chord)
+
       await this.port.hand.press(chord, repeat, signal)
 
       return repeat > 1 ? `Pressed ${label} ${repeat} times.` : `Pressed ${label}.`
     })
+  }
+
+  /** Выбрать проверенную копию файла в открытом окне выбора (ADR 0302): путь набирает IDE. */
+  attach(call: DeskCall, path: string, name: string): Promise<ComputerAnswer> {
+    return this.act(call, NOWHERE, (_frame, signal) => this.port.files.attach(path, name, signal))
   }
 
   /** Запустить приложение или вывести его вперёд: open -a на маке, меню «Пуск» на Windows. */
@@ -272,20 +281,12 @@ export class ComputerAgent {
    * получает в координатах своего снимка. Снимка нет или точка на другом дисплее - null.
    */
   pixelsOf(key: string, points: readonly Point[]): Point[] | null {
-    const frame = this.memory.seenBy(key)?.frame
-
-    if (!frame) return null
-
-    const pixels = points.map((point) => toShot(frame, point))
-
-    return pixels.every((pixel) => pixel !== null) ? pixels : null
+    return this.memory.toPixels(key, points)
   }
 
   /** Сколько мс назад был последний ввод мыши и клавиатуры (и руки ИИ); не знаем - null. */
   quietMs(): number | null {
-    const { inputAt } = this.glance()
-
-    return inputAt === null ? null : LIVE_MOTION.now() - inputAt
+    return quietSince(this.glance(), LIVE_MOTION.now())
   }
 
   /**
@@ -439,19 +440,12 @@ export class ComputerAgent {
   private pick(call: DeskCall, number: number | null): Display {
     const last = this.memory.seenBy(call.key)?.frame.display.id
 
-    return displayToShoot(orderedDisplays(), number, last, number === null ? this.pointer() : null)
-  }
-
-  /**
-   * Где мышь - для подписи к снимку и выбора дисплея. Не узнать (экран блокировки Windows) - не
-   * беда: снимок важнее подписи.
-   */
-  private pointer(): { x: number; y: number } | null {
-    try {
-      return this.port.hand.cursor()
-    } catch {
-      return null
-    }
+    return displayToShoot(
+      orderedDisplays(),
+      number,
+      last,
+      number === null ? pointerOf(this.port.hand) : null,
+    )
   }
 
   /** Снимок сразу, без ожидания. */
@@ -464,7 +458,7 @@ export class ComputerAgent {
    * действия: о прокрутке говорится там, где модель работает (нет - где мышь).
    */
   private answer(call: DeskCall, look: Look, said: string, focus?: Point): ComputerAnswer {
-    const at = this.pointer()
+    const at = pointerOf(this.port.hand)
     const scroll = scrollNote(this.port.scrollAt, focus ?? at, look)
 
     this.memory.remember(

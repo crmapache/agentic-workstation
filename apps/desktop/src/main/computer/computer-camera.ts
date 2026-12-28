@@ -103,6 +103,18 @@ export const shotCaption = (look: Look, pointer: Point | null): string => {
 }
 
 /**
+ * Где мышь - для подписи к снимку и выбора дисплея. Не узнать (экран блокировки Windows) - не
+ * беда: снимок важнее подписи.
+ */
+export const pointerOf = (hand: { cursor: () => Point }): Point | null => {
+  try {
+    return hand.cursor()
+  } catch {
+    return null
+  }
+}
+
+/**
  * Снимки Computer Use (ADR 0057, 0216): сразу или когда экран успокоился, и кадр-образец до
  * действия. Что модель видела, помнит агент - камера только снимает.
  */

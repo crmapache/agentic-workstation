@@ -917,6 +917,17 @@ IDE не работает - `HarnessInactive`), общие разборщики 
 помнит `harness-fold.store.ts` по провайдеру и пути раздела, поиск раскрывает найденное; у плитки
 над заголовком - имя, которым элемент зовут (`nameOf`, [ADR 0235](adr/0235-harness-fold-tile-name-toolbar-chevron.md)).
 
+**Файлы, которые ИИ прикладывает людям** ([ADR 0302](adr/0302-only-checked-files-leave-the-project.md),
+`main/attachments/`). Замок проекта (`attachment-guard.ts`, Settings → Attachments, каналы `attachments:*`)
+известен до шлюза коннекторов, проверка встаёт в `AttachmentLink` с возможностями IDE (`service-desks.ts`).
+Инструмент `check_file` сервера `workstation` кладёт копию на полку (`attachment-shelf.ts`) и спрашивает
+служебный ИИ, тот ли это файл (`attachment-check.ts`); человек видит карточку в ленте
+(`agent-panel/CheckedFileCard`, на телефоне - словами, разбор ответа общий - `feed-rules/checked-file.ts`).
+Источники получают стол файлов вызова (`NativeCall.files`, только в проекте с замком): Browser прикладывает
+копию сам и придерживает окно выбора Chrome (`browser/page-files.ts`), Computer Use набирает её путь в
+системном окне (`computer/file-guard.ts`), чужому коннектору шлюз отдаёт только пути с полки
+(`attachment-gate.ts`).
+
 **Хранилище секретов** ([ADR 0168](adr/0168-vault-secrets-by-reference.md)) - вид середины окна
 `features/vault` под колокольчиком, главный процесс - `main/secrets/`. Записи (логин, заметка, ключи
 переменными) проекта и общие (живут в Home) - книга `SecretBook` в `secrets.vault` под шифром

@@ -1,12 +1,13 @@
 import { isAvailableIn } from '@shared/connector-availability'
 import { runsCommand } from '@shared/connectors'
 import type { ConnectorFailure } from '@shared/connectors'
-import type { GoalOutbound } from '@shared/goals'
 import type { Tool, CallToolResult } from '@modelcontextprotocol/sdk/types.js'
 
+import type { AttachmentLink } from '../attachments/attachment-desk'
+import { isGuarded, fileRefusal } from '../attachments/attachment-gate'
 import type { SecretsOf } from './connector-secrets'
 import { toolError, SignedOutError } from './connector-source'
-import type { SourceTool, SourceLaunch, ConnectorSource } from './connector-source'
+import type { SourceTool, ConnectorSource } from './connector-source'
 import type { StoredTool, StoredConnector } from './connector-store'
 import { connectorTitle, instructionsFor, disabledToolText } from './connector-view'
 import type { LiveFacts } from './connector-view'
@@ -14,6 +15,7 @@ import type { OutboundGate } from './outbound-gate'
 import { isOpenFor, REFUSED_TEXT, DRAFTS_ONLY_TEXT } from './outbound-gate'
 import type { ServiceAnswer } from './service-answer'
 import { serviceAnswer } from './service-answer'
+import { sourceLaunch } from './source-launch'
 import type { GatewayServer } from './gateway/gateway'
 import type { Launch } from './gateway/launches'
 import { hasSignIn, createSource } from './kinds/sources'
@@ -38,23 +40,11 @@ export type LiveHost = {
   neighbours?: (projectPath: string) => StoredConnector['kind'][]
   /** Правило отправки людям у поручений (ADR 0080); не поставлено - разговоры обычные. */
   gate?: () => OutboundGate | null
+  /** Полка проверенных файлов (ADR 0302): стол процесса в проекте с замком. */
+  attachments?: AttachmentLink | null | undefined
 }
 
 const toMcpTool = ({ access: _access, ...tool }: SourceTool): Tool => tool
-
-/** Процесс разговора для источника: без служебной пометки шлюза. */
-const sourceLaunch = (
-  { id, projectPath, workDir, conversationId, provider, grant }: Launch,
-  outbound: GoalOutbound | null = null,
-): SourceLaunch => ({
-  id,
-  projectPath,
-  workDir,
-  conversationId,
-  provider,
-  ...(grant && { pin: grant.pin }),
-  ...(outbound && { outbound }),
-})
 
 const SIGN_IN_TEXT =
   'Sign-in expired. Ask the user to sign in again in Agentic Workstation → Connectors.'
@@ -269,6 +259,7 @@ export class LiveConnector {
               launch.projectPath,
               this.host.neighbours?.(launch.projectPath) ?? [],
               this.outboundOf(launch),
+              isGuarded(this.host.attachments, launch),
             )
           : ''
       },
@@ -333,8 +324,9 @@ export class LiveConnector {
     }
 
     const outbound = this.outboundOf(launch)
+    const guarded = isGuarded(this.host.attachments, launch)
 
-    return this.tools.filter((tool) => isOpenFor(connector, tool, outbound)).map(toMcpTool)
+    return this.tools.filter((tool) => isOpenFor(connector, tool, outbound, guarded)).map(toMcpTool)
   }
 
   /** Правило отправки людям, если процесс - поручение (ADR 0080); иначе null. */
@@ -358,7 +350,7 @@ export class LiveConnector {
     const tool = connector.tools.find((candidate) => candidate.name === name)
     const outbound = this.outboundOf(launch)
 
-    if (!tool || !isOpenFor(connector, tool, outbound)) {
+    if (!tool || !isOpenFor(connector, tool, outbound, isGuarded(this.host.attachments, launch))) {
       return toolError(
         tool?.access === 'outbound' && outbound === 'drafts'
           ? DRAFTS_ONLY_TEXT
@@ -369,6 +361,10 @@ export class LiveConnector {
     const source = this.sourceFor(launch)
 
     if (!source) return toolError('This conversation has ended.')
+
+    const unchecked = await fileRefusal(this.host.attachments, connector.kind, name, args, launch)
+
+    if (unchecked) return toolError(unchecked)
 
     // Поручение пишет людям только с кнопки человека: вызов ждёт её здесь, в IDE (ADR 0080).
     if (tool.access === 'outbound' && outbound === 'confirm' && launch.conversationId) {

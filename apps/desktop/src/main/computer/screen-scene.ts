@@ -92,6 +92,22 @@ export const stackAt = (scene: Scene, point: Point | null): SceneWindow[] => {
   return stack
 }
 
+/**
+ * Программы, чьи окна получат нажатие в точке или клавиатуру (point null): те же окна, что stackAt, но
+ * по процессам и без повторов. Свои окна, закрытые от захвата (стрелка ИИ, капсула), - не в счёт.
+ */
+export const ownersAt = (
+  rows: readonly RawWindow[],
+  ownPid: number,
+  point: Point | null,
+): number[] => {
+  const shown = new Map(rows.map((row) => [row.id, row.pid]))
+
+  return [
+    ...new Set(stackAt(sceneOf(rows, ownPid), point).flatMap(({ id }) => shown.get(id) ?? [])),
+  ]
+}
+
 const isSameRect = (a: Rect, b: Rect): boolean =>
   a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height
 

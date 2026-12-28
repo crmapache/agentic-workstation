@@ -2,10 +2,12 @@ import { formatTabReference } from '@agentic-workstation/browser-protocol/tab-re
 
 import { numberArg, stringArg, ToolOutput, ArgumentError } from '../native-tools'
 import type { NativeTool } from '../native-tools'
+import { HOW_TO_ATTACH } from '../../../attachments/attachment-desk'
 import type { BrowserAgent } from '../../../browser/browser-agent'
 import { BrowserError } from '../../../browser/browser-error'
 import type { Page } from '../../../browser/page'
 import { evaluate } from '../../../browser/page-evaluate'
+import { makesFiles } from '../../../browser/page-files'
 import { waitFor } from '../../../browser/page-read'
 import {
   refArg,
@@ -183,13 +185,16 @@ export const BROWSER_PAGE_TOOLS: NativeTool<BrowserAgent>[] = [
     run: async (args, agent, call) => {
       const page = await agent.page(agentCall(call), tabArg(args))
 
+      const expression = stringArg(args, 'expression', true)
+
+      // Скрипт, который сам соберёт файл, приложил бы непроверенное (ADR 0302).
+      if (call.files && makesFiles(expression)) {
+        throw new ArgumentError(`A script may not put files on a page. ${HOW_TO_ATTACH}`)
+      }
+
       await refuseScriptAfterSecret(page)
 
-      const { text, notes } = await evaluate(
-        page,
-        stringArg(args, 'expression', true),
-        refArg(args),
-      )
+      const { text, notes } = await evaluate(page, expression, refArg(args))
 
       return new ToolOutput({
         content: [text, ...notes].map((part) => ({ type: 'text' as const, text: part })),

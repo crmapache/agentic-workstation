@@ -32,6 +32,7 @@ export type ComputerActionKind =
   | 'type'
   | 'key'
   | 'open_app'
+  | 'attach_file'
   | 'send'
 
 /**

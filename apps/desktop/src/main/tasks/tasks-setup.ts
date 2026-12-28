@@ -136,7 +136,7 @@ export const startTasks = async (setup: TasksSetup): Promise<Tasks> => {
     models: workModels(claude),
     dataDir: setup.dataDir,
   }
-  const bridge = new CheckBridge(() => connectors.browserChecks.checks)
+  const bridge = new CheckBridge(() => connectors.browserBridge.checks.checks)
   const chats = taskChats({
     panels: setup.panels,
     provider: (id) => setup.providers.get(id) ?? null,

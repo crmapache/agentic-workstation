@@ -5,6 +5,7 @@ import { sameRow } from '../../feed-rows.utils'
 import { AgentCard } from '../../AgentCard/AgentCard'
 import { ArtifactCard } from '../../ArtifactCard/ArtifactCard'
 import { AssistantMessage } from '../../AssistantMessage/AssistantMessage'
+import { CheckedFileCard } from '../../CheckedFileCard/CheckedFileCard'
 import { EditCard } from '../../EditCard/EditCard'
 import { NoticeRow } from '../../NoticeRow/NoticeRow'
 import { PageRow } from '../../PageRow/PageRow'
@@ -41,6 +42,8 @@ export const FeedRowView = memo(
         return <ArtifactCard tool={row.item} />
       case 'page':
         return <PageRow artifactId={row.artifactId} />
+      case 'file':
+        return <CheckedFileCard id={row.attachmentId} />
       case 'question':
         return <QuestionCard tool={row.item} />
       case 'turn':

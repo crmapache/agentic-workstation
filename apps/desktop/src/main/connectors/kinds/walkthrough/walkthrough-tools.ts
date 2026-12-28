@@ -3,6 +3,7 @@ import type { MarkPoint } from '@shared/walkthrough'
 import { numberArg, stringArg, booleanArg, ToolOutput, NativeSource } from '../native-tools'
 import type { NativeCall, NativeTool } from '../native-tools'
 import { stepOf, deskCall, pointArg } from '../computer/computer-args'
+import type { AttachmentLink } from '../../../attachments/attachment-desk'
 import type { ComputerAgent } from '../../../computer/computer-agent'
 import { ComputerError } from '../../../computer/computer-error'
 import type { MarkOutcome, WalkthroughDesk } from '../../../walkthrough/walkthrough-desk'
@@ -203,5 +204,7 @@ export const WALKTHROUGH_READ_TOOLS: readonly string[] = WALKTHROUGH_TOOLS.filte
 ).map((tool) => tool.name)
 
 /** Источник инструментов показа поверх Computer Use этой машины. */
-export const createWalkthroughSource = (api: WalkthroughApi) =>
-  new NativeSource(WALKTHROUGH_TOOLS, api, [ComputerError])
+export const createWalkthroughSource = (
+  api: WalkthroughApi,
+  attachments: AttachmentLink | null = null,
+) => new NativeSource(WALKTHROUGH_TOOLS, api, [ComputerError], { attachments })

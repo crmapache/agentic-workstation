@@ -5,6 +5,8 @@ import type {
   ThinkingFeedItem,
 } from '@shared/conversation-feed'
 
+import { checkedFileIn } from '@agentic-workstation/feed-rules/checked-file'
+
 import type { FeedRow, ToolKind } from './panel.types'
 
 /**
@@ -47,16 +49,28 @@ export const savedPageId = (tool: ToolFeedItem): string | null => {
   return PAGE_SAVED.test(result.text) ? (PAGE_LINK.exec(result.text)?.[1] ?? null) : null
 }
 
-/** Последнее сохранение каждой страницы: карточка стоит у него, а не у каждой правки. */
-const lastSaves = (items: readonly FeedItem[]): Map<string, string> => {
-  const saves = new Map<string, string>()
+/**
+ * Файл, который проверил этот вызов (check_file, ADR 0302); null - вызов о другом. Непропущенный - тоже:
+ * его карточка и говорит человеку, что не так, и даёт разрешить.
+ */
+export const checkedFileId = ({ action, status, result }: ToolFeedItem): string | null =>
+  (action.kind === 'mcp' || action.kind === 'other') && status !== 'running' && result
+    ? (checkedFileIn(result.text)?.id ?? null)
+    : null
+
+/** Последний вызов о каждом предмете: карточка страницы или файла стоит у него, а не у каждого. */
+const lastCalls = (
+  items: readonly FeedItem[],
+  idOf: (tool: ToolFeedItem) => string | null,
+): Map<string, string> => {
+  const last = new Map<string, string>()
 
   for (const item of items) {
-    const page = item.kind === 'tool' ? savedPageId(item) : null
-    if (page) saves.set(page, item.id)
+    const id = item.kind === 'tool' ? idOf(item) : null
+    if (id) last.set(id, item.id)
   }
 
-  return new Map([...saves].map(([page, id]) => [id, page]))
+  return new Map([...last].map(([id, call]) => [call, id]))
 }
 
 /**
@@ -65,13 +79,14 @@ const lastSaves = (items: readonly FeedItem[]): Map<string, string> => {
  * работы читается двумя строками, а не простынёй. Текст ответа, сообщение, правка,
  * субагент, план разрывают пачку. Скрытые мысли (без текста) не рисуются - о них
  * говорит строка статуса. То, что делал субагент, лежит в его карточке, а страница, которую он
- * сохранил, - под ней: её ждёт человек.
+ * сохранил, и файл, который он проверил, - под ней: их ждёт человек.
  */
 export const buildFeedRows = (items: readonly FeedItem[]): FeedRow[] => {
   const ids = new Set(items.map((item) => item.id))
   const children = new Map<string, FeedItem[]>()
   const rows: FeedRow[] = []
-  const saves = lastSaves(items)
+  const saves = lastCalls(items, savedPageId)
+  const checks = lastCalls(items, checkedFileId)
   let tools: ToolFeedItem[] | null = null
   let thoughts: ThinkingFeedItem[] | null = null
 
@@ -79,15 +94,20 @@ export const buildFeedRows = (items: readonly FeedItem[]): FeedRow[] => {
     tools = null
     thoughts = null
   }
-  const showPages = (item: ToolFeedItem) => {
+  const showResults = (item: ToolFeedItem) => {
     const artifactId = saves.get(item.id)
+    const attachmentId = checks.get(item.id)
 
     if (artifactId) {
       breakBurst()
       rows.push({ kind: 'page', id: `page:${artifactId}`, item, artifactId })
     }
+    if (attachmentId) {
+      breakBurst()
+      rows.push({ kind: 'file', id: `file:${attachmentId}`, item, attachmentId })
+    }
 
-    for (const child of children.get(item.id) ?? []) if (child.kind === 'tool') showPages(child)
+    for (const child of children.get(item.id) ?? []) if (child.kind === 'tool') showResults(child)
   }
 
   for (const item of items) {
@@ -123,7 +143,7 @@ export const buildFeedRows = (items: readonly FeedItem[]): FeedRow[] => {
           rows.push({ kind: 'tools', id: `group:${item.id}`, items: tools })
         }
 
-        showPages(item)
+        showResults(item)
         continue
       }
 
@@ -131,7 +151,7 @@ export const buildFeedRows = (items: readonly FeedItem[]): FeedRow[] => {
 
       if (kind === 'agent') {
         rows.push({ kind, id: item.id, item, children: children.get(item.id) ?? [] })
-        showPages(item)
+        showResults(item)
       } else if (kind !== 'question' || isAnswered(item)) {
         rows.push({ kind, id: item.id, item })
       }

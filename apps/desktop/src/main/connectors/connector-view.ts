@@ -7,13 +7,18 @@ import type {
 } from '@shared/connectors'
 import type { GoalOutbound } from '@shared/goals'
 
+import { GUARD_NOTES } from '../attachments/attachment-guide'
 import { maskArgs } from '../secrets/secret-mask'
 import type { ConnectorRegistry } from './connector-registry'
 import type { StoredTool, StoredType, StoredConnector } from './connector-store'
-import { isOpenFor, CHECKED_SEND, CONFIRM_NOTE } from './outbound-gate'
+import { isOpenFor, CHECKED_SEND, CONFIRM_NOTE, isGuardedOnly } from './outbound-gate'
 import type { ServiceAnswer } from './service-answer'
 import { signsInWithBrowser } from './kinds/sources'
-import { BROWSER_GUIDE, BROWSER_COMPUTER_NOTE } from './kinds/browser/browser-guide'
+import {
+  BROWSER_GUIDE,
+  BROWSER_BEYOND_NOTE,
+  BROWSER_COMPUTER_NOTE,
+} from './kinds/browser/browser-guide'
 import { COMPUTER_GUIDE } from './kinds/computer/computer-guide'
 import { NOTIFICATIONS_GUIDE } from './kinds/notifications/notifications-guide'
 import { VAULT_GUIDE } from './kinds/vault/vault-guide'
@@ -50,7 +55,8 @@ export const statusOf = (connector: StoredConnector, live: LiveFacts): Connector
 const toolsView = (connector: StoredConnector): ConnectorTool[] =>
   connector.tools.map((tool) => ({
     ...tool,
-    enabled: isOpenFor(connector, tool, null),
+    // Инструмент проекта с замком (ADR 0302) человек включает и выключает здесь же, как остальные.
+    enabled: isOpenFor(connector, tool, null, isGuardedOnly(connector.kind, tool.name)),
   }))
 
 /** Команда для окна: ключи в аргументах замаскированы - экран видят на демонстрации. */
@@ -197,11 +203,17 @@ const NEIGHBOUR_NOTES: Partial<
   Record<StoredConnector['kind'], Partial<Record<StoredConnector['kind'], string>>>
 > = { browser: { computer: BROWSER_COMPUTER_NOTE } }
 
+/** То же в проекте с замком (ADR 0302): выбирать файл в системном окне там нельзя. */
+const GUARDED_NEIGHBOUR_NOTES: typeof NEIGHBOUR_NOTES = {
+  browser: { computer: BROWSER_BEYOND_NOTE },
+}
+
 const neighbourNotes = (
   kind: StoredConnector['kind'],
   neighbours: readonly StoredConnector['kind'][],
+  isGuarded: boolean,
 ): string[] => {
-  const notes = NEIGHBOUR_NOTES[kind] ?? {}
+  const notes = (isGuarded ? GUARDED_NEIGHBOUR_NOTES : NEIGHBOUR_NOTES)[kind] ?? {}
 
   return [...new Set(neighbours)].flatMap((other) => notes[other] ?? [])
 }
@@ -248,7 +260,8 @@ const aliasNote = (connector: StoredConnector): string => {
  * описал и что сказал про него в проекте разговора (projectPath), и что ему поручают соседние
  * коннекторы проекта (neighbours). Модель видит его у каждого сервера - по нему она отличает
  * рабочую почту от своей, выбирает нужный из похожих и не пытается обойти выключенную отправку.
- * outbound - правило отправки поручения (ADR 0080), у обычного разговора null. Claude Code режет
+ * outbound - правило отправки поручения (ADR 0080), у обычного разговора null; isGuarded - проект
+ * прикладывает только проверенные файлы (ADR 0302). Claude Code режет
  * пояснение до 4096 знаков (версии 2.1.293 и раньше - до 2048, ADR 0145): слова человека и
  * алиасы идут раньше заметок о соседях, чтобы под нож уходили заметки.
  */
@@ -259,6 +272,7 @@ export const instructionsFor = (
   projectPath: string | null = null,
   neighbours: readonly StoredConnector['kind'][] = [],
   outbound: GoalOutbound | null = null,
+  isGuarded = false,
 ): string => {
   const isWorking = connector.enabled && live.signedIn
   const guide = isWorking ? KIND_GUIDE[connector.kind] : undefined
@@ -268,8 +282,9 @@ export const instructionsFor = (
     stateFor(connector, live, name, outbound),
     aliasNote(connector),
     guide ?? '',
+    (isWorking && isGuarded && GUARD_NOTES[connector.kind]) || '',
     note ? `The user describes this connector: ${note}` : '',
-    ...(isWorking ? neighbourNotes(connector.kind, neighbours) : []),
+    ...(isWorking ? neighbourNotes(connector.kind, neighbours, isGuarded) : []),
     ...(isWorking ? projectNotes(connector, projectPath) : []),
   ]
     .filter(Boolean)
