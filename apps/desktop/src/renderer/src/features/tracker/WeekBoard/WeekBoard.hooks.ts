@@ -12,7 +12,10 @@ import { isoDay } from '../../../lib/dates.utils'
 import { WEEKS_MORE, AWAY_EDGE_PX } from './WeekBoard.constants'
 import { emptyDay, weekDaysOf, comingWeeks, pastWeeksOf, leftFromPast } from './WeekBoard.utils'
 
-/** Ширина страницы недель: от неё зависит, каким дням хватает места. Меряется до отрисовки. */
+/**
+ * Ширина страницы недель: от неё зависит, каким дням хватает места. Меряется до отрисовки. Спрятанный вид
+ * ширины не имеет, и ноль - не мера: по нему недели сжались бы, а прокрутка съехала бы.
+ */
 export const usePageWidth = (page: RefObject<HTMLElement | null>): number => {
   const [width, setWidth] = useState(0)
 
@@ -21,7 +24,9 @@ export const usePageWidth = (page: RefObject<HTMLElement | null>): number => {
 
     if (!node) return
 
-    const measure = () => setWidth(node.clientWidth)
+    const measure = () => {
+      if (node.clientWidth > 0) setWidth(node.clientWidth)
+    }
     const observer = new ResizeObserver(measure)
 
     measure()

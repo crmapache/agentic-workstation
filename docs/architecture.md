@@ -689,8 +689,12 @@ xterm.js (`features/terminal`), место в колонке - `workbench/Termin
   списком строк (`PastWeeks`), карточки без срока - лотком (`UndatedTray`).
 - **Канбан** (`KanbanBoard`): колонки-записи, у каждой своя прокрутка и порция в 20 карточек, любая
   сворачивается в полоску (`tracker.store.ts`, `folded`). Колонка сделанного (`done`) и галочка - одно и то же:
-  `followDone` в `tracker-groups.ts`. Лист открывается на колонке с работой (`boardStartOf`). У пустой колонки
+  `followDone` в `tracker-groups.ts`. У пустой колонки
   поля под карточки нет: первую она принимает целиком, как полоска.
+
+Лист открывается с начала. Виденные доски всех открытых проектов стоят стопкой (`BoardStack`,
+[ADR 0303](adr/0303-tracker-boards-stay-where-left.md)): видна одна, остальные спрятаны живыми (`Activity`), и
+прокрутка с раскрытым ждут на месте, пока проект открыт.
 
 В дне и в обычной колонке сверху карточки, которые можно взять, под ними заблокированные, внизу сделанные, свежая
 первой ([ADR 0295](adr/0295-tracker-done-cards-last.md), [0300](adr/0300-tracker-blocked-cards-below-free.md)): порядок
@@ -739,10 +743,7 @@ xterm.js (`features/terminal`), место в колонке - `workbench/Termin
 `tracker-sort-order.ts`), одной правкой `group.sort`; плашка - в колонке (`SortNotice`), объяснение и
 «Undo» - в углу (`tracker:sorted`), кто сортирует - цепочка из Settings → Tracker
 (`IdePrefs.trackerSortAi`, вопрос по ней - `providers/ask-chain.ts`, общий с Commit and push).
-Канбан открывается на первой колонке с работой на сегодня: невыполненное без срока, со
-сроком сегодня или просроченное, «в работе»; срок впереди его не держит, а когда вся работа
-впереди - колонка ближайшего срока (пустой лист - в начало, всё сделано - в конец; `useBoardStart`,
-`boardStartOf`, [ADR 0171](adr/0171-tracker-row-skips-future-due.md)). Окно карточки открывается на
+Окно карточки открывается на
 чтение (`CardView`: описание абзацами и списками с живыми ссылками, свойства колонкой), Edit
 включает форму (`CardFields`), Save и Cancel возвращают к чтению.
 Карточка - заголовок, подзаголовок, описание, срок (дата и, если нужно, время) с повтором,
@@ -829,7 +830,7 @@ xterm.js (`features/terminal`), место в колонке - `workbench/Termin
   Такой комментарий - пункт ([ADR 0237](adr/0237-tracker-open-comments-with-checks.md)):
   `status` open или resolved, свой срок `due` и решение `resolution` (правки `comment.resolve`,
   `comment.reopen`, `comment.update` с `open`/`due`); у карточки - сводка `checks` (сколько открытых и
-  ближайший срок, `checksOf`), её срок не трогается. Плитка, начало канбана (`boardStartOf`), телефон и
+  ближайший срок, `checksOf`), её срок не трогается. Плитка, телефон и
   модель (`checks` в `tracker_board`, `tracker_checks`) видят просроченные пункты; в окне - «Resolve» и
   «Reopen», строка решения, срок - общим `DuePicker`. Автор-агент - с тем, откуда он
   (`call-author.ts`).

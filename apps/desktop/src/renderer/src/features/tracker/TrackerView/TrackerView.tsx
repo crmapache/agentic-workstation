@@ -6,7 +6,7 @@ import { IconButton } from '@agentic-workstation/ui/IconButton'
 import { PageHeader } from '@agentic-workstation/ui/PageHeader'
 
 import { useTrackerStore } from '../tracker.store'
-import { Board } from '../Board/Board'
+import { BoardStack } from '../BoardStack/BoardStack'
 import { NewList } from '../NewList/NewList'
 import { TrackerSearch } from '../TrackerSearch/TrackerSearch'
 import { TrackerTabs } from '../TrackerTabs/TrackerTabs'
@@ -30,6 +30,10 @@ export const TrackerView = () => {
   const { data: board } = useTrackerBoard(project)
   const open = useTrackerStore((state) => state.open)
   const lists = useLists(project?.rootPath ?? null, board)
+  const shown =
+    project && lists.active && !lists.isDrafting
+      ? { projectId: project.id, listId: lists.active.id }
+      : null
 
   return (
     <div className={styles.view}>
@@ -81,11 +85,8 @@ export const TrackerView = () => {
           <EmptyState icon={SquareKanban} title={t('tracker.empty.noProject')} />
         </div>
       )}
-      {lists.isDrafting ? (
-        <NewList onPick={(template) => void lists.create(template)} />
-      ) : (
-        lists.active && <Board key={lists.active.id} list={lists.active} />
-      )}
+      {lists.isDrafting && <NewList onPick={(template) => void lists.create(template)} />}
+      <BoardStack shown={shown} />
       {board && <TrackerModals board={board} />}
     </div>
   )
