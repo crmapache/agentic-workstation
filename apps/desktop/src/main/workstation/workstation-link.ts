@@ -149,13 +149,16 @@ export type ArtifactsPort = {
   /** null - байтов страницы пока нет на этом компьютере. */
   read: (id: string) => Promise<ReadArtifact | null>
   threads: (id: string) => Thread[]
-  /** ai - кто отвечает: им подписан ответ (ADR 0291). false - человек ответ не подтвердил. */
+  /**
+   * ai - кто отвечает: им подписан ответ (ADR 0291); null - ответ от имени человека, без пометки ИИ
+   * (ADR 0304). false - человек ответ не подтвердил.
+   */
   reply: (
     id: string,
     threadId: string,
     text: string,
     resolve: boolean,
-    ai: CommentAi,
+    ai: CommentAi | null,
   ) => Promise<boolean>
   share: (id: string, access: ArtifactAccess) => Promise<ArtifactShareOutcome>
 }

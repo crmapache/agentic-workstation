@@ -235,4 +235,61 @@ describe('инструменты артефактов', () => {
     ])
     expect(kit.service.threads(String(id))[0]?.messages[1]).toMatchObject({ ai: 'codex' })
   })
+
+  it('от имени человека ответ уходит только после его «да» и без пометки ИИ', async () => {
+    const { kit, call, confirm } = await ideOf()
+    const { id } = (await call('artifact_save', { page: textPage('Notes') })).json()
+    const thread = '0f8fad5b-d9cb-469f-a165-708677289511'
+    const message = { id: crypto.randomUUID(), uid: '', by: '', time: 0, text: 'why?' }
+    await kit.service.act(String(id), {
+      act: 'add',
+      thread: { id: thread, at: { block: 'One' }, message },
+    })
+    const answer = { id, thread, text: 'I like it', resolve: true, as_user: true }
+
+    confirm.reply.mockResolvedValueOnce(false)
+    expect((await call('artifact_reply', answer)).isError).toBe(true)
+    expect(kit.service.threads(String(id))[0]).toMatchObject({ resolved: false })
+    expect(kit.service.threads(String(id))[0]?.messages).toHaveLength(1)
+
+    await call('artifact_reply', answer)
+    // Даже в заметке: другой агент прочтёт эти слова как просьбу человека.
+    expect(confirm.reply).toHaveBeenLastCalledWith({
+      title: 'Notes',
+      text: 'I like it',
+      by: 'Max',
+      asUser: true,
+      isPublic: false,
+    })
+    expect(kit.service.threads(String(id))[0]?.messages[1]).not.toHaveProperty('ai')
+    expect((await call('artifact_comments', { id, all: true })).json()['threads']).toMatchObject([
+      { resolved: true, messages: [{}, { from: 'Max (the user)', text: 'I like it' }] },
+    ])
+  })
+
+  it('под словами гостя вопрос говорит, чьим именем ответ увидят все', async () => {
+    const { kit, call, confirm } = await ideOf()
+    const { id } = (await call('artifact_save', { page: textPage('Plan') })).json()
+    const thread = '0f8fad5b-d9cb-469f-a165-708677289512'
+    const said = { id: crypto.randomUUID(), uid: 'g1', by: 'Anna', time: 1, text: 'Why?' }
+    const act = vi.fn(() => Promise.resolve())
+    kit.service.connectSite({
+      threads: () => [{ id: thread, at: { block: 'One' }, messages: [said] }],
+      act,
+    } as unknown as Parameters<typeof kit.service.connectSite>[0])
+
+    await call('artifact_reply', { id, thread, text: 'Fixed' })
+    expect(confirm.reply).toHaveBeenLastCalledWith(
+      expect.objectContaining({ by: 'Codex', asUser: false, isPublic: true }),
+    )
+    await call('artifact_reply', { id, thread, text: 'Agreed', as_user: true })
+    expect(confirm.reply).toHaveBeenLastCalledWith(
+      expect.objectContaining({ by: 'Max', asUser: true, isPublic: true }),
+    )
+    expect(act.mock.calls).toMatchObject([
+      [id, { message: { by: 'Codex', ai: 'codex' } }],
+      [id, { message: { by: 'Max', uid: 'owner' } }],
+    ])
+    expect(act.mock.lastCall).not.toHaveProperty([1, 'message', 'ai'])
+  })
 })

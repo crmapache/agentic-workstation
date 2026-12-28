@@ -70,9 +70,15 @@ export const artifactsPort = (
     threads: (id) => service.threads(id),
     reply: async (id, threadId, text, resolve, ai) => {
       const thread = service.threads(id).find((one) => one.id === threadId)
-      // Заметка автора к своей странице наружу не уходит: её подтверждать нечего.
-      const title = service.row(id)?.title ?? ''
-      if (text && !thread?.mine && !(await confirm.reply(title, text, AI_NAMES[ai]))) return false
+      const asUser = ai === null
+      const isPublic = !thread?.mine
+      // Свой ответ ИИ в заметке автора наружу не уходит: его подтверждать нечего. А слова от имени
+      // человека - всегда: другой агент прочтёт их как его просьбу.
+      if (text && (isPublic || asUser)) {
+        const title = service.row(id)?.title ?? ''
+        const by = asUser ? service.ownerName() : AI_NAMES[ai]
+        if (!(await confirm.reply({ title, text, by, asUser, isPublic }))) return false
+      }
       if (text) {
         const message = { id: randomUUID(), uid: OWNER, by: '', time: Date.now(), text }
         await service.act(id, { act: 'reply', threadId, message }, ai)

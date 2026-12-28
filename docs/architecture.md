@@ -874,7 +874,8 @@ Settings → Account; кладёт его workbench (`state/cloud-button.context
 стопкой живых фреймов (`PageStack`, `PageFrame`, [ADR 0287](adr/0287-opened-pages-stay-alive.md); обмен
 сообщениями из `artifact-kit/page/messages`), карточка в ленте чата (её кладёт workbench,
 `state/artifact-card.context.ts`; одна строка, обложка - по нажатию, раскрытые помнит `card-fold.store.ts`). Чип `aw://artifact/<id>` - `shared/artifact-link.ts`. Ответ агента в ветке
-подписан им самим ([ADR 0291](adr/0291-ai-signs-its-comments.md), `artifact-threads.ts`). Публичная сторона
+подписан им самим ([ADR 0291](adr/0291-ai-signs-its-comments.md), `artifact-threads.ts`), а по просьбе человека - его
+именем и после его «да» ([ADR 0304](adr/0304-ai-answers-in-the-users-name.md), `artifact-confirm.ts`). Публичная сторона
 ([ADR 0279](adr/0279-public-artifact-pages.md)) - `artifact-site.ts` в IDE и `apps/cloud/src/page*.ts` на
 сервере: второй домен того же приложения, маршрут выбирается по `Host`.
 

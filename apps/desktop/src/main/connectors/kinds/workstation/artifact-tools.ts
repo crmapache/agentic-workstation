@@ -250,7 +250,7 @@ export const ARTIFACT_TOOLS: NativeTool<WorkstationPorts>[] = [
   {
     name: 'artifact_reply',
     description:
-      'Answer in a comment thread of an artifact and, with resolve: true, mark it settled. The answer is signed with your name (Claude, Codex) and an AI mark, not as the user: write as yourself. On a public page everyone sees it, so the IDE asks the user to confirm it: say what was done, briefly.',
+      'Answer in a comment thread of an artifact and, with resolve: true, mark it settled. The answer is signed with your name (Claude, Codex) and an AI mark: write as yourself and say what was done, briefly. When the user wants the answer to come from them, set as_user: true instead of posting it through the browser. On a public page everyone sees the answer, so the IDE asks the user to confirm it.',
     access: 'write',
     inputSchema: {
       type: 'object',
@@ -259,6 +259,11 @@ export const ARTIFACT_TOOLS: NativeTool<WorkstationPorts>[] = [
         thread: { type: 'string', description: 'thread_id from artifact_comments.' },
         text: { type: 'string', description: 'Up to 2000 characters. Leave out to only resolve.' },
         resolve: { type: 'boolean' },
+        as_user: {
+          type: 'boolean',
+          description:
+            "The answer goes in the user's own name, with no AI mark. Only when the user asked you to answer for them or approved this text as theirs: write it in the first person, as they would. The IDE always shows them the text and asks. Default false.",
+        },
       },
       required: ['id', 'thread'],
     },
@@ -276,9 +281,11 @@ export const ARTIFACT_TOOLS: NativeTool<WorkstationPorts>[] = [
       ) {
         throw new ArgumentError(`No thread ${threadId}: artifact_comments shows them.`)
       }
-      const ai = await providerOf(ports, call)
+      const ai = booleanArg(args, 'as_user', false) ? null : await providerOf(ports, call)
       if (!(await ports.artifacts().reply(id, threadId, text, resolve, ai))) {
-        throw new ArgumentError('The user did not confirm the answer. Nothing was sent.')
+        throw new ArgumentError(
+          'The user did not confirm the answer. Nothing was sent: do not post it another way.',
+        )
       }
 
       return { thread_id: threadId, answered: Boolean(text), resolved: resolve }
