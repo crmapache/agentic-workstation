@@ -30,7 +30,7 @@ export const DoneComment = ({
   const when = words.moment(comment.createdAt)
 
   return (
-    <div className={styles.done}>
+    <div className={styles.doneEntry}>
       <Disclosure expanded={expanded} size="touch" onClick={onToggle}>
         <CircleCheck className={styles.doneIcon} aria-hidden />
         <span className={styles.doneLine} data-case={letterCase(line)}>

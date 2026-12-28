@@ -4,10 +4,13 @@ import type { BrowserAgent } from '../../../browser/browser-agent'
 import { BrowserError } from '../../../browser/browser-error'
 import { isProfileNamed } from '../../../browser/browser-hub'
 import { formatConsole } from '../../../browser/console-log'
-import { snapshot, pageHeader, screenshot } from '../../../browser/page-read'
+import { pageHeader } from '../../../browser/page-read'
 import { scrollLine } from '../../../browser/page-scroll-info'
 import { rememberSeen } from '../../../browser/page-send'
+import { screenshot } from '../../../browser/page-shot'
+import { snapshot } from '../../../browser/page-snapshot'
 import { schema, tabArg, agentCall, TAB_PROPERTY } from './browser-args'
+import { shotArg, sinceArg } from './browser-look-args'
 import { tabLines } from './browser-tab-list'
 
 /** Инструменты чтения браузера: профили, вкладки, снимок, картинка, консоль. */
@@ -76,12 +79,19 @@ export const BROWSER_READ_TOOLS: NativeTool<BrowserAgent>[] = [
   {
     name: 'snapshot',
     description:
-      'Accessibility snapshot of a tab as text: roles, names, states and element refs like [ref=e12]. Frames (iframes, including cross-origin ones: payment fields, embedded sign-ins, widgets) are shown under their iframe line marked [frame=f2], and their element refs carry the frame, like f2e7. A frame Chrome would not hand over is marked [unreadable]. Use the refs with click, type, fill, hover, scroll, select, upload, evaluate. Refs stay valid until the next snapshot of that tab or until the page changes its address.',
+      'Accessibility snapshot of a tab as text: roles, names, states and element refs like [ref=e12]. Frames (iframes, including cross-origin ones: payment fields, embedded sign-ins, widgets) are shown under their iframe line marked [frame=f2], and their element refs carry the frame, like f2e7. A frame Chrome would not hand over is marked [unreadable]. Use the refs with click, type, fill, hover, scroll, select, upload, evaluate. A ref stays with its element until the page navigates, and is never given to another one. Looking at the same page again: pass since with the number of the last snapshot you still see in this conversation - the answer is only what changed, one line if nothing did, and it counts as a fresh snapshot. No such snapshot in sight (a new agent, an older part of the conversation was summarized) - leave since out and get the whole page.',
     access: 'read',
-    inputSchema: schema({ ...TAB_PROPERTY }),
+    inputSchema: schema({
+      ...TAB_PROPERTY,
+      since: {
+        type: 'number',
+        description:
+          'Number of the snapshot to compare with, from its line "Snapshot 12". Only one whose text you can still see. Leave out for the whole page.',
+      },
+    }),
     run: async (args, agent, call) => {
       const page = await agent.page(agentCall(call), tabArg(args))
-      const text = await snapshot(page)
+      const text = await snapshot(page, sinceArg(args))
 
       // Так модель прочла переписку: send сравнит с этим, что пришло после (ADR 0240).
       await rememberSeen(page)
@@ -92,7 +102,7 @@ export const BROWSER_READ_TOOLS: NativeTool<BrowserAgent>[] = [
   {
     name: 'screenshot',
     description:
-      'Screenshot of a tab: the visible part, or the page from the top with fullPage (very long pages are cut). At most 2000 px on the long side. Use snapshot to find elements; a screenshot is for checking how the page looks.',
+      'Screenshot of a tab: the visible part, at most 1280 px on the long side. Its pixels are the x,y of click, hover and scroll: read a point off the picture as it is, no conversion. area - a close-up of a part of it in full detail, when text there is too small to read. fullPage - the page from the top (very long pages are cut), up to 2000 px: for how the whole page looks, not for x,y. Use snapshot to find elements; a screenshot is for checking how the page looks.',
     access: 'read',
     inputSchema: schema({
       ...TAB_PROPERTY,
@@ -100,13 +110,21 @@ export const BROWSER_READ_TOOLS: NativeTool<BrowserAgent>[] = [
         type: 'boolean',
         description: 'The page from the top, not only the visible part.',
       },
+      area: {
+        type: 'array',
+        items: { type: 'number' },
+        minItems: 4,
+        maxItems: 4,
+        description:
+          'Close-up: [left, top, right, bottom] in pixels of the screenshot of the visible part.',
+      },
     }),
     run: async (args, agent, call) => {
       const page = await agent.page(agentCall(call), tabArg(args))
       const header = await pageHeader(page)
 
       try {
-        const shot = await screenshot(page, booleanArg(args, 'fullPage', false))
+        const shot = await screenshot(page, shotArg(args))
 
         await rememberSeen(page)
         const lines = [header, shot.note, await scrollLine(page)].filter(Boolean)

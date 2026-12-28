@@ -75,7 +75,6 @@ export class BrowserAgent {
     this.opening = new TabOpening(hub, this.sessions)
     this.left = new LeftTabs(hub)
 
-    const pushSummaries = (profileKey: string) => this.pushSummaries(profileKey)
     const context: EventContext = {
       hub,
       sessions: this.sessions,
@@ -83,7 +82,7 @@ export class BrowserAgent {
       notices: this.notices,
       now,
       finish: (sessionId) => this.finish(sessionId),
-      pushSummaries,
+      pushSummaries: this.pushSummaries,
     }
 
     this.control = new TabControl({
@@ -91,7 +90,7 @@ export class BrowserAgent {
       sessions: this.sessions,
       loads: this.loads,
       now,
-      pushSummaries,
+      pushSummaries: this.pushSummaries,
       motion,
     })
     this.rest = new TabRest(
@@ -105,6 +104,7 @@ export class BrowserAgent {
     this.launches = new SessionLaunches((id, closed) => this.expire(id, closed), graceMs)
     this.unsubscribe = [
       this.turns.listen(),
+      ...(talk ? [talk.onCompacted((id) => this.sessions.forgetSnapshots(id))] : []),
       hub.onEvent((profileKey, event) => handleBrowserEvent(context, profileKey, event)),
       hub.onLink((profileKey, up) => {
         if (up) void this.control.reconcile(profileKey)
@@ -443,7 +443,7 @@ export class BrowserAgent {
   }
 
   /** Сводка сессий профиля - расширению: по ней оно знает, какие вкладки агента живы. */
-  pushSummaries(profileKey: string): void {
+  readonly pushSummaries = (profileKey: string): void => {
     void this.hub
       .request(profileKey, 'sessions.set', { sessions: this.sessions.summaries(profileKey) })
       .catch(() => undefined)

@@ -136,6 +136,27 @@ export const isInsideRef = (hit: Hit, element: ElementRef): boolean => {
   )
 }
 
+/** Ближайшее к попаданию действующее: кнопка, ссылка, поле; нет - null. */
+export const actionableStep = (hit: Hit): HitStep | null =>
+  hit.ancestry.find((step) => ACTIONABLE_ROLES.has(step.role)) ?? null
+
+/**
+ * Попадание внутри ref по самому DOM, хотя дерево доступности элемента ref не показывает: ссылку на
+ * него дал скрипт (page-evaluate.ts), а это голый div, svg или path. Элемент встаёт на своё место в
+ * цепочке попадания - дальше его судят, как любой другой. isAround - действующее под точкой внутри
+ * него, а не он внутри действующего.
+ */
+export const withRefInside = (hit: Hit, element: ElementRef, isAround: boolean): Hit => {
+  const step = { node: element.node, role: '', name: '' }
+  const inner = isAround ? hit.ancestry.indexOf(actionableStep(hit) as HitStep) + 1 : 0
+
+  return {
+    ...hit,
+    path: [...hit.path, element.node],
+    ancestry: [...hit.ancestry.slice(0, inner), step, ...hit.ancestry.slice(inner)],
+  }
+}
+
 /**
  * Другая кнопка внутри ref под точкой: строка письма, а под мышью - её «Delete», что всплыла при
  * наведении. Нажатие ушло бы в неё, а не в ref. Внутри поля ввода - не считается: ссылка в
@@ -160,7 +181,7 @@ const nestedIn = (hit: Hit, element: ElementRef): HitStep | null => {
 export const hitLabel = (hit: Hit | null): string =>
   hit ? elementLabel(hit.role, hit.name) : 'nothing the page can name'
 
-/** Что нажимаем: элемент снимка (и его подпись, если её знает модель) или точка. */
+/** Что нажимаем: элемент снимка (и его подпись, если её знает модель) или точка - её числами. */
 export type ClickAim = { ref: string; expect?: string } | { point: Point; expect?: string }
 
 /**

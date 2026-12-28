@@ -83,11 +83,12 @@ const heldTab = (
 }
 
 /**
- * Адрес вкладки сменился - ссылки снимка указывают на прежнюю страницу: узлы с теми же
- * номерами могут оказаться чужими элементами. Модель возьмёт новый снимок.
+ * Адрес вкладки сменился. Новая страница - ссылки снимка указывают на прежнюю, и узлы с теми же
+ * номерами могут оказаться чужими; сайт поменял адрес сам (pushState) - документ и ссылки те же.
+ * Какой это случай, следующий вызов сверит с Chrome (settleDocument); до тех пор ссылки не действуют.
  */
 const followUrl = (tab: HeldTab, url: string): void => {
-  if (tab.url && url && url !== tab.url) tab.refs.clear()
+  if (tab.url && url && url !== tab.url) tab.refs.doubt()
 
   if (url) tab.url = url
 }
@@ -151,6 +152,7 @@ const cdpEvent = (
   // Новый документ в главном фрейме: прежние узлы снимка ушли вместе со старой страницей.
   if (method === 'Page.frameNavigated' && isMainFrame(params)) {
     held.tab.refs.clear()
+    held.tab.scriptNumbers = undefined
 
     return
   }

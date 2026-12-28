@@ -1,6 +1,14 @@
 import { BrowserError } from './browser-error'
-import { describeAxChain, labelledControl } from './click-check'
+import {
+  isInsideRef,
+  withRefInside,
+  actionableStep,
+  describeAxChain,
+  labelledControl,
+} from './click-check'
 import type { Hit, HitAxNode } from './click-check'
+import { targetOf } from './frame-refs'
+import type { ElementRef } from './frame-refs'
 import type { Page } from './page'
 import type { Point } from './page-nodes'
 
@@ -238,4 +246,60 @@ export const hitAt = async (page: Page, point: Point): Promise<Hit | null> => {
         })
 
   return { ...located, ...describeAxChain(located.node, chain, labelled) }
+}
+
+/** Функция страницы на элементе (this): лежит ли узел внутри него - сквозь теневые деревья. */
+const HOLDS = `function (node) {
+  for (let at = node; at; at = at.parentNode || at.host) if (at === this) return true
+  return false
+}`
+
+/** Лежит ли узел внутри элемента по DOM; страница не ответила - нет. */
+const holds = async (page: Page, element: ElementRef, node: number): Promise<boolean> => {
+  const session = { frame: targetOf(element.frame) }
+  const handleOf = async (backendNodeId: number) =>
+    (
+      await page.cdp<{ object?: { objectId?: string } }>(
+        'DOM.resolveNode',
+        { backendNodeId },
+        session,
+      )
+    ).object?.objectId
+
+  try {
+    const [outer, inner] = await Promise.all([handleOf(element.node), handleOf(node)])
+
+    if (!outer || !inner) return false
+
+    const { result } = await page.cdp<{ result?: { value?: unknown } }>(
+      'Runtime.callFunctionOn',
+      {
+        objectId: outer,
+        functionDeclaration: HOLDS,
+        arguments: [{ objectId: inner }],
+        returnByValue: true,
+      },
+      session,
+    )
+
+    return result?.value === true
+  } catch (error) {
+    if (error instanceof BrowserError && error.code === 'cdp') return false
+
+    throw error
+  }
+}
+
+/**
+ * Попадание для клика по ref. Дерево доступности пропускает голые div и куски svg, а ссылку на них
+ * даёт скрипт: внутри ли такого элемента точка, спрашиваем у самого DOM.
+ */
+export const hitInRef = async (page: Page, hit: Hit, element: ElementRef): Promise<Hit> => {
+  if (isInsideRef(hit, element) || hit.target !== targetOf(element.frame)) return hit
+
+  if (!(await holds(page, element, hit.node))) return hit
+
+  const button = actionableStep(hit)
+
+  return withRefInside(hit, element, button !== null && (await holds(page, element, button.node)))
 }

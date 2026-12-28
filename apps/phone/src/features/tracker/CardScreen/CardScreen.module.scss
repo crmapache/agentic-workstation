@@ -104,12 +104,12 @@
 }
 
 // Сделанная запись (ADR 0298) - строкой, как вызов в ленте; раскрытая продолжается под ней.
-.done {
+.doneEntry {
   padding-block: var(--space-1);
 }
 
-.done + .done,
-.comment + .done {
+.doneEntry + .doneEntry,
+.comment + .doneEntry {
   border-top: var(--border-width) solid var(--color-border);
 }
 

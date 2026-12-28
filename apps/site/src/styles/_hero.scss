@@ -16,10 +16,6 @@
   animation: intro var(--site-duration-intro) var(--site-ease-intro) both;
 }
 
-.window {
-  animation-delay: calc(var(--site-duration-intro) / 5);
-}
-
 @keyframes intro {
   from {
     opacity: 0;
@@ -111,6 +107,7 @@
   position: relative;
   isolation: isolate;
   margin-top: var(--site-space-hero-shot);
+  animation-delay: calc(var(--site-duration-intro) / 5);
 }
 
 .windowGlow {

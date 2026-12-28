@@ -1,8 +1,9 @@
 import { BrowserError } from './browser-error'
-import { targetOf } from './frame-refs'
-import type { ElementRef } from './frame-refs'
+import { targetOf, processRootOf } from './frame-refs'
+import type { ElementRef, SnapshotFrame } from './frame-refs'
 import type { Box } from './human-motion'
 import type { Page } from './page'
+import { documentsOf } from './page-documents'
 import { frameOffset, revealFrame } from './page-frames'
 
 /**
@@ -13,8 +14,14 @@ import { frameOffset, revealFrame } from './page-frames'
 
 export type Point = { x: number; y: number }
 
-/** Куда нажать: элемент по ссылке снимка или точка в CSS-пикселях окна страницы. */
-export type Target = { ref: string } | Point
+/**
+ * Точка в CSS-пикселях окна страницы; shown - она же пикселями картинки, как её назвала модель
+ * (page-point.ts): ими говорит с ней отказ.
+ */
+export type PagePoint = Point & { shown?: Point }
+
+/** Куда нажать: элемент по ссылке снимка или точка окна страницы. */
+export type Target = { ref: string } | PagePoint
 
 type CallResult = {
   result?: { value?: unknown }
@@ -39,16 +46,37 @@ const isNoNode = (error: unknown): boolean =>
       /no node|node with given id|backend ?id|could not find node/i.test(error.message)))
 
 /**
+ * Тот ли ещё документ во фрейме другого процесса. Форма оплаты уходит на страницу банка в том же
+ * iframe, а о переходах внутри таких фреймов расширение не сообщает: узел с тем же номером в новом
+ * процессе - чужая кнопка. Главный документ сверяет RefBook. Раз на вызов инструмента.
+ */
+const checkFrame = async (page: Page, { frame }: ElementRef, ref: string): Promise<void> => {
+  const root = processRootOf(frame)
+
+  if (!root?.document || page.sameFrames.has(root.id)) return
+
+  const [now] = (await documentsOf(page, targetOf(root))).values()
+
+  if (now !== undefined && now !== root.document) throw goneError(ref)
+
+  page.sameFrames.add(root.id)
+}
+
+/**
  * Команда CDP над узлом - в сессии его фрейма. Узла больше нет - модели понятное «элемент ref
  * пропал, возьми новый снимок», а не текст протокола.
  */
 const elementCdp = async <T>(
   page: Page,
-  { node, frame }: ElementRef,
+  element: ElementRef,
   ref: string,
   method: string,
   params: Record<string, unknown> = {},
 ): Promise<T> => {
+  const { node, frame } = element
+
+  await checkFrame(page, element, ref)
+
   try {
     return await page.cdp<T>(method, { ...params, backendNodeId: node }, { frame: targetOf(frame) })
   } catch (error) {
@@ -135,6 +163,46 @@ export const callOn = <T>(
   functionDeclaration: string,
   args: unknown[] = [],
 ): Promise<T> => callOnElement<T>(page, page.elementOf(ref), ref, functionDeclaration, args)
+
+/** Значение страницы глазами CDP: простое - в value, у объекта - objectId, хендл на него. */
+export type RemoteObject = {
+  type?: string
+  value?: unknown
+  description?: string
+  objectId?: string
+}
+
+/**
+ * Функция страницы на её объекте по хендлу (this); промис дожидается. byValue - ответ значением,
+ * иначе хендлом в группе group: вызвавший отпускает её сам.
+ */
+export const callOnHandle = async (
+  page: Page,
+  frame: SnapshotFrame,
+  objectId: string,
+  functionDeclaration: string,
+  { byValue = false, group }: { byValue?: boolean; group?: string } = {},
+): Promise<RemoteObject> => {
+  const { result, exceptionDetails } = await page.cdp<{
+    result?: RemoteObject
+    exceptionDetails?: CallResult['exceptionDetails']
+  }>(
+    'Runtime.callFunctionOn',
+    {
+      objectId,
+      functionDeclaration,
+      returnByValue: byValue,
+      awaitPromise: true,
+      userGesture: true,
+      ...(group ? { objectGroup: group } : {}),
+    },
+    { frame: targetOf(frame) },
+  )
+
+  if (exceptionDetails) throw new BrowserError('cdp', exceptionText(exceptionDetails))
+
+  return result ?? {}
+}
 
 /**
  * Элемент - в видимую часть: сначала iframe фреймов другого процесса на пути к нему (прокрутка

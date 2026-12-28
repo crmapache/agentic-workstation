@@ -15,6 +15,7 @@ import type { AgentCall, WantedTab } from '../../../browser/browser-agent'
 import { REF_PATTERN } from '../../../browser/frame-refs'
 import type { Page } from '../../../browser/page'
 import type { Target } from '../../../browser/page-nodes'
+import { pagePoint } from '../../../browser/page-point'
 import { realPathInside } from '../../../browser/project-files'
 
 /** Вызов инструмента → вызов агента браузера: процесс, его разговор, проект и папка работы. */
@@ -102,7 +103,10 @@ export function refArg(args: Record<string, unknown>, required = false): string 
   )
 }
 
-/** Точка в CSS-пикселях окна страницы; задана только одна координата - ошибка. */
+/**
+ * Точка модели - в пикселях картинки видимой части (ADR 0301), в пиксели страницы её переводит
+ * pagePoint; задана только одна координата - ошибка.
+ */
 export const pointArg = (args: Record<string, unknown>): { x: number; y: number } | undefined => {
   const { x, y } = args
 
@@ -114,20 +118,24 @@ export const pointArg = (args: Record<string, unknown>): { x: number; y: number 
     !Number.isFinite(x) ||
     !Number.isFinite(y)
   ) {
-    throw new ArgumentError('"x" and "y" must both be numbers (CSS pixels of the page).')
+    throw new ArgumentError('"x" and "y" must both be numbers (pixels of the screenshot).')
   }
 
   return { x: Math.round(x), y: Math.round(y) }
 }
 
-/** Куда нажать: элемент (ref) или точка (x, y) - одно из двух обязательно. */
-export const targetArg = (args: Record<string, unknown>): Target => {
+/** Куда нажать: элемент (ref) или точка (x, y), уже в пикселях страницы, - одно из двух. */
+export const targetArg = async (
+  page: Page,
+  args: Record<string, unknown>,
+  expect?: string,
+): Promise<Target> => {
   const ref = refArg(args)
   const point = pointArg(args)
 
   if (ref) return { ref }
 
-  if (point) return point
+  if (point) return pagePoint(page, point, { kind: 'press', expect })
 
   throw new ArgumentError('Pass "ref" (from the snapshot) or "x" and "y".')
 }
@@ -275,13 +283,18 @@ export const TAB_PROPERTY = {
 export const REF_PROPERTY = {
   ref: {
     type: 'string',
-    description: 'Element ref from the latest snapshot, like e12 (f2e7 - inside frame f2).',
+    description:
+      'Element ref from a snapshot or evaluate, like e12 (f2e7 - inside frame f2). It stays with its element until the page navigates.',
   },
 } as const
 
 export const POINT_PROPERTIES = {
-  x: { type: 'number', description: 'X in CSS pixels of the visible page (instead of ref).' },
-  y: { type: 'number', description: 'Y in CSS pixels of the visible page (instead of ref).' },
+  x: {
+    type: 'number',
+    description:
+      'Instead of ref: X in pixels of the screenshot of the visible part, as you see it in the picture.',
+  },
+  y: { type: 'number', description: 'Y in pixels of the same screenshot.' },
 } as const
 
 export const schema = (

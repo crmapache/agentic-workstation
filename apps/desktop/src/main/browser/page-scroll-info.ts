@@ -1,11 +1,14 @@
 import { BrowserError } from './browser-error'
 import type { Page } from './page'
+import { pointScale } from './page-point'
+import type { ViewSize } from './view-scale'
 
 /**
  * Сколько страницы за краем окна (ADR 0216): модель по снимку не видит, что лента или список
  * продолжаются ниже, и решает «тут ничего нет», не прокрутив. Строка про прокрутку говорит это
  * прямо - у самой страницы и у крупных прокручиваемых областей внутри неё (лента, переписка,
- * таблица в одностраничном приложении, где сама страница не листается).
+ * таблица в одностраничном приложении, где сама страница не листается). Места областей - в пикселях
+ * картинки видимой части, как x,y у scroll (page-point.ts).
  */
 
 /** Прокрутка одной области в CSS-пикселях: сколько выше и ниже видимого, высота видимого. */
@@ -14,7 +17,7 @@ type Scroll = { above: number; below: number; view: number }
 /** Область внутри страницы: середина видимой части (для x,y в scroll), размер и имя. */
 type Area = Scroll & { x: number; y: number; width: number; height: number; name: string }
 
-type Probe = { page: Scroll | null; areas: Area[] }
+type Probe = { view?: ViewSize; page: Scroll | null; areas: Area[] }
 
 /** Меньше этого за краем - прокручивать нечего: тень, отступ, полоса в пару пикселей. */
 const EDGE_PX = 40
@@ -31,6 +34,8 @@ const ELEMENTS_MAX = 20_000
  */
 const PROBE = `(() => {
   const H = innerHeight, W = innerWidth;
+  const seen = window.visualViewport;
+  const view = { width: seen ? seen.width : W, height: seen ? seen.height : H };
   const root = document.scrollingElement || document.documentElement;
   const page = root && root.scrollHeight - root.clientHeight > ${EDGE_PX}
     ? { above: Math.round(root.scrollTop), below: Math.round(root.scrollHeight - root.clientHeight - root.scrollTop), view: root.clientHeight }
@@ -54,7 +59,7 @@ const PROBE = `(() => {
     });
   }
   areas.sort((a, b) => b.width * b.height - a.width * a.height);
-  return { page, areas: areas.slice(0, ${AREAS_MAX}) };
+  return { view, page, areas: areas.slice(0, ${AREAS_MAX}) };
 })()`
 
 const screens = (px: number, view: number): string => {
@@ -71,13 +76,17 @@ export const scrollPlace = ({ above, below, view }: Scroll): string => {
   return `${top}, ${bottom}`
 }
 
-/** Строка для модели по ответу скрипта; страницу некуда листать и областей нет - так и сказать. */
-export const scrollText = ({ page, areas }: Probe): string => {
+/**
+ * Строка для модели по ответу скрипта; страницу некуда листать и областей нет - так и сказать.
+ * scale - пикселей картинки в CSS-пикселе.
+ */
+export const scrollText = ({ page, areas }: Probe, scale = 1): string => {
+  const shown = (px: number) => Math.round(px * scale)
   const parts = [
     page ? `the page is ${scrollPlace(page)}` : areas.length ? '' : 'the page fits the window',
     ...areas.map(
       (area) =>
-        `the scrolling area "${area.name}" (${area.width}x${area.height} around ${area.x},${area.y}) is ${scrollPlace(area)}`,
+        `the scrolling area "${area.name}" (${shown(area.width)}x${shown(area.height)} around ${shown(area.x)},${shown(area.y)}) is ${scrollPlace(area)}`,
     ),
   ].filter(Boolean)
 
@@ -97,7 +106,9 @@ export const scrollLine = async (page: Page): Promise<string> => {
     })
     const probe = answer.result?.value
 
-    return probe && Array.isArray(probe.areas) ? scrollText(probe) : ''
+    return probe && Array.isArray(probe.areas)
+      ? scrollText(probe, probe.view ? pointScale(page, probe.view) : 1)
+      : ''
   } catch (error) {
     if (error instanceof BrowserError && (error.code === 'stopped' || error.code === 'aborted')) {
       throw error

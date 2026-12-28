@@ -33,12 +33,14 @@ export type CdpOptions = {
 }
 
 /**
- * Одна вкладка агента для инструмента: команды CDP, курсор и ссылки последнего снимка. Живёт
+ * Одна вкладка агента для инструмента: команды CDP, курсор и ссылки на элементы. Живёт
  * один вызов инструмента; отладчик уже подключён (BrowserAgent.page).
  */
 export class Page {
   /** Темп руки на сайте вкладки, решённый перед действием (choosePace); не решали - темп motion. */
   private pace: Pace | undefined
+  /** Фреймы, чей документ этот вызов уже сверил (page-nodes.ts). */
+  readonly sameFrames = new Set<string>()
 
   constructor(
     private readonly hub: HubPort,
@@ -152,24 +154,20 @@ export class Page {
 
   /**
    * Элемент по ссылке снимка: узел DOM и его фрейм; ссылки нет - модель берёт свежий снимок.
-   * Ссылки сбрасываются и при смене адреса вкладки: узлы старой страницы указали бы на чужие
-   * элементы.
+   * Ссылки живут, пока жив документ (ref-book.ts): узлы новой страницы оказались бы чужими
+   * элементами.
    */
   elementOf(ref: string): ElementRef {
-    const element = this.tab.refs.get(ref)
+    const element = this.tab.refs.element(ref)
 
     if (element === undefined) {
       throw new BrowserError(
         'bad-request',
-        `Element ${ref} is not in the latest snapshot of this tab (the page may have changed or navigated since). Take a new snapshot.`,
+        `Element ${ref} is not on the page of this tab now (the ref is from another tab or from before the page navigated). Take a new snapshot.`,
       )
     }
 
     return element
-  }
-
-  setRefs(refs: Map<string, ElementRef>): void {
-    this.tab.refs = refs
   }
 
   waitForLoad(timeoutMs: number): Promise<boolean> {

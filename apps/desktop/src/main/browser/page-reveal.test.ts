@@ -2,7 +2,6 @@ import { it, expect, describe, afterEach } from 'vitest'
 
 import { BrowserAgent } from './browser-agent'
 import { MAIN_FRAME } from './frame-refs'
-import type { ElementRef } from './frame-refs'
 import { click } from './page-actions'
 import { callOf, FakeHub } from './__fixtures__/fake-hub'
 
@@ -45,12 +44,9 @@ const open = async (agent: BrowserAgent) => {
   const page = await agent.open(callOf('p1'), '')
   const frame = { id: 'f1', target: null, parent: MAIN_FRAME, owner: 10 }
 
-  page.setRefs(
-    new Map<string, ElementRef>([
-      ['e1', { node: 5, frame: MAIN_FRAME }],
-      ['f1e1', { node: 7, frame }],
-    ]),
-  )
+  page.tab.refs.placeFrame(frame)
+  expect(page.tab.refs.refOf('', 5)).toBe('e1')
+  expect(page.tab.refs.refOf('f1', 7)).toBe('f1e2')
 
   return page
 }
@@ -121,7 +117,7 @@ describe('прокрутка к элементу рукой', () => {
   it('элемент во фрейме: колесо - до его iframe в главном документе, внутри - программно', async () => {
     const { hub, agent } = setup([{ done: true }], [0, 0], 7)
 
-    await click(await open(agent), { ref: 'f1e1' })
+    await click(await open(agent), { ref: 'f1e2' })
 
     const plans = cdpCalls(hub, 'Runtime.callFunctionOn')
 

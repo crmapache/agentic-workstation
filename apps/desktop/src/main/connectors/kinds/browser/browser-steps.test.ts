@@ -72,7 +72,7 @@ describe('steps: несколько действий в браузере одн�
 
     expect(result.isError).toBe(true)
     expect(keysSent(hub)).toEqual(['Tab'])
-    expect(text(result)).toMatch(/2\. click: Element e99 is not in the latest snapshot/)
+    expect(text(result)).toMatch(/2\. click: Element e99 is not on the page of this tab/)
     expect(text(result)).toMatch(/Step 3 was not done\./)
   })
 

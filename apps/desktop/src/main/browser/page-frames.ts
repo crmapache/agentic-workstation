@@ -1,11 +1,12 @@
 import type { AxTreeResult } from '@agentic-workstation/browser-protocol/protocol'
 
 import { formatAxSnapshot } from './ax-snapshot'
-import type { AxNode, AxTree } from './ax-snapshot'
+import type { AxNode, AxTree, AxSnapshot } from './ax-snapshot'
 import { BrowserError } from './browser-error'
 import { targetOf, MAIN_FRAME } from './frame-refs'
-import type { ElementRef, SnapshotFrame } from './frame-refs'
+import type { SnapshotFrame } from './frame-refs'
 import type { Page } from './page'
+import { documentsOf, openDocument } from './page-documents'
 
 /**
  * Фреймы страницы для снимка и действий (ADR 0040). Дерево доступности Chrome отдаёт по одному
@@ -27,8 +28,8 @@ export const MAX_FRAMES = 30
 /** Глубже не читается: iframe в iframe в iframe… - столько уровней. */
 const MAX_FRAME_DEPTH = 5
 
-/** Снимок со всеми прочитанными фреймами: текст, ссылки элементов, обрезан ли. */
-export type FramedSnapshot = { text: string; refs: Map<string, ElementRef>; truncated: boolean }
+/** Снимок со всеми прочитанными фреймами: текст, строки, обрезан ли. */
+export type FramedSnapshot = Pick<AxSnapshot, 'text' | 'entries' | 'truncated'>
 
 type Loaded = { frame: SnapshotFrame; tree: AxTree; truncated: boolean }
 
@@ -36,14 +37,21 @@ type Loaded = { frame: SnapshotFrame; tree: AxTree; truncated: boolean }
 const isUnreadable = (error: unknown): boolean =>
   error instanceof BrowserError && ['cdp', 'no-frame', 'timeout'].includes(error.code)
 
-/** Документы фреймов одной вкладки; список фреймов других процессов спрашивается один раз. */
+/**
+ * Документы фреймов одной вкладки; список фреймов других процессов и документы каждой сессии
+ * спрашиваются один раз за снимок.
+ */
 class FrameReader {
   private targets: Promise<Set<string>> | null = null
+  private readonly documents = new Map<string | undefined, Promise<Map<string, string>>>()
 
   constructor(private readonly page: Page) {}
 
-  /** Документ фрейма за элементом iframe owner документа parent; не прочесть - unreadable. */
-  async read(parent: SnapshotFrame, owner: number, id: string): Promise<Loaded | 'unreadable'> {
+  /**
+   * Документ фрейма за элементом iframe owner документа parent; не прочесть - unreadable. Номер
+   * фрейму даёт книга ссылок по его документу: тот же документ - тот же номер (ADR 0301).
+   */
+  async read(parent: SnapshotFrame, owner: number): Promise<Loaded | 'unreadable'> {
     try {
       const described = await this.page.cdp<{ node?: { frameId?: string } }>(
         'DOM.describeNode',
@@ -55,16 +63,25 @@ class FrameReader {
       if (!frameId) return 'unreadable'
 
       const own = (await this.targetIds()).has(frameId)
-      const frame: SnapshotFrame = { id, target: own ? frameId : null, parent, owner }
+      const place = { target: own ? frameId : null, parent, owner }
+      const session = targetOf({ id: '', ...place })
+      const document = (await this.documentsIn(session)).get(frameId)
       const tree = await this.page.cdp<AxTreeResult>(
         'Accessibility.getFullAXTree',
         own ? {} : { frameId },
-        { frame: targetOf(frame), timeoutMs: FRAME_TIMEOUT_MS },
+        { frame: session, timeoutMs: FRAME_TIMEOUT_MS },
       )
+      const nodes = tree.nodes as AxNode[]
+      // Chrome не назвал документ - его узел в дереве: в одном процессе номера узлов не повторяются.
+      const key = document ?? `node ${nodes[0]?.backendDOMNodeId ?? owner}`
+      const id = this.page.tab.refs.frameId(`${frameId} ${key}`)
+      const frame: SnapshotFrame = { id, ...place, document }
+
+      this.page.tab.refs.placeFrame(frame)
 
       return {
         frame,
-        tree: { id, nodes: tree.nodes as AxNode[], frames: new Map() },
+        tree: { id, nodes, frames: new Map() },
         truncated: tree.truncated === true,
       }
     } catch (error) {
@@ -81,15 +98,31 @@ class FrameReader {
 
     return this.targets
   }
+
+  private documentsIn(session: string | undefined): Promise<Map<string, string>> {
+    const known = this.documents.get(session)
+
+    if (known) return known
+
+    const asked = documentsOf(this.page, session)
+
+    this.documents.set(session, asked)
+
+    return asked
+  }
 }
 
 /**
  * Снимок вкладки с фреймами. Фреймы читаются уровнями: собрать снимок, прочесть iframe, которые
  * в него попали (pending), собрать снова. Так читаются только фреймы, которые модель увидит, -
- * всё, что за пределом объёма, не стоит ни одного запроса. Фреймы нумеруются по порядку чтения:
- * f1, f2… - номера живут до следующего снимка, как и ссылки.
+ * всё, что за пределом объёма, не стоит ни одного запроса. Ссылки и номера фреймов даёт книга
+ * вкладки: у прежних узлов и документов они прежние.
  */
 export const readSnapshot = async (page: Page): Promise<FramedSnapshot> => {
+  const { refs } = page.tab
+
+  await openDocument(page)
+
   const main = await page.cdp<AxTreeResult>(
     'Accessibility.getFullAXTree',
     {},
@@ -99,13 +132,12 @@ export const readSnapshot = async (page: Page): Promise<FramedSnapshot> => {
   const frames = new Map<string, SnapshotFrame>([['', MAIN_FRAME]])
   const reader = new FrameReader(page)
   let truncated = main.truncated === true
-  let result = formatAxSnapshot(root)
+  let result = formatAxSnapshot(root, refs)
 
   for (let depth = 0; depth < MAX_FRAME_DEPTH && result.pending.length > 0; depth += 1) {
     for (const { tree, owner } of result.pending) {
       const parent = frames.get(tree.id) ?? MAIN_FRAME
-      const loaded =
-        frames.size > MAX_FRAMES ? 'skipped' : await reader.read(parent, owner, `f${frames.size}`)
+      const loaded = frames.size > MAX_FRAMES ? 'skipped' : await reader.read(parent, owner)
 
       tree.frames.set(owner, typeof loaded === 'object' ? loaded.tree : loaded)
 
@@ -115,16 +147,10 @@ export const readSnapshot = async (page: Page): Promise<FramedSnapshot> => {
       truncated ||= loaded.truncated
     }
 
-    result = formatAxSnapshot(root)
+    result = formatAxSnapshot(root, refs)
   }
 
-  const refs = new Map<string, ElementRef>()
-
-  for (const [ref, { frame, node }] of result.refs) {
-    refs.set(ref, { node, frame: frames.get(frame) ?? MAIN_FRAME })
-  }
-
-  return { text: result.text, refs, truncated: truncated || result.truncated }
+  return { text: result.text, entries: result.entries, truncated: truncated || result.truncated }
 }
 
 /** Фреймы другого процесса на пути от страницы к фрейму, от внешнего к внутреннему. */

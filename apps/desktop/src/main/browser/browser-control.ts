@@ -9,6 +9,7 @@ import { HUMAN_MOTION } from './human-motion'
 import type { Pace, Motion } from './human-motion'
 import type { LoadWaitList } from './load-waits'
 import { Page } from './page'
+import { settleDocument } from './page-documents'
 import { sitePace } from './site-pace'
 import { thaw } from './tab-thaw'
 
@@ -61,6 +62,7 @@ export class TabControl {
     if (!tab.attached) await this.connect(session, tab, signal)
 
     await thaw(this.deps.hub, tab)
+    await settleDocument(page)
 
     return page
   }

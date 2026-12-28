@@ -2,9 +2,11 @@
  * Снимок страницы для модели (ADR 0040): дерево доступности Chrome
  * (`Accessibility.getFullAXTree`) текстом, как у Playwright MCP, - роль, имя, состояние и
  * короткая ссылка на элемент `[ref=e12]`. По ссылке инструменты кликают и печатают: она
- * указывает на узел DOM (backendDOMNodeId) этого снимка. Дерево доступности у каждого фрейма
- * своё: содержимое iframe встаёт под его строкой `- iframe "…" [frame=f2]`, а ссылки его
- * элементов несут фрейм - `f2e7`. Чистая функция - держит тест.
+ * указывает на узел DOM (backendDOMNodeId), а номер ей даёт книга ссылок вкладки (ref-book.ts).
+ * Дерево доступности у каждого фрейма своё: содержимое iframe встаёт под его строкой
+ * `- iframe "…" [frame=f2]`, а ссылки его элементов несут фрейм - `f2e7`. Кроме текста снимок
+ * отдаёт свои строки по отдельности: по ним считается разница двух снимков (snapshot-diff.ts).
+ * Чистая функция - держит тест.
  */
 
 export type AxValue = { type?: string; value?: unknown }
@@ -39,16 +41,29 @@ export type AxTree = {
   frames: Map<number, AxTree | FrameGap>
 }
 
-/** Элемент снимка: фрейм (его id, у главного - пусто) и узел DOM. */
-export type AxRef = { frame: string; node: number }
+/** Кто даёт узлу ссылку: книга ссылок вкладки. frame - id фрейма, у главного - пусто. */
+export type RefSource = { refOf: (frame: string, node: number) => string }
+
+/**
+ * Строка снимка. key - кто это в любом снимке того же документа: ссылка элемента, у текста - его
+ * узел; parent - key строки, под которой она стоит, у верхнего уровня - null. line - без отступа.
+ */
+export type SnapshotEntry = {
+  key: string
+  parent: string | null
+  depth: number
+  line: string
+  ref: string | null
+  /** iframe, чей документ в этот снимок не попал: что внутри, неизвестно, а не «пусто». */
+  isUnread?: boolean
+}
 
 /** iframe, который встал в снимок, а его дерево ещё не прочитано: tree - где стоит элемент. */
 export type PendingFrame = { tree: AxTree; owner: number }
 
 export type AxSnapshot = {
   text: string
-  /** Ссылка `e12` или `f2e12` → фрейм и backendDOMNodeId. */
-  refs: Map<string, AxRef>
+  entries: SnapshotEntry[]
   truncated: boolean
   /**
    * Фреймы, которые попали в снимок без содержимого, по порядку: их стоит прочесть и собрать
@@ -131,28 +146,27 @@ const attributesOf = (node: AxNode, role: string): string[] => {
 
 /** Общее на весь снимок: строки, ссылки, объём - один предел на все фреймы. */
 type Output = {
-  lines: string[]
-  refs: Map<string, AxRef>
+  refs: RefSource
+  entries: SnapshotEntry[]
+  keys: Set<string>
   pending: PendingFrame[]
   chars: number
   truncated: boolean
   maxChars: number
 }
 
-/** Обход одного документа: его узлы и счёт его ссылок. */
+/** Обход одного документа. */
 type Walk = {
   tree: AxTree
   byId: Map<string, AxNode>
   /** Уже разобранные узлы: битое дерево с циклом не уводит обход по кругу. */
   visited: Set<string>
-  count: number
 }
 
 const walkOf = (tree: AxTree): Walk => ({
   tree,
   byId: new Map(tree.nodes.map((node) => [node.nodeId, node])),
   visited: new Set(),
-  count: 0,
 })
 
 /** Корень документа - узел без родителя в этом дереве. */
@@ -189,9 +203,14 @@ const visibleChildren = (walk: Walk, node: AxNode): AxNode[] => {
   return shown
 }
 
+/** Подряд идущий текст: node - его первый узел, по нему строка узнаётся в следующем снимке. */
+type TextRun = { text: string; node: number | undefined }
+
+const isText = (run: AxNode | TextRun): run is TextRun => 'text' in run
+
 /** Подряд идущий текст - одной строкой; текст, повторяющий имя родителя, - не нужен. */
-const textRuns = (children: AxNode[], parentName: string): (AxNode | string)[] => {
-  const runs: (AxNode | string)[] = []
+const textRuns = (children: AxNode[], parentName: string): (AxNode | TextRun)[] => {
+  const runs: (AxNode | TextRun)[] = []
 
   for (const child of children) {
     if (stringOf(child.role) !== TEXT) {
@@ -204,36 +223,52 @@ const textRuns = (children: AxNode[], parentName: string): (AxNode | string)[] =
 
     if (!text) continue
 
-    if (typeof last === 'string') runs[runs.length - 1] = `${last} ${text}`
-    else runs.push(text)
+    if (last && isText(last)) last.text = `${last.text} ${text}`
+    else runs.push({ text, node: child.backendDOMNodeId })
   }
 
-  return runs.filter((run) => typeof run !== 'string' || run !== parentName)
+  return runs.filter((run) => !isText(run) || run.text !== parentName)
 }
 
-const push = (out: Output, line: string): boolean => {
-  if (out.chars + line.length + 1 > out.maxChars) {
+const INDENT = '  '
+
+/** Где печатается строка: под какой строкой (key) и на какой глубине. */
+type Place = { parent: string | null; depth: number }
+
+/** Строка снимка; не влезла в предел - снимок обрезан, ответ null. Иначе - её key. */
+const push = (
+  out: Output,
+  { parent, depth }: Place,
+  line: string,
+  { ref, key, isUnread }: Pick<SnapshotEntry, 'ref' | 'key' | 'isUnread'>,
+): string | null => {
+  const size = INDENT.length * depth + line.length + 1
+
+  if (out.chars + size > out.maxChars) {
     out.truncated = true
 
-    return false
+    return null
   }
 
-  out.lines.push(line)
-  out.chars += line.length + 1
+  // Два узла с одним key - битое дерево; разница снимков опирается на то, что он один.
+  const own = out.keys.has(key) ? `${key}#${out.entries.length}` : key
 
-  return true
+  out.keys.add(own)
+  out.entries.push({ key: own, parent, depth, line, ref, ...(isUnread ? { isUnread } : {}) })
+  out.chars += size
+
+  return own
 }
 
-/** Новая ссылка элемента документа: e12 в главном, f2e12 во фрейме f2. */
-const refFor = (out: Output, walk: Walk, node: number): string => {
-  walk.count += 1
+/** key строки без ссылки: её узел, а нет его - место среди строк. */
+const plainKey = (out: Output, walk: Walk, node: number | undefined): string =>
+  node === undefined ? `#${out.entries.length}` : `${walk.tree.id}t${node}`
 
-  const ref = `${walk.tree.id}e${walk.count}`
-
-  out.refs.set(ref, { frame: walk.tree.id, node })
-
-  return ref
-}
+const pushText = (out: Output, walk: Walk, place: Place, run: TextRun): boolean =>
+  push(out, place, `- text: ${clip(run.text, VALUE_MAX * 2)}`, {
+    ref: null,
+    key: plainKey(out, walk, run.node),
+  }) !== null
 
 /** Имя документа фрейма - его заголовок: iframe без title подписывается им. */
 const titleOf = (tree: AxTree): string => {
@@ -242,10 +277,10 @@ const titleOf = (tree: AxTree): string => {
   return stringOf(rootOf(walk)?.name)
 }
 
-const printNode = (out: Output, walk: Walk, node: AxNode, depth: number): void => {
+const printNode = (out: Output, walk: Walk, node: AxNode, place: Place): void => {
   if (out.truncated) return
 
-  if (depth > SNAPSHOT_MAX_DEPTH) {
+  if (place.depth > SNAPSHOT_MAX_DEPTH) {
     out.truncated = true
 
     return
@@ -259,36 +294,42 @@ const printNode = (out: Output, walk: Walk, node: AxNode, depth: number): void =
   const role = isFrame ? 'iframe' : stringOf(node.role) || 'generic'
   const name = stringOf(node.name) || (frame ? titleOf(frame) : '')
   const runs = textRuns(visibleChildren(walk, node), name)
-  const indent = '  '.repeat(depth)
-  let line = `${indent}- ${role}`
+  const ref = backend === undefined ? null : out.refs.refOf(walk.tree.id, backend)
+  let line = `- ${role}`
 
   if (name) line += ` "${clip(name, NAME_MAX)}"`
 
   for (const attribute of attributesOf(node, role)) line += ` [${attribute}]`
 
-  if (backend !== undefined) line += ` [ref=${refFor(out, walk, backend)}]`
+  if (ref) line += ` [ref=${ref}]`
 
   if (frame) line += ` [frame=${frame.id}]`
 
   if (read === 'unreadable') line += ' [unreadable]'
 
   const value = VALUE_ROLES.has(role) ? stringOf(node.value) : ''
-  const [onlyText] = runs
+  const [only] = runs
+  const own = { ref, key: ref ?? plainKey(out, walk, undefined), isUnread: isFrame && !frame }
 
   if (value) {
     line += `: "${clip(value, VALUE_MAX)}"`
   } else if (
     !isFrame &&
     runs.length === 1 &&
-    typeof onlyText === 'string' &&
-    onlyText.length <= INLINE_MAX
+    only &&
+    isText(only) &&
+    only.text.length <= INLINE_MAX
   ) {
-    push(out, `${line}: ${onlyText}`)
+    push(out, place, `${line}: ${only.text}`, own)
 
     return
   }
 
-  if (!push(out, line)) return
+  const key = push(out, place, line, own)
+
+  if (key === null) return
+
+  const inside = { parent: key, depth: place.depth + 1 }
 
   if (isFrame && read === undefined && backend !== undefined) {
     out.pending.push({ tree: walk.tree, owner: backend })
@@ -297,56 +338,62 @@ const printNode = (out: Output, walk: Walk, node: AxNode, depth: number): void =
   for (const run of runs) {
     if (out.truncated) return
 
-    if (typeof run === 'string') {
-      if (!push(out, `${indent}  - text: ${clip(run, VALUE_MAX * 2)}`)) return
+    if (isText(run)) {
+      if (!pushText(out, walk, inside, run)) return
     } else {
-      printNode(out, walk, run, depth + 1)
+      printNode(out, walk, run, inside)
     }
   }
 
-  if (frame) printDocument(out, walkOf(frame), depth + 1)
+  if (frame) printDocument(out, walkOf(frame), inside)
 }
 
 /**
- * Документ - его содержимое с отступом depth. Корень (документ) не печатается: у страницы его
+ * Документ - его содержимое на своём месте (place). Корень (документ) не печатается: у страницы его
  * имя - заголовок, он и так в шапке ответа, у фрейма - имя строки iframe.
  */
-const printDocument = (out: Output, walk: Walk, depth: number): void => {
+const printDocument = (out: Output, walk: Walk, place: Place): void => {
   const root = rootOf(walk)
 
   if (!root) return
 
   walk.visited.add(root.nodeId)
 
-  const indent = '  '.repeat(depth)
-
   for (const run of textRuns(visibleChildren(walk, root), stringOf(root.name))) {
     if (out.truncated) return
 
-    if (typeof run === 'string') push(out, `${indent}- text: ${clip(run, VALUE_MAX * 2)}`)
-    else printNode(out, walk, run, depth)
+    if (isText(run)) pushText(out, walk, place, run)
+    else printNode(out, walk, run, place)
   }
 }
+
+/** Строка снимка с отступом - как её видит модель. */
+export const entryText = ({ depth, line }: SnapshotEntry): string => INDENT.repeat(depth) + line
 
 /**
  * Дерево доступности - текстом, с прочитанными фреймами на местах их iframe. Длиннее предела
  * (один на все фреймы) - обрезается с пометкой.
  */
-export const formatAxSnapshot = (tree: AxTree, maxChars = SNAPSHOT_MAX_CHARS): AxSnapshot => {
+export const formatAxSnapshot = (
+  tree: AxTree,
+  refs: RefSource,
+  maxChars = SNAPSHOT_MAX_CHARS,
+): AxSnapshot => {
   const out: Output = {
-    lines: [],
-    refs: new Map(),
+    refs,
+    entries: [],
+    keys: new Set(),
     pending: [],
     chars: 0,
     truncated: false,
     maxChars,
   }
 
-  printDocument(out, walkOf(tree), 0)
+  printDocument(out, walkOf(tree), { parent: null, depth: 0 })
 
   return {
-    text: out.lines.join('\n'),
-    refs: out.refs,
+    text: out.entries.map(entryText).join('\n'),
+    entries: out.entries,
     truncated: out.truncated,
     pending: out.pending,
   }

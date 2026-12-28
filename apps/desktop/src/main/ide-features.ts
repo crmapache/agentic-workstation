@@ -17,6 +17,7 @@ import type { CalendarRuntime } from './calendar/calendar-setup'
 import { startCalendar } from './calendar/calendar-setup'
 import type { ClaudeService } from './claude/claude-service'
 import { wireComputerChats } from './computer/computer-chats'
+import { tellComputer } from './computer/computer-feed'
 import type { ConnectorsService } from './connectors/connectors-service'
 import type { DefinitionService } from './definitions/definition-service'
 import { createEditorServices } from './definitions/definition-setup'
@@ -53,8 +54,6 @@ import { raiseWindow } from './window/raise-window'
 import type { WorkspaceService } from './workspace/workspace-service'
 import { workstationPorts } from './workstation/workstation-ports'
 import type { PanelRegistry } from './agents/panel/panel-registry'
-import { latestSaying } from './claude/feed/latest-saying'
-import { latestStep } from './claude/feed/latest-step'
 import type { SearchDesk } from './claude/search/search-desk'
 import type { CommitPushDesk } from './git/commit-push/commit-push'
 import { wireInboxTidy } from './inbox/tidy/tidy-setup'
@@ -335,16 +334,8 @@ export const startIdeFeatures = async (setup: {
       remote.feedPatched(patch)
       voice.service.feed(patch)
 
-      // Последняя фраза разговора - капсуле Computer: пока модель думает между шагами, человек
-      // видит, о чём (ADR 0057).
-      const saying = latestSaying(patch)
-
-      if (saying) computer.heard(patch.conversationId, saying)
-
-      // Модель взялась за следующий шаг: экран ей ещё нужен или уже нет (ADR 0253).
-      const step = latestStep(patch)
-
-      if (step) computer.stepped(patch.conversationId, step)
+      tellComputer(computer, patch)
+      setup.connectors.browserTalk.heard(patch)
     },
     observeCall: (call) => remote.called(call),
     projectsChanged: () => {

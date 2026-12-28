@@ -200,6 +200,16 @@ describe('календарь и трекер на телефоне', () => {
     await expect
       .poll(() => page.getByText(/^(Older|Newest) note$/).allInnerTexts())
       .toEqual(['Newest note', 'Older note'])
+    // Сделанная запись лога читается, как обычная: зачёркнуты только сделанные подзадачи и карточка.
+    // Черту рисует и предок, а не только сам текст.
+    expect(
+      await page.getByText('Newest note').evaluate((note) => {
+        for (let at: Element | null = note; at; at = at.parentElement)
+          if (getComputedStyle(at).textDecorationLine.includes('line-through')) return at.className
+
+        return null
+      }),
+    ).toBeNull()
     await expect.poll(() => page.getByRole('button', { name: 'Show more' }).count()).toBe(1)
     await shot('planning-card')
 

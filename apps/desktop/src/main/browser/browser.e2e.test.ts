@@ -25,6 +25,13 @@ import { installBridge } from './native-host-install'
 import { formPage, invitePage, inviteFramePage } from './__fixtures__/invite-pages'
 import { isAccent, decodePng } from './__fixtures__/png-pixels'
 import type { Pixels } from './__fixtures__/png-pixels'
+import {
+  appPage,
+  seatsPage,
+  flightsPage,
+  TARGET_COLOR,
+  seatFramePage,
+} from './__fixtures__/view-pages'
 
 /**
  * Сквозная проверка браузера для ИИ (ADR 0040): Chromium из Playwright (фирменный Chrome 137+
@@ -252,6 +259,10 @@ const PAGES: Record<string, string> = {
   '/form': formPage,
   '/frame-deep': frameDoc('deep'),
   '/issue': ISSUE,
+  '/flights': flightsPage(14, 10),
+  '/seats': seatsPage,
+  '/seat-frame': seatFramePage,
+  '/app': appPage,
 }
 
 const isBlue = ([r = 0, , b = 0]: number[]) => b > 150 && r < 100
@@ -555,7 +566,8 @@ describe.skipIf(!ready)(
       expect(hand.trusted).toBe(true)
       expect(approach.length).toBeGreaterThan(8)
       expect(new Set(approach.map((move) => `${move[0]},${move[1]}`)).size).toBeGreaterThan(5)
-      expect((hand.ups[0]?.[2] ?? 0) - firstDown).toBeGreaterThan(40)
+      // Быстрая рука держит кнопку от 33 мс (holdMs при BRISK_PACE).
+      expect((hand.ups[0]?.[2] ?? 0) - firstDown).toBeGreaterThan(30)
       expect(typed.map((key) => key[3]).join('')).toBe('Ada Lovelace')
       expect(Math.min(...gaps)).toBeGreaterThan(20)
       expect(new Set(gaps.map(Math.round)).size).toBeGreaterThan(3)
@@ -1177,7 +1189,7 @@ describe.skipIf(!ready)(
       const framed = text(await call('snapshot'))
       const seguir = refOf(framed, '- button "Seguir"')
 
-      expect(seguir).toMatch(/^f1e\d+$/)
+      expect(seguir).toMatch(/^f\d+e\d+$/)
       expect(json<{ clicked: string }>(await call('click', { ref: seguir })).clicked).toBe(
         'button "Seguir"',
       )
@@ -1251,6 +1263,278 @@ describe.skipIf(!ready)(
       json(await call('finish'))
     }, 60_000)
 
+    /** Масштаб страницы ставит сам Chrome, как ⌘- у человека, и только этой вкладке. */
+    const zoomTab = async (tabId: number, zoom: number) => {
+      const browserCdp = await cdpClient(await devToolsPort(dir))
+      const { targetId } = await browserCdp.send<{ targetId: string }>('Target.createTarget', {
+        url: `chrome-extension://${EXTENSION_ID}/popup/popup.html`,
+      })
+      const { sessionId } = await browserCdp.send<{ sessionId: string }>('Target.attachToTarget', {
+        targetId,
+        flatten: true,
+      })
+
+      await browserCdp.send(
+        'Runtime.evaluate',
+        {
+          expression: `chrome.tabs.setZoomSettings(${tabId}, { scope: 'per-tab' }).then(() => chrome.tabs.setZoom(${tabId}, ${zoom}))`,
+          awaitPromise: true,
+        },
+        sessionId,
+      )
+      await browserCdp.send('Target.closeTarget', { targetId })
+      browserCdp.close()
+    }
+    const value = async <T>(expression: string): Promise<T> =>
+      JSON.parse(text(await call('evaluate', { expression }))) as T
+
+    // Главный риск меньшей картинки (ADR 0301): точку модель читает с неё, а жмёт IDE - в странице.
+    // Вокруг цели такие же кнопки «Select», поэтому промах на соседнюю expect не заметил бы.
+    it.each([
+      { name: 'окно 900, плотность 1', width: 900, dpr: 1, zoom: 1 },
+      { name: 'окно 1920, плотность 1', width: 1920, dpr: 1, zoom: 1 },
+      { name: 'окно 1920, плотность 2', width: 1920, dpr: 2, zoom: 1 },
+      { name: 'окно 2560, плотность 2', width: 2560, dpr: 2, zoom: 1 },
+      { name: 'своё окно, масштаб 50%', width: 0, dpr: 1, zoom: 0.5 },
+      { name: 'своё окно, масштаб 90%', width: 0, dpr: 1, zoom: 0.9 },
+      { name: 'своё окно, масштаб 125%', width: 0, dpr: 1, zoom: 1.25 },
+    ])(
+      'точка с картинки попадает в ту самую кнопку: $name',
+      async ({ width, dpr, zoom }) => {
+        const opened = json<{ tab: string }>(await call('open', { url: `${base}/flights` }))
+        const tabId = tabIdOf(opened.tab)
+
+        if (width) {
+          await cdp(tabId, 'Emulation.setDeviceMetricsOverride', {
+            width,
+            height: 800,
+            deviceScaleFactor: dpr,
+            mobile: false,
+          })
+        }
+
+        if (zoom !== 1) await zoomTab(tabId, zoom)
+
+        json(await call('scroll', { deltaY: 60 }))
+
+        const pixels = pixelsOf(await call('screenshot'))
+        const inner = await value<number>('innerWidth')
+
+        expect(Math.max(pixels.width, pixels.height)).toBeLessThanOrEqual(1280)
+        expect(pixels.width).toBeGreaterThanOrEqual(Math.min(inner, 1280) - 20)
+
+        const target = spotOf(pixels, TARGET_COLOR)
+
+        expect(
+          json<{ clicked: string }>(await call('click', { ...target, expect: 'Select' })).clicked,
+        ).toBe('button "Select"')
+        expect(await value<string[]>('window.picked')).toEqual(['14:10'])
+        json(await call('finish'))
+      },
+      60_000,
+    )
+
+    it('строка Scroll и колесо - в тех же пикселях, что картинка; область вблизи - крупнее', async () => {
+      const opened = json<{ tab: string }>(await call('open', { url: `${base}/flights` }))
+
+      await cdp(tabIdOf(opened.tab), 'Emulation.setDeviceMetricsOverride', {
+        width: 1920,
+        height: 900,
+        deviceScaleFactor: 2,
+        mobile: false,
+      })
+      await value(`(() => {
+        document.body.innerHTML = '<div id="box" role="log" aria-label="Feed" style="position:absolute;left:960px;top:300px;width:900px;height:450px;overflow:auto"><div style="height:4000px"></div></div>'
+        return true
+      })()`)
+
+      const shot = await call('screenshot')
+      const [, x = '', y = ''] = /area "Feed" \(600x300 around (\d+),(\d+)\)/.exec(text(shot)) ?? []
+
+      expect([Number(x), Number(y)]).toEqual([940, 350])
+      // Одна высота области на картинке - 300 её пикселей - прокручивает ровно экран области.
+      json(await call('scroll', { x: Number(x), y: Number(y), deltaY: 300 }))
+      expect(await value<number>("document.getElementById('box').scrollTop")).toBe(450)
+
+      const close = pixelsOf(await call('screenshot', { area: [640, 200, 940, 350] }))
+
+      expect([close.width, close.height]).toEqual([900, 450])
+      json(await call('finish'))
+    }, 60_000)
+
+    it('вся страница - не точки; координаты из скрипта в широком окне - отказ, элемент из скрипта - ссылка', async () => {
+      const opened = json<{ tab: string }>(await call('open', { url: `${base}/seats` }))
+      const refused = async (args: Record<string, unknown>) => {
+        const result = await call('click', args)
+
+        expect(result.isError).toBe(true)
+
+        return text(result)
+      }
+
+      await cdp(tabIdOf(opened.tab), 'Emulation.setDeviceMetricsOverride', {
+        width: 1920,
+        height: 900,
+        deviceScaleFactor: 2,
+        mobile: false,
+      })
+      await call('screenshot', { fullPage: true })
+      expect(await refused({ x: 100, y: 100 })).toContain('your last screenshot is the full page')
+      await call('screenshot')
+
+      const seat = `document.querySelector('[data-seat="7C"]')`
+      const measured = await call('evaluate', {
+        expression: `(() => { const r = ${seat}.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2] })()`,
+      })
+      const [x, y] = JSON.parse(
+        measured.content[0]?.type === 'text' ? measured.content[0].text : '',
+      ) as [number, number]
+
+      expect(text(measured)).toContain('return the element itself from evaluate')
+      expect(await refused({ x, y })).toContain('from your script')
+      expect(await value<string[]>('window.picked')).toEqual([])
+
+      // Кресло - <g> на svg без подписи: скрипт нашёл его сам, ссылка и клик по ней есть.
+      const answer = text(await call('evaluate', { expression: seat }))
+      const [, ref = ''] = /\[ref=(e\d+)\]/.exec(answer) ?? []
+
+      json(await call('click', { ref }))
+      expect(await value<string[]>('window.picked')).toEqual(['7C'])
+
+      // Список и объект с элементами: на их местах - ссылки, у кнопки - её имя.
+      const list = text(
+        await call('evaluate', {
+          expression: `({ count: 2, seats: [...document.querySelectorAll('[data-seat^="1"]')].slice(0, 2), button: document.querySelector('button') })`,
+        }),
+      )
+
+      expect(list.match(/group \[ref=e\d+\]/g)).toHaveLength(2)
+      expect(list).toMatch(/button "Remove offer" \[ref=e\d+\]/)
+      expect(list).toContain('"count": 2')
+
+      // Голый div дерево доступности пропускает: внутри ли него точка, говорит сам DOM.
+      const plain = text(
+        await call('evaluate', { expression: `document.querySelector('[data-plain]')` }),
+      )
+
+      expect(plain).toMatch(/^div \[ref=e\d+\]$/)
+      json(await call('click', { ref: /\[ref=(e\d+)\]/.exec(plain)?.[1] }))
+      expect(await value<string[]>('window.picked')).toEqual(['7C', 'plain'])
+
+      // Плитка по ссылке из скрипта, а под мышью - её кнопка «Remove offer»: нажатие ушло бы в неё.
+      const tile = text(await call('evaluate', { expression: `document.querySelector('.tile')` }))
+      const [, tileRef = ''] = /\[ref=(e\d+)\]/.exec(tile) ?? []
+
+      expect(await refused({ ref: tileRef })).toContain('button "Remove offer" inside')
+
+      // Элемент из функции во фрейме - со ссылкой этого фрейма; ссылка та же, что в снимке.
+      const page = text(await call('snapshot'))
+      const bag = refOf(page, '- button "Add bag"')
+      const body = text(
+        await call('evaluate', { ref: bag, expression: '(el) => [el, el.textContent]' }),
+      )
+
+      expect(body).toContain(`button "Add bag" [ref=${bag}]`)
+      expect(body).toContain('"Add bag"')
+      json(await call('click', { ref: bag }))
+      expect(text(await call('snapshot'))).toContain('Bag added')
+      expect(await value<unknown>('null')).toBeNull()
+      expect(await value<unknown>('({ a: [1, "b"], c: null })')).toEqual({ a: [1, 'b'], c: null })
+      json(await call('finish'))
+    }, 90_000)
+
+    it('повторный снимок: одна строка, потом только перемены; адрес сменил сайт - ссылки живы; переписка сверяется', async () => {
+      json(await call('open', { url: `${base}/app` }))
+
+      const first = text(await call('snapshot'))
+      const idOf = (answer: string) => Number(/Snapshot (\d+)/.exec(answer)?.[1])
+      const since = async (id: number) => text(await call('snapshot', { since: id }))
+      const id = idOf(first)
+      const trip = refOf(first, '- button "Trip number 20"')
+
+      expect((await since(id)).split('\n')).toHaveLength(1)
+
+      await value("(rename(20, 'Trip number 20 is full'), insert(5, 'Extra train'), drop(0), true)")
+
+      const changes = await since(id)
+
+      expect(changes.length).toBeLessThan(first.length / 2)
+      expect(changes).toContain(`~ - button "Trip number 20 is full" [ref=${trip}]`)
+      expect(changes).toMatch(
+        /\+ - listitem \[ref=e\d+\] \(before e\d+\)\n.*\+ {3}- button "Extra train"/,
+      )
+      expect(changes).toMatch(/x - listitem \[ref=e\d+\] \(and 1 inside it\)/)
+      // Соседи прежние - о них ни слова.
+      expect(changes).not.toContain('Trip number 21')
+
+      // Сайт сам сменил адрес: документ тот же, ссылки до перехода действуют и разница считается.
+      const messages = refOf(first, '- button "Messages"')
+      const moved = json<{ url: string }>(await call('click', { ref: messages }))
+
+      expect(moved.url).toBe(`${base}/app/messages`)
+
+      const app = await since(idOf(changes))
+
+      expect(app).toContain('URL: ')
+      expect(app).toMatch(/~ - paragraph \[ref=e\d+\]: Messages/)
+      json(await call('click', { ref: trip }))
+
+      // Новое сообщение модель прочла в разнице - send считает его прочитанным (ADR 0240).
+      await value("(say('Ana: The meeting moved to 6'), true)")
+
+      const read = await since(idOf(app))
+
+      expect(read).toContain('The meeting moved to 6')
+
+      const field = refOf(first, '- textbox "Message"')
+
+      await call('type', { ref: field, text: 'See you at 6' })
+      expect(
+        json<{ sent: boolean }>(
+          await call('send', { field, text: 'See you at 6', key: 'Enter', approval: 'отправляй' }),
+        ).sent,
+      ).toBe(true)
+      expect(await value<string[]>('window.sent')).toEqual(['See you at 6'])
+
+      // Страница загрузилась заново: снимок целиком, ссылки новые, прежние - отказ.
+      json(await call('navigate', { url: `${base}/app` }))
+      expect((await call('click', { ref: trip })).isError).toBe(true)
+
+      const fresh = await since(idOf(read))
+
+      expect(fresh).toContain('is of another page')
+      expect(refOf(fresh, '- button "Trip number 20"')).not.toBe(trip)
+      json(await call('finish'))
+    }, 90_000)
+
+    it('фрейм ушёл на другую страницу - прежняя ссылка внутрь него отказывает, номера не повторяются', async () => {
+      json(await call('open', { url: `${base}/frames` }))
+
+      const before = text(await call('snapshot'))
+      const press = refOf(before, '- button "Press cross"')
+      const goTo = (url: string) =>
+        value(
+          `(document.querySelector('iframe[title="Cross frame"]').src = ${JSON.stringify(url)}, true)`,
+        )
+
+      // Как оплата: тот же iframe уходит на сайт банка - другой процесс, где номера узлов свои.
+      await goTo(`${base}/form`)
+      await call('wait', { seconds: 3 })
+
+      const stale = await call('click', { ref: press })
+
+      expect(stale.isError).toBe(true)
+      expect(text(stale)).toContain('Take a new snapshot')
+
+      const after = text(await call('snapshot'))
+
+      expect(after).toContain('Delete my account forever')
+      expect(after).not.toContain(`[ref=${press}]`)
+      // Главный документ тот же: у его элементов ссылки прежние.
+      expect(refOf(after, '- heading "Frames"')).toBe(refOf(before, '- heading "Frames"'))
+      json(await call('finish'))
+    }, 60_000)
+
     it('берёт вкладку человека по ссылке и отпускает её, не закрывая', async () => {
       const human = tabsOf(await call('tabs')).find((tab) => tab.url === 'about:blank')
 
@@ -1302,7 +1586,7 @@ describe.skipIf(!ready)(
         .toBe(false)
     }, 60_000)
 
-    it('картинка: не больше 2000 по длинной стороне, с места прокрутки, длинная страница режется', async () => {
+    it('картинка: видимая часть - не больше 1280, вся страница - 2000, с места прокрутки, длинная режется', async () => {
       const opened = json<{ tab: string }>(await call('open', { url: `${base}/tall` }))
       const tabId = tabIdOf(opened.tab)
 
@@ -1318,7 +1602,10 @@ describe.skipIf(!ready)(
 
       const visible = pixelsOf(await call('screenshot'))
 
-      expect(Math.max(visible.width, visible.height)).toBeLessThanOrEqual(2000)
+      // Окно до 1280 точек - один к одному, без полосы прокрутки: плотность экрана картинку не растит.
+      expect(visible.height).toBe(700)
+      expect(visible.width).toBeGreaterThan(880)
+      expect(visible.width).toBeLessThanOrEqual(900)
       // Точка (100, 100) окна - 1300 CSS-пикселей страницы: вторая полоса, зелёная. Середину
       // окна не берём - туда прокрутка поставила курсор агента.
       expect(isGreen(pageSpot(visible))).toBe(true)
@@ -1643,6 +1930,27 @@ const stopChromium = async (child: ChildProcess | undefined): Promise<void> => {
 
   await exited
   clearTimeout(timer)
+}
+
+/** Середина пятна этого цвета на картинке - точка, которую назвала бы модель. */
+const spotOf = (pixels: Pixels, color: readonly number[]): { x: number; y: number } => {
+  const spot = { x: 0, y: 0, count: 0 }
+
+  for (let y = 0; y < pixels.height; y += 1) {
+    for (let x = 0; x < pixels.width; x += 1) {
+      const at = pixels.at(x, y)
+
+      if (color.every((part, index) => Math.abs((at[index] ?? 0) - part) < 12)) {
+        spot.x += x
+        spot.y += y
+        spot.count += 1
+      }
+    }
+  }
+
+  if (!spot.count) throw new Error('The target is not on the picture')
+
+  return { x: Math.round(spot.x / spot.count), y: Math.round(spot.y / spot.count) }
 }
 
 /** Точек акцентного цвета вправо-вниз от острия курсора (x, y в CSS-пикселях окна 900). */

@@ -5,7 +5,7 @@
  * странице, - это и держит фрейм.
  */
 
-/** Фрейм последнего снимка вкладки: как до него дотянуться командами CDP. */
+/** Фрейм снимка вкладки: как до него дотянуться командами CDP. */
 export type SnapshotFrame = {
   /** f1, f2… - приставка ссылок фрейма; у главного - пусто. */
   id: string
@@ -18,6 +18,11 @@ export type SnapshotFrame = {
   parent: SnapshotFrame | null
   /** backendNodeId элемента iframe в документе родителя; у главного - null. */
   owner: number | null
+  /**
+   * Документ фрейма на момент снимка (loaderId); не узнать - нет. Фрейм своего процесса мог уйти на
+   * другую страницу, а узлы с теми же номерами там чужие (page-nodes.ts).
+   */
+  document?: string | undefined
 }
 
 /** Элемент снимка: узел DOM (backendNodeId) и фрейм, в документе которого он стоит. */
@@ -26,16 +31,19 @@ export type ElementRef = { node: number; frame: SnapshotFrame }
 export const MAIN_FRAME: SnapshotFrame = { id: '', target: null, parent: null, owner: null }
 
 /**
- * Куда слать команду документа фрейма: id ближайшего корня процесса (сам фрейм или предок);
- * undefined - в саму вкладку. Фрейм своего процесса внутри чужого живёт в процессе чужого.
+ * Фрейм, с которого начинается процесс документа: сам фрейм или ближайший предок со своей сессией
+ * отладчика; null - процесс самой вкладки. Фрейм своего процесса внутри чужого живёт в процессе
+ * чужого.
  */
-export const targetOf = (frame: SnapshotFrame): string | undefined => {
-  for (let at: SnapshotFrame | null = frame; at; at = at.parent) {
-    if (at.target !== null) return at.target
-  }
+export const processRootOf = (frame: SnapshotFrame): SnapshotFrame | null => {
+  for (let at: SnapshotFrame | null = frame; at; at = at.parent) if (at.target !== null) return at
 
-  return undefined
+  return null
 }
+
+/** Куда слать команду документа фрейма: сессия его процесса; undefined - сама вкладка. */
+export const targetOf = (frame: SnapshotFrame): string | undefined =>
+  processRootOf(frame)?.target ?? undefined
 
 /** Ссылка снимка: e12 в главном фрейме или f2e12 во фрейме f2. */
 export const REF_PATTERN = /^(?:f\d+)?e\d+$/

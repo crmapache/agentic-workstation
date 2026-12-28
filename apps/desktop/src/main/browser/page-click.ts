@@ -1,9 +1,10 @@
 import { BrowserError } from './browser-error'
 import { judge, hitLabel } from './click-check'
 import type { Hit, ClickAim } from './click-check'
+import type { ElementRef } from './frame-refs'
 import { holdMs, settleMs, doubleGapMs } from './human-motion'
 import type { Page } from './page'
-import { hitAt } from './page-hit'
+import { hitAt, hitInRef } from './page-hit'
 import type { Point, Target } from './page-nodes'
 import { mouse, moveTo } from './page-pointer'
 import type { MouseButton } from './page-pointer'
@@ -38,14 +39,19 @@ const FATAL = new Set(['aborted', 'stopped', 'profile-offline'])
  * Что под точкой. Страница не ответила на проверку - попадание неизвестно: по ref и с expect
  * это отказ (judge), по x,y без expect - клик, как раньше, с «ничего, что страница называет».
  */
-const look = (page: Page, point: Point): Promise<Hit | null> =>
-  hitAt(page, point).catch((error: unknown) => {
+const look = async (page: Page, point: Point, element: ElementRef | null): Promise<Hit | null> => {
+  try {
+    const hit = await hitAt(page, point)
+
+    return hit && element ? await hitInRef(page, hit, element) : hit
+  } catch (error) {
     if (error instanceof BrowserError && FATAL.has(error.code)) throw error
 
     console.warn('[browser] hit test failed:', error)
 
     return null
-  })
+  }
+}
 
 /** Отказ модели: что под мышью, что уже нажато (у двойного клика) и что делать дальше. */
 const refused = (verdict: { reason: string; next: string }, firstPress: Hit | null | undefined) => {
@@ -70,7 +76,7 @@ export const click = async (
   const aim: ClickAim =
     'ref' in target
       ? { ref: target.ref, ...(expect !== undefined ? { expect } : {}) }
-      : { point: target, ...(expect !== undefined ? { expect } : {}) }
+      : { point: target.shown ?? target, ...(expect !== undefined ? { expect } : {}) }
   const element = 'ref' in target ? page.elementOf(target.ref) : null
   const action = double ? 'double' : button === 'right' ? 'right' : 'click'
   const { random, pace } = page.motion
@@ -83,14 +89,14 @@ export const click = async (
   for (const count of double ? [1, 2] : [1]) {
     if (count > 1) await pause(page, doubleGapMs(random, pace))
 
-    let hit = await look(page, point)
+    let hit = await look(page, point, element)
     let verdict = judge(aim, hit, element)
 
     if (!verdict.ok && verdict.reaim && count === 1) {
       point = await aimOf(page, target)
       await moveTo(page, point, action)
       await pause(page, settleMs(random, pace))
-      hit = await look(page, point)
+      hit = await look(page, point, element)
       verdict = judge(aim, hit, element)
     }
 

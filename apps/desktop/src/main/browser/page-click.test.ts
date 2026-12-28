@@ -2,8 +2,6 @@ import { it, expect, describe, afterEach } from 'vitest'
 
 import type { AxNode } from './ax-snapshot'
 import { BrowserAgent } from './browser-agent'
-import { MAIN_FRAME } from './frame-refs'
-import type { ElementRef } from './frame-refs'
 import { click } from './page-click'
 import { callOf, FakeHub } from './__fixtures__/fake-hub'
 
@@ -71,7 +69,7 @@ const setup = (under: number[], boxes: number[] = [0]) => {
 const open = async (agent: BrowserAgent) => {
   const page = await agent.open(callOf('p1'), '')
 
-  page.setRefs(new Map<string, ElementRef>([['e1', { node: 1, frame: MAIN_FRAME }]]))
+  page.tab.refs.refOf('', 1)
 
   return page
 }

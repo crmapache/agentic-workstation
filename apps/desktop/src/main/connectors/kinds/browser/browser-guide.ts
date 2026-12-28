@@ -19,6 +19,9 @@
  * Клик (ADR 0119): 24 ноября 2026 агент нажал «Aceptar» в Outlook по точке со снимка, а под ней
  * уже была «Rechazar». Инструмент теперь сверяет попадание сам, а правило здесь - чтобы кнопки,
  * которые что-то отправляют или отменяют, модель жала только по ref и сверяла ответ clicked.
+ * Снимки и точки (ADR 0301): прошлые снимки модель перечитывает в каждом следующем запросе, поэтому
+ * страница второй раз - только переменами; точки - одной системой, с картинки, а найденное скриптом -
+ * по ссылке.
  * Скорость (ADR 0216): цепочка действий по одному снимку - одним вызовом steps, а строка Scroll
  * говорит, что лежит за краем окна: без неё модель решала «тут ничего нет», не прокрутив.
  * Пояснение режет Claude Code на 4096 знаках вместе с описанием человека (ADR 0145, держит тест),
@@ -39,6 +42,7 @@ export const SEND_RULE =
 export const BROWSER_GUIDE = [
   "The user watches your pointer click and type in their Chrome like a fast person. Act on a page only with click, type, fill, select, press, hover and scroll; a whole form - one fill call. Use evaluate only to read or compute, never to click, type, tick, pick or submit: a script acts invisibly, the user can't follow it, and sites take it for a bot.",
   "Buttons that send, accept, decline, delete or pay: only by ref from a fresh snapshot; check the answer's clicked is what you meant.",
+  'Same page again: snapshot with since. x,y are pixels of the screenshot; an element a script finds - return it from evaluate and use its ref.',
   'Tabs: first see what the user has open (tabs), then work in your own tab (open), even if the page is open in theirs. Take a tab of theirs (take) only when they ask, directly or indirectly, or the context makes it clear: they half-filled a form or started something there and ask you to go on. Tabs you opened close when your turn ends: leave_open keeps one that waits for the user (a filled form, a draft to approve, a sign-in page waiting for their code).',
   'Messages to people: write paragraphs like a person; type makes line breaks Shift+Enter; check the field picture it returns and the chat.',
   SEND_RULE,

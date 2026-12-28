@@ -5,7 +5,7 @@ import { BrowserAgent } from './browser-agent'
 import { BrowserError } from './browser-error'
 import { click, typeText } from './page-actions'
 import { MAX_FRAMES } from './page-frames'
-import { snapshot } from './page-read'
+import { snapshot } from './page-snapshot'
 import { callOf, FakeHub } from './__fixtures__/fake-hub'
 
 const agents: BrowserAgent[] = []
@@ -124,11 +124,11 @@ describe('фреймы в снимке и действиях', () => {
     expect(text).toContain(
       [
         '- iframe "Same" [ref=e1] [frame=f1]',
-        '  - button "Inside same" [ref=f1e1]',
+        '  - button "Inside same" [ref=f1e4]',
         '- iframe "Cross" [ref=e2] [frame=f2]',
-        '  - textbox "Card" [ref=f2e1]',
-        '  - iframe "Deep" [ref=f2e2] [frame=f3]',
-        '    - button "Deep button" [ref=f3e1]',
+        '  - textbox "Card" [ref=f2e5]',
+        '  - iframe "Deep" [ref=f2e6] [frame=f3]',
+        '    - button "Deep button" [ref=f3e7]',
         '- button "Top" [ref=e3]',
       ].join('\n'),
     )
@@ -139,8 +139,8 @@ describe('фреймы в снимке и действиях', () => {
       { frame: 'CROSS', params: {} },
       { frame: 'DEEP', params: {} },
     ])
-    expect(page.tab.refs.get('f3e1')?.frame).toMatchObject({ id: 'f3', target: 'DEEP' })
-    expect(page.tab.refs.get('f1e1')?.frame).toMatchObject({ id: 'f1', target: null })
+    expect(page.tab.refs.element('f3e7')?.frame).toMatchObject({ id: 'f3', target: 'DEEP' })
+    expect(page.tab.refs.element('f1e4')?.frame).toMatchObject({ id: 'f1', target: null })
     expect(hub.calls('debugger.frames')).toHaveLength(1)
   })
 
@@ -149,7 +149,7 @@ describe('фреймы в снимке и действиях', () => {
     const page = await agent.open(callOf('p1'), '')
 
     await snapshot(page)
-    await click(page, { ref: 'f3e1' })
+    await click(page, { ref: 'f3e7' })
 
     // Окно Deep начинается в (30, 40) окна Cross, а оно - в (100, 200) страницы. Мышь идёт
     // к точке путём событий движения во вкладке, потом нажатие и отпускание там же.
@@ -207,7 +207,7 @@ describe('фреймы в снимке и действиях', () => {
       result: { value: { gone: false, value: { tag: 'input', type: 'text', checked: false } } },
     }))
     await snapshot(page)
-    await click(page, { ref: 'f1e1' })
+    await click(page, { ref: 'f1e4' })
 
     expect(cdpCalls(hub, 'DOM.getBoxModel')).toEqual([])
     expect(
@@ -218,7 +218,7 @@ describe('фреймы в снимке и действиях', () => {
 
     hits['main'] = 20
     hits['CROSS'] = 21
-    await typeText(page, { ref: 'f2e1', text: 'Ada' })
+    await typeText(page, { ref: 'f2e5', text: 'Ada' })
 
     // Функции поля - в документе его фрейма; в главном документе - только план прокрутки
     // колесом к iframe фрейма (page-reveal.ts).
@@ -274,8 +274,8 @@ describe('фреймы в снимке и действиях', () => {
       return {}
     })
 
-    await expect(click(page, { ref: 'f1e1' })).rejects.toThrow(
-      'Element f1e1 is gone from the page. Take a new snapshot.',
+    await expect(click(page, { ref: 'f1e3' })).rejects.toThrow(
+      'Element f1e3 is gone from the page. Take a new snapshot.',
     )
   })
 

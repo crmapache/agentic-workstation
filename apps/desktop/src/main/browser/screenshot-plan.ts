@@ -1,14 +1,19 @@
+import { fitScale, viewScale } from './view-scale'
+
 /**
- * Размер картинки вкладки для модели (ADR 0040). Картинка уходит в разговор как есть, и у API
- * есть пределы: сторона до 8000 пикселей, до 2000 - когда картинок в разговоре много, до 5 МБ
- * на картинку. Перерос предел - разговор ломается насовсем: каждая следующая реплика несёт ту
- * же картинку. На Retina (devicePixelRatio 2) видимая часть окна уже 2560 пикселей, а вся
- * страница - десятки тысяч. Поэтому длинная сторона картинки - не больше SHOT_MAX_SIDE
- * настоящих пикселей, а вся страница режется по высоте. Чистая функция - держит тест.
+ * Размер картинки вкладки для модели (ADR 0040, 0301). Картинка уходит в разговор как есть и стоит
+ * токенов в каждом следующем запросе, а у API есть пределы: сторона до 8000 пикселей, до 2000 -
+ * когда картинок в разговоре много, до 5 МБ на картинку. Перерос предел - разговор ломается
+ * насовсем: каждая следующая реплика несёт ту же картинку. Видимая часть - не больше 1280 по
+ * длинной стороне (view-scale.ts), вся страница - до 2000 и не крупнее видимой, область - вблизи, до
+ * 1280. Чистые функции - держит тест.
  */
 
-/** Длинная сторона картинки в пикселях: предел API, когда картинок в разговоре много. */
-export const SHOT_MAX_SIDE = 2000
+/**
+ * Длинная сторона картинки всей страницы: предел API, когда картинок в разговоре много. Меньше
+ * нельзя: высокая страница, ужатая до 1280, не читается.
+ */
+export const PAGE_MAX_SIDE = 2000
 
 /**
  * Вся страница - не выше стольких её ширин: длинную ленту, сжатую до 2000 пикселей, было бы
@@ -49,32 +54,76 @@ export type ShotPlan = {
 
 const atLeastOne = (value: number) => Math.max(1, Math.ceil(value))
 
-/**
- * Что снимать и в каком масштабе: видимую часть или страницу сверху, с масштабом, при котором
- * длинная сторона с учётом devicePixelRatio не больше SHOT_MAX_SIDE.
- */
-export const planScreenshot = (metrics: ShotMetrics, fullPage: boolean): ShotPlan => {
-  const dpr = metrics.devicePixelRatio > 0 ? metrics.devicePixelRatio : 1
-  const width = atLeastOne(fullPage ? metrics.content.width : metrics.viewport.width)
-  const total = atLeastOne(fullPage ? metrics.content.height : metrics.viewport.height)
-  const height = fullPage ? Math.min(total, atLeastOne(width * FULL_PAGE_MAX_ASPECT)) : total
-  // dpr уже включает масштаб страницы: CSS-размер на dpr - настоящие пиксели картинки.
-  const scale = Math.min(1, SHOT_MAX_SIDE / (Math.max(width, height) * dpr))
-  const zoom = metrics.zoom && metrics.zoom > 0 ? metrics.zoom : 1
+/** Область окна в его CSS-пикселях - в план снимка. scale - пикселей картинки в CSS-пикселе. */
+const planClip = (
+  { devicePixelRatio, zoom: rawZoom }: ShotMetrics,
+  area: Rect,
+  scale: number,
+): Pick<ShotPlan, 'clip' | 'output'> => {
+  const zoom = rawZoom && rawZoom > 0 ? rawZoom : 1
 
   return {
     clip: {
-      x: (fullPage ? 0 : metrics.viewport.x) * zoom,
-      y: (fullPage ? 0 : metrics.viewport.y) * zoom,
-      width: width * zoom,
-      height: height * zoom,
-      scale,
+      x: area.x * zoom,
+      y: area.y * zoom,
+      width: area.width * zoom,
+      height: area.height * zoom,
+      // dpr уже включает масштаб страницы: CSS-размер на dpr - настоящие пиксели картинки.
+      scale: scale / ratioOf(devicePixelRatio),
     },
-    captureBeyondViewport: fullPage,
-    cut: height < total ? { shown: height, total } : null,
-    output: {
-      width: Math.round(width * dpr * scale),
-      height: Math.round(height * dpr * scale),
-    },
+    output: { width: Math.round(area.width * scale), height: Math.round(area.height * scale) },
   }
 }
+
+const ratioOf = (devicePixelRatio: number) => (devicePixelRatio > 0 ? devicePixelRatio : 1)
+
+/** Видимая часть окна - в масштабе, в котором модель называет точки (view-scale.ts). */
+export const planView = (metrics: ShotMetrics): ShotPlan & { scale: number } => {
+  const { x, y } = metrics.viewport
+  const width = atLeastOne(metrics.viewport.width)
+  const height = atLeastOne(metrics.viewport.height)
+  const scale = viewScale({ width, height })
+
+  return {
+    ...planClip(metrics, { x, y, width, height }, scale),
+    captureBeyondViewport: false,
+    cut: null,
+    scale,
+  }
+}
+
+/**
+ * Вся страница сверху: длинная сторона - не больше PAGE_MAX_SIDE, а текст - не крупнее, чем на
+ * картинке видимой части. Невысокая страница в полные 2000 точек стоила вдвое дороже и ничего не
+ * добавляла; высокую предел в 2000 ужимает сам.
+ */
+export const planPage = (metrics: ShotMetrics): ShotPlan => {
+  const width = atLeastOne(metrics.content.width)
+  const total = atLeastOne(metrics.content.height)
+  const height = Math.min(total, atLeastOne(width * FULL_PAGE_MAX_ASPECT))
+  const scale = Math.min(
+    ratioOf(metrics.devicePixelRatio),
+    viewScale(metrics.viewport),
+    PAGE_MAX_SIDE / Math.max(width, height),
+  )
+
+  return {
+    ...planClip(metrics, { x: 0, y: 0, width, height }, scale),
+    captureBeyondViewport: true,
+    cut: height < total ? { shown: height, total } : null,
+  }
+}
+
+/**
+ * Область окна вблизи (area - в CSS-пикселях окна): в полном размере экрана, пока влезает в
+ * предел видимой части. Мелкий текст в широком окне читается так, а не картинкой крупнее для всех.
+ */
+export const planArea = (metrics: ShotMetrics, area: Rect): ShotPlan => ({
+  ...planClip(
+    metrics,
+    { ...area, x: metrics.viewport.x + area.x, y: metrics.viewport.y + area.y },
+    fitScale(area, ratioOf(metrics.devicePixelRatio)),
+  ),
+  captureBeyondViewport: false,
+  cut: null,
+})

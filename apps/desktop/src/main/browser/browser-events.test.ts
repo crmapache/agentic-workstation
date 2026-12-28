@@ -1,7 +1,7 @@
 import { it, expect, describe, afterEach } from 'vitest'
 
 import { BrowserAgent } from './browser-agent'
-import { MAIN_FRAME } from './frame-refs'
+import { snapshot } from './page-snapshot'
 import { callOf, FakeHub } from './__fixtures__/fake-hub'
 
 const agents: BrowserAgent[] = []
@@ -85,7 +85,7 @@ describe('события расширения', () => {
     const { hub, agent } = setup()
     const page = await agent.open(callOf('p1'), 'https://example.com/a')
 
-    page.setRefs(new Map([['e1', { node: 5, frame: MAIN_FRAME }]]))
+    expect(page.tab.refs.refOf('', 5)).toBe('e1')
     hub.emit('work', {
       type: 'event',
       name: 'tab-updated',
@@ -98,10 +98,13 @@ describe('события расширения', () => {
       name: 'tab-updated',
       data: { tab: { ...hub.tab('work', page.tab.tabId)!, url: 'https://example.com/b' } },
     })
-    expect(page.tab.refs.size).toBe(0)
+    // Тот же ли документ, ещё неизвестно: до сверки ссылка не действует.
     expect(() => page.elementOf('e1')).toThrow(/Take a new snapshot/)
 
-    page.setRefs(new Map([['e1', { node: 5, frame: MAIN_FRAME }]]))
+    // Chrome документ не назвал - ссылки сброшены, а номер e1 больше никому не достанется.
+    await agent.page(callOf('p1'))
+    expect(page.tab.refs.size).toBe(0)
+    expect(page.tab.refs.refOf('', 5)).toBe('e2')
     hub.emit('work', {
       type: 'event',
       name: 'cdp-event',
@@ -122,5 +125,45 @@ describe('события расширения', () => {
       },
     })
     expect(page.tab.refs.size).toBe(0)
+  })
+
+  it('сайт сам сменил адрес (pushState) - документ тот же, ссылки живы; новая страница - нет', async () => {
+    const { hub, agent } = setup()
+    let loaderId = 'doc-1'
+
+    hub.cdp.set('Page.getFrameTree', () => ({ frameTree: { frame: { id: 'main', loaderId } } }))
+    hub.cdp.set('Accessibility.getFullAXTree', () => ({
+      nodes: [
+        { nodeId: '1', role: { value: 'RootWebArea' }, childIds: ['2'] },
+        {
+          nodeId: '2',
+          parentId: '1',
+          role: { value: 'button' },
+          name: { value: 'Buy' },
+          backendDOMNodeId: 5,
+        },
+      ],
+    }))
+
+    const page = await agent.open(callOf('p1'), 'https://example.com/a')
+    const goTo = (path: string) =>
+      hub.emit('work', {
+        type: 'event',
+        name: 'tab-updated',
+        data: { tab: { ...hub.tab('work', page.tab.tabId)!, url: `https://example.com/${path}` } },
+      })
+
+    expect(await snapshot(page)).toContain('button "Buy" [ref=e1]')
+    goTo('b')
+    expect((await agent.page(callOf('p1'))).elementOf('e1').node).toBe(5)
+
+    // Страница открылась, пока отладчик был снят: событие перехода не дошло, документ другой.
+    loaderId = 'doc-2'
+    goTo('c')
+
+    const next = await agent.page(callOf('p1'))
+
+    expect(() => next.elementOf('e1')).toThrow(/Take a new snapshot/)
+    expect(await snapshot(next)).toContain('button "Buy" [ref=e2]')
   })
 })

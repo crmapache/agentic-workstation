@@ -5,8 +5,8 @@ import type { NativeTool } from '../native-tools'
 import type { BrowserAgent } from '../../../browser/browser-agent'
 import { BrowserError } from '../../../browser/browser-error'
 import type { Page } from '../../../browser/page'
-import { waitFor, evaluate } from '../../../browser/page-read'
-import { SCRIPTED_NOTE } from '../../../browser/page-scripted'
+import { evaluate } from '../../../browser/page-evaluate'
+import { waitFor } from '../../../browser/page-read'
 import {
   refArg,
   schema,
@@ -175,7 +175,7 @@ export const BROWSER_PAGE_TOOLS: NativeTool<BrowserAgent>[] = [
   {
     name: 'evaluate',
     description:
-      'Run JavaScript in the page to read or compute something and return the value as JSON (promises are awaited). Not for acting on the page: the user watches your pointer, and a script clicks, types and picks invisibly and instantly - use click, type, fill, select and press for that. Without ref - an expression in the main frame, like document.title. With ref - a function that gets the element and runs in its frame, like (el) => el.outerHTML.',
+      'Run JavaScript in the page to read or compute something and return the value as JSON (promises are awaited). Not for acting on the page: the user watches your pointer, and a script clicks, types and picks invisibly and instantly - use click, type, fill, select and press for that. Without ref - an expression in the main frame, like document.title. With ref - a function that gets the element and runs in its frame, like (el) => el.outerHTML. To act on what a script finds, return the element itself or a list of elements, like document.querySelector("#buy"): the answer gives their refs for click and type. Sizes and places a script reads are page (CSS) pixels, not x,y of click.',
     access: 'write',
     inputSchema: schema({ ...TAB_PROPERTY, expression: { type: 'string' }, ...REF_PROPERTY }, [
       'expression',
@@ -185,17 +185,14 @@ export const BROWSER_PAGE_TOOLS: NativeTool<BrowserAgent>[] = [
 
       await refuseScriptAfterSecret(page)
 
-      const { text, scripted } = await evaluate(
+      const { text, notes } = await evaluate(
         page,
         stringArg(args, 'expression', true),
         refArg(args),
       )
 
       return new ToolOutput({
-        content: [
-          { type: 'text', text },
-          ...(scripted ? [{ type: 'text' as const, text: SCRIPTED_NOTE }] : []),
-        ],
+        content: [text, ...notes].map((part) => ({ type: 'text' as const, text: part })),
       })
     },
   },

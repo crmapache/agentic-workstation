@@ -12,9 +12,8 @@ import { BROWSER_PAGE_TOOLS } from './browser-page-tools'
 /**
  * Несколько действий в браузере одним вызовом (ADR 0216): по одному снимку модель делает цепочку
  * - кликнуть по ссылке, набрать в поиск, нажать Enter, подождать - тем же кодом, что отдельные
- * инструменты (их проверки, темп руки, ожидание страницы), а ответ один. Ссылки шагов - из
- * последнего снимка: страница ушла на другой адрес - ссылки сброшены, и следующий шаг по ссылке
- * откажет сам, остановив цепочку.
+ * инструменты (их проверки, темп руки, ожидание страницы), а ответ один. Страница ушла на другой
+ * документ - прежние ссылки сброшены, и следующий шаг по ссылке откажет сам, остановив цепочку.
  */
 
 const STEPS_MAX = 8
@@ -75,12 +74,12 @@ const lineOf = (value: unknown): string => {
  */
 const FIELD_CHECK_STOP = 'Typed; check the field below before you send it.'
 
-const describeStep = `Each step is one of ${KINDS.join(', ')} with the fields of that tool (ref from your latest snapshot, x,y, text, keys, values, fields, seconds...).`
+const describeStep = `Each step is one of ${KINDS.join(', ')} with the fields of that tool (ref from your snapshot, x,y of the screenshot, text, keys, values, fields, seconds...).`
 
 /** Цепочка действий в одной вкладке. */
 export const BROWSER_STEPS_TOOL: NativeTool<BrowserAgent> = {
   name: 'steps',
-  description: `Do up to ${STEPS_MAX} actions in one tab in one call, in order, instead of one call per action: like click a search field, type, press Enter, wait. ${describeStep} Each step works like its own tool with the same checks. The run stops at the first step that fails (a ref from before the page changed its address fails too) and after typing into a message editor, so you check the field before sending. The answer lists what each step did, where the tab is and its scroll.`,
+  description: `Do up to ${STEPS_MAX} actions in one tab in one call, in order, instead of one call per action: like click a search field, type, press Enter, wait. ${describeStep} Each step works like its own tool with the same checks. The run stops at the first step that fails (a ref from before the page navigated fails too) and after typing into a message editor, so you check the field before sending. The answer lists what each step did, where the tab is and its scroll.`,
   access: 'write',
   inputSchema: {
     type: 'object',

@@ -2,9 +2,11 @@ import type { SessionSummary } from '@agentic-workstation/browser-protocol/proto
 
 import type { DraftBook } from '../send-gate/send-drafts'
 import type { ConsoleEntry } from './console-log'
-import type { ElementRef } from './frame-refs'
 import type { Point } from './human-motion'
+import type { PagePicture } from './page-point'
 import type { PageLines, AttachedFile } from './page-send'
+import { RefBook, newRefNumbers } from './ref-book'
+import type { RefNumbers } from './ref-book'
 import type { SiteCare } from './site-pace'
 
 /** Вкладка, которую держит сессия агента. */
@@ -41,15 +43,19 @@ export type HeldTab = {
    * упал): вкладка помнится, пока профиль не вернётся и не скажет, жива ли она.
    */
   offline: boolean
-  /** Последний известный адрес: сменился - ссылки снимка больше не указывают на страницу. */
+  /** Последний известный адрес: сменился - ссылки снимка сверяются с документом (RefBook.doubt). */
   url: string
   /**
    * Метка запуска Chrome, когда вкладку взяли: после перезапуска браузера id вкладок раздаются
    * заново, и вкладка с прежней меткой - уже не наша, даже если такой id снова есть.
    */
   launch: string
-  /** Ссылки последнего снимка: e12 и f2e7 → узел DOM и его фрейм. */
-  refs: Map<string, ElementRef>
+  /** Ссылки на элементы документа (e12, f2e7) и снимки, которые модель получила (ADR 0301). */
+  refs: RefBook
+  /** Последняя картинка страницы: в её пикселях модель называет точки (page-point.ts). */
+  picture?: PagePicture | undefined
+  /** Числа, которые скрипт модели прочёл о местах на странице: это не пиксели картинки. */
+  scriptNumbers?: ScriptNumbers | undefined
   /** Где мышь агента в окне вкладки; null - ещё не двигали: путь начнётся с середины окна. */
   pointer: Point | null
   console: ConsoleEntry[]
@@ -65,6 +71,9 @@ export type HeldTab = {
   /** Файлы, положенные в поле загрузки с начала черновика, - путь и версия (ADR 0240). */
   attachedFiles?: AttachedFile[] | undefined
 }
+
+/** Места на странице из ответов evaluate; isFresh - картинки страницы после них ещё не было. */
+export type ScriptNumbers = { values: number[]; isFresh: boolean }
 
 /**
  * Сессия браузера одного разговора (ADR 0040): свои вкладки в общей группе (ADR 0273). Ключ -
@@ -119,6 +128,11 @@ export const heldTabOf = (
  */
 export class BrowserSessions {
   private readonly sessions = new Map<string, BrowserSession>()
+  /**
+   * Счётчики ссылок и снимков по разговорам. Переживают сессию (finish, конец хода): номер из
+   * прошлого хода не должен совпасть с номером в новой вкладке.
+   */
+  private readonly numbers = new Map<string, RefNumbers>()
   /**
    * Общая группа ИИ в каждом профиле, какой её видели последней (ADR 0273). Расширение находит её
    * само; id нужен прежней его сборке, которая кладёт вкладку, куда скажут.
@@ -189,7 +203,7 @@ export class BrowserSessions {
       offline: false,
       url: '',
       launch: '',
-      refs: new Map(),
+      refs: new RefBook(this.numbersOf(session.id)),
       pointer: null,
       console: [],
       lastUsed: now,
@@ -199,6 +213,19 @@ export class BrowserSessions {
     session.current = key
 
     return tab
+  }
+
+  private numbersOf(sessionId: string): RefNumbers {
+    const known = this.numbers.get(sessionId) ?? newRefNumbers()
+
+    this.numbers.set(sessionId, known)
+
+    return known
+  }
+
+  /** История разговора сжата: снимков его вкладок у модели больше нет, следующий - полный. */
+  forgetSnapshots(sessionId: string): void {
+    for (const tab of this.sessions.get(sessionId)?.tabs.values() ?? []) tab.refs.forgetSnapshots()
   }
 
   /** Отпустить вкладку: текущей становится последняя оставшаяся. */

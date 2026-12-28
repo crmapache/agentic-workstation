@@ -12,6 +12,7 @@ import {
   selectOptions,
 } from '../../../browser/page-actions'
 import type { FieldCheck, MouseButton } from '../../../browser/page-actions'
+import { pageDelta, pagePoint } from '../../../browser/page-point'
 import { scrollLine } from '../../../browser/page-scroll-info'
 import { markDraft } from '../../../browser/page-send'
 import { act } from './browser-act'
@@ -86,7 +87,7 @@ export const BROWSER_INPUT_TOOLS: NativeTool<BrowserAgent>[] = [
     // ссылку, пункт меню или поле - только с expect; ответ говорит, что нажато.
     name: 'click',
     description:
-      'Click an element by ref from the snapshot (the main way) or at x,y: your pointer moves there like a hand and clicks. Right before the press it checks what is under the pointer: a ref that moved or got covered is not clicked. At x,y a button, link, menu item or field needs expect, otherwise nothing is clicked. The answer names what was clicked (clicked): check it is what you meant. double for a double click, button "right" for the context menu.',
+      'Click an element by ref (the main way) or at x,y - pixels of the screenshot of the visible part: your pointer moves there like a hand and clicks. Right before the press it checks what is under the pointer: a ref that moved or got covered is not clicked. At x,y a button, link, menu item or field needs expect, otherwise nothing is clicked. The answer names what was clicked (clicked): check it is what you meant. double for a double click, button "right" for the context menu.',
     access: 'write',
     inputSchema: schema({
       ...TAB_PROPERTY,
@@ -102,9 +103,9 @@ export const BROWSER_INPUT_TOOLS: NativeTool<BrowserAgent>[] = [
     }),
     run: async (args, agent, call) => {
       const page = await agent.page(agentCall(call), tabArg(args))
-      const target = targetArg(args)
-      const button = (stringArg(args, 'button') ?? 'left') as MouseButton
       const expect = expectArg(args)
+      const target = await targetArg(page, args, expect)
+      const button = (stringArg(args, 'button') ?? 'left') as MouseButton
       let clicked = ''
 
       if (!BUTTONS.includes(button)) throw new ArgumentError('"button" is left, right or middle.')
@@ -255,12 +256,12 @@ export const BROWSER_INPUT_TOOLS: NativeTool<BrowserAgent>[] = [
   {
     name: 'hover',
     description:
-      'Move the pointer over an element (ref) or to x,y - for menus and tooltips that open on hover.',
+      'Move the pointer over an element (ref) or to x,y of the screenshot - for menus and tooltips that open on hover.',
     access: 'write',
     inputSchema: schema({ ...TAB_PROPERTY, ...REF_PROPERTY, ...POINT_PROPERTIES }),
     run: async (args, agent, call) => {
       const page = await agent.page(agentCall(call), tabArg(args))
-      const target = targetArg(args)
+      const target = await targetArg(page, args)
 
       return act(page, () => hover(page, target))
     },
@@ -268,7 +269,7 @@ export const BROWSER_INPUT_TOOLS: NativeTool<BrowserAgent>[] = [
   {
     name: 'scroll',
     description:
-      'Scroll a tab: to an element (ref only), or by deltaY / deltaX pixels with the wheel at an element, at x,y or in the middle of the page. Positive deltaY scrolls down.',
+      'Scroll a tab: to an element (ref only), or by deltaY / deltaX with the wheel at an element, at x,y or in the middle of the page - all in pixels of the screenshot. Positive deltaY scrolls down.',
     access: 'write',
     inputSchema: schema({
       ...TAB_PROPERTY,
@@ -280,16 +281,17 @@ export const BROWSER_INPUT_TOOLS: NativeTool<BrowserAgent>[] = [
     run: async (args, agent, call) => {
       const page = await agent.page(agentCall(call), tabArg(args))
       const ref = refArg(args)
-      const point = pointArg(args)
+      const at = pointArg(args)
+      const point = at && (await pagePoint(page, at, { kind: 'wheel' }))
       const limits = { min: -100_000, max: 100_000, fallback: 0 }
+      const { x: dx, y: dy } = await pageDelta(
+        page,
+        numberArg(args, 'deltaX', limits),
+        numberArg(args, 'deltaY', limits),
+      )
 
       const result = await act(page, () =>
-        scroll(page, {
-          ...(ref ? { ref } : {}),
-          ...(point ? { point } : {}),
-          dx: numberArg(args, 'deltaX', limits),
-          dy: numberArg(args, 'deltaY', limits),
-        }),
+        scroll(page, { ...(ref ? { ref } : {}), ...(point ? { point } : {}), dx, dy }),
       )
       const where = await scrollLine(page)
 

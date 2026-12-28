@@ -2,11 +2,14 @@ import { it, expect, describe } from 'vitest'
 
 import { formatAxSnapshot, SNAPSHOT_MAX_CHARS, SNAPSHOT_MAX_DEPTH } from './ax-snapshot'
 import type { AxNode, AxTree, FrameGap } from './ax-snapshot'
+import { RefBook } from './ref-book'
 
 let nextId = 0
 
 /** Дерево одного документа, без фреймов. */
 const axTree = (nodes: readonly AxNode[]): AxTree => ({ id: '', nodes, frames: new Map() })
+
+const format = (tree: AxTree, maxChars?: number) => formatAxSnapshot(tree, new RefBook(), maxChars)
 
 /** Узел дерева доступности в форме ответа Accessibility.getFullAXTree. */
 const node = (
@@ -75,7 +78,7 @@ describe('снимок страницы из дерева доступности
         node('none', '', { ignored: true, children: [node('StaticText', 'loose')] }),
       ],
     })
-    const { text, refs, truncated } = formatAxSnapshot(axTree(flatten(tree)))
+    const { text, entries, truncated } = format(axTree(flatten(tree)))
 
     expect(text).toBe(
       [
@@ -88,8 +91,7 @@ describe('снимок страницы из дерева доступности
         '- text: loose',
       ].join('\n'),
     )
-    expect(refs.get('e2')).toEqual({ frame: '', node: expect.any(Number) as number })
-    expect(refs.size).toBe(6)
+    expect(entries.map(({ ref }) => ref)).toEqual(['e1', 'e2', 'e3', 'e4', 'e5', 'e6', null])
     expect(truncated).toBe(false)
   })
 
@@ -105,7 +107,7 @@ describe('снимок страницы из дерева доступности
         }),
       ],
     })
-    const lines = formatAxSnapshot(axTree(flatten(tree))).text.split('\n')
+    const lines = format(axTree(flatten(tree))).text.split('\n')
 
     expect(lines[0]).toBe('- list [ref=e1]')
     expect(lines[1]).toBe('  - listitem [ref=e2]: One')
@@ -117,7 +119,7 @@ describe('снимок страницы из дерева доступности
     const tree = node('RootWebArea', 'P', {
       children: Array.from({ length: 50 }, (_, index) => node('button', `Button ${index}`)),
     })
-    const snapshot = formatAxSnapshot(axTree(flatten(tree)), 200)
+    const snapshot = format(axTree(flatten(tree)), 200)
 
     expect(snapshot.truncated).toBe(true)
     expect(snapshot.text.length).toBeLessThanOrEqual(200)
@@ -137,7 +139,7 @@ describe('снимок страницы из дерева доступности
 
     nodes[0]!.childIds = nodes.slice(1).map((item) => item.nodeId)
 
-    const snapshot = formatAxSnapshot(axTree(nodes))
+    const snapshot = format(axTree(nodes))
 
     expect(snapshot.truncated).toBe(true)
     expect(snapshot.text.length).toBeLessThanOrEqual(SNAPSHOT_MAX_CHARS)
@@ -152,8 +154,8 @@ describe('снимок страницы из дерева доступности
         childIds: index < 199_999 ? [`n${index + 1}`] : [],
         backendDOMNodeId: index + 1,
       }))
-    const wrappers = formatAxSnapshot(axTree(chain('generic')))
-    const lists = formatAxSnapshot(axTree(chain('list')))
+    const wrappers = format(axTree(chain('generic')))
+    const lists = format(axTree(chain('list')))
 
     expect(wrappers.text).toBe('')
     expect(lists.truncated).toBe(true)
@@ -161,9 +163,9 @@ describe('снимок страницы из дерева доступности
   })
 
   it('пустое дерево - пустой снимок', () => {
-    expect(formatAxSnapshot(axTree([]))).toEqual({
+    expect(format(axTree([]))).toEqual({
       text: '',
-      refs: new Map(),
+      entries: [],
       truncated: false,
       pending: [],
     })
@@ -207,23 +209,23 @@ describe('снимок с фреймами', () => {
         [600, signIn],
       ],
     )
-    const { text, refs, pending } = formatAxSnapshot(main)
+    const book = new RefBook()
+    const { text, pending } = formatAxSnapshot(main, book)
 
     expect(text).toBe(
       [
         '- iframe "Pay" [ref=e1] [frame=f1]',
-        '  - textbox "Card number" [ref=f1e1]',
-        '  - button "Pay now" [ref=f1e2]',
-        '- iframe "Sign in page" [ref=e2] [frame=f2]',
-        '  - button "Sign in" [ref=f2e1]',
-        '  - iframe [ref=f2e2] [frame=f3]',
-        '    - button "Deep" [ref=f3e1]',
-        '- button "After" [ref=e3]',
+        '  - textbox "Card number" [ref=f1e2]',
+        '  - button "Pay now" [ref=f1e3]',
+        '- iframe "Sign in page" [ref=e4] [frame=f2]',
+        '  - button "Sign in" [ref=f2e5]',
+        '  - iframe [ref=f2e6] [frame=f3]',
+        '    - button "Deep" [ref=f3e7]',
+        '- button "After" [ref=e8]',
       ].join('\n'),
     )
-    expect(refs.get('e1')).toEqual({ frame: '', node: 500 })
-    expect(refs.get('f2e2')).toEqual({ frame: 'f2', node: 700 })
-    expect(refs.get('f1e2')?.frame).toBe('f1')
+    expect(book.element('e1')?.node).toBe(500)
+    expect(book.element('f2e6')?.node).toBe(700)
     expect(pending).toEqual([])
   })
 
@@ -242,7 +244,7 @@ describe('снимок с фреймами', () => {
         [700, 'skipped'],
       ],
     )
-    const { text, pending } = formatAxSnapshot(main)
+    const { text, entries, pending } = format(main)
 
     expect(text).toBe(
       [
@@ -252,6 +254,8 @@ describe('снимок с фреймами', () => {
       ].join('\n'),
     )
     expect(pending).toEqual([{ tree: main, owner: 500 }])
+    // Что внутри, неизвестно: разница снимков не скажет, что оно пропало.
+    expect(entries.every(({ isUnread }) => isUnread)).toBe(true)
   })
 
   it('предел объёма - один на все фреймы; iframe за пределом читать не просят', () => {
@@ -271,11 +275,11 @@ describe('снимок с фреймами', () => {
       }),
       [[500, big]],
     )
-    const snapshot = formatAxSnapshot(main, 300)
+    const snapshot = format(main, 300)
 
     expect(snapshot.truncated).toBe(true)
     expect(snapshot.text.length).toBeLessThanOrEqual(300)
-    expect(snapshot.text).toContain('[ref=f1e1]')
+    expect(snapshot.text).toContain('[ref=f1e2]')
     expect(snapshot.pending).toEqual([])
   })
 })
