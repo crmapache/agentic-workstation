@@ -3,6 +3,8 @@ paths:
   - 'apps/desktop/src/main/secrets/**'
   - 'apps/desktop/src/main/connectors/kinds/vault/**'
   - 'apps/desktop/src/main/connectors/kinds/browser/browser-secret.ts'
+  - 'apps/desktop/src/main/connectors/kinds/browser/kvm-paste-box.ts'
+  - 'apps/desktop/src/main/browser/secret-fields.ts'
   - 'apps/desktop/src/main/connectors/kinds/computer/computer-secret.ts'
   - 'apps/desktop/src/main/connectors/gateway/scrubbed.ts'
   - 'apps/desktop/src/renderer/src/features/vault/**'
@@ -24,8 +26,11 @@ paths:
   значения в буфер не кладёт. Открытое значение в окне - в состоянии компонента, не в React Query и
   не в Zustand, и уходит с закрытием окна записи.
 - **Без шифрования - ни строки на диск** (`Vault`, safeStorage), как у ключей коннекторов.
-- **Ввод секрета в страницу - только `typeSecret`** (`browser-secret.ts`): однострочное поле, без
-  эха и картинки поля, точки в обычном поле, запрет `evaluate` на этой странице. На экран - только
+- **Ввод секрета в страницу - только `typeSecret`** (`browser-secret.ts`): однострочное поле или
+  панель Clipboard страницы KVM (`kvm-paste-box.ts`, ADR 0306), без эха и картинки поля, точки в
+  обычном поле с первого знака. Другому большому полю - отказ: на сайтах оно публикует текст людям.
+  Пока секрет лежит в поле, `evaluate` не запускается, а снимок, проверка после набора и `send`
+  печатают `•••` (`secret-fields.ts`); новое чтение текста полей - так же. На экран - только
   `typeSecretOnScreen` → `ComputerAgent.typeSecret` (ADR 0173): решение хранилища - внутри хода
   руки, после сверки снимка, а не до неё. Поле пароля - по доступности, а где она поля не видит
   (iPhone Mirroring) - по Secure Event Input приложения впереди (`key-target.ts`). Поле, которое

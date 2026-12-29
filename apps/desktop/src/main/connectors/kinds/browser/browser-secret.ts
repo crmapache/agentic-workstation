@@ -4,17 +4,21 @@ import { ArgumentError } from '../native-tools'
 import type { NativeCall } from '../native-tools'
 import { BrowserError } from '../../../browser/browser-error'
 import type { Page } from '../../../browser/page'
-import { typeText } from '../../../browser/page-actions'
+import { click, typeText } from '../../../browser/page-actions'
 import { callOn } from '../../../browser/page-nodes'
+import { markField, whileTyping } from '../../../browser/secret-fields'
 import { SecretError } from '../../../secrets/secret-access'
 import type { SecretRef } from '../../../secrets/secret-access'
+import type { PickedField } from '../../../secrets/secret-views'
+import { putInKvmBox, isKvmPasteBox } from './kvm-paste-box'
 
 /**
  * Секрет хранилища в поле страницы по ссылке (ADR 0168): значение берёт главный процесс и
- * печатает его рукой агента, модель получает только «набрано». Поле - только однострочное:
- * редактор чата повторил бы набранное текстом и картинкой, а многострочное - текстом. Обычное
- * поле (не пароль) после набора показывает точки - снимок экрана страницы значения не покажет.
- * Пока вкладка на той же странице, скрипт (evaluate) на ней не запускается: он прочёл бы поле.
+ * печатает его рукой агента, модель получает только «набрано». Поле - однострочное: большое
+ * поле и редактор на сайтах публикуют текст людям и повторяют его модели. Исключение - панель
+ * Clipboard страницы KVM (kvm-paste-box.ts, ADR 0306). Обычное поле (не пароль) показывает точки
+ * с первого знака - снимок экрана страницы значения не покажет. Пока секрет лежит в поле, скрипт
+ * (evaluate) на странице не запускается, а снимок его не печатает (secret-fields.ts).
  */
 
 /** Ссылка на секрет из аргументов: { entry, field }; нет - null. */
@@ -51,13 +55,40 @@ const DESCRIBE = `function () {
   return { tag: this.tagName.toLowerCase(), type: String(this.type || '').toLowerCase(), editable: this.isContentEditable === true }
 }`
 
-// Точки вместо букв: и на снимке экрана, и на экране человека - это его секрет.
-const MASK = `function () { this.style.setProperty('-webkit-text-security', 'disc'); this.dataset.awSecret = '1' }`
-
-/** Вкладки, где набран секрет: адрес страницы в момент набора. */
-const typedOn = new WeakMap<Page, string>()
-
 const urlOf = async (page: Page) => (await page.info())?.url ?? ''
+
+/** Панель KVM: рука подходит и нажимает, как всегда, а значение ложится разом. */
+const typeInBox = async (page: Page, ref: string, value: string, isSecret: boolean) => {
+  await click(page, { ref })
+
+  if (!(await putInKvmBox(page, ref, value, isSecret)))
+    throw new BrowserError(
+      'bad-request',
+      'The Clipboard box is not there any more. Nothing was typed: take a new snapshot.',
+    )
+}
+
+/** Однострочное поле: по знаку; точки и метка обычного поля - до первого из них. */
+const typeInLine = async (
+  page: Page,
+  ref: string,
+  { value, secret }: PickedField,
+  type: string,
+) => {
+  const isOpen = secret && type !== 'password'
+
+  if (isOpen) await markField(page, ref)
+
+  await typeText(page, { ref, text: value })
+
+  // Страница могла перерисовать поле на вводе и потерять точки. А могла, взяв последний знак кода,
+  // уйти дальше сама - поля уже нет, и метить нечего.
+  if (isOpen) {
+    await markField(page, ref).catch((error: unknown) => {
+      if (!(error instanceof BrowserError && error.code === 'bad-request')) throw error
+    })
+  }
+}
 
 /** Набрать секрет в поле ref; ответ - что набрано словами («password of "GitHub"»). */
 export const typeSecret = async (
@@ -79,13 +110,16 @@ export const typeSecret = async (
 
   const field = await callOn<{ tag: string; type: string; editable: boolean }>(page, ref, DESCRIBE)
 
-  if (field.tag !== 'input' || field.editable || !TEXT_INPUTS.includes(field.type))
+  const pageUrl = await urlOf(page)
+  const isBox = field.tag === 'textarea' && (await isKvmPasteBox(page, ref, pageUrl))
+  const isLine = field.tag === 'input' && !field.editable && TEXT_INPUTS.includes(field.type)
+
+  if (!isLine && !isBox)
     throw new BrowserError(
       'bad-request',
-      'A secret goes only into a one-line text or password field, not an editor or a text area.',
+      'A secret goes only into a one-line text or password field, or into the Clipboard box of a GLKVM remote console page - not an editor or another text area.',
     )
 
-  const pageUrl = await urlOf(page)
   const resolved = await access.resolve(
     {
       projectPath: call.launch.projectPath,
@@ -100,32 +134,13 @@ export const typeSecret = async (
   if (/[\r\n]/.test(resolved.value))
     throw new SecretError(`The ${resolved.label} has several lines; it cannot go into a field.`)
 
-  await typeText(page, { ref, text: resolved.value })
+  const { value, secret: isSecret } = resolved
+  const type = () =>
+    isBox ? typeInBox(page, ref, value, isSecret) : typeInLine(page, ref, resolved, field.type)
 
-  if (resolved.secret) {
-    if (field.type !== 'password') await callOn(page, ref, MASK)
+  await (isSecret ? whileTyping(page, ref, type) : type())
 
-    typedOn.set(page, pageUrl)
-    pin?.signIn?.typed?.()
-  }
+  if (isSecret) pin?.signIn?.typed?.()
 
   return `${resolved.label} of "${resolved.entry.title}"`
-}
-
-/** Скрипт на странице с набранным секретом - отказ, пока вкладка не ушла с неё. */
-export const refuseScriptAfterSecret = async (page: Page) => {
-  const typed = typedOn.get(page)
-
-  if (typed === undefined) return
-
-  if (typed !== (await urlOf(page))) {
-    typedOn.delete(page)
-
-    return
-  }
-
-  throw new BrowserError(
-    'bad-request',
-    'A vault secret was typed on this page, so scripts are off here until the tab leaves it. Read the page with snapshot or screenshot.',
-  )
 }

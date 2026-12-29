@@ -947,7 +947,9 @@ IDE не работает - `HarnessInactive`), общие разборщики 
 видит: встроенный коннектор `vault` (`kinds/vault/`: список, генератор входа, заготовка для
 человека, `vault_run` с ключами в окружении, правка и удаление записи - только после «да» человека в
 карточке, которую ждёт вызов: `secret-change.ts` собирает правку и строки карточки, `secret-edits.ts`
-спрашивает `confirmThrough` и пишет путями окна, [ADR 0252](adr/0252-vault-ai-edits-after-yes.md)) и поле `secret` у Browser (`browser-secret.ts`) и
+спрашивает `confirmThrough` и пишет путями окна, [ADR 0252](adr/0252-vault-ai-edits-after-yes.md)) и поле `secret` у Browser (`browser-secret.ts`;
+большое поле - только панель KVM, `kvm-paste-box.ts`, запрет скриптов и `•••` в снимке, пока секрет в
+поле, - `browser/secret-fields.ts`, [ADR 0306](adr/0306-secret-into-kvm-clipboard-box.md)) и
 Computer Use (`computer-secret.ts` → `ComputerAgent.typeSecret`, `secret-typing.ts`: поле с
 фокусом по доступности и Secure Event Input - `key-target.ts`, `mac-keys.ts`, `win-keys.ts`;
 вопрос внутри хода руки, после ответа фокус возвращается и проверяется,

@@ -93,9 +93,10 @@ const cdpOf = async (profile: string): Promise<Socketed> => {
 /**
  * Живой Chromium с расширением, native host и двумя IDE (установленная и dev) - для сквозных
  * проверок группы вкладок (ADR 0273). «Человек» действует из сервис-воркера расширения: API вкладок
- * у него тот же, что стоит за щелчками в полосе вкладок. null - Chromium не просили или его нет.
+ * у него тот же, что стоит за щелчками в полосе вкладок. flags - ключи запуска сверх обычных. null -
+ * Chromium не просили или его нет.
  */
-export const liveChrome = async () => {
+export const liveChrome = async (...flags: string[]) => {
   const binary = process.env['AGENTIC_WORKSTATION_BROWSER_E2E'] ? await findChromium() : null
 
   if (!binary || !existsSync(join(EXTENSION, 'manifest.json'))) return null
@@ -167,6 +168,7 @@ export const liveChrome = async () => {
         '--no-first-run',
         '--no-default-browser-check',
         '--disable-component-update',
+        ...flags,
         ...args,
       ],
       { stdio: 'ignore' },
@@ -241,11 +243,32 @@ export const liveChrome = async () => {
       return result.value
     })
 
+  /** Выполнить в самой странице по этому адресу, мимо инструментов агента. */
+  const inPage = async <T>(url: string, body: string): Promise<T> =>
+    inTarget(
+      await targetOf((target) => target.type === 'page' && target.url.startsWith(url)),
+      async (sessionId) => {
+        const { result, exceptionDetails } = await cdp().send<{
+          result: { value: T }
+          exceptionDetails?: { exception?: { description?: string } }
+        }>(
+          'Runtime.evaluate',
+          { expression: `(() => { ${body} })()`, returnByValue: true },
+          sessionId,
+        )
+
+        if (exceptionDetails) throw new Error(exceptionDetails.exception?.description ?? body)
+
+        return result.value
+      },
+    )
+
   await start('about:blank')
 
   return {
     hubs,
     inWorker,
+    inPage,
     base: `http://127.0.0.1:${(server.address() as AddressInfo).port}`,
     /** Заморозить вкладку, как Chrome замораживает фоновые: сам он ждёт пять минут. */
     freeze: async (url: string) =>

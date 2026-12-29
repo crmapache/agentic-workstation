@@ -1,4 +1,5 @@
 import { EDITOR_TEXT } from './field-read'
+import { HIDDEN_VALUE } from './hidden-value'
 
 /**
  * Функции страницы для отправки сообщения людям (ADR 0240): что видно на странице, что в поле
@@ -66,7 +67,7 @@ export const SEND_STATE = `function (button) {
   let host = el
   if (el.isContentEditable) while (host.parentElement && host.parentElement.isContentEditable) host = host.parentElement
   const kind = el.tagName === 'TEXTAREA' ? 'textarea' : el.tagName === 'INPUT' ? 'input' : el.isContentEditable ? 'editable' : 'other'
-  const text = kind === 'editable' ? editorText(host) : kind === 'other' ? '' : String(el.value)
+  const text = el.dataset && el.dataset.awSecret ? '${HIDDEN_VALUE}' : kind === 'editable' ? editorText(host) : kind === 'other' ? '' : String(el.value)
   let active = doc.activeElement
   for (let depth = 0; active && active.shadowRoot && active.shadowRoot.activeElement && depth < 10; depth += 1) active = active.shadowRoot.activeElement
   const focused = Boolean(active) && (active === host || host.contains(active))

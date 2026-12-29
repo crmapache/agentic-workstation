@@ -1,3 +1,5 @@
+import { HIDDEN_VALUE } from './hidden-value'
+
 /**
  * Что поле с фокусом показывает после набора (ADR 0095): вид поля и его текст по строкам, как
  * их увидит адресат. Нужно, чтобы модель проверила абзацы до Enter, не снимая страницу заново.
@@ -65,7 +67,7 @@ export const FIELD_READ = `function (max) {
   let host = el
   if (el.isContentEditable) while (host.parentElement && host.parentElement.isContentEditable) host = host.parentElement
   const kind = el.tagName === 'TEXTAREA' ? 'textarea' : el.tagName === 'INPUT' ? 'input' : el.isContentEditable ? 'editable' : 'other'
-  const text = kind === 'editable' ? editorText(host) : kind === 'other' ? '' : String(el.value)
+  const text = el.dataset && el.dataset.awSecret ? '${HIDDEN_VALUE}' : kind === 'editable' ? editorText(host) : kind === 'other' ? '' : String(el.value)
   const rect = host.getBoundingClientRect()
   let x = rect.left
   let y = rect.top

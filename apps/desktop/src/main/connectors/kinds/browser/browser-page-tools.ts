@@ -9,6 +9,7 @@ import type { Page } from '../../../browser/page'
 import { evaluate } from '../../../browser/page-evaluate'
 import { makesFiles } from '../../../browser/page-files'
 import { waitFor } from '../../../browser/page-read'
+import { refuseScriptNearSecret } from '../../../browser/secret-fields'
 import {
   refArg,
   schema,
@@ -20,7 +21,6 @@ import {
   REF_PROPERTY,
   TAB_PROPERTY,
 } from './browser-args'
-import { refuseScriptAfterSecret } from './browser-secret'
 
 /** Переход загружается не дольше: дальше модель получает ответ, а страница грузится сама. */
 const NAVIGATE_SETTLE_MS = 30_000
@@ -192,7 +192,7 @@ export const BROWSER_PAGE_TOOLS: NativeTool<BrowserAgent>[] = [
         throw new ArgumentError(`A script may not put files on a page. ${HOW_TO_ATTACH}`)
       }
 
-      await refuseScriptAfterSecret(page)
+      await refuseScriptNearSecret(page)
 
       const { text, notes } = await evaluate(page, expression, refArg(args))
 

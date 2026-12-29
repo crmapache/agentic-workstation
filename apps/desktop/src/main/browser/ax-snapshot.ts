@@ -153,6 +153,8 @@ type Output = {
   chars: number
   truncated: boolean
   maxChars: number
+  /** Текст поля, где лежит секрет хранилища, - на •••, остальной как есть (secret-fields.ts). */
+  hide: (text: string) => string
 }
 
 /** Обход одного документа. */
@@ -265,7 +267,7 @@ const plainKey = (out: Output, walk: Walk, node: number | undefined): string =>
   node === undefined ? `#${out.entries.length}` : `${walk.tree.id}t${node}`
 
 const pushText = (out: Output, walk: Walk, place: Place, run: TextRun): boolean =>
-  push(out, place, `- text: ${clip(run.text, VALUE_MAX * 2)}`, {
+  push(out, place, `- text: ${clip(out.hide(run.text), VALUE_MAX * 2)}`, {
     ref: null,
     key: plainKey(out, walk, run.node),
   }) !== null
@@ -307,7 +309,7 @@ const printNode = (out: Output, walk: Walk, node: AxNode, place: Place): void =>
 
   if (read === 'unreadable') line += ' [unreadable]'
 
-  const value = VALUE_ROLES.has(role) ? stringOf(node.value) : ''
+  const value = VALUE_ROLES.has(role) ? out.hide(stringOf(node.value)) : ''
   const [only] = runs
   const own = { ref, key: ref ?? plainKey(out, walk, undefined), isUnread: isFrame && !frame }
 
@@ -320,7 +322,7 @@ const printNode = (out: Output, walk: Walk, node: AxNode, place: Place): void =>
     isText(only) &&
     only.text.length <= INLINE_MAX
   ) {
-    push(out, place, `${line}: ${only.text}`, own)
+    push(out, place, `${line}: ${out.hide(only.text)}`, own)
 
     return
   }
@@ -378,6 +380,7 @@ export const formatAxSnapshot = (
   tree: AxTree,
   refs: RefSource,
   maxChars = SNAPSHOT_MAX_CHARS,
+  hide: Output['hide'] = (text) => text,
 ): AxSnapshot => {
   const out: Output = {
     refs,
@@ -387,6 +390,7 @@ export const formatAxSnapshot = (
     chars: 0,
     truncated: false,
     maxChars,
+    hide,
   }
 
   printDocument(out, walkOf(tree), { parent: null, depth: 0 })

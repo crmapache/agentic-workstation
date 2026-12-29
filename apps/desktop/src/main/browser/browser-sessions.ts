@@ -80,6 +80,9 @@ export type HeldTab = {
   chooser?: FileChooser | undefined
   /** upload сам нажал кнопку и ждёт просьбы: говорить о ней модели незачем. */
   awaitsChooser?: boolean | undefined
+  /** Сколько вводов секрета идёт прямо сейчас и в какие поля их вводили (secret-fields.ts). */
+  secretTyping?: number
+  secretRefs?: Set<string>
   /** Файлы, положенные в поле загрузки с начала черновика, - путь и версия (ADR 0240). */
   attachedFiles?: AttachedFile[] | undefined
 }

@@ -7,6 +7,7 @@ import { targetOf, MAIN_FRAME } from './frame-refs'
 import type { SnapshotFrame } from './frame-refs'
 import type { Page } from './page'
 import { documentsOf, openDocument } from './page-documents'
+import { secretHider, isTypingSecret } from './secret-fields'
 
 /**
  * Фреймы страницы для снимка и действий (ADR 0040). Дерево доступности Chrome отдаёт по одному
@@ -120,6 +121,7 @@ class FrameReader {
  */
 export const readSnapshot = async (page: Page): Promise<FramedSnapshot> => {
   const { refs } = page.tab
+  const wasTyping = isTypingSecret(page)
 
   await openDocument(page)
 
@@ -149,6 +151,10 @@ export const readSnapshot = async (page: Page): Promise<FramedSnapshot> => {
 
     result = formatAxSnapshot(root, refs)
   }
+
+  const hide = await secretHider(page, wasTyping)
+
+  if (hide) result = formatAxSnapshot(root, refs, undefined, hide)
 
   return { text: result.text, entries: result.entries, truncated: truncated || result.truncated }
 }
