@@ -1,3 +1,5 @@
+@use '@agentic-workstation/ui/mixins' as *;
+
 // Шапка: стекло поверх страницы, как рама окна IDE.
 
 .header {
@@ -28,6 +30,11 @@
   text-decoration: none;
   white-space: nowrap;
 
+  // Название стоит серединой заглавных по середине знака, а не рамкой строки.
+  > span {
+    @include cap-centered;
+  }
+
   &:hover {
     color: var(--color-fg-strong);
   }
@@ -49,6 +56,8 @@
   color: var(--color-fg-muted);
   font-size: var(--site-font-small);
   text-decoration: none;
+
+  @include cap-centered;
 
   &:hover {
     color: var(--color-fg-strong);
