@@ -7,8 +7,8 @@ import type {
 
 import {
   planOf,
-  isBlind,
   footerOf,
+  isCutAsk,
   outcomeOf,
   sectionsOf,
   takesWords,
@@ -69,20 +69,25 @@ describe('кнопки уведомления на телефоне (ADR 0245)',
     expect(plan(button({ id: 'a', kind: 'resetCache', atPhone: true }))).toBe('computer')
   })
 
-  it('просьба не целиком: своя плашка вместо строки «за столом», deny работает', () => {
-    const blind = item({
-      kind: 'permission',
-      truncated: true,
-      actions: [
-        button({ id: 'yes', kind: 'allow', atPhone: false }),
-        button({ id: 'no', kind: 'deny', atPhone: true }),
-      ],
-    })
+  it('просьба не целиком: плашка о начале, а allow жмётся (ADR 0307)', () => {
+    const long = (atPhone: boolean) =>
+      item({
+        kind: 'permission',
+        truncated: true,
+        actions: [
+          button({ id: 'yes', kind: 'allow', atPhone }),
+          button({ id: 'no', kind: 'deny', atPhone: true }),
+        ],
+      })
 
-    expect(isBlind(blind)).toBe(true)
-    expect(isBlind({ ...blind, doneAt: 5 })).toBe(false)
-    expect(hasComputerButtons(blind)).toBe(false)
-    expect(footerOf(blind).needsDismiss).toBe(false)
+    expect(isCutAsk(long(true))).toBe(true)
+    expect(isCutAsk({ ...long(true), doneAt: 5 })).toBe(false)
+    expect(isCutAsk({ ...long(true), kind: 'question' })).toBe(false)
+    expect(plan(button({ id: 'yes', kind: 'allow', atPhone: true }), long(true))).toBe('press')
+    expect(hasComputerButtons(long(true))).toBe(false)
+    // IDE постарше длинную просьбу разрешить не даёт: телефон говорит об этом строкой.
+    expect(hasComputerButtons(long(false))).toBe(true)
+    expect(footerOf(long(true)).needsDismiss).toBe(false)
   })
 
   it('поле своих слов - только у открытого с reply или run; погашенные кнопки - строкой', () => {

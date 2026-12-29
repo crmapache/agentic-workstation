@@ -6,14 +6,15 @@ import { Notice } from '@agentic-workstation/ui/Notice'
 import { TextArea } from '@agentic-workstation/ui/TextArea'
 
 import { WORDS_MAX } from '../notices.constants'
-import { isOpen, isBlind, takesWords, askedQuestions, hasComputerButtons } from '../notices.utils'
+import { isOpen, isCutAsk, takesWords, askedQuestions, hasComputerButtons } from '../notices.utils'
 import type { RouteOf } from '../../../lib/route.types'
+import { AskText } from '../../../shell/AskText/AskText'
+import { CutNote } from '../../../shell/CutNote/CutNote'
 import { LinkWait } from '../../../shell/LinkWait/LinkWait'
 import { LoadFailed } from '../../../shell/LoadFailed/LoadFailed'
 import { Markdown } from '../../../shell/Markdown/Markdown'
 import { QuestionFields } from '../../../shell/QuestionFields/QuestionFields'
 import { Screen } from '../../../shell/Screen/Screen'
-import { TooLongNote } from '../../../shell/TooLongNote/TooLongNote'
 import { useNoticeScreen } from './NoticeScreen.hooks'
 import styles from './NoticeScreen.module.scss'
 import { NoticeButtons } from './parts/NoticeButtons'
@@ -22,7 +23,8 @@ import { PutBackButton } from './parts/PutBackButton'
 
 /**
  * Уведомление IDE целиком (ADR 0245): заголовок, где и от кого, у разрешения - что хотят сделать,
- * суть разметкой, поле своих слов для reply и run и кнопки внизу под пальцем. Закрытое говорит,
+ * суть разметкой, поле своих слов для reply и run и кнопки внизу под пальцем. Длинный вызов
+ * свёрнут и раскрывается здесь же (ADR 0307). Закрытое говорит,
  * чем закрыто, и показывает ход запуска, который начала его кнопка; закрытое уборкой ИИ можно вернуть.
  */
 export const NoticeScreen = ({ route }: { route: RouteOf<'notice'> }) => {
@@ -53,14 +55,14 @@ export const NoticeScreen = ({ route }: { route: RouteOf<'notice'> }) => {
           {item.kind === 'permission' && item.tool && (
             <p className={styles.tool}>{t('notices.wantsTool', { tool: item.tool })}</p>
           )}
-          {item.detail && <pre className={styles.detail}>{item.detail}</pre>}
+          {isCutAsk(item) && <CutNote />}
+          {item.detail && <AskText text={item.detail} lines={12} />}
           {item.body && (
             <div className={styles.body}>
               <Markdown text={item.body} />
             </div>
           )}
           {questions.length > 0 && <QuestionFields questions={questions} state={answers} />}
-          {isBlind(item) && <TooLongNote />}
           {hasComputerButtons(item) && <Notice tone="neutral">{t('notices.atComputer')}</Notice>}
           {takesWords(item) && (
             <TextArea

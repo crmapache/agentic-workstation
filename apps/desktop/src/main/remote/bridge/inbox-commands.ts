@@ -4,10 +4,12 @@ import { isInboxOpen, isInboxScheduled } from '@shared/inbox'
 
 import type { Command, CommandArgs } from '@agentic-workstation/remote-protocol/commands'
 
+import { answersInIdeWords } from './asked-answers'
 import type { BridgePorts, InboxSources } from './bridge-ports'
 import type { Outcome } from './command-ledger'
 import type { Redact } from './fit'
-import { fitInbox, tidyWire, inboxItemsWire, takesFromPhone } from './inbox-wire'
+import { takesFromPhone } from './inbox-asks'
+import { fitInbox, tidyWire, inboxItemsWire } from './inbox-wire'
 import { done, fail } from './outcomes'
 import type { ProjectKeys } from './project-keys'
 import { READ_BUDGET } from './reads-fit'
@@ -105,9 +107,9 @@ export class InboxCommands {
 
     if (!item) return fail('refused', 'noticeGone')
     if (!button) return fail('refused', 'buttonGone')
-    if (!takesFromPhone(item, button.kind)) return fail('refused', 'atComputer')
+    if (!takesFromPhone(button.kind)) return fail('refused', 'atComputer')
 
-    const answers = button.kind === 'answer' ? answersOf(item, args.answers) : null
+    const answers = button.kind === 'answer' ? answersOf(item, args.answers, this.redact()) : null
 
     if (button.kind === 'answer' && !answers) return fail('badArgs')
 
@@ -142,12 +144,14 @@ export class InboxCommands {
  * Ответ на вопросы - только на те, что в уведомлении, и на каждый: ответ на часть вопросов прогон
  * принял бы как полный, а чужой ключ CLI не узнал бы. null - ответа нет или он не на эти вопросы.
  */
-const answersOf = (item: InboxItem, given: QuestionAnswers | undefined): QuestionAnswers | null => {
-  const asked = item.questions.map((one) => one.question)
+const answersOf = (
+  { questions }: InboxItem,
+  given: QuestionAnswers | undefined,
+  redact: Redact,
+): QuestionAnswers | null => {
+  if (!given || questions.length === 0) return null
 
-  if (!given || asked.length === 0) return null
+  const answers = answersInIdeWords(questions, given, redact)
 
-  const answers = Object.fromEntries(asked.map((question) => [question, given[question] ?? '']))
-
-  return Object.values(answers).every((answer) => answer.trim() !== '') ? answers : null
+  return questions.every(({ question }) => answers[question]?.trim()) ? answers : null
 }

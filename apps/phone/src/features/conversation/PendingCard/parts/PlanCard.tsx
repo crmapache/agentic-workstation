@@ -7,13 +7,13 @@ import { TextArea } from '@agentic-workstation/ui/TextArea'
 
 import styles from '../PendingCard.module.scss'
 import type { PendingOf, PendingCardProps } from '../PendingCard.types'
+import { CutNote } from '../../../../shell/CutNote/CutNote'
 import { Dock } from '../../../../shell/Dock/Dock'
 import { Markdown } from '../../../../shell/Markdown/Markdown'
-import { TooLongNote } from '../../../../shell/TooLongNote/TooLongNote'
 
 /**
  * План на одобрение: одобрить (режим разговора не меняется - «и принимать правки» решают за
- * столом) или доработать словами. Урезанный по дороге план не одобряется - только доработать.
+ * столом) или доработать словами. Одобряется и урезанный по дороге - с плашкой о том (ADR 0307).
  */
 export const PlanCard = ({
   pending,
@@ -45,14 +45,12 @@ export const PlanCard = ({
             onClick={handleRefine}>
             {t(isRefining ? 'pending.plan.sendFeedback' : 'pending.plan.refine')}
           </Button>
-          {!pending.truncated && (
-            <Button size="touch" variant="primary" disabled={busy} onClick={handleApprove}>
-              {t('pending.plan.approve')}
-            </Button>
-          )}
+          <Button size="touch" variant="primary" disabled={busy} onClick={handleApprove}>
+            {t('pending.plan.approve')}
+          </Button>
         </>
       }>
-      {pending.truncated && <TooLongNote />}
+      {pending.truncated && <CutNote />}
       {pending.plan && (
         <div className={styles.plan}>
           <Markdown text={pending.plan} />

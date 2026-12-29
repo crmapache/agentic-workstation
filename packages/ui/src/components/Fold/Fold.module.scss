@@ -14,14 +14,19 @@
   line-height: var(--line-height-normal);
 }
 
-// Потолок строк (FOLD_LINES) до замера; по нему текст ложится на высоту целых строк.
-.foldedSm {
+// Потолок строк (lines) до замера; по нему текст ложится на высоту целых строк.
+.folded3 {
+  max-height: 3lh;
+  overflow: hidden;
+}
+
+.folded6 {
   max-height: 6lh;
   overflow: hidden;
 }
 
-.foldedTouch {
-  max-height: 3lh;
+.folded12 {
+  max-height: 12lh;
   overflow: hidden;
 }
 

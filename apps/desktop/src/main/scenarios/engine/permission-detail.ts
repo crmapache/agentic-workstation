@@ -1,10 +1,6 @@
-import type { CardAsk } from '../scenarios/engine/run-mail'
+import { ASK_TEXT_MAX } from '@shared/ask-text'
 
-/**
- * Самая длинная просьба, которую уведомление несёт целиком. Длиннее (запись большого файла) -
- * началом, с пометкой в тексте и флагом `detailCut`: вслепую её с телефона не разрешить.
- */
-export const DETAIL_MAX = 8_000
+import type { CardAsk } from './run-mail'
 
 const CUT_NOTE = '\n… [cut here: the whole call is in the run]'
 
@@ -24,7 +20,8 @@ const fieldLine = ([name, value]: [string, unknown]): string => {
 /**
  * Что именно просит прогон - весь вызов, а не его первая строка: «да» разрешает и вторую строку
  * команды, и текст письма, и содержимое файла. Описание модели не повторяется, если оно уже стоит
- * сутью уведомления.
+ * сутью уведомления. Длиннее ASK_TEXT_MAX (запись огромного файла) - началом, с пометкой в тексте и
+ * флагом `detailCut`: человек видит, что это не всё, и всё равно решает сам (ADR 0307).
  */
 export const permissionDetail = (ask: CardAsk): { detail: string; detailCut: boolean } => {
   const { input } = ask
@@ -36,7 +33,7 @@ export const permissionDetail = (ask: CardAsk): { detail: string; detailCut: boo
     .filter(Boolean)
     .join('\n\n')
 
-  return whole.length > DETAIL_MAX
-    ? { detail: `${whole.slice(0, DETAIL_MAX)}${CUT_NOTE}`, detailCut: true }
+  return whole.length > ASK_TEXT_MAX
+    ? { detail: `${whole.slice(0, ASK_TEXT_MAX)}${CUT_NOTE}`, detailCut: true }
     : { detail: whole, detailCut: false }
 }

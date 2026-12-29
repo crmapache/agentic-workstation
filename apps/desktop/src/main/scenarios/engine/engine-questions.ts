@@ -8,6 +8,7 @@ import { judgeHead } from './head-fence'
 import { questionRequest } from './head-judging'
 import type { ReplyBody } from './head-reply'
 import { replyFlag, replyText } from './head-reply'
+import { permissionDetail } from './permission-detail'
 import type { CardAsk } from './run-mail'
 import { askTitle, askAnswers, askOptions, takeOverVerdict } from './run-mail'
 import type { ScenarioSession } from './scenario-session'
@@ -18,11 +19,14 @@ import type { ScenarioSession } from './scenario-session'
  * сказано в сценарии. Вопросов бывает несколько за раз - очередью, по одному, по порядку.
  */
 
-const detailOf = (ask: CardAsk): string => shorten(JSON.stringify(ask.input), DETAIL_CHARS)
+/** Вызов для вопроса голове: ей хватает начала, а каждое слово стоит токенов. */
+const detailForHead = (ask: CardAsk): string => shorten(JSON.stringify(ask.input), DETAIL_CHARS)
 
 /** Вопрос, который видит человек, и звонок к нему. */
 const standOn = (e: EngineCore, step: RunStep, ask: CardAsk) => {
   const title = askTitle(ask)
+  // Человеку - весь вызов и читаемо: команда строками, а не JSON (ADR 0307).
+  const { detail, detailCut } = permissionDetail(ask)
 
   e.editStep(step.key, (one) => ({ ...one, state: 'asking' }))
   e.run = {
@@ -31,11 +35,11 @@ const standOn = (e: EngineCore, step: RunStep, ask: CardAsk) => {
       stepKey: step.key,
       title,
       tool: ask.toolName,
-      detail: detailOf(ask),
+      detail,
       options: askOptions(ask),
       askedAt: Date.now(),
-      // Явно, а не по «...» в конце: разрешать урезанное вслепую телефон не даёт.
-      truncated: JSON.stringify(ask.input).length > DETAIL_CHARS,
+      // Явно, а не по пометке в тексте: окно и телефон говорят, что показано не всё.
+      truncated: detailCut,
     },
   }
   e.host.notify(`${step.title}: ${title || ask.toolName}`)
@@ -56,7 +60,7 @@ export const putQuestion = (e: EngineCore, step: RunStep, ask: CardAsk): void =>
 
   e.deciding = ask.requestId
   e.phase = 'question'
-  askHead(e, questionRequest(askTitle(ask), ask.toolName, detailOf(ask), askOptions(ask)))
+  askHead(e, questionRequest(askTitle(ask), ask.toolName, detailForHead(ask), askOptions(ask)))
   e.changed()
 }
 

@@ -37,11 +37,13 @@ export const ItemBody = ({ item }: ItemPartProps) => {
             <Badge variant="soft">{item.tool}</Badge>
           </div>
           {item.detail && (
-            <CodeSnippet
-              code={item.detail}
-              copyLabel={t('inbox.permission.copy')}
-              copiedLabel={t('inbox.permission.copied')}
-            />
+            <div className={styles.detail}>
+              <CodeSnippet
+                code={item.detail}
+                copyLabel={t('inbox.permission.copy')}
+                copiedLabel={t('inbox.permission.copied')}
+              />
+            </div>
           )}
         </>
       )}

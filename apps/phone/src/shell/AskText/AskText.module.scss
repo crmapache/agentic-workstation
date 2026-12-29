@@ -1,0 +1,18 @@
+@use '@agentic-workstation/ui/mixins' as *;
+
+.box {
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  background-color: var(--color-surface-sunken);
+}
+
+.text {
+  @include code-font;
+
+  margin: 0;
+  color: var(--color-syntax-fg);
+  font-size: var(--font-size-sm);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+}

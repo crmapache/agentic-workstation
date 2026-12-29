@@ -26,11 +26,13 @@ const commandOf = (
 
 /**
  * Что разрешают - целиком, без обрезки: команда как есть, остальное - JSON. «Разрешить»
- * одобряет весь вызов, и хвост вроде «; curl … | sh» за безобидным началом должен быть виден.
- * Длинное прокручивается в своём блоке. Команда - по виду действия; IDE постарше его не шлёт -
- * по входу Bash.
+ * одобряет весь вызов, и хвост вроде «; curl … | sh» за безобидным началом должен быть под рукой:
+ * длинное свёрнуто и раскрывается целиком (AskText). Команда - по виду действия; IDE постарше его
+ * не шлёт - по входу Bash. Пусто - вызов не влез в кадр вовсе.
  */
 export const permissionDetail = (pending: PendingOf<'permission'>): string => {
+  if (pending.input === null) return ''
+
   const command = pending.action ? commandOf(pending)?.command : field(pending.input, 'command')
 
   return command ?? JSON.stringify(pending.input, null, 2)
@@ -47,7 +49,3 @@ export const modelWords = (pending: PendingOf<'permission'>): string => {
 
   return words?.trim() ?? ''
 }
-
-/** Одобрить нельзя: IDE урезала вопрос или прислала его карточкой без входа. */
-export const cannotReview = (pending: PendingOf<'permission'>): boolean =>
-  pending.truncated || pending.input === null

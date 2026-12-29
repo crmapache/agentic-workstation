@@ -1,6 +1,6 @@
 import { it, expect, describe } from 'vitest'
 
-import { modelWords, cannotReview, permissionDetail } from './PendingCard.utils'
+import { modelWords, permissionDetail } from './PendingCard.utils'
 
 describe('вопрос разрешения', () => {
   const base = {
@@ -44,13 +44,11 @@ describe('вопрос разрешения', () => {
     expect(permissionDetail({ ...base, input: { command } })).toBe(command)
   })
 
-  it('слова модели - отдельно; урезанное IDE или карточка - не одобряется', () => {
+  it('слова модели - отдельно; вызов, не влезший вовсе, - пусто', () => {
     expect(modelWords({ ...base, input: { command: 'ls', description: ' Lists files ' } })).toBe(
       'Lists files',
     )
     expect(modelWords({ ...base, input: { command: 'ls' } })).toBe('')
-    expect(cannotReview({ ...base, input: { command: 'ls' } })).toBe(false)
-    expect(cannotReview({ ...base, input: { command: 'ls' }, truncated: true })).toBe(true)
-    expect(cannotReview({ ...base, input: null, truncated: true })).toBe(true)
+    expect(permissionDetail({ ...base, input: null, truncated: true })).toBe('')
   })
 })

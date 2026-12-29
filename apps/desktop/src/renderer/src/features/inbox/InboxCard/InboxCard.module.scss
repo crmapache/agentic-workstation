@@ -33,6 +33,12 @@
   white-space: pre-wrap;
 }
 
+// Вызов едет сюда целиком (ADR 0307): длинный прокручивается в своём блоке, кнопки под ним видны.
+.detail {
+  max-height: var(--size-code-compact-max);
+  overflow: auto;
+}
+
 .questions {
   display: flex;
   flex-direction: column;

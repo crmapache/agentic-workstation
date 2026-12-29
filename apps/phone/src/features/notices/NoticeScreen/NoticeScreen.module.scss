@@ -37,23 +37,6 @@
   font-size: var(--font-size-sm);
 }
 
-// Что именно просят (команда, вход вызова) или подробность сбоя - моноширинно, как в окне.
-.detail {
-  @include code-font;
-
-  margin: 0;
-  padding: var(--space-3);
-  overflow-x: auto;
-  border: var(--border-width) solid var(--color-border);
-  border-radius: var(--radius-lg);
-  background-color: var(--color-surface-panel);
-  color: var(--color-fg);
-  font-size: var(--font-size-xs);
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  user-select: text;
-}
-
 // Суть - листом, как описание карточки: текст выделяется и копируется.
 .body {
   padding: var(--space-3);

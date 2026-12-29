@@ -1,4 +1,5 @@
-import { FOLD_LINES, FOLD_SLACK_PX } from './Fold.constants'
+import { FOLD_SLACK_PX } from './Fold.constants'
+import type { FoldLines } from './Fold.types'
 
 /** Высота видимой части текста, который обрезали стили (line-clamp у Toast); null - влез целиком. */
 export const clampedHeight = (node: HTMLElement): number | null =>
@@ -34,8 +35,9 @@ const wholeLines = (node: HTMLElement, lines: number): number | null => {
   return limit
 }
 
-/** Замер свёрнутого Fold по его размеру: функции постоянные, чтобы наблюдение не заводилось заново. */
-export const FOLD_MEASURES = {
-  sm: (node: HTMLElement) => wholeLines(node, FOLD_LINES.sm),
-  touch: (node: HTMLElement) => wholeLines(node, FOLD_LINES.touch),
+/** Замер свёрнутого Fold по числу строк: функции постоянные, чтобы наблюдение не заводилось заново. */
+export const FOLD_MEASURES: Readonly<Record<FoldLines, (node: HTMLElement) => number | null>> = {
+  3: (node) => wholeLines(node, 3),
+  6: (node) => wholeLines(node, 6),
+  12: (node) => wholeLines(node, 12),
 }

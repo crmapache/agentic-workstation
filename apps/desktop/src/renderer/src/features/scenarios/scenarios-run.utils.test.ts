@@ -11,7 +11,6 @@ import {
   limitName,
   moveWords,
   stepFacts,
-  detailText,
   endDetails,
   lastToldAt,
   limitWords,
@@ -280,11 +279,6 @@ describe('мелочи окна прогона', () => {
   it('показания шага: только то, что есть', () => {
     expect(stepFacts(1_600, 46_200, 0.31)).toBe('1.6s · 46k · $0.31')
     expect(stepFacts(0, 4_620, 0)).toBe('4.6k')
-  })
-
-  it('аргументы разрешения: целый JSON - с отступами, обрезанный - как есть', () => {
-    expect(detailText('{"command":"ls"}')).toBe('{\n  "command": "ls"\n}')
-    expect(detailText('{"command":"ls -la …')).toBe('{"command":"ls -la …')
   })
 
   it('последние слова человека - по штампу, слова головы не считаются', () => {

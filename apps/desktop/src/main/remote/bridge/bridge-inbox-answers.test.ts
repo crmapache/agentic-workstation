@@ -1,11 +1,12 @@
 import { it, expect, describe, afterEach } from 'vitest'
 
+import { ASK_TEXT_MAX } from '@shared/ask-text'
+
 import type { InboxListWire } from '@agentic-workstation/remote-protocol/inbox-wire-types'
 
 import { bridgeSetup, stopBridges } from '../__fixtures__/fake-bridge'
 import { PROJECT_PATH } from '../__fixtures__/fake-ide'
 import { buttonOf, noticeOf, fakeInbox } from '../__fixtures__/fake-inbox'
-import { ASK_ON_PHONE } from './inbox-wire'
 import { projectKey } from './project-keys'
 
 afterEach(stopBridges)
@@ -96,32 +97,64 @@ describe('ответы уведомлений с телефона (ADR 0259)', (
     ])
   })
 
-  it('план целиком: одобрить и поправить словами; урезанный - только поправить', async () => {
+  it('вопрос с папкой проекта в тексте и в варианте: ответ ложится на слова IDE', async () => {
+    const { command, inbox } = inboxSetup()
+    const file = `${PROJECT_PATH}/a.ts`
+
+    inbox.state.items = [
+      question({
+        questions: [
+          {
+            question: `Delete ${file}?`,
+            header: '',
+            multiSelect: false,
+            options: [
+              { label: `Keep ${file}`, description: '' },
+              { label: 'Delete', description: '' },
+            ],
+          },
+        ],
+      }),
+    ]
+
+    expect(
+      await command('inbox.act', {
+        itemId: uuid(1),
+        actionId: 'answer',
+        answers: { 'Delete {project}/a.ts?': 'Keep {project}/a.ts' },
+      }),
+    ).toMatchObject({ ok: true })
+    expect(inbox.calls[0]?.[1]).toMatchObject({
+      answers: { [`Delete ${file}?`]: `Keep ${file}` },
+    })
+  })
+
+  it('план любой длины одобряется и правится словами; урезанный IDE - с флагом (ADR 0307)', async () => {
     const { command, inbox } = inboxSetup()
 
     inbox.state.items = [
       plan('Do A, then B.'),
       plan('x'.repeat(10), { id: uuid(3), detailCut: true }),
-      plan('y'.repeat(ASK_ON_PHONE + 100), { id: uuid(4) }),
+      plan('y'.repeat(ASK_TEXT_MAX), { id: uuid(4) }),
     ]
 
     const { items } = dataOf<InboxListWire>(await command('inbox.list', {}))
 
-    expect(items.map((item) => item.truncated)).toEqual([false, true, true])
-    expect(items[2]?.body.length).toBeLessThan(ASK_ON_PHONE + 200)
+    expect(items.map((item) => item.truncated)).toEqual([false, true, false])
+    expect(items[2]?.body.length).toBe(ASK_TEXT_MAX)
 
     expect(
       await command('inbox.act', { itemId: uuid(2), actionId: 'revise', text: 'Skip B' }),
     ).toMatchObject({ ok: true })
     expect(await command('inbox.act', { itemId: uuid(3), actionId: 'approve' })).toMatchObject({
-      code: 'refused',
-      detail: 'atComputer',
+      ok: true,
     })
     expect(await command('inbox.act', { itemId: uuid(3), actionId: 'revise' })).toMatchObject({
       ok: true,
     })
     expect(inbox.calls.map(([, request]) => (request as { actionId: string }).actionId)).toEqual([
       'revise',
+      'approve',
       'revise',
     ])
   })

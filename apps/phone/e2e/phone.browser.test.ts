@@ -593,7 +593,7 @@ describe('телефон в мобильном Chromium против насто�
     await page.getByRole('button', { name: /Fix the login bug/ }).click()
     await page.getByText('Hi! How can I help?').waitFor()
 
-    // Длинная команда - целиком в прокручиваемом теле карточки; кнопки решения не уходят за край.
+    // Длинная команда свёрнута и раскрывается целиком; кнопки решения не уходят за край.
     ide.ask(
       permissionOf({
         requestId: 'perm-long',
@@ -617,13 +617,24 @@ describe('телефон в мобильном Chromium против насто�
     expect(dock.bottom).toBeLessThanOrEqual(field.top)
     expect(dock.height).toBeLessThanOrEqual(VIEWPORT.height * 0.45 + 1)
     await shot('13-permission-long')
+
+    const call = page.locator('footer pre')
+    const folded = (await call.locator('..').boundingBox())?.height ?? 0
+
+    await page.getByRole('button', { name: 'Show more' }).click()
+    await page.getByRole('button', { name: 'Show less' }).waitFor()
+    expect((await call.locator('..').boundingBox())?.height ?? 0).toBeGreaterThan(folded * 2)
+    expect((await boxOf(page, 'button:has-text("Allow once")')).bottom).toBeLessThanOrEqual(
+      (await boxOf(page, 'footer section[aria-label="Allow Bash?"]')).bottom,
+    )
+    await shot('13-permission-long-open')
     await page.getByRole('button', { name: 'Deny' }).click()
     await until(
       () => ide.ide.calls.find((call) => call.name === 'respond' && call.args[1] === 'perm-long'),
       'deny of the long call',
     )
 
-    // Не влез в кадр - IDE урезала и сказала об этом: одобрить нельзя, только отказать.
+    // Не влез в кадр - IDE урезала и сказала об этом, а разрешить можно и так (ADR 0307).
     ide.ask(
       permissionOf({
         requestId: 'perm-huge',
@@ -631,19 +642,20 @@ describe('телефон в мобильном Chromium против насто�
         input: { file_path: `${PROJECT_PATH}/big.txt`, content: 'x'.repeat(300_000) },
       }),
     )
-    await page.getByText('Too long to review on the phone').waitFor()
-    expect(await page.getByRole('button', { name: 'Allow once' }).count()).toBe(0)
+    await page.getByText('Only the start is shown here').waitFor()
+    // Прежний вызов раскрывали - новый встаёт свёрнутым.
+    expect(await page.getByRole('button', { name: 'Show more' }).count()).toBe(1)
     await shot('14-permission-too-long')
-    await page.getByRole('button', { name: 'Deny' }).click()
+    await page.getByRole('button', { name: 'Allow once' }).click()
     await until(
       () =>
         ide.ide.calls.find(
           (call) =>
             call.name === 'respond' &&
             call.args[1] === 'perm-huge' &&
-            JSON.stringify(call.args[2]).includes('deny'),
+            JSON.stringify(call.args[2]).includes('allow'),
         ),
-      'deny of the truncated call',
+      'allow of the truncated call',
     )
 
     // Метка папки - как есть и приглушённо; элемент не влез и урезанным - карточка.

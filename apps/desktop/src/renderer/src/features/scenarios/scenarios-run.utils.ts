@@ -173,18 +173,6 @@ export const stepFacts = (worked: number, tokens: number, cost: number): string 
     .filter(Boolean)
     .join(' · ')
 
-/**
- * Аргументы вызова, о котором спрашивают разрешения: целый JSON - с отступами, обрезанный
- * движком (уже не JSON) - как пришёл.
- */
-export const detailText = (detail: string): string => {
-  try {
-    return JSON.stringify(JSON.parse(detail), null, 2)
-  } catch {
-    return detail
-  }
-}
-
 /** Штамп последних слов человека: под ними встаёт «главный поток пишет ответ». */
 export const lastToldAt = (notes: readonly RunNote[]): number =>
   notes.reduce((last, note) => (note.who === 'person' ? Math.max(last, note.at) : last), 0)

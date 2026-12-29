@@ -1,3 +1,4 @@
+import { ASK_TEXT_MAX } from '@shared/ask-text'
 import type { InboxItem, InboxActionKind } from '@shared/inbox'
 import { isInboxAsking } from '@shared/inbox'
 
@@ -6,20 +7,19 @@ import type {
   InboxQuestionWire,
 } from '@agentic-workstation/remote-protocol/inbox-wire-types'
 
-import { sizeOf, cutText } from './fit'
+import { cutText } from './fit'
 
 /**
- * Что телефон может ответить уведомлению (ADR 0245, 0257, 0259) и что ему для этого нужно видеть
- * целиком. Одобрить - разрешить вызов, принять план, отправить ответ на вопросы - можно только то,
- * что телефон показал целиком: команда с безобидным началом или план с хвостом иначе
- * одобрялись бы вслепую, как и вопрос хода (fit-pending.ts). Отказать можно всегда.
+ * Что телефон может ответить уведомлению (ADR 0245, 0257, 0259, 0307). Разрешить, принять план и
+ * отказать с телефона можно всегда, как в окне: длина просьбы ответа не закрывает. Просьба едет
+ * целиком, а не влезла - началом и с флагом `truncated`, по которому телефон говорит, что это не всё.
  */
 
 /**
- * Просьба, которая ждёт ответа, - целиком: подробность, слова о ней, план, вопросы. Длиннее этого её
- * с телефона не одобрить, только отклонить.
+ * Сколько просьбы едет телефону - по очереди, пока вся лента не влезет в кадр: сначала целиком.
+ * Несколько огромных просьб делят кадр поровну, а не вытесняют из ленты друг друга.
  */
-export const ASK_ON_PHONE = 16 * 1024
+export const ASK_STEPS = [ASK_TEXT_MAX, 16 * 1024, 4 * 1024] as const
 
 /**
  * Кнопки, которые телефон нажимает в IDE. Открыть файл машины - за столом: места, куда открыть
@@ -40,9 +40,6 @@ const PHONE_BUTTONS: ReadonlySet<InboxActionKind> = new Set([
   'syncCalendar',
 ])
 
-/** Кнопки, которые одобряют: им нужна просьба целиком. */
-const APPROVING: ReadonlySet<string> = new Set(['allow', 'approve', 'answer'])
-
 /** Вопросы AskUserQuestion проводом - тем видом, что рисует окно. */
 export const questionsWire = (item: InboxItem): InboxQuestionWire[] =>
   item.questions.map((question) => ({
@@ -52,30 +49,41 @@ export const questionsWire = (item: InboxItem): InboxQuestionWire[] =>
     options: question.options.map(({ label, description }) => ({ label, description })),
   }))
 
-const isOpenAsk = (item: InboxItem): boolean => isInboxAsking(item) && item.arrivedAt > 0
-
 /** Ждущая ответа просьба: её тексты едут телефону целиком, а не началом. */
-export const isAskOnPhone = isOpenAsk
+export const isAskOnPhone = (item: InboxItem): boolean => isInboxAsking(item) && item.arrivedAt > 0
 
-/** Просьба, которую IDE урезала сама или которая длиннее, чем едет телефону. */
-export const isCutAsk = (item: InboxItem): boolean =>
-  isOpenAsk(item) &&
-  (item.detailCut ||
-    [item.detail, item.body].some((text) => cutText(text, ASK_ON_PHONE) !== text) ||
-    sizeOf(questionsWire(item)) > ASK_ON_PHONE)
+/** Примет ли IDE нажатие с телефона. */
+export const takesFromPhone = (kind: InboxActionKind): boolean => PHONE_BUTTONS.has(kind)
 
-/** Примет ли IDE нажатие с телефона: одобрение - только того, что видно целиком. */
-export const takesFromPhone = (item: InboxItem, kind: InboxActionKind): boolean =>
-  PHONE_BUTTONS.has(kind) && !(APPROVING.has(kind) && isCutAsk(item))
-
-/** Просьба, которую урезал кадр: одобрить её с телефона уже нельзя, отклонить - можно. */
-export const blindAsk = (item: InboxItemWire): InboxItemWire =>
+const isAskWire = (item: InboxItemWire): boolean =>
   item.doneAt === 0 && ['permission', 'plan', 'question'].includes(item.kind)
-    ? {
-        ...item,
-        truncated: true,
-        actions: item.actions.map((one) =>
-          APPROVING.has(one.kind) ? { ...one, atPhone: false } : one,
-        ),
-      }
-    : item
+
+/** Просьба с текстами не длиннее limit; урезанная - с флагом, чужое уведомление - как есть. */
+export const askUpTo = (item: InboxItemWire, limit: number): InboxItemWire => {
+  if (!isAskWire(item)) return item
+
+  const body = cutText(item.body, limit)
+  const detail = cutText(item.detail, limit)
+
+  return body === item.body && detail === item.detail
+    ? item
+    : { ...item, body, detail, truncated: true }
+}
+
+/**
+ * Просьба, которую урезал хвост кадра. Вопросы с вариантами, ставшие короче, ответа не примут: ответ
+ * ложится по тексту вопроса, и урезанный IDE не узнает - кнопка гаснет и говорит об этом.
+ */
+export const cutAskWire = (whole: InboxItemWire, cut: InboxItemWire): InboxItemWire => {
+  if (!isAskWire(whole)) return cut
+
+  const isAnswerable = JSON.stringify(cut.questions) === JSON.stringify(whole.questions)
+
+  return {
+    ...cut,
+    truncated: true,
+    actions: isAnswerable
+      ? cut.actions
+      : cut.actions.map((one) => (one.kind === 'answer' ? { ...one, atPhone: false } : one)),
+  }
+}

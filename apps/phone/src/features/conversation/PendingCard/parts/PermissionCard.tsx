@@ -7,16 +7,17 @@ import { TextField } from '@agentic-workstation/ui/TextField'
 
 import styles from '../PendingCard.module.scss'
 import type { PendingOf, PendingCardProps } from '../PendingCard.types'
-import { modelWords, cannotReview, permissionDetail } from '../PendingCard.utils'
+import { modelWords, permissionDetail } from '../PendingCard.utils'
+import { AskText } from '../../../../shell/AskText/AskText'
+import { CutNote } from '../../../../shell/CutNote/CutNote'
 import { Dock } from '../../../../shell/Dock/Dock'
 import { PathText } from '../../../../shell/PathText/PathText'
-import { TooLongNote } from '../../../../shell/TooLongNote/TooLongNote'
 
 /**
  * Разрешение на вызов: один раз, «и дальше» или нет. «И дальше» (ADR 0259) - то, что предложил CLI:
  * правилом в настройках проекта или режимом разговора, - теми же словами, что у окна. Вызов -
- * целиком, в своём прокручиваемом блоке; слова модели о нём - отдельно и подписаны как её. Вопрос,
- * урезанный по дороге, одобрить нельзя ни разу, ни навсегда - только отказать.
+ * целиком, длинный свёрнут; слова модели о нём - отдельно и подписаны как её. Кнопки те же при любой
+ * длине вызова (ADR 0307): не влез в кадр - об этом говорит плашка, а решает человек.
  */
 export const PermissionCard = ({
   pending,
@@ -26,8 +27,7 @@ export const PermissionCard = ({
 }: PendingCardProps & { pending: PendingOf<'permission'> }) => {
   const { t } = useTranslation()
   const [message, setMessage] = useState('')
-  const blind = cannotReview(pending)
-  const detail = pending.input === null ? '' : permissionDetail(pending)
+  const detail = permissionDetail(pending)
   const said = modelWords(pending)
 
   const handleDeny = () =>
@@ -54,7 +54,7 @@ export const PermissionCard = ({
           <Button size="touch" variant="danger" disabled={busy} onClick={handleDeny}>
             {t('pending.permission.deny')}
           </Button>
-          {!blind && pending.alwaysKind && (
+          {pending.alwaysKind && (
             <div className={styles.wide}>
               <Button size="touch" disabled={busy} onClick={() => handleAllow(true)}>
                 {t(
@@ -65,28 +65,18 @@ export const PermissionCard = ({
               </Button>
             </div>
           )}
-          {!blind && (
-            <Button
-              size="touch"
-              variant="primary"
-              disabled={busy}
-              onClick={() => handleAllow(false)}>
-              {t('pending.permission.allowOnce')}
-            </Button>
-          )}
+          <Button size="touch" variant="primary" disabled={busy} onClick={() => handleAllow(false)}>
+            {t('pending.permission.allowOnce')}
+          </Button>
         </div>
       }>
-      {blind && <TooLongNote />}
+      {pending.truncated && <CutNote />}
       {pending.description && pending.description !== detail && (
         <p className={styles.lead}>
           <PathText text={pending.description} />
         </p>
       )}
-      {detail && (
-        <pre className={styles.detail}>
-          <PathText text={detail} />
-        </pre>
-      )}
+      {detail && <AskText text={detail} />}
       {said && (
         <p className={styles.note}>
           <span className={styles.header}>{t('pending.permission.modelSays')}</span> {said}

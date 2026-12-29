@@ -1,3 +1,5 @@
+import { ASK_TEXT_MAX } from '@shared/ask-text'
+
 import type {
   RunWire,
   PendingWire,
@@ -9,48 +11,60 @@ import type { Redact } from './fit'
 import { sizeOf, cutStrings, BODY_BUDGET, redactStrings, STRING_LIMITS } from './fit'
 
 /**
- * Вопрос к человеку по дороге на телефон: урезанный, он получает явный флаг truncated, а не
- * пометку в тексте, по которой телефону пришлось бы догадываться. Телефон не даёт одобрить то,
- * чего человек не видел целиком: длинная команда с безобидным началом и «; curl … | sh» в конце
- * иначе разрешалась бы вслепую. Метки папок (redact) - не урезание.
+ * Вопрос к человеку по дороге на телефон (ADR 0307). Отвечают на него с телефона так же, как за
+ * столом, поэтому он режется последним: сначала короче становится всё вокруг - очередь, слова
+ * шагов, - и только потом сам вопрос. Урезанный получает явный флаг truncated: телефон говорит, что
+ * показал не всё. Метки папок (redact) - не урезание.
  */
 
-/** Самый короткий предел строки: карточка вопроса едет со строками не длиннее его. */
-const SHORTEST = 200
+/** Как коротко резать сам вопрос: сначала столько, сколько IDE несёт просьбы целиком. */
+const ASK_LIMITS = [ASK_TEXT_MAX, ...STRING_LIMITS] as const
 
 const same = (first: unknown, second: unknown): boolean =>
   JSON.stringify(first) === JSON.stringify(second)
 
-/**
- * Значение, которое должно влезть в кадр: целиком, со всё более короткими строками, а последним
- * - с вопросом-карточкой (stub). mark сверяет урезанный вопрос с целым.
- */
-const fitAsking = <T>(clean: T, mark: (cut: T) => T, stub: (cut: T) => T): T | null => {
-  if (sizeOf(clean) <= BODY_BUDGET) return clean
+const cutAsk = <A extends { truncated: boolean }>(ask: A, limit: number): A => {
+  const cut = cutStrings(ask, limit) as A
 
-  for (const limit of STRING_LIMITS) {
-    const shorter = mark(cutStrings(clean, limit) as T)
-
-    if (sizeOf(shorter) <= BODY_BUDGET) return shorter
-  }
-
-  const last = stub(cutStrings(clean, SHORTEST) as T)
-
-  return sizeOf(last) <= BODY_BUDGET ? last : null
+  return same(cut, ask) ? ask : { ...cut, truncated: true }
 }
 
-/** Вопрос хода, не влезший и урезанным: только то, что нужно для отказа. */
+/**
+ * Значение с вопросом в кадр: сколько можно вопроса, при нём - сколько можно остального. bare -
+ * значение без вопроса, shapes - вопрос от целого к самому короткому. null - не влезает никак.
+ */
+const fitAsking = <T, A>(
+  bare: T,
+  shapes: readonly (A | null)[],
+  put: (rest: T, ask: A | null) => T,
+): T | null => {
+  const rests = [bare, ...STRING_LIMITS.map((limit) => cutStrings(bare, limit) as T)].map(
+    (rest) => ({ rest, size: sizeOf(rest) }),
+  )
+
+  for (const ask of shapes) {
+    const size = sizeOf(ask)
+    const found = rests.find((one) => one.size + size <= BODY_BUDGET)
+
+    if (found) return put(found.rest, ask)
+  }
+
+  return null
+}
+
+/** Вопрос хода, не влезший и урезанным: только то, что нужно для ответа. */
 const pendingStub = (pending: PendingWire): PendingWire => {
   switch (pending.kind) {
     case 'permission':
       return {
         kind: 'permission',
         requestId: pending.requestId,
-        toolName: pending.toolName.slice(0, SHORTEST),
+        toolName: pending.toolName.slice(0, 200),
         description: '',
         reason: '',
         input: null,
         truncated: true,
+        alwaysKind: pending.alwaysKind,
       }
     case 'question':
       return { kind: 'question', requestId: pending.requestId, questions: [], truncated: true }
@@ -65,38 +79,29 @@ export const fitConversation = (
   redact: Redact,
 ): ConversationWire | null => {
   const clean = redactStrings(wire, redact) as ConversationWire
-  const whole = clean.pending
+  const { pending } = clean
 
-  return fitAsking(
-    clean,
-    (cut) =>
-      cut.pending && whole && !same(cut.pending, whole)
-        ? { ...cut, pending: { ...cut.pending, truncated: true } }
-        : cut,
-    (cut) => ({ ...cut, pending: whole && pendingStub(whole) }),
+  if (sizeOf(clean) <= BODY_BUDGET) return clean
+
+  return fitAsking<ConversationWire, PendingWire>(
+    { ...clean, pending: null },
+    pending
+      ? [pending, ...ASK_LIMITS.map((limit) => cutAsk(pending, limit)), pendingStub(pending)]
+      : [null],
+    (rest, ask) => ({ ...rest, pending: ask }),
   )
 }
-
-const questionStub = (question: RunQuestionWire): RunQuestionWire => ({
-  ...question,
-  title: question.title.slice(0, SHORTEST),
-  tool: question.tool.slice(0, SHORTEST),
-  detail: '',
-  options: [],
-  truncated: true,
-})
 
 /** Прогон в кадр: вопрос головы с флагом, если его урезали; null - не влезает никак. */
 export const fitRun = (wire: RunWire, redact: Redact): RunWire | null => {
   const clean = redactStrings(wire, redact) as RunWire
-  const whole = clean.question
+  const { question } = clean
 
-  return fitAsking(
-    clean,
-    (cut) =>
-      cut.question && whole && !same(cut.question, whole)
-        ? { ...cut, question: { ...cut.question, truncated: true } }
-        : cut,
-    (cut) => ({ ...cut, question: whole && questionStub(whole) }),
+  if (sizeOf(clean) <= BODY_BUDGET) return clean
+
+  return fitAsking<RunWire, RunQuestionWire>(
+    { ...clean, question: null },
+    question ? [question, ...ASK_LIMITS.map((limit) => cutAsk(question, limit))] : [null],
+    (rest, ask) => ({ ...rest, question: ask }),
   )
 }

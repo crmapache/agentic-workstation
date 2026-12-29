@@ -144,7 +144,7 @@
     "periodNavigator": "Period navigator: Today, arrows in a pair and the period with a calendar. Today is grey while today is on screen, an arrow is grey where there is nothing to page to",
     "periodToolbar": "Page header row in two parts: panel toggle, separator and period on the left, overlaps and view on the right",
     "foldSections": "Sections that fold: a level and kind rows",
-    "fold": "Fold: long text stands at its first six lines, short text has no button, touch size stands at three",
+    "fold": "Fold: long text stands at its first six lines, short text has no button, touch size stands at three, lines sets how many",
     "menuChevron": "Arrow of a list button: closed and open",
     "codeField": "One-time code: typing, wrong, disabled"
   },

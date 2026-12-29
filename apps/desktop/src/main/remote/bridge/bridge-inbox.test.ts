@@ -1,5 +1,7 @@
 import { it, expect, describe, afterEach } from 'vitest'
 
+import { ASK_TEXT_MAX } from '@shared/ask-text'
+
 import type { InventoryMessage } from '@agentic-workstation/remote-protocol/agent-messages'
 import type {
   InboxItemWire,
@@ -10,7 +12,8 @@ import { settle, bridgeSetup, stopBridges } from '../__fixtures__/fake-bridge'
 import { RECENT_PATH, PROJECT_PATH } from '../__fixtures__/fake-ide'
 import { buttonOf, noticeOf, fakeInbox } from '../__fixtures__/fake-inbox'
 import { sizeOf } from './fit'
-import { fitInbox, ASK_ON_PHONE, BODY_ON_PHONE, CLOSED_ON_PHONE } from './inbox-wire'
+import { ASK_STEPS } from './inbox-asks'
+import { fitInbox, BODY_ON_PHONE, CLOSED_ON_PHONE } from './inbox-wire'
 import { projectKey } from './project-keys'
 import { READ_BUDGET } from './reads-fit'
 
@@ -245,7 +248,7 @@ describe('кнопки уведомлений с телефона', () => {
   })
 })
 
-describe('ответ на разрешение с телефона (ADR 0257)', () => {
+describe('ответ на разрешение с телефона (ADR 0257, 0307)', () => {
   const ask = (over: Partial<Parameters<typeof noticeOf>[0]> = {}) =>
     noticeOf({
       id: uuid(1),
@@ -281,47 +284,85 @@ describe('ответ на разрешение с телефона (ADR 0257)', 
     ])
   })
 
-  it('длинная просьба едет целиком; слишком длинную и урезанную IDE можно только отклонить', async () => {
+  it('длинная просьба едет целиком; урезанная IDE - с флагом, а разрешить можно обе', async () => {
     const { command, inbox } = inboxSetup()
-    const long = `${'x'.repeat(ASK_ON_PHONE - 10)} | sh`
+    const long = `${'x'.repeat(ASK_TEXT_MAX - 10)} | sh`
 
-    inbox.state.items = [
-      ask({ detail: long }),
-      ask({ id: uuid(2), detail: 'y'.repeat(ASK_ON_PHONE * 2) }),
-      ask({ id: uuid(3), detailCut: true }),
-    ]
+    inbox.state.items = [ask({ detail: long }), ask({ id: uuid(2), detailCut: true })]
 
     const { items } = dataOf<InboxListWire>(await command('inbox.list', {}))
 
-    expect(items[0]).toMatchObject({ detail: long, truncated: false })
+    expect(items.map((item) => item.truncated)).toEqual([false, true])
+    expect(items[0]?.detail).toBe(long)
 
-    for (const item of items.slice(1)) {
-      expect(item.truncated).toBe(true)
-      expect(pressable(item)).toEqual(['vault-edit-no'])
+    for (const item of items) {
+      expect(pressable(item)).toEqual(['vault-edit-yes', 'vault-edit-no'])
       expect(
         await command('inbox.act', { itemId: item.id, actionId: 'vault-edit-yes' }),
-      ).toMatchObject({ code: 'refused', detail: 'atComputer' })
+      ).toMatchObject({ ok: true })
     }
 
-    expect(inbox.calls).toEqual([])
-    expect(
-      await command('inbox.act', { itemId: uuid(3), actionId: 'vault-edit-no' }),
-    ).toMatchObject({ ok: true })
+    expect(inbox.calls).toHaveLength(2)
   })
 
-  it('просьбу урезал кадр - разрешить нельзя, отклонить можно', async () => {
+  it('много огромных просьб делят кадр: доходят все, началом и с флагом, и жмутся', async () => {
     const { command, inbox } = inboxSetup()
 
     inbox.state.items = Array.from({ length: 24 }, (_, index) =>
-      ask({ id: uuid(index), detail: 'z'.repeat(ASK_ON_PHONE) }),
+      ask({ id: uuid(index), detail: 'z'.repeat(ASK_TEXT_MAX) }),
     )
 
-    const { items } = dataOf<InboxListWire>(await command('inbox.list', {}))
-    const cut = items.filter((item) => item.detail.length < ASK_ON_PHONE)
+    const list = dataOf<InboxListWire>(await command('inbox.list', {}))
 
-    expect(cut.length).toBeGreaterThan(0)
-    expect(cut.every((item) => item.truncated)).toBe(true)
-    expect(cut.every((item) => pressable(item)?.join() === 'vault-edit-no')).toBe(true)
+    expect(list.cut).toBe(false)
+    expect(list.items).toHaveLength(24)
+
+    for (const item of list.items) {
+      expect(item.truncated).toBe(true)
+      expect(item.detail.length).toBeGreaterThanOrEqual(ASK_STEPS[2])
+      expect(pressable(item)).toEqual(['vault-edit-yes', 'vault-edit-no'])
+    }
+  })
+
+  it('хвост кадра урезал вопросы: ответ на них закрыт, разрешение рядом - нет', () => {
+    const wire = (kind: 'question' | 'permission', id: string): InboxItemWire => ({
+      id,
+      kind,
+      level: 'attention',
+      tone: 'attention',
+      title: '',
+      body: '',
+      source: '',
+      project: null,
+      tool: '',
+      detail: '',
+      createdAt: 1,
+      arrivedAt: 1,
+      readAt: 0,
+      doneAt: 0,
+      outcome: '',
+      progress: null,
+      actions: [
+        {
+          id: 'yes',
+          kind: kind === 'question' ? 'answer' : 'allow',
+          label: '',
+          primary: true,
+          card: null,
+          url: null,
+          atPhone: true,
+        },
+      ],
+      questions: [{ question: 'q'.repeat(3000), header: '', options: [], multiSelect: false }],
+    })
+    const cut = (['question', 'permission'] as const).map(
+      (kind) => fitInbox([wire(kind, 'a')], 2000).items[0],
+    )
+
+    expect(cut.map((item) => [item?.truncated, item?.actions[0]?.atPhone])).toEqual([
+      [true, false],
+      [true, true],
+    ])
   })
 })
 

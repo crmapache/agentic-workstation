@@ -2,6 +2,7 @@ import type { EffortLevel, RequestResponse } from '@shared/conversation'
 
 import type { Command, CommandArgs } from '@agentic-workstation/remote-protocol/commands'
 
+import { answersInIdeWords } from './asked-answers'
 import { withFiles } from './attached-files'
 import type { BridgePorts, ConversationsPort } from './bridge-ports'
 import type { Outcome } from './command-ledger'
@@ -83,7 +84,7 @@ export class ConversationCommands {
   constructor(
     private readonly ports: BridgePorts,
     private readonly keys: () => ProjectKeys,
-    redact: () => Redact,
+    private readonly redact: () => Redact,
     private readonly modes: ModeGate,
   ) {
     this.reads = new ConversationReads(ports, keys, redact)
@@ -230,7 +231,18 @@ export class ConversationCommands {
       return fail('refused', 'alwaysUnavailable')
     }
 
-    panel.respond(conversation.id, requestId, responseOf(decision))
+    const response = responseOf(decision)
+
+    panel.respond(
+      conversation.id,
+      requestId,
+      response.kind === 'question' && pending.kind === 'question'
+        ? {
+            kind: 'question',
+            answers: answersInIdeWords(pending.questions, response.answers, this.redact()),
+          }
+        : response,
+    )
 
     return done()
   }

@@ -15,9 +15,9 @@ import type { InboxPort, InboxSources } from './bridge-ports'
 import type { Redact } from './fit'
 import { asIs, sizeOf, cutText, fitValue, redactStrings } from './fit'
 import {
-  blindAsk,
-  isCutAsk,
-  ASK_ON_PHONE,
+  askUpTo,
+  ASK_STEPS,
+  cutAskWire,
   isAskOnPhone,
   questionsWire,
   takesFromPhone,
@@ -42,8 +42,6 @@ export const BODY_ON_PHONE = 4 * 1024
 
 /** Подробность сбоя и закрытого разрешения - строкой, не простынёй. */
 const DETAIL_ON_PHONE = 1024
-
-export { ASK_ON_PHONE, takesFromPhone } from './inbox-asks'
 
 /** Прогон задания, приславший уведомление, - если его проект IDE телефону называла. */
 const runOf = (item: InboxItem, keys: ProjectKeys): InboxItemWire['run'] => {
@@ -81,7 +79,7 @@ const actionWire = async (
     kind: action.kind,
     label: action.label,
     primary: action.primary,
-    atPhone: takesFromPhone(item, action.kind),
+    atPhone: takesFromPhone(action.kind),
   }
 
   // Запись хранилища, которую ИИ просит заполнить (ADR 0260): телефон открывает её своим экраном
@@ -111,14 +109,14 @@ const itemWire = async (
   level: levelOf(item),
   tone: item.tone,
   title: item.title,
-  body: cutText(item.body, isAskOnPhone(item) ? ASK_ON_PHONE : BODY_ON_PHONE),
+  body: isAskOnPhone(item) ? item.body : cutText(item.body, BODY_ON_PHONE),
   source: item.source,
   project: item.projectPath
     ? { key: keys.keyOf(item.projectPath), name: keys.nameOf(item.projectPath) }
     : null,
   tool: item.tool,
-  detail: cutText(item.detail, isAskOnPhone(item) ? ASK_ON_PHONE : DETAIL_ON_PHONE),
-  truncated: isCutAsk(item),
+  detail: isAskOnPhone(item) ? item.detail : cutText(item.detail, DETAIL_ON_PHONE),
+  truncated: isAskOnPhone(item) && item.detailCut,
   createdAt: item.createdAt,
   arrivedAt: item.arrivedAt,
   readAt: item.readAt,
@@ -129,7 +127,7 @@ const itemWire = async (
   actions: await Promise.all(item.actions.map((one) => actionWire(one, item, keys, sources))),
   deliverAt: item.deliverAt,
   // Вопросы - только ждущему ответа: у закрытого формы нет, а места в кадре они занимают много.
-  questions: isAskOnPhone(item) && !isCutAsk(item) ? questionsWire(item) : [],
+  questions: isAskOnPhone(item) ? questionsWire(item) : [],
   run: runOf(item, keys),
 })
 
@@ -165,7 +163,8 @@ export const tidyWire = (sources: Pick<InboxSources, 'items' | 'tidy'>): InboxTi
 const NO_TIDY: InboxTidyWire = { can: false, now: null }
 
 /**
- * Лента в кадр: без папок машины целиком, иначе сколько влезает с начала - открытые впереди, и
+ * Лента в кадр: без папок машины целиком; не влезла - просьбы, на которые ждут ответа, короче
+ * (ASK_STEPS), чтобы дошла каждая; и только потом - сколько влезает с начала: открытые впереди, и
  * отпадают старые закрытые, потом старые открытые (cut).
  */
 export const fitInbox = (
@@ -179,16 +178,22 @@ export const fitInbox = (
   // Напоминания коротки и их немного: едут целиком, сколько влезет в четверть кадра.
   const scheduled = [...(fitValue(later, Math.floor(budget / 4), redact) ?? [])]
   const tidy = redactStrings(tidying, redact) as InboxTidyWire
-  const whole: InboxListWire = { items: clean, cut: false, scheduled, tidy }
+  let shown = clean
 
-  if (sizeOf(whole) <= budget) return whole
+  for (const limit of ASK_STEPS) {
+    shown = clean.map((item) => askUpTo(item, limit))
+
+    const whole: InboxListWire = { items: shown, cut: false, scheduled, tidy }
+
+    if (sizeOf(whole) <= budget) return whole
+  }
 
   let used = sizeOf({ items: [], cut: true, scheduled, tidy })
   const kept: InboxItemWire[] = []
 
-  for (const item of clean) {
+  for (const item of shown) {
     const shorter = fitValue(item, budget - used)
-    const fitted = shorter === null || shorter === item ? shorter : blindAsk(shorter)
+    const fitted = shorter === null || shorter === item ? shorter : cutAskWire(item, shorter)
     const size = fitted ? sizeOf(fitted) + 1 : Number.POSITIVE_INFINITY
 
     if (!fitted || used + size > budget) break

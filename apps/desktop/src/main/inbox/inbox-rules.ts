@@ -1,3 +1,4 @@
+import { ASK_TEXT_MAX } from '@shared/ask-text'
 import type {
   InboxItem,
   InboxKind,
@@ -16,7 +17,6 @@ import { isProviderId } from '@shared/providers'
 import { DAY_MS } from '@shared/time-units'
 
 import { blankItem, questionsOf } from './inbox-items'
-import { DETAIL_MAX } from './permission-detail'
 
 /** Закрытые помнятся месяц и не больше этого числа: это лента, а не архив. */
 export const DONE_KEPT = 200
@@ -28,8 +28,24 @@ export const DONE_KEPT = 200
 export const OPEN_READ_KEPT = 100
 const DONE_DAYS_MS = 30 * DAY_MS
 
-/** Подробность с диска: просьба целиком и место под её пометку об урезании. */
-const DETAIL_STORED = DETAIL_MAX + 100
+/** Просьба с диска - вызов или план: целиком и место под пометку об урезании. */
+const ASK_STORED = ASK_TEXT_MAX + 100
+
+/**
+ * Сколько просьбы остаётся, когда на неё ответили: лента помнит сотни закрытых месяц, и целые
+ * файлы внутри вызовов раздули бы её книгу. Весь вызов - в прогоне.
+ */
+export const CLOSED_TEXT_MAX = 8_000
+
+const closedTexts = ({
+  body,
+  detail,
+  detailCut,
+}: InboxItem): Pick<InboxItem, 'body' | 'detail' | 'detailCut'> => ({
+  body: body.slice(0, CLOSED_TEXT_MAX),
+  detail: detail.slice(0, CLOSED_TEXT_MAX),
+  detailCut: detailCut || Math.max(body.length, detail.length) > CLOSED_TEXT_MAX,
+})
 
 const KINDS: readonly InboxKind[] = [
   'question',
@@ -154,14 +170,14 @@ export const itemOf = (raw: unknown): InboxItem | null => {
     kind,
     tone: TONES.find((one) => one === raw['tone']) ?? 'info',
     title: text(raw['title'], 200),
-    body: text(raw['body']),
+    body: text(raw['body'], ASK_STORED),
     source: text(raw['source'], 200),
     projectPath: text(raw['projectPath'], 4096),
     origin: originOf(raw['origin']),
     actions: Array.isArray(raw['actions']) ? raw['actions'].flatMap(actionOf) : [],
     questions: questionsOf({ questions: raw['questions'] }),
     tool: text(raw['tool'], 200),
-    detail: text(raw['detail'], DETAIL_STORED),
+    detail: text(raw['detail'], ASK_STORED),
     detailCut: raw['detailCut'] === true,
     reason: text(raw['reason'], 40),
     requestId: text(raw['requestId'], 200),
@@ -192,13 +208,21 @@ export const settleStale = (item: InboxItem, now: number): InboxItem => {
       : item
 
   return settled.doneAt === 0 && settled.requestId
-    ? { ...settled, doneAt: now, outcome: 'withdrawn' }
+    ? { ...settled, ...closedTexts(settled), doneAt: now, outcome: 'withdrawn' }
     : settled
 }
 
-/** Закрыть: чем (подпись кнопки или слово) и когда; закрытое не трогается. */
+/** Закрыть: чем (подпись кнопки или слово) и когда; закрытое не трогается, длинное - началом. */
 export const closeItem = (item: InboxItem, outcome: string, now: number): InboxItem =>
-  item.doneAt === 0 ? { ...item, doneAt: now, readAt: item.readAt || now, outcome } : item
+  item.doneAt === 0
+    ? {
+        ...item,
+        ...closedTexts(item),
+        doneAt: now,
+        readAt: item.readAt || now,
+        outcome,
+      }
+    : item
 
 /** Закрыть уборкой ИИ (ADR 0290): с причиной и памятью, было ли прочитано, - чтобы вернуть как было. */
 export const tidyItem = (item: InboxItem, reason: string, now: number): InboxItem =>

@@ -888,7 +888,8 @@
       "feedbackPlaceholder": "Tell the model what to change in the plan",
       "sendFeedback": "Send"
     },
-    "tooLong": "Too long to review on the phone - decide at the Mac. You can still deny it here."
+    "cut": "Only the start is shown here, the rest is in the IDE. Your answer covers all of it.",
+    "questionCut": "This question does not fit on the phone. Answer it in the IDE or dismiss it."
   },
   "newConversation": {
     "title": "New conversation",

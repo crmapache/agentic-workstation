@@ -7,7 +7,7 @@ import { Specimen } from '../../Specimen/Specimen'
 
 /**
  * Свёрнутый текст (Fold): длинный стоит первыми шестью строками с кнопкой под ним, короткий - как
- * есть, без кнопки; touch - тремя строками и с кнопкой под палец.
+ * есть, без кнопки; touch - тремя строками и с кнопкой под палец; lines - сколько строк видно.
  */
 export const FoldSpecimen = () => {
   const { t } = useTranslation('showcase')
@@ -26,6 +26,9 @@ export const FoldSpecimen = () => {
           <p className={styles.sampleText}>{t('samples.foldShort')}</p>
         </Fold>
         <Fold {...labels} size="touch">
+          <p className={styles.sampleText}>{t('samples.foldLong')}</p>
+        </Fold>
+        <Fold {...labels} lines={3}>
           <p className={styles.sampleText}>{t('samples.foldLong')}</p>
         </Fold>
       </div>

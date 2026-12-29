@@ -1249,8 +1249,9 @@ AES-GCM, окно повторов - из протокола), линия до �
 count }`. Нажатия идут только через `InboxService.act` и `dismiss`; с телефона жмутся reply, run, allow,
 deny и dismiss, а с [ADR 0259](adr/0259-phone-runs-the-ide-desk.md) ещё approve, revise, answer, runAgain,
 resume и syncCalendar (`bridge/inbox-asks.ts`); прочие мост отказывает `atComputer` и говорит это
-заранее полем `atPhone` кнопки; одобрение закрыто у просьбы, которая доехала не целиком
-(`truncated`, [ADR 0257](adr/0257-phone-answers-permissions-in-notifications.md)). У кнопки open путь машины не едет: карточка - ключом
+заранее полем `atPhone` кнопки. Длина просьбы ответа не закрывает
+([ADR 0307](adr/0307-phone-allows-any-length.md)): она едет целиком до `ASK_TEXT_MAX`, на телефоне
+свёрнута (`AskText`), а приехала началом (`truncated`) - телефон говорит об этом. У кнопки open путь машины не едет: карточка - ключом
 проекта и id (`InboxCards.find`, без заведения доски), адрес - только https. Уведомление тоном
 attention будит телефон поводом `notice` в общем столе пушей (`push/attention.ts`), тег `n-` - хеш
 ключа замены; тихое и normal не будят. Стол IDE сверх проектов ([ADR 0259](adr/0259-phone-runs-the-ide-desk.md),

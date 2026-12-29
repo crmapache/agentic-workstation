@@ -12,7 +12,6 @@ import { TextField } from '@agentic-workstation/ui/TextField'
 
 import styles from '../RunModal.module.scss'
 import type { RunQuestionCardProps } from '../RunModal.types'
-import { detailText } from '../../scenarios-run.utils'
 import { useScenarioActions } from '../../scenarios.actions'
 
 /**
@@ -20,8 +19,7 @@ import { useScenarioActions } from '../../scenarios.actions'
  * предложили, то и нажимают. Аргументы вызова - только у разрешения (у вопроса с вариантами в
  * них то же, что уже стоит словами), и Refuse - только у него: «нет» на вопрос с вариантами
  * дошло бы до карточки как «никто не ответил». Урезанные подробности (truncated) говорят об
- * этом и ведут в журнал шага, где вызов целиком; Allow за столом остаётся - человек может
- * посмотреть журнал, а телефон урезанное одобрить не даёт.
+ * этом и ведут в журнал шага, где вызов целиком; ответить можно и так - здесь и с телефона (ADR 0307).
  */
 export const RunQuestionCard = ({ place, runId, question, onOpenLog }: RunQuestionCardProps) => {
   const { t } = useTranslation()
@@ -59,7 +57,7 @@ export const RunQuestionCard = ({ place, runId, question, onOpenLog }: RunQuesti
         {isPermission && question.detail && (
           <div className={styles.questionDetail}>
             <CodeSnippet
-              code={detailText(question.detail)}
+              code={question.detail}
               copyLabel={t('scenarios.run.question.copy')}
               copiedLabel={t('scenarios.run.question.copied')}
             />

@@ -49,6 +49,7 @@ export const ConversationFooter = ({
     <div className={styles.footer}>
       {conversation?.pending && (
         <PendingCard
+          key={conversation.pending.requestId}
           pending={conversation.pending}
           pendingCount={conversation.pendingCount}
           busy={screen.isDeciding || commands.isDismissing}

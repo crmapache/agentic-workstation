@@ -1,5 +1,6 @@
 import { it, expect, describe } from 'vitest'
 
+import { ASK_TEXT_MAX } from '@shared/ask-text'
 import type { TaskRun } from '@shared/tasks'
 import { DAY_MS } from '@shared/time-units'
 
@@ -12,6 +13,7 @@ import {
   pruneItems,
   settleStale,
   OPEN_READ_KEPT,
+  CLOSED_TEXT_MAX,
 } from './inbox-rules'
 
 const now = Date.now()
@@ -46,6 +48,26 @@ describe('itemOf', () => {
 
     expect(itemOf(JSON.parse(JSON.stringify(item)))).toEqual(item)
     expect(itemOf({ ...item, kind: 'spam' })).toBeNull()
+  })
+})
+
+describe('a long ask', () => {
+  it('stays whole while it waits and keeps only its start once it is answered', () => {
+    const asking = blankItem({
+      kind: 'permission',
+      title: 'Invoice',
+      requestId: 'req',
+      detail: 'x'.repeat(ASK_TEXT_MAX),
+    })
+
+    expect(itemOf(JSON.parse(JSON.stringify(asking)))?.detail).toBe(asking.detail)
+
+    for (const closed of [closeItem(asking, 'allow', now), settleStale(asking, now)]) {
+      expect(closed.detail).toHaveLength(CLOSED_TEXT_MAX)
+      expect(closed.detailCut).toBe(true)
+    }
+
+    expect(closeItem({ ...asking, detail: 'ls' }, 'allow', now).detailCut).toBe(false)
   })
 })
 

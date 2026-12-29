@@ -243,7 +243,7 @@ describe('ScenarioEngine', () => {
     const asking: FakeScript = () => ({
       kind: 'ask',
       tool: 'Bash',
-      input: { command: `echo ${'x'.repeat(3000)}` },
+      input: { command: `echo\n${'x'.repeat(3000)}`, timeout: 5000 },
       then: 'Done.',
     })
 
@@ -253,8 +253,9 @@ describe('ScenarioEngine', () => {
 
     const question = current.engine.run.question
 
-    // The detail is cut to DETAIL_CHARS: the flag says so, not a marker in the text.
-    expect(question?.truncated).toBe(true)
+    // The person gets the whole call as lines, not the head's short JSON (ADR 0307).
+    expect(question?.detail).toBe(`echo\n${'x'.repeat(3000)}\n\ntimeout: 5000`)
+    expect(question?.truncated).toBe(false)
     expect(current.engine.answer(true, '', { stepKey: 'other', askedAt: 1 })).toBe(false)
     expect(current.engine.run.state).toBe('blocked')
 

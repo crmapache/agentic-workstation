@@ -2,17 +2,17 @@ import { MessageCircleQuestion } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
 import { Button } from '@agentic-workstation/ui/Button'
+import { Notice } from '@agentic-workstation/ui/Notice'
 
 import type { PendingOf, PendingCardProps } from '../PendingCard.types'
 import { Dock } from '../../../../shell/Dock/Dock'
 import { QuestionFields } from '../../../../shell/QuestionFields/QuestionFields'
 import { useQuestionAnswers } from '../../../../shell/QuestionFields/QuestionFields.hooks'
-import { TooLongNote } from '../../../../shell/TooLongNote/TooLongNote'
 
 /**
- * Вопрос модели с вариантами: один или несколько, или свой ответ словами. Урезанный по дороге -
- * без ответа с телефона: варианты могли потерять то, что в них важно, - но закрыть его, не
- * отвечая, можно и тогда.
+ * Вопрос модели с вариантами: один или несколько, или свой ответ словами. Урезанный по дороге (сами
+ * вопросы больше кадра) - без ответа с телефона: ответ ложится по тексту вопроса, а его здесь нет;
+ * закрыть его, не отвечая, можно и тогда.
  */
 export const QuestionCard = ({
   pending,
@@ -50,7 +50,11 @@ export const QuestionCard = ({
           </Button>
         </>
       }>
-      {pending.truncated && <TooLongNote />}
+      {pending.truncated && (
+        <Notice tone="warning" role="note">
+          {t('pending.questionCut')}
+        </Notice>
+      )}
       <QuestionFields questions={pending.questions} state={state} />
     </Dock>
   )

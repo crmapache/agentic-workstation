@@ -22,21 +22,6 @@
   overflow-wrap: anywhere;
 }
 
-.detail {
-  @include code-font;
-
-  max-height: var(--size-scroll-compact-max);
-  margin: 0;
-  padding: var(--space-2) var(--space-3);
-  overflow: auto;
-  border-radius: var(--radius-md);
-  background-color: var(--color-surface-sunken);
-  color: var(--color-syntax-fg);
-  font-size: var(--font-size-sm);
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-
 .stages {
   display: flex;
   flex-direction: column;

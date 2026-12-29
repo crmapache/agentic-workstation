@@ -100,7 +100,7 @@ beforeAll(async () => {
       title: 'Release watcher',
       source: 'Release watcher',
       tool: 'Bash',
-      detail: 'x'.repeat(60),
+      detail: Array.from({ length: 60 }, (_, line) => `echo "step ${line}"`).join('\n'),
       detailCut: true,
       origin: { kind: 'task', taskId: 't3', runId: 'r3' },
       actions: [
@@ -177,7 +177,7 @@ describe('уведомления на телефоне', () => {
       ])
   }, 600_000)
 
-  it('разрешение: Apply жмётся, урезанное - только Deny', async () => {
+  it('разрешение: Apply жмётся, длинное свёрнуто и разрешается, как в окне (ADR 0307)', async () => {
     const shot = shotOf(page)
 
     await page.goBack()
@@ -199,9 +199,16 @@ describe('уведомления на телефоне', () => {
 
     await page.goBack()
     await page.getByText('Release watcher').first().click()
-    await page.getByText('Too long to review').waitFor()
+    await page.getByText('Only the start is shown here').waitFor()
     await shot('notices-permission-cut')
-    expect(await page.getByRole('button', { name: 'Allow' }).isDisabled()).toBe(true)
+    await page.getByRole('button', { name: 'Show more' }).click()
+    await page.getByRole('button', { name: 'Show less' }).waitFor()
+    await shot('notices-permission-open')
     expect(await page.getByRole('button', { name: 'Deny' }).isEnabled()).toBe(true)
+    expect(await page.getByText('only at the computer').count()).toBe(0)
+    await page.getByRole('button', { name: 'Allow' }).click()
+    await expect
+      .poll(() => pressed.filter((call) => call[0] === 'act').at(-1)?.[1])
+      .toMatchObject({ itemId: '0e0b5a54-7a51-4f43-9d0e-6a1c2b3d4e05', actionId: 'allow' })
   }, 600_000)
 })

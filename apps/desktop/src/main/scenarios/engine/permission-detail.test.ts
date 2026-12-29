@@ -1,6 +1,8 @@
 import { it, expect, describe } from 'vitest'
 
-import { DETAIL_MAX, permissionDetail } from './permission-detail'
+import { ASK_TEXT_MAX } from '@shared/ask-text'
+
+import { permissionDetail } from './permission-detail'
 
 const ask = (input: Record<string, unknown>, description = '') =>
   permissionDetail({ requestId: 'r1', toolName: 'Bash', input, description })
@@ -28,7 +30,7 @@ describe('что просит прогон (ADR 0257)', () => {
   })
 
   it('не влезло - начало с пометкой и флагом', () => {
-    const { detail, detailCut } = ask({ command: 'x'.repeat(DETAIL_MAX + 1) })
+    const { detail, detailCut } = ask({ command: 'x'.repeat(ASK_TEXT_MAX + 1) })
 
     expect(detailCut).toBe(true)
     expect(detail).toContain('cut here')

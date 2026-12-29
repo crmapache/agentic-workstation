@@ -1,12 +1,13 @@
 import { randomUUID } from 'node:crypto'
 
+import { ASK_TEXT_MAX } from '@shared/ask-text'
 import type { Question } from '@shared/conversation'
 import type { InboxItem, InboxAction, InboxRunTarget, InboxActionKind } from '@shared/inbox'
 import type { Task, TaskRun, TaskFailure } from '@shared/tasks'
 
+import { permissionDetail } from '../scenarios/engine/permission-detail'
 import { ASK_TOOL } from '../scenarios/engine/run-mail'
 import type { CardAsk } from '../scenarios/engine/run-mail'
-import { permissionDetail } from './permission-detail'
 
 /**
  * Уведомления о прогонах заданий: вопрос, разрешение и план, на которых прогон стоит, его отчёт
@@ -120,9 +121,8 @@ export const askItem = (run: TaskRun, ask: CardAsk): InboxItem => {
     return blankItem({
       ...base,
       kind: 'plan',
-      body: plan.slice(0, BODY_MAX),
-      // Урезанный план с телефона не одобрить (ADR 0259): одобрение ушло бы и на невидимый хвост.
-      detailCut: plan.length > BODY_MAX,
+      body: plan.slice(0, ASK_TEXT_MAX),
+      detailCut: plan.length > ASK_TEXT_MAX,
       actions: [action('approve', { primary: true }), action('revise'), SHOW_RUN],
     })
   }

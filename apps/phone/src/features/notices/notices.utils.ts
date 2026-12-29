@@ -30,14 +30,14 @@ export const planOf = (action: InboxActionWire, item: InboxItemWire): ButtonPlan
   return 'computer'
 }
 
-/** Вопросы прогона, на которые телефон отвечает формой: ждут ответа и доехали целиком. */
+/**
+ * Вопросы прогона, на которые телефон отвечает формой: ждут ответа и доехали целиком - ответ
+ * ложится по тексту вопроса.
+ */
 export const askedQuestions = (item: InboxItemWire) =>
   isOpen(item) && item.kind === 'question' && !item.truncated ? (item.questions ?? []) : []
 
 export const isOpen = (item: InboxItemWire): boolean => item.doneAt === 0
-
-/** Кнопки, которые одобряют: у просьбы не целиком они закрыты (ADR 0257, 0259). */
-const APPROVES: ReadonlySet<string> = new Set(['allow', 'approve', 'answer'])
 
 /** Кнопки, которые отказывают: рядом с ними общая «закрыть» значила бы то же самое. */
 const DECLINES: ReadonlySet<string> = new Set(['deny', 'revise'])
@@ -46,19 +46,16 @@ const DECLINES: ReadonlySet<string> = new Set(['deny', 'revise'])
 export const takesWords = (item: InboxItemWire): boolean =>
   isOpen(item) && item.actions.some((action) => WORDS_KINDS.has(action.kind))
 
-/** Просьба доехала не целиком: разрешить её отсюда нельзя, отклонить можно (ADR 0257). */
-export const isBlind = (item: InboxItemWire): boolean => isOpen(item) && item.truncated === true
-
 /**
- * Есть кнопки, которые жмут только за столом: телефон говорит об этом строкой. О разрешении,
- * закрытом потому, что просьба не влезла, говорит своя плашка (isBlind).
+ * Просьба доехала не целиком: здесь её начало, о чём и говорит плашка; ответить можно (ADR 0307).
+ * У вопросов с вариантами начала нет - о них говорит строка про кнопки за столом.
  */
+export const isCutAsk = (item: InboxItemWire): boolean =>
+  isOpen(item) && item.truncated === true && item.kind !== 'question'
+
+/** Есть кнопки, которые жмут только за столом: телефон говорит об этом строкой. */
 export const hasComputerButtons = (item: InboxItemWire): boolean =>
-  isOpen(item) &&
-  item.actions.some(
-    (action) =>
-      planOf(action, item) === 'computer' && !(APPROVES.has(action.kind) && isBlind(item)),
-  )
+  isOpen(item) && item.actions.some((action) => planOf(action, item) === 'computer')
 
 /** Открытые и закрытые - в порядке IDE: открытые новые первыми, закрытые - последние первыми. */
 export const sectionsOf = (items: readonly InboxItemWire[]) => ({

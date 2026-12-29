@@ -21,8 +21,8 @@ export type InboxActionWire = {
   label: string
   primary: boolean
   /**
-   * Примет ли IDE это нажатие с телефона (ADR 0257): reply, run, dismiss, deny и allow просьбы,
-   * которая видна целиком. Нет поля - IDE постарше, она принимает только reply, run и dismiss.
+   * Примет ли IDE это нажатие с телефона (ADR 0257, 0307): длина просьбы его не закрывает, но IDE
+   * постарше (до ADR 0307) разрешить длинную не даёт. Нет поля - IDE постарше, она принимает только reply, run и dismiss.
    */
   atPhone?: boolean
   /** open со ссылкой на карточку трекера: где она на досках машины; null - не карточка или её нет. */
@@ -60,8 +60,8 @@ export type InboxItemWire = {
   tool: string
   detail: string
   /**
-   * Просьба о разрешении доехала не целиком: allow с телефона закрыт, остаётся deny. Нет поля -
-   * IDE постарше.
+   * Просьба доехала не целиком - здесь её начало: телефон говорит об этом, ответить можно (ADR
+   * 0307). Нет поля - IDE постарше.
    */
   truncated?: boolean
   createdAt: number

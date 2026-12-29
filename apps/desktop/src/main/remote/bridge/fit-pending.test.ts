@@ -1,5 +1,7 @@
 import { it, expect, describe, afterEach } from 'vitest'
 
+import { ASK_TEXT_MAX } from '@shared/ask-text'
+
 import { encodeBody } from '@agentic-workstation/remote-protocol/body'
 import { MAX_BODY_BYTES } from '@agentic-workstation/remote-protocol/frame'
 
@@ -64,7 +66,7 @@ describe('вопрос хода в кадре', () => {
     ).toBeLessThanOrEqual(MAX_BODY_BYTES)
   })
 
-  it('не влез и урезанным - карточка вопроса: только чтобы отказать, и truncated', () => {
+  it('не влез и урезанным - карточка вопроса: только чтобы ответить, и truncated', () => {
     // Тысячи коротких полей: обрезка строк их не уменьшит.
     const input = Object.fromEntries(
       Array.from({ length: 40_000 }, (_, index) => [`k${index}`, 'v']),
@@ -79,7 +81,23 @@ describe('вопрос хода в кадре', () => {
       reason: '',
       input: null,
       truncated: true,
+      alwaysKind: PERMISSION.alwaysKind,
     })
+  })
+
+  it('кадр забила очередь сообщений - режется она, а вопрос доезжает целым (ADR 0307)', () => {
+    const command = `${'a'.repeat(30_000)}; ls`
+    const wire = asking({ command })
+    const queue = Array.from({ length: 12 }, (_, index) => ({
+      id: `q-${index}`,
+      text: 'я'.repeat(20_000),
+      imageCount: 0,
+    }))
+    const fitted = fitConversation({ ...wire, queue }, asIs)
+
+    expect(fitted?.pending).toMatchObject({ input: { command }, truncated: false })
+    expect(fitted?.queue).toHaveLength(12)
+    expect(fitted?.queue[0]?.text.length).toBeLessThan(20_000)
   })
 })
 
@@ -101,7 +119,11 @@ describe('вопрос прогона в кадре', () => {
   it('урезанный движком - truncated от движка; урезанный дорогой - тоже', () => {
     expect(fitRun(run('rm -rf build'), asIs)?.question?.truncated).toBe(false)
     expect(fitRun(run('rm -rf build...', true), asIs)?.question?.truncated).toBe(true)
-    expect(fitRun(run('x'.repeat(300_000)), asIs)?.question?.truncated).toBe(true)
+
+    const long = fitRun(run('x'.repeat(300_000)), asIs)?.question
+
+    expect(long?.truncated).toBe(true)
+    expect(long?.detail.length).toBeGreaterThanOrEqual(ASK_TEXT_MAX)
   })
 })
 
