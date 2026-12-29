@@ -1,7 +1,8 @@
+import type { ChildSpec, LineTransport } from '../../process/line-transport'
+import { ChildLines } from '../../process/line-transport'
 import { RPC_METHOD_NOT_FOUND } from '../../process/process.constants'
 import type { RpcId } from '../../process/rpc-lines'
 import { RpcProcess } from '../../process/rpc-process'
-import type { Environment } from '../../process/shell-env'
 import { REQUEST_TIMEOUT_MS, HANDSHAKE_TIMEOUT_MS } from './app-server.constants'
 
 export type AppServerEvents = {
@@ -11,15 +12,15 @@ export type AppServerEvents = {
   onExit: (code: number | null, stderrTail: string) => void
 }
 
-export type AppServerSpawn = {
-  binary: string
-  /** Аргументы после `app-server`: у нас это только `-c ключ=значение`. */
-  args: string[]
-  cwd: string
-  env: Environment
-  /** Кто мы для Codex (clientInfo рукопожатия). */
-  client: { name: string; title: string; version: string }
-}
+/** Кто мы для Codex (clientInfo рукопожатия). */
+type Client = { name: string; title: string; version: string }
+
+export type AppServerSpawn = { client: Client } & (
+  | /** Местный процесс; аргументы - после `app-server`, у нас это только `-c ключ=значение`. */
+    ChildSpec
+    /** Процесс у хозяина общего аккаунта (ADR 0309): аргументы и окружение собирает он. */
+  | { lines: LineTransport }
+)
 
 /**
  * Процесс `codex app-server` (ADR 0083, протокол - docs/plan-providers/30-codex.md): построчный
@@ -31,18 +32,12 @@ export class AppServerProcess {
   private readonly ready: Promise<void>
 
   constructor(spawnSpec: AppServerSpawn, events: AppServerEvents) {
-    // Codex из npm на Windows - обёртка codex.cmd: ядро запускает её через cmd.exe.
-    this.rpc = new RpcProcess(
-      {
-        binary: spawnSpec.binary,
-        args: ['app-server', ...spawnSpec.args],
-        cwd: spawnSpec.cwd,
-        env: spawnSpec.env,
-        dialect: 'bare',
-        label: 'codex app-server',
-      },
-      events,
-    )
+    const lines =
+      'lines' in spawnSpec
+        ? spawnSpec.lines
+        : new ChildLines({ ...spawnSpec, args: ['app-server', ...spawnSpec.args] })
+
+    this.rpc = new RpcProcess({ lines, dialect: 'bare', label: 'codex app-server' }, events)
     this.ready = this.handshake(spawnSpec.client)
     // Рукопожатие не вышло - запросы откажут сами, а процесс гасится: без него он бесполезен.
     this.ready.catch(() => void this.stop())

@@ -2,19 +2,19 @@ import type { EngineAccounts } from '../../scenarios/engine/engine-core'
 import type { CodexRunFacts } from './codex-run-process'
 
 /**
- * Аккаунты Codex для прогонов: аккаунт в работе у панели Codex и его смена (прогон идёт за ней,
+ * Аккаунты Codex для прогонов: свой аккаунт в работе у панели Codex и его смена (прогон идёт за ней,
  * ADR 0174), имена для заметок. Память отказов лимита - здесь: у панели Codex своей нет, а
  * прогоны одного сеанса IDE должны знать отказы друг друга, чтобы не стучаться в аккаунт до
  * сброса. Двойников Codex не склеивает - «тот же» - это тот же id.
  */
 export const codexRunAccounts = (
-  facts: Pick<CodexRunFacts, 'desk' | 'followAccount'>,
+  facts: Pick<CodexRunFacts, 'accounts' | 'followAccount'>,
 ): EngineAccounts => {
   const refused = new Map<string, number>()
-  const { accounts } = facts.desk
+  const { accounts } = facts
 
   return {
-    current: () => accounts.current,
+    current: () => accounts.own,
     label: (id) => {
       const row = accounts.list.find((one) => one.id === id)
 

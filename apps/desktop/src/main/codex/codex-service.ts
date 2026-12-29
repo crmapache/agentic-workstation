@@ -18,21 +18,21 @@ import { panelRules, parseStoredPanel } from '../agents/panel/panel-state'
 import type { CodexRunFacts } from '../providers/codex/codex-run-process'
 import { withoutRuns } from '../providers/run-stream/run-history'
 import { CodexConnectorsBridge } from './codex-connectors-bridge'
+import { CODEX_OPS } from './codex-ops'
 import { USAGE_MIN_MS, USAGE_NOTICE_MS } from './codex.constants'
 import { CodexAccountDesk } from './account/codex-account-desk'
 import type { CodexAccounts } from './account/codex-accounts'
+import { CodexSharing } from './account/codex-sharing'
+import type { CodexTurnsPage } from './catalog/catalog-shapes'
 import { CodexCatalog } from './catalog/codex-catalog'
 import { eraseCodexThread } from './catalog/thread-erase'
 import type { CodexCli } from './cli/codex-locator'
 import { locateCodexCli } from './cli/codex-locator'
 import { skillCommands, skillsFromList } from './conversation/codex-commands'
-import type { UserServer } from './conversation/codex-connectors'
 import { readUserServers } from './conversation/codex-connectors'
 import type { CodexHost } from './conversation/codex-conversation'
-import { codexOf } from './conversation/codex-conversation'
 import { codexDriver } from './conversation/codex-driver'
 import { forkSessionFor } from './conversation/codex-fork'
-import { rewindCodex, previewCodexRewind } from './conversation/codex-rewind'
 import { codexTitles, saveThreadName } from './conversation/codex-title'
 
 export type CodexEvents = {
@@ -62,6 +62,12 @@ export class CodexService extends AgentPanel {
   private readonly desk: CodexAccountDesk
   private usageTimer: NodeJS.Timeout | null = null
   private readonly accountFollowers = new AccountFollowers()
+  /** Общие аккаунты Codex (ADR 0309): чужие по ключам и свои, которыми делятся. */
+  readonly sharing: CodexSharing
+  /** Каталог журналов этого компьютера: история, имена, прогоны. */
+  readonly journals: CodexCatalog
+  /** Модели своего аккаунта: в меню могут стоять модели хозяина чужого, а прогоны идут на своём. */
+  private ownModels: ModelInfo[] = []
 
   private constructor(
     stored: StoredPanel,
@@ -77,10 +83,17 @@ export class CodexService extends AgentPanel {
     // Каталог аккаунта в работе: окружение входа берётся на каждом подъёме процесса.
     this.catalog = new CodexCatalog({
       cli: () => this.locate(),
+      remote: () => this.sharing.agent(null),
       version,
       cwd: homedir(),
       onNotification: (method, params) => this.catalogNotice(method, params),
     })
+    // Журналы разговоров - у себя и на чужом аккаунте (ADR 0309): история открывается и без хозяина.
+    this.journals = this.catalogOf(undefined, () => undefined)
+
+    const settle = () => this.desk.sharedChanged()
+
+    this.sharing = new CodexSharing(accounts, settle, () => this.refresh(), dataDir)
     this.desk = new CodexAccountDesk(accounts, {
       catalog: this.catalog,
       catalogFor: (accountId, onNotice) => this.catalogOf(accountId, onNotice),
@@ -88,6 +101,7 @@ export class CodexService extends AgentPanel {
       changed: () => this.scheduleBroadcast(),
       accountChanged: () => this.afterAccountChange(),
       cliFound: () => this.cliStatus === 'found',
+      shared: this.sharing.accounts,
     })
     this.restore(stored)
   }
@@ -112,6 +126,7 @@ export class CodexService extends AgentPanel {
       ...this.coreState(),
       builtinCommands: [],
       models: this.models,
+      runModels: this.ownModels,
       cli: this.cliStatus,
       accounts: this.desk.state(),
       prefs: this.prefs,
@@ -212,13 +227,16 @@ export class CodexService extends AgentPanel {
 
     if (!cli) return
 
-    const [models, account, usage] = await Promise.all([
+    const isShared = this.sharing.isCurrent
+    const [models, account, usage, own] = await Promise.all([
       this.catalog.models(),
       this.catalog.account(),
       this.catalog.usage(),
+      isShared ? this.journals.models() : null,
     ])
 
     this.models = models
+    this.ownModels = own ?? models
     this.desk.current = account
     this.desk.setUsage(this.desk.accounts.current, usage)
     this.usageAskedAt = Date.now()
@@ -228,7 +246,7 @@ export class CodexService extends AgentPanel {
   override shutdown(): Promise<void> {
     if (this.usageTimer) clearTimeout(this.usageTimer)
 
-    return super.shutdown(this.catalog.dispose())
+    return super.shutdown(Promise.all([this.catalog.dispose(), this.journals.dispose()]))
   }
 
   /** Уведомления процесса-каталога: конец входа, смена входа, лимиты. */
@@ -244,20 +262,21 @@ export class CodexService extends AgentPanel {
    */
   private async afterAccountChange(): Promise<void> {
     this.catalog.reset()
+    this.journals.reset()
     // Прогоны переезжают сразу, не дожидаясь каталога: свой процесс они поднимают сами.
     this.accountFollowers.tell()
-    await this.refresh()
-
+    // До каталога: пока он поднимается, свободная вкладка отдала бы сообщение прежнему аккаунту.
     for (const runtime of this.runtimes.values()) runtime.restartSession()
+    await this.refresh()
   }
 
-  /** Каталог аккаунта: Codex с окружением его входа. */
+  /** Каталог аккаунта: Codex с окружением его входа; не назван - свой аккаунт в работе. */
   private catalogOf(
-    accountId: string,
+    accountId: string | undefined,
     onNotification: (method: string, params: unknown) => void,
   ): CodexCatalog {
     return new CodexCatalog({
-      cli: () => this.locate(accountId),
+      cli: () => this.locate(accountId ?? this.desk.accounts.own),
       version: this.version,
       cwd: homedir(),
       onNotification,
@@ -268,17 +287,16 @@ export class CodexService extends AgentPanel {
     return { prefs: this.prefs }
   }
 
-  /**
-   * Свои MCP-серверы человека из конфига Codex (`codex mcp list --json`) - процессы IDE их
-   * выключают. Спрашиваются при каждом запуске: человек мог добавить сервер в терминале.
-   */
-  private async userMcpServers(): Promise<readonly UserServer[]> {
-    return (await readUserServers(await this.locate())) ?? []
+  /** Ходы потока из журнала этого компьютера; копию чужого Codex сначала разбирает. */
+  private async turns(threadId: string, cursor: string | null): Promise<CodexTurnsPage> {
+    await this.sharing.catchUp(threadId, (id) => this.journals.index(id))
+
+    return this.journals.turns(threadId, cursor)
   }
 
   /** Навыки проекта через каталог - командами «/»; сессия потом обновит их сама. */
   private async learnSkills(projectPath: string): Promise<void> {
-    const skills = skillsFromList(await this.catalog.skills(projectPath))
+    const skills = skillsFromList(await this.journals.skills(projectPath))
 
     if (skills.length > 0) this.commands.set(projectPath, skillCommands(skills))
   }
@@ -290,9 +308,9 @@ export class CodexService extends AgentPanel {
       gateway: (projectPath, ideServers) => this.connectors.configFor(projectPath, ideServers),
       userMcpServers: async () => readUserServers(await this.locate()),
       version: () => this.version,
-      models: () => this.models,
-      turns: (threadId, cursor) => this.catalog.turns(threadId, cursor),
-      desk: this.desk,
+      models: () => this.ownModels,
+      turns: (threadId, cursor) => this.turns(threadId, cursor),
+      accounts: this.desk.accounts,
       followAccount: (listener) => this.accountFollowers.add(listener),
     }
   }
@@ -312,13 +330,16 @@ export class CodexService extends AgentPanel {
   protected readonly host: CodexHost = {
     driver: codexDriver(() => this.host),
     cli: () => this.locate(),
+    remote: (place) => this.sharing.agent(place),
+    harness: (projectPath) => this.sharing.harness(projectPath),
     onFeedPatch: (patch) => this.events.onFeed(patch),
     version: () => this.version,
     model: (id) => this.models.find((model) => (id ? model.value === id : model.isDefault)) ?? null,
-    turns: (threadId, cursor) => this.catalog.turns(threadId, cursor),
+    turns: (threadId, cursor) => this.turns(threadId, cursor),
     onUsageChanged: () => this.usageChanged(),
     connectors: (projectPath) => this.connectors.configFor(projectPath),
-    userMcpServers: () => this.userMcpServers(),
+    // Спрашиваются при каждом запуске: человек мог добавить сервер в терминале.
+    userMcpServers: async () => (await readUserServers(await this.locate())) ?? [],
     titles: codexTitles(this),
     onChange: () => this.persist.changed(),
     onCommands: (projectPath, commands) => this.commands.set(projectPath, commands),
@@ -332,7 +353,7 @@ export class CodexService extends AgentPanel {
     newSessionId: () => '',
     hasJournal: (_projectPath, sessionId) => Promise.resolve(sessionId !== ''),
     journalName: async (projectPath, sessionId) => {
-      const thread = await this.catalog.thread(sessionId)
+      const thread = await this.journals.thread(sessionId)
 
       if (!thread || thread.cwd !== projectPath) return undefined
 
@@ -343,10 +364,10 @@ export class CodexService extends AgentPanel {
       return thread.preview ? { title: draftTitle(thread.preview), source: 'heuristic' } : null
     },
     listHistory: (projectPath, open) =>
-      withoutRuns('codex', projectPath, this.catalog.history(projectPath, open)),
+      withoutRuns('codex', projectPath, this.journals.history(projectPath, open)),
     forkSession: (source, beforeMessageId) =>
       forkSessionFor(this.runtime(source.id), source, beforeMessageId),
-    saveTitle: (runtime, title) => saveThreadName(this.catalog, runtime, title),
+    saveTitle: (runtime, title) => saveThreadName(this.journals, runtime, title),
     // Как у самого Codex в доверенной папке: «Авто» - работа в папке проекта без вопросов.
     defaultMode: () => Promise.resolve('acceptEdits'),
     newTabPrefs: () => Promise.resolve(this.prefs),
@@ -358,38 +379,9 @@ export class CodexService extends AgentPanel {
       return this.cliStatus === 'found'
     },
     deleteSession: (projectPath, sessionId) =>
-      eraseCodexThread(this.catalog, projectPath, sessionId),
+      eraseCodexThread(this.journals, projectPath, sessionId),
   }
 
   /** Своё Codex у действий над разговором: чего Codex не умеет, окно не показывает. */
-  protected readonly ops: ConversationOps = {
-    stopped: () => undefined,
-    answerReopened: () => false,
-    options: (_runtime, options) => options,
-    sessionInfo: (runtime) => {
-      const { feed } = codexOf(runtime)
-
-      feed.builder.addNotice('session', runtime.meta.sessionId)
-      feed.flush()
-    },
-    revertChanges: () => Promise.reject(new Error('Откат файлов Codex - шаг 3.6')),
-    stopTask: () => undefined,
-    getImage: (runtime, messageId, index) =>
-      Promise.resolve(codexOf(runtime).feed.images.get(messageId)?.[index] ?? null),
-    previewRewind: (runtime, messageId) => previewCodexRewind(runtime, messageId),
-    // Откат - сессией самого разговора (поднимется, если её нет): у потока один писатель.
-    rewind: (runtime, messageId, scope) =>
-      rewindCodex(runtime, messageId, scope, async (threadId, beforeTurnId) => {
-        await runtime.prepareSession()
-
-        const live = codexOf(runtime).live
-
-        return live
-          ? live.server.request('thread/revert', { threadId, beforeTurnId }).then(
-              () => true,
-              () => false,
-            )
-          : false
-      }),
-  }
+  protected readonly ops: ConversationOps = CODEX_OPS
 }

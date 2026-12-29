@@ -1,7 +1,10 @@
 @use '@agentic-workstation/ui/mixins' as *;
 
-// Список из одного аккаунта - как у аккаунтов других провайдеров (SettingsItem).
+// Список аккаунтов - как у других провайдеров (SettingsItem): свой и чужие по ключам.
 .list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1-5);
   margin: 0;
   padding: 0;
   list-style: none;

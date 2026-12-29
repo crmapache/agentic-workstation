@@ -1,4 +1,6 @@
 import type { AcpInitializeResult } from '../protocol/acp-types'
+import type { LineTransport } from '../../process/line-transport'
+import { ChildLines } from '../../process/line-transport'
 import { RPC_METHOD_NOT_FOUND } from '../../process/process.constants'
 import type { RpcId } from '../../process/rpc-lines'
 import { RpcProcess, RpcReplyError } from '../../process/rpc-process'
@@ -20,12 +22,18 @@ export type AcpProcessEvents = {
   onExit: (code: number | null, stderrTail: string) => void
 }
 
-export type AcpSpawn = {
-  binary: string
-  /** Аргументы целиком: у `agy` - `acp --gemini-dir ...`, у Kimi - `acp`. */
-  args: string[]
-  cwd: string
-  env: Environment
+/** Откуда процесс агента: местный или у хозяина чужого аккаунта (ADR 0309). */
+export type AcpSource =
+  | {
+      binary: string
+      /** Аргументы целиком: у `agy` - `acp --gemini-dir ...`, у Kimi - `acp`. */
+      args: string[]
+      cwd: string
+      env: Environment
+    }
+  | { lines: LineTransport }
+
+export type AcpSpawn = AcpSource & {
   /** Что IDE объявляет агенту (`clientCapabilities`). */
   capabilities: Record<string, unknown>
   version: string
@@ -42,13 +50,9 @@ export class AcpProcess {
   private readonly rpc: RpcProcess
 
   constructor(spec: AcpSpawn, events: AcpProcessEvents) {
-    // Kimi из npm на Windows - обёртка kimi.cmd: ядро запускает её через cmd.exe.
     this.rpc = new RpcProcess(
       {
-        binary: spec.binary,
-        args: spec.args,
-        cwd: spec.cwd,
-        env: spec.env,
+        lines: 'lines' in spec ? spec.lines : new ChildLines(spec),
         dialect: 'jsonrpc2',
         label: 'ACP agent',
       },

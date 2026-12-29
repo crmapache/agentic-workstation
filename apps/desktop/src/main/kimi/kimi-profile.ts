@@ -15,12 +15,14 @@ const PROFILE = 'agent'
 /** Подстановка Kimi: промпт встроенного профиля, на место которого встаёт этот. */
 const BASE_PROMPT = ['$', '{base_prompt}'].join('')
 
-export const kimiProfileText = (briefing: string): string =>
+/** tools - только эти инструменты (агент гостя на общем аккаунте, ADR 0309); нет - встроенные. */
+export const kimiProfileText = (briefing: string, tools?: readonly string[]): string =>
   [
     '---',
     `name: ${PROFILE}`,
     'description: Kimi Code inside Agentic Workstation.',
     'override: true',
+    ...(tools ? ['tools:', ...tools.map((tool) => `  - ${JSON.stringify(tool)}`)] : []),
     '---',
     BASE_PROMPT,
     '',

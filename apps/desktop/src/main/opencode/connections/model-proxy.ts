@@ -6,9 +6,13 @@ import { Readable } from 'node:stream'
 import type { ReadableStream as NodeReadableStream } from 'node:stream/web'
 
 import { randomToken } from '../../connectors/oauth/pkce'
+import type { ModelRequest } from '../../sharing/guest/shared-models'
 
 /** Подключение, к которому ходят через прокси: его адрес и ключ - в момент запроса. */
-export type ProxyTarget = { baseUrl: string; key: string }
+export type ProxyTarget =
+  | { baseUrl: string; key: string }
+  /** Модели другого человека (ADR 0309): запрос едет каналом к нему, а не по адресу. */
+  | { send: (request: ModelRequest) => Promise<Response> }
 
 /** Ключ процесса у прокси: какие подключения ему можно; отозвать - release. */
 export type ProxyLease = { token: string; release: () => void }
@@ -27,16 +31,16 @@ const digest = (token: string): string => createHash('sha256').update(token).dig
  */
 export class ModelProxy {
   private server: Server | null = null
-  private port = 0
+  private starting: Promise<number> | null = null
   private readonly leases = new Map<string, ReadonlySet<string>>()
 
   constructor(private readonly targetOf: (connectionId: string) => ProxyTarget | null) {}
 
   /** Адрес подключения у прокси; прокси поднимается при первом вопросе. */
   async baseUrlOf(connectionId: string): Promise<string> {
-    await this.start()
+    this.starting ??= this.start()
 
-    return `http://127.0.0.1:${this.port}/${connectionId}`
+    return `http://127.0.0.1:${await this.starting}/${connectionId}`
   }
 
   /** Ключ процесса на эти подключения. */
@@ -53,18 +57,18 @@ export class ModelProxy {
     const server = this.server
 
     this.server = null
+    this.starting = null
     this.leases.clear()
     if (server) await new Promise<void>((resolve) => server.close(() => resolve()))
   }
 
-  private async start(): Promise<void> {
-    if (this.server) return
-
+  private async start(): Promise<number> {
     const server = createServer((request, response) => void this.handle(request, response))
 
     this.server = server
     await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
-    this.port = (server.address() as AddressInfo).port
+
+    return (server.address() as AddressInfo).port
   }
 
   private async handle(request: IncomingMessage, response: ServerResponse): Promise<void> {
@@ -81,23 +85,26 @@ export class ModelProxy {
     }
 
     const body = request.method === 'POST' ? await readBody(request) : undefined
-    const upstreamUrl = `${target.baseUrl.replace(/\/+$/, '')}/${rest.join('/')}${url.search}`
+    const path = `${rest.join('/')}${url.search}`
     const abort = new AbortController()
 
     // Клиент ушёл (ход прервали) - и запрос к модели снимается: токены не жгутся впустую.
     response.on('close', () => abort.abort())
 
     try {
-      const upstream = await fetch(upstreamUrl, {
-        method: request.method,
-        headers: {
-          authorization: `Bearer ${target.key}`,
-          'content-type': request.headers['content-type'] ?? 'application/json',
-          accept: request.headers.accept ?? '*/*',
-        },
-        ...(body !== undefined && { body }),
-        signal: abort.signal,
-      })
+      const upstream =
+        'send' in target
+          ? await target.send({ path, body: body ?? Buffer.alloc(0), signal: abort.signal })
+          : await fetch(`${target.baseUrl.replace(/\/+$/, '')}/${path}`, {
+              method: request.method,
+              headers: {
+                authorization: `Bearer ${target.key}`,
+                'content-type': request.headers['content-type'] ?? 'application/json',
+                accept: request.headers.accept ?? '*/*',
+              },
+              ...(body !== undefined && { body }),
+              signal: abort.signal,
+            })
 
       response.writeHead(
         upstream.status,

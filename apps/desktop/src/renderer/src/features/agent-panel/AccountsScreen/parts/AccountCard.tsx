@@ -33,10 +33,15 @@ export const AccountCard = ({
       badges={
         <>
           {isCurrent && <Badge tone="accent">{t('agentPanel.accounts.current')}</Badge>}
-          {account.signedIn === false && (
+          {account.shared && (
+            <Badge tone={account.shared.state === 'online' ? 'success' : 'neutral'}>
+              {t(`sharing.joined.states.${account.shared.state}`)}
+            </Badge>
+          )}
+          {!account.shared && account.signedIn === false && (
             <Badge tone="warning">{t('agentPanel.accounts.signedOut')}</Badge>
           )}
-          {account.signedIn === true && (
+          {!account.shared && account.signedIn === true && (
             <Badge tone="success">{t('agentPanel.accounts.signedIn')}</Badge>
           )}
         </>
@@ -45,26 +50,36 @@ export const AccountCard = ({
         [account.plan, account.email].filter(Boolean).join(' · '),
         account.external && t('agentPanel.accounts.fromAcc'),
       ]}
+      // У чужого аккаунта в работе действий нет: пустая строка сдвинула бы имя вверх.
       actions={
-        <>
-          {!isCurrent && (
-            <Button size="sm" variant="primary" disabled={busy} onClick={() => onSelect(account)}>
-              {t('agentPanel.accounts.use')}
-            </Button>
-          )}
-          {account.signedIn !== true && (
-            <Button size="sm" disabled={busy} onClick={() => onSignIn(account)}>
-              {t('agentPanel.accounts.signIn')}
-            </Button>
-          )}
-          {/* Обычный вход тоже называют (как в ACC): забыть его нельзя, а назвать - можно. */}
-          <Button size="sm" disabled={busy} onClick={() => onRename(account)}>
-            {t('agentPanel.accounts.rename')}
-          </Button>
-          <Button size="sm" disabled={busy} onClick={() => onForget(account)}>
-            {account.id === '' ? t('agentPanel.accounts.logout') : t('agentPanel.accounts.forget')}
-          </Button>
-        </>
+        account.shared && isCurrent ? undefined : (
+          <>
+            {!isCurrent && (
+              <Button size="sm" variant="primary" disabled={busy} onClick={() => onSelect(account)}>
+                {t('agentPanel.accounts.use')}
+              </Button>
+            )}
+            {!account.shared && account.signedIn !== true && (
+              <Button size="sm" disabled={busy} onClick={() => onSignIn(account)}>
+                {t('agentPanel.accounts.signIn')}
+              </Button>
+            )}
+            {/* Чужой ключ добавляют и убирают в Settings → Shared accounts. */}
+            {!account.shared && (
+              <>
+                {/* Обычный вход тоже называют (как в ACC): забыть его нельзя, а назвать - можно. */}
+                <Button size="sm" disabled={busy} onClick={() => onRename(account)}>
+                  {t('agentPanel.accounts.rename')}
+                </Button>
+                <Button size="sm" disabled={busy} onClick={() => onForget(account)}>
+                  {account.id === ''
+                    ? t('agentPanel.accounts.logout')
+                    : t('agentPanel.accounts.forget')}
+                </Button>
+              </>
+            )}
+          </>
+        )
       }>
       {/* Отказ лимита - строкой «снова доступен» под лимитами, а не меткой в шапке: метка
           теснила имя, а срок и так стоит под полосами. */}

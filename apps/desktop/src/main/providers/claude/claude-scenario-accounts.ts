@@ -4,13 +4,13 @@ import { environmentFor } from '../../claude/accounts/account-env'
 import type { EngineAccounts } from '../../scenarios/engine/engine-core'
 
 /**
- * Аккаунты для прогонов - из аккаунтов панели (main/claude/accounts): аккаунт в работе и его
+ * Аккаунты для прогонов - из аккаунтов панели (main/claude/accounts): свой аккаунт в работе и его
  * смена (прогон идёт за ней, как вкладки, ADR 0174), имена для заметок и общая с вкладками
  * память отказов лимита. Двойники одного входа панель склеивает сама (account-upkeep), поэтому
  * «тот же» - это тот же id.
  */
 export const scenarioAccounts = (claude: ClaudeService): EngineAccounts => ({
-  current: () => claude.accounts.current,
+  current: () => claude.accounts.own,
   label: (id) => {
     const row = claude.accounts.view.accounts.find((one) => one.id === id)
 

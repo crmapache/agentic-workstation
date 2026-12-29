@@ -1,12 +1,15 @@
 import { LogIn, RotateCw } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
+import { sharedKeyIdOf } from '@shared/shared-account'
+
 import { Button } from '@agentic-workstation/ui/Button'
 import { EmptyState } from '@agentic-workstation/ui/EmptyState'
 
 import { usePanelAccounts } from '../panel-accounts.hooks'
 import { accountTitle } from '../AccountsScreen/AccountsScreen.utils'
 import { AcpSignInStep } from '../AccountsScreen/parts/AcpSignInStep'
+import { useSharingActions } from '../../../state/sharing.queries'
 import { useSignInCheck } from './LoginGate.hooks'
 import styles from './LoginGate.module.scss'
 import type { LoginGateProps } from './LoginGate.types'
@@ -24,6 +27,10 @@ export const LoginGate = ({ accounts }: LoginGateProps) => {
   const handleCheck = useSignInCheck()
   const current = accounts.accounts.find((account) => account.id === accounts.current)
   const isWaiting = accounts.signingIn === accounts.current
+  // Чужой аккаунт (ADR 0309): входить некуда, доступ закрыл его хозяин.
+  const shared = current?.shared
+  const sharedKey = sharedKeyIdOf(accounts.current)
+  const { retry } = useSharingActions()
   const others = otherSignedIn(accounts)
   const problem = accounts.lastOutcome === 'open-failed' || accounts.lastOutcome === 'timeout'
 
@@ -33,16 +40,26 @@ export const LoginGate = ({ accounts }: LoginGateProps) => {
     <EmptyState
       icon={LogIn}
       title={
-        current && current.id !== ''
-          ? t('agentPanel.loginGate.signInAs', { account: accountTitle(current, t) })
-          : t('agentPanel.loginGate.signIn')
+        shared
+          ? t(`agentPanel.loginGate.shared.${shared.state === 'version' ? 'version' : 'closed'}`)
+          : current && current.id !== ''
+            ? t('agentPanel.loginGate.signInAs', { account: accountTitle(current, t) })
+            : t('agentPanel.loginGate.signIn')
       }
-      description={t('agentPanel.loginGate.text')}
+      description={
+        shared
+          ? t(
+              `agentPanel.loginGate.shared.${shared.state === 'version' ? 'versionText' : shared.state}`,
+            )
+          : t('agentPanel.loginGate.text')
+      }
       action={
         <div className={styles.action}>
-          <Button variant="primary" icon={LogIn} onClick={handleLogIn}>
-            {isWaiting ? t('agentPanel.loginGate.openAgain') : t('agentPanel.loginGate.logIn')}
-          </Button>
+          {!shared && (
+            <Button variant="primary" icon={LogIn} onClick={handleLogIn}>
+              {isWaiting ? t('agentPanel.loginGate.openAgain') : t('agentPanel.loginGate.logIn')}
+            </Button>
+          )}
           {problem && !isWaiting && (
             <p className={styles.problem}>
               {accounts.lastOutcome === 'timeout'
@@ -68,7 +85,10 @@ export const LoginGate = ({ accounts }: LoginGateProps) => {
               </div>
             </div>
           )}
-          <Button variant="ghost" icon={RotateCw} onClick={handleCheck}>
+          <Button
+            variant="ghost"
+            icon={RotateCw}
+            onClick={sharedKey ? () => void retry(sharedKey) : handleCheck}>
             {t('agentPanel.checkAgain')}
           </Button>
         </div>

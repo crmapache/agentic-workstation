@@ -11,6 +11,7 @@ import {
 } from '../codex.constants'
 import { AppServerProcess } from '../app-server/app-server-process'
 import type { CodexCli } from '../cli/codex-locator'
+import type { LineTransport } from '../../process/line-transport'
 import type { CodexAccount, CodexTurnsPage } from './catalog-shapes'
 import {
   turnsFromList,
@@ -25,6 +26,11 @@ import {
 /** Что каталогу нужно: Codex выбранного аккаунта (окружение с его CODEX_HOME) и версия IDE. */
 export type CatalogHost = {
   cli: () => Promise<CodexCli | null>
+  /**
+   * Процесс у хозяина чужого аккаунта (ADR 0309) вместо местного; аккаунт свой - null, хозяин не на
+   * связи - исключение: каталог ответит пустым.
+   */
+  remote?: (() => Promise<LineTransport> | null) | undefined
   version: string
   /** Папка, в которой поднимать процесс: домашняя - каталогу проект не нужен. */
   cwd: string
@@ -153,6 +159,18 @@ export class CodexCatalog {
   }
 
   /**
+   * Разобрать журнал, который дописал не сам Codex (копия чата с чужого аккаунта, ADR 0309): ходы он
+   * отдаёт из своей базы, а новые строки файла читает только при подъёме потока (замер 0.180).
+   */
+  async index(threadId: string): Promise<boolean> {
+    if ((await this.ask('thread/resume', { threadId, excludeTurns: true })) === null) return false
+
+    await this.ask('thread/unsubscribe', { threadId })
+
+    return true
+  }
+
+  /**
    * Вход через ChatGPT (`account/login/start`): ссылка для браузера. Возврат ловит сам Codex
    * и присылает `account/login/completed`; до него процесс не гаснет. null - вход не начался.
    */
@@ -249,18 +267,19 @@ export class CodexCatalog {
 
   private async start(): Promise<AppServerProcess | null> {
     const generation = this.generation
-    const cli = await this.host.cli()
+    const remote = this.host.remote?.() ?? null
+    const lines = await remote?.catch(() => null)
+    const cli = remote ? null : await this.host.cli()
 
-    if (!cli || generation !== this.generation) return null
+    if (generation !== this.generation) void lines?.stop()
+    if ((!cli && !lines) || generation !== this.generation) return null
+
+    const client = { ...CODEX_CLIENT, version: this.host.version }
 
     const server = new AppServerProcess(
-      {
-        binary: cli.binary,
-        args: [],
-        cwd: this.host.cwd,
-        env: cli.env,
-        client: { ...CODEX_CLIENT, version: this.host.version },
-      },
+      cli
+        ? { binary: cli.binary, args: [], cwd: this.host.cwd, env: cli.env, client }
+        : { lines: lines as LineTransport, client },
       {
         onNotification: (method, params) => this.host.onNotification?.(method, params),
         // Каталог разговоров не ведёт: вопросов к человеку у него не бывает.

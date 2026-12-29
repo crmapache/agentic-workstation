@@ -14,6 +14,14 @@ export const needsSignIn = (state: AgentPanelState | undefined): boolean => {
   return accounts.find((account) => account.id === current)?.signedIn === false
 }
 
-/** Другие аккаунты, которые вошли: на экране входа - выход переключением, а не тупик. */
-export const otherSignedIn = (accounts: AccountsState) =>
-  accounts.accounts.filter((account) => account.id !== accounts.current && account.signedIn)
+/**
+ * Другие аккаунты, которые вошли: на экране входа - выход переключением, а не тупик. С закрытого
+ * чужого аккаунта (ADR 0309) - и те, о которых ещё не спрашивали: войти на нём самом нельзя.
+ */
+export const otherSignedIn = (accounts: AccountsState) => {
+  const isShared = accounts.accounts.some((one) => one.id === accounts.current && one.shared)
+
+  return accounts.accounts.filter(
+    (one) => one.id !== accounts.current && (isShared ? one.signedIn !== false : one.signedIn),
+  )
+}

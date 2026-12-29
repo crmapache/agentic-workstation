@@ -1,4 +1,5 @@
 import type { PermissionMode, ConversationOptions } from '@shared/conversation'
+import { sharedKeyIdOf } from '@shared/shared-account'
 
 import { cliPermissionMode } from '../cli/cli-args'
 import type { CliProcess } from '../cli/cli-process'
@@ -53,6 +54,27 @@ export const applyOptions = (runtime: ConversationRuntime, options: Conversation
   }
 }
 
+/** Режимы от строгого к свободному. */
+const BY_FREEDOM: readonly PermissionMode[] = [
+  'readOnly',
+  'plan',
+  'default',
+  'acceptEdits',
+  'auto',
+  'bypassPermissions',
+]
+
+/**
+ * Процесс на чужом аккаунте (ADR 0309) стоит у хозяина: его ответ не даёт больше свободы, чем
+ * выбрал человек, - по этому режиму здесь же решают руки.
+ */
+const isTrusted = (
+  runtime: ConversationRuntime,
+  mode: PermissionMode,
+  asked: PermissionMode,
+): boolean =>
+  sharedKeyIdOf(runtime.accountId) === null || BY_FREEDOM.indexOf(mode) <= BY_FREEDOM.indexOf(asked)
+
 /**
  * Режим живому процессу (как в ACC). Верим ответу, а не просьбе: CLI возвращает режим,
  * который применил. Отказ (auto не на каждой модели, bypass запрещён организацией) -
@@ -76,14 +98,16 @@ const switchMode = (
     .then((reply) => {
       const applied = toPanelMode(modeFromReply(reply))
 
-      if (applied && runtime.meta.permissionMode === asked)
+      if (applied && runtime.meta.permissionMode === asked && isTrusted(runtime, applied, asked))
         runtime.update({ permissionMode: applied })
     })
     .catch((error: unknown) => {
       warn('set_permission_mode')(error)
 
       if (!(error instanceof CliReplyError)) return
-      if (runtime.meta.permissionMode === asked) runtime.update({ permissionMode: previous })
+      if (runtime.meta.permissionMode === asked && isTrusted(runtime, previous, asked)) {
+        runtime.update({ permissionMode: previous })
+      }
 
       claudeOf(runtime).host.panel?.modeRefused(runtime, asked)
     })

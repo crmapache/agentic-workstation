@@ -1,6 +1,7 @@
 import type { ModelInfo, SlashCommand } from '@shared/conversation'
 import type { FeedPatch } from '@shared/conversation-feed'
 
+import type { RemoteClaude } from '../accounts/claude-sharing'
 import { TurnRevert } from '../changes/turn-revert'
 import type { ClaudeCli } from '../cli/cli-locator'
 import type { CliTap, CliMessage } from '../cli/cli-messages'
@@ -33,6 +34,8 @@ export type ClaudeHost = AgentHost &
      * null. Не записался - отказ: процесс поднимется без них.
      */
     mcpConfig: (projectPath: string) => Promise<ConnectorsLaunch | null>
+    /** Процесс у хозяина чужого аккаунта (ADR 0309); аккаунт в работе свой - null. */
+    remote: (runtime: ConversationRuntime) => Promise<RemoteClaude> | null
     /** Окно контекста, выбранное в Settings (ADR 0267); null - решает сам Claude Code. */
     contextWindow: () => number | null
   }

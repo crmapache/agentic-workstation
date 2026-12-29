@@ -24,6 +24,8 @@ describe.skipIf(process.env['AGENTIC_WORKSTATION_CODEX_LIVE'] !== '1')(
       const host: CodexHost = {
         driver: codexDriver(() => host),
         cli: () => locateCodexCli(),
+        remote: () => null,
+        harness: () => null,
         onFeedPatch: () => undefined,
         version: () => '0.0.0',
         model: () => null,

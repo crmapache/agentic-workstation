@@ -3,6 +3,7 @@ import {
   Bot,
   Palette,
   Volume2,
+  KeyRound,
   Paperclip,
   AudioLines,
   CircleUser,
@@ -16,6 +17,7 @@ import type { LucideIcon } from 'lucide-react'
 
 import type { SettingsSection } from '../settings.types'
 import { AccountPane } from '../AccountPane/AccountPane'
+import { SharingPane } from '../SharingPane/SharingPane'
 import { AppearancePane } from './parts/AppearancePane'
 import { AttachmentsPane } from './parts/AttachmentsPane'
 import { CalendarPane } from './parts/CalendarPane'
@@ -33,6 +35,7 @@ import { VoicePane } from './parts/VoicePane'
  */
 export const SECTIONS: Record<SettingsSection, { icon: LucideIcon; Pane: ComponentType }> = {
   account: { icon: CircleUser, Pane: AccountPane },
+  sharing: { icon: KeyRound, Pane: SharingPane },
   appearance: { icon: Palette, Pane: AppearancePane },
   chat: { icon: MessageSquare, Pane: ChatPane },
   sounds: { icon: Volume2, Pane: SoundsPane },

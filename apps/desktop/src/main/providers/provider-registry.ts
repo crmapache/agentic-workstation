@@ -43,7 +43,7 @@ const modelOf = (model: ModelInfo): ProviderModel => ({
  */
 export const panelProviderOf = (
   provider: Exclude<ProviderId, 'claude'>,
-  state: Pick<AgentPanelState, 'cli' | 'models' | 'capabilities'>,
+  state: Pick<AgentPanelState, 'cli' | 'models' | 'runModels' | 'capabilities'>,
 ): ProviderInfo | null =>
   state.cli === 'unknown'
     ? null
@@ -52,14 +52,14 @@ export const panelProviderOf = (
         label: LABELS[provider],
         available: state.cli === 'found',
         unavailable: state.cli === 'found' ? null : 'noCli',
-        models: state.models.map(modelOf),
+        models: (state.runModels ?? state.models).map(modelOf),
         modes: state.capabilities.modes,
         efforts: state.capabilities.efforts,
         ...(!worksUnattended(provider) && { chatOnly: true }),
       }
 
 /** Что из состояния панели нужно провайдеру. */
-type PanelFacts = Pick<AgentPanelState, 'cli' | 'models' | 'prefs' | 'capabilities'>
+type PanelFacts = Pick<AgentPanelState, 'cli' | 'models' | 'runModels' | 'prefs' | 'capabilities'>
 
 /** Провайдер по состоянию панели любого провайдера. */
 export const providerOf = (provider: ProviderId, state: PanelFacts): ProviderInfo | null =>

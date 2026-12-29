@@ -33,7 +33,7 @@
 
     <main class="legal">
       <h1 class="legalTitle">Privacy policy</h1>
-      <p class="legalDate">Effective December 28, 2026.</p>
+      <p class="legalDate">Effective December 29, 2026.</p>
 
       <p>
         Agentic Workstation is a desktop app for macOS and Windows. It runs on your computer and
@@ -85,6 +85,33 @@
         The app does not send your code, files or conversations to the developer. What it stores in
         the developer's cloud is described below: encrypted data that the cloud cannot read, and the
         pages you make public. Statistics and local file history are stored only on your computer.
+      </p>
+
+      <h2>Shared accounts</h2>
+      <p>
+        You can create a key in Settings → Shared accounts and give it to another person, so that
+        their app works on your account with an AI provider. This is off until you create a key or
+        add one. The AI tool then runs on the computer of the person who shares the account, and
+        everything in the chat passes through that computer: messages, the parts of files the AI
+        reads, the results of commands, and the instructions, skills, agents, hook output and
+        connector tools of the person who uses the key. From there it goes to the AI provider under
+        the account that is shared. The app does not show these chats to the owner of the account,
+        but they are stored in the app's folder on that computer. They are deleted there when the
+        owner revokes the key, and a chat that nobody continues is deleted after 30 days. With
+        Claude Code and Codex a copy of the chat history is also kept on the computer of the person
+        who uses the key. A chat started on their own account moves to the other computer when they
+        continue it on the shared one. With open models the AI tool runs on the computer of the
+        person who uses the key, and only its requests to the model pass through the other computer,
+        which does not store them.
+      </p>
+      <p>
+        Files stay where they are: commands run and files change only on the computer of the person
+        who uses the key. The two computers talk through the developer's relay at
+        agentic-workstation-relay.mzpizote.com. The connection is encrypted end to end with keys the
+        relay does not have, so it sees only the addresses of the two apps and the size and time of
+        the messages. Each app also tells the other the name of its computer and its version. The
+        owner sees when the key was last used and how many answers and tokens it took, and can
+        revoke it at any time.
       </p>
 
       <h2>Account</h2>

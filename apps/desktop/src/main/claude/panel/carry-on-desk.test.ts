@@ -25,6 +25,7 @@ const fakeRuntime = (
     meta: { id: 'tab' } as Conversation,
     accountId: 'acc-a',
     isDisposed: false,
+    opener: { isAway: false },
     isFree: change.isFree ?? true,
     feed: {
       builder: {

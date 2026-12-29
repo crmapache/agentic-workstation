@@ -1,16 +1,8 @@
 import { join } from 'node:path'
 
 import type { AccountUsage } from '@shared/account-usage'
-import type {
-  CliNeed,
-  CliStatus,
-  ModelInfo,
-  EffortLevel,
-  AgentPanelState,
-} from '@shared/conversation'
-import type { FeedPatch } from '@shared/conversation-feed'
-import type { PanelCapabilities } from '@shared/panel-capabilities'
-import type { PanelPrefs, ConversationCall } from '@shared/panel-prefs'
+import type { CliNeed, CliStatus, ModelInfo, AgentPanelState } from '@shared/conversation'
+import type { PanelPrefs } from '@shared/panel-prefs'
 
 import { JsonFile } from '../storage/json-file'
 import { withLocalTime } from '../agents/conversation/local-time-briefing'
@@ -27,34 +19,19 @@ import { AcpAccount } from './acp-account'
 import type { StoredAcpAccount } from './acp-account'
 import type { AcpCli, AcpAgent } from './acp-agent'
 import { AcpConnectorsBridge } from './acp-connectors-bridge'
+import { acpMenuModels } from './acp-menu'
+import { ACP_OPS } from './acp-ops'
+import type { AcpPanelEvents, AcpPanelOptions } from './acp-panel.types'
+import { AcpSharing } from './acp-sharing'
 import { AcpUsage } from './acp-usage'
 import { AcpCatalog } from './catalog/acp-catalog'
 import type { AcpHost } from './conversation/acp-conversation'
-import { acpOf } from './conversation/acp-conversation'
 import { acpDriver } from './conversation/acp-driver'
 import { forkAcpSession } from './conversation/acp-fork'
-import { optionOf } from './conversation/acp-options'
-import { rewindAcp, previewAcpRewind } from './conversation/acp-rewind'
 import { listedName, withoutPromptTitles } from './conversation/acp-title'
 import type { AcpConfigOption } from './protocol/acp-types'
 
-export type AcpPanelEvents = {
-  onState: (state: AgentPanelState) => void
-  onFeed: (patch: FeedPatch) => void
-  onCall: (call: ConversationCall) => void
-}
-
 const NO_REFUSALS = { bypass: false, autoModels: [] }
-
-export type AcpPanelOptions = {
-  agent: AcpAgent
-  capabilities: PanelCapabilities
-  /** Папка панели в userData: в ней своя папка агента и пустая папка пробной сессии. */
-  root: string
-  version: string
-  /** Кто вошёл - между запусками IDE (агент сам этого не говорит). */
-  accountFile: JsonFile<StoredAcpAccount>
-}
 
 /**
  * Панель агента ACP (ADR 0083, 0092): разговоры Antigravity или Kimi Code во всех проектах на
@@ -74,6 +51,8 @@ export class AcpPanel extends AgentPanel {
   /** Настройки сессии агента: модели, уровни размышления, режимы. */
   private config: readonly AcpConfigOption[] = []
   readonly account: AcpAccount
+  /** Общие аккаунты агента (ADR 0309): чужие по ключам. */
+  readonly sharing: AcpSharing
   /** Лимиты подписки агента - кольцами под полем (у кого драйвер их знает). */
   private readonly usage: AcpUsage
 
@@ -83,9 +62,11 @@ export class AcpPanel extends AgentPanel {
     private readonly events: AcpPanelEvents,
     private readonly options: AcpPanelOptions,
     account: StoredAcpAccount,
+    sharing: AcpSharing,
   ) {
     super(stored, file, { onState: events.onState, onCall: events.onCall })
     this.prefs = stored.prefs
+    this.sharing = sharing
     this.catalog = new AcpCatalog({
       agent: options.agent,
       cli: () => this.cli(),
@@ -117,18 +98,28 @@ export class AcpPanel extends AgentPanel {
       () => this.scheduleBroadcast(),
     )
     // Описание агента нужно хозяину разговоров сразу: собирается после параметров конструктора.
+    const { agent } = options
+
     this.host = {
-      agent: this.options.agent,
+      agentFor: (runtime) => (sharing.accountOf(runtime) ? sharing.agent : agent),
       driver: acpDriver(() => this.host),
       cli: () => this.cli(),
       onFeedPatch: (patch) => this.events.onFeed(patch),
       connectors: (projectPath) => this.connectors.serversFor(projectPath),
-      replay: (sessionId, projectPath) => this.catalog.replay(sessionId, projectPath),
-      onSetup: (setup) => {
-        if (setup.configOptions) this.noteConfig(setup.configOptions)
-        if (setup.sessionId) this.account.noteSetup(setup)
+      remote: (runtime) => sharing.remote(runtime),
+      replay: (sessionId, projectPath) =>
+        this.placeOf(sessionId, projectPath).replay(sessionId, projectPath),
+      onSetup: (setup, accountId) => {
+        // Меню моделей - аккаунта в работе: разговор на другом его не меняет.
+        if (setup.configOptions && accountId === sharing.current) {
+          this.noteConfig(setup.configOptions)
+        }
+        if (setup.sessionId && !accountId) this.account.noteSetup(setup)
       },
-      onSignedOut: () => this.account.noteSignedOut(),
+      onBorn: (sessionId, accountId) => sharing.notePlace(sessionId, accountId),
+      onSignedOut: (accountId) => {
+        if (!accountId) this.account.noteSignedOut()
+      },
       onAgentCommands: (projectPath, commands) => this.commands.set(projectPath, commands),
       // Пояс человека - заново на каждую сессию: смещение берётся на её начало.
       instructions: () => withLocalTime(this.options.agent.briefing),
@@ -136,7 +127,7 @@ export class AcpPanel extends AgentPanel {
       onChange: () => this.persist.changed(),
       onCommands: (projectPath, commands) => this.commands.set(projectPath, commands),
       thumbnail: makeThumbnail,
-      accountId: () => '',
+      accountId: (runtime) => sharing.accountOf(runtime),
       onCall: (conversationId, reason, key) => {
         this.calls.add(conversationId, reason, key)
         // Ход кончился (сам или отказом): расход изменился, лимит мог кончиться на нём.
@@ -165,7 +156,19 @@ export class AcpPanel extends AgentPanel {
       typeof (saved as StoredAcpAccount).email === 'string'
         ? (saved as StoredAcpAccount).email
         : ''
-    const panel = new AcpPanel(stored, file, events, options, { email })
+    let panel: AcpPanel | null = null
+    const sharing = await AcpSharing.load({
+      agent: options.agent,
+      root: options.root,
+      version: options.version,
+      cli: () => options.agent.locate(),
+      file: new JsonFile(join(options.root, 'shared-accounts.json')),
+      briefing: () => withLocalTime(options.agent.briefing),
+      switched: () => panel?.accountSwitched(),
+      changedView: () => panel?.scheduleBroadcast(),
+    })
+
+    panel = new AcpPanel(stored, file, events, options, { email }, sharing)
 
     void panel.refresh()
 
@@ -181,9 +184,10 @@ export class AcpPanel extends AgentPanel {
       ...this.coreState(),
       builtinCommands: [],
       models: this.menuModels(),
-      cli: this.cliStatus,
+      // На чужом аккаунте CLI стоит у хозяина: своего может и не быть.
+      cli: this.sharing.current ? 'found' : this.cliStatus,
       ...(this.cliNeed ? { cliNeed: this.cliNeed } : {}),
-      accounts: { ...this.account.state(), usage: this.usage.view() },
+      accounts: this.sharing.accountsWith({ ...this.account.state(), usage: this.usage.view() }),
       prefs: this.prefs,
       refusedModes: NO_REFUSALS,
       capabilities: this.options.capabilities,
@@ -235,9 +239,13 @@ export class AcpPanel extends AgentPanel {
     return Promise.resolve(this.getState())
   }
 
-  // Несколько аккаунтов у агента ACP не бывает (ADR 0092): окно этих действий не показывает.
+  // Свой аккаунт у агента ACP один (ADR 0092), выбирают между ним и чужими по ключам (ADR 0309).
   addAccount = (): Promise<AgentPanelState> => Promise.resolve(this.getState())
-  selectAccount = (): Promise<AgentPanelState> => Promise.resolve(this.getState())
+  selectAccount = (accountId: string): Promise<AgentPanelState> => {
+    this.sharing.select(accountId)
+
+    return Promise.resolve(this.getState())
+  }
   renameAccount = (): Promise<AgentPanelState> => Promise.resolve(this.getState())
   forgetAccount = (): Promise<AgentPanelState> => Promise.resolve(this.getState())
 
@@ -246,6 +254,12 @@ export class AcpPanel extends AgentPanel {
    * агент отказывает уже на `session/new`).
    */
   async refresh(): Promise<void> {
+    if (this.sharing.current) {
+      const config = await this.sharing.config()
+
+      return config ? this.noteConfig(config) : undefined
+    }
+
     const cli = await this.cli()
 
     this.cliNeed = cli ? null : ((await this.options.agent.needs?.()) ?? null)
@@ -283,11 +297,26 @@ export class AcpPanel extends AgentPanel {
   override shutdown(): Promise<void> {
     this.account.dispose()
 
-    return super.shutdown(this.catalog.dispose())
+    return super.shutdown(Promise.all([this.catalog.dispose(), this.sharing.dispose()]))
   }
 
   protected storedExtras(): Pick<StoredPanel, 'prefs'> {
     return { prefs: this.prefs }
+  }
+
+  /**
+   * Аккаунт в работе сменился: меню моделей - его, и новые разговоры - на нём. Начатые остаются там, где
+   * живут: журнал у агента ACP не перевезти, и на другом аккаунте разговор начался бы с нуля.
+   */
+  accountSwitched(): void {
+    this.config = []
+    this.scheduleBroadcast()
+    void this.refresh()
+  }
+
+  /** Каталог, который знает разговор: свой или хозяина, у которого разговор живёт. */
+  private placeOf(sessionId: string, projectPath: string): AcpCatalog {
+    return this.sharing.catalogFor(sessionId, projectPath) ?? this.catalog
   }
 
   private cli(): Promise<AcpCli | null> {
@@ -303,24 +332,8 @@ export class AcpPanel extends AgentPanel {
     if (JSON.stringify(this.menuModels()) !== before) this.scheduleBroadcast()
   }
 
-  /**
-   * Меню MODEL: варианты настройки модели агента в порядке меню драйвера (`lineup`), иначе в
-   * порядке агента; уровни усилия - варианты настройки размышления (общие у всех моделей
-   * агента); «по умолчанию» - текущая модель агента.
-   */
   private menuModels(): ModelInfo[] {
-    const model = optionOf(this.config, 'model')
-    const thought = optionOf(this.config, 'thought_level')
-    const efforts: EffortLevel[] = thought ? this.options.agent.effortsOf(thought) : []
-    const models = (model?.options ?? []).map((option) => ({
-      value: option.value,
-      displayName: option.name,
-      description: option.description ?? '',
-      efforts,
-      isDefault: option.value === model?.currentValue,
-    }))
-
-    return this.options.agent.lineup?.(models) ?? models
+    return acpMenuModels(this.options.agent, this.config)
   }
 
   /** Своё ACP у панели: id сессии даёт агент; история и повтор - процессом-каталогом. */
@@ -328,7 +341,7 @@ export class AcpPanel extends AgentPanel {
     newSessionId: () => '',
     hasJournal: (_projectPath, sessionId) => Promise.resolve(sessionId !== ''),
     journalName: async (projectPath, sessionId) => {
-      const entry = await this.catalog.find(projectPath, sessionId)
+      const entry = await this.placeOf(sessionId, projectPath).find(projectPath, sessionId)
 
       if (!entry) return undefined
 
@@ -338,13 +351,22 @@ export class AcpPanel extends AgentPanel {
       withoutRuns(
         this.options.agent.provider,
         projectPath,
-        this.catalog.history(projectPath, open),
+        this.sharing.historyWith(this.catalog, projectPath, open),
       ),
     // Форк - только целиком и только у агента, который его объявил (acp-fork.ts).
-    forkSession: (source, beforeMessageId) =>
-      forkAcpSession(this.runtime(source.id), source, beforeMessageId, (sessionId, projectPath) =>
-        this.catalog.fork(sessionId, projectPath),
-      ),
+    forkSession: async (source, beforeMessageId) => {
+      const fork = await forkAcpSession(
+        this.runtime(source.id),
+        source,
+        beforeMessageId,
+        (sessionId, projectPath) =>
+          this.placeOf(sessionId, projectPath).fork(sessionId, projectPath),
+      )
+
+      this.sharing.inheritPlace(source.sessionId, fork.sessionId)
+
+      return fork
+    },
     // Переименовать разговор у агента ACP нечем: имя живёт во вкладке IDE.
     saveTitle: () => Promise.resolve(),
     defaultMode: () => Promise.resolve('default'),
@@ -355,26 +377,10 @@ export class AcpPanel extends AgentPanel {
 
       return this.cliStatus === 'found'
     },
-    deleteSession: (_projectPath, sessionId) => this.catalog.erase(sessionId),
+    deleteSession: (projectPath, sessionId) =>
+      this.placeOf(sessionId, projectPath).erase(sessionId),
   }
 
   /** Своё ACP у действий над разговором: чего агент не умеет, окно не показывает. */
-  protected readonly ops: ConversationOps = {
-    stopped: () => undefined,
-    answerReopened: () => false,
-    options: (_runtime, options) => options,
-    sessionInfo: (runtime) => {
-      const { feed } = acpOf(runtime)
-
-      feed.builder.addNotice('session', runtime.meta.sessionId)
-      feed.flush()
-    },
-    revertChanges: () => Promise.reject(new Error('ACP: отката хода нет')),
-    stopTask: () => undefined,
-    getImage: (runtime, messageId, index) =>
-      Promise.resolve(acpOf(runtime).feed.images.get(messageId)?.[index] ?? null),
-    // Откат - только кода, обратными правками по диффам ленты (acp-rewind.ts).
-    previewRewind: (runtime, messageId) => previewAcpRewind(runtime, messageId),
-    rewind: (runtime, messageId, scope) => rewindAcp(runtime, messageId, scope),
-  }
+  protected readonly ops: ConversationOps = ACP_OPS
 }

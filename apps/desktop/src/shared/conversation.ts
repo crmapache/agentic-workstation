@@ -408,6 +408,11 @@ export type AgentPanelState = {
   builtinCommands: SlashCommand[]
   /** Каталог моделей от CLI. Пустой - CLI ещё не спрашивали, окно берёт свой список. */
   models: ModelInfo[]
+  /**
+   * Модели для работы без человека, когда они не те же: в меню чатов стоят и чужие по ключам
+   * (ADR 0309), а задания и сценарии идут только на своих.
+   */
+  runModels?: ModelInfo[] | undefined
   cli: CliStatus
   /**
    * При cli missing: CLI на месте, но ему не хватает программы - экран «не найден» говорит, что

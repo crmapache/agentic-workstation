@@ -40,7 +40,7 @@ export const codexScenarioProvider = (
     return { model: prefs.newTabModel ?? '', effort: prefs.newTabEffort ?? '' }
   }
   const ask: ConstructorParameters<typeof ProviderAuthor>[0]['ask'] = (question) =>
-    askCodexOnce(host, facts.desk.accounts.current, question)
+    askCodexOnce(host, facts.accounts.own, question)
   const author = new ProviderAuthor({
     provider: 'codex',
     ask,
@@ -49,7 +49,7 @@ export const codexScenarioProvider = (
 
   return {
     id: 'codex',
-    prepare: async () => ((await host.cli(facts.desk.accounts.current)) ? null : 'noCli'),
+    prepare: async () => ((await host.cli(facts.accounts.own)) ? null : 'noCli'),
     spawn: (spec, place, wires) => new CodexRunProcess(host, spec, place, wires),
     transcriptDirs: () => Promise.resolve([journalDir]),
     chatIdOf: async (sessionId) => (await RunJournal.open(journalDir, sessionId)).native,

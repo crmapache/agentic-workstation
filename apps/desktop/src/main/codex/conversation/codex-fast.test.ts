@@ -88,6 +88,8 @@ const makeRuntime = (env: { CONFIG_TIER?: string; FAST_OK: '0' | '1' }) => {
         env: { ...(process.env as Record<string, string>), CONFIG_TIER: '', ...env },
         version: '0.163.0',
       }),
+    remote: () => null,
+    harness: () => null,
     onFeedPatch: () => undefined,
     version: () => '0.0.0',
     model: (id) => MODELS.find((model) => (id ? model.value === id : model.isDefault)) ?? null,

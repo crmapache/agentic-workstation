@@ -26,6 +26,7 @@ import type { SearchService } from '../search/search-service'
 import type { SecretsRuntime } from '../secrets/secrets-setup'
 import type { ServiceAiService } from '../service-ai/service-ai-service'
 import type { SettingsRuntime } from '../settings-sync/settings-sync-setup'
+import type { SharingService } from '../sharing/sharing-service'
 import type { SoundsService } from '../sounds/sounds-service'
 import type { StatsService } from '../statistics/stats-service'
 import type { TaskService } from '../tasks/task-service'
@@ -75,6 +76,7 @@ import { createSearchHandlers } from './search-handlers'
 import { createSecretsHandlers } from './secrets-handlers'
 import { createServiceAiHandlers } from './service-ai-handlers'
 import { createSettingsSyncHandlers } from './settings-sync-handlers'
+import { createSharingHandlers } from './sharing-handlers'
 import { createSoundsHandlers } from './sounds-handlers'
 import { createStatisticsHandlers } from './statistics-handlers'
 import { createTasksHandlers } from './tasks-handlers'
@@ -112,6 +114,8 @@ type Services = HandlerContext & {
   stats: StatsService
   /** Remote Control: связь с телефонами через свой релей (ADR 0041). */
   remote: RemoteService
+  /** Общие аккаунты: ключи на своих провайдеров и чужие ключи (ADR 0309). */
+  sharing: SharingService
   /** Локальная история файлов (ADR 0045): версии за месяц, возврат любой. */
   history: LocalHistory
   /** Звуки IDE (ADR 0046): чем и как громко зовут разговоры. */
@@ -224,6 +228,7 @@ export const createInvokeHandlers = (services: Services): InvokeHandlers => {
     ),
     ...createStatisticsHandlers(workspace, services.stats),
     ...createRemoteHandlers(services.remote),
+    ...createSharingHandlers(services.sharing),
 
     'updates:getStatus': () => updates.getStatus(),
     'updates:check': () => updates.check(),

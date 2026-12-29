@@ -82,6 +82,13 @@ export class ServiceRows {
     if (subtype && MODEL_FALLBACK_SUBTYPES.has(subtype)) return this.applyFallback(message)
     if (subtype === 'compact_boundary') return this.finishCompact(message, at)
 
+    // Слова самой IDE посреди хода: хук человека запретил уточнение (ADR 0309).
+    if (subtype === 'aw_notice') {
+      this.host.addNotice('cli-error', stringField(message, 'text'))
+
+      return true
+    }
+
     if (message['compact_result'] !== undefined) {
       this.dropCompact()
 

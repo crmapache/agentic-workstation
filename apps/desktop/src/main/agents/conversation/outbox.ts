@@ -200,6 +200,13 @@ export class ConversationOutbox {
 
     if (!next || this.hold !== null || !this.runtime.isFree) return Promise.resolve()
 
+    // На чужой аккаунт (ADR 0309) очередь сама не уходит: она ждёт, пока человек напишет туда сам.
+    if (this.runtime.opener.isAway) {
+      this.hold = 'paused'
+
+      return Promise.resolve()
+    }
+
     return this.sendQueued(next.id)
   }
 
@@ -212,11 +219,21 @@ export class ConversationOutbox {
     return this.sendInOrder(message, 'head')
   }
 
+  /**
+   * Берёт ли идущая сессия слова посреди хода. На чужом аккаунте (ADR 0309), с которого или на который
+   * человек уже ушёл, - нет: сообщение ждёт хода на том, который он выбрал.
+   */
+  private takesWords(): boolean {
+    const { session, opener } = this.runtime
+
+    return session?.steers !== false && !(session && opener.isAway)
+  }
+
   /** Идущий ход это сообщение не возьмёт: команда CLI или сессия без слов посреди хода. */
   private waitsForTurnEnd(item: QueuedMessage): boolean {
     const { runtime } = this
 
-    return runtime.turnActive && (isSlashCommand(item.text) || runtime.session?.steers === false)
+    return runtime.turnActive && (isSlashCommand(item.text) || !this.takesWords())
   }
 
   /**
@@ -303,11 +320,12 @@ export class ConversationOutbox {
 
     const [question] = runtime.held
 
-    if (question) return runtime.answerInChat(question, message)
+    // Вопрос задал прежний аккаунт, а человек уже на другом: слова ждут хода там.
+    if (question && !runtime.opener.isAway) return runtime.answerInChat(question, message)
 
     // Сессия без слов посреди хода (агенты ACP: у `agy` второй промпт вытесняет первый) -
     // сообщение ждёт в очереди и уходит само после хода, как команда.
-    if (!runtime.isFree && runtime.session?.steers === false) return this.push(message, place)
+    if (!runtime.isFree && !this.takesWords()) return this.push(message, place)
 
     // Ждавшие не обгоняются: новое встаёт за ними, первой уходит голова очереди.
     const [head] = runtime.meta.queue
@@ -324,7 +342,8 @@ export class ConversationOutbox {
     const startsTurn = !runtime.turnActive
 
     // Новый ход - в сессию с новым конфигом и аккаунтом, если их сменили.
-    if (startsTurn) runtime.applyPendingRestart()
+    if (startsTurn && runtime.opener.isAway) await runtime.stopNow('restarted')
+    else if (startsTurn) runtime.applyPendingRestart()
 
     if (startsTurn) runtime.beginTurn()
 

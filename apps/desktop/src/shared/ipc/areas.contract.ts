@@ -71,6 +71,8 @@ import type {
   SettingsSyncInvokeContract,
 } from './settings-sync.contract'
 import { SETTINGS_SYNC_EVENTS, SETTINGS_SYNC_CHANNELS } from './settings-sync.contract'
+import type { SharingEventContract, SharingInvokeContract } from './sharing.contract'
+import { SHARING_EVENTS, SHARING_CHANNELS } from './sharing.contract'
 import type { SoundsEventContract, SoundsInvokeContract } from './sounds.contract'
 import { SOUNDS_EVENTS, SOUNDS_CHANNELS } from './sounds.contract'
 import type { StatisticsEventContract, StatisticsInvokeContract } from './statistics.contract'
@@ -114,6 +116,7 @@ export type AreaInvokeContract = AgentInvokeContract &
   ScenariosInvokeContract &
   StatisticsInvokeContract &
   RemoteInvokeContract &
+  SharingInvokeContract &
   SoundsInvokeContract &
   VoiceInvokeContract &
   WalkthroughInvokeContract &
@@ -151,6 +154,7 @@ export type AreaEventContract = AgentEventContract &
   ScenariosEventContract &
   StatisticsEventContract &
   RemoteEventContract &
+  SharingEventContract &
   SoundsEventContract &
   VoiceEventContract &
   WalkthroughEventContract &
@@ -193,6 +197,7 @@ export const AREA_CHANNELS = {
   ...SCENARIOS_CHANNELS,
   ...STATISTICS_CHANNELS,
   ...REMOTE_CHANNELS,
+  ...SHARING_CHANNELS,
   ...SOUNDS_CHANNELS,
   ...VOICE_CHANNELS,
   ...WALKTHROUGH_CHANNELS,
@@ -233,6 +238,7 @@ export const AREA_EVENTS = {
   ...SCENARIOS_EVENTS,
   ...STATISTICS_EVENTS,
   ...REMOTE_EVENTS,
+  ...SHARING_EVENTS,
   ...SOUNDS_EVENTS,
   ...VOICE_EVENTS,
   ...WALKTHROUGH_EVENTS,

@@ -1,3 +1,5 @@
+import { crossesShare, sharedKeyIdOf } from '@shared/shared-account'
+
 import type { AgentSession } from './agent-parts'
 import type { ConversationRuntime } from './conversation-runtime'
 import type { SessionRecycle } from './session-recycle'
@@ -12,12 +14,24 @@ export type AdoptSession = (session: AgentSession, accountId: string) => void
  */
 export class SessionOpening {
   private opening: Promise<AgentSession | null> | null = null
+  /** Аккаунт последней сессии; её ещё не было - null, и сравнивать не с чем. */
+  private account: string | null = null
 
   constructor(
     private readonly runtime: ConversationRuntime,
     private readonly recycle: SessionRecycle,
     private readonly adopt: AdoptSession,
   ) {}
+
+  /**
+   * Последняя сессия шла на своём аккаунте, а выбран чужой по ключу (ADR 0309), или наоборот. Дальше
+   * разговор ведёт только человек: ни очередь, ни продолжение прерванного сами туда не уходят.
+   */
+  get isAway(): boolean {
+    const { runtime, account } = this
+
+    return account !== null && crossesShare(account, runtime.host.accountId(runtime))
+  }
 
   /**
    * Лента прочитана, сессия поднята - или null и причина во вкладке.
@@ -34,6 +48,9 @@ export class SessionOpening {
 
     if (runtime.session?.isAlive) return runtime.session
 
+    // На чужом аккаунте или на пути с него: журнал прежней сессии ещё едет, а новая начнёт с него.
+    if (this.isAway || sharedKeyIdOf(runtime.accountId) !== null) await this.recycle.settled()
+
     this.opening ??= this.open().finally(() => {
       this.opening = null
     })
@@ -43,7 +60,7 @@ export class SessionOpening {
 
   private async open(): Promise<AgentSession | null> {
     const { runtime } = this
-    const accountId = runtime.host.accountId()
+    const accountId = runtime.host.accountId(runtime)
     // Сбой подготовки (файловая система, CLI) - причина во вкладке, а не повисший ход.
     const session = await runtime.host.driver.open(runtime).catch((error: unknown) => {
       console.warn('[agents] сессия разговора не поднялась', error)
@@ -58,6 +75,14 @@ export class SessionOpening {
       return null
     }
 
+    // Пока сессия поднималась, человек выбрал другой аккаунт: на прежний его слова не уйдут.
+    if (accountId !== runtime.host.accountId(runtime)) {
+      await session.stop()
+
+      return this.open()
+    }
+
+    this.account = accountId
     this.adopt(session, accountId)
 
     return session

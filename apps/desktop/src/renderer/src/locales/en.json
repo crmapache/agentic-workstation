@@ -19,6 +19,7 @@
     "sectionsLabel": "Settings sections",
     "sections": {
       "account": "Account",
+      "sharing": "Shared accounts",
       "appearance": "Appearance",
       "chat": "Chat",
       "sounds": "Sounds",
@@ -2653,6 +2654,7 @@
     "noProjectText": "{{cli}} works inside a project folder: it reads, edits and runs things there.",
     "cliMissingTitle": "{{cli}} is not installed",
     "cliMissingText": "Install it in a terminal and sign in once. The panel finds it by itself after that.",
+    "cliMissingShared": "Or work on an account someone shared with you:",
     "gitBashMissingTitle": "{{cli}} needs Git for Windows",
     "gitBashMissingText": "{{cli}} runs its commands in Git Bash. Install Git for Windows, then check again.",
     "checkAgain": "Check again",
@@ -3318,7 +3320,10 @@
         "submit": "Sign in",
         "upgrade": "Upgrade plan",
         "failed": "The sign-in didn't go through. Check the code and try again."
-      }
+      },
+      "sharedBy": "Shared by {{name}}",
+      "shared": "Shared with you",
+      "sharedShort": "Shared"
     },
     "usage": {
       "session": "5-hour",
@@ -3803,7 +3808,20 @@
       "openAgain": "Open the terminal again",
       "finish": "Finish the login in the Terminal - this screen closes by itself.",
       "noTerminal": "The Terminal would not open, and the sign-in happens in one.",
-      "orSwitch": "Or switch to another account:"
+      "orSwitch": "Or switch to another account:",
+      "shared": {
+        "closed": "This shared account is closed",
+        "version": "Update the app to go on",
+        "revoked": "Its owner revoked your key. Your chats stay here.",
+        "expired": "Your key has expired. Your chats stay here.",
+        "taken": "This key is used on another computer.",
+        "calling": "Connecting to its owner.",
+        "away": "Its owner is not online.",
+        "online": "Connecting to its owner.",
+        "paused": "Its owner paused your access.",
+        "spent": "The daily limit is used up. It resets tomorrow.",
+        "versionText": "The app here or on the other computer is too old to work together."
+      }
     },
     "cliPath": {
       "text": "The panel drives the claude CLI. If it is installed, point the panel at it - the IDE does not always see the same PATH as your terminal.",
@@ -4688,7 +4706,8 @@
       "noTools_one": "{{count}} without tools - not offered",
       "noTools_other": "{{count}} without tools - not offered",
       "credits": "Spent ${{used}} of ${{limit}}",
-      "creditsNoLimit": "Spent ${{used}}, no limit on this key"
+      "creditsNoLimit": "Spent ${{used}}, no limit on this key",
+      "shared": "Shared with you"
     },
     "menu": {
       "rowLabel": "Connections",
@@ -6249,6 +6268,94 @@
     "empty": {
       "title": "Nothing here yet",
       "search": "Nothing matches the search"
+    }
+  },
+  "sharing": {
+    "description": "Let someone work through your AI account, or use theirs with a key.",
+    "defaultAccount": "Default sign-in",
+    "goneAccount": "Removed account",
+    "notKept": "This computer can't store secrets, so shared accounts last until the app is closed.",
+    "help": {
+      "label": "How shared accounts work",
+      "title": "Shared accounts",
+      "text": "Create a key for one of your accounts and send it to a friend who has Agentic Workstation. The agent runs on this computer and on your account. Your friend sees the whole chat, and the files, commands, instructions, skills and connectors are theirs. With open models only the requests to the model come here.\n\nThe key works on the first computer that uses it, so it can't be passed on. This computer has to be on, with the app open.\n\nYour own setup stays yours: your friend's agent can't read your files, run commands here or use your connectors. It can know the email of the account, though: the AI tool tells the model which account it works on.\n\nTrust goes both ways. Chats pass through the computer that shares the account, and the agent it runs works on the friend's computer. Commands, connectors and changes outside the chosen permission mode wait for your friend's yes, and Auto mode there means accepting edits only. Codex asks through your computer, so there your friend trusts it.\n\nScenarios, tasks and other work without a person always stay on your friend's own accounts. Hooks of your friend run with Claude Code and open models. Chats with Claude Code and Codex stay with your friend after you revoke the key; Kimi Code and Antigravity keep them only here, and such a chat always goes on where it started.\n\nTo work on an account someone shared with you, add the key here and pick the account in the panel of that provider."
+    },
+    "issue": {
+      "title": "Share an account",
+      "account": "Account",
+      "accountText": "Chats of your friend run on it.",
+      "label": "For",
+      "labelText": "Only you see this name.",
+      "labelPlaceholder": "Name",
+      "expires": "Expires",
+      "expiresText": "The key stops working after that.",
+      "never": "Never",
+      "days_one": "In {{count}} day",
+      "days_other": "In {{count}} days",
+      "daily": "Daily limit",
+      "dailyText": "New answers wait until the next day.",
+      "noLimit": "No limit",
+      "tokens": "{{tokens}} tokens",
+      "create": "Create key",
+      "nothing": "Sign in to an account in one of the panels first."
+    },
+    "newKey": {
+      "title": "Key for {{name}}",
+      "text": "Copy it now: the app shows it only once.",
+      "copy": "Copy key",
+      "done": "Done"
+    },
+    "keys": {
+      "title": "Keys you gave",
+      "today_one": "{{count}} answer today, {{tokens}} tokens",
+      "today_other": "{{count}} answers today, {{tokens}} tokens",
+      "limit": "limit {{tokens}} a day",
+      "todayTokens": "{{tokens}} tokens today",
+      "total": "{{tokens}} tokens in total",
+      "until": "until {{date}}",
+      "seen": "last online {{date}}",
+      "replaced": "Someone else is signed in to this account now. Resume to share it.",
+      "pause": "Pause",
+      "resume": "Resume",
+      "revoke": "Revoke",
+      "revokeTitle": "Revoke this key?",
+      "revokeNote": "Access stops at once, even in the middle of an answer. To share again, create a new key.",
+      "states": {
+        "waiting": "Not used yet",
+        "offline": "Offline",
+        "online": "Online",
+        "paused": "Paused",
+        "spent": "Limit reached",
+        "expired": "Expired"
+      }
+    },
+    "joined": {
+      "title": "Accounts shared with you",
+      "from": "From {{name}}",
+      "unknown": "Not connected yet",
+      "field": "Key",
+      "placeholder": "Paste a key",
+      "add": "Add",
+      "remove": "Remove",
+      "retry": "Try again",
+      "states": {
+        "calling": "Connecting",
+        "away": "Not online",
+        "online": "Online",
+        "paused": "Paused",
+        "spent": "Limit reached",
+        "revoked": "Revoked",
+        "expired": "Expired",
+        "taken": "Used on another computer",
+        "version": "Needs an update"
+      },
+      "faults": {
+        "not-a-key": "This isn't a key from Agentic Workstation.",
+        "broken": "The key is incomplete. Copy it again.",
+        "newer": "This key needs a newer version of the app.",
+        "known": "You already added this key.",
+        "own": "This is your own key. Send it to a friend."
+      }
     }
   }
 }

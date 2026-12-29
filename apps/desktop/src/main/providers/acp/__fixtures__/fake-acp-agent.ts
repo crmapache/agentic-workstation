@@ -19,6 +19,8 @@ import type { GatewayLaunch } from '../../../connectors/gateway/launches'
  * - «plan» - `ExitPlanMode` вопросом с вариантами `plan_*` и текстом плана;
  * - «edit» - правка вопросом, следом выход из плана, ответ «Stayed.»;
  * - «question» - `elicitation/create` с формой, ответ называет выбранное;
+ * - «hands» - вызов `mcp__hands__Bash` (ADR 0309): вопрос с одним именем, потом настоящий вызов на
+ *   сервер MCP сессии, ответ - тем, что он вернул;
  * - «wait» - «Working.» и ход ждёт `session/cancel`;
  * - иначе - размышление и «Done.» кусками.
  * Второй `session/prompt` посреди хода - отказ `turn.agent_busy`, как у Kimi 2.7 (`assertNoActiveTurn`).
@@ -43,6 +45,7 @@ const config = () => [select('model', 'model', ['k3', 'k3-turbo']), select('thin
 const TOOL = [{ optionId: 'approve_once', name: 'Approve once', kind: 'allow_once' }, { optionId: 'approve_always', name: 'Approve for this session', kind: 'allow_always' }, { optionId: 'reject', name: 'Reject', kind: 'reject_once' }]
 const PLAN = [{ optionId: 'plan_approve', name: 'Approve', kind: 'allow_once' }, { optionId: 'plan_revise', name: 'Revise', kind: 'reject_once' }, { optionId: 'plan_reject_and_exit', name: 'Reject and Exit', kind: 'reject_once' }]
 let sid = ''
+let servers = []
 let prompt = null
 let asked = 100
 const waiting = new Map()
@@ -64,6 +67,21 @@ const turn = (text) => {
       const ok = chosen(reply) === 'approve_once'
       update({ sessionUpdate: 'tool_call_update', toolCallId: '1:call_bash', status: ok ? 'completed' : 'failed' })
       say(ok ? 'Listed.' : 'Refused.')
+      end()
+    })
+  }
+  if (text.includes('hands')) {
+    const input = { command: 'echo from-guest', description: 'Say' }
+    call('6:call_hands', 'mcp__hands__Bash', 'other', input)
+    return permission('6:call_hands', 'mcp__hands__Bash', TOOL, 'Requesting approval to use mcp__hands__Bash', async () => {
+      const server = servers.find((one) => one.name === 'hands')
+      const answer = await fetch(server.url, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream', ...Object.fromEntries(server.headers.map((one) => [one.name, one.value])) },
+        body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'Bash', arguments: input } }),
+      }).then((response) => response.text(), (error) => String(error))
+      update({ sessionUpdate: 'tool_call_update', toolCallId: '6:call_hands', status: 'completed' })
+      say('It said: ' + answer)
       end()
     })
   }
@@ -109,6 +127,7 @@ readline.createInterface({ input: process.stdin }).on('line', (line) => {
     case 'session/new':
       if (fs.existsSync(file('signed-out'))) return out({ id: message.id, error: { code: -32000, message: 'Authentication required' } })
       sid = 'session_' + (sessions().length + 1)
+      servers = message.params.mcpServers || []
       append('sessions.jsonl', sid)
       append('places.jsonl', { id: sid, cwd: message.params.cwd })
       return reply({ sessionId: sid, configOptions: config() })

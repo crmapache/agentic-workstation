@@ -14,6 +14,7 @@ import { useProvidersSync } from '../../state/providers.queries'
 import { useScenariosSync } from '../../state/scenarios.queries'
 import { useServiceAiSync } from '../../state/service-ai.queries'
 import { useSettingsSyncEvents } from '../../state/settings-sync.queries'
+import { useSharingSync } from '../../state/sharing.queries'
 import { useSoundsSync } from '../../state/sounds.queries'
 import { useStatisticsSync } from '../../state/statistics.queries'
 import { useTasksSync } from '../../state/tasks.queries'
@@ -62,6 +63,7 @@ export const MainProcessSync = () => {
   useTerminalSync()
   useScenariosSync()
   useRemoteSync()
+  useSharingSync()
   useStatisticsSync()
   useSoundsSync()
   useMemorySaverSync()

@@ -158,6 +158,8 @@ export class CarryOnDesk {
     const { id } = runtime.meta
     const owed = this.owed.get(id)
 
+    // Человек ушёл на чужой аккаунт или с него: туда разговор ведёт он сам, а не панель.
+    if (owed && runtime.opener.isAway) return this.drop(id)
     if (!owed || !isDue(owed, now) || runtime.isDisposed || !runtime.isFree) return
 
     this.owed.delete(id)

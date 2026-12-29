@@ -69,7 +69,7 @@ export const routeUpdate = (session: AcpSession, params: unknown): void => {
       return
     case 'session_info_update':
       // Агент с `title` шлёт здесь начало сообщения, а не имя (Kimi): имя спрашивается отдельно.
-      if (host.agent.title) return
+      if (acpOf(runtime).agent.title) return
       if (update.title && outranks('llm', runtime.meta.titleSource)) {
         runtime.update({ title: update.title, titleSource: 'llm' })
       }
@@ -77,9 +77,9 @@ export const routeUpdate = (session: AcpSession, params: unknown): void => {
     case 'current_mode_update': {
       // Режим вкладки и так переводится в присланный (у `agy` «без вопросов» - флаг процесса,
       // а режим ACP при нём обычный): вкладку не трогать.
-      if (host.agent.modeOf(runtime.meta.permissionMode) === update.currentModeId) return
+      if (acpOf(runtime).agent.modeOf(runtime.meta.permissionMode) === update.currentModeId) return
 
-      const mode = host.agent.modeFrom(update.currentModeId)
+      const mode = acpOf(runtime).agent.modeFrom(update.currentModeId)
 
       if (mode && mode !== runtime.meta.permissionMode) runtime.update({ permissionMode: mode })
       return
@@ -113,9 +113,9 @@ const askPermission = async (
   request: AcpPermissionRequest,
 ): Promise<unknown> => {
   const { runtime } = session
-  const { feed, host } = acpOf(runtime)
+  const { feed } = acpOf(runtime)
   const { toolCallId } = request.toolCall
-  const toolUseId = host.agent.toolId(toolCallId)
+  const toolUseId = acpOf(runtime).agent.toolId(toolCallId)
 
   const diffs = (request.toolCall.content ?? []).filter((one) => one.type === 'diff')
 

@@ -39,6 +39,7 @@ import { runProviders } from './providers/run-providers'
 import { SearchService } from './search/search-service'
 import { ServiceAiService } from './service-ai/service-ai-service'
 import { connectSettings } from './settings-sync/settings-sync-setup'
+import { startSharing } from './sharing/sharing-setup'
 import { SoundsService } from './sounds/sounds-service'
 import { JsonFile } from './storage/json-file'
 import { createTerminalService } from './terminal/terminal-setup'
@@ -177,6 +178,10 @@ const bootstrap = async () => {
   })
 
   attachGateway(providerPanels, connectors)
+
+  // Общие аккаунты (ADR 0309): после шлюза - чужой аккаунт в работе сразу поднимает каталог.
+  const sharing = await startSharing({ userData, panels: providerPanels, connectors })
+
   // Поиск по разговорам панели (main/claude/search): поднимается после разговоров.
   const { search: conversationSearch, projectsChanged: searchProjects } = startConversationSearch({
     userData: app.getPath('userData'),
@@ -261,6 +266,7 @@ const bootstrap = async () => {
 
   const services = {
     ...featureServices(features),
+    sharing,
     serviceAi,
     cliUpdates,
     workspace,
@@ -309,6 +315,8 @@ const bootstrap = async () => {
         settleWrites(),
         terminals.shutdown(),
       ])
+      // Связь с гостями и хозяевами - после разговоров: последние строки агентов ещё в пути.
+      await sharing.shutdown()
       // История - после записей: возврат версии, идущий в эту секунду, ещё сверяется.
       await history.close()
       // Шлюз - после процессов разговоров: они ходят в него до последнего хода.

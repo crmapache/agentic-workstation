@@ -108,6 +108,7 @@ const makeRuntime = (
     onUsageHint: () => undefined,
     onCall: () => undefined,
     mcpConfig: () => Promise.resolve(null),
+    remote: () => null,
     contextWindow: () => chosen.window,
   }
   const runtime = new ConversationRuntime(

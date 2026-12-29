@@ -2,6 +2,8 @@ import { stat } from 'node:fs/promises'
 
 import { CODEX_CLIENT } from '../codex.constants'
 import { AppServerProcess } from '../app-server/app-server-process'
+import type { CodexCli } from '../cli/codex-locator'
+import type { ChildSpec, LineTransport } from '../../process/line-transport'
 import type { AgentDriver } from '../../agents/conversation/agent-parts'
 import type { ConversationRuntime } from '../../agents/conversation/conversation-runtime'
 import type { GatewayLaunch } from '../../connectors/gateway/launches'
@@ -26,6 +28,33 @@ const connectorsLaunch = (runtime: ConversationRuntime): GatewayLaunch | null =>
   if (launch) runtime.attachConnectors(launch)
 
   return launch
+}
+
+/** Свой процесс Codex: коннекторы - флагами, ключ шлюза - в окружении. */
+const localProcess = async (
+  runtime: ConversationRuntime,
+  cli: CodexCli,
+  connectors: GatewayLaunch | null,
+): Promise<ChildSpec> => ({
+  binary: cli.binary,
+  args: connectorArgs(connectors?.servers ?? [], await codexOf(runtime).host.userMcpServers(), {
+    allowed: connectors?.allowed,
+  }),
+  cwd: runtime.meta.projectPath,
+  env: connectors ? { ...cli.env, [GATEWAY_TOKEN_ENV]: connectors.token } : cli.env,
+})
+
+/** Процесс у хозяина не поднялся - ключ шлюза, выданный ему, отзывается. */
+const released = async (
+  remote: Promise<LineTransport>,
+  connectors: GatewayLaunch | null,
+): Promise<LineTransport> => {
+  try {
+    return await remote
+  } catch (error) {
+    connectors?.release()
+    throw error
+  }
 }
 
 /**
@@ -62,17 +91,17 @@ export const codexDriver = (host: () => CodexHost): AgentDriver => ({
 
     let session: CodexSession | null = null
     const connectors = connectorsLaunch(runtime)
-    const userServers = await codex.host.userMcpServers()
+    const client = { ...CODEX_CLIENT, version: codex.host.version() }
+    const remote = codex.host.remote({
+      cli,
+      connectors,
+      projectPath: runtime.meta.projectPath,
+      threadId: runtime.meta.sessionId || (runtime.meta.fork?.sourceSessionId ?? null),
+    })
     const server = new AppServerProcess(
-      {
-        binary: cli.binary,
-        args: connectorArgs(connectors?.servers ?? [], userServers, {
-          allowed: connectors?.allowed,
-        }),
-        cwd: runtime.meta.projectPath,
-        env: connectors ? { ...cli.env, [GATEWAY_TOKEN_ENV]: connectors.token } : cli.env,
-        client: { ...CODEX_CLIENT, version: codex.host.version() },
-      },
+      remote
+        ? { client, lines: await released(remote, connectors) }
+        : { client, ...(await localProcess(runtime, cli, connectors)) },
       {
         onNotification: (method, params) => session?.handleNotification(method, params),
         onServerRequest: (id, method, params) => session?.handleServerRequest(id, method, params),

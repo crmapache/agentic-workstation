@@ -1,11 +1,17 @@
 import { useMemo } from 'react'
 
+import type { ToolInput } from '@shared/conversation-feed'
+
 import { PREVIEW_DIFF_ROWS } from '../PermissionPrompt.constants'
 import styles from '../PermissionPrompt.module.scss'
 import type { PermissionPreviewProps } from '../PermissionPrompt.types'
 import { editRows } from '../../diff.utils'
 import { inputText } from '../../panel.utils'
 import { DiffView } from '../../DiffView/DiffView'
+
+/** Адрес показывается адресом, только когда кроме него ничего нет: решать по одному полю нельзя. */
+const wholeInput = (input: ToolInput): string =>
+  (Object.keys(input).length === 1 && inputText(input, 'url')) || JSON.stringify(input, null, 2)
 
 /**
  * Что именно разрешают: команда целиком (и у наблюдателя), дифф правки, адрес. Решать надо
@@ -36,9 +42,7 @@ export const PermissionPreview = ({ request }: PermissionPreviewProps) => {
 
   return (
     <pre className={styles.command}>
-      {action.kind === 'web'
-        ? action.target
-        : inputText(input, 'url') || JSON.stringify(input, null, 2)}
+      {action.kind === 'web' ? action.target : wholeInput(input)}
     </pre>
   )
 }

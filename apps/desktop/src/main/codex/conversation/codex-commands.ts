@@ -55,3 +55,10 @@ export const skillsFromList = (result: unknown): CodexSkill[] => {
 /** Навыки - командами «/» проекта: их показывает подсказка поля. */
 export const skillCommands = (skills: readonly CodexSkill[]): SlashCommand[] =>
   skills.map((skill) => ({ name: skill.name, description: skill.description, argumentHint: '' }))
+
+/** Скилл элементом ввода: Codex читает его файл сам. */
+export const skillItem = ({ name, path }: CodexSkill) => ({ type: 'skill', name, path })
+
+/** То же словами - агенту у хозяина (ADR 0309): файл лежит у гостя, и читает его он своими руками. */
+export const skillRequest = ({ name, path }: CodexSkill): string =>
+  `Use the skill "${name}": read ${path} first and follow it.`

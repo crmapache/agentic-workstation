@@ -1,5 +1,6 @@
 import { stat } from 'node:fs/promises'
 
+import type { RemoteClaude } from '../accounts/claude-sharing'
 import { buildLaunchArgs } from '../cli/cli-args'
 import type { ClaudeCli } from '../cli/cli-locator'
 import { CliProcess } from '../cli/cli-process'
@@ -56,6 +57,35 @@ export const connectorsLaunch = async (
   return launch
 }
 
+/** Разговор на чужом аккаунте (ADR 0309): процесс у хозяина, запуск собрал он. */
+const openRemote = (
+  runtime: ConversationRuntime,
+  cli: ClaudeCli,
+  { lines, release }: RemoteClaude,
+): ClaudeSession => {
+  const claude = claudeOf(runtime)
+  let session: ClaudeSession | null = null
+  const process = new CliProcess(
+    { lines },
+    {
+      onMessage: (message) => session?.handleMessage(message),
+      onControlRequest: (request) => session?.handleControlRequest(request),
+      onExit: (code, stderrTail) => {
+        release()
+        session?.handleExit(code, stderrTail)
+        claude.host.panel?.exited(runtime, process)
+      },
+    },
+  )
+
+  session = new ClaudeSession(runtime, process)
+  session.state.askedWindow = windowFor(claude.host.contextWindow(), cli.features)
+
+  if (runtime.meta.fastMode) process.control(fastModeRequest(true)).catch(() => undefined)
+
+  return session
+}
+
 /**
  * Сессия Claude для разговора; null - папки проекта больше нет. Транскрипт сессии уже
  * есть - продолжить её (--resume), нет - начать с нашим id (--session-id), а
@@ -81,7 +111,11 @@ export const openClaudeSession = async (
 
   // Модель - к тому, что аккаунт умеет, до подъёма: CLI не отказывает в чужой модели на
   // старте, а падает на первом сообщении. Аргументы ниже читают её уже исправленной.
-  claude.host.panel?.launching(runtime, claude.host.accountId())
+  claude.host.panel?.launching(runtime, claude.host.accountId(runtime))
+
+  const remote = await claude.host.remote(runtime)
+
+  if (remote) return openRemote(runtime, cli, remote)
 
   const checkpoints = await fileCheckpointing(meta.projectPath)
   const connectors = await connectorsLaunch(runtime)
@@ -140,7 +174,7 @@ export const openClaudeSession = async (
   // CLI кладёт `env` репозитория поверх окружения процесса: выбранный в панели аккаунт
   // молча не в деле - лента говорит об этом строкой SETTINGS. На обычном входе это просто
   // то, как устроен проект (как в ACC).
-  if (claude.host.accountId() !== '') {
+  if (claude.host.accountId(runtime) !== '') {
     claude.feed.builder.noteOutranked(await repositoryOverrides(meta.projectPath))
   }
 

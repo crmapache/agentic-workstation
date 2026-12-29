@@ -10,6 +10,7 @@ import { GIT_BASH_INSTALL, INSTALL_COMMANDS, INSTALL_LANGUAGE } from './CliMissi
 import { useCliRecheck } from './CliMissing.hooks'
 import styles from './CliMissing.module.scss'
 import { CliPathForm } from './parts/CliPathForm'
+import { SharedInstead } from './parts/SharedInstead'
 
 /**
  * CLI провайдера не нашёлся (как в ACC): «не нашёлся» и «не установлен» - не одно и то же,
@@ -38,6 +39,7 @@ export const CliMissing = () => {
             language={INSTALL_LANGUAGE}
           />
           {hasPath && <CliPathForm />}
+          <SharedInstead />
           <Button variant="ghost" icon={RotateCw} onClick={recheck}>
             {t('agentPanel.checkAgain')}
           </Button>

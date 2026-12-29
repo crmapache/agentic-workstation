@@ -2,6 +2,8 @@ import { join } from 'node:path'
 
 import { app } from 'electron'
 
+import { IS_MAC } from './platform'
+
 /**
  * Папка отдельного профиля: своё состояние (userData) и свои журналы. Нужна, чтобы
  * собранную IDE можно было запустить рядом с установленной и не задеть её -
@@ -12,12 +14,29 @@ export const PROFILE_DIR_ENV = 'AGENTIC_WORKSTATION_PROFILE_DIR'
 /**
  * Окно копии, которую поднимает агент (scripts/agent-window.sh, scripts/update-e2e.sh), встаёт
  * сбоку: на мониторе, где человека нет, и без фокуса. Иначе каждая проверка агента выскакивала
- * поверх его работы (просьба владельца 2026-11-25). Значение - «1».
+ * поверх его работы (просьба владельца 2026-11-25). «1» - окно сбоку, «hidden» - окна не видно
+ * вовсе, и значка в Dock нет: на одном мониторе и сбоку ему негде встать (2026-12-29).
  */
 export const WINDOW_ASIDE_ENV = 'AGENTIC_WORKSTATION_WINDOW_ASIDE'
 
 /** Копия, которую поднял агент: её окно - сбоку, и после самообновления тоже. */
-export const isWindowAside = (): boolean => process.env[WINDOW_ASIDE_ENV] === '1'
+export const isWindowAside = (): boolean =>
+  process.env[WINDOW_ASIDE_ENV] === '1' || isWindowHidden()
+
+/** Окно копии не показывать: агент смотрит на него только через порт отладки. */
+export const isWindowHidden = (): boolean => process.env[WINDOW_ASIDE_ENV] === 'hidden'
+
+/**
+ * Копия агента падает молча: в журнал и на выход. Без своего обработчика Electron показывает
+ * системное окно «A JavaScript error occurred» поверх работы человека, и оно же не даёт копии
+ * закрыться.
+ */
+const failQuietly = (): void => {
+  process.on('uncaughtException', (error) => {
+    console.error('[app] копия агента упала:', error)
+    app.exit(1)
+  })
+}
 
 /**
  * С чем открыть новую версию после самообновления: тот же профиль и то же окно сбоку, что у
@@ -25,7 +44,7 @@ export const isWindowAside = (): boolean => process.env[WINDOW_ASIDE_ENV] === '1
  */
 export const relaunchEnvOf = (profileDir: string | undefined): string[] => [
   ...(profileDir ? [`${PROFILE_DIR_ENV}=${profileDir}`] : []),
-  ...(isWindowAside() ? [`${WINDOW_ASIDE_ENV}=1`] : []),
+  ...(isWindowAside() ? [`${WINDOW_ASIDE_ENV}=${isWindowHidden() ? 'hidden' : '1'}`] : []),
 ]
 
 /**
@@ -38,6 +57,10 @@ export const relaunchEnvOf = (profileDir: string | undefined): string[] => [
  */
 export const applyAppProfile = (): string | undefined => {
   const profileDir = process.env[PROFILE_DIR_ENV]
+
+  if (isWindowAside()) failQuietly()
+  // Без политики приложения копия прыгала бы в Dock и попадала в переключатель окон.
+  if (isWindowHidden() && IS_MAC) app.setActivationPolicy('accessory')
 
   if (profileDir) {
     app.setPath('userData', join(profileDir, 'user-data'))

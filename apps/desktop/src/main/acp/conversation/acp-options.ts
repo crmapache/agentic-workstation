@@ -83,7 +83,7 @@ export const applyChoice = async (
 /** Настройки разговора вкладки - сессии агента перед ходом. */
 export const applySettings = (session: AcpSession): Promise<void> => {
   const { meta } = session.runtime
-  const { agent } = acpOf(session.runtime).host
+  const { agent } = acpOf(session.runtime)
 
   return applyChoice(
     {

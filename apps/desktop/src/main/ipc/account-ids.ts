@@ -1,13 +1,22 @@
+import { sharedKeyIdOf } from '@shared/shared-account'
+
+import { isAddress } from '@agentic-workstation/remote-protocol/frame'
+
 import { assertString } from './validate'
 
 /** Больше аккаунтов за раз окно не спрашивает: столько не бывает на экране. */
 const MAX_USAGE_ACCOUNTS = 32
 
-/** id аккаунта: свой (16 hex) или пустой - обычный вход (у Codex - единственный). */
+/**
+ * id аккаунта: свой (16 hex), чужой по ключу (`shared:` и id ключа, ADR 0309) или пустой - обычный
+ * вход.
+ */
 export const assertAccountId = (value: unknown): string => {
   assertString(value, 'accountId')
 
-  if (value !== '' && !/^[0-9a-f]{16}$/.test(value)) throw new Error('Недопустимый id аккаунта')
+  const isKnown = value === '' || /^[0-9a-f]{16}$/.test(value) || isAddress(sharedKeyIdOf(value))
+
+  if (!isKnown) throw new Error('Недопустимый id аккаунта')
 
   return value
 }

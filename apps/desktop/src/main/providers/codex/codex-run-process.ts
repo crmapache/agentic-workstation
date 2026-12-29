@@ -15,7 +15,7 @@ import { RunJournal } from '../run-stream/run-journal'
 import { runModeOf } from '../run-stream/run-modes'
 import { CODEX_CLIENT } from '../../codex/codex.constants'
 import type { RpcId } from '../../process/rpc-lines'
-import type { CodexAccountDesk } from '../../codex/account/codex-account-desk'
+import type { CodexAccounts } from '../../codex/account/codex-accounts'
 import { refuseUnknown, AppServerProcess } from '../../codex/app-server/app-server-process'
 import type { CodexCli } from '../../codex/cli/codex-locator'
 import type { UserServer } from '../../codex/conversation/codex-connectors'
@@ -55,7 +55,7 @@ export type CodexRunHost = {
  * аккаунты и смену аккаунта в работе - прогон идёт за ней (codex-run-accounts.ts).
  */
 export type CodexRunFacts = Omit<CodexRunHost, 'journalDir'> & {
-  desk: Pick<CodexAccountDesk, 'accounts'>
+  accounts: CodexAccounts
   /** Страница ходов потока - журналу шага в окне. */
   turns: CodexHistory['turns']
   /** Позвать listener, когда человек сменит аккаунт в работе. */

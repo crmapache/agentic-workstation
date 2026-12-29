@@ -19,6 +19,19 @@ export type FoundItem = Omit<HarnessItem, 'id' | 'sharedWith' | 'card' | 'freshn
    * старшинству уровней провайдера. null - не перекрывается (инструкции и хуки работают все).
    */
   slot: string | null
+  /** Хук-команда целиком: её запускает и сама IDE, для чата на чужом аккаунте (ADR 0309). */
+  hook?: FoundHook | undefined
+}
+
+export type FoundHook = {
+  event: string
+  matcher: string
+  command: string
+  timeoutMs: number
+  /** Папка плагина, на которую ссылается команда. */
+  vars: Readonly<Record<string, string>>
+  /** Правило `if`: `Bash(git *)`; пусто - без условия. */
+  only: string
 }
 
 /** Коннектор IDE, видимый в проекте: у всех провайдеров он - уровень IDE. */

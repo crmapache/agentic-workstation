@@ -64,7 +64,7 @@ export class ConversationRuntime {
    */
   readonly recycle = new SessionRecycle(this, () => this.letGo())
   /** Подъём сессии: одна на разговор, сколько бы её ни просили разом. */
-  private readonly opener = new SessionOpening(this, this.recycle, (session, accountId) => {
+  readonly opener = new SessionOpening(this, this.recycle, (session, accountId) => {
     this.accountId = accountId
     this.current = session
     this.update({ error: null })

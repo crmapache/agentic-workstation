@@ -1,9 +1,11 @@
 import type { AccountUsage } from '@shared/account-usage'
 import type { AccountsState } from '@shared/accounts'
+import { sharedKeyIdOf } from '@shared/shared-account'
 
 import { USAGE_MIN_MS } from '../codex.constants'
 import type { CodexAccount } from '../catalog/catalog-shapes'
 import type { CodexCatalog } from '../catalog/codex-catalog'
+import type { SharedAccounts } from '../../sharing/guest/shared-accounts'
 import type { CodexAccounts } from './codex-accounts'
 import { CodexSignIn } from './codex-sign-in'
 
@@ -21,6 +23,8 @@ export type AccountDeskHost = {
   /** Аккаунт в работе сменился или вошёл заново: каталог и разговоры - на нём. */
   accountChanged: () => Promise<void>
   cliFound: () => boolean
+  /** Чужие аккаунты по ключам (ADR 0309): стоят в списке после своих. */
+  shared: SharedAccounts
 }
 
 /** Идущий вход: в какой аккаунт и его поток (у нового - свой каталог). */
@@ -68,6 +72,20 @@ export class CodexAccountDesk {
     if (row && facts && (row.email !== facts.email || row.plan !== facts.plan)) {
       this.accounts.remember(row.id, { email: facts.email, plan: facts.plan })
     }
+  }
+
+  /**
+   * Чужие аккаунты поменялись: ключ, на котором шла работа, убрали - работа на обычный вход; хозяин
+   * вышел на связь - каталог спрашивается заново.
+   */
+  sharedChanged(): Promise<void> {
+    return this.serial(async () => {
+      const { current } = this.accounts
+
+      if (sharedKeyIdOf(current) !== null && !this.host.shared.has(current)) {
+        await this.selectNow('')
+      } else this.host.changed()
+    })
   }
 
   /** Уведомление каталога аккаунта в работе: конец входа в него. */
@@ -175,21 +193,24 @@ export class CodexAccountDesk {
 
     return {
       current,
-      accounts: this.accounts.list.map((row) => ({
-        ...row,
-        ...(row.id === current && this.live
-          ? { email: this.live.email, plan: this.live.plan }
-          : {}),
-        signedIn:
-          row.id === current
-            ? this.host.cliFound() && this.live !== undefined
-              ? this.live !== null
-              : null
-            : row.email
-              ? true
-              : null,
-        external: false,
-      })),
+      accounts: [
+        ...this.accounts.list.map((row) => ({
+          ...row,
+          ...(row.id === current && this.live
+            ? { email: this.live.email, plan: this.live.plan }
+            : {}),
+          signedIn:
+            row.id === current
+              ? this.host.cliFound() && this.live !== undefined
+                ? this.live !== null
+                : null
+              : row.email
+                ? true
+                : null,
+          external: false,
+        })),
+        ...this.host.shared.rows,
+      ],
       importable: [],
       signingIn: this.flow?.signIn.isWaiting ? this.flow.accountId : null,
       lastOutcome: this.flow?.signIn.outcome ?? this.outcome,
@@ -237,7 +258,7 @@ export class CodexAccountDesk {
   }
 
   private async selectNow(accountId: string): Promise<void> {
-    if (!this.accounts.find(accountId)) return
+    if (!this.accounts.find(accountId) && !this.host.shared.has(accountId)) return
 
     this.accounts.select(accountId)
     this.live = undefined

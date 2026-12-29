@@ -226,7 +226,10 @@ export class PanelDesk implements PanelHooks {
   /** Выйти из обычного входа - и перейти на соседний вошедший аккаунт, если он есть. */
   async logout(): Promise<void> {
     const { accounts } = this.service
-    const next = accounts.view.accounts.find((row) => row.id !== '' && row.signedIn === true)
+    const next = accounts.view.accounts.find(
+      // На чужой по ключу (ADR 0309) чаты сами не уходят никогда: его выбирает человек.
+      (row) => row.id !== '' && row.signedIn === true && !row.shared,
+    )
     // Каталог соседа - заранее, вместе с выходом: выход и переход идут подряд, без экрана входа.
     const learning = next ? this.accountModels.learnBeforeSwitch(next.id) : null
 

@@ -18,8 +18,9 @@ import { voiceNote } from '../../agents/conversation/voice-note'
 import { takeZoneNote } from '../../agents/conversation/zone-note'
 import { releasedBriefing, takeReleasedFrame } from '../../agents/history/released-runs'
 import { askTabTitle } from '../../agents/tabs/model-title'
+import { harnessBriefing } from '../../sharing/harness/guest-harness'
 import type { CodexSkill, CodexCommand } from './codex-commands'
-import { commandOf, skillCommands, skillsFromList } from './codex-commands'
+import { commandOf, skillItem, skillRequest, skillCommands, skillsFromList } from './codex-commands'
 import { codexOf } from './codex-conversation'
 import { tierOf, tierField, fastReportOf, noteFastReport } from './codex-fast'
 import type { CodexChoice, CodexWorkspace } from './codex-modes'
@@ -94,6 +95,8 @@ export class CodexSession implements AgentSession {
   skills: readonly CodexSkill[] = []
   /** Сообщение, которым начнётся ход, - в журнал ходов, когда Codex назовёт ход. */
   startingMessage = ''
+  /** Процесс у хозяина чужого аккаунта (ADR 0309): скилла по пути он не откроет. */
+  private isRemote = false
   /** План, предложенный в идущем ходе режима плана: в конце хода он станет вопросом. */
   proposedPlan: ProposedPlan | null = null
   /** Модель и усилие по умолчанию из настроек Codex для проекта - на «по умолчанию» вкладки. */
@@ -130,6 +133,7 @@ export class CodexSession implements AgentSession {
   async begin(): Promise<void> {
     const { meta } = this.runtime
     const policy = policyFor(meta.permissionMode)
+    const harness = await codexOf(this.runtime).host.harness(meta.projectPath)
     const common = {
       cwd: meta.projectPath,
       model: meta.model,
@@ -138,7 +142,12 @@ export class CodexSession implements AgentSession {
       ...tierField(meta.fastMode),
       // Пояс человека; у потока прогона IDE, открытого чатом, указания его роли заменяются ещё и
       // снятием роли.
-      developerInstructions: withLocalTime(releasedBriefing(meta.sessionId)),
+      developerInstructions: [
+        withLocalTime(releasedBriefing(meta.sessionId)),
+        harness ? harnessBriefing(harness) : '',
+      ]
+        .filter(Boolean)
+        .join('\n\n'),
     }
     const { fork } = meta
     const reply = meta.sessionId
@@ -174,9 +183,12 @@ export class CodexSession implements AgentSession {
       this.workspace = workspaceFromConfig(config)
     }
     // Навыки - командами «/» проекта; не прочлись - подсказка просто без них.
-    this.skills = skillsFromList(
-      await this.server.request('skills/list', { cwds: [meta.projectPath] }).catch(() => null),
-    )
+    this.isRemote = harness !== null
+    this.skills =
+      harness?.skills ??
+      skillsFromList(
+        await this.server.request('skills/list', { cwds: [meta.projectPath] }).catch(() => null),
+      )
     codexOf(this.runtime).host.onCommands(meta.projectPath, skillCommands(this.skills))
     this.reportFast()
   }
@@ -224,7 +236,7 @@ export class CodexSession implements AgentSession {
     const input =
       command?.kind === 'skill'
         ? [
-            { type: 'skill', name: command.skill.name, path: command.skill.path },
+            this.isRemote ? textItem(skillRequest(command.skill)) : skillItem(command.skill),
             ...inputOf(
               [shell, command.rest].filter(Boolean).join('\n\n'),
               message,

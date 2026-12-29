@@ -129,7 +129,7 @@ export type AgentHost = {
   /** Миниатюра картинки сообщения для ленты (data URL) - делает Electron. */
   thumbnail: (image: ImageAttachment) => string
   /** Аккаунт, на котором сейчас поднимаются сессии разговоров. */
-  accountId: () => string
+  accountId: (runtime: ConversationRuntime) => string
   /**
    * Разговор позвал человека: вопрос, конец хода, лимит, поломка (звук и свечение
    * вкладки). key - у повода, который CLI повторяет (лимит того же окна): зовёт раз.

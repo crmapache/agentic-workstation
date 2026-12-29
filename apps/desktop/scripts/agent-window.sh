@@ -20,17 +20,28 @@
 set -euo pipefail
 
 DESKTOP_DIR="$(cd "$(dirname "$0")/.." && pwd)"
-WORK_DIR="$HOME/.agentic-workstation-agent"
-CDP_PORT=5316
+# Вторая копия рядом с первой (две IDE говорят друг с другом, ADR 0309): AGENTIC_WORKSTATION_AGENT_COPY=2 -
+# своя папка и порт 5324; cdp.mjs ходит к ней с AGENTIC_WORKSTATION_CDP_PORT=5324.
+COPY="${AGENTIC_WORKSTATION_AGENT_COPY:-1}"
+WORK_DIR="$HOME/.agentic-workstation-agent$([ "$COPY" = 2 ] && echo -2 || true)"
+CDP_PORT=$([ "$COPY" = 2 ] && echo 5324 || echo 5316)
 # Вход в IDE снаружи (ADR 0090) - свой порт копии: 4462 у dev человека, 4461 у установленной IDE.
-OUTSIDE_PORT="${AGENTIC_WORKSTATION_OUTSIDE_PORT:-4472}"
+OUTSIDE_PORT="${AGENTIC_WORKSTATION_OUTSIDE_PORT:-$([ "$COPY" = 2 ] && echo 4473 || echo 4472)}"
+ASIDE=$([ "${AGENTIC_WORKSTATION_AGENT_VISIBLE:-}" = 1 ] && echo 1 || echo hidden)
 
 stop() {
+  # Со слешем: папка первой копии - начало имени второй.
   pkill -f "$WORK_DIR/out" 2>/dev/null || true
   for _ in $(seq 1 25); do
     pgrep -f "$WORK_DIR/out" >/dev/null || break
     sleep 0.2
   done
+  # Не вышла сама (висит на системном окне, зависла) - насильно: иначе она осталась бы на экране
+  # человека, а скрипт сказал бы «погашено».
+  if pgrep -f "$WORK_DIR/out" >/dev/null; then
+    pkill -9 -f "$WORK_DIR/" 2>/dev/null || true
+    sleep 0.5
+  fi
   rm -rf "$WORK_DIR"
 }
 
@@ -70,8 +81,10 @@ start() {
   # окнами человека, а закрытое окно Chromium не рисует: кадры стоят, страница считает себя
   # скрытой, и всё, что ждёт кадра (показ разницы, покадровые замеры), молчит. Против этого -
   # флаг ниже, а снимок экрана через CDP рисует кадр сам.
+  # По умолчанию окна не видно вовсе (ASIDE=hidden, просьба владельца 2026-12-29). Нужна настоящая
+  # мышь или снимок окна Shotter - AGENTIC_WORKSTATION_AGENT_VISIBLE=1.
   AGENTIC_WORKSTATION_PROFILE_DIR="$WORK_DIR/profile" AGENTIC_WORKSTATION_CDP_PORT="$CDP_PORT" \
-    AGENTIC_WORKSTATION_OUTSIDE_PORT="$OUTSIDE_PORT" AGENTIC_WORKSTATION_WINDOW_ASIDE=1 \
+    AGENTIC_WORKSTATION_OUTSIDE_PORT="$OUTSIDE_PORT" AGENTIC_WORKSTATION_WINDOW_ASIDE="$ASIDE" \
     nohup ./node_modules/electron/dist/Electron.app/Contents/MacOS/Electron "$WORK_DIR/out" \
     --disable-backgrounding-occluded-windows ${AGENTIC_WORKSTATION_AGENT_ARGS:-} >"$WORK_DIR/app.log" 2>&1 &
 

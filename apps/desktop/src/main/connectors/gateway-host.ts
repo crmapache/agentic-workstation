@@ -7,6 +7,7 @@ import type { ConnectorRegistry } from './connector-registry'
 import { ConnectorGateway } from './gateway/gateway'
 import type { GatewayServer } from './gateway/gateway'
 import { grantedServer } from './gateway/granted'
+import { guardedServer } from './gateway/guarded'
 import { GatewayLaunches } from './gateway/launches'
 import type { Launch, McpLaunch, LaunchGrant, GatewayLaunch } from './gateway/launches'
 import type { GatewayEntry } from './gateway/mcp-config'
@@ -112,6 +113,8 @@ export class GatewayHost {
 
           const found = live(connector.id)?.gatewayServer(launch) ?? null
           const server = found && scrubbedServer(found, scrub)
+
+          if (server && launch.guard) return guardedServer(server, name, launch.guard)
 
           return server && granted ? grantedServer(server, granted) : server
         },

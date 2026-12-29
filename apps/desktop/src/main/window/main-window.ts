@@ -2,7 +2,7 @@ import { join } from 'node:path'
 
 import { screen, BrowserWindow } from 'electron'
 
-import { isWindowAside } from '../app-profile'
+import { isWindowAside, isWindowHidden } from '../app-profile'
 import { IS_MAC } from '../platform'
 import { asidePlacement } from './aside-placement'
 import {
@@ -47,10 +47,16 @@ export const createMainWindow = (rendererUrl: string | undefined): BrowserWindow
       // Проверка орфографии включена всегда: поля для прозы подчёркивают слова сами, у
       // полей имён и путей свой spellCheck={false}.
       spellcheck: true,
+      // Спрятанное окно копии агента иначе засыпает: таймеры страницы идут раз в секунду.
+      ...(isWindowHidden() && { backgroundThrottling: false }),
     },
   })
 
-  window.once('ready-to-show', () => (isAside ? window.showInactive() : window.show()))
+  window.once('ready-to-show', () => {
+    if (isWindowHidden()) return
+    if (isAside) window.showInactive()
+    else window.show()
+  })
   // На Windows полосы меню нет: шапку рисует страница, а меню программы только держит
   // сочетания клавиш (main/menu.ts) - они работают и у спрятанного меню.
   if (!IS_MAC) window.setMenuBarVisibility(false)

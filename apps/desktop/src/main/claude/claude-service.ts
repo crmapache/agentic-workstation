@@ -17,6 +17,7 @@ import { ConnectorsBridge } from './connectors-bridge'
 import { forkOriginFor } from './fork-origin'
 import { AccountService } from './accounts/account-service'
 import type { StoredAccounts } from './accounts/account-store'
+import { ClaudeSharing } from './accounts/claude-sharing'
 import { CliAccess } from './cli/cli-access'
 import type { CliProcess } from './cli/cli-process'
 import { ComposerTools } from './composer/composer-tools'
@@ -72,6 +73,8 @@ export class ClaudeService extends AgentPanel {
   readonly connectors = new ConnectorsBridge(() => this.runtimes.values())
   /** Номер последнего выбора аккаунта: выбор, который ждал каталог, не перебивает следующий. */
   private selecting = 0
+  /** Общие аккаунты Claude (ADR 0309): чужие по ключам и свои, которыми делятся. */
+  readonly sharing: ClaudeSharing
   readonly cli = new CliAccess(
     () => this.scheduleBroadcast(),
     (cli) => ({ ...cli, env: this.accounts.envFor(cli.env) }),
@@ -90,6 +93,11 @@ export class ClaudeService extends AgentPanel {
   ) {
     super(stored, file, { onState: events.onState, onCall: events.onCall })
     this.settings.prefs = stored.prefs
+    this.sharing = new ClaudeSharing(
+      accounts,
+      () => this.cli.locate(),
+      () => this.scheduleBroadcast(),
+    )
     this.restore(stored)
   }
 
@@ -344,6 +352,7 @@ export class ClaudeService extends AgentPanel {
     },
     onCall: (conversationId, reason, key) => this.calls.add(conversationId, reason, key),
     mcpConfig: (projectPath) => this.connectors.configFor(projectPath),
+    remote: (runtime) => this.sharing.remote(runtime, this.contextWindow),
     contextWindow: () => this.contextWindow,
     panel: this.panel,
   }

@@ -2,6 +2,7 @@ import { it, expect, describe } from 'vitest'
 
 import type { CodexAccount } from '../catalog/catalog-shapes'
 import type { CodexCatalog } from '../catalog/codex-catalog'
+import { SharedAccounts } from '../../sharing/guest/shared-accounts'
 import { CodexAccountDesk } from './codex-account-desk'
 import type { CodexAccounts } from './codex-accounts'
 
@@ -98,6 +99,7 @@ const deskWith = (who: CodexAccount, instant = true) => {
       return Promise.resolve()
     },
     cliFound: () => true,
+    shared: new SharedAccounts('codex'),
   })
 
   return { desk, accounts, log, changes: () => changes }

@@ -1,5 +1,7 @@
 import { isAbsolute } from 'node:path'
 
+import { sharedKeyIdOf } from '@shared/shared-account'
+
 /** Аккаунт на диске: где его хранилище входа и что о нём известно. */
 export type StoredAccount = {
   id: string
@@ -20,6 +22,8 @@ export type StoredAccount = {
 
 export type StoredAccounts = {
   current: string
+  /** Последний свой аккаунт в работе: на нём задания и служебное, пока чаты - на чужом (ADR 0309). */
+  own: string
   accounts: StoredAccount[]
   /**
    * Имя, которое человек дал обычному входу Claude Code: записи у того нет, а имя есть -
@@ -60,9 +64,12 @@ export const parseStoredAccounts = (value: unknown): StoredAccounts => {
     })
     .filter((account) => account !== null)
   const current = text(record['current'])
+  const known = (id: string) => (accounts.some((account) => account.id === id) ? id : '')
 
   return {
-    current: accounts.some((account) => account.id === current) ? current : '',
+    // Есть ли ещё чужой ключ (ADR 0309), реестр не знает: лишний уберёт служба общих аккаунтов.
+    current: sharedKeyIdOf(current) === null ? known(current) : current,
+    own: known(sharedKeyIdOf(current) === null ? current : text(record['own'])),
     accounts,
     defaultAlias: text(record['defaultAlias']),
   }

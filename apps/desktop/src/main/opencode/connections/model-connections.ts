@@ -1,5 +1,6 @@
 import type { ModelConnection } from '@shared/open-models'
 
+import { SharedModels } from '../../sharing/guest/shared-models'
 import type { ProbeResult } from './connection-probe'
 import { loadOllamaModel, probeConnection } from './connection-probe'
 import type { ConnectionInput, ConnectionStore } from './connection-store'
@@ -25,6 +26,8 @@ export class ModelConnections {
   private readonly results = new Map<string, ProbeResult>()
   private readonly lines = new Map<string, Promise<void>>()
   private probing: Promise<void> | null = null
+  /** Модели других людей по их ключам: в списке после своих. */
+  readonly shared = new SharedModels(() => this.changed())
 
   constructor(
     readonly store: ConnectionStore,
@@ -34,6 +37,11 @@ export class ModelConnections {
 
   /** Подключения в форме окна: ключ - только есть ли он. */
   get list(): ModelConnection[] {
+    return [...this.own, ...this.shared.list]
+  }
+
+  /** Свои подключения: только ими можно делиться. */
+  get own(): ModelConnection[] {
     return this.store.list.map((row) => {
       const result = this.results.get(row.id) ?? CHECKING
 
@@ -49,13 +57,17 @@ export class ModelConnections {
     })
   }
 
+  /** Ключ подключения; у чужого его здесь нет - слово-заглушка ведёт запрос через прокси IDE. */
   keyOf(id: string): string {
-    return this.store.keyOf(id)
+    return this.shared.has(id) ? 'shared' : this.store.keyOf(id)
   }
 
   /** Пробовать все подключения заново; проба, которая уже идёт, не повторяется. */
   refresh(): Promise<void> {
-    this.probing ??= Promise.all(this.store.list.map((row) => this.probe(row.id))).then(
+    this.probing ??= Promise.all([
+      this.shared.refresh(),
+      ...this.store.list.map((row) => this.probe(row.id)),
+    ]).then(
       () => {
         this.probing = null
       },

@@ -145,6 +145,7 @@ export const QUERY_KEYS = {
   providers: ['providers'],
   /** Remote Control (ADR 0041): связь, пара и телефоны; свежий вид присылает главный процесс. */
   remote: ['remote'],
+  sharing: ['sharing'],
   /** Как идёт чтение транскриптов статистики - одно на окно; свежее приносит stats:changed. */
   statsScan: ['stats', 'scan'],
   /** Все отчёты статистики разом: сбросить, когда главный процесс сказал stats:changed. */

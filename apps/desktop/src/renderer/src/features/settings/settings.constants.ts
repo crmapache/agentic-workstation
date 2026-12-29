@@ -5,6 +5,7 @@
  */
 export const SETTINGS_SECTION_IDS = [
   'account',
+  'sharing',
   'appearance',
   'chat',
   'sounds',

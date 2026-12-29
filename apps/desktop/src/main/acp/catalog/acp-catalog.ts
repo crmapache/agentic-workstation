@@ -6,6 +6,7 @@ import type { FeedItem } from '@shared/conversation-feed'
 import type { AcpCli, AcpAgent } from '../acp-agent'
 import { forkIn } from '../client/acp-fork-in'
 import { isAcpSessionHeld } from '../client/acp-held-sessions'
+import type { AcpSource } from '../client/acp-process'
 import { AcpProcess, isAuthError } from '../client/acp-process'
 import { ACP_SESSION_TIMEOUT_MS, ACP_CLIENT_CAPABILITIES } from '../client/acp.constants'
 import { listedName } from '../conversation/acp-title'
@@ -16,6 +17,7 @@ import type {
   AcpSessionSetup,
   AcpSessionUpdate,
 } from '../protocol/acp-types'
+import type { LineTransport } from '../../process/line-transport'
 
 /** Сколько живёт процесс-каталог без дела: он нужен списку истории и открытию старого разговора. */
 const IDLE_MS = 2 * 60_000
@@ -32,6 +34,8 @@ export type AcpProbe = { setup: AcpSessionSetup | null; signedOut: boolean }
 export type AcpCatalogOptions = {
   agent: AcpAgent
   cli: () => Promise<AcpCli | null>
+  /** Процесс у хозяина чужого аккаунта (ADR 0309) вместо местного; не на связи - исключение. */
+  remote?: () => LineTransport
   /** Папка для пробной сессии (список моделей): пустая папка IDE, не проект человека. */
   scratch: string
   version: string
@@ -270,12 +274,10 @@ export class AcpCatalog {
       if (this.idleTimer) clearTimeout(this.idleTimer)
       this.idleTimer = null
 
-      const process = await this.ensure()
-
-      if (!process) return fallback
-
       try {
-        return await work(process)
+        const process = await this.ensure()
+
+        return process ? await work(process) : fallback
       } catch (error) {
         console.warn(`[${this.options.agent.tag}] каталог:`, error)
 
@@ -293,20 +295,13 @@ export class AcpCatalog {
   private async ensure(): Promise<AcpProcess | null> {
     if (this.process?.isAlive) return this.process
 
-    const cli = await this.options.cli()
+    const spawn = await this.spawnSpec()
 
-    if (!cli) return null
-
-    const launch = this.options.agent.launch('default')
-
-    await mkdir(this.options.scratch, { recursive: true })
+    if (!spawn) return null
 
     const process: AcpProcess = new AcpProcess(
       {
-        binary: cli.binary,
-        args: launch.args,
-        cwd: this.options.scratch,
-        env: { ...cli.env, ...launch.env },
+        ...spawn,
         capabilities: ACP_CLIENT_CAPABILITIES,
         version: this.options.version,
       },
@@ -324,6 +319,27 @@ export class AcpCatalog {
     this.process = process
 
     return this.process
+  }
+
+  private async spawnSpec(): Promise<AcpSource | null> {
+    const { agent, remote, scratch } = this.options
+
+    if (remote) return { lines: remote() }
+
+    const cli = await this.options.cli()
+
+    if (!cli) return null
+
+    const launch = agent.launch('default')
+
+    await mkdir(scratch, { recursive: true })
+
+    return {
+      binary: cli.binary,
+      args: launch.args,
+      cwd: scratch,
+      env: { ...cli.env, ...launch.env },
+    }
   }
 
   private collect(method: string, params: unknown): void {

@@ -1,3 +1,5 @@
+import { sharedKeyIdOf } from '@shared/shared-account'
+
 import { claudeOf } from '../conversation/claude-conversation'
 import type { ConversationRuntime } from '../../agents/conversation/conversation-runtime'
 import { awaitsBackground } from '../../agents/feed/background-work'
@@ -32,11 +34,20 @@ export class AccountMoves {
   /** Аккаунт в работе сменился (или Select по нему же): перевести всё, что не на нём. */
   followCurrent(): void {
     const current = this.host.currentAccount()
+    const abroad = sharedKeyIdOf(current) !== null
     const now = Date.now()
 
     for (const runtime of this.host.runtimes()) {
       const { id } = runtime.meta
       const process = claudeOf(runtime).process?.isAlive ? claudeOf(runtime).process : null
+
+      // На чужой аккаунт (ADR 0309) разговор переезжает, только когда человек напишет в него сам:
+      // идущий ход доживает на прежнем, и панель за человека там ничего не продолжает.
+      if (abroad && runtime.accountId !== current) {
+        this.host.carryOn.drop(id)
+        if (process) runtime.restartSession()
+        continue
+      }
 
       // Ожидание лимита считается заново по аккаунту, на который вкладка встанет.
       this.host.carryOn.followAccount(id, current, now)

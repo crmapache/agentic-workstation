@@ -29,7 +29,11 @@ export const ConnectionCard = ({
       badges={
         <>
           <Badge tone={state.tone}>{state.text}</Badge>
-          {connection.detected && <Badge>{t('openModels.connections.detected')}</Badge>}
+          {connection.shared ? (
+            <Badge>{t('openModels.connections.shared')}</Badge>
+          ) : (
+            connection.detected && <Badge>{t('openModels.connections.detected')}</Badge>
+          )}
         </>
       }
       details={[

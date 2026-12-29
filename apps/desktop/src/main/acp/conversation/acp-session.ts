@@ -87,10 +87,11 @@ export class AcpSession implements AgentSession {
    */
   async begin(): Promise<void> {
     const { meta } = this.runtime
-    const { host } = acpOf(this.runtime)
+    const kit = acpOf(this.runtime)
+    const { host } = kit
     const init = await this.process.initialized
     const sessions = init.agentCapabilities?.sessionCapabilities ?? {}
-    const extra = host.agent.instructions?.(host.instructions(meta.projectPath)) ?? {}
+    const extra = kit.agent.instructions?.(host.instructions(meta.projectPath)) ?? {}
     const base = { cwd: meta.projectPath, mcpServers: this.servers, ...extra }
 
     this.init = init
@@ -133,13 +134,14 @@ export class AcpSession implements AgentSession {
         ACP_SESSION_TIMEOUT_MS,
       )) as AcpSessionSetup
 
-      if (!created.sessionId) throw new Error(`${host.agent.tag}: сессия без id`)
+      if (!created.sessionId) throw new Error(`${kit.agent.tag}: сессия без id`)
 
       this.hold(created.sessionId)
       this.sessionId = created.sessionId
+      host.onBorn(created.sessionId, kit.accountId)
       this.runtime.update({ sessionId: created.sessionId })
       await this.follow(created.sessionId, 'start')
-      void host.agent.notePlace?.(created.sessionId, meta.projectPath)
+      void kit.agent.notePlace?.(created.sessionId, meta.projectPath)
       this.noteSetup(created)
     }
 
@@ -148,10 +150,10 @@ export class AcpSession implements AgentSession {
 
   /** Ответ агента о сессии: меню панели, режим, о себе (`_meta`). */
   noteSetup(setup: AcpSessionSetup): void {
-    const { host } = acpOf(this.runtime)
+    const { host, accountId } = acpOf(this.runtime)
 
     this.setup = { ...this.setup, ...setup }
-    host.onSetup(setup)
+    host.onSetup(setup, accountId)
   }
 
   send(message: Outgoing, steering: boolean): void {
@@ -162,7 +164,7 @@ export class AcpSession implements AgentSession {
 
     addPersonMessage(runtime, feed, message, steering, { id, shown: text, auto: message.auto })
     // Агент, который не называет разговор сам, называет его по просьбе (Kimi, ADR 0249).
-    const ask = acpOf(runtime).host.agent.title
+    const ask = acpOf(runtime).agent.title
 
     if (ask && text && !message.auto) askTabTitle(runtime, { ask }, text)
 
@@ -194,7 +196,7 @@ export class AcpSession implements AgentSession {
     if (response.approved) {
       // Агент вышел из плана сам и об этом не сообщает (Kimi): режим вкладки - рабочий, как у
       // Claude и Codex после одобрения; следующий ход поставит его агенту.
-      const { modes } = acpOf(this.runtime).host.agent
+      const { modes } = acpOf(this.runtime).agent
       const accept = response.acceptEdits && modes.includes('acceptEdits')
 
       this.runtime.update({ permissionMode: accept ? 'acceptEdits' : 'default' })
@@ -297,7 +299,7 @@ export class AcpSession implements AgentSession {
 
       if (await this.queuedBehindOwn(message)) return this.own?.queuedPerson()
 
-      const failure = await hiddenFailure(kit.host.agent, result.stopReason, this.sessionId, sentAt)
+      const failure = await hiddenFailure(kit.agent, result.stopReason, this.sessionId, sentAt)
 
       if (!this.isCurrent) return
 
@@ -310,7 +312,7 @@ export class AcpSession implements AgentSession {
       // Вход истёк посреди разговора: строка «войдите» с кнопкой входа, ход - с ошибкой, очередь
       // ждёт входа, а не уходит сообщение за сообщением в тот же отказ.
       if (isAuthError(error)) {
-        kit.host.onSignedOut()
+        kit.host.onSignedOut(kit.accountId)
         kit.feed.builder.addNotice('not-logged-in', error instanceof Error ? error.message : '')
         this.turnEnded('end_turn', '')
 
@@ -336,7 +338,7 @@ export class AcpSession implements AgentSession {
 
   /** Слежение за ходами агента мимо ACP (ADR 0137), если драйвер его умеет. */
   private async follow(sessionId: string, from: AcpFollowFrom): Promise<void> {
-    const { agent } = acpOf(this.runtime).host
+    const { agent } = acpOf(this.runtime)
 
     this.own?.follower.stop()
     this.own = null

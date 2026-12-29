@@ -1,5 +1,6 @@
 import type { AccountUsage } from './account-usage'
 import type { AccountCapability } from './panel-extras'
+import type { JoinedState } from './sharing'
 
 /**
  * Аккаунты панели провайдера (ADR 0009, 0083). У Claude аккаунт - отдельное хранилище входа
@@ -18,6 +19,8 @@ export type ClaudeAccount = {
   signedIn: boolean | null
   /** Хранилище заведено в amazing-claude-code: забыть его здесь - не удалять там. */
   external: boolean
+  /** Аккаунт другого человека по его ключу (ADR 0309): что со связью и как зовут его компьютер. */
+  shared?: { state: JoinedState; hostLabel: string } | undefined
 }
 
 /** Аккаунт из amazing-claude-code, который можно взять сюда без повторного входа. */

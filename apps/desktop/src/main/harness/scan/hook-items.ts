@@ -4,7 +4,7 @@ import type { HarnessNote, HarnessLevel, HarnessInactive } from '@shared/harness
 import type { ProviderId } from '@shared/providers'
 import { isRecord } from '@shared/records'
 
-import type { FoundItem } from './found-item'
+import type { FoundHook, FoundItem } from './found-item'
 import { foundItem } from './found-item'
 import { hashOf, isFile, readText } from './harness-files'
 
@@ -59,7 +59,10 @@ const pathWords = (
     .map((word) => (cwd && /^\.{1,2}\//.test(word) ? join(cwd, word) : word))
     .filter((word) => word.startsWith('/') && !word.includes('$'))
 
-type Handler = { type: string; command: string; text: string }
+type Handler = { type: string; command: string; text: string; timeoutMs: number; only: string }
+
+/** Срок хука, если настройки его не назвали. */
+const HOOK_TIMEOUT_MS = 60_000
 
 const handlerOf = (value: unknown): Handler | null => {
   if (!isRecord(value)) return null
@@ -70,12 +73,38 @@ const handlerOf = (value: unknown): Handler | null => {
     .find((field): field is string => typeof field === 'string')
   const tool = [value['server'], value['tool']].filter((part) => typeof part === 'string')
 
-  return { type, command: command ?? tool.join(' · '), text: JSON.stringify(value, null, 2) }
+  const { timeout } = value
+
+  return {
+    type,
+    command: command ?? tool.join(' · '),
+    text: JSON.stringify(value, null, 2),
+    timeoutMs: typeof timeout === 'number' && timeout > 0 ? timeout * 1000 : HOOK_TIMEOUT_MS,
+    only: typeof value['if'] === 'string' ? value['if'] : '',
+  }
 }
 
 /** Имя хука: файл скрипта, иначе начало команды. */
 const nameOf = (handler: Handler, script: string | null): string =>
   script ? basename(script) : handler.command.replace(/\s+/g, ' ').slice(0, 60) || handler.type
+
+const runOf = (
+  { vars }: HookBlock,
+  { event }: HookPlace,
+  matcher: string,
+  { command, timeoutMs, only }: Handler,
+): FoundHook => {
+  const plugin = vars['CLAUDE_PLUGIN_ROOT']
+
+  return {
+    event,
+    matcher,
+    command,
+    timeoutMs,
+    only,
+    vars: plugin ? { CLAUDE_PLUGIN_ROOT: plugin } : {},
+  }
+}
 
 const hookItem = async (
   block: HookBlock,
@@ -119,6 +148,7 @@ const hookItem = async (
     content,
     // Скрипт - часть смысла хука: правка скрипта без правки настроек - тоже «изменился».
     hash: hashOf('hook', head.join('\n'), scriptText),
+    ...(handler.type === 'command' && { hook: runOf(block, place, matcher, handler) }),
   })
 }
 

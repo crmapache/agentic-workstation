@@ -2,6 +2,7 @@ import type { SlashCommand } from '@shared/conversation'
 import type { FeedItem, FeedPatch } from '@shared/conversation-feed'
 
 import type { AcpCli, AcpAgent } from '../acp-agent'
+import type { RemoteAcp } from '../acp-sharing'
 import type { AcpMcpServer, AcpSessionSetup } from '../protocol/acp-types'
 import type { AgentHost } from '../../agents/conversation/agent-parts'
 import type { ConversationRuntime } from '../../agents/conversation/conversation-runtime'
@@ -15,17 +16,22 @@ export type AcpConnectors = { servers: AcpMcpServer[]; launch: GatewayLaunch | n
 
 /** Что драйверу ACP нужно от сервиса панели сверх общего (ADR 0083, 0092). */
 export type AcpHost = AgentHost & {
-  readonly agent: AcpAgent
+  /** Описание агента разговора: у живущего на чужом аккаунте (ADR 0309) - без чтения с диска. */
+  agentFor: (runtime: ConversationRuntime) => AcpAgent
   cli: () => Promise<AcpCli | null>
+  /** Процесс у хозяина чужого аккаунта (ADR 0309); аккаунт свой - null. */
+  remote: (runtime: ConversationRuntime) => Promise<RemoteAcp> | null
   onFeedPatch: (patch: FeedPatch) => void
   /** Коннекторы IDE для процесса в проекте (ADR 0029). */
   connectors: (projectPath: string) => AcpConnectors
   /** Повтор прошлого разговора для ленты - процессом-каталогом; null - не прочитать. */
   replay: (sessionId: string, projectPath: string) => Promise<FeedItem[] | null>
   /** Агент рассказал о сессии (настройки, тариф): меню и аккаунт панели. */
-  onSetup: (setup: AcpSessionSetup) => void
+  onSetup: (setup: AcpSessionSetup, accountId: string) => void
+  /** Агент завёл сессию: на каком аккаунте разговор живёт. */
+  onBorn: (sessionId: string, accountId: string) => void
   /** Агент отказал: в него не вошли. */
-  onSignedOut: () => void
+  onSignedOut: (accountId: string) => void
   /** Команды «/» агента для проекта. */
   onAgentCommands: (projectPath: string, commands: SlashCommand[]) => void
   /** Указания IDE к каждому разговору: правила IDE о коннекторах и прочем; пусто - нет. */
@@ -42,6 +48,8 @@ export class AcpConversation {
   readonly shells: ShellRuns
   /** Последняя поднятая сессия; живая, пока ядро держит её своей (runtime.session). */
   session: AcpSession | null = null
+  /** Аккаунт поднятого процесса: чужой по ключу или свой (пусто). */
+  accountId = ''
   /** Имена серверов MCP процесса - для вида действия вызовов коннекторов. */
   servers: readonly string[] = []
   /**
@@ -58,7 +66,7 @@ export class AcpConversation {
       runtime.meta.id,
       host.onFeedPatch,
       host.thumbnail,
-      host.agent,
+      host.agentFor(runtime),
       () => this.servers,
       () => this.history(),
       () => runtime.meta.fork,
@@ -77,6 +85,10 @@ export class AcpConversation {
     if (!sessionId || this.session) return Promise.resolve([])
 
     return this.host.replay(sessionId, projectPath)
+  }
+
+  get agent(): AcpAgent {
+    return this.host.agentFor(this.runtime)
   }
 
   /** Живая сессия разговора; null - сессии нет или она уже заменена. */

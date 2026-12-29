@@ -4,11 +4,13 @@ import { homedir } from 'node:os'
 import { join } from 'node:path'
 
 import type { AccountsState, AccountOutcome } from '@shared/accounts'
+import { sharedKeyIdOf } from '@shared/shared-account'
 
 import type { ClaudeCli } from '../cli/cli-locator'
 import { runCli } from '../tools/cli-run'
 import type { Environment } from '../../process/shell-env'
 import type { JsonFile } from '../../storage/json-file'
+import { SharedAccounts } from '../../sharing/guest/shared-accounts'
 import type { AccAccount } from './acc-import'
 import { accMoves, importableOf, readAccAccounts } from './acc-import'
 import { destroyDrawer, orphanDrawers } from './account-drawers'
@@ -39,6 +41,8 @@ export type AccountDeps = {
  * amazing-claude-code берутся как есть и не удаляются.
  */
 export class AccountService {
+  /** Чужие аккаунты по ключам (ADR 0309): стоят в списке после своих. */
+  readonly shared = new SharedAccounts('claude')
   private readonly signedIn = new Map<string, boolean>()
   private importable: AccAccount[] = []
   private readonly flow: SignInFlow
@@ -100,14 +104,17 @@ export class AccountService {
 
     return {
       current: this.stored.current,
-      accounts: [ordinary, ...this.stored.accounts].map((account) => ({
-        id: account.id,
-        alias: account.alias,
-        email: account.email,
-        plan: account.id === '' ? this.defaultPlan : account.plan,
-        external: account.external,
-        signedIn: this.signedIn.get(account.id) ?? null,
-      })),
+      accounts: [
+        ...[ordinary, ...this.stored.accounts].map((account) => ({
+          id: account.id,
+          alias: account.alias,
+          email: account.email,
+          plan: account.id === '' ? this.defaultPlan : account.plan,
+          external: account.external,
+          signedIn: this.signedIn.get(account.id) ?? null,
+        })),
+        ...this.shared.rows,
+      ],
       importable: importableOf(
         this.importable,
         this.stored.accounts,
@@ -123,6 +130,14 @@ export class AccountService {
     return this.stored.current
   }
 
+  /**
+   * Свой аккаунт для работы без человека - заданий, сценариев, служебных вопросов: чужой по ключу
+   * (ADR 0309) - только для чатов, где человек пишет сам.
+   */
+  get own(): string {
+    return this.stored.own
+  }
+
   /** Добавленные аккаунты как записаны - для круга экрана (переписывание, склейка). */
   records(): readonly StoredAccount[] {
     return this.stored.accounts
@@ -133,14 +148,14 @@ export class AccountService {
     return id === '' ? null : this.find(id)?.drawer
   }
 
-  /** Окружение CLI выбранного аккаунта. */
+  /** Окружение CLI своего аккаунта в работе. */
   envFor(base: Environment): Environment {
-    return environmentFor(base, this.drawerOf(this.stored.current))
+    return environmentFor(base, this.drawerOf(this.stored.own))
   }
 
   /** Вошёл ли CLI в аккаунт в работе - для экрана входа панели (один процесс, не все). */
   async checkCurrent(): Promise<void> {
-    const id = this.stored.current
+    const id = this.stored.own
     const status = await this.statusOf(this.drawerOf(id))
 
     // Без authMethod CLI не ответил вовсе (сбой, таймаут): это не «не вошёл».
@@ -202,10 +217,14 @@ export class AccountService {
   }
 
   select(id: string): void {
-    if (id !== '' && !this.find(id)) throw new Error(`Аккаунта ${id} нет`)
+    if (id !== '' && !this.find(id) && !this.shared.has(id)) throw new Error(`Аккаунта ${id} нет`)
     if (id === this.stored.current) return
 
-    this.stored = { ...this.stored, current: id }
+    this.stored = {
+      ...this.stored,
+      current: id,
+      ...(sharedKeyIdOf(id) === null && { own: id }),
+    }
     this.save()
     this.deps.onCurrentChanged()
   }
@@ -278,6 +297,7 @@ export class AccountService {
     this.stored = {
       ...this.stored,
       current: wasCurrent ? '' : this.stored.current,
+      own: this.stored.own === id ? '' : this.stored.own,
       accounts: this.stored.accounts.filter((entry) => entry.id !== id),
     }
     this.signedIn.delete(id)

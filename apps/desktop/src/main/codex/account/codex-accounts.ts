@@ -3,6 +3,8 @@ import { cp, rm, link, stat, lstat, mkdir, readdir, symlink } from 'node:fs/prom
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 
+import { sharedKeyIdOf } from '@shared/shared-account'
+
 import { IS_WINDOWS } from '../../platform'
 import type { Environment } from '../../process/shell-env'
 import type { JsonFile } from '../../storage/json-file'
@@ -10,10 +12,15 @@ import type { JsonFile } from '../../storage/json-file'
 /** Аккаунт Codex панели: id ('' - обычный вход в `~/.codex`), имя от человека, кто вошёл. */
 export type StoredCodexAccount = { id: string; alias: string; email: string; plan: string }
 
-export type StoredCodexAccounts = { current: string; accounts: StoredCodexAccount[] }
+export type StoredCodexAccounts = {
+  current: string
+  /** Последний свой в работе: на нём прогоны и история, пока чаты - на чужом (ADR 0309). */
+  own: string
+  accounts: StoredCodexAccount[]
+}
 
 /** Файл входа: у каждого аккаунта свой, всё остальное `~/.codex` - общее. */
-const AUTH_FILE = 'auth.json'
+export const AUTH_FILE = 'auth.json'
 
 /** Переменные, которые перебили бы вход аккаунта ключом из окружения: пустые, а не удалённые. */
 const AUTH_ENV = ['OPENAI_API_KEY', 'CODEX_API_KEY', 'CODEX_ACCESS_TOKEN'] as const
@@ -46,7 +53,15 @@ const parseAccounts = (value: unknown): StoredCodexAccounts => {
   const accounts = rows.some((row) => row.id === '') ? rows : [DEFAULT, ...rows]
   const current = text(record, 'current')
 
-  return { current: accounts.some((row) => row.id === current) ? current : '', accounts }
+  // Чужого аккаунта здесь нет: есть ли ещё его ключ, знает стол аккаунтов.
+  const isShared = sharedKeyIdOf(current) !== null
+  const known = (id: string) => (accounts.some((row) => row.id === id) ? id : '')
+
+  return {
+    current: isShared ? current : known(current),
+    own: known(isShared ? text(record, 'own') : current),
+    accounts,
+  }
 }
 
 /**
@@ -71,6 +86,11 @@ export class CodexAccounts {
     return this.state.current
   }
 
+  /** Свой аккаунт для прогонов, служебных вопросов и истории: чужой по ключу - только для чатов. */
+  get own(): string {
+    return this.state.own
+  }
+
   get list(): readonly StoredCodexAccount[] {
     return this.state.accounts
   }
@@ -86,6 +106,8 @@ export class CodexAccounts {
    * в окружении запуска (CODEX_HOME из профиля оболочки), а не главный процесс IDE.
    */
   async envFor(id: string, base: Environment): Promise<Environment> {
+    // Чужого аккаунта (ADR 0309) здесь нет: у местных процессов вход свой.
+    if (sharedKeyIdOf(id) !== null) return this.envFor(this.own, base)
     if (id === '') return base
 
     const shared = base['CODEX_HOME'] || join(homedir(), '.codex')
@@ -99,6 +121,13 @@ export class CodexAccounts {
       CODEX_SQLITE_HOME: base['CODEX_SQLITE_HOME'] || shared,
       ...Object.fromEntries(AUTH_ENV.map((name) => [name, ''])),
     }
+  }
+
+  /** Файл входа аккаунта - им хозяин делится (ADR 0309); общая папка - та же, что в envFor. */
+  authFileOf(id: string, base: Environment): string {
+    const home = id === '' ? base['CODEX_HOME'] || join(homedir(), '.codex') : join(this.root, id)
+
+    return join(home, AUTH_FILE)
   }
 
   /** Новый аккаунт: папка и id; в список он встанет, когда вход состоится (remember). */
@@ -121,9 +150,10 @@ export class CodexAccounts {
   }
 
   select(id: string): void {
-    if (!this.find(id)) return
+    if (!this.find(id) && sharedKeyIdOf(id) === null) return
 
     this.state.current = id
+    if (sharedKeyIdOf(id) === null) this.state.own = id
     this.save()
   }
 
@@ -140,6 +170,7 @@ export class CodexAccounts {
 
     this.state.accounts = this.state.accounts.filter((row) => row.id !== id)
     if (this.state.current === id) this.state.current = ''
+    if (this.state.own === id) this.state.own = ''
     this.save()
     await rm(join(this.root, id), { recursive: true, force: true })
   }

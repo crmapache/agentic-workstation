@@ -2,11 +2,14 @@ import type { ModelInfo } from '@shared/conversation'
 import type { FeedPatch } from '@shared/conversation-feed'
 
 import type { CodexCli } from '../cli/codex-locator'
+import type { LineTransport } from '../../process/line-transport'
 import type { AgentHost } from '../../agents/conversation/agent-parts'
 import type { ConversationRuntime } from '../../agents/conversation/conversation-runtime'
 import { ShellRuns } from '../../agents/shell/shell-runs'
 import type { TabTitles } from '../../agents/tabs/model-title'
 import type { GatewayLaunch } from '../../connectors/gateway/launches'
+import type { CodexPlace } from '../../sharing/guest/shared-codex'
+import type { GuestHarness } from '../../sharing/harness/guest-harness'
 import type { UserServer } from './codex-connectors'
 import type { CodexHistory } from './codex-feed'
 import { CodexFeedSync } from './codex-feed'
@@ -16,7 +19,11 @@ import type { CodexSession } from './codex-session'
 export type CodexHost = AgentHost & {
   /** Codex выбранного аккаунта: окружение с его CODEX_HOME. */
   cli: () => Promise<CodexCli | null>
+  /** Агент у хозяина чужого аккаунта (ADR 0309) вместо местного процесса; аккаунт свой - null. */
+  remote: (place: CodexPlace) => Promise<LineTransport> | null
   onFeedPatch: (patch: FeedPatch) => void
+  /** Харнес этого компьютера для агента у хозяина (ADR 0309): сам он его не прочтёт. Свой - null. */
+  harness: (projectPath: string) => Promise<GuestHarness> | null
   /** Версия IDE - для рукопожатия app-server. */
   version: () => string
   /** Модель каталога по id; без id - модель каталога по умолчанию; каталога нет - null. */

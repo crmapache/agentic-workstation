@@ -33,6 +33,9 @@ export type GatewayAccess<Launch> = {
 
 const BEARER = /^Bearer (\S+)$/
 
+/** Host запроса, который пришёл на этот компьютер по его адресу, а не по чужому имени. */
+const LOOPBACK_HOST = /^(127\.0\.0\.1|localhost)(:\d{1,5})?$/
+
 const SERVER_PATH = /^\/mcp\/([a-z0-9-]+)$/
 
 /** Имя сервера из адреса запроса; адрес не разбирается или путь не тот - null. */
@@ -47,7 +50,7 @@ const serverNameOf = (url: string | undefined): string | null => {
 /**
  * Локальный MCP-шлюз IDE (ADR 0028, 0029): каждый коннектор - сервер по адресу
  * /mcp/<имя>. Слушает только 127.0.0.1 на порту от системы, пускает только с ключом,
- * выданным процессу провайдера, и только с Host этого адреса: страница в браузере, которая
+ * выданным процессу провайдера, и только с Host этого компьютера: страница в браузере, которая
  * угадала порт, через DNS rebinding до него не дотянется. Без сессий: каждый запрос - свой
  * сервер SDK, поэтому инструменты и пояснение всегда свежие.
  */
@@ -119,9 +122,9 @@ export class ConnectorGateway<Launch> {
    */
   private async handle(request: IncomingMessage, response: ServerResponse): Promise<void> {
     // localhost - тоже этот адрес: так его пишут в чужом клиенте. Чужое имя (DNS rebinding) - нет.
-    const host = request.headers.host
-
-    if (host !== `127.0.0.1:${this.port}` && host !== `localhost:${this.port}`) {
+    // Порт не сверяется: агент на общем аккаунте (ADR 0309) приходит туннелем, и в Host у него порт
+    // туннеля на компьютере хозяина. Страницу из браузера выдаёт имя, а не порт.
+    if (!LOOPBACK_HOST.test(request.headers.host ?? '')) {
       response.writeHead(403).end()
 
       return

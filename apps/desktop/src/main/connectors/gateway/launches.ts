@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import type { ProviderId } from '@shared/providers'
 
 import { randomToken } from '../oauth/pkce'
+import type { ToolGuard } from './guarded'
 import { writeMcpConfig, claudeMcpConfig } from './mcp-config'
 import type { GatewayEntry } from './mcp-config'
 
@@ -23,6 +24,7 @@ export type Launch = {
   released: boolean
   /** Допуск процесса (ADR 0114); нет - коннекторы его проекта, как у любого разговора. */
   grant?: LaunchGrant | null
+  guard?: ToolGuard | null
 }
 
 /**
@@ -64,7 +66,13 @@ export type LaunchGrant = {
  * одного разговора, по папке - решает, какие файлы с диска можно отдать (браузер). provider -
  * чей это CLI: капсула Computer Use говорит, кто на экране (ADR 0253).
  */
-export type LaunchOwner = { conversationId: string; workDir: string; provider: ProviderId }
+export type LaunchOwner = {
+  conversationId: string
+  workDir: string
+  provider: ProviderId
+  /** Процесс на чужом компьютере (ADR 0309): каждый вызов коннектора сверяет IDE. */
+  guard?: ToolGuard
+}
 
 /**
  * Ключ шлюза одного процесса. own - назвать разговор процесса; зовётся сразу после выдачи
@@ -170,6 +178,7 @@ export class GatewayLaunches {
       conversationId: null as string | null,
       provider: null as ProviderId | null,
       released: false,
+      guard: null as ToolGuard | null,
       grant,
       file,
     }
@@ -180,10 +189,11 @@ export class GatewayLaunches {
       servers,
       token,
       allowed,
-      own: ({ conversationId, workDir, provider }) => {
+      own: ({ conversationId, workDir, provider, guard }) => {
         launch.conversationId = conversationId
         launch.workDir = workDir
         launch.provider = provider
+        launch.guard = guard ?? null
       },
       release: () => this.release(key),
       idle: () => {

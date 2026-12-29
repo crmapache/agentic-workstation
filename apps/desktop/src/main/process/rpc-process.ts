@@ -1,15 +1,6 @@
-import type { ChildProcessWithoutNullStreams } from 'node:child_process'
-import { spawn } from 'node:child_process'
-import { createInterface } from 'node:readline'
-import { setTimeout as delay } from 'node:timers/promises'
-
-import { SPAWN_DETACHED } from '../platform'
-import { launchTarget } from '../windows/cmd-launch'
-import { ProcessGroup } from './process-group'
-import { RPC_STDERR_TAIL_CHARS, RPC_STDIN_CLOSE_GRACE_MS } from './process.constants'
+import type { LineTransport } from './line-transport'
 import type { RpcId, RpcLine, RpcDialect } from './rpc-lines'
 import { requestLine, parseRpcLine, responseLine, notificationLine } from './rpc-lines'
-import type { Environment } from './shell-env'
 
 export type RpcProcessEvents = {
   onNotification: (method: string, params: unknown) => void
@@ -18,11 +9,9 @@ export type RpcProcessEvents = {
   onExit: (code: number | null, stderrTail: string) => void
 }
 
-export type RpcProcessSpawn = {
-  binary: string
-  args: string[]
-  cwd: string
-  env: Environment
+export type RpcProcessSpec = {
+  /** Процесс: местный (ChildLines) или на компьютере хозяина общего аккаунта. */
+  lines: LineTransport
   /** Как писать строки: Codex - без поля версии, агенты ACP - JSON-RPC 2.0. */
   dialect: RpcDialect
   /** Кто это для журнала и текста «процесс кончился»: `codex app-server`, `ACP agent`. */
@@ -50,79 +39,59 @@ export class RpcExitedError extends Error {
 type Waiter = { resolve: (result: unknown) => void; reject: (error: Error) => void }
 
 /**
- * Процесс с построчным JSON-RPC через stdin и stdout - общее у `codex app-server` (ADR 0083) и
- * агентов ACP (ADR 0092): запуск (обёртка `.cmd` на Windows - через cmd.exe), группа процессов
- * IDE (выход IDE его дождётся), хвост stderr, ответы по id, срок запроса, отказ ждущим на выходе,
- * остановка. Рукопожатие и методы - у драйвера: ядро о протоколе не знает. Запросы сервера уходят
- * наружу событием и ждут ответа без срока - человек решает сколько угодно.
+ * Построчный JSON-RPC с процессом агента - общее у `codex app-server` (ADR 0083) и агентов ACP
+ * (ADR 0092): ответы по id, срок запроса, отказ ждущим на выходе. Сам процесс, его остановка и хвост
+ * stderr - у транспорта (line-transport.ts). Рукопожатие и методы - у драйвера: ядро о протоколе не
+ * знает. Запросы сервера уходят наружу событием и ждут ответа без срока - человек решает сколько
+ * угодно.
  */
 export class RpcProcess {
-  private readonly child: ChildProcessWithoutNullStreams
-  private readonly group: ProcessGroup
+  private readonly lines: LineTransport
   private readonly waiting = new Map<number, Waiter>()
   private readonly dialect: RpcDialect
   private readonly label: string
   private nextId = 1
-  private stderrTail = ''
   private exited = false
 
-  constructor(spec: RpcProcessSpawn, events: RpcProcessEvents) {
-    const target = launchTarget(spec.binary, spec.args)
-
+  constructor(spec: RpcProcessSpec, events: RpcProcessEvents) {
     this.dialect = spec.dialect
     this.label = spec.label
-    this.child = spawn(target.file, target.args, {
-      cwd: spec.cwd,
-      env: spec.env,
-      detached: SPAWN_DETACHED,
-      stdio: ['pipe', 'pipe', 'pipe'],
-      windowsVerbatimArguments: target.verbatim,
-    })
-    this.group = new ProcessGroup(this.child)
+    this.lines = spec.lines
+    this.lines.listen({
+      onLine: (line) => {
+        const message = parseRpcLine(line)
 
-    createInterface({ input: this.child.stdout }).on('line', (line) => {
-      const message = parseRpcLine(line)
+        if (!message) return
 
-      if (!message) return
+        // Сбой в обработчике одной строки не должен рвать разбор всего потока.
+        try {
+          this.take(message, events)
+        } catch (error) {
+          console.warn(`[rpc] строка ${this.label} не обработалась:`, message.kind, error)
+        }
+      },
+      onExit: (code, stderrTail) => {
+        this.exited = true
 
-      // Сбой в обработчике одной строки не должен рвать разбор всего потока.
-      try {
-        this.take(message, events)
-      } catch (error) {
-        console.warn(`[rpc] строка ${this.label} не обработалась:`, message.kind, error)
-      }
-    })
+        for (const waiter of this.waiting.values()) waiter.reject(new RpcExitedError(this.label))
 
-    this.child.stderr.setEncoding('utf8')
-    this.child.stderr.on('data', (chunk: string) => {
-      this.stderrTail = (this.stderrTail + chunk).slice(-RPC_STDERR_TAIL_CHARS)
-    })
-    // Ошибка записи в stdin умершего процесса: сам выход придёт событием close.
-    this.child.stdin.on('error', () => undefined)
-    this.child.on('error', (error: Error) => {
-      this.stderrTail = `${this.stderrTail}\n${error.message}`.slice(-RPC_STDERR_TAIL_CHARS)
-    })
-    this.child.on('close', (code) => {
-      this.exited = true
-
-      for (const waiter of this.waiting.values()) waiter.reject(new RpcExitedError(this.label))
-
-      this.waiting.clear()
-      events.onExit(code, this.stderrTail)
+        this.waiting.clear()
+        events.onExit(code, stderrTail)
+      },
     })
   }
 
   get isAlive(): boolean {
-    return !this.exited && !this.group.isStopping
+    return !this.exited && this.lines.isAlive
   }
 
   get isStopping(): boolean {
-    return this.group.isStopping && !this.exited
+    return this.lines.isStopping && !this.exited
   }
 
   /** Последние строки stderr: причина отказа или падения. */
   get stderr(): string {
-    return this.stderrTail
+    return this.lines.stderr
   }
 
   /**
@@ -183,18 +152,12 @@ export class RpcProcess {
    * Остановка: закрыть stdin - сервер дописывает журнал и выходит сам; не вышел за паузу -
    * сигнал группе (SIGTERM, потом SIGKILL).
    */
-  async stop(): Promise<void> {
-    if (this.exited) return
-
-    this.child.stdin.end()
-
-    await Promise.race([this.group.closed, delay(RPC_STDIN_CLOSE_GRACE_MS)])
-
-    if (!this.exited) await this.group.stop()
+  stop(): Promise<void> {
+    return this.exited ? Promise.resolve() : this.lines.stop()
   }
 
   kill(): void {
-    this.group.kill()
+    this.lines.kill()
   }
 
   private take(message: RpcLine, events: RpcProcessEvents) {
@@ -218,6 +181,6 @@ export class RpcProcess {
   }
 
   private write(line: string) {
-    if (!this.exited) this.child.stdin.write(line)
+    if (!this.exited) this.lines.write(line)
   }
 }

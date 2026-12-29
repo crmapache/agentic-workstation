@@ -17,6 +17,7 @@ export class SessionRecycle {
   /** Служебные вопросы живой сессии в пути (/btw): ход они не начинают, но ответа ждут от неё. */
   private errands = 0
   private idleTimer: NodeJS.Timeout | null = null
+  private retired: Promise<unknown> = Promise.resolve()
 
   /** letGo - снять сессию с разговора: она гаснет, а он остаётся (закрытая функция разговора). */
   constructor(
@@ -53,7 +54,12 @@ export class SessionRecycle {
       runtime.feed.flush()
     }
 
-    void session?.stop()
+    if (session) this.retire(session)
+  }
+
+  /** Снятые с разговора сессии закрылись: чужая дописывает журнал, который прочтёт следующая. */
+  settled(): Promise<unknown> {
+    return this.retired
   }
 
   /**
@@ -100,7 +106,9 @@ export class SessionRecycle {
 
       if (isBusy) return this.scheduleSleep()
 
-      void this.letGo()?.stop()
+      const session = this.letGo()
+
+      if (session) this.retire(session)
     }, IDLE_SLEEP_MS)
     this.idleTimer.unref()
   }
@@ -109,6 +117,10 @@ export class SessionRecycle {
     if (this.idleTimer) clearTimeout(this.idleTimer)
 
     this.idleTimer = null
+  }
+
+  private retire(session: AgentSession) {
+    this.retired = Promise.all([this.retired, session.stop().catch(() => undefined)])
   }
 
   /** Фон сессии: агенты, флоты workflow, команды, наблюдатели, будильник. Он умирает с процессом CLI. */

@@ -103,6 +103,8 @@ const makeRuntime = (permissionMode: PermissionMode = 'default') => {
     driver: codexDriver(() => host),
     cli: () =>
       Promise.resolve({ binary, env: process.env as Record<string, string>, version: '0.163.0' }),
+    remote: () => null,
+    harness: () => null,
     onFeedPatch: (patch) => patches.push(patch),
     version: () => '0.0.0',
     model: () => null,

@@ -87,7 +87,7 @@ export const saveThreadName = async (
 /** Что именам вкладок нужно от панели Codex (codex-service.ts). */
 export type CodexTitleSource = {
   readonly forRuns: CodexRunFacts
-  readonly catalog: CodexCatalog
+  readonly journals: CodexCatalog
   readonly dataDir: string
 }
 
@@ -100,7 +100,7 @@ export type CodexTitleSource = {
 export const codexTitles = (source: CodexTitleSource): TabTitles => ({
   ask: async (prompts) => {
     const facts = source.forRuns
-    const answer = await askCodexOnce(facts, facts.desk.accounts.current, {
+    const answer = await askCodexOnce(facts, facts.accounts.own, {
       prompt: titleQuestion(prompts),
       schema: TITLE_SCHEMA,
       ...titleChoice(facts.models()),
@@ -116,5 +116,5 @@ export const codexTitles = (source: CodexTitleSource): TabTitles => ({
 
     return titleOf(answer.output)
   },
-  keep: (runtime, title) => saveThreadName(source.catalog, runtime, title),
+  keep: (runtime, title) => saveThreadName(source.journals, runtime, title),
 })

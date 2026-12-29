@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import type { AccountsState } from '@shared/accounts'
 import type { CliStatus, ModelInfo, AgentPanelState } from '@shared/conversation'
 import type { FeedPatch } from '@shared/conversation-feed'
+import type { ModelConnection } from '@shared/open-models'
 import { REASONING_LEVELS, SMALL_CONTEXT_TOKENS } from '@shared/open-models'
 import { OPENCODE_CAPABILITIES } from '@shared/panel-capabilities'
 import type { PanelPrefs, ConversationCall } from '@shared/panel-prefs'
@@ -24,6 +25,7 @@ import type { OpenCodeRunHost } from '../providers/opencode/opencode-run-process
 import { BRIEFING_KEY } from '../providers/opencode/opencode-run-session'
 import { withoutRuns } from '../providers/run-stream/run-history'
 import { OpenCodeConnectorsBridge } from './opencode-connectors-bridge'
+import { OPENCODE_OPS } from './opencode-ops'
 import { OpenCodeCatalog } from './catalog/opencode-catalog'
 import { locateOpenCodeCli } from './cli/opencode-locator'
 import type { ConnectionInput } from './connections/connection-store'
@@ -35,7 +37,6 @@ import { openCodeOf } from './conversation/opencode-conversation'
 import { openCodeDriver } from './conversation/opencode-driver'
 import { forkOpenCode } from './conversation/opencode-fork'
 import { openCodeLaunch } from './conversation/opencode-launch'
-import { rewindOpenCode, previewOpenCodeRewind } from './conversation/opencode-rewind'
 import { isSessionOf } from './conversation/session-place'
 import type { OpenCodeDirs } from './server/opencode-server'
 
@@ -71,6 +72,10 @@ export class OpenModelsService extends AgentPanel {
   readonly connectors = new OpenCodeConnectorsBridge(() => this.runtimes.values())
   /** Прокси облачных подключений: настоящий ключ процессу OpenCode не отдаётся. */
   readonly proxy = new ModelProxy((id) => {
+    const { shared } = this.models
+
+    if (shared.has(id)) return { send: (request) => shared.send(id, request) }
+
     const connection = this.models.list.find((item) => item.id === id)
     const key = this.models.keyOf(id)
 
@@ -119,6 +124,7 @@ export class OpenModelsService extends AgentPanel {
       ...this.coreState(),
       builtinCommands: [],
       models: this.menuModels(),
+      runModels: this.menuModels(this.models.own),
       cli: this.cliStatus,
       accounts: NO_ACCOUNTS,
       prefs: this.prefs,
@@ -215,8 +221,8 @@ export class OpenModelsService extends AgentPanel {
    * Меню MODEL: модели отвечающих подключений, которые умеют вызывать инструменты (или не
    * сказали): без инструментов агент не работает. Маленькое окно - пометкой в описании.
    */
-  private menuModels(): ModelInfo[] {
-    const models = this.models.list
+  private menuModels(connections = this.models.list): ModelInfo[] {
+    const models = connections
       .filter((connection) => connection.state === 'ok')
       .flatMap((connection) =>
         connection.models
@@ -251,28 +257,33 @@ export class OpenModelsService extends AgentPanel {
     return super.shutdown(Promise.all([this.catalog.dispose(), this.proxy.stop()]))
   }
 
-  /** Что прогонам сценариев и заданий нужно от панели открытых моделей (providers/opencode). */
+  /**
+   * Что прогонам сценариев и заданий нужно от панели открытых моделей (providers/opencode). Работа без
+   * человека - только на своих подключениях: чужим моделям (ADR 0309) он пишет сам, в чате.
+   */
   runHost(journalDir: string): OpenCodeRunHost {
     return {
       cli: () => locateOpenCodeCli(),
       dirs: () => this.dirs(),
       launch: (projectPath, directory, model, ideServers, servers, instructions) =>
         this.launchOn(
+          () => this.models.own,
           model,
           onlyServers(this.connectors.configFor(projectPath, ideServers), servers),
           directory,
           instructions,
         ),
-      launchWith: (connectors, directory, model) => this.launchOn(model, connectors, directory),
-      models: () => this.menuModels(),
+      launchWith: (connectors, directory, model) =>
+        this.launchOn(() => this.models.own, model, connectors, directory),
+      models: () => this.menuModels(this.models.own),
       messages: (sessionId, cursor) => this.catalog.messages(sessionId, cursor),
       dropBrief: (sessionId) => this.catalog.dropInstructions(sessionId, BRIEFING_KEY),
       journalDir,
     }
   }
 
-  private defaultModel(): string | null {
-    return this.menuModels()[0]?.value ?? null
+  private defaultModel(connections = this.models.list): string | null {
+    return this.menuModels(connections)[0]?.value ?? null
   }
 
   /**
@@ -282,22 +293,25 @@ export class OpenModelsService extends AgentPanel {
    * получает полные или компактные указания (ADR 0089).
    */
   private async launchOn(
+    connections: () => ModelConnection[],
     model: string | null,
     connectors: GatewayLaunch | null,
     directory: string,
     instructions?: TaskInstructions,
   ): Promise<OpenCodeLaunch> {
-    const value = model || (this.defaultModel() ?? '')
+    const own = this.defaultModel(connections())
+    const value = model || (own ?? '')
     const ref = modelRefOf(value)
 
     if (ref) await this.models.prepare(ref.providerID, ref.id)
 
     return openCodeLaunch({
-      connections: this.models.list,
+      // После подготовки: она узнаёт настоящее окно модели.
+      connections: connections(),
       hasKey: (id) => this.models.keyOf(id) !== '',
       proxy: this.proxy,
       connectors,
-      model: this.defaultModel(),
+      model: own,
       directory,
       window: this.windowOf(value),
       instructions,
@@ -316,7 +330,12 @@ export class OpenModelsService extends AgentPanel {
     dirs: () => this.dirs(),
     messages: (sessionId, cursor) => this.catalog.messages(sessionId, cursor),
     launch: (projectPath, model) =>
-      this.launchOn(model, this.connectors.configFor(projectPath), projectPath),
+      this.launchOn(
+        () => this.models.list,
+        model,
+        this.connectors.configFor(projectPath),
+        projectPath,
+      ),
     defaultModel: () => this.defaultModel(),
     contextWindow: (model) => this.windowOf(model),
     efforts: (model) => this.menuModels().find((option) => option.value === model)?.efforts ?? [],
@@ -368,21 +387,5 @@ export class OpenModelsService extends AgentPanel {
   }
 
   /** Своё OpenCode у действий над разговором: чего OpenCode не умеет, окно не показывает. */
-  protected readonly ops: ConversationOps = {
-    stopped: () => undefined,
-    answerReopened: () => false,
-    options: (_runtime, options) => options,
-    sessionInfo: (runtime) => {
-      const { feed } = openCodeOf(runtime)
-
-      feed.builder.addNotice('session', runtime.meta.sessionId)
-      feed.flush()
-    },
-    revertChanges: () => Promise.reject(new Error('Откат хода у OpenCode - откатом к сообщению')),
-    stopTask: () => undefined,
-    getImage: (runtime, messageId, index) =>
-      Promise.resolve(openCodeOf(runtime).feed.images.get(messageId)?.[index] ?? null),
-    previewRewind: (runtime, messageId) => previewOpenCodeRewind(runtime, messageId),
-    rewind: (runtime, messageId, scope) => rewindOpenCode(runtime, messageId, scope),
-  }
+  protected readonly ops: ConversationOps = OPENCODE_OPS
 }

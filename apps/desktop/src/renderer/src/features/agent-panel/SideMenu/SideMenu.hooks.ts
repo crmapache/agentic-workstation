@@ -34,7 +34,8 @@ export const useMenuSummary = ({ project }: MenuScreenProps): MenuSummary => {
     plugins: plugins?.installed ? { text: String(plugins.installed.length) } : null,
     accounts: account
       ? {
-          text: accountTitle(account, t),
+          // Имя компьютера хозяина - в списке аккаунтов: здесь оно сжало бы название пункта.
+          text: account.shared ? t('agentPanel.accounts.sharedShort') : accountTitle(account, t),
           tone: account.signedIn === false ? 'danger' : account.signedIn ? 'success' : 'neutral',
         }
       : null,

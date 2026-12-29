@@ -2,6 +2,7 @@ import { join } from 'node:path'
 
 import type { EffortLevel } from '@shared/conversation'
 import { EFFORT_LEVELS } from '@shared/conversation'
+import { sharedKeyIdOf } from '@shared/shared-account'
 
 import { JsonFile } from '../../storage/json-file'
 import { usableModel } from '../../agents/panel/panel-prefs'
@@ -13,8 +14,9 @@ import { usableModel } from '../../agents/panel/panel-prefs'
  */
 export type AccountChoice = { model: string | null; effort: EffortLevel | null }
 
-/** id аккаунта: пусто - обычный вход, иначе 16 hex. */
-const ACCOUNT_ID = /^(|[0-9a-f]{16})$/
+/** id аккаунта: пусто - обычный вход, 16 hex - добавленный, иначе чужой по ключу (ADR 0309). */
+const isAccountId = (id: string): boolean =>
+  /^(|[0-9a-f]{16})$/.test(id) || sharedKeyIdOf(id) !== null
 
 /** Выборы по аккаунтам с диска: битое и чужое отбрасывается запись за записью. */
 const parseChoices = (value: unknown): Record<string, AccountChoice> => {
@@ -22,7 +24,7 @@ const parseChoices = (value: unknown): Record<string, AccountChoice> => {
 
   return Object.fromEntries(
     Object.entries(value as Record<string, unknown>).flatMap(([id, entry]) => {
-      if (!ACCOUNT_ID.test(id) || typeof entry !== 'object' || entry === null) return []
+      if (!isAccountId(id) || typeof entry !== 'object' || entry === null) return []
 
       const record = entry as Record<string, unknown>
       const choice: AccountChoice = {
