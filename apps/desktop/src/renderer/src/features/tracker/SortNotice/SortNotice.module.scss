@@ -1,12 +1,6 @@
 @use '@agentic-workstation/ui/mixins' as *;
 @include breathing-keyframes;
 
-// Плашка - ширины карточек под ней: ширину колонки задают они, и длинные слова отказа переносятся, а
-// не раздвигают колонку на весь ряд.
-.notice {
-  width: var(--size-tile-min);
-}
-
 .sorting {
   @include breathing;
 
@@ -31,4 +25,10 @@
   white-space: pre-line;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 3;
+}
+
+// Причина отказа в узком дне: на виду два слова, а скринридер слышит её целиком - подсказка ему не
+// видна.
+.reason {
+  @include visually-hidden;
 }

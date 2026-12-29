@@ -4794,8 +4794,10 @@
     },
     "sorting": {
       "text": "Sorting with AI",
+      "textShort": "Sorting",
       "cancel": "Cancel",
       "retry": "Try again",
+      "failedShort": "Not sorted",
       "failures": {
         "noAnswer": "Not sorted: the AI did not answer. Choose who sorts in Settings → Tracker.",
         "gone": "Not sorted: this column is no longer on the board.",

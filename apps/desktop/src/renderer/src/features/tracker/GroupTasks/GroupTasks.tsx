@@ -26,7 +26,7 @@ export const GroupTasks = ({
 
   return (
     <div className={styles.tasks} data-group-body="">
-      <SortNotice groupId={group.id} />
+      <SortNotice groupId={group.id} compact={compact} />
       {shown.map((card) =>
         compact ? (
           <CompactCard key={card.id} card={card} groupId={group.id} />
