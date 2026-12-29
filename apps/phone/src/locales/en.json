@@ -1985,6 +1985,10 @@
       "resume": "Continue",
       "run": "Run now"
     },
+    "rating": {
+      "up": "Useful",
+      "down": "Not useful"
+    },
     "words": "Add words (optional)",
     "wordsPlaceholder": "Goes with Reply and Run",
     "atComputer": "Some buttons work only at the computer.",

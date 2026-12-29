@@ -65,7 +65,7 @@ export const CardSpecimen = () => {
         description={t('samples.cardOwnerDescription')}>
         {t('samples.toastOwnerText')}
       </Card>
-      {/* Сворачивается до шапки (collapse): стрелка и щелчок по шапке. */}
+      {/* Сворачивается до шапки (collapse): стрелка и щелчок по шапке; меню (menu) - у самого края. */}
       <Card
         icon={FileCheck2}
         title={t('samples.cardCollapseTitle')}
@@ -74,7 +74,8 @@ export const CardSpecimen = () => {
           expanded: isCardExpanded,
           label: isCardExpanded ? t('samples.cardCollapse') : t('samples.cardExpand'),
           onToggle: () => setIsCardExpanded((value) => !value),
-        }}>
+        }}
+        menu={<IconButton icon={MoreHorizontal} size="sm" label={t('samples.more')} />}>
         {t('samples.cardCollapseBody')}
       </Card>
       {/* Плотная со свёрткой (задачи над полем ввода): раскрытая - шапка подкрашенной полосой. */}

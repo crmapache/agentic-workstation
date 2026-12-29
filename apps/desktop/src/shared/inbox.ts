@@ -77,6 +77,14 @@ export type InboxLevel = 'attention' | 'normal' | 'quiet'
 export const INBOX_LEVELS: readonly InboxLevel[] = ['attention', 'normal', 'quiet']
 
 /**
+ * Оценка человека (ADR 0308): up - уведомление полезное, down - отвлекло зря. По оценкам он потом
+ * просит ИИ настроить уведомления; сама по себе оценка ничего не закрывает и не глушит.
+ */
+export type InboxRating = 'up' | 'down'
+
+export const INBOX_RATINGS: readonly InboxRating[] = ['up', 'down']
+
+/**
  * Что стало с запуском, который начала кнопка run (ADR 0243): ждёт конца идущего прогона,
  * идёт, кончился (готово, сбой, остановлен), проверка не нашла нового, карточка ушла в очередь.
  */
@@ -143,6 +151,8 @@ export type InboxItem = {
   quiet: boolean
   /** Ход запуска, который начала кнопка run этого уведомления; null - не начинали. */
   progress: InboxProgress | null
+  /** Оценка этого показа; новое содержимое под тем же ключом - снова без оценки. */
+  rating: InboxRating | null
 }
 
 export type InboxState = {
@@ -185,6 +195,10 @@ export type InboxOutcome = { ok: true; state: InboxState } | { ok: false; code: 
 
 /** Напоминание самому себе из окна - без ИИ. */
 export type InboxReminderRequest = { title: string; body: string; deliverAt: number }
+
+/** Как громко оно пришло: тихое - тихое при любом тоне. */
+export const levelOf = (item: InboxItem): InboxLevel =>
+  item.quiet ? 'quiet' : item.tone === 'attention' ? 'attention' : 'normal'
 
 /** Видно ли уже (показано) и не закрыто. */
 export const isInboxOpen = (item: InboxItem): boolean => item.doneAt === 0 && item.arrivedAt > 0

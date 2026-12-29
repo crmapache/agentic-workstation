@@ -5,24 +5,23 @@ import { noticeChip, noticeLink } from '@shared/notice-link'
 import type { ProviderId } from '@shared/providers'
 
 import { useInboxActions } from '../inbox.actions'
-import { useCopy } from '../../../lib/clipboard.hooks'
 import { useChatTargets } from '../../../state/chat-targets.hooks'
 import { useChipLink } from '../../../state/chip-link.hooks'
 import { useProjectOwner } from '../../../state/project-owner.hooks'
 import { useTaskRunStore } from '../../../state/task-run.store'
+import type { NoticeTools } from './NoticeMenu.types'
 
 /**
  * Уведомление в чат ИИ (ADR 0256), как карточка трекера: чипом в новый чат открытого сбоку или
  * выбранного провайдера в проекте уведомления - отправляет человек - и ссылкой в буфер. Ни то ни
  * другое уведомление не закрывает; начатый по нему чат отмечает его прочитанным, копия ссылки - нет.
  */
-export const useNoticeTools = (item: InboxItem) => {
+export const useNoticeTools = (item: InboxItem): NoticeTools => {
   const { t } = useTranslation()
   const { markRead, openProject } = useInboxActions()
   const { targets, opened, hand } = useChatTargets(() => openProject(item.id))
   const owner = useProjectOwner(item.projectPath)
   const copyChip = useChipLink()
-  const { isCopied, copy } = useCopy()
 
   const chipNow = () =>
     noticeChip(item, owner ? { name: owner.name, path: item.projectPath } : null)
@@ -36,7 +35,7 @@ export const useNoticeTools = (item: InboxItem) => {
     if (item.readAt === 0) void markRead([item.id])
   }
 
-  const copyLink = () => copy(copyChip(chipNow(), noticeLink(item.id), t('inbox.link.notCopied')))
+  const copyLink = () => void copyChip(chipNow(), noticeLink(item.id), t('inbox.link.notCopied'))
 
-  return { targets, opened, canStart: hand !== null, startChat, isCopied, copyLink }
+  return { targets, opened, canStart: hand !== null, startChat, copyLink }
 }

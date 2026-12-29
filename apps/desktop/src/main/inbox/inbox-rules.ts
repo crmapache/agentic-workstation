@@ -10,7 +10,7 @@ import type {
   InboxActionKind,
   InboxProgressState,
 } from '@shared/inbox'
-import { isInboxAsking } from '@shared/inbox'
+import { INBOX_RATINGS, isInboxAsking } from '@shared/inbox'
 import type { InboxTidied } from '@shared/inbox-tidy'
 import type { ProviderId } from '@shared/providers'
 import { isProviderId } from '@shared/providers'
@@ -192,6 +192,7 @@ export const itemOf = (raw: unknown): InboxItem | null => {
     key: text(raw['key'], 200),
     quiet: raw['quiet'] === true,
     progress: progressOf(raw['progress']),
+    rating: INBOX_RATINGS.find((one) => one === raw['rating']) ?? null,
   })
 }
 
@@ -304,7 +305,8 @@ const sameContent = (left: InboxItem, right: InboxItem): boolean =>
 /**
  * Новое уведомление с ключом (ADR 0243): то же ключа в том же проекте заменяется на своём месте -
  * под прежним id и с прежним сроком в ленте, пока оно открыто, а время показа - новое. Закрытое
- * открывается заново. То же самое, что уже на виду, - тихо (same: без звука, баннера и метки New).
+ * открывается заново. То же самое, что уже на виду, - тихо (same: без звука, баннера и метки New) и со
+ * своей оценкой (ADR 0308), новое содержимое - без неё.
  * Вопросы прогонов ключом не заменяются. Без ключа и без прежнего - просто новое.
  */
 export const keyedPost = (
@@ -332,6 +334,7 @@ export const keyedPost = (
     deliverAt: due && shown ? prior.deliverAt : item.deliverAt,
     arrivedAt: due ? (same ? prior.arrivedAt : now) : 0,
     readAt: same ? prior.readAt : 0,
+    rating: same ? prior.rating : null,
   }
 
   return { posted, replaced: prior.id, same }

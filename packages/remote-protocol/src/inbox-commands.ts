@@ -29,6 +29,8 @@ export const INBOX_READ_MAX = 50
  *   Идёт в IDE в фоне, ход и итог - в ленте (InboxListWire.tidy). inbox.dropTidy - отменить идущую
  *   или убрать итог, inbox.undoTidy - вернуть всё, что она закрыла, inbox.putBack - одно.
  * - inbox.dismiss - закрыть уведомление, как крестик окна.
+ * - inbox.rate - палец вверх или вниз (ADR 0308), как в окне; null - снять. Оценивается показанное,
+ *   открытое и закрытое.
  * - inbox.read - уведомление показано на телефоне целиком: прочитано, как раскрытое на виде окна.
  */
 export const INBOX_ARGS = {
@@ -40,6 +42,7 @@ export const INBOX_ARGS = {
     answers: ANSWERS.optional(),
   }),
   'inbox.dismiss': z.object({ itemId: ID }),
+  'inbox.rate': z.object({ itemId: ID, rating: z.enum(['up', 'down']).nullable() }),
   'inbox.read': z.object({ itemIds: z.array(ID).min(1).max(INBOX_READ_MAX) }),
   'inbox.remind': z.object({
     title: z.string().trim().min(1).max(REMINDER_TITLE_MAX),
@@ -61,6 +64,7 @@ export const INBOX_LIMITS: Readonly<Record<keyof typeof INBOX_ARGS, number>> = {
   'inbox.list': 60,
   'inbox.act': 20,
   'inbox.dismiss': 30,
+  'inbox.rate': 30,
   'inbox.read': 60,
   'inbox.remind': 10,
   'inbox.clearDone': 10,

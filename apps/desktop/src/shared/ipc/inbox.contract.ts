@@ -1,6 +1,7 @@
 import type {
   InboxItem,
   InboxState,
+  InboxRating,
   InboxOutcome,
   InboxActRequest,
   InboxReminderRequest,
@@ -20,6 +21,11 @@ export type InboxInvokeContract = {
   /** Закрыть уведомления; вопрос прогона закрытием отклоняется. */
   'inbox:dismiss': { request: ItemsRequest; response: InboxOutcome }
   'inbox:markRead': { request: ItemsRequest; response: InboxState }
+  /**
+   * Оценить показанное, открытое и закрытое (ADR 0308): полезное или нет; null - снять оценку.
+   * Оценённое считается прочитанным.
+   */
+  'inbox:rate': { request: { itemId: string; rating: InboxRating | null }; response: InboxState }
   /** Убрать закрытые из списка. */
   'inbox:clearDone': { request: void; response: InboxState }
   /**
@@ -54,6 +60,7 @@ export const INBOX_CHANNELS = {
   'inbox:act': true,
   'inbox:dismiss': true,
   'inbox:markRead': true,
+  'inbox:rate': true,
   'inbox:clearDone': true,
   'inbox:tidy': true,
   'inbox:dropTidy': true,

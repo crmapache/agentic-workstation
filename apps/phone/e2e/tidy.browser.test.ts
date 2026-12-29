@@ -21,7 +21,7 @@ import { SHOTS, IPHONE, shotOf, VIEWPORT } from './phone-page'
 
 /**
  * Уборка ленты ИИ с телефона насквозь (ADR 0290): кнопка у открытых, ход и отмена, итог с «Undo»,
- * причина у закрытого и возврат одного - через настоящий релей, мост и ленту IDE. Подставлена только
+ * причина у закрытого и возврат одного, и палец уведомлению (ADR 0308) - через настоящий релей, мост и ленту IDE. Подставлена только
  * модель: её ответ приходит, когда скажет тест.
  */
 
@@ -116,6 +116,7 @@ beforeAll(async () => {
       act: (request) => inbox.act(request),
       dismiss: (ids) => inbox.dismiss(ids),
       markRead: (ids) => inbox.markRead(ids),
+      rate: (itemId, rating) => inbox.rate(itemId, rating),
       remind: (request) => inbox.remind(request),
       clearDone: () => inbox.clearDone(),
       tidy: {
@@ -203,5 +204,27 @@ describe('уборка ленты с телефона', () => {
       doneAt: 0,
       keep: true,
     })
+  }, 120_000)
+})
+
+describe('палец с телефона', () => {
+  it('ставится, меняется и снимается; лента IDE знает последний', async () => {
+    const shot = shotOf(page)
+    const ratingOf = () => inbox.all().find((item) => item.title === 'Daily standup')?.rating
+    const isPressed = (name: string) =>
+      page.getByRole('button', { name, exact: true, pressed: true }).waitFor()
+
+    await page.getByRole('button', { name: 'Not useful', exact: true }).click()
+    await isPressed('Not useful')
+    await expect.poll(ratingOf).toBe('down')
+    await shot('rating-down')
+
+    await page.getByRole('button', { name: 'Useful', exact: true }).click()
+    await isPressed('Useful')
+    await expect.poll(ratingOf).toBe('up')
+
+    await page.getByRole('button', { name: 'Useful', exact: true }).click()
+    await expect.poll(ratingOf).toBeNull()
+    await page.getByRole('button', { name: 'Useful', exact: true, pressed: false }).waitFor()
   }, 120_000)
 })

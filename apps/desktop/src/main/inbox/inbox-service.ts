@@ -1,6 +1,7 @@
 import type {
   InboxItem,
   InboxState,
+  InboxRating,
   InboxOutcome,
   InboxActRequest,
   InboxProgressState,
@@ -35,6 +36,7 @@ import {
   putBackItem,
   settleStale,
 } from './inbox-rules'
+import type { RatingBook } from './ratings/rating-book'
 import type { TidyClear, InboxTidyDesk } from './tidy/tidy-desk'
 
 export type { ChatOrigin, InboxRoutes } from './inbox-press'
@@ -63,6 +65,8 @@ export class InboxService implements TaskInboxPort {
   cards: InboxCards | null = null
   /** Уборка ленты ИИ (ADR 0290); ставит связка, когда поднялось всё, откуда она берёт факты. */
   tidy: InboxTidyDesk | null = null
+  /** Журнал оценок человека (ADR 0308): переживает очистку ленты; ставит связка сразу после ленты. */
+  ratings: RatingBook | null = null
   /** Вопросы, ответа на которые ждёт сам вызов (хранилище, ADR 0168): id → ответ. */
   private readonly holds = new Map<string, (choice: string | null) => void>()
   private readonly press: InboxPress
@@ -229,6 +233,27 @@ export class InboxService implements TaskInboxPort {
     return this.view()
   }
 
+  /**
+   * Оценка человека (ADR 0308): на само уведомление - её показывает карточка - и в журнал, который
+   * потом читает ИИ. Оценил - значит, видел: прочитано. Ещё не показанное не оценивается.
+   */
+  rate(itemId: string, rating: InboxRating | null): InboxState {
+    const item = this.items.find((one) => one.id === itemId && one.arrivedAt > 0)
+
+    if (item && item.rating !== rating) {
+      const now = Date.now()
+      const rated: InboxItem = { ...item, rating, readAt: item.readAt || now }
+
+      this.update(
+        (one) => one === item,
+        () => rated,
+      )
+      this.ratings?.note(rated, now)
+    }
+
+    return this.view()
+  }
+
   /** Закрыть; вопрос прогона при этом отклоняется - иначе прогон ждал бы вечно. */
   dismiss(ids: readonly string[]): InboxOutcome {
     for (const item of this.items.filter((one) => ids.includes(one.id) && one.doneAt === 0)) {
@@ -254,8 +279,10 @@ export class InboxService implements TaskInboxPort {
     return this.view()
   }
 
-  /** Разговор панели удалён насовсем (ADR 0155): его уведомления уходят - в них его слова. */
+  /** Разговор панели удалён насовсем (ADR 0155): его уведомления и их оценки уходят - в них его слова. */
   forgetChat(chat: Parameters<typeof isFromChat>[1]): void {
+    this.ratings?.forgetChat(chat)
+
     const kept = this.items.filter((item) => !isFromChat(item, chat))
 
     if (kept.length === this.items.length) return

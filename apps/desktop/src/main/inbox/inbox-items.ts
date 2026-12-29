@@ -68,6 +68,7 @@ export const blankItem = (
     key: '',
     quiet: false,
     progress: null,
+    rating: null,
     ...patch,
   }
 }

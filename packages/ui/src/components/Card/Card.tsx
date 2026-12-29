@@ -15,7 +15,8 @@ import { isAreaPress } from './Card.utils'
  * первым в строке под заголовком. Для группы настроек, сводки, блока в GUI провайдера. Тон accent - то, что
  * ждёт ответа человека: оранжевая рамка и заголовок. fit - не выше места, где стоит: тело
  * сжимается, шапка на виду. onPress - карточка нажимается вся (ведёт к своему предмету), её
- * кнопки - сами по себе. collapse - сворачивается до шапки стрелкой и щелчком по шапке. hint - слово
+ * кнопки - сами по себе. collapse - сворачивается до шапки стрелкой и щелчком по шапке.
+ * menu - «⋯» правее стрелки. hint - слово
  * в строке заголовка, footer - подвал за линией (плитки ленты и дока панели провайдера). Всплывающее
  * поверх окна - Popover или Dialog, не карточка.
  */
@@ -35,9 +36,10 @@ export const Card = ({
   fit = false,
   onPress,
   collapse,
+  menu,
   children,
 }: CardProps) => {
-  const hasHeader = Boolean(title || actions || help || collapse || count !== undefined)
+  const hasHeader = Boolean(title || actions || help || collapse || menu || count !== undefined)
   // Содержимое, которое вызывающий спрятал сам (вопрос, свёрнутый своей стрелкой), - без тела.
   const hasBody = children !== undefined && children !== null && children !== false
   const isCollapsed = collapse?.expanded === false
@@ -110,7 +112,7 @@ export const Card = ({
                 description && <div className={styles.description}>{description}</div>
               )}
             </div>
-            {(actions || help || collapse || count !== undefined) && (
+            {(actions || help || collapse || menu || count !== undefined) && (
               <div className={styles.actions}>
                 {count !== undefined && <span className={styles.count}>{count}</span>}
                 {actions}
@@ -123,6 +125,7 @@ export const Card = ({
                     onClick={collapse.onToggle}
                   />
                 )}
+                {menu}
                 {help}
               </div>
             )}

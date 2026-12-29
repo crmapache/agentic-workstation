@@ -10,6 +10,7 @@ import {
   footerOf,
   isCutAsk,
   outcomeOf,
+  ratingNow,
   sectionsOf,
   takesWords,
   askedQuestions,
@@ -165,5 +166,23 @@ describe('кнопки прогона, календаря и хранилища 
     expect(askedQuestions(item({ kind: 'question', questions }))).toEqual(questions)
     expect(askedQuestions(item({ kind: 'question', questions, truncated: true }))).toEqual([])
     expect(askedQuestions(item({ kind: 'question', questions, doneAt: 5 }))).toEqual([])
+  })
+})
+
+describe('оценка на экране (ADR 0308)', () => {
+  const sent = { isError: false, submittedAt: 100, variables: { rating: 'down' as const } }
+
+  it('нажатая видна сразу, пока лента старше нажатия', () => {
+    expect(ratingNow(null, sent, 90)).toBe('down')
+    expect(ratingNow('down', { ...sent, variables: { rating: null } }, 90)).toBeNull()
+  })
+
+  it('пришла лента новее - верим ей: оценку могли сменить за столом', () => {
+    expect(ratingNow('up', sent, 110)).toBe('up')
+  })
+
+  it('IDE отказала или не нажимали - как в ленте', () => {
+    expect(ratingNow('up', { ...sent, isError: true }, 90)).toBe('up')
+    expect(ratingNow('up', { ...sent, submittedAt: 0, variables: undefined }, 90)).toBe('up')
   })
 })

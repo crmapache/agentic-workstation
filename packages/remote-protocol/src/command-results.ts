@@ -102,6 +102,7 @@ type Results = {
   'inbox.list': InboxListWire
   'inbox.act': unknown
   'inbox.dismiss': unknown
+  'inbox.rate': unknown
   'inbox.read': unknown
   'inbox.remind': unknown
   'inbox.clearDone': unknown

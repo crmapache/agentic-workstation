@@ -1,5 +1,11 @@
 import type { QuestionAnswers } from '@shared/conversation'
-import type { InboxItem, InboxAction, InboxOutcome, InboxReminderRequest } from '@shared/inbox'
+import type {
+  InboxItem,
+  InboxAction,
+  InboxRating,
+  InboxOutcome,
+  InboxReminderRequest,
+} from '@shared/inbox'
 import { useQueryClient } from '@tanstack/react-query'
 
 import { invoke } from '../../lib/ipc'
@@ -100,6 +106,11 @@ export const useInboxActions = () => {
     queryClient.setQueryData(QUERY_KEYS.inbox, await invoke('inbox:markRead', { itemIds }))
   }
 
+  /** Оценка пальцем (ADR 0308); null - снять. */
+  const rate = async (itemId: string, rating: InboxRating | null) => {
+    queryClient.setQueryData(QUERY_KEYS.inbox, await invoke('inbox:rate', { itemId, rating }))
+  }
+
   const clearDone = async () => {
     queryClient.setQueryData(QUERY_KEYS.inbox, await invoke('inbox:clearDone'))
   }
@@ -133,5 +144,5 @@ export const useInboxActions = () => {
     }
   }
 
-  return { act, dismiss, markRead, clearDone, tidy, putBack, remind, openProject }
+  return { act, dismiss, markRead, rate, clearDone, tidy, putBack, remind, openProject }
 }

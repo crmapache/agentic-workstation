@@ -28,5 +28,6 @@ export const inboxItem = (patch: Partial<InboxItem> = {}): InboxItem => ({
   key: '',
   quiet: false,
   progress: null,
+  rating: null,
   ...patch,
 })

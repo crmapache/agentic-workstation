@@ -4471,7 +4471,7 @@
     "help": {
       "label": "About notifications",
       "title": "Notifications",
-      "text": "Everything that needs you lands here: questions and permission requests of task runs, their reports and failures, and notifications or reminders an AI sends you from any chat or task.\n\nCards show only their header: what it is, from whom and when. Click the header or the arrow to read the rest. Questions, permissions and plans that wait for your answer stay open, and so does a card you came to from a banner.\n\nA card you have not opened yet is marked New and counts in the number on the bell. It turns read once you open it, and Dismiss read clears the cards you have already read.\n\nClean up has an AI go through the whole list and clear what is over, solved since or needs nothing from you: a past call, a failed task that has run fine later, an old repeat. Questions, permissions and plans that wait for you always stay. Cleared cards are in Done with the reason; Undo returns them all, Put back returns one, and the next cleanup leaves it alone.\n\nButtons answer right here: allow a command, pick an option, open the file, or send your choice back into the conversation that asked.\n\nThe two icons in the header work on any card, closed ones too. Send to new chat puts the notification into a new chat in its project, and you press Send. Copy link gives a link that any chat in the IDE understands.\n\nWhen the IDE is in the background, a system banner shows up too. Sounds follow Settings → Sounds."
+      "text": "Everything that needs you lands here: questions and permission requests of task runs, their reports and failures, and notifications or reminders an AI sends you from any chat or task.\n\nCards show only their header: what it is, from whom and when. Click the header or the arrow to read the rest. Questions, permissions and plans that wait for your answer stay open, and so does a card you came to from a banner.\n\nA card you have not opened yet is marked New and counts in the number on the bell. It turns read once you open it, and Dismiss read clears the cards you have already read.\n\nClean up has an AI go through the whole list and clear what is over, solved since or needs nothing from you: a past call, a failed task that has run fine later, an old repeat. Questions, permissions and plans that wait for you always stay. Cleared cards are in Done with the reason; Undo returns them all, Put back returns one, and the next cleanup leaves it alone.\n\nButtons answer right here: allow a command, pick an option, open the file, or send your choice back into the conversation that asked.\n\nThe three dots in the header work on any card, closed ones too. Send to new chat puts the notification into a new chat in its project, and you press Send. Copy link gives a link that any chat in the IDE understands.\n\nThe thumbs say whether a notification was worth showing you, here and in the corner of the window. Press the same thumb again to take it back. A rating alone changes nothing: when you have rated enough, ask an AI in any chat to tune your notifications. It reads the ratings and changes what sends the useless ones. Ratings stay after Clear.\n\nWhen the IDE is in the background, a system banner shows up too. Sounds follow Settings → Sounds."
     },
     "tabs": {
       "label": "Notifications sections",
@@ -4480,6 +4480,7 @@
       "done": "Done"
     },
     "actions": {
+      "more": "More",
       "remind": "Remind me",
       "newChat": "Send to new chat",
       "newChatIn": "Send to new chat in {{provider}}",
@@ -4544,8 +4545,11 @@
       "unread": "New"
     },
     "link": {
-      "notCopied": "Could not copy the notification link.",
-      "done": "Copied"
+      "notCopied": "Could not copy the notification link."
+    },
+    "rating": {
+      "up": "Useful",
+      "down": "Not useful"
     },
     "outcomes": {
       "dismissed": "dismissed",

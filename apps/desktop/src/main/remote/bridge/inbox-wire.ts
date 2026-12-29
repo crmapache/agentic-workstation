@@ -1,11 +1,10 @@
 import type { InboxItem, InboxAction } from '@shared/inbox'
-import { canTidy, inboxCount, isInboxOpen, isInboxScheduled } from '@shared/inbox'
+import { canTidy, levelOf, inboxCount, isInboxOpen, isInboxScheduled } from '@shared/inbox'
 
 import type {
   InboxItemWire,
   InboxListWire,
   InboxTidyWire,
-  InboxLevelWire,
   InboxActionWire,
   InboxSummaryWire,
 } from '@agentic-workstation/remote-protocol/inbox-wire-types'
@@ -58,10 +57,6 @@ const urlOf = (value: string): string | null => {
 
   return /^https:\/\//i.test(trimmed) ? trimmed : null
 }
-
-/** Уровень уведомления (ADR 0243): тихое - тихое при любом тоне. */
-const levelOf = (item: InboxItem): InboxLevelWire =>
-  item.quiet ? 'quiet' : item.tone === 'attention' ? 'attention' : 'normal'
 
 /**
  * Кнопка проводом. Карточка кнопки open ищется только у открытого уведомления (у закрытого кнопок
@@ -124,6 +119,7 @@ const itemWire = async (
   outcome: item.outcome,
   tidied: item.tidied ? { reason: item.tidied.reason } : null,
   progress: item.progress ? { state: item.progress.state, at: item.progress.at } : null,
+  rating: item.rating,
   actions: await Promise.all(item.actions.map((one) => actionWire(one, item, keys, sources))),
   deliverAt: item.deliverAt,
   // Вопросы - только ждущему ответа: у закрытого формы нет, а места в кадре они занимают много.

@@ -20,7 +20,13 @@ import type {
   ConversationOptions,
 } from '@shared/conversation'
 import type { FleetTranscript, VoiceNoticeCode, ConversationFeed } from '@shared/conversation-feed'
-import type { InboxItem, InboxOutcome, InboxActRequest, InboxReminderRequest } from '@shared/inbox'
+import type {
+  InboxItem,
+  InboxRating,
+  InboxOutcome,
+  InboxActRequest,
+  InboxReminderRequest,
+} from '@shared/inbox'
 import type { InboxTidy } from '@shared/inbox-tidy'
 import type { CommandHint } from '@shared/message-draft'
 import type { AsideExchange } from '@shared/panel-extras'
@@ -405,6 +411,8 @@ export type InboxSources = {
   act: (request: InboxActRequest) => Promise<InboxOutcome>
   dismiss: (itemIds: readonly string[]) => InboxOutcome
   markRead: (itemIds: readonly string[]) => unknown
+  /** Оценка пальцем (inbox:rate, ADR 0308); null - снять. */
+  rate: (itemId: string, rating: InboxRating | null) => unknown
   /** Напоминание себе (inbox:remind окна, ADR 0259): заголовок, текст, когда показать. */
   remind: (request: InboxReminderRequest) => InboxOutcome
   /** Убрать закрытые из ленты (inbox:clearDone). */

@@ -1,4 +1,4 @@
-import type { InboxActionKind } from './inbox'
+import type { InboxRating, InboxActionKind } from './inbox'
 import type { TaskFailure } from './tasks'
 
 /**
@@ -50,6 +50,12 @@ export const FAILURE_WORDS: Readonly<Record<TaskFailure | 'checkFailed', string>
 export const REASON_WORDS: Readonly<Record<'checkRecovered' | 'budgetReached', string>> = {
   checkRecovered: 'The check works again.',
   budgetReached: 'Reached its daily spending cap of ${{cap}}. Scheduled runs wait until tomorrow.',
+}
+
+/** Оценка человека (ADR 0308) - этими же словами её просит инструмент list_ratings. */
+export const RATING_WORDS: Readonly<Record<InboxRating, string>> = {
+  up: 'useful',
+  down: 'not useful',
 }
 
 /** Слово по коду с диска: незнакомый код - undefined, а не чужое поле объекта. */

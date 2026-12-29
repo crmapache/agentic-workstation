@@ -14,7 +14,8 @@ import { useInboxActions } from '../inbox.actions'
 import { KIND_ICONS, CLOCK_TICK_MS } from '../inbox.constants'
 import { useInboxStore } from '../inbox.store'
 import { expandedByDefault } from '../inbox.utils'
-import { NoticeTools } from '../NoticeTools/NoticeTools'
+import { NoticeMenu } from '../NoticeMenu/NoticeMenu'
+import { NoticeRating } from '../NoticeRating/NoticeRating'
 import { momentLabel } from '../../../lib/dates.utils'
 import { useNow } from '../../../lib/now.hooks'
 import { useClockFormat } from '../../../state/ide-prefs.queries'
@@ -31,7 +32,8 @@ import { QuestionAnswer } from './parts/QuestionAnswer'
  * его значком на месте иконки и именем первым в строке (ADR 0238); от кого и когда, суть и
  * кнопки ответа. Ждущее ответа - тоном внимания, непрочитанное в ленте - меткой «New». Закрытое
  * говорит, чем закрыто, без кнопок ответа, а закрытое уборкой ИИ - почему, и его можно вернуть (ADR
- * 0290). «В новый чат» и «Copy link» в шапке - у любого (ADR 0256).
+ * 0290). «В новый чат» и «Copy link» в меню «⋯» - у любого (ADR 0256), пальцы вверх и вниз - у
+ * любого показанного (ADR 0308).
  * На виде уведомлений свёрнута до шапки, кроме ждущей ответа (collapsible). Та же карточка стоит в окне прогона задания
  * (через InboxCardContext).
  */
@@ -100,6 +102,7 @@ export const InboxCard = ({
               }
             : undefined
         }
+        menu={<NoticeMenu item={item} />}
         actions={
           <>
             {isUnread && (
@@ -107,7 +110,7 @@ export const InboxCard = ({
                 {t('inbox.meta.unread')}
               </Badge>
             )}
-            <NoticeTools item={item} />
+            <NoticeRating item={item} />
             {isOpen && (
               <IconButton
                 icon={X}

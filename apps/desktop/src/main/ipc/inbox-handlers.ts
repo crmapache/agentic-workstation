@@ -1,4 +1,6 @@
 import type { QuestionAnswers } from '@shared/conversation'
+import type { InboxRating } from '@shared/inbox'
+import { INBOX_RATINGS } from '@shared/inbox'
 import type { InboxInvokeContract } from '@shared/ipc/inbox.contract'
 
 import type { InboxService } from '../inbox/inbox-service'
@@ -29,6 +31,17 @@ const answersOf = (value: unknown): QuestionAnswers | null => {
   )
 }
 
+/** Оценка: палец вверх, вниз или null - снять; прочее - отказ. */
+const ratingOf = (value: unknown): InboxRating | null => {
+  if (value === null) return null
+
+  const rating = INBOX_RATINGS.find((one) => one === value)
+
+  if (!rating) throw new Error('rating - up, down или null')
+
+  return rating
+}
+
 /** Каналы уведомлений IDE (ADR 0069): проверить запрос и позвать сервис. */
 export const createInboxHandlers = (
   inbox: InboxService,
@@ -44,6 +57,11 @@ export const createInboxHandlers = (
   },
   'inbox:dismiss': ({ itemIds }) => inbox.dismiss(idsOf(itemIds)),
   'inbox:markRead': ({ itemIds }) => inbox.markRead(idsOf(itemIds)),
+  'inbox:rate': ({ itemId, rating }) => {
+    assertString(itemId, 'itemId')
+
+    return inbox.rate(itemId, ratingOf(rating))
+  },
   'inbox:clearDone': () => inbox.clearDone(),
   'inbox:tidy': () => {
     inbox.tidy?.start()

@@ -223,6 +223,39 @@ describe('уборка ленты ИИ с телефона (ADR 0290)', () => {
     })
   })
 
+  it('палец ставится показанному, открытому и закрытому, и едет обратно в ленте (ADR 0308)', async () => {
+    const { command, inbox } = inboxSetup()
+
+    inbox.state.items = [
+      noticeOf({ id: uuid(1) }),
+      noticeOf({ id: uuid(2), doneAt: 2000, outcome: 'dismissed', rating: 'down' }),
+      noticeOf({ id: uuid(3), kind: 'reminder', arrivedAt: 0 }),
+    ]
+
+    const { items } = dataOf<InboxListWire>(await command('inbox.list', {}))
+
+    expect(items.map((item) => item.rating)).toEqual([null, 'down'])
+
+    expect(await command('inbox.rate', { itemId: uuid(1), rating: 'up' })).toMatchObject({
+      ok: true,
+    })
+    expect(await command('inbox.rate', { itemId: uuid(2), rating: null })).toMatchObject({
+      ok: true,
+    })
+
+    for (const itemId of [uuid(3), uuid(4)]) {
+      expect(await command('inbox.rate', { itemId, rating: 'up' })).toMatchObject({
+        code: 'refused',
+        detail: 'noticeGone',
+      })
+    }
+
+    expect(inbox.calls).toEqual([
+      ['rate', uuid(1), 'up'],
+      ['rate', uuid(2), null],
+    ])
+  })
+
   it('лента несёт ход уборки, есть ли что разбирать и причину закрытого; пути - метками', async () => {
     const { command, inbox } = inboxSetup()
     const list = async () => dataOf<InboxListWire>(await command('inbox.list', {}))

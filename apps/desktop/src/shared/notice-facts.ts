@@ -2,7 +2,7 @@ import type { InboxItem, InboxKind, InboxAction, InboxItemState } from './inbox'
 import { outcomeOf, inboxStateOf } from './inbox'
 import { quietLine, quietText } from './inert-tags'
 import { localIso } from './local-time'
-import { wordOf, BUTTON_WORDS, REASON_WORDS, FAILURE_WORDS } from './notice-words'
+import { wordOf, BUTTON_WORDS, RATING_WORDS, REASON_WORDS, FAILURE_WORDS } from './notice-words'
 
 /**
  * Уведомление словами для модели (ADR 0256): одно и то же в чипе, который человек кладёт в чат, и
@@ -28,6 +28,8 @@ export type NoticeFacts = {
   state: InboxItemState
   closedAt?: string
   closedBy?: string
+  /** Как оценил человек: useful или not useful; не оценил - поля нет. */
+  rated?: string
   buttons: NoticeButtonFact[]
   /** Суть целиком. */
   text: string
@@ -119,6 +121,7 @@ export const noticeFacts = (item: InboxItem, project: NoticeProject | null): Not
     : { scheduledFor: localIso(item.deliverAt) }),
   state: inboxStateOf(item),
   ...(item.doneAt && { closedAt: localIso(item.doneAt), closedBy: closedBy(item) }),
+  ...(item.rating && { rated: RATING_WORDS[item.rating] }),
   buttons: item.actions.map(buttonFact),
   text: essenceOf(item),
 })

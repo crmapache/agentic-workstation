@@ -37,6 +37,7 @@ export const noticeOf = (over: Partial<InboxItem> = {}): InboxItem => ({
   key: '',
   quiet: false,
   progress: null,
+  rating: null,
   ...over,
 })
 
@@ -70,6 +71,7 @@ export const fakeInbox = () => {
       return { ok: true, state: view() }
     },
     markRead: (itemIds) => calls.push(['markRead', [...itemIds]]),
+    rate: (itemId, rating) => calls.push(['rate', itemId, rating]),
     remind: (request) => {
       calls.push(['remind', request])
 

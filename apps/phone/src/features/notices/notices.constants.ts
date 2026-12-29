@@ -1,13 +1,17 @@
 import {
   Bell,
+  ThumbsUp,
   AlarmClock,
   FileCheck2,
   ListChecks,
+  ThumbsDown,
   CircleAlert,
   ShieldQuestion,
   MessageCircleQuestion,
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
+
+import type { InboxRatingWire } from '@agentic-workstation/remote-protocol/inbox-wire-types'
 
 /** Значок вида уведомления - те же, что у карточки окна IDE; незнакомый вид - колокольчик. */
 export const KIND_ICONS: Readonly<Record<string, LucideIcon>> = {
@@ -19,6 +23,12 @@ export const KIND_ICONS: Readonly<Record<string, LucideIcon>> = {
   message: Bell,
   reminder: AlarmClock,
 }
+
+/** Оценки уведомления (ADR 0308) в том же порядке и теми же значками, что в окне. */
+export const RATINGS: readonly { rating: InboxRatingWire; icon: LucideIcon }[] = [
+  { rating: 'up', icon: ThumbsUp },
+  { rating: 'down', icon: ThumbsDown },
+]
 
 /**
  * Кнопки, которые телефон умеет нажать в IDE (ADR 0245, 0257, 0259); примет ли нажатие она - в

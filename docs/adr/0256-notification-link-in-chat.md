@@ -1,6 +1,6 @@
 # 0256. Уведомление в чате ИИ: ссылка aw://notification/<id>, чип со снимком и инструмент get_notification
 
-- **Статус:** Принято, дополнено [0271](0271-chat-goes-to-the-open-panel.md)
+- **Статус:** Принято, дополнено [0271](0271-chat-goes-to-the-open-panel.md), [0308](0308-notification-ratings.md)
 - **Дата:** 2026-12-19
 
 ## Контекст

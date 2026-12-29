@@ -1,8 +1,16 @@
-import type { InboxLevel } from '@shared/inbox'
-import { INBOX_LEVELS } from '@shared/inbox'
+import type { InboxLevel, InboxRating } from '@shared/inbox'
+import { INBOX_LEVELS, INBOX_RATINGS } from '@shared/inbox'
+import { RATING_WORDS } from '@shared/notice-words'
 import { isRecord } from '@shared/records'
 
-import { stringArg, booleanArg, NativeSource, ArgumentError } from '../native-tools'
+import {
+  numberArg,
+  stringArg,
+  booleanArg,
+  NativeSource,
+  ArgumentError,
+  stringListArg,
+} from '../native-tools'
 import type { NativeCall, NativeTool } from '../native-tools'
 import type { InboxLink, AgentCaller } from '../../../inbox/inbox-agent'
 import { NoticeError } from '../../../inbox/inbox-notice'
@@ -53,6 +61,21 @@ const levelArg = (args: Record<string, unknown>): InboxLevel => {
   if (!level) throw new ArgumentError('"level" is attention, normal or quiet')
 
   return level
+}
+
+const RATING_PAGE = { min: 1, max: 100, fallback: 40 }
+
+/** Какие оценки: словом, которым их называет ответ; нет - обе. */
+const ratedArg = (args: Record<string, unknown>): InboxRating | null => {
+  const said = stringArg(args, 'rated')
+
+  if (!said) return null
+
+  const rating = INBOX_RATINGS.find((one) => RATING_WORDS[one] === said)
+
+  if (!rating) throw new ArgumentError('"rated" is "useful" or "not useful"')
+
+  return rating
 }
 
 /**
@@ -170,6 +193,67 @@ export const NOTIFICATION_TOOLS: NativeTool<InboxLink>[] = [
       if (!id && !key) throw new ArgumentError('give "id" or "key"')
 
       return Promise.resolve(link.ready.cancel(callerOf(call), { id, key }))
+    },
+  },
+  {
+    name: 'list_ratings',
+    description: [
+      'How the person rated notifications with the thumbs on them: "useful" or "not useful", newest first, of every project open to this conversation. Read it when they ask to tune notifications: fewer that only distract, more like the useful ones.',
+      'sources counts the ratings by who sends the notifications; each rating has the notification itself with its kind, level, key and origin.',
+      'Change what sends the useless ones, not only the one that was rated. A report of a scheduled task (origin.taskId) comes after every run, whatever the run says, so asking the task to stay silent does not stop it: with save_task set report false and tell the task to call notify only when there is something for the person. A message of a task - change its instructions or rhythm; of a chat - the rules of that project. No origin - Agentic Workstation itself, such as the calendar: tell the person which setting it is. Less important but still wanted - notify with level quiet. Keep what they rated useful coming.',
+      'A rating says how one notification felt, not that its task is unwanted: never delete or turn off a task because of ratings without asking. Ratings already dealt with are left out (handled: true shows them with what was done).',
+      'After the change call settle_ratings.',
+    ].join(' '),
+    access: 'read',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        rated: { type: 'string', enum: Object.values(RATING_WORDS), description: 'Omit for both.' },
+        project: { type: 'string', description: 'Only this project: its folder path.' },
+        handled: { type: 'boolean', description: 'Also the ones already dealt with.' },
+        limit: { type: 'number', description: 'Up to 100, default 40.' },
+        offset: { type: 'number', description: 'Skip this many newest ones.' },
+      },
+    },
+    run: (args, link, call) =>
+      Promise.resolve(
+        link.ready.ratings(callerOf(call), {
+          rated: ratedArg(args),
+          projectPath: stringArg(args, 'project') ?? '',
+          handled: booleanArg(args, 'handled', false),
+          limit: numberArg(args, 'limit', RATING_PAGE),
+          offset: numberArg(args, 'offset', { min: 0, max: Number.MAX_SAFE_INTEGER, fallback: 0 }),
+        }),
+      ),
+  },
+  {
+    name: 'settle_ratings',
+    description:
+      'Mark ratings from list_ratings as dealt with, after you changed what sends those notifications or the person decided to leave it as it is. Not the ones that still wait for their decision. They stop coming back the next time the person asks to tune notifications. The thumbs on the notifications stay.',
+    access: 'write',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        ids: {
+          type: 'array',
+          items: { type: 'string' },
+          description: 'id of the ratings from list_ratings.',
+        },
+        how: {
+          type: 'string',
+          description: 'What was changed, one sentence: the next one to tune them reads it.',
+        },
+      },
+      required: ['ids', 'how'],
+    },
+    run: (args, link, call) => {
+      const ids = stringListArg(args, 'ids')
+
+      if (ids.length === 0) throw new ArgumentError('"ids" is required')
+
+      return Promise.resolve(
+        link.ready.settleRatings(callerOf(call), ids, stringArg(args, 'how', true)),
+      )
     },
   },
 ]

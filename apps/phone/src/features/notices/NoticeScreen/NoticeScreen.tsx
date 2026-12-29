@@ -19,6 +19,7 @@ import { useNoticeScreen } from './NoticeScreen.hooks'
 import styles from './NoticeScreen.module.scss'
 import { NoticeButtons } from './parts/NoticeButtons'
 import { NoticeHead } from './parts/NoticeHead'
+import { NoticeRating } from './parts/NoticeRating'
 import { PutBackButton } from './parts/PutBackButton'
 
 /**
@@ -26,6 +27,7 @@ import { PutBackButton } from './parts/PutBackButton'
  * суть разметкой, поле своих слов для reply и run и кнопки внизу под пальцем. Длинный вызов
  * свёрнут и раскрывается здесь же (ADR 0307). Закрытое говорит,
  * чем закрыто, и показывает ход запуска, который начала его кнопка; закрытое уборкой ИИ можно вернуть.
+ * Пальцы оценки - в шапке, у любого показанного (ADR 0308).
  */
 export const NoticeScreen = ({ route }: { route: RouteOf<'notice'> }) => {
   const { t } = useTranslation()
@@ -36,6 +38,9 @@ export const NoticeScreen = ({ route }: { route: RouteOf<'notice'> }) => {
     <Screen
       title={t(`notices.kinds.${item?.kind ?? 'none'}`, { defaultValue: t('notices.notice') })}
       agentId={agentId}
+      actions={
+        item && <NoticeRating agentId={agentId} item={item} updatedAt={inbox.dataUpdatedAt} />
+      }
       footer={
         item &&
         (isOpen(item) ? (

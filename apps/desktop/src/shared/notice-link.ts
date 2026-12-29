@@ -58,6 +58,7 @@ const noticeText = (facts: NoticeFacts): string => {
     facts.scheduledFor && `Scheduled for: ${facts.scheduledFor}`,
     `State: ${facts.state}${facts.closedAt ? `, closed ${facts.closedAt}` : ''}`,
     facts.closedBy && `Closed by: ${facts.closedBy}`,
+    facts.rated && `Rated by the person: ${facts.rated}`,
     buttons && `Buttons: ${buttons}`,
     facts.text && `\nText:\n${facts.text}`,
   ]

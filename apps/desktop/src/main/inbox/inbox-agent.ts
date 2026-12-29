@@ -1,8 +1,10 @@
 import { basename } from 'node:path'
 
-import type { InboxLevel, InboxOrigin, InboxItemState } from '@shared/inbox'
+import type { InboxItem, InboxLevel, InboxOrigin, InboxItemState } from '@shared/inbox'
 import { inboxStateOf } from '@shared/inbox'
+import type { NoticeProject } from '@shared/notice-facts'
 import { noticeIdOf, noticeLink } from '@shared/notice-link'
+import { RATING_WORDS } from '@shared/notice-words'
 
 import type { InboxCards } from './inbox-cards'
 import { blankItem } from './inbox-items'
@@ -11,6 +13,11 @@ import type { NoticeButton, NoticeTargets } from './inbox-notice'
 import { DONE_KEPT } from './inbox-rules'
 import type { InboxService } from './inbox-service'
 import { noticeView } from './inbox-view'
+import type { RatingBook } from './ratings/rating-book'
+import { ratingsView } from './ratings/rating-view'
+import type { RatingQuery } from './ratings/rating-view'
+
+const STARTING = 'Notifications are still starting. Try again in a moment.'
 
 /** Кто зовёт инструмент: проект процесса и разговор (вкладка панели или сессия прогона). */
 export type AgentCaller = { projectPath: string; conversationId: string | null }
@@ -51,13 +58,15 @@ export type AgentListed = {
   state: InboxItemState
   deliverAt: string
   outcome: string
+  /** Как оценил человек (ADR 0308); нет поля - не оценил. */
+  rated?: string
 }
 
 /**
  * Уведомления от ИИ: инструменты коннектора уведомлений зовут это, а не сервис напрямую. Чьё
  * уведомление - решает разговор, приславший его: только туда кнопка ответа вернёт нажатие.
- * В списке и отменяются только уведомления своего проекта; по ссылке читается любое, чей проект
- * разговору виден (ADR 0256).
+ * В списке и отменяются только уведомления своего проекта; по ссылке и среди оценённых читается
+ * любое, чей проект разговору виден (ADR 0256, 0308).
  */
 export class InboxAgent {
   constructor(
@@ -155,16 +164,49 @@ export class InboxAgent {
 
     const { projectPath } = item
 
-    if (projectPath && projectPath !== caller.projectPath && !this.projects.isSeen(projectPath)) {
+    if (!this.sees(caller, projectPath)) {
       throw new NoticeError(
         `This notification belongs to ${projectPath}, and that project is closed to this conversation: the person turned Agentic Workstation or its notifications off there.`,
       )
     }
 
-    return noticeView(
-      item,
-      projectPath ? { name: this.projects.nameOf(projectPath), path: projectPath } : null,
-    )
+    return noticeView(item, this.projectOf(item))
+  }
+
+  /** Оценки человека (ADR 0308) - всех проектов, которые разговору видны: мешает не один проект. */
+  ratings(caller: AgentCaller, query: RatingQuery) {
+    return ratingsView(this.ratingsSeen(caller), (item) => this.projectOf(item), query)
+  }
+
+  /** Отметить оценки разобранными: следующая просьба настроить уведомления начнёт с новых. */
+  settleRatings(caller: AgentCaller, ids: readonly string[], how: string): { handled: number } {
+    const seen = new Set(this.ratingsSeen(caller).map((entry) => entry.id))
+    const unknown = ids.filter((id) => !seen.has(id))
+
+    if (unknown.length > 0) {
+      throw new NoticeError(`No rating ${unknown.join(', ')}: take the ids from list_ratings.`)
+    }
+
+    return { handled: this.ratingBook.settle(ids, how, Date.now()) }
+  }
+
+  private get ratingBook(): RatingBook {
+    if (!this.inbox.ratings) throw new NoticeError(STARTING)
+
+    return this.inbox.ratings
+  }
+
+  private ratingsSeen(caller: AgentCaller) {
+    return this.ratingBook.all().filter(({ item }) => this.sees(caller, item.projectPath))
+  }
+
+  /** Своё, ничьё и того проекта, что разговору не закрыт. */
+  private sees(caller: AgentCaller, projectPath: string): boolean {
+    return !projectPath || projectPath === caller.projectPath || this.projects.isSeen(projectPath)
+  }
+
+  private projectOf({ projectPath }: InboxItem): NoticeProject | null {
+    return projectPath ? { name: this.projects.nameOf(projectPath), path: projectPath } : null
   }
 
   list(caller: AgentCaller): AgentListed[] {
@@ -184,6 +226,7 @@ export class InboxAgent {
         state: inboxStateOf(item),
         deliverAt: new Date(item.deliverAt).toISOString(),
         outcome: item.outcome,
+        ...(item.rating && { rated: RATING_WORDS[item.rating] }),
       }))
   }
 }
@@ -196,8 +239,7 @@ export class InboxLink {
   agent: InboxAgent | null = null
 
   get ready(): InboxAgent {
-    if (!this.agent)
-      throw new NoticeError('Notifications are still starting. Try again in a moment.')
+    if (!this.agent) throw new NoticeError(STARTING)
 
     return this.agent
   }

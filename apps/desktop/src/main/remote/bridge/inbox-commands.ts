@@ -66,6 +66,14 @@ export class InboxCommands {
         sources.dismiss([command.args.itemId])
 
         return done()
+      // Оценка - и закрытому: его в ленте телефона видно так же. Ещё не показанному оценивать нечего.
+      case 'inbox.rate':
+        if (!sources.items().some((one) => one.id === command.args.itemId && one.arrivedAt > 0))
+          return fail('refused', 'noticeGone')
+
+        sources.rate(command.args.itemId, command.args.rating)
+
+        return done()
       case 'inbox.read':
         sources.markRead(command.args.itemIds)
 

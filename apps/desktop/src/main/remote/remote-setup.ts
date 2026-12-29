@@ -114,13 +114,23 @@ export const planningSources = (
 export const inboxSources = (
   inbox: Pick<
     InboxService,
-    'all' | 'act' | 'dismiss' | 'markRead' | 'cards' | 'remind' | 'clearDone' | 'tidy' | 'putBack'
+    | 'all'
+    | 'act'
+    | 'dismiss'
+    | 'markRead'
+    | 'rate'
+    | 'cards'
+    | 'remind'
+    | 'clearDone'
+    | 'tidy'
+    | 'putBack'
   >,
 ): InboxSources => ({
   items: () => inbox.all(),
   act: (request) => inbox.act(request),
   dismiss: (itemIds) => inbox.dismiss(itemIds),
   markRead: (itemIds) => inbox.markRead(itemIds),
+  rate: (itemId, rating) => inbox.rate(itemId, rating),
   remind: (request) => inbox.remind(request),
   clearDone: () => inbox.clearDone(),
   tidy: {

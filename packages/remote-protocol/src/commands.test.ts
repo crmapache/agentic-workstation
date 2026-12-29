@@ -231,6 +231,10 @@ describe('команды телефона уровня ACC', () => {
     expect(ok('inbox.act', { itemId, actionId: 'b 0' })).toBe(false)
     expect(ok('inbox.dismiss', { itemId })).toBe(true)
     expect(ok('inbox.dismiss', {})).toBe(false)
+    expect(ok('inbox.rate', { itemId, rating: 'down' })).toBe(true)
+    expect(ok('inbox.rate', { itemId, rating: null })).toBe(true)
+    expect(ok('inbox.rate', { itemId, rating: 'spam' })).toBe(false)
+    expect(ok('inbox.rate', { itemId })).toBe(false)
     expect(ok('inbox.read', { itemIds: [itemId] })).toBe(true)
     expect(ok('inbox.read', { itemIds: [] })).toBe(false)
     expect(

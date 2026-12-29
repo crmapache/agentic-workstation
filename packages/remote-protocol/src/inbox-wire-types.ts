@@ -39,6 +39,9 @@ export type InboxActionWire = {
  */
 export type InboxProgressWire = { state: string; at: number }
 
+/** Палец вверх или вниз. */
+export type InboxRatingWire = 'up' | 'down'
+
 /**
  * Уведомление. kind - question, permission, plan, report, failure, message, reminder; tone - info,
  * attention, success, danger. body - Markdown, урезанный с пометкой, если длинный. source - от
@@ -75,6 +78,11 @@ export type InboxItemWire = {
    */
   tidied?: { reason: string } | null | undefined
   progress: InboxProgressWire | null
+  /**
+   * Оценка человека (ADR 0308): up - полезное, down - отвлекло зря, null - не оценено. Нет поля - IDE
+   * старше и оценок не принимает.
+   */
+  rating?: InboxRatingWire | null | undefined
   actions: InboxActionWire[]
   /** Когда показать (мс, часы IDE): у запланированного напоминания - в будущем. Нет поля - IDE старше. */
   deliverAt?: number | undefined

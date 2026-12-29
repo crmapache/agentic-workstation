@@ -1,6 +1,7 @@
 import type {
   InboxItemWire,
   InboxActionWire,
+  InboxRatingWire,
 } from '@agentic-workstation/remote-protocol/inbox-wire-types'
 
 import { WORDS_KINDS, OUTCOME_WORDS, PRESSED_KINDS, PRESSED_BEFORE } from './notices.constants'
@@ -62,6 +63,24 @@ export const sectionsOf = (items: readonly InboxItemWire[]) => ({
   open: items.filter(isOpen),
   closed: items.filter((item) => !isOpen(item)),
 })
+
+/** Последнее нажатие пальца, как его ведёт мутация. */
+type RatingSent = {
+  isError: boolean
+  submittedAt: number
+  variables: { rating: InboxRatingWire | null } | undefined
+}
+
+/**
+ * Оценка на экране (ADR 0308): нажатая - пока лента старше нажатия (updatedAt - когда она пришла),
+ * дальше - та, что в ленте. Отказ IDE возвращает прежнюю.
+ */
+export const ratingNow = (
+  rating: InboxRatingWire | null,
+  { isError, submittedAt, variables }: RatingSent,
+  updatedAt: number,
+): InboxRatingWire | null =>
+  variables && !isError && submittedAt > updatedAt ? variables.rating : rating
 
 /** Чем закрыто: слово закрытия (свой текст), вид нажатой кнопки без подписи или подпись как есть. */
 export const outcomeOf = (

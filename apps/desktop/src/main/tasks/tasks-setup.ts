@@ -33,6 +33,8 @@ import { openExternalWeb } from '../window/open-external'
 import { projectName } from '../workspace/project-name'
 import type { WorkspaceService } from '../workspace/workspace-service'
 import type { PanelRegistry } from '../agents/panel/panel-registry'
+import { RatingBook } from '../inbox/ratings/rating-book'
+import type { StoredRatings } from '../inbox/ratings/rating-book'
 import { CheckBridge } from './check-bridge'
 import { TaskBook } from './task-book'
 import type { StoredTasks } from './task-book'
@@ -198,6 +200,9 @@ export const startTasks = async (setup: TasksSetup): Promise<Tasks> => {
         setup.onInboxArrived(item)
       },
     },
+  )
+  inbox.ratings = await RatingBook.load(
+    new JsonFile<StoredRatings>(join(setup.dataDir, 'inbox-ratings.json')),
   )
   inbox.routes = {
     tasks,

@@ -26,7 +26,7 @@ export const cardsOf = (item: InboxItem): string[] => {
 }
 
 /** Откуда пришло - теми id, которые берут инструменты IDE. Прогона может не быть: проверка упала. */
-const originView = ({ origin }: InboxItem) => {
+export const originView = ({ origin }: InboxItem) => {
   if (origin.kind === 'task') {
     return {
       taskId: origin.taskId,

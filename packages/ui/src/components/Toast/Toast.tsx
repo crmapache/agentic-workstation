@@ -29,9 +29,9 @@ export const Toast = ({
   tone = 'neutral',
   progress,
   actions,
-  tools,
   expand,
   close,
+  menu,
 }: ToastProps) => {
   const textId = useId()
   const { textRef, isExpanded, canFold, toggle } = useFold(
@@ -81,9 +81,9 @@ export const Toast = ({
         </div>
         <ToastTools
           fold={more && canFold ? { more, isExpanded, textId, onToggle: toggle } : undefined}
-          tools={tools}
           expand={expand}
           close={close && { ...close, autoCloseMs }}
+          menu={menu}
           arcRef={arcRef}
         />
       </div>

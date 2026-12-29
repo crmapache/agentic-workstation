@@ -1151,7 +1151,7 @@ Interval ([ADR 0219](adr/0219-task-interval-rhythm.md)) - шаг из `TASK_STEP
 `features/inbox`, главный процесс - `main/inbox/`, лента в `userData/inbox.json`. Приходят: вопросы,
 разрешения и планы прогонов (ждут ответа - число на иконке), их отчёты и сбои (`inbox-items.ts`),
 сообщения и напоминания от ИИ. ИИ пишет встроенным коннектором `notifications` (`kinds/notifications`:
-notify, get_notification, list_notifications, cancel_notification): он заводится на загрузке реестра
+notify, get_notification, list_notifications, cancel_notification, list_ratings, settle_ratings): он заводится на загрузке реестра
 (`ensureBuiltIns`), в каталоге его нет, удалить нельзя, а шлюз отдаёт CLI правило «разрешено без
 вопроса» (`McpLaunch.allowed` → `--allowedTools`). Кнопки: ответ (reply - слова в разговор,
 приславший уведомление: прогон продолжается `--resume`, вкладка панели - сообщением), открыть
@@ -1181,8 +1181,8 @@ Settings → Sounds (`state/inbox.utils.ts`) и баннером ОС, когд�
 проект и шлёт окну `tracker:reveal` (`features/tracker/tracker-reveal.hooks.ts`). Ключ `key` заменяет
 уведомление того же проекта на его месте (`keyedPost`), уровень `quiet` - только в ленте, без
 карточки в углу, звука и баннера.
-Уведомление в чат ИИ ([ADR 0256](adr/0256-notification-link-in-chat.md)): значки «в новый чат» и «Copy
-link» в шапке любого, и закрытого (`features/inbox/NoticeTools`, в углу - `Toast tools`). Чат открывается
+Уведомление в чат ИИ ([ADR 0256](adr/0256-notification-link-in-chat.md)): «в новый чат» и «Copy
+link» в меню «⋯» любого, и закрытого (`features/inbox/NoticeMenu`, место `menu` у `Card` и `Toast`). Чат открывается
 в проекте уведомления: `inbox:openProject` по id находит папку сам, `useChatTargets` кладёт чип
 `notice` уже там. Чип - ссылка `aw://notification/<id>` и снимок (`shared/notice-link.ts`), свежее
 модель читает `get_notification` (`inbox-view.ts`); факты обоим собирает `shared/notice-facts.ts`.
@@ -1192,6 +1192,10 @@ link» в шапке любого, и закрытого (`features/inbox/Notice
 трекера, синк календарей), и закрывает решённое с причиной (`InboxItem.tidied`). Ведёт её `InboxTidyDesk`
 (`tidy/tidy-desk.ts`), состояние - `InboxState.tidy`, плашкой над лентой в окне (`TidyNotice`) и на телефоне; что трогать
 нельзя, решает `canTidy`. «Undo» возвращает всё, «Put back» - одно, и следующая уборка его не трогает.
+Оценки ([ADR 0308](adr/0308-notification-ratings.md)): палец вверх и вниз на карточке и в углу (`NoticeRating`, канал
+`inbox:rate`) и на экране уведомления телефона (команда `inbox.rate`) ложится полем `InboxItem.rating` и записью с самим уведомлением в `userData/inbox-ratings.json`
+(`ratings/rating-book.ts`). По просьбе человека ИИ читает журнал (`list_ratings`, `ratings/rating-view.ts`), правит то,
+что присылает лишнее, и отмечает разобранное (`settle_ratings`).
 
 **Статистика** ([ADR 0042](adr/0042-statistics-ide-level.md)) - вид середины окна
 `features/statistics`, главный процесс - `main/statistics/`. Агенты - вся машина: транскрипты
