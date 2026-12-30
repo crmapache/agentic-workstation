@@ -23,7 +23,7 @@ const EXTENSION =
 
 const CHANNELS = ['installed', 'dev'] as const
 
-const findChromium = async (): Promise<string | null> => {
+export const findChromium = async (): Promise<string | null> => {
   const cache = join(homedir(), 'Library/Caches/ms-playwright')
   const builds = existsSync(cache)
     ? (await readdir(cache)).filter((name) => /^chromium-\d+$/.test(name)).sort()
@@ -43,7 +43,11 @@ const findChromium = async (): Promise<string | null> => {
   )
 }
 
-const until = async (what: string, done: () => boolean | Promise<boolean>, timeoutMs = 30_000) => {
+export const until = async (
+  what: string,
+  done: () => boolean | Promise<boolean>,
+  timeoutMs = 30_000,
+) => {
   for (const deadline = Date.now() + timeoutMs; !(await done());) {
     if (Date.now() > deadline) throw new Error(`${what}: не дождались`)
 
@@ -285,8 +289,8 @@ export const liveChrome = async (...flags: string[]) => {
     },
     /**
      * Сервис-воркер погас и поднялся: память расширения пропала, хранилище осталось - то же, что
-     * при перезагрузке на новую сборку. Саму chrome.runtime.reload() здесь не проверить:
-     * расширение из командной строки Chromium после неё не возвращает.
+     * при перезагрузке на новую сборку. Саму chrome.runtime.reload() проверяет
+     * browser-update.e2e.test.ts: расширение из командной строки Chromium после неё не возвращает.
      */
     restartWorker: async () => {
       await cdp().send('Target.closeTarget', { targetId: await workerId() })

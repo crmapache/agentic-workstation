@@ -219,6 +219,11 @@ export class BrowserRuntime {
         })
       : null
 
+    // Установка - до сокета. Host живёт с прошлого запуска IDE и подключается, едва сокет откроется, а
+    // сборку расширение узнаёт только из ответа на это подключение: не успели - старое расширение
+    // работает дальше, и всё, чего оно не умеет, молча пропадает (ADR 0040).
+    await this.installFiles(socketPath, bridgeKey?.path)
+
     try {
       if (IS_WINDOWS && !bridgeKey) throw new Error('нет ключа моста')
 
@@ -228,28 +233,33 @@ export class BrowserRuntime {
       this.failure = 'socket-failed'
     }
 
+    this.options.changed()
+    void this.refreshChromeProfiles()
+  }
+
+  /** Положить host, расширение и манифесты на место и запомнить сборку расширения. */
+  private async installFiles(socketPath: string, keyPath: string | undefined): Promise<void> {
     const source = this.options.source()
 
     if (!source) {
       console.warn('[browser] рядом с IDE нет собранного host или расширения')
-      this.failure ??= 'extension-missing'
-    } else {
-      try {
-        this.extensionBuild = await installBridge(
-          source,
-          { ...places, socketPath },
-          this.options.execPath,
-          this.options.manifestDirs(),
-          bridgeKey?.path,
-        )
-        this.installed = true
-      } catch (error) {
-        console.warn('[browser] мост в Chrome не установился', error)
-        this.failure ??= 'install-failed'
-      }
+      this.failure = 'extension-missing'
+
+      return
     }
 
-    this.options.changed()
-    void this.refreshChromeProfiles()
+    try {
+      this.extensionBuild = await installBridge(
+        source,
+        { ...this.options.places, socketPath },
+        this.options.execPath,
+        this.options.manifestDirs(),
+        keyPath,
+      )
+      this.installed = true
+    } catch (error) {
+      console.warn('[browser] мост в Chrome не установился', error)
+      this.failure = 'install-failed'
+    }
   }
 }

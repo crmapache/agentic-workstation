@@ -1,11 +1,7 @@
 import { HOST_CHANNELS } from '@agentic-workstation/browser-protocol/protocol'
-import type {
-  HostChannel,
-  EventMessage,
-  WelcomeMessage,
-} from '@agentic-workstation/browser-protocol/protocol'
+import type { HostChannel, EventMessage } from '@agentic-workstation/browser-protocol/protocol'
 
-import { shouldReload, buildFromVersionName } from '../common/build-id'
+import { buildFromVersionName } from '../common/build-id'
 import { isPopupRequest } from '../common/messages'
 import type { PopupState, PopupChanged, PopupRequest } from '../common/messages'
 import { AgentTabs } from './agent-state'
@@ -16,6 +12,7 @@ import { createMethods } from './methods'
 import { OverlayControl } from './overlay-control'
 import { loadProfile, renameProfile, newLaunchMarker, rememberChromeProfile } from './profile'
 import { HiddenTabsGuard } from './quiet-tabs'
+import { SelfReload } from './self-reload'
 import { tabInfo, liveGroup } from './tabs'
 
 /**
@@ -64,19 +61,20 @@ const methods = createMethods({
   chromeProfile: takeChromeProfile,
 })
 
-/**
- * IDE положила в папку другую сборку - перезагрузиться и взять её с диска. Не посреди работы
- * агента (отладчик подключён) и один раз на сборку (shouldReload).
- */
-const maybeReload = async (welcome: WelcomeMessage): Promise<void> => {
-  const stored = await chrome.storage.local.get(RELOAD_TRIED)
-  const tried = typeof stored[RELOAD_TRIED] === 'string' ? stored[RELOAD_TRIED] : null
+/** Новая сборка в папке: взять её с диска, когда агент не работает (отладчиков нет). */
+const selfReload = new SelfReload({
+  own: OWN_BUILD,
+  isBusy: () => debuggers.count > 0,
+  tried: async () => {
+    const stored = await chrome.storage.local.get(RELOAD_TRIED)
 
-  if (debuggers.count > 0 || !shouldReload(OWN_BUILD, welcome.extensionBuild, tried)) return
-
-  await chrome.storage.local.set({ [RELOAD_TRIED]: welcome.extensionBuild })
-  chrome.runtime.reload()
-}
+    return typeof stored[RELOAD_TRIED] === 'string' ? stored[RELOAD_TRIED] : null
+  },
+  reload: async (build) => {
+    await chrome.storage.local.set({ [RELOAD_TRIED]: build })
+    chrome.runtime.reload()
+  },
+})
 
 const links: HostLink[] = HOST_CHANNELS.map(
   (channel) =>
@@ -98,7 +96,7 @@ const links: HostLink[] = HOST_CHANNELS.map(
       handle: methods.handle,
       welcome: (welcome, link) => {
         agentTabs.welcome(link.channel)
-        void maybeReload(welcome)
+        void selfReload.offer(welcome.extensionBuild)
         void takeChromeProfile(welcome.chromeProfile)
       },
       // IDE ушла: её отладчики и рамки - снять сразу, её вкладки агента ждут её (AgentTabs).
@@ -240,7 +238,7 @@ chrome.tabGroups.onRemoved.addListener((group) => {
   })
 })
 
-/** Будильник связи: раз в минуту - переподключиться, где связи нет (HostLink.revive). */
+/** Будильник: раз в минуту - переподключиться, где связи нет (HostLink.revive), и отложенное. */
 const RECONNECT_ALARM = 'reconnect'
 
 chrome.alarms.onAlarm.addListener((alarm) => {
@@ -250,6 +248,8 @@ chrome.alarms.onAlarm.addListener((alarm) => {
 
   // Тем же будильником - срок вкладок, оставленных человеку: IDE их может уже и не помнить.
   void agentTabs.expireLeft()
+  // И новая сборка, на которую не перезагрузились, пока работал агент.
+  void selfReload.check()
 })
 
 // Будильник переживает сон воркера; заводится один раз, иначе каждый запуск сдвигал бы срок.
