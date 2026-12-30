@@ -104,6 +104,21 @@ describe('сохранение', () => {
     expect(await kit.save(pictured(join(kit.dir, 'notes.txt')))).toMatchObject({ ok: false })
   })
 
+  it('номера версий, сохранённых до того, как их стали хранить, не сдвигаются', async () => {
+    const kit = await kitOf()
+    const id = idOf(await kit.save(textPage('Page 1')))
+    for (let step = 2; step <= 10; step += 1) await kit.save(textPage(`Page ${step}`), { id })
+    // Как писала прежняя IDE: номера в записи нет.
+    for (const { id: version } of kit.service.versions(id)) kit.book.write(version, { number: 0 })
+    const third = kit.service.versions(id).find(({ number }) => number === 3)?.id
+    await kit.save(textPage('Page 11'), { id })
+    await kit.save(textPage('Page 12'), { id })
+    const versions = kit.service.versions(id)
+
+    expect(versions.map(({ number }) => number)).toEqual([12, 11, 10, 9, 8, 7, 6, 5, 4, 3])
+    expect(versions.at(-1)?.id).toBe(third)
+  })
+
   it('правка - новая версия той же страницы, картинка лежит один раз', async () => {
     const kit = await kitOf()
     const path = join(kit.dir, 'shot.png')

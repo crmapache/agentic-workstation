@@ -22,12 +22,12 @@ export type FrameState = 'loading' | 'ready' | 'missing'
  * Разговор окна со страницей (ADR 0278). Фрейм живёт на своём адресе и просит обо всём сообщениями:
  * комментарии, ссылки и файлы идут отсюда каналами IPC. Слушаем только свой фрейм и только его адрес.
  */
-export const usePageBridge = ({ card, commentsAsk, isShown }: PageFrameProps) => {
+export const usePageBridge = ({ card, version, commentsAsk, isShown }: PageFrameProps) => {
   const { t } = useTranslation()
   const frame = useRef<HTMLIFrameElement>(null)
   const [state, setState] = useState<FrameState>('loading')
   const { send } = useToChat(card)
-  const { id, palette, version } = card
+  const { id, palette } = card
   // Ссылка на ветку - только пока гости видят комментарии (ADR 0305).
   const address = card.guests ? card.link : null
 

@@ -5,11 +5,18 @@ import { join } from 'node:path'
 
 import { it, expect, describe, afterEach, beforeEach } from 'vitest'
 
+import type { CanvasDoc } from '@agentic-workstation/artifact-kit/canvas/plain'
 import type { IdePageData } from '@agentic-workstation/artifact-kit/page/messages'
 
 import { BrowserPages } from './artifact-browser'
 
 const SHA = 'a'.repeat(64)
+const CANVAS: CanvasDoc = {
+  kind: 'canvas',
+  title: 'Card variants',
+  files: { 'index.html': `asset:${SHA}`, 'img/a.svg': `asset:${SHA}` },
+  assets: {},
+}
 let pages: BrowserPages
 let versions: Record<string, string>
 
@@ -20,7 +27,9 @@ beforeEach(async () => {
   await writeFile(join(root, 'ide.html'), '<title>ide</title>')
   await writeFile(join(root, 'assets', 'kit.js'), 'kit()')
   await writeFile(join(root, 'secret.txt'), 'secret')
-  versions = { trip: 'v1' }
+  await writeFile(join(root, 'canvas.html'), '<title>tab</title>')
+  await writeFile(join(root, 'canvas-bridge.js'), 'bridge()')
+  versions = { trip: 'v1', proto: 'v1' }
   pages = new BrowserPages({
     root,
     versionOf: (id) => versions[id] ?? null,
@@ -29,6 +38,9 @@ beforeEach(async () => {
       Promise.resolve(
         src === `asset:${SHA}` ? { path: join(root, 'secret.txt'), type: 'image/svg+xml' } : null,
       ),
+    canvas: (id, version) =>
+      Promise.resolve(id === 'proto' && version.startsWith('v') ? CANVAS : null),
+    isWhole: (version) => Promise.resolve(version !== 'v-part'),
   })
 })
 afterEach(() => pages.stop())
@@ -90,5 +102,47 @@ describe('страница в браузере автора', () => {
     expect((await get(`${url}assets/..%2fsecret.txt`)).status).toBe(404)
     expect((await get(`${url}secret.txt`)).status).toBe(404)
     expect((await get(url, {}, 'POST')).status).toBe(404)
+  })
+})
+
+describe('холст в браузере автора', () => {
+  it('вкладка держит холст фреймом и дальше этого адреса его не пускает', async () => {
+    const url = await pages.urlOf('proto')
+    const tab = await get(url)
+    const page = JSON.parse((await get(`${url}page.json`)).text) as { title: string; src: string }
+
+    expect(tab.text).toBe('<title>tab</title>')
+    expect(String(tab.headers['content-security-policy'])).toContain("frame-src 'self'")
+    expect(tab.headers['x-frame-options']).toBe('DENY')
+    expect(page).toEqual({ title: 'Card variants', src: 'c/v1/index.html' })
+  })
+
+  it('сам холст живёт без адреса и без сети, мост - первым скриптом', async () => {
+    const url = await pages.urlOf('proto')
+    const canvas = await get(`${url}c/v1/index.html`)
+    const { pathname } = new URL(url)
+    const csp = String(canvas.headers['content-security-policy'])
+
+    expect(csp).toMatch(/^sandbox allow-scripts allow-forms; default-src 'none'/)
+    expect(csp).not.toMatch(/allow-same-origin|allow-modals|allow-popups|https?:/)
+    expect(canvas.headers['access-control-allow-origin']).toBe('*')
+    expect(canvas.headers['x-frame-options']).toBeUndefined()
+    expect(canvas.text).toBe(`<script src="${pathname}c/v1/.aw/bridge.js"></script>secret`)
+    expect((await get(`${url}c/v1/.aw/bridge.js`)).text).toBe('bridge()')
+    expect((await get(`${url}c/v1/img/a.svg`)).headers['content-type']).toBe('image/svg+xml')
+    expect((await get(`${url}c/v1/nope.js`)).status).toBe(404)
+    expect((await get(`${url}c/other/index.html`)).status).toBe(404)
+    // С другого компьютера приехали не все файлы: сломанную страницу не показываем.
+    expect((await get(`${url}c/v-part/index.html`)).status).toBe(404)
+  })
+
+  it('прежняя версия открывается своим адресом, показанная на нём не подменяет её', async () => {
+    versions['proto'] = 'v2'
+    const url = await pages.urlOf('proto', 'v1')
+
+    expect(await pages.urlOf('proto')).not.toBe(url)
+    expect((await get(`${url}page.json`)).text).toContain('c/v1/')
+    delete versions['proto']
+    expect((await get(url)).status).toBe(404)
   })
 })

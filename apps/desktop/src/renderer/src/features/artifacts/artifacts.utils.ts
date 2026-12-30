@@ -1,3 +1,4 @@
+import { isCanvas } from '@shared/artifacts'
 import type { ArtifactCard } from '@shared/artifacts'
 
 import { PALETTE_TONES } from '@agentic-workstation/artifact-kit/schema/palettes'
@@ -7,7 +8,11 @@ import { KINDS, PALETTES } from '@agentic-workstation/artifact-kit/schema/plain'
 export const paletteOf = (value: string): Palette =>
   PALETTES.find((palette) => palette === value) ?? 'lavender'
 
-export const kindOf = (value: string): Kind => KINDS.find((kind) => kind === value) ?? 'report'
+/** Вид страницы кита или холст (ADR 0315). */
+export type ArtifactKind = Kind | 'canvas'
+
+export const kindOf = (value: string): ArtifactKind =>
+  isCanvas({ kind: value }) ? 'canvas' : (KINDS.find((kind) => kind === value) ?? 'report')
 
 /** Кружок палитры: один тон или, у смешанной, четыре долями. */
 export const swatchOf = (palette: Palette): string => {

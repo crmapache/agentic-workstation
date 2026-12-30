@@ -24,6 +24,22 @@ export const versionsOf = (book: ArtifactBook, artifact: string): VersionRow[] =
     .toReversed()
     .sort((a, b) => b.at - a.at)
 
+/**
+ * Номера версий, как их называют вслух («верни как в третьей»). Номер хранит сама запись; у версий до ADR 0315
+ * его нет, а два компьютера без связи могли дать один и тот же - тогда поздняя версия берёт следующий.
+ */
+export const numbersOf = (versions: readonly VersionRow[]): Map<string, number> => {
+  const numbers = new Map<string, number>()
+  let last = 0
+
+  for (const version of versions.toReversed()) {
+    last = Math.max(version.number, last + 1)
+    numbers.set(version.id, last)
+  }
+
+  return numbers
+}
+
 /** Файлы, на которые версия ссылается: страница и её картинки. */
 export const filesOfVersion = (version: VersionRow): string[] => [
   version.file,

@@ -5,7 +5,7 @@ import { ASSET, KINDS, LANGS } from './plain.ts'
 import type { Block } from './registry.ts'
 
 /** Файл страницы: имя для скачивания и размеры, чтобы место под картинку было известно сразу. */
-const asset = z.strictObject({
+export const asset = z.strictObject({
   name: z.string().max(255),
   type: z.string().max(100),
   size: z.number().int().min(0),

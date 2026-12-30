@@ -9,6 +9,7 @@ import type { ArtifactsInvokeContract } from '@shared/ipc/artifacts.contract'
 import { commentAct } from '@agentic-workstation/artifact-kit/comments/act'
 
 import type { ArtifactsRuntime } from '../artifacts/artifact-setup'
+import { shotOf } from '../window/window-shot'
 import type { InvokeHandlers } from './handle'
 import { assertFlag, assertOneOf, assertPaths, assertString } from './validate'
 
@@ -53,7 +54,17 @@ export const createArtifactsHandlers = (
     },
     'artifacts:duplicate': (request) =>
       service.duplicate(idOf(request), (title) => `${title} (copy)`),
-    'artifacts:openInBrowser': (request) => artifacts.openInBrowser(idOf(request)),
+    'artifacts:openInBrowser': (request) => {
+      if (request.version !== null) assertString(request.version, 'version')
+
+      return artifacts.openInBrowser(idOf(request), request.version)
+    },
+    'artifacts:cover': (request) => {
+      assertString(request.version, 'version')
+
+      return artifacts.cover(idOf(request), request.version)
+    },
+    'artifacts:shot': (area) => shotOf(getWindow(), area),
     'artifacts:trash': ({ ids }) => service.trash(assertPaths(ids, 'ids')),
     'artifacts:untrash': ({ ids }) => service.untrash(assertPaths(ids, 'ids')),
     'artifacts:erase': ({ ids }) => service.erase(assertPaths(ids, 'ids')),
@@ -91,7 +102,8 @@ export const createArtifactsHandlers = (
       assertString(version, 'version')
       assertString(src, 'src')
       assertString(name, 'name')
-      const found = service.row(idOf(request)) && (await artifacts.contents.asset(version, src))
+      const found =
+        service.hasVersion(idOf(request), version) && (await artifacts.contents.asset(version, src))
       if (!found) return false
       const window = getWindow()
       const options = { defaultPath: name }

@@ -3,6 +3,8 @@ import clsx from 'clsx'
 import { ChevronRight } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
+import { isCanvas } from '@shared/artifacts'
+
 import { letterCase } from '@agentic-workstation/ui/Badge.utils'
 import { Button } from '@agentic-workstation/ui/Button'
 import { isAreaPress } from '@agentic-workstation/ui/Card.utils'
@@ -13,6 +15,7 @@ import { KIND_KEYS } from '../artifacts.constants'
 import { kindOf } from '../artifacts.utils'
 import { useCardFoldStore } from '../card-fold.store'
 import { AccessBadge } from '../AccessBadge/AccessBadge'
+import { BrowserButton } from '../BrowserButton/BrowserButton'
 import { Cover } from '../Cover/Cover'
 import { ShareButton } from '../ShareButton/ShareButton'
 import { UpdateLink } from '../UpdateLink/UpdateLink'
@@ -21,7 +24,8 @@ import styles from './ArtifactCard.module.scss'
 import type { ArtifactCardProps } from './ArtifactCard.types'
 
 /**
- * Страница строкой в ленте разговора, где её сделали: название, кто её видит, «Share» и «Open».
+ * Страница строкой в ленте разговора, где её сделали: название, кто её видит, «Share» и «Open»; у холста
+ * вместо доступа - кнопка браузера.
  * Обложка - под строкой, по нажатию: сразу раскрытая она занимала половину панели и отодвигала
  * разговор. Правка, которая ждёт человека, видна и у свёрнутой. Убрали страницу - остаётся строка
  * об этом, а не пустое место.
@@ -78,11 +82,13 @@ export const ArtifactCard = ({ id }: ArtifactCardProps) => {
         <b className={styles.title}>{card.title}</b>
         <span className={styles.kind}>{t(KIND_KEYS[kindOf(card.kind)])}</span>
         <span className={styles.spacer} />
-        <span className={styles.access}>
-          <AccessBadge card={card} />
-        </span>
+        {(!isCanvas(card) || card.waiting) && (
+          <span className={styles.access}>
+            <AccessBadge card={card} />
+          </span>
+        )}
         <div className={styles.actions}>
-          <ShareButton card={card} isCompact />
+          {isCanvas(card) ? <BrowserButton card={card} /> : <ShareButton card={card} isCompact />}
           <Button size="sm" variant="primary" onClick={handleOpen}>
             {t('artifacts.open')}
           </Button>

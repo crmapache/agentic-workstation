@@ -1,3 +1,4 @@
+import { isCanvasDoc } from '@agentic-workstation/artifact-kit/canvas/plain'
 import { OWNER } from '@agentic-workstation/artifact-kit/comments/thread'
 import type { IdePageData } from '@agentic-workstation/artifact-kit/page/messages'
 
@@ -20,8 +21,8 @@ export const pageDataOf = async (
   version: string,
 ): Promise<IdePageData | null> => {
   const row = service.row(id)
-  const doc = row && (await contents.read(version))
-  if (!row || !doc) return null
+  const doc = row && service.hasVersion(id, version) ? await contents.read(version) : null
+  if (!row || !doc || isCanvasDoc(doc)) return null
 
   return {
     key: id,
@@ -33,7 +34,8 @@ export const pageDataOf = async (
     },
     threads: service.threads(id),
     me: { uid: OWNER, name: service.ownerName() },
-    canComment: true,
+    // Прежнюю версию смотрят, а комментируют показанную: место из старой в ней могло пропасть.
+    canComment: version === row.version,
     // Интерфейс IDE по-английски (ADR 0191), и комментарии внутри неё - тоже.
     lang: 'en',
     isCommentsOpen: false,

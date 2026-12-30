@@ -1,11 +1,16 @@
 import { readFile } from 'node:fs/promises'
 
+import { isRecord } from '@shared/records'
+
+import { canvasOf } from '@agentic-workstation/artifact-kit/canvas/document'
+import { CANVAS_KIND } from '@agentic-workstation/artifact-kit/canvas/plain'
 import { checkDocument } from '@agentic-workstation/artifact-kit/schema/check'
-import type { Asset, ArtifactDoc } from '@agentic-workstation/artifact-kit/schema/document'
+import type { Asset } from '@agentic-workstation/artifact-kit/schema/document'
 
 import type { FileStore } from '../cloud/file-store'
 import type { CloudFileSync } from '../cloud/file-sync'
 import { textOf, numberOf } from '../cloud/record-fields'
+import type { StoredDoc } from './artifact-doc'
 import type { NewAsset } from './artifact-import'
 import type { VersionRow, ArtifactBook, ArtifactRecord } from './artifact-records'
 import { versionOf } from './artifact-records'
@@ -25,13 +30,27 @@ const assetOf = (record: ArtifactRecord): Asset => {
   }
 }
 
+const storedOf = (value: unknown, versionId: string): StoredDoc | null => {
+  if (isRecord(value) && value['kind'] === CANVAS_KIND) {
+    const canvas = canvasOf(value)
+    if (!canvas) console.warn('[artifacts] холст не разобрался:', versionId)
+
+    return canvas
+  }
+  const checked = checkDocument(value, 'stored')
+  if (checked.ok) return checked.doc
+  console.warn('[artifacts] страница не разобралась:', versionId, checked.problems[0])
+
+  return null
+}
+
 /**
  * Содержание версий на диске и в облаке: сама страница - файл, картинки - файлы. Байты этого
  * компьютера читаются сразу, чужие качаются, когда страницу открывают.
  */
 export class ArtifactContents {
   /** Недавние страницы разобранными: фрейм, инструменты и обложка читают одну и ту же подряд. */
-  private readonly recent = new Map<string, ArtifactDoc>()
+  private readonly recent = new Map<string, StoredDoc>()
 
   constructor(
     private readonly book: ArtifactBook,
@@ -45,30 +64,51 @@ export class ArtifactContents {
    */
   async write(
     artifact: string,
-    doc: ArtifactDoc,
+    doc: StoredDoc,
     added: readonly NewAsset[],
     known: Readonly<Record<string, string>>,
   ): Promise<Pick<VersionRow, 'file' | 'assets'>> {
     const assets: Record<string, string> = {}
+    const placed: string[] = []
+    const put = async (asset: Asset, bytes: Buffer) => {
+      const id = await this.put(artifact, asset, bytes)
+      placed.push(id)
 
-    for (const src of Object.keys(doc.assets ?? {})) {
-      const fresh = added.find((one) => one.src === src)
-      const id = known[src] ?? (fresh && (await this.put(artifact, fresh.asset, fresh.bytes)))
-      if (id) assets[src] = id
+      return id
     }
 
-    const bytes = Buffer.from(JSON.stringify(doc))
-    const file = await this.put(
-      artifact,
-      { name: PAGE_NAME, type: 'application/json', size: bytes.length },
-      bytes,
-    )
+    try {
+      for (const src of Object.keys(doc.assets ?? {})) {
+        const fresh = added.find((one) => one.src === src)
+        const id = known[src] ?? (fresh && (await put(fresh.asset, fresh.bytes)))
+        if (id) assets[src] = id
+      }
 
-    return { file, assets }
+      const bytes = Buffer.from(JSON.stringify(doc))
+      const page = { name: PAGE_NAME, type: 'application/json', size: bytes.length }
+
+      return { file: await put(page, bytes), assets }
+    } catch (error) {
+      // Версии не будет, а её первые файлы уже в книге: ничьи, они так и занимали бы место аккаунта.
+      this.drop(placed)
+
+      throw error
+    }
+  }
+
+  /** Версия не встала: её файлы, которых нет у прежних, из книги уходят. */
+  forget({ file, assets }: Pick<VersionRow, 'file' | 'assets'>, known: readonly VersionRow[]) {
+    const kept = new Set(known.flatMap((version) => Object.values(version.assets)))
+    this.drop([file, ...Object.values(assets)].filter((id) => !kept.has(id)))
+  }
+
+  private drop(ids: readonly string[]) {
+    for (const id of ids) this.book.write(id, { deleted: true }, true)
+    this.book.commit()
   }
 
   /** Страница версии; null - байтов нет здесь и облако их пока не отдало. */
-  async read(versionId: string): Promise<ArtifactDoc | null> {
+  async read(versionId: string): Promise<StoredDoc | null> {
     const known = this.recent.get(versionId)
     if (known) return known
     const version = versionOf(this.book.get(versionId))
@@ -77,16 +117,12 @@ export class ArtifactContents {
 
     try {
       // Файл мог прийти с другого компьютера, где IDE новее: незнакомый блок - отказ, а не полстраницы.
-      const checked = checkDocument(JSON.parse(await readFile(path, 'utf8')), 'stored')
-      if (!checked.ok) {
-        console.warn('[artifacts] страница не разобралась:', versionId, checked.problems[0])
-
-        return null
-      }
-      this.recent.set(versionId, checked.doc)
+      const doc = storedOf(JSON.parse(await readFile(path, 'utf8')), versionId)
+      if (!doc) return null
+      this.recent.set(versionId, doc)
       if (this.recent.size > 12) this.recent.delete(this.recent.keys().next().value ?? versionId)
 
-      return checked.doc
+      return doc
     } catch (error) {
       console.warn('[artifacts] страница не прочиталась:', versionId, error)
 
@@ -106,7 +142,7 @@ export class ArtifactContents {
   }
 
   /** Картинки версии с байтами - для копии артефакта: ей нужны свои. null - не все здесь. */
-  async assetsOf(versionId: string, doc: ArtifactDoc): Promise<NewAsset[] | null> {
+  async assetsOf(versionId: string, doc: StoredDoc): Promise<NewAsset[] | null> {
     const copied: NewAsset[] = []
 
     for (const [src, asset] of Object.entries(doc.assets ?? {})) {
@@ -116,6 +152,13 @@ export class ArtifactContents {
     }
 
     return copied
+  }
+
+  /** Все ли файлы холста здесь: без одного скрипта он открылся бы сломанным. Недостающее докачивается. */
+  async isWhole(versionId: string, files: readonly string[]): Promise<boolean> {
+    const found = await Promise.all(files.map((src) => this.asset(versionId, src)))
+
+    return found.every(Boolean)
   }
 
   /** Описания картинок версии - по записям, без чтения самой страницы. */

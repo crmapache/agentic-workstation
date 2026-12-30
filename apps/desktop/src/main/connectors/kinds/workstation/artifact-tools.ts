@@ -1,52 +1,26 @@
 import { readFile } from 'node:fs/promises'
-import { basename, isAbsolute } from 'node:path'
+import { isAbsolute } from 'node:path'
 
-import { artifactIdOf, artifactLink } from '@shared/artifact-link'
-import { isProviderId } from '@shared/providers'
+import { artifactLink } from '@shared/artifact-link'
 
+import { canvasGuide } from '@agentic-workstation/artifact-kit/guide/canvas-guide'
 import { guideFor } from '@agentic-workstation/artifact-kit/guide/guide'
 import { PALETTES } from '@agentic-workstation/artifact-kit/schema/plain'
 
 import { stringArg, booleanArg, ArgumentError } from '../native-tools'
-import type { NativeCall, NativeTool } from '../native-tools'
-import type { CommentAi } from '../../../artifacts/artifact-threads'
+import type { NativeTool } from '../native-tools'
 import type { WorkstationPorts } from '../../../workstation/workstation-link'
+import { idArg, ID_ARG, projectFor, providerOf } from './artifact-args'
+import { ARTIFACT_READ } from './artifact-read'
 import { threadView } from './artifact-views'
-import { callAuthor } from './call-author'
-import {
-  timeOf,
-  oneOfArg,
-  isOutside,
-  projectOf,
-  listScopeOf,
-  PROJECT_ARG,
-} from './workstation-args'
+import { timeOf, oneOfArg, listScopeOf, PROJECT_ARG } from './workstation-args'
 
 /**
  * Артефакты для агентов (ADR 0278): сделать страницу, прочитать, поправить, ответить на комментарии,
  * открыть по ссылке. Содержание - JSON блоками кита; отказ проверки - список мест, которые надо
  * починить, а не «неверный ввод».
  */
-const ID_ARG = {
-  type: 'string',
-  description: 'The link aw://artifact/<id> or the id from artifact_list.',
-}
-
 const PAGE_MAX_BYTES = 4 * 1024 * 1024
-
-const idArg = (args: Record<string, unknown>, ports: WorkstationPorts): string => {
-  const id = artifactIdOf(stringArg(args, 'id', true))
-  if (!ports.artifacts().has(id)) {
-    throw new ArgumentError(`No artifact ${id}. artifact_list shows what there is.`)
-  }
-  if (ports.artifacts().isTrashed(id)) {
-    throw new ArgumentError(
-      `The user moved artifact ${id} to the trash. Only the user can restore it, in Artifacts > Trash. Do not make a copy unless they ask.`,
-    )
-  }
-
-  return id
-}
 
 /** Страница аргументом или файлом: файл удобнее править, и он не повторяется в разговоре. */
 const pageArg = async (args: Record<string, unknown>): Promise<unknown> => {
@@ -66,27 +40,11 @@ const pageArg = async (args: Record<string, unknown>): Promise<unknown> => {
   }
 }
 
-/** Чей разговор зовёт инструмент; ai - вызов снаружи IDE. */
-const providerOf = async (ports: WorkstationPorts, call: NativeCall): Promise<CommentAi> => {
-  const author = await callAuthor(ports, call)
-
-  return author.kind === 'ai' && isProviderId(author.provider) ? author.provider : 'ai'
-}
-
-const projectFor = (args: Record<string, unknown>, call: NativeCall, ports: WorkstationPorts) => {
-  // Снаружи IDE проекта может не быть: страница тогда в Home, ничьих не бывает (ADR 0282).
-  const home = ports.projects.state().projects.find((project) => project.home)
-  const isNowhere = isOutside(call) && args['project'] === undefined
-  const path = isNowhere && home ? home.rootPath : projectOf(args, call, ports.projects)
-
-  return { name: basename(path), path }
-}
-
 export const ARTIFACT_TOOLS: NativeTool<WorkstationPorts>[] = [
   {
     name: 'artifact_guide',
     description:
-      'How to make an artifact: a page (report, plan, comparison, article) for the user from what you found or did in the chat. Read it before the first artifact_save. Without blocks - the rules and the list of blocks; with blocks - the fields and an example of each named block.',
+      'How to make an artifact: a page (report, plan, comparison, article) for the user from what you found or did in the chat. Read it before the first artifact_save. Without blocks - the rules and the list of blocks; with blocks - the fields and an example of each named block. canvas: true - how to show a prototype of a screen as a web page (canvas_save).',
     access: 'read',
     inputSchema: {
       type: 'object',
@@ -96,9 +54,14 @@ export const ARTIFACT_TOOLS: NativeTool<WorkstationPorts>[] = [
           items: { type: 'string' },
           description: 'Names of blocks to describe, like ["stats", "columns", "table"].',
         },
+        canvas: {
+          type: 'boolean',
+          description: 'The rules for a canvas instead: a prototype made of HTML, CSS and JS.',
+        },
       },
     },
     run: (args) => {
+      if (booleanArg(args, 'canvas', false)) return Promise.resolve({ guide: canvasGuide() })
       const blocks = Array.isArray(args['blocks']) ? args['blocks'].map(String) : []
 
       return Promise.resolve({ guide: guideFor(blocks) })
@@ -200,34 +163,7 @@ export const ARTIFACT_TOOLS: NativeTool<WorkstationPorts>[] = [
       }
     },
   },
-  {
-    name: 'artifact_read',
-    description:
-      'Read an artifact to refer to it or to change it. Writes its page to a JSON file and returns the path: edit that file and give it to artifact_save with the same id. Pictures already on the page stay as asset:... addresses, leave them as they are.',
-    access: 'read',
-    inputSchema: { type: 'object', properties: { id: ID_ARG }, required: ['id'] },
-    run: async (args, ports) => {
-      const id = idArg(args, ports)
-      const read = await ports.artifacts().read(id)
-      if (!read) {
-        throw new ArgumentError(
-          'The page is still on another computer of the user: it comes when that computer is online. Try again later.',
-        )
-      }
-      const card = ports.artifacts().card(id)
-
-      return {
-        id,
-        title: card?.title ?? '',
-        access: card?.access ?? 'private',
-        ...(card?.link && { public_link: card.link }),
-        changed: timeOf(card?.changedAt ?? 0),
-        open_comments: card?.comments ?? 0,
-        file: read.file,
-        pictures: read.pictures,
-      }
-    },
-  },
+  ARTIFACT_READ,
   {
     name: 'artifact_comments',
     description:
@@ -321,4 +257,6 @@ const REFUSALS = {
   offline: 'The cloud did not answer. Try again in a minute.',
   coming: 'The page is still on another computer of the user. Try again later.',
   cancelled: 'The user did not confirm. The page stays private.',
+  canvas:
+    'A canvas has no public link: it runs its own scripts, and those stay on the computers of the user. To show it to someone else, give the user a picture from canvas_check.',
 } as const

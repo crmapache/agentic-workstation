@@ -5593,7 +5593,7 @@
     "notCopied": "The link was not copied.",
     "help": {
       "label": "About artifacts",
-      "text": "Pages the AI makes from the chats of this project: reports, plans, explainers. Say \"make an artifact\" in any of them. Each project has its own shelf.\n\nDrag one into a chat to change it or to refer to it. The AI updates the same page. If the page is public, people with the link see the change after you press Update the link.\n\nA private artifact is encrypted and opens only in the IDE on your computers. A public one opens for anyone with the link. Make it private again and the link stops opening; the comments stay with you. A page someone already has open or saved stays with them.\n\nA deleted artifact stays in the Trash for 30 days with all its versions."
+      "text": "Pages the AI makes from the chats of this project: reports, plans, explainers. Say \"make an artifact\" in any of them. Each project has its own shelf.\n\nA canvas is a live prototype: ask to see how a screen will look. Point at an element of it to talk about that place in the chat. It is always private.\n\nDrag one into a chat to change it or to refer to it. The AI updates the same page. If the page is public, people with the link see the change after you press Update the link.\n\nA private artifact is encrypted and opens only in the IDE on your computers. A public one opens for anyone with the link. Make it private again and the link stops opening; the comments stay with you. A page someone already has open or saved stays with them.\n\nA deleted artifact stays in the Trash for 30 days with all its versions."
     },
     "empty": {
       "title": "No artifacts yet",
@@ -5607,7 +5607,19 @@
       "notes": "Notes",
       "design": "Design",
       "trip": "Trip",
-      "reference": "Reference"
+      "reference": "Reference",
+      "canvas": "Canvas"
+    },
+    "canvas": {
+      "width": "Width",
+      "widths": {
+        "fit": "Fit",
+        "desktop": "Desktop",
+        "tablet": "Tablet",
+        "phone": "Phone"
+      },
+      "pick": "Point at an element",
+      "picking": "Click an element, Esc to cancel"
     },
     "access": {
       "private": "Private",
@@ -5634,6 +5646,14 @@
       "first": "First version",
       "noNote": "Changes",
       "shown": "Shown",
+      "short": "v{{number}}",
+      "menu": "Version",
+      "row": "v{{number}} · {{note}}",
+      "current": "Current",
+      "viewing": "Version {{number}}",
+      "earlier": "Earlier version",
+      "later": "Later version",
+      "toCurrent": "Back to current",
       "restore": "Restore",
       "missing": "This version is still on another computer. It comes when that computer is online.",
       "publicHint": "Restoring also changes the public page. Comments stay; the ones about removed parts are marked."
@@ -5654,7 +5674,8 @@
         "otherAccount": "This link was opened from another account. Sign in to that account to change or close it.",
         "full": "Storage is full. Free up space and try again.",
         "offline": "No connection. Try again when you are online.",
-        "coming": "The page is still coming from another computer. Try again later."
+        "coming": "The page is still coming from another computer. Try again later.",
+        "canvas": "A canvas opens only on your computers."
       }
     },
     "new": {

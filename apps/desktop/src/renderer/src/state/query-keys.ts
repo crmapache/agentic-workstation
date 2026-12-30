@@ -54,6 +54,8 @@ export const QUERY_KEYS = {
   bigItems: ['big-items'] as const,
   /** Версии артефакта; показанная - в ключе: вернули другую - список свежий. */
   artifactVersions: (id: string, shown: string) => ['artifacts', 'versions', id, shown],
+  /** Обложка холста: у каждой версии своя и больше не меняется. */
+  canvasCover: (id: string, version: string) => ['artifacts', 'canvasCover', id, version],
   /** Календарь звонков (ADR 0114): источники и синк. */
   calendar: ['calendar', 'state'],
   /** События календаря за период; ревизия - перечитать после перемены. */

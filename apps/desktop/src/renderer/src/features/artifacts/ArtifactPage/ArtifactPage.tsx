@@ -9,7 +9,7 @@ import { PageHead } from './parts/PageHead'
  */
 export const ArtifactPage = ({ pages, shown }: ArtifactPageProps) => (
   <div className={styles.view} hidden={!shown}>
-    {shown && <PageHead key={shown.card.id} card={shown.card} />}
+    {shown && <PageHead key={shown.card.id} page={shown} />}
     <PageStack pages={pages} shown={shown} />
   </div>
 )

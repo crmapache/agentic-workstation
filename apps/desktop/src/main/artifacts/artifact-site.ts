@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises'
 import type { ArtifactAccess, ArtifactShareOutcome } from '@shared/artifacts'
 import { isRecord } from '@shared/records'
 
+import { CANVAS_KIND, isCanvasDoc } from '@agentic-workstation/artifact-kit/canvas/plain'
 import type { Thread, Message } from '@agentic-workstation/artifact-kit/comments/thread'
 import { sideOf } from '@agentic-workstation/artifact-kit/comments/thread'
 import type { CommentAct } from '@agentic-workstation/artifact-kit/page/messages'
@@ -128,6 +129,8 @@ export class ArtifactSiteDesk implements ArtifactSite {
     const { service } = this.setup
     const row = service.row(id)
     if (!row) return { ok: false, code: 'coming' }
+    // Чужой скрипт на домене страниц не живёт (ADR 0315): холст по ссылке не открывается.
+    if (row.kind === CANVAS_KIND && access === 'public') return { ok: false, code: 'canvas' }
 
     try {
       if (access === 'private') {
@@ -263,7 +266,7 @@ export class ArtifactSiteDesk implements ArtifactSite {
     const { service, contents } = this.setup
     const pages = this.need()
     const doc = await contents.read(row.publicVersion)
-    if (!doc) return NO_BYTES
+    if (!doc || isCanvasDoc(doc)) return NO_BYTES
     let key = row.slug
 
     for (let round = 0; round < ROUNDS; round += 1) {

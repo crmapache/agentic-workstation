@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises'
 import { userInfo } from 'node:os'
 import { join } from 'node:path'
 
@@ -5,6 +6,7 @@ import type { ArtifactAccess, ArtifactsState, ArtifactShareOutcome } from '@shar
 import { HOUR_MS } from '@shared/time-units'
 
 import { pageLink, PAGES_URL } from '@agentic-workstation/cloud-protocol/pages-api'
+import { isCanvasDoc } from '@agentic-workstation/artifact-kit/canvas/plain'
 
 import type { CloudPages } from '../cloud/cloud-pages'
 import type { CloudFiles } from '../cloud/cloud-parts'
@@ -31,6 +33,8 @@ import { ArtifactSiteDesk } from './artifact-site'
 import type { GuestWords, StoredSite } from './artifact-site'
 import { artifactWriter } from './artifact-writer'
 import type { ArtifactWriter, ArtifactWriterHost } from './artifact-writer'
+import { CanvasDesk } from './canvas-desk'
+import { CanvasLab } from './canvas-lab'
 
 /** Пачка перемен (файл дошёл до облака, версия, обложка) - одним событием окну. */
 const TELL_MS = 60
@@ -40,6 +44,8 @@ const TRASH_CHECK_MS = HOUR_MS
 export type ArtifactsRuntime = {
   service: ArtifactService
   contents: ArtifactContents
+  /** Холсты: проверка черновика и сохранение. */
+  canvases: CanvasDesk
   owners: ArtifactOwners
   writer: ArtifactWriter
   /** Книга артефактов - облаку вместе с трекером и хранилищем. */
@@ -49,9 +55,11 @@ export type ArtifactsRuntime = {
   open: (id: string, comments: boolean) => Promise<boolean>
   /**
    * Открыть страницу в браузере человека (ADR 0283): публичную - по её ссылке, приватную - с этого
-   * компьютера. false - её байтов здесь ещё нет.
+   * компьютера. version - открыть прежнюю версию, null - показанную. false - её байтов здесь ещё нет.
    */
-  openInBrowser: (id: string) => Promise<boolean>
+  openInBrowser: (id: string, version: string | null) => Promise<boolean>
+  /** Обложка холста (ADR 0315) картинкой; null - её нет или байты ещё не здесь. */
+  cover: (id: string, version: string) => Promise<string | null>
   /** Проекты открыли или закрыли: у страниц поменялись полки. */
   projectsChanged: () => void
   /** Открыть страницу всем, закрыть или поменять, пишут ли гости (ADR 0279). */
@@ -195,14 +203,22 @@ export const startArtifacts = async (setup: {
   book.onChange((change) => {
     if (change === 'local') void sync.kick()
   })
+  const fileOf = async (id: string, version: string, src: string) => {
+    const found = service.hasVersion(id, version) ? await contents.asset(version, src) : null
+
+    return found && { path: found.path, type: found.asset.type }
+  }
+  const canvasDoc = async (id: string, version: string) => {
+    const doc = service.hasVersion(id, version) ? await contents.read(version) : null
+
+    return doc && isCanvasDoc(doc) ? doc : null
+  }
   const pages: PagesHost = {
     root: join(__dirname, '../artifact-page'),
     page: (id, version) => pageDataOf(service, contents, id, version),
-    file: async (id, version, src) => {
-      const found = service.row(id) ? await contents.asset(version, src) : null
-
-      return found && { path: found.path, type: found.asset.type }
-    },
+    file: fileOf,
+    canvas: canvasDoc,
+    isWhole: (version, doc) => contents.isWhole(version, Object.values(doc.files)),
   }
   servePages(pages)
   const onShelf = (id: string) => {
@@ -228,6 +244,7 @@ export const startArtifacts = async (setup: {
   return {
     service,
     contents,
+    canvases: new CanvasDesk(service, new CanvasLab(pages.root)),
     owners,
     writer,
     book,
@@ -242,13 +259,26 @@ export const startArtifacts = async (setup: {
 
       return true
     },
-    openInBrowser: async (id) => {
+    openInBrowser: async (id, version) => {
       const row = onShelf(id)
       if (!row) return false
-      if (row.access === 'public' && row.slug) return openExternalWeb(linkOf(row.slug))
-      if (!(await service.page(id))) return false
+      const earlier = version !== null && version !== row.version ? version : null
+      if (earlier === null && row.access === 'public' && row.slug)
+        return openExternalWeb(linkOf(row.slug))
+      if (earlier !== null && !service.hasVersion(id, earlier)) return false
+      const doc = await contents.read(earlier ?? row.version)
+      if (!doc || (isCanvasDoc(doc) && !(await pages.isWhole(earlier ?? row.version, doc))))
+        return false
 
-      return openExternalWeb(await browser.urlOf(id))
+      return openExternalWeb(await browser.urlOf(id, earlier))
+    },
+    cover: async (id, version) => {
+      const src = (await canvasDoc(id, version))?.cover
+      const file = src && (await fileOf(id, version, src))
+
+      return file
+        ? `data:${file.type};base64,${(await readFile(file.path)).toString('base64')}`
+        : null
     },
     share: async (id, access, guests) => {
       const shared = await site.share(id, access, guests)

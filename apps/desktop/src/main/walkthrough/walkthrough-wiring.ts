@@ -1,7 +1,7 @@
 import { app } from 'electron'
 
 import { PROFILE_DIR_ENV } from '../app-profile'
-import { artifactSkill } from '../artifacts/artifact-skill'
+import { canvasSkill, artifactSkill } from '../artifacts/artifact-skill'
 import type { ComputerRuntime } from '../computer/computer-runtime'
 import { skillPlaces, installIdeSkill } from '../skills/ide-skill'
 import { desktopEndpoint, microphoneAllowed } from '../voice/desktop-endpoint'
@@ -44,7 +44,7 @@ export const wireWalkthrough = (parts: {
   if (app.isPackaged && !process.env[PROFILE_DIR_ENV]) {
     void skillPlaces()
       .then(async (places) => {
-        for (const skill of [WALKTHROUGH_SKILL, artifactSkill()])
+        for (const skill of [WALKTHROUGH_SKILL, artifactSkill(), canvasSkill()])
           await installIdeSkill(skill, places)
       })
       .catch((error: unknown) => console.warn('[skills] a skill was not written:', error))

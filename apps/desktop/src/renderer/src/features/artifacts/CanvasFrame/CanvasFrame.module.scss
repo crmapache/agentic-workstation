@@ -1,0 +1,50 @@
+// Место холста. Ширину и высоту фрейма считает сам CSS по этой коробке: окно тянут - ничего не дёргается.
+.stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--color-surface-sunken);
+  container-type: size;
+
+  &[hidden] {
+    display: none;
+  }
+}
+
+// Холст «как на мониторе» в узкой середине уменьшается целиком, а не перестраивается под неё.
+.pane {
+  --canvas-width: 100cqi;
+  --canvas-scale: min(1, 100cqi / var(--canvas-width));
+
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: var(--canvas-width);
+  height: calc(100cqb / var(--canvas-scale));
+  border: 0;
+  opacity: 0;
+  transform: translateX(-50%) scale(var(--canvas-scale));
+  transform-origin: top center;
+}
+
+.ready {
+  opacity: 1;
+}
+
+// Те же ширины, на которых черновик проверяет агент (CANVAS_WIDTHS).
+.desktop .pane {
+  --canvas-width: 1440px;
+}
+
+.tablet .pane {
+  --canvas-width: 820px;
+}
+
+.phone .pane {
+  --canvas-width: 390px;
+}
+
+.fit .pane {
+  --canvas-width: 100cqi;
+}

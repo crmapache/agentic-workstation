@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 
+import { CANVAS_KIND, isCanvasDoc } from '@agentic-workstation/artifact-kit/canvas/plain'
 import { OWNER } from '@agentic-workstation/artifact-kit/comments/thread'
 import type { ArtifactDoc } from '@agentic-workstation/artifact-kit/schema/document'
 import { filesOf } from '@agentic-workstation/artifact-kit/schema/files'
@@ -10,6 +11,7 @@ import type { ReadArtifact, ArtifactsPort } from '../workstation/workstation-lin
 import type { ArtifactConfirm } from './artifact-confirm'
 import type { ArtifactsRuntime } from './artifact-setup'
 import { AI_NAMES } from './artifact-threads'
+import { readCanvasBack } from './canvas-back'
 
 /** Куда кладётся страница для правки: папка IDE, а не проект - в git человека она не попадёт. */
 const WORK_DIR = 'artifact-work'
@@ -26,27 +28,33 @@ export const artifactsPort = (
   confirm: ArtifactConfirm,
   dataDir: string,
 ): ArtifactsPort => {
-  const { service, contents, owners } = runtime
+  const { service, contents, owners, canvases } = runtime
   const card = (id: string) => runtime.state().items.find((one) => one.id === id) ?? null
 
-  const read = async (id: string): Promise<ReadArtifact | null> => {
+  const read = async (id: string, asked: string | null): Promise<ReadArtifact | null> => {
     const row = service.row(id)
-    const page = row && (await service.page(id))
+    const version = asked ?? row?.version ?? ''
+    const page = row && service.hasVersion(id, version) ? await contents.read(version) : null
     if (!row || !page) return null
     const dir = join(dataDir, WORK_DIR)
-    const file = join(dir, `${id}.json`)
+    if (isCanvasDoc(page)) return readCanvasBack(contents, { id, version, doc: page, dir })
+    // Прежняя версия - своим файлом: правку показанной она не затирает.
+    const file = join(
+      dir,
+      version === row.version ? `${id}.json` : `${id}-${version.slice(0, 8)}.json`,
+    )
     await mkdir(dir, { recursive: true })
     await writeFile(file, JSON.stringify(editable(page), null, 2), { mode: 0o600 })
     const sources = [...new Set(filesOf(page.blocks).map(({ src }) => src))]
     const pictures = await Promise.all(
       sources.map(async (src) => {
-        const found = await contents.asset(row.version, src)
+        const found = await contents.asset(version, src)
 
         return found && { src, name: found.asset.name, path: found.path }
       }),
     )
 
-    return { file, pictures: pictures.filter((one) => one !== null) }
+    return { kind: 'page', version, file, pictures: pictures.filter((one) => one !== null) }
   }
 
   return {
@@ -66,6 +74,9 @@ export const artifactsPort = (
         .items.filter((item) => item.trashedAt === null && (own === null || own.has(item.id)))
     },
     save: (request) => service.save(request),
+    checkCanvas: (request) => canvases.check(request),
+    saveCanvas: (request) => canvases.save(request),
+    versions: (id) => service.versions(id),
     read,
     threads: (id) => service.threads(id),
     reply: async (id, threadId, text, resolve, ai) => {
@@ -90,6 +101,7 @@ export const artifactsPort = (
     share: async (id, access) => {
       const row = service.row(id)
       if (!row) return { ok: false, code: 'coming' }
+      if (row.kind === CANVAS_KIND && access === 'public') return { ok: false, code: 'canvas' }
       if (access === 'public' && row.access !== 'public') {
         // «Да» сказано той версии, о которой спросили: пока окно висело, агент мог её сменить.
         for (let asked = ''; asked !== service.row(id)?.version;) {

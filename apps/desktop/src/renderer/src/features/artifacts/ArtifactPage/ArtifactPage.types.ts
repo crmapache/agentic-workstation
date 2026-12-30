@@ -1,7 +1,6 @@
-import type { ArtifactCard } from '@shared/artifacts'
-
 import type { PageStackProps } from '../PageStack/PageStack.types'
+import type { OpenedPage } from '../../../state/artifacts.utils'
 
 export type ArtifactPageProps = PageStackProps
 
-export type PageHeadProps = { card: ArtifactCard }
+export type PageHeadProps = { page: OpenedPage }

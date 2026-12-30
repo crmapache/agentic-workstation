@@ -60,6 +60,8 @@ description: Make a page out of what was found, planned or explained in the chat
 
 An artifact is a page in Agentic Workstation: it stands in the Artifacts section, opens as a card in the chat, and the user can share it by link. You write the content as JSON blocks. Colors, fonts, spacing and animations come from the IDE, so every page looks related. There is no HTML and no CSS.
 
+To show how a screen or a component will look - a prototype, a mockup, variants to choose from - make a canvas instead: a web page of your own HTML and CSS, saved with \`canvas_save\` (the canvas skill, or \`artifact_guide\` with \`canvas: true\`).
+
 ## How to make one
 
 1. Decide what the reader should take away. Put it first.

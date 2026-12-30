@@ -13,5 +13,5 @@ rm -rf "$PAGE"
 mkdir -p "$PAGE"
 cp -R "$KIT/dist/assets" "$KIT/dist/site.html" "$PAGE/"
 # Части страницы, которые есть только внутри IDE, публичной не нужны.
-rm -f "$PAGE"/assets/ide-* "$PAGE"/assets/local-*
+rm -f "$PAGE"/assets/ide-* "$PAGE"/assets/local-* "$PAGE"/assets/canvas-*
 echo "страница собрана: $PAGE"

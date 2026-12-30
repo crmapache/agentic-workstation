@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import type { AccountSpace } from '@shared/account'
 import { artifactChip, artifactLink } from '@shared/artifact-link'
 import type { ArtifactCard } from '@shared/artifacts'
+import type { DraftChip } from '@shared/message-draft'
 
 import type { NearDayWords } from '../../lib/dates.utils'
 import { useAccountState, useAccountActions } from '../../state/account.queries'
@@ -57,16 +58,17 @@ export const useToChat = (card: ArtifactCard) => {
   const copyChip = useChipLink()
   const provider = opened ?? targets.find((target) => !target.missing)?.provider ?? null
 
-  const send = (chip = artifactChip(card)) => {
+  const send = (...chips: DraftChip[]) => {
     if (!project || !provider) return
 
-    useChatHandoffStore.getState().hand({ projectId: project.id, provider, chip })
+    for (const chip of chips)
+      useChatHandoffStore.getState().hand({ projectId: project.id, provider, chip })
     showProviderView(PROVIDER_VIEW_OF[provider])
   }
 
   return {
     canSend: project !== null && provider !== null,
-    toChat: () => send(),
+    toChat: () => send(artifactChip(card)),
     send,
     copyLink: () =>
       void copyChip(artifactChip(card), artifactLink(card.id), t('artifacts.notCopied')),
@@ -75,14 +77,14 @@ export const useToChat = (card: ArtifactCard) => {
 
 /**
  * Открыть страницу в браузере (ADR 0283): публичную - по её ссылке, приватную - с этого компьютера. Не
- * открылась - байтов её здесь ещё нет.
+ * открылась - байтов её здесь ещё нет. version - прежняя версия, которую человек сейчас смотрит.
  */
-export const useOpenInBrowser = (card: ArtifactCard) => {
+export const useOpenInBrowser = (card: ArtifactCard, version: string | null = null) => {
   const { t } = useTranslation()
   const show = useActionNoticeStore((state) => state.show)
 
   return () =>
-    void artifactActions.openInBrowser(card.id).then((isOpen) => {
+    void artifactActions.openInBrowser(card.id, version).then((isOpen) => {
       if (!isOpen)
         show({
           tone: 'danger',

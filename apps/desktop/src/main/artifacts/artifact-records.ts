@@ -51,6 +51,8 @@ export type VersionRow = {
   id: string
   artifact: string
   at: number
+  /** Номер по порядку; 0 - запись до ADR 0315, номер ей считает полка. */
+  number: number
   note: string
   author: ArtifactAuthor['provider']
   /** Файл содержания и файлы картинок: `asset:<отпечаток>` - id записи файла. */
@@ -101,6 +103,7 @@ export const versionOf = (record: ArtifactRecord | undefined): VersionRow | null
     id: record.id,
     artifact: textOf(record, 'artifact'),
     at: numberOf(record, 'at') ?? 0,
+    number: numberOf(record, 'number') ?? 0,
     note: textOf(record, 'note'),
     author: AUTHORS.find((one) => one === author) ?? 'ai',
     file: textOf(record, 'file'),

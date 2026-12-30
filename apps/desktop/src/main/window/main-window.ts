@@ -68,6 +68,8 @@ export const createMainWindow = (rendererUrl: string | undefined): BrowserWindow
   })
 
   window.webContents.on('will-navigate', (event) => event.preventDefault())
+  // Холст (ADR 0315) выполняет чужой скрипт, а WebRTC CSP не видит. Это закрывает его UDP; что остаётся - в ADR.
+  window.webContents.setWebRTCIPHandlingPolicy('disable_non_proxied_udp')
   installSpellMenu(window)
 
   if (rendererUrl) {

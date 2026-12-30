@@ -4,7 +4,8 @@ import { defineConfig } from 'vite'
 
 /**
  * Витрина (`pnpm dev`, порт 5323) и сборка страницы артефакта: одна и та же страница для окна IDE
- * (ide.html), для браузера её автора (local.html) и для публичной ссылки (site.html).
+ * (ide.html), для браузера её автора (local.html) и для публичной ссылки (site.html). canvas.html - вкладка
+ * браузера с холстом (ADR 0315); мост холста собирает vite.bridge.config.mjs.
  */
 export default defineConfig({
   base: './',
@@ -16,6 +17,7 @@ export default defineConfig({
       input: {
         ide: resolve(import.meta.dirname, 'ide.html'),
         local: resolve(import.meta.dirname, 'local.html'),
+        canvas: resolve(import.meta.dirname, 'canvas.html'),
         site: resolve(import.meta.dirname, 'site.html'),
       },
     },

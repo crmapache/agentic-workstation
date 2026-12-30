@@ -1,4 +1,9 @@
-import type { ArtifactCard, ArtifactAccess, ArtifactShareOutcome } from '@shared/artifacts'
+import type {
+  ArtifactCard,
+  ArtifactAccess,
+  ArtifactVersion,
+  ArtifactShareOutcome,
+} from '@shared/artifacts'
 import type { CalendarState } from '@shared/calendar'
 import type { CalendarMeeting, CalendarOverlap } from '@shared/calendar-overlaps'
 import type {
@@ -15,6 +20,8 @@ import type { Thread } from '@agentic-workstation/artifact-kit/comments/thread'
 
 import type { SaveOutcome, SaveRequest } from '../artifacts/artifact-service'
 import type { CommentAi } from '../artifacts/artifact-threads'
+import type { CanvasCheck, CanvasOutcome, CanvasRequest } from '../artifacts/canvas-desk'
+import type { LabReport } from '../artifacts/canvas-visit'
 import type { FoundMeeting } from '../calendar/calendar-lookup'
 import type { HarnessService } from '../harness/harness-service'
 import type { TaskService } from '../tasks/task-service'
@@ -129,8 +136,18 @@ export type WorkstationPorts = {
   artifacts: () => ArtifactsPort
 }
 
-/** Прочитанная страница: файл, который агент правит, и картинки, которые можно посмотреть. */
-export type ReadArtifact = { file: string; pictures: { src: string; name: string; path: string }[] }
+/**
+ * Прочитанный артефакт: страница - файлом, который агент правит, и картинками, которые можно посмотреть; холст
+ * (ADR 0315) - папкой страницы и папкой исходников, если его собирали.
+ */
+export type ReadArtifact =
+  | {
+      kind: 'page'
+      version: string
+      file: string
+      pictures: { src: string; name: string; path: string }[]
+    }
+  | { kind: 'canvas'; version: string; folder: string; source: string | null }
 
 /**
  * Артефакты для ИИ в разговорах. Человек подтверждает системным окном всё, что увидят другие: ссылку
@@ -146,8 +163,12 @@ export type ArtifactsPort = {
   /** Полка: одного проекта или вся (null). */
   list: (projectPath: string | null) => Promise<ArtifactCard[]>
   save: (request: SaveRequest) => Promise<SaveOutcome>
-  /** null - байтов страницы пока нет на этом компьютере. */
-  read: (id: string) => Promise<ReadArtifact | null>
+  /** Черновик холста глазами: снимки, ошибки, что вылезло за край. Ничего не сохраняет. */
+  checkCanvas: (request: CanvasCheck) => Promise<LabReport>
+  saveCanvas: (request: CanvasRequest) => Promise<CanvasOutcome>
+  versions: (id: string) => ArtifactVersion[]
+  /** version - прежняя версия, null - показанная. null в ответе - байтов пока нет на этом компьютере. */
+  read: (id: string, version: string | null) => Promise<ReadArtifact | null>
   threads: (id: string) => Thread[]
   /**
    * ai - кто отвечает: им подписан ответ (ADR 0291); null - ответ от имени человека, без пометки ИИ

@@ -898,6 +898,16 @@ Settings → Account; кладёт его workbench (`state/cloud-button.context
 сервере: второй домен того же приложения, маршрут выбирается по `Host`. Об ответе гостю говорит ссылка на ветку,
 которую шлёт сам автор, а вернувшемуся страница помечает новое ([ADR 0305](adr/0305-answer-link-instead-of-notifications.md)).
 
+**Холст** ([ADR 0315](adr/0315-canvas-artifact.md)) - артефакт обычной веб-страницей: прототип экрана вместо сервера на
+localhost. Содержание версии - список файлов (`artifact-kit/canvas/`: схема `document.ts`, мост внутри страницы
+`bridge.ts` отдельной сборкой `vite.bridge.config.mjs`, выбор элемента `picker.ts`). Главный процесс: папка агента
+(`canvas-folder.ts`), исходники архивом (`canvas-source.ts`), раздача без адреса и запросов в сеть (`canvas-pages.ts`), проверка
+черновика невидимым окном (`canvas-lab.ts`, `canvas-visit.ts`), сохранение (`canvas-desk.ts`), обратно агенту папкой (`canvas-back.ts`).
+Инструменты - `canvas_check` и `canvas_save`, правила - скилл `canvas` (`guide/canvas-guide.ts`). Окно - `CanvasFrame`
+(версии сменяют друг друга готовыми), `CanvasTools` (ширина и выбор элемента), `VersionMenu` и `VersionStrip` - они же
+у страниц. Элемент в чат - `shared/canvas-chip.ts` и снимок куска окна (`main/window/window-shot.ts`). Обложка - снимок
+проверки, а не живой холст.
+
 **Настройки между компьютерами** ([ADR 0280](adr/0280-settings-travel-between-computers.md)) -
 `main/settings-sync/`: книга `settings-book.ts` (запись на имя), сверка трёх значений `settings-sync.ts`, на чём
 сошлись - `settings-agreement.ts`, источники по группам в `sources/`. Размер текста и кнопки полос живут в самом окне: оно говорит, что стоит, и

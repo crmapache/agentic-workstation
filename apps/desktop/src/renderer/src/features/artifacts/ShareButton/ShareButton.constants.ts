@@ -12,4 +12,6 @@ export const REFUSAL_KEYS: Record<Refusal, ParseKeys> = {
   offline: 'artifacts.share.refusals.offline',
   coming: 'artifacts.share.refusals.coming',
   cancelled: 'artifacts.share.refusals.offline',
+  // Кнопки у холста нет; ответ держит тип.
+  canvas: 'artifacts.share.refusals.canvas',
 }

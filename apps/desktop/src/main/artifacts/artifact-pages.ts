@@ -1,14 +1,16 @@
-import { createReadStream } from 'node:fs'
-import { stat } from 'node:fs/promises'
 import { sep, join, extname, normalize } from 'node:path'
-import { Readable } from 'node:stream'
 
 import { protocol } from 'electron'
 
-import { PAGE_SCHEME } from '@shared/artifacts'
+import { CANVAS_HOST, PAGE_SCHEME } from '@shared/artifacts'
 
+import { CANVAS_ENTRY } from '@agentic-workstation/artifact-kit/canvas/plain'
+import type { CanvasDoc } from '@agentic-workstation/artifact-kit/canvas/plain'
 import type { IdePageData } from '@agentic-workstation/artifact-kit/page/messages'
 import { servedType } from '@agentic-workstation/artifact-kit/schema/plain'
+
+import { answerCanvas, canvasFileOf } from './canvas-pages'
+import { refuse, sendFile, plainPath } from './page-reply'
 
 /**
  * Страницы артефактов внутри IDE (ADR 0278). Фрейм открывает `aw-page://pages/<id>/<версия>/`, а
@@ -42,47 +44,29 @@ export type PagesHost = {
   root: string
   page: (id: string, version: string) => Promise<IdePageData | null>
   file: (id: string, version: string, src: string) => Promise<{ path: string; type: string } | null>
+  /** Содержание холста (ADR 0315); null - это страница или байтов здесь ещё нет. */
+  canvas: (id: string, version: string) => Promise<CanvasDoc | null>
+  /** Все ли файлы холста на этом компьютере. */
+  isWhole: (version: string, doc: CanvasDoc) => Promise<boolean>
 }
 
-/** Схема объявляется до готовности приложения: иначе у страницы нет ни своего адреса, ни fetch. */
+/**
+ * Схема объявляется до готовности приложения: иначе у страницы нет ни своего адреса, ни fetch. corsEnabled - ради
+ * холста: он живёт без адреса, и Chromium без этого не грузит ему даже его собственные модули.
+ */
 export const declarePageScheme = () =>
   protocol.registerSchemesAsPrivileged([
     {
       scheme: PAGE_SCHEME,
-      privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true },
+      privileges: {
+        standard: true,
+        secure: true,
+        supportFetchAPI: true,
+        stream: true,
+        corsEnabled: true,
+      },
     },
   ])
-
-const refuse = (status: number) => new Response(null, { status })
-
-/** Кусок файла по заголовку Range: без него видео не перематывается. */
-const rangeOf = (header: string | null, size: number): { start: number; end: number } | null => {
-  const match = /^bytes=(\d*)-(\d*)$/.exec(header ?? '')
-  if (!match || size === 0) return null
-  const [, from = '', to = ''] = match
-  if (!from && !to) return null
-  const start = from ? Number(from) : Math.max(0, size - Number(to))
-  const end = from && to ? Math.min(Number(to), size - 1) : size - 1
-
-  return start <= end && start < size ? { start, end } : null
-}
-
-const sendFile = async (path: string, headers: Record<string, string>, range: string | null) => {
-  const info = await stat(path).catch(() => null)
-  if (!info?.isFile()) return refuse(404)
-  const part = rangeOf(range, info.size)
-  const stream = createReadStream(path, part ?? {})
-
-  return new Response(Readable.toWeb(stream) as ReadableStream<Uint8Array>, {
-    status: part ? 206 : 200,
-    headers: {
-      ...headers,
-      'accept-ranges': 'bytes',
-      'content-length': String(part ? part.end - part.start + 1 : info.size),
-      ...(part && { 'content-range': `bytes ${part.start}-${part.end}/${info.size}` }),
-    },
-  })
-}
 
 const FILE = /^f\/([0-9a-f]{64})$/
 
@@ -96,16 +80,54 @@ export type PageAsk = {
   entry: 'ide.html' | 'local.html'
 }
 
+/** Файл сохранённого холста - фрейму окна и вкладке браузера (artifact-browser.ts). */
+export const answerSavedCanvas = async (
+  host: PagesHost,
+  ask: { id: string; version: string; path: string; base: string; range: string | null },
+): Promise<Response> => {
+  const { id, version, path, base, range } = ask
+  const doc = await host.canvas(id, version)
+  // Приехал не весь холст: вместо сломанной страницы окно скажет, чего ждёт.
+  if (!doc || (path === CANVAS_ENTRY && !(await host.isWhole(version, doc)))) return refuse(404)
+
+  return answerCanvas({
+    path,
+    base,
+    range,
+    root: host.root,
+    file: (name) => {
+      const src = canvasFileOf(doc, name)
+
+      return src ? host.file(id, version, src) : Promise.resolve(null)
+    },
+  })
+}
+
 const answerPage = (host: PagesHost, request: Request): Promise<Response> => {
   const { pathname, hostname } = new URL(request.url)
+  if (request.method === 'GET' && hostname.startsWith(CANVAS_HOST)) {
+    const [, version = '', ...parts] = pathname.split('/')
+    const path = plainPath(parts)
+
+    return path === null
+      ? Promise.resolve(refuse(404))
+      : answerSavedCanvas(host, {
+          id: hostname.slice(CANVAS_HOST.length),
+          version,
+          path,
+          base: `/${version}/`,
+          range: request.headers.get('range'),
+        })
+  }
   const [, id = '', version = '', ...rest] = pathname.split('/')
-  if (request.method !== 'GET' || hostname !== 'pages' || !id || !version)
+  const path = plainPath(rest)
+  if (request.method !== 'GET' || hostname !== 'pages' || !id || !version || path === null)
     return Promise.resolve(refuse(404))
 
   return answerAsk(host, {
     id,
     version,
-    path: decodeURIComponent(rest.join('/')),
+    path,
     range: request.headers.get('range'),
     entry: 'ide.html',
   })

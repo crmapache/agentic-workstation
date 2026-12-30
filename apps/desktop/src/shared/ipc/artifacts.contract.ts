@@ -12,6 +12,9 @@ import type {
  */
 type ById = { id: string }
 
+/** Кусок окна IDE в его точках. */
+export type ShotArea = { x: number; y: number; width: number; height: number }
+
 export type ArtifactsInvokeContract = {
   'artifacts:state': { request: void; response: ArtifactsState }
   /** Попросить страницу у ИИ в фоне: на полке встаёт плитка с отменой. */
@@ -23,8 +26,18 @@ export type ArtifactsInvokeContract = {
   'artifacts:setPalette': { request: ById & { palette: string }; response: void }
   /** Копия страницы; null - её байтов пока нет на этом компьютере. */
   'artifacts:duplicate': { request: ById; response: string | null }
-  /** Открыть в браузере человека (ADR 0283); false - байтов страницы здесь ещё нет. */
-  'artifacts:openInBrowser': { request: ById; response: boolean }
+  /**
+   * Открыть в браузере человека (ADR 0283): показанную версию (null) или ту, что он смотрит. false - байтов
+   * страницы здесь ещё нет.
+   */
+  'artifacts:openInBrowser': { request: ById & { version: string | null }; response: boolean }
+  /** Снимок холста для полки (ADR 0315) - data URL; null - его нет или он ещё на другом компьютере. */
+  'artifacts:cover': { request: ById & { version: string }; response: string | null }
+  /**
+   * Картинка куска окна, где человек показал на элемент холста, - data URL. Прямоугольник - в точках окна; null -
+   * он пустой или за краем.
+   */
+  'artifacts:shot': { request: ShotArea; response: string | null }
   /** В корзину, обратно на полку и навсегда (ADR 0285). */
   'artifacts:trash': { request: { ids: string[] }; response: void }
   'artifacts:untrash': { request: { ids: string[] }; response: void }
@@ -69,6 +82,8 @@ export const ARTIFACTS_CHANNELS = {
   'artifacts:setPalette': true,
   'artifacts:duplicate': true,
   'artifacts:openInBrowser': true,
+  'artifacts:cover': true,
+  'artifacts:shot': true,
   'artifacts:trash': true,
   'artifacts:untrash': true,
   'artifacts:erase': true,

@@ -10,7 +10,7 @@
   },
   "scripts": {
     "icons": "node scripts/make-icons.mjs",
-    "build": "vite build",
+    "build": "vite build && vite build --config vite.bridge.config.mjs",
     "dev": "vite",
     "widths": "node scripts/check-widths.mjs",
     "typecheck": "tsc --noEmit -p tsconfig.json",

@@ -18,6 +18,8 @@ export const artifactPagePlugin = (root: string): Plugin => {
 
   const place = async () => {
     await build({ root: kit, configFile: join(kit, 'vite.config.mjs'), logLevel: 'warn' })
+    // Мост холста (ADR 0315) - обычным скриптом рядом: чистит папку только первая сборка.
+    await build({ root: kit, configFile: join(kit, 'vite.bridge.config.mjs'), logLevel: 'warn' })
     const target = join(outRoot, 'artifact-page')
     await rm(target, { recursive: true, force: true })
     await cp(join(kit, 'dist'), target, {

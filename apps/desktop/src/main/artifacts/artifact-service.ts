@@ -1,24 +1,31 @@
 import type { ArtifactCard, ArtifactVersion } from '@shared/artifacts'
 
+import { CANVAS_KIND } from '@agentic-workstation/artifact-kit/canvas/plain'
+import type { CanvasDoc } from '@agentic-workstation/artifact-kit/canvas/plain'
 import type { Thread, Message } from '@agentic-workstation/artifact-kit/comments/thread'
 import type { CommentAct } from '@agentic-workstation/artifact-kit/page/messages'
 import { checkDocument } from '@agentic-workstation/artifact-kit/schema/check'
-import type { ArtifactDoc } from '@agentic-workstation/artifact-kit/schema/document'
 
 import type { ArtifactContents } from './artifact-contents'
 import { strip, headOf, merged } from './artifact-doc'
+import type { StoredDoc } from './artifact-doc'
 import { faceless, healArtifacts } from './artifact-heal'
 import { BadFiles, importFiles } from './artifact-import'
+import type { NewAsset } from './artifact-import'
+import { keepVersion } from './artifact-keep'
+import type { NewVersion } from './artifact-keep'
 import { withMaps } from './artifact-maps'
-import type { Owner, ArtifactOwners } from './artifact-owners'
+import type { ArtifactOwners } from './artifact-owners'
 import { paletteOf, versionOf, artifactOf } from './artifact-records'
 import type { VersionRow, ArtifactRow, ArtifactBook } from './artifact-records'
-import { forgetOld } from './artifact-retention'
-import { cardOf, notesOf, versionsOf, artifactsIn } from './artifact-shelf'
+import { cardOf, notesOf, numbersOf, versionsOf, artifactsIn } from './artifact-shelf'
 import type { ShelfFacts } from './artifact-shelf'
 import { AI_NAMES, ownMessage, threadIdOf, ArtifactNotes } from './artifact-threads'
 import type { Signer, CommentAi } from './artifact-threads'
 import { eraseIn, overdueIn, putInTrash, takeFromTrash } from './artifact-trash'
+
+/** Сколько знаков прежнего названия берёт копия: место остаётся для приписки. */
+const COPY_TITLE_MAX = 120
 
 /** Что сохраняют: страницу целиком - новой или следующей версией прежней. */
 export type SaveRequest = {
@@ -103,9 +110,14 @@ export class ArtifactService {
     this.site?.changed(id)
   }
 
-  /** Страница показанной версии; null - её байтов пока нет на этом компьютере. */
-  page(id: string): Promise<ArtifactDoc | null> {
+  /** Содержание показанной версии, страница или холст; null - его байтов пока нет на этом компьютере. */
+  page(id: string): Promise<StoredDoc | null> {
     return this.setup.contents.read(this.row(id)?.version ?? '')
+  }
+
+  /** Версия именно этого артефакта: id версии приходит из адреса страницы и от окна. */
+  hasVersion(id: string, versionId: string): boolean {
+    return versionOf(this.setup.book.get(versionId))?.artifact === id
   }
 
   /**
@@ -118,6 +130,12 @@ export class ArtifactService {
     const row = request.id === null ? null : this.row(request.id)
     if (request.id !== null && (!row || row.trashedAt !== null))
       return { ok: false, problems: [`there is no artifact ${request.id}`] }
+    if (row?.kind === CANVAS_KIND) {
+      return {
+        ok: false,
+        problems: ['this artifact is a canvas, not a page of blocks: change it with canvas_save'],
+      }
+    }
     const owner = row ?? (await this.setup.ownerOf(request.project))
 
     const versions = row ? versionsOf(this.setup.book, row.id).toReversed() : []
@@ -136,7 +154,7 @@ export class ArtifactService {
         merged(versions.map((version) => version.assets)),
       )
 
-      return this.keep(id, ready, { file, assets }, request, owner)
+      return this.keep({ id, doc: ready, content: { file, assets }, request, owner })
     } catch (error) {
       if (error instanceof BadFiles) return { ok: false, problems: error.problems }
 
@@ -144,11 +162,45 @@ export class ArtifactService {
     }
   }
 
+  /**
+   * Холст (ADR 0315): файлы уже проверены и показаны агенту, осталось положить их версией. Прежние файлы новая
+   * версия берёт теми же записями. refusal спрашивается последним, прямо перед записью версии: пока файлы
+   * ложились на диск, холст мог поменяться.
+   */
+  async saveCanvas(
+    doc: CanvasDoc,
+    added: readonly NewAsset[],
+    request: Omit<SaveRequest, 'page' | 'palette'>,
+    refusal: () => string | null,
+  ): Promise<SaveOutcome> {
+    const row = request.id === null ? null : this.row(request.id)
+    const owner = row ?? (await this.setup.ownerOf(request.project))
+    const id = row?.id ?? crypto.randomUUID()
+    const known = row ? versionsOf(this.setup.book, row.id).toReversed() : []
+    const content = await this.setup.contents.write(
+      id,
+      doc,
+      added,
+      merged(known.map((version) => version.assets)),
+    )
+    const problem = refusal()
+    if (problem) {
+      this.setup.contents.forget(content, known)
+
+      return { ok: false, problems: [problem] }
+    }
+
+    return this.keep({ id, doc, content, request: { ...request, palette: null }, owner })
+  }
+
   versions(id: string): ArtifactVersion[] {
     const shown = this.row(id)?.version
+    const versions = versionsOf(this.setup.book, id)
+    const numbers = numbersOf(versions)
 
-    return versionsOf(this.setup.book, id).map((version) => ({
+    return versions.map((version) => ({
       id: version.id,
+      number: numbers.get(version.id) ?? 1,
       at: version.at,
       note: version.note,
       isShown: version.id === shown,
@@ -196,19 +248,16 @@ export class ArtifactService {
     const added = await this.setup.contents.assetsOf(row.version, doc)
     if (!added) return null
     const copy = crypto.randomUUID()
-    const page = { ...doc, title: title(row.title) }
+    // Название с припиской длиннее предела схемы больше не прочиталось бы.
+    const page = { ...doc, title: title(row.title.slice(0, COPY_TITLE_MAX)) }
     const { file, assets } = await this.setup.contents.write(copy, page, added, {})
-    const saved = this.keep(
-      copy,
-      page,
-      { file, assets },
-      {
-        note: '',
-        author: 'user',
-        palette: row.palette,
-      },
-      row,
-    )
+    const saved = this.keep({
+      id: copy,
+      doc: page,
+      content: { file, assets },
+      request: { note: '', author: 'user', palette: row.palette },
+      owner: row,
+    })
 
     return saved.id
   }
@@ -305,66 +354,11 @@ export class ArtifactService {
 
   // --- внутреннее ---------------------------------------------------------------------------
 
-  private keep(
-    id: string,
-    doc: ArtifactDoc,
-    content: Pick<VersionRow, 'file' | 'assets'>,
-    request: Pick<SaveRequest, 'note' | 'author' | 'palette'>,
-    owner: Owner,
-  ): { ok: true; id: string; version: string } {
-    const { book } = this.setup
-    const now = this.time()
-    const version = book.create(
-      'artver',
-      {
-        artifact: id,
-        at: now,
-        note: request.note.slice(0, 300),
-        author: request.author,
-        deleted: false,
-        ...content,
-      },
-      { silent: true },
-    )
-    const fields = { ...headOf(doc), version, changedAt: now }
-
-    const before = this.row(id)
-    if (before) {
-      // У открытой страницы гости остаются на прежней версии, пока человек не отпустит новую: правку
-      // агенту мог подсказать чужой комментарий, а с ней уехал бы и местный файл.
-      const publicVersion = before.access === 'public' ? before.publicVersion : ''
-      book.write(
-        id,
-        {
-          ...fields,
-          publicVersion,
-          ...(request.palette !== null && { palette: paletteOf(request.palette) }),
-        },
-        true,
-      )
-      forgetOld(book, id)
-    } else {
-      book.create(
-        'artifact',
-        {
-          ...fields,
-          palette: paletteOf(request.palette),
-          project: owner.project ?? '',
-          projectPath: owner.projectPath ?? '',
-          place: owner.place,
-          access: 'private',
-          guests: true,
-          createdAt: now,
-          seenAt: now,
-          deleted: false,
-        },
-        { id, silent: true },
-      )
-    }
-    book.commit()
+  private keep(version: Omit<NewVersion, 'at'>): { ok: true; id: string; version: string } {
+    const id = keepVersion(this.setup.book, { ...version, at: this.time() })
     this.setup.purge()
 
-    return { ok: true, id, version }
+    return { ok: true, id: version.id, version: id }
   }
 
   private signed(act: CommentAct, signer: Signer): CommentAct {

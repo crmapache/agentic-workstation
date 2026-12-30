@@ -6,8 +6,8 @@ import { loginShellEnv } from '../process/shell-env'
 import { claudeHome } from '../claude/history/transcript-paths'
 
 /**
- * Скиллы, которые IDE держит на уровне пользователя (ADR 0142, 0278): walkthrough и artifact. Файлы
- * пишет собранная IDE при каждом запуске и обновляет вместе с собой; чужой скилл с тем же именем (без
+ * Скиллы, которые IDE держит на уровне пользователя (ADR 0142, 0278): walkthrough, artifact и canvas.
+ * Файлы пишет собранная IDE при каждом запуске и обновляет вместе с собой; чужой скилл с тем же именем (без
  * метки IDE) не трогает.
  */
 export type IdeSkill = {

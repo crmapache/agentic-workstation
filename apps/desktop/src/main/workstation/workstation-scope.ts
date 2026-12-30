@@ -1,3 +1,4 @@
+import type { SaveRequest } from '../artifacts/artifact-service'
 import type { TrackerPlace } from '../tracker/tracker-spaces'
 import { ArgumentError } from '../connectors/kinds/native-tools'
 import type {
@@ -240,6 +241,10 @@ const scopedArtifacts = (
   const check = (id: string) => {
     if (!isOpen(id)) throw closed(port.projectOf(id) ?? id)
   }
+  const checkSave = ({ id, project }: Pick<SaveRequest, 'id' | 'project'>) => {
+    if (id !== null) check(id)
+    if (project && !allowed(project.path)) throw closed(project.path)
+  }
 
   return {
     has: (id) => port.has(id) && isOpen(id),
@@ -247,13 +252,12 @@ const scopedArtifacts = (
     projectOf: (id) => port.projectOf(id),
     card: (id) => (isOpen(id) ? port.card(id) : null),
     list: async (path) => (await port.list(path)).filter((card) => isOpen(card.id)),
-    save: (request) => {
-      if (request.id !== null) check(request.id)
-      if (request.project && !allowed(request.project.path)) throw closed(request.project.path)
-
-      return port.save(request)
-    },
-    read: (id) => (check(id), port.read(id)),
+    save: (request) => (checkSave(request), port.save(request)),
+    // Черновик - папка самого агента: проекта у него ещё нет.
+    checkCanvas: (request) => port.checkCanvas(request),
+    saveCanvas: (request) => (checkSave(request), port.saveCanvas(request)),
+    versions: (id) => (check(id), port.versions(id)),
+    read: (id, version) => (check(id), port.read(id, version)),
     threads: (id) => (check(id), port.threads(id)),
     reply: (id, ...rest) => (check(id), port.reply(id, ...rest)),
     share: (id, access) => (check(id), port.share(id, access)),

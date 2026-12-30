@@ -1,6 +1,7 @@
 import type { ArtifactCard, ArtifactsState, ArtifactWriting } from '@shared/artifacts'
 
-import type { ArtifactShelf } from './artifacts.store'
+import type { CanvasWidth, ArtifactShelf } from './artifacts.store'
+import { EMPTY_SHELF } from './artifacts.store'
 
 /** Страницы одного проекта: на полке, в корзине и те, что ИИ пишет сейчас. */
 export const projectArtifacts = (
@@ -21,6 +22,9 @@ export type OpenedPage = {
   projectPath: string
   card: ArtifactCard
   commentsAsk: number
+  /** Версия перед человеком: показанная или прежняя, которую он смотрит. */
+  version: string
+  width: CanvasWidth
 }
 
 /**
@@ -33,9 +37,11 @@ export const openedPages = (
   projectPaths: readonly string[],
 ): OpenedPage[] =>
   [...projectPaths].sort().flatMap((projectPath) => {
-    const { openId = null, commentsAsk = 0 } = shelves[projectPath] ?? {}
+    const { openId, commentsAsk, versionId, width } = shelves[projectPath] ?? EMPTY_SHELF
     // Среди всех: из уведомления открывают и страницу проекта, которого на этом компьютере нет.
     const card = state?.items.find(({ id, trashedAt }) => id === openId && trashedAt === null)
 
-    return card ? [{ projectPath, card, commentsAsk }] : []
+    return card
+      ? [{ projectPath, card, commentsAsk, version: versionId ?? card.version, width }]
+      : []
   })

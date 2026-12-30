@@ -54,6 +54,14 @@ export const useArtifact = (id: string): ArtifactCard | null => {
   return data?.items.find((item) => item.id === id) ?? null
 }
 
+/** Версии артефакта, новые первыми: список свежий после каждого сохранения и возврата. */
+export const useArtifactVersions = ({ id, version }: Pick<ArtifactCard, 'id' | 'version'>) =>
+  useQuery({
+    queryKey: QUERY_KEYS.artifactVersions(id, version),
+    queryFn: () => invoke('artifacts:versions', { id }),
+    placeholderData: (previous) => previous,
+  })
+
 /** Подписка артефактов, одна на окно: полка - в кэш, просьба открыть страницу - на вид. */
 export const useArtifactsSync = () => {
   const queryClient = useQueryClient()
@@ -95,8 +103,9 @@ export const artifactActions = {
   dropWriting: (id: string) => invoke('artifacts:dropWriting', { id }),
   setPalette: (id: string, palette: string) => invoke('artifacts:setPalette', { id, palette }),
   duplicate: (id: string) => invoke('artifacts:duplicate', { id }),
-  /** Открыть в браузере; false - байтов страницы на этом компьютере ещё нет. */
-  openInBrowser: (id: string) => invoke('artifacts:openInBrowser', { id }),
+  /** Открыть в браузере показанную версию (null) или ту, что смотрят; false - байтов здесь ещё нет. */
+  openInBrowser: (id: string, version: string | null) =>
+    invoke('artifacts:openInBrowser', { id, version }),
   trash: (ids: string[]) => invoke('artifacts:trash', { ids }),
   untrash: (ids: string[]) => invoke('artifacts:untrash', { ids }),
   /** Навсегда, мимо корзины или из неё. */

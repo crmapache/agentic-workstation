@@ -55,6 +55,8 @@ export const erasedAt = (trashedAt: number): number => trashedAt + TRASH_DAYS * 
 
 export type ArtifactVersion = {
   id: string
+  /** Номер по порядку: старые версии уходят, а номера остаются. */
+  number: number
   at: number
   /** Что поменялось, словами агента; пусто - не сказал. */
   note: string
@@ -91,9 +93,9 @@ export type ArtifactShareOutcome =
       ok: false
       /**
        * noAccount - сначала войти в аккаунт; otherAccount - ссылку открыли из другого, и закрыть её может
-       * только он; full - нет места; offline - облако не ответило.
+       * только он; full - нет места; offline - облако не ответило; canvas - холст по ссылке не открывают.
        */
-      code: 'noAccount' | 'otherAccount' | 'full' | 'offline' | 'coming' | 'cancelled'
+      code: 'noAccount' | 'otherAccount' | 'full' | 'offline' | 'coming' | 'cancelled' | 'canvas'
     }
 
 /** Кто сделал страницу: провайдер разговора. */
@@ -105,3 +107,14 @@ export const PAGE_ORIGIN = `${PAGE_SCHEME}://pages`
 
 export const artifactPageUrl = (id: string, version: string): string =>
   `${PAGE_ORIGIN}/${id}/${version}/`
+
+/**
+ * Холст (ADR 0315) - артефакт обычной веб-страницей, вид записи `canvas`. Хозяин в адресе у каждого
+ * свой: один холст не дотягивается до файлов другого.
+ */
+export const isCanvas = ({ kind }: { kind: string }): boolean => kind === 'canvas'
+
+export const CANVAS_HOST = 'canvas-'
+
+export const canvasUrl = (id: string, version: string): string =>
+  `${PAGE_SCHEME}://${CANVAS_HOST}${id}/${version}/index.html`

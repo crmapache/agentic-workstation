@@ -10,6 +10,8 @@ import {
 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
+import { isCanvas } from '@shared/artifacts'
+
 import { ConfirmDialog } from '@agentic-workstation/ui/ConfirmDialog'
 import { IconButton } from '@agentic-workstation/ui/IconButton'
 import { Menu } from '@agentic-workstation/ui/Menu'
@@ -76,13 +78,15 @@ export const ArtifactMenu = ({ card, size = 'sm' }: ArtifactMenuProps) => {
               label={t('artifacts.menu.versions')}
               onSelect={run(() => setDialog('versions'))}
             />
-            <div className={styles.color}>
-              <span className={styles.label}>{t('artifacts.color')}</span>
-              <PalettePicker
-                value={paletteOf(card.palette)}
-                onPick={(palette) => void artifactActions.setPalette(card.id, palette)}
-              />
-            </div>
+            {!isCanvas(card) && (
+              <div className={styles.color}>
+                <span className={styles.label}>{t('artifacts.color')}</span>
+                <PalettePicker
+                  value={paletteOf(card.palette)}
+                  onPick={(palette) => void artifactActions.setPalette(card.id, palette)}
+                />
+              </div>
+            )}
             <MenuSeparator />
             <MenuItem
               icon={Trash2}

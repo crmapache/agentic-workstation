@@ -5,6 +5,7 @@ import type { WorkstationLink, WorkstationPorts } from '../../../workstation/wor
 import { scopedPorts } from '../../../workstation/workstation-scope'
 import { ARTIFACT_TOOLS } from './artifact-tools'
 import { CALENDAR_TOOLS } from './calendar-tools'
+import { CANVAS_TOOLS } from './canvas-tools'
 import { CONVERSATION_TOOLS } from './conversation-tools'
 import { FILE_TOOLS } from './file-tools'
 import { HARNESS_TOOLS } from './harness-tools'
@@ -35,6 +36,7 @@ export const WORKSTATION_TOOLS: NativeTool<WorkstationPorts>[] = [
   ...UPDATE_TOOLS,
   ...HARNESS_TOOLS,
   ...ARTIFACT_TOOLS,
+  ...CANVAS_TOOLS,
   ...FILE_TOOLS,
 ]
 
