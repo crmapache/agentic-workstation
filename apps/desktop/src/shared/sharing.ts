@@ -33,6 +33,9 @@ export type SharedKey = {
   guest: { label: string; since: number } | null
   lastSeenAt: number | null
   today: ShareUsage
+  /** За 30 дней вместе с сегодняшним. */
+  month: ShareUsage
+  /** За всё время. */
   total: ShareUsage
 }
 

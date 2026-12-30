@@ -5,6 +5,9 @@ import type { ShareUsage } from '@shared/sharing'
 
 import { isAddress } from '@agentic-workstation/remote-protocol/frame'
 
+import type { ShareDay } from './share-days'
+import { parseDays, parseUsage } from './share-days'
+
 export type StoredGuest = {
   address: string
   /** Открытый ключ гостя: адрес один, а ключ должен быть тот же, что при первом входе. */
@@ -28,9 +31,9 @@ export type StoredSharedKey = {
   paused: boolean
   guest: StoredGuest | null
   lastSeenAt: number | null
-  /** Расход дня day (`ГГГГ-ММ-ДД` по местным часам хозяина) и за всё время. */
-  day: string
-  today: ShareUsage
+  /** Расход по дням, старые впереди: только дни последних тридцати. */
+  days: ShareDay[]
+  /** Расход за всё время. */
   total: ShareUsage
 }
 
@@ -59,8 +62,6 @@ export const SHARING_FORMAT = 'aw-sharing/1'
 
 export const REVOKED_KEPT = 64
 
-export const NO_USAGE: ShareUsage = { turns: 0, tokens: 0 }
-
 export const emptySharing = (): StoredSharing => ({
   format: SHARING_FORMAT,
   identity: '',
@@ -78,9 +79,6 @@ const time = (value: unknown): number =>
   typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : 0
 
 const timeOrNull = (value: unknown): number | null => (value === null ? null : time(value))
-
-const usage = (value: unknown): ShareUsage =>
-  isRecord(value) ? { turns: time(value['turns']), tokens: time(value['tokens']) } : NO_USAGE
 
 const guest = (value: unknown): StoredGuest | null =>
   isRecord(value) && isAddress(value['address']) && text(value['staticPub'], 400)
@@ -109,9 +107,8 @@ const sharedKey = (value: unknown): StoredSharedKey[] => {
       paused: value['paused'] === true,
       guest: guest(value['guest']),
       lastSeenAt: timeOrNull(value['lastSeenAt']),
-      day: text(value['day'], 10),
-      today: usage(value['today']),
-      total: usage(value['total']),
+      days: parseDays(value, time(value['createdAt'])),
+      total: parseUsage(value['total']),
     },
   ]
 }

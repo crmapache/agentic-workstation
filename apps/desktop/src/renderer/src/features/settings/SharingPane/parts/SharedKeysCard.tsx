@@ -14,6 +14,7 @@ import rows from '../../SettingsDialog/SettingsDialog.module.scss'
 import { SettingRow } from '../../SettingsDialog/parts/SettingRow'
 import { useProviders } from '../../../../state/providers.queries'
 import { useSharingActions } from '../../../../state/sharing.queries'
+import { KeySpending } from './KeySpending'
 
 /** Выданные ключи: кто на связи и сколько потратил, пауза и отзыв. Оба обрывают идущий ответ. */
 export const SharedKeysCard = ({ keys, offers }: SharedKeysCardProps) => {
@@ -39,7 +40,8 @@ export const SharedKeysCard = ({ keys, offers }: SharedKeysCardProps) => {
               t,
               key,
               `${providerName(providers, key.provider)}, ${accountName(t, offers, key)}`,
-            )}>
+            )}
+            readings={<KeySpending sharedKey={key} />}>
             <div className={styles.controls}>
               <Badge variant="soft" tone={SHARED_TONES[key.state]}>
                 {t(`sharing.keys.states.${key.state}`)}

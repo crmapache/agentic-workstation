@@ -1,4 +1,3 @@
-import { localFormat } from '@shared/local-format'
 import type { ShareUsage, ShareRequest } from '@shared/sharing'
 
 import type { ShareKey } from '../wire/share-key'
@@ -8,8 +7,9 @@ import type { JsonFile } from '../../storage/json-file'
 import type { Vault } from '../../remote/store/remote-store'
 import type { KeyPair } from '../../remote/wire/crypto'
 import { addressOf, exportPrivate, restoreKeyPair, generateKeyPair } from '../../remote/wire/crypto'
+import { dayOf, usageOn, addSpent, NO_USAGE, monthUsage } from './share-days'
 import type { StoredGuest, StoredSharing, StoredJoinedKey, StoredSharedKey } from './sharing-state'
-import { NO_USAGE, parseSharing, REVOKED_KEPT } from './sharing-state'
+import { parseSharing, REVOKED_KEPT } from './sharing-state'
 
 const DAY_MS = 24 * 60 * 60_000
 
@@ -17,11 +17,6 @@ const SAVE_MS = 1000
 
 /** Во сколько раз идущий ход может перерасти потолок дня. */
 const OVERRUN = 1.25
-
-const DAY = localFormat('en-CA', { year: 'numeric', month: '2-digit', day: '2-digit' })
-
-/** День расхода по местным часам хозяина. */
-export const dayOf = (at: number): string => DAY.format(at)
 
 type Keys = { identity: KeyPair; signing: KeyPair; address: Buffer }
 
@@ -108,8 +103,7 @@ export class SharingStore {
         paused: false,
         guest: null,
         lastSeenAt: null,
-        day: dayOf(now),
-        today: NO_USAGE,
+        days: [],
         total: NO_USAGE,
       },
     ]
@@ -155,8 +149,13 @@ export class SharingStore {
   }
 
   /** Расход сегодня: вчерашний счёт сам собой становится нулём. */
-  todayOf(key: Pick<StoredSharedKey, 'day' | 'today'>): ShareUsage {
-    return key.day === dayOf(this.now()) ? key.today : NO_USAGE
+  todayOf(key: Pick<StoredSharedKey, 'days'>): ShareUsage {
+    return usageOn(key.days, dayOf(this.now()))
+  }
+
+  /** Расход за 30 дней вместе с сегодняшним. */
+  monthOf(key: Pick<StoredSharedKey, 'days'>): ShareUsage {
+    return monthUsage(key.days, dayOf(this.now()))
   }
 
   spend(id: string, spent: ShareUsage): void {
@@ -164,15 +163,8 @@ export class SharingStore {
 
     if (!key) return
 
-    const today = this.todayOf(key)
-
     this.change(id, {
-      day: dayOf(this.now()),
-      // Поправка к запросу, начатому вчера, сегодняшний счёт не уменьшает.
-      today: {
-        turns: today.turns + spent.turns,
-        tokens: Math.max(0, today.tokens + spent.tokens),
-      },
+      days: addSpent(key.days, dayOf(this.now()), spent),
       total: { turns: key.total.turns + spent.turns, tokens: key.total.tokens + spent.tokens },
     })
     this.save()

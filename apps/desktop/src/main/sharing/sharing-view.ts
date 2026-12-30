@@ -53,6 +53,7 @@ const sharedKey = (store: SharingStore, links: SharingLinks, key: StoredSharedKe
   guest: key.guest && { label: key.guest.label, since: key.guest.since },
   lastSeenAt: key.lastSeenAt,
   today: store.todayOf(key),
+  month: store.monthOf(key),
   total: key.total,
 })
 

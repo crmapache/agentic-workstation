@@ -58,3 +58,27 @@
   justify-content: flex-end;
   gap: var(--space-2);
 }
+
+// Расход ключа - линией под строкой: числа как у счётчика под полем чата, подписи тише. В
+// узком окне промежуток переносится целиком, со своим числом.
+.spending {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-0-5) var(--space-3);
+  color: var(--color-fg-muted);
+  font-size: var(--font-size-xs);
+  line-height: var(--line-height-snug);
+  cursor: default;
+}
+
+.amount {
+  @include code-font;
+
+  font-variant-numeric: tabular-nums;
+}
+
+// Ноль остаётся тихим: цветом говорит только то, что потрачено.
+.spent {
+  color: var(--color-success);
+}

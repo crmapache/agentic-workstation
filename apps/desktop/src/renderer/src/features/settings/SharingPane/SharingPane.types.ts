@@ -9,4 +9,7 @@ export type SharedKeysCardProps = {
   offers: readonly ShareOffer[]
 }
 
+/** Расход по ключу; `key` у React - своё имя, поэтому ключ здесь - sharedKey. */
+export type KeySpendingProps = { sharedKey: Pick<SharedKey, 'today' | 'month' | 'total'> }
+
 export type JoinedCardProps = { keys: readonly JoinedKey[] }

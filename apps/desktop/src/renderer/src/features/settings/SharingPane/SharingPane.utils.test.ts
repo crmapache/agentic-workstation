@@ -3,7 +3,7 @@ import { it, expect, describe } from 'vitest'
 
 import type { SharedKey } from '@shared/sharing'
 
-import { keyFacts, accountName, tokensLabel } from './SharingPane.utils'
+import { keyFacts, accountName, tokensLabel, spendingRows } from './SharingPane.utils'
 
 const t = ((key: string, values?: Record<string, unknown>) =>
   values ? `${key} ${Object.values(values).join(' ')}` : key) as unknown as TFunction
@@ -21,6 +21,7 @@ const key: SharedKey = {
   guest: null,
   lastSeenAt: null,
   today: { turns: 0, tokens: 0 },
+  month: { turns: 0, tokens: 0 },
   total: { turns: 0, tokens: 0 },
 }
 
@@ -29,7 +30,7 @@ describe('строка выданного ключа', () => {
     expect(keyFacts(t, key, 'max@example.com')).toBe('max@example.com')
   })
 
-  it('дальше - компьютер, расход дня и потолок', () => {
+  it('дальше - компьютер и потолок; расход - своей строкой, а не здесь', () => {
     const used = {
       ...key,
       guest: { label: 'Dima PC', since: 0 },
@@ -37,24 +38,36 @@ describe('строка выданного ключа', () => {
       dailyTokens: 1_000_000,
     }
 
-    expect(keyFacts(t, used, 'Codex')).toBe(
-      'Codex · Dima PC · sharing.keys.today 3 12.4K · sharing.keys.limit 1M',
-    )
+    expect(keyFacts(t, used, 'Codex')).toBe('Codex · Dima PC · sharing.keys.limit 1M')
   })
 
-  it('токены без ответов, всего, срок и последний раз; чужой в аккаунте - вместо фактов', () => {
+  it('расход коротко на карточке, точно и с ответами - в подсказке', () => {
+    const used = {
+      today: { turns: 3, tokens: 12_431 },
+      month: { turns: 40, tokens: 2_310_000 },
+      total: { turns: 900, tokens: 1_600_000_000 },
+    }
+
+    expect(tokensLabel(used.today.tokens)).toBe('12.4K')
+    expect(tokensLabel(used.total.tokens)).toBe('1.6B')
+    expect(spendingRows(t, used).map(({ value, aside }) => [value, aside])).toEqual([
+      ['12,431', 'sharing.keys.answers 3'],
+      ['2,310,000', 'sharing.keys.answers 40'],
+      ['1,600,000,000', 'sharing.keys.answers 900'],
+    ])
+  })
+
+  it('срок и последний раз; чужой в аккаунте - вместо фактов', () => {
     const at = new Date(2026, 11, 29, 12).getTime()
     const used = {
       ...key,
       state: 'offline' as const,
       expiresAt: at,
       lastSeenAt: at,
-      today: { turns: 0, tokens: 900 },
-      total: { turns: 4, tokens: 5000 },
     }
 
     expect(keyFacts(t, used, 'Codex')).toBe(
-      'Codex · sharing.keys.todayTokens 900 · sharing.keys.total 5K · sharing.keys.until Dec 29 · sharing.keys.seen Dec 29',
+      'Codex · sharing.keys.until Dec 29 · sharing.keys.seen Dec 29',
     )
     expect(keyFacts(t, { ...used, replaced: true }, 'Codex')).toBe('sharing.keys.replaced')
   })

@@ -4,9 +4,14 @@ import type { ProviderInfo } from '@shared/providers'
 import type { ProviderId } from '@shared/providers'
 import type { SharedKey, ShareOffer } from '@shared/sharing'
 
+import type { TooltipRow } from '@agentic-workstation/ui/Tooltip.types'
+
 import { monthDayLabel } from '../../../lib/dates.utils'
+import { SPENDING_SPANS } from './SharingPane.constants'
 
 const COMPACT = new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 })
+
+const EXACT = new Intl.NumberFormat('en-US')
 
 export const tokensLabel = (tokens: number): string => COMPACT.format(tokens)
 
@@ -27,25 +32,25 @@ export const accountName = (
   offers.find((offer) => offerValue(offer) === offerValue(key))?.name ||
   t(key.accountId === '' ? 'sharing.defaultAccount' : 'sharing.goneAccount')
 
-/** Потрачено сегодня: ответов ещё нет, а токены уже ушли - видны и они. */
-const todayFact = (t: TFunction, { today }: SharedKey): string => {
-  const tokens = tokensLabel(today.tokens)
+/** Расход ключа строками подсказки: точное число и сколько за ним ответов. */
+export const spendingRows = (
+  t: TFunction,
+  key: Pick<SharedKey, 'today' | 'month' | 'total'>,
+): TooltipRow[] =>
+  SPENDING_SPANS.map((span) => ({
+    key: span,
+    label: t(`sharing.keys.spanNames.${span}`),
+    value: EXACT.format(key[span].tokens),
+    aside: t('sharing.keys.answers', { count: key[span].turns }),
+  }))
 
-  if (today.turns > 0) return t('sharing.keys.today', { count: today.turns, tokens })
-
-  return today.tokens > 0 ? t('sharing.keys.todayTokens', { tokens }) : ''
-}
-
-/** Кто работает по ключу, сколько потратил и до какого дня ключ живёт - одной строкой под именем. */
+/** Кто работает по ключу, каков потолок и до какого дня ключ живёт - одной строкой под именем. */
 export const keyFacts = (t: TFunction, key: SharedKey, account: string): string =>
   key.replaced
     ? t('sharing.keys.replaced')
     : [
         account,
         key.guest?.label,
-        todayFact(t, key),
-        key.total.tokens > key.today.tokens &&
-          t('sharing.keys.total', { tokens: tokensLabel(key.total.tokens) }),
         key.dailyTokens !== null &&
           t('sharing.keys.limit', { tokens: tokensLabel(key.dailyTokens) }),
         key.expiresAt !== null && t('sharing.keys.until', { date: monthDayLabel(key.expiresAt) }),

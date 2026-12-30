@@ -78,12 +78,12 @@ describe('подзадачи в инструментах (ADR 0296)', () => {
     const { call, make, groupId } = await toolsKit()
     const card = await make({
       title: 'Release',
-      subtasks: ['Build', { text: 'Ship', due: '2026-12-30 10:00', waits_for: 'Nathan' }],
+      subtasks: ['Build', { text: 'Ship', due: '2099-12-30 10:00', waits_for: 'Nathan' }],
     })
 
     expect(card.subtasks).toEqual([
       { id: card.subtasks[0]?.id, text: 'Build' },
-      { id: card.subtasks[1]?.id, text: 'Ship', due: '2026-12-30 10:00', waits_for: 'Nathan' },
+      { id: card.subtasks[1]?.id, text: 'Ship', due: '2099-12-30 10:00', waits_for: 'Nathan' },
     ])
     expect(card.subtasks.every((one) => one.id !== '')).toBe(true)
 
@@ -148,7 +148,7 @@ describe('подзадачи в инструментах (ADR 0296)', () => {
       card: '#1',
       change: [
         { id: build?.id, done: true },
-        { id: ship?.id, waits_for: '', due: '2026-12-30', text: 'Ship it', before_id: '' },
+        { id: ship?.id, waits_for: '', due: '2099-12-30', text: 'Ship it', before_id: '' },
       ],
       remove: [notes?.id],
       add: ['Announce'],
@@ -158,7 +158,7 @@ describe('подзадачи в инструментах (ADR 0296)', () => {
     expect(after.subtasks.map(({ id: _id, ...one }) => one)).toEqual([
       { text: 'Build', done: true },
       { text: 'Announce' },
-      { text: 'Ship it', due: '2026-12-30' },
+      { text: 'Ship it', due: '2099-12-30' },
     ])
     expect(after.added).toEqual([after.subtasks[1]?.id])
 

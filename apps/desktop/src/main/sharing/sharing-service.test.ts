@@ -237,6 +237,26 @@ describe('SharingService', () => {
     host.clock.shift = 24 * 60 * 60_000
     expect(host.service.view().shared[0]).toMatchObject({
       today: { turns: 0, tokens: 0 },
+      month: { turns: 1, tokens: 100 },
+      total: { turns: 1, tokens: 100 },
+    })
+  })
+
+  it('расход по дням переживает перезапуск IDE, а через 30 дней остаётся только во «всего»', async () => {
+    const { relay, host, agent } = await joined()
+
+    agent()
+    await until(() => host.starts.length).toBe(1)
+    host.starts[0]?.spend({ turns: 1, tokens: 100 })
+    await host.service.shutdown()
+
+    const back = await ide(relay, 'Host Mac', host.file)
+
+    back.clock.shift = 29 * 24 * 60 * 60_000
+    expect(back.service.view().shared[0]?.month.tokens).toBe(100)
+    back.clock.shift = 31 * 24 * 60 * 60_000
+    expect(back.service.view().shared[0]).toMatchObject({
+      month: { turns: 0, tokens: 0 },
       total: { turns: 1, tokens: 100 },
     })
   })

@@ -6340,7 +6340,7 @@
     "help": {
       "label": "How shared accounts work",
       "title": "Shared accounts",
-      "text": "Create a key for one of your accounts and send it to a friend who has Agentic Workstation. The agent runs on this computer and on your account. Your friend sees the whole chat, and the files, commands, instructions, skills and connectors are theirs. With open models only the requests to the model come here.\n\nThe key works on the first computer that uses it, so it can't be passed on. This computer has to be on, with the app open.\n\nYour own setup stays yours: your friend's agent can't read your files, run commands here or use your connectors. It can know the email of the account, though: the AI tool tells the model which account it works on.\n\nTrust goes both ways. Chats pass through the computer that shares the account, and the agent it runs works on the friend's computer. Commands, connectors and changes outside the chosen permission mode wait for your friend's yes, and Auto mode there means accepting edits only. Codex asks through your computer, so there your friend trusts it.\n\nScenarios, tasks and other work without a person always stay on your friend's own accounts. Hooks of your friend run with Claude Code and open models. Chats with Claude Code and Codex stay with your friend after you revoke the key; Kimi Code and Antigravity keep them only here, and such a chat always goes on where it started.\n\nTo work on an account someone shared with you, add the key here and pick the account in the panel of that provider."
+      "text": "Create a key for one of your accounts and send it to a friend who has Agentic Workstation. The agent runs on this computer and on your account. Your friend sees the whole chat, and the files, commands, instructions, skills and connectors are theirs. With open models only the requests to the model come here.\n\nThe key works on the first computer that uses it, so it can't be passed on. This computer has to be on, with the app open.\n\nYour own setup stays yours: your friend's agent can't read your files, run commands here or use your connectors. It can know the email of the account, though: the AI tool tells the model which account it works on.\n\nEach key shows the tokens your friend used today, in the last 30 days and in total. That's new input and answers. Context the model reads again from the cache isn't counted, here or in the daily limit, so these numbers are smaller than Tokens today under the message box.\n\nTrust goes both ways. Chats pass through the computer that shares the account, and the agent it runs works on the friend's computer. Commands, connectors and changes outside the chosen permission mode wait for your friend's yes, and Auto mode there means accepting edits only. Codex asks through your computer, so there your friend trusts it.\n\nScenarios, tasks and other work without a person always stay on your friend's own accounts. Hooks of your friend run with Claude Code and open models. Chats with Claude Code and Codex stay with your friend after you revoke the key; Kimi Code and Antigravity keep them only here, and such a chat always goes on where it started.\n\nTo work on an account someone shared with you, add the key here and pick the account in the panel of that provider."
     },
     "issue": {
       "title": "Share an account",
@@ -6369,11 +6369,21 @@
     },
     "keys": {
       "title": "Keys you gave",
-      "today_one": "{{count}} answer today, {{tokens}} tokens",
-      "today_other": "{{count}} answers today, {{tokens}} tokens",
       "limit": "limit {{tokens}} a day",
-      "todayTokens": "{{tokens}} tokens today",
-      "total": "{{tokens}} tokens in total",
+      "tokens": "Tokens",
+      "tokensNote": "Context read from the cache isn't counted",
+      "answers_one": "{{count}} answer",
+      "answers_other": "{{count}} answers",
+      "spans": {
+        "today": "today",
+        "month": "in 30 days",
+        "total": "in total"
+      },
+      "spanNames": {
+        "today": "Today",
+        "month": "Last 30 days",
+        "total": "All time"
+      },
       "until": "until {{date}}",
       "seen": "last online {{date}}",
       "replaced": "Someone else is signed in to this account now. Resume to share it.",

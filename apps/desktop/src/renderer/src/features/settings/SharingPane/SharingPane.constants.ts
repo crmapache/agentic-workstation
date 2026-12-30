@@ -10,6 +10,9 @@ export const EXPIRY_DAYS = [7, 30, 90] as const
 /** Токенов в сутки: от пары вопросов до полного рабочего дня агента. */
 export const DAILY_TOKENS = [200_000, 1_000_000, 5_000_000, 20_000_000] as const
 
+/** Промежутки расхода на карточке ключа, от короткого к длинному. */
+export const SPENDING_SPANS = ['today', 'month', 'total'] as const
+
 export const SHARED_TONES: Record<SharedKeyState, BadgeTone> = {
   waiting: 'neutral',
   offline: 'neutral',
