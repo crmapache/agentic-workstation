@@ -2,6 +2,7 @@ import type { EventMessage, BrowserEvents } from '@agentic-workstation/browser-p
 
 import { tabGone } from './browser-agent-words'
 import type { HubPort } from './browser-hub'
+import type { BrowserLive } from './browser-live'
 import { tabKey } from './browser-sessions'
 import type { HeldTab, BrowserSession, BrowserSessions } from './browser-sessions'
 import { appendConsole, consoleEntryOf } from './console-log'
@@ -18,6 +19,8 @@ export type EventContext = {
   now: () => number
   finish: (sessionId: string) => Promise<unknown>
   pushSummaries: (profileKey: string) => void
+  /** Живая картинка вкладки (ADR 0310): кадры трансляции, адрес и заголовок. */
+  live?: BrowserLive | undefined
 }
 
 const STOPPED =
@@ -64,7 +67,10 @@ export const handleBrowserEvent = (
 
     if (tab.status === 'complete') loads.resolve(tabKey(profileKey, tab.tabId))
 
-    if (held) followUrl(held.tab, tab.url)
+    if (held) {
+      followUrl(held.tab, tab.url)
+      context.live?.titled(profileKey, tab)
+    }
   } else if (event.name === 'debugger-detached') {
     debuggerDetached(context, profileKey, event.data.tabId, event.data.reason)
   } else if (event.name === 'cdp-event') {
@@ -114,6 +120,7 @@ const debuggerDetached = (
   if (!held) return
 
   held.tab.attached = false
+  context.live?.sync()
 
   // «Отмена» на плашке Chrome - то же, что Stop (ADR 0040): Chrome снимает отладчик со всех
   // вкладок расширения, и полуотпущенная сессия не закрыла бы свои вкладки на finish.
@@ -144,6 +151,9 @@ const cdpEvent = (
   profileKey: string,
   { tabId, method, params, frame }: BrowserEvents['cdp-event'],
 ): void => {
+  // Кадров до полутора десятков в секунду: дальше им проверять нечего.
+  if (method === 'Page.screencastFrame') return context.live?.frame(profileKey, tabId, params)
+
   const key = tabKey(profileKey, tabId)
   const held = heldTab(context, profileKey, tabId)
 

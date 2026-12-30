@@ -4,6 +4,7 @@ import type { BrowserMethod, BrowserMethods } from '@agentic-workstation/browser
 import type { AgentCall } from './browser-agent.types'
 import { BrowserError, frameBlockedText } from './browser-error'
 import type { HubPort } from './browser-hub'
+import type { BrowserLive } from './browser-live'
 import { tabKey } from './browser-sessions'
 import type { HeldTab, SessionEnd, BrowserSession, BrowserSessions } from './browser-sessions'
 import { HUMAN_MOTION } from './human-motion'
@@ -25,6 +26,8 @@ export type ControlDeps = {
   motion: Motion
   /** Темп руки по сайту (site-pace.ts); нет - темп motion. */
   sitePace?: ((page: Page) => Promise<Pace>) | undefined
+  /** Живая картинка вкладки (ADR 0310): какая вкладка в работе и жив ли её отладчик. */
+  live?: BrowserLive | undefined
 }
 
 /** CDP-домены, без которых не работают снимок, консоль и ожидание загрузки. */
@@ -70,6 +73,7 @@ export class TabControl {
     tab.guardsFiles = guardsFiles
 
     if (!tab.attached) await this.connect(session, tab, signal)
+    else this.deps.live?.sync()
 
     await thaw(this.deps.hub, tab)
     if (tab.guardsFiles) await holdFileChooser(page)
@@ -87,6 +91,7 @@ export class TabControl {
   async letGo(tab: HeldTab): Promise<void> {
     tab.attached = false
     tab.framed = false
+    this.deps.live?.sync()
     await this.quiet(tab.profileKey, 'debugger.detach', { tabId: tab.tabId })
     await this.quiet(tab.profileKey, 'overlay.frame', { tabId: tab.tabId, on: false })
   }
@@ -228,6 +233,7 @@ export class TabControl {
     await this.cdpQuiet(tab, 'Emulation.setFocusEmulationEnabled', { enabled: true })
     await this.quiet(tab.profileKey, 'overlay.frame', { tabId: tab.tabId, on: true })
     tab.framed = true
+    this.deps.live?.connected(tab)
   }
 
   /**

@@ -8,6 +8,8 @@ export type MarkdownProps = {
    * (`--tone` карточки), а не тёмной подложкой ответа.
    */
   tinted?: boolean | undefined
+  /** Текст ещё печатается: номер карточки на его конце может оказаться другим и ссылкой не встаёт. */
+  growing?: boolean | undefined
 }
 
 export type MarkdownTokensProps = {

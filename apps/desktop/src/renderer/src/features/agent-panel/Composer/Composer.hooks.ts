@@ -114,14 +114,15 @@ export const useComposer = ({ project, conversation, draftKey }: ComposerProps) 
     keyQueues: queueEdit !== undefined,
     isRunning,
   })
-  const port = useRef({ applyTokens: field.applyTokens, insertChip: insert.insertChip })
+  const port = useRef({ applyTokens: field.applyTokens, insert })
 
   useLayoutEffect(() => {
-    port.current = { applyTokens: field.applyTokens, insertChip: insert.insertChip }
+    port.current = { applyTokens: field.applyTokens, insert }
   })
 
   // Куски извне - шагом отмены поля: черновик (вернуть сообщение, вынутое из очереди)
-  // целиком, чип (цитата из ленты, кусок из редактора) - на место каретки.
+  // целиком, чип (цитата из ленты, кусок из редактора) - на место каретки, цитата со знаком -
+  // своей строкой.
   useEffect(
     () =>
       registerField(draftKey, {
@@ -134,7 +135,8 @@ export const useComposer = ({ project, conversation, draftKey }: ComposerProps) 
           })
           port.current.applyTokens(next.tokens)
         },
-        insertChip: (chip) => port.current.insertChip(chip),
+        insertChip: (chip) => port.current.insert.insertChip(chip),
+        insertLine: (tokens) => port.current.insert.insertLine(tokens),
       }),
     [draftKey],
   )

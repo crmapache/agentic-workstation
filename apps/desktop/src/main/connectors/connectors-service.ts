@@ -76,8 +76,8 @@ export class ConnectorsService {
   /** Что человек говорит модели о коннекторе: описание, алиасы, инструкции по проектам. */
   readonly words: ConnectorWords
 
-  /** Мост в Chrome: чтение вкладок проверками заданий (ADR 0241) и конец звонка (ADR 0273). */
-  get browserBridge(): Pick<BrowserRuntime, 'talk' | 'checks'> {
+  /** Мост в Chrome: проверки заданий (ADR 0241), конец звонка (ADR 0273), живая картинка (ADR 0310). */
+  get browserBridge(): Pick<BrowserRuntime, 'talk' | 'checks' | 'live'> {
     return this.places.browser
   }
 

@@ -11,6 +11,7 @@ import type {
 import type { ComputerWire } from './desk-wire-types'
 import type { GitDiffWire, CommitPushWire, GitChangesWire } from './git-wire-types'
 import type { InboxListWire } from './inbox-wire-types'
+import type { RecordingWire, RecordingMapWire } from './live-wire-types'
 import type { AccountsWire, ConnectorsWire } from './machine-wire-types'
 import type {
   TrackerSentWire,
@@ -22,6 +23,7 @@ import type {
   TrackerCardWire,
   TrackerBoardWire,
   TrackerTasksWire,
+  TrackerNumbersWire,
 } from './planning-wire-types'
 import type {
   DraftWire,
@@ -69,6 +71,7 @@ type Results = {
   'calendar.sync': unknown
   'tracker.board': TrackerBoardWire
   'tracker.card': TrackerCardWire
+  'tracker.numbers': TrackerNumbersWire
   'tracker.tasks': TrackerTasksWire
   // Правка трекера и календаря (ADR 0259).
   'tracker.apply': TrackerAppliedWire
@@ -95,6 +98,10 @@ type Results = {
   // Хранилище (ADR 0260) и изменения проекта (ADR 0261).
   'vault.list': VaultWire
   'vault.fill': unknown
+  'recordings.list': { recordings: RecordingWire[] }
+  'recordings.map': { map: RecordingMapWire | null }
+  /** Кусок файла в base64; файла больше нет - null. */
+  'recordings.read': { data: string | null }
   'git.changes': GitChangesWire
   'git.diff': GitDiffWire
   'git.commitPush': CommitPushWire

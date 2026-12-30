@@ -14,6 +14,7 @@
   },
   "dependencies": {
     "@agentic-workstation/feed-rules": "workspace:*",
+    "@agentic-workstation/live-view": "workspace:*",
     "@agentic-workstation/remote-protocol": "workspace:*",
     "@agentic-workstation/ui": "workspace:*",
     "@agentic-workstation/voice-audio": "workspace:*",

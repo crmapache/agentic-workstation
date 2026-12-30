@@ -1,0 +1,8 @@
+@use '../text-link' as *;
+
+.cardLink {
+  @include text-link;
+
+  color: var(--color-info);
+  cursor: pointer;
+}

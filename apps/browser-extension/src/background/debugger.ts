@@ -46,7 +46,8 @@ const FILE_CHOOSER = 'Page.fileChooserOpened'
 
 /**
  * События CDP, которые нужны IDE: консоль (инструмент console), загрузка страницы (ожидание
- * после перехода) и диалоги alert/confirm (иначе страница встанет). Остальное - не пересылать.
+ * после перехода), диалоги alert/confirm (иначе страница встанет) и кадры живой картинки (ADR 0310) -
+ * Chrome шлёт их, только пока IDE сама попросила трансляцию. Остальное - не пересылать.
  */
 const FORWARDED = new Set([
   'Runtime.consoleAPICalled',
@@ -55,6 +56,7 @@ const FORWARDED = new Set([
   'Page.loadEventFired',
   'Page.frameNavigated',
   'Page.javascriptDialogOpening',
+  'Page.screencastFrame',
   FILE_CHOOSER,
 ])
 

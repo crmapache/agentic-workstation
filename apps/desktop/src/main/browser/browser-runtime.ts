@@ -6,6 +6,7 @@ import type { BrowserState, DebugBarState, BrowserSetupFailure } from '@shared/c
 import { IS_WINDOWS } from '../platform'
 import { BrowserChecksLink } from './browser-checks'
 import { BrowserHub } from './browser-hub'
+import { BrowserLive } from './browser-live'
 import type { BrowserPlaces } from './browser-places'
 import type { ChromeLookup, ProfileOpening, ChromeProfileEntry } from './chrome-profiles'
 import { fileQuitAsks } from './debug-bar-asks'
@@ -71,6 +72,8 @@ export class BrowserRuntime {
   readonly checks = new BrowserChecksLink()
   /** Звонок с агентом (ADR 0273): о нём говорит ide-features, слушает источник коннектора. */
   readonly talk = new LiveTalk()
+  /** Живая картинка вкладки агента (ADR 0310): кормит её агент, смотрят окно и телефон. */
+  readonly live = new BrowserLive()
   /** Плашка «started debugging this browser» и перезапуск браузера без неё (ADR 0180). */
   readonly debugBar: DebugBarControl
   private installed = false

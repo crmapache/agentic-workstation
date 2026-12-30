@@ -1,0 +1,21 @@
+@use '@agentic-workstation/ui/mixins' as *;
+
+// Под шапкой экрана, с полями тела: лента прокручивается под окошком, оно стоит.
+.window {
+  flex: none;
+  padding: var(--space-2) max(var(--size-panel-gutter), var(--offset-safe-right)) var(--space-2)
+    max(var(--size-panel-gutter), var(--offset-safe-left));
+}
+
+.caption {
+  @include truncate;
+
+  min-width: 0;
+}
+
+.picture {
+  @include button-reset;
+
+  display: block;
+  width: 100%;
+}

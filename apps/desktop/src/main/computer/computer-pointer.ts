@@ -56,6 +56,8 @@ export class ComputerPointer {
   /** Система отказалась прятать стрелку - до следующего раза, когда ИИ возьмёт мышь. */
   private isRefused = false
   private isShown = false
+  /** Сколько раз рука нажала: живая картинка по смене числа рисует круг от острия. */
+  private presses = 0
   /** Куда рука поставила курсор последним и предпоследним: система догоняет с задержкой. */
   private placed: Point | null = null
   private previous: Point | null = null
@@ -99,7 +101,13 @@ export class ComputerPointer {
 
   /** Рука нажала кнопку мыши - круг от острия. */
   pressed(): void {
+    this.presses += 1
     if (this.isShown) this.port.mark.press()
+  }
+
+  /** Где стрелка ИИ на экране - живой картинке (ADR 0310); её не видно - null. */
+  shown(): { at: Point; presses: number } | null {
+    return this.isShown && this.placed ? { at: this.placed, presses: this.presses } : null
   }
 
   /** IDE выходит или Computer выключен: системная стрелка возвращается. */

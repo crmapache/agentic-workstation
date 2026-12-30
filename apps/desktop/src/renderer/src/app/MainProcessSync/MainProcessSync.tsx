@@ -11,6 +11,7 @@ import { useIdePrefsSync } from '../../state/ide-prefs.queries'
 import { useInboxSync } from '../../state/inbox.queries'
 import { useMemorySaverSync } from '../../state/memory-saver.queries'
 import { useProvidersSync } from '../../state/providers.queries'
+import { useRecordingsSync } from '../../state/recordings.queries'
 import { useScenariosSync } from '../../state/scenarios.queries'
 import { useServiceAiSync } from '../../state/service-ai.queries'
 import { useSettingsSyncEvents } from '../../state/settings-sync.queries'
@@ -61,6 +62,7 @@ export const MainProcessSync = () => {
   useLocalHistorySync()
   useConnectorsSync()
   useTerminalSync()
+  useRecordingsSync()
   useScenariosSync()
   useRemoteSync()
   useSharingSync()

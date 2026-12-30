@@ -43,6 +43,8 @@ export const AssistantMessage = memo(({ item }: AssistantMessageProps) => {
   // Волна - только у ответа, который печатается на глазах: готовому из истории нечего проявлять.
   const [isLive] = useState(item.streaming)
   const { text } = useSmoothText(item.text, { done: !item.streaming })
+  // Темп показа отстаёт от текста: конец на экране - ещё не конец ответа.
+  const isGrowing = item.streaming || text.length < item.text.length
   const reveal = useRevealOptions()
   const isRevealed = isLive && item.text.length <= REVEAL_LIMIT
   // Итог /code-review - вступление текстом, находки карточкой REVIEW (как в ACC).
@@ -81,10 +83,10 @@ export const AssistantMessage = memo(({ item }: AssistantMessageProps) => {
             {isRevealed ? (
               // Одна волна на весь ответ: иначе каждый абзац начинал бы её заново.
               <RevealProvider resetKey={item.id} {...reveal}>
-                <Markdown text={text} />
+                <Markdown text={text} growing={isGrowing} />
               </RevealProvider>
             ) : (
-              <Markdown text={text} />
+              <Markdown text={text} growing={isGrowing} />
             )}
           </RevealContext>
         )}

@@ -173,6 +173,12 @@ export type TrackerProjectWire = { id: string; title: string; flows: TrackerFlow
  */
 export type TrackerBoardWire = { projects: TrackerProjectWire[]; clock: ClockFormatWire }
 
+/**
+ * Номера карточек доски проекта (ADR 0313): по ним «#702» в разговоре становится ссылкой на карточку.
+ * Доски у проекта нет - пусто.
+ */
+export type TrackerNumbersWire = { cards: { number: number; id: string }[] }
+
 /** Где карточка лежит: лист, его часть (у канбана - пусто) и колонка или день - названиями. */
 export type TrackerPlaceWire = { project: string; flow: string; group: string }
 

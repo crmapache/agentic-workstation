@@ -17,6 +17,16 @@ const BLANK_LINES = /\n[^\S\n]*\n(?:[^\S\n]*\n)*/
  */
 export const splitParagraphs = (text: string): string[] => text.split(BLANK_LINES)
 
+/**
+ * Начинает ли вложение строку сразу под другой: над ним зазор, иначе плашки строк подряд слипаются
+ * рамками. После пустой строки зазор уже есть - абзаца.
+ */
+export const startsLineBelow = (tokens: readonly DraftToken[], index: number): boolean => {
+  const previous = tokens[index - 1]
+
+  return previous?.kind === 'text' && /(^|[^\n])\n$/.test(previous.value)
+}
+
 /** Время сообщения в шапке - по часам машины и формату IDE; 0 - время неизвестно, пусто. */
 export const formatClock = (time: number, format: ClockFormat): string =>
   time <= 0 ? '' : clockLabel(time, format)

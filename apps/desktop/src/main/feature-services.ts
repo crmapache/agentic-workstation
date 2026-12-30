@@ -1,4 +1,4 @@
-import type { IdeFeatures } from './ide-features'
+import type { IdeFeatures } from './ide-features.types'
 
 /**
  * Службы возможностей IDE, которые нужны каналам окна (register-handlers.ts), - под их именами
@@ -25,4 +25,5 @@ export const featureServices = (features: IdeFeatures) => ({
   settingsSync: features.synced.settings,
   space: features.synced,
   attachments: features.attachments,
+  live: features.live,
 })

@@ -1,5 +1,6 @@
 import { basename } from 'node:path'
 
+import type { TabInfo } from '@agentic-workstation/browser-protocol/protocol'
 import { sameTabTitle } from '@agentic-workstation/browser-protocol/tab-reference'
 
 import { noTab, otherTitle, staleReference } from './browser-agent-words'
@@ -10,6 +11,7 @@ import { handleBrowserEvent } from './browser-events'
 import type { EventContext } from './browser-events'
 import type { HubPort, BrowserProfile } from './browser-hub'
 import { sessionIdOf, SessionLaunches, SESSION_GRACE_MS } from './browser-launches'
+import type { BrowserLive } from './browser-live'
 import { heldTabOf, BrowserSessions } from './browser-sessions'
 import type { HeldTab, BrowserSession } from './browser-sessions'
 import type { ProfileOpening } from './chrome-profiles'
@@ -17,7 +19,7 @@ import { HUMAN_MOTION } from './human-motion'
 import { LeftTabs } from './left-tabs'
 import { LoadWaitList } from './load-waits'
 import type { Page } from './page'
-import { pickProfile, listProfiles, reachProfile } from './profile-pick'
+import { callProfile, pickProfile, listProfiles } from './profile-pick'
 import { TabOpening } from './tab-opening'
 import { TabRest } from './tab-rest'
 import { TurnEnd } from './turn-end'
@@ -57,6 +59,7 @@ export class BrowserAgent {
   private readonly opening: TabOpening
   private readonly left: LeftTabs
   private readonly turns: TurnEnd
+  private readonly live: BrowserLive | undefined
 
   constructor(
     readonly hub: HubPort,
@@ -67,9 +70,11 @@ export class BrowserAgent {
       projectProfile = () => null,
       openProfile,
       talk,
+      live,
     }: AgentOptions = {},
   ) {
     this.now = now
+    this.live = live
     this.projectProfile = projectProfile
     this.openProfile = openProfile
     this.opening = new TabOpening(hub, this.sessions)
@@ -83,6 +88,7 @@ export class BrowserAgent {
       now,
       finish: (sessionId) => this.finish(sessionId),
       pushSummaries: this.pushSummaries,
+      live,
     }
 
     this.control = new TabControl({
@@ -92,6 +98,7 @@ export class BrowserAgent {
       now,
       pushSummaries: this.pushSummaries,
       motion,
+      live,
     })
     this.rest = new TabRest(
       this.sessions,
@@ -104,11 +111,14 @@ export class BrowserAgent {
     this.launches = new SessionLaunches((id, closed) => this.expire(id, closed), graceMs)
     this.unsubscribe = [
       this.turns.listen(),
+      ...(live ? [live.attach(hub, this.sessions)] : []),
       ...(talk ? [talk.onCompacted((id) => this.sessions.forgetSnapshots(id))] : []),
       hub.onEvent((profileKey, event) => handleBrowserEvent(context, profileKey, event)),
       hub.onLink((profileKey, up) => {
-        if (up) void this.control.reconcile(profileKey)
-        else this.sessions.profileOffline(profileKey)
+        if (up) return void this.control.reconcile(profileKey)
+
+        this.sessions.profileOffline(profileKey)
+        live?.sync()
       }),
     ]
     this.idleTimer = setInterval(() => this.rest.sweep(this.now(), IDLE_DETACH_MS), IDLE_CHECK_MS)
@@ -164,27 +174,17 @@ export class BrowserAgent {
     })
   }
 
-  /**
-   * Профиль вызова, как pickProfile; названный (моделью или настройками проекта) профиль не на
-   * связи - IDE открывает окно браузера в нём и ждёт его расширение (ADR 0053).
-   */
-  private async reachProfile(
-    session: BrowserSession,
-    wanted: string | undefined,
-    call: AgentCall,
-  ): Promise<string> {
+  /** Профиль вызова; названный и закрытый IDE открывает сама (callProfile, ADR 0053). */
+  private profileOf(session: BrowserSession, wanted: string | undefined, call: AgentCall) {
     const named = call.pinnedProfile ?? wanted
+    const { projectPath, signal } = call
 
-    try {
-      return this.pickProfile(session, named, call.projectPath)
-    } catch (error) {
-      const name = named ?? (call.projectPath ? this.projectProfile(call.projectPath) : null)
-      const isOffline = error instanceof BrowserError && error.code === 'profile-offline'
-
-      if (!isOffline || !name || !this.openProfile) throw error
-
-      return reachProfile(this.hub, name, this.openProfile, error, call.signal)
-    }
+    return callProfile(this.hub, {
+      pick: () => this.pickProfile(session, named, projectPath),
+      name: () => named ?? (projectPath ? this.projectProfile(projectPath) : null),
+      open: this.openProfile,
+      signal,
+    })
   }
 
   /**
@@ -194,7 +194,7 @@ export class BrowserAgent {
    */
   async open(call: AgentCall, url: string, profile?: string): Promise<Page> {
     const session = this.session(call)
-    const profileKey = await this.reachProfile(session, profile, call)
+    const profileKey = await this.profileOf(session, profile, call)
     const tab = await this.openHeld(session, profileKey, url, call.signal)
     const page = await this.control.attach(session, tab, call)
 
@@ -226,7 +226,7 @@ export class BrowserAgent {
     session.profileKey = profileKey
     session.closed = []
 
-    const tab = this.hold(session, profileKey, opened.tab.tabId, true, opened.tab.url)
+    const tab = this.hold(session, profileKey, opened.tab, true)
 
     if (!tab)
       throw new BrowserError('failed', 'The new tab is already held by another conversation.')
@@ -269,7 +269,7 @@ export class BrowserAgent {
 
     if (!this.isLive(session)) throw new BrowserError('aborted', 'The call was cancelled.')
 
-    const tab = this.hold(session, profileKey, tabId, false, info.url)
+    const tab = this.hold(session, profileKey, info, false)
 
     if (!tab) {
       throw new BrowserError(
@@ -307,7 +307,7 @@ export class BrowserAgent {
 
     if (!wanted) throw new BrowserError('bad-request', noTab(session.closed))
 
-    const profileKey = wanted.profileKey ?? (await this.reachProfile(session, undefined, call))
+    const profileKey = wanted.profileKey ?? (await this.profileOf(session, undefined, call))
 
     return this.take(call, { ...wanted, profileKey })
   }
@@ -417,21 +417,12 @@ export class BrowserAgent {
     return this.sessions.get(session.id) === session
   }
 
-  private hold(
-    session: BrowserSession,
-    profileKey: string,
-    tabId: number,
-    owned: boolean,
-    url: string,
-  ): HeldTab | null {
-    const tab = this.sessions.hold(session, profileKey, tabId, owned, this.now())
+  /** Взять вкладку в сессию вместе с адресом и меткой запуска Chrome; её держит другая - null. */
+  private hold(session: BrowserSession, profileKey: string, info: TabInfo, owned: boolean) {
+    const launch = this.hub.profile(profileKey)?.launch ?? ''
+    const tab = this.sessions.hold(session, profileKey, info.tabId, owned, this.now())
 
-    if (tab) {
-      tab.url = url
-      tab.launch = this.hub.profile(profileKey)?.launch ?? ''
-    }
-
-    return tab
+    return tab && Object.assign(tab, { url: info.url, launch })
   }
 
   /** Сессию пора закончить (её разговор не вернулся или закрыт). */
@@ -442,8 +433,12 @@ export class BrowserAgent {
     })
   }
 
-  /** Сводка сессий профиля - расширению: по ней оно знает, какие вкладки агента живы. */
+  /**
+   * Сводка сессий профиля - расширению: по ней оно знает, какие вкладки агента живы. Живая картинка
+   * сверяется тогда же: вкладку открыли, отпустили или закрыли.
+   */
   readonly pushSummaries = (profileKey: string): void => {
+    this.live?.sync()
     void this.hub
       .request(profileKey, 'sessions.set', { sessions: this.sessions.summaries(profileKey) })
       .catch(() => undefined)

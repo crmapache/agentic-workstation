@@ -1,54 +1,39 @@
 import type { BrowserWindow } from 'electron'
 
-import type { AgentPanelState } from '@shared/conversation'
-import type { FeedPatch } from '@shared/conversation-feed'
-import type { ConversationCall } from '@shared/panel-prefs'
 import type { ProviderId } from '@shared/providers'
 import { SECOND_MS } from '@shared/time-units'
 import { isWalkthroughReady } from '@shared/walkthrough'
 
 import { eraseChatTraces } from './chat-traces'
+import type { IdeFeatures } from './ide-features.types'
 import { startServiceDesks } from './service-desks'
 import { startSyncedBooks } from './synced-books'
-import type { SyncedBooks } from './synced-books'
 import { artifactConfirm } from './artifacts/artifact-confirm'
 import { artifactsPort } from './artifacts/artifact-port'
-import type { AttachmentsRuntime } from './attachments/attachment-setup'
-import type { CalendarRuntime } from './calendar/calendar-setup'
 import { startCalendar } from './calendar/calendar-setup'
 import type { ClaudeService } from './claude/claude-service'
 import { wireComputerChats } from './computer/computer-chats'
 import { tellComputer } from './computer/computer-feed'
 import type { ConnectorsService } from './connectors/connectors-service'
-import type { DefinitionService } from './definitions/definition-service'
 import { createEditorServices } from './definitions/definition-setup'
 import type { GitStatusService } from './git/git-status-service'
-import type { HarnessService } from './harness/harness-service'
 import { IdePrefsService } from './ide-prefs/ide-prefs-service'
 import type { InboxLink } from './inbox/inbox-agent'
 import { inboxCards } from './inbox/inbox-cards'
-import type { InboxService } from './inbox/inbox-service'
 import { broadcast } from './ipc/broadcast'
-import type { MemorySaverService } from './memory-saver/memory-saver-service'
+import { startLiveView } from './live-view/live-setup'
 import { ProviderWatch } from './providers/provider-registry'
 import type { ScenarioProvider } from './providers/scenario-provider'
 import { wireDesk, gitSources } from './remote/desk-sources'
 import { panelsPort } from './remote/panel-ports'
-import type { RemoteService } from './remote/remote-service'
 import { startRemote, inboxSources, planningSources } from './remote/remote-setup'
-import type { ScenarioService } from './scenarios/scenario-service'
 import type { ScenarioTaps } from './scenarios/scenarios-setup'
 import { startScenarios } from './scenarios/scenarios-setup'
 import { wireSecretCapsule } from './secrets/secret-capsule'
 import type { ServiceAiService } from './service-ai/service-ai-service'
-import type { Statistics } from './statistics/statistics-wiring'
 import { startStatistics } from './statistics/statistics-wiring'
-import type { TaskService } from './tasks/task-service'
-import type { TaskWritings } from './tasks/task-writings'
 import { startTasks } from './tasks/tasks-setup'
-import type { TrackerRuntime } from './tracker/tracker-setup'
 import type { UpdateService } from './updates/update-service'
-import type { VoiceRuntime } from './voice/voice-setup'
 import { startVoice } from './voice/voice-setup'
 import { wireWalkthrough } from './walkthrough/walkthrough-wiring'
 import { raiseWindow } from './window/raise-window'
@@ -56,7 +41,6 @@ import type { WorkspaceService } from './workspace/workspace-service'
 import { workstationPorts } from './workstation/workstation-ports'
 import type { PanelRegistry } from './agents/panel/panel-registry'
 import type { SearchDesk } from './claude/search/search-desk'
-import type { CommitPushDesk } from './git/commit-push/commit-push'
 import { wireInboxTidy } from './inbox/tidy/tidy-setup'
 import type { InboxPort, TasksPort, PlanningPort } from './remote/bridge/bridge-ports'
 import type { DeskPort } from './remote/bridge/desk-ports'
@@ -68,52 +52,6 @@ const delay = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve,
 
 const warnShutdown = (error: unknown) =>
   console.warn('[app] возможность IDE не остановилась:', error)
-
-export type IdeFeatures = {
-  scenarios: ScenarioService
-  statistics: Statistics
-  remote: RemoteService
-  /** Задания по расписанию и уведомления IDE (ADR 0069). */
-  tasks: TaskService
-  inbox: InboxService
-  /** ИИ пишет задание из слов человека в фоне (ADR 0213). */
-  taskWritings: TaskWritings
-  /**
-   * «Где определено» для редактора (ADR 0061). Процесс с компилятором TypeScript поднимется первым
-   * ⌘ + наведением в коде, а не со стартом IDE.
-   */
-  definitions: DefinitionService
-  memorySaver: MemorySaverService
-  /** Общие настройки IDE (Settings): сворачивание вставки, кто пишет сообщение коммита. */
-  idePrefs: IdePrefsService
-  /** Кнопка Commit and push в шапке: сообщение от ИИ, коммит и push. */
-  commitPush: CommitPushDesk
-  /** Состояние панели любого провайдера: список провайдеров, статистика, Remote Control. */
-  observeState: (provider: ProviderId, state: AgentPanelState) => void
-  /**
-   * Живая заплатка ленты разговора любой панели: Remote Control (телефонам, которые смотрят
-   * разговор) и капсула Computer.
-   */
-  observeFeed: (patch: FeedPatch) => void
-  /** Разговор любой панели позвал человека: Remote Control будит телефон не на связи. */
-  observeCall: (call: ConversationCall) => void
-  /** Проекты открыли или закрыли. */
-  projectsChanged: () => void
-  /** Трекер задач (ADR 0101) с облаком (ADR 0102) и карточками в очередях сценариев. */
-  tracker: TrackerRuntime
-  /** Голосовой режим (ADR 0104): звонок из панели и с телефона. */
-  voice: VoiceRuntime
-  /** Календарь звонков (ADR 0114): источники, синк, накладки. */
-  calendar: CalendarRuntime
-  /** Харнесс провайдеров (ADR 0185): скан с диска и карточки от служебного ИИ. */
-  harness: HarnessService
-  /** Книги облачного аккаунта: хранилище, артефакты, настройки и само облако. */
-  synced: SyncedBooks
-  /** Файлы, которые ИИ прикладывает людям: замок проектов и проверка (ADR 0302). */
-  attachments: AttachmentsRuntime
-  /** Выход из IDE: связь с телефонами гаснет, прогоны пишутся остановленными, база закрывается. */
-  shutdown: () => Promise<void>
-}
 
 /**
  * Возможности уровня IDE поверх провайдеров: сценарии (ADR 0039), статистика и Remote Control
@@ -177,6 +115,12 @@ export const startIdeFeatures = async (setup: {
 
   wireWalkthrough({ computer, voice, panels: () => panelsPort(claude, setup.panels), isReady })
   const { commitPush, harness, attachments } = await startServiceDesks({ ...setup, idePrefs })
+  const live = await startLiveView({
+    ...setup,
+    isRecording: () => idePrefs.value.recordWork,
+    // Remote Control поднимается позже: до него записям меняться не с чего.
+    onRecordings: () => remote.panelChanged(),
+  })
   const scenarios = await startScenarios({
     ...setup,
     providers: [...runners.values()],
@@ -204,6 +148,7 @@ export const startIdeFeatures = async (setup: {
     planning,
     inbox,
     desk,
+    live,
   })
 
   voice.changed = () => remote.voiceChanged()
@@ -307,7 +252,13 @@ export const startIdeFeatures = async (setup: {
   }
   taps.onRun = (run) => remote.runChanged(run)
   statistics.observe('claude', claude.getState())
-  eraseChatTraces({ ...setup, ...statistics, ...automation, files: attachments.service })
+  eraseChatTraces({
+    ...setup,
+    ...statistics,
+    ...automation,
+    files: attachments.service,
+    recordings: live.recordings,
+  })
 
   return {
     scenarios,
@@ -326,16 +277,19 @@ export const startIdeFeatures = async (setup: {
     harness,
     synced,
     attachments,
+    live,
     observeState: (provider, state) => {
       secrets.observe(provider, state)
       voice.service.state(provider, state)
       computer.conversationsChanged(state.conversations)
+      live.conversationsChanged()
       providers.changed(provider, state)
       statistics.observe(provider, state)
       remote.panelChanged()
     },
     observeFeed: (patch) => {
       remote.feedPatched(patch)
+      live.heard(patch)
       voice.service.feed(patch)
 
       tellComputer(computer, patch)
@@ -361,6 +315,7 @@ export const startIdeFeatures = async (setup: {
         voice.service.shutdown()
         setup.connectors.workstation.ports = null
         calendar.shutdown()
+        await live.shutdown().catch(warnShutdown)
         await harness.dispose().catch(warnShutdown)
         await automation.shutdown().catch(warnShutdown)
         await remote.shutdown().catch(warnShutdown)

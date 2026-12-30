@@ -15,7 +15,10 @@ const cut = (text: string): string =>
  * (её намерение или последняя фраза). Шаг без слов телефон называет состоянием: имена действий
  * руки - слова окна, на проводе их нет.
  */
-export const computerWire = (view: CapsuleView | null): ComputerWire | null => {
+export const computerWire = (
+  view: CapsuleView | null,
+  holding: string | null,
+): ComputerWire | null => {
   if (!view) return null
 
   const { activity, owner } = view
@@ -27,6 +30,7 @@ export const computerWire = (view: CapsuleView | null): ComputerWire | null => {
     project: owner ? (owner.project.home ? '' : owner.project.name) : '',
     said: cut(said.replace(/\s+/g, ' ').trim()),
     inCall: view.call !== null,
+    conversationId: holding,
   }
 }
 
@@ -35,6 +39,10 @@ export const deskWire = (port: DeskPort | undefined): DeskWire | null => {
   const sources = port?.sources
 
   return port && sources
-    ? { tasks: port.tasks, vault: port.vault, computer: computerWire(sources.computer.view()) }
+    ? {
+        tasks: port.tasks,
+        vault: port.vault,
+        computer: computerWire(sources.computer.view(), sources.computer.holding()),
+      }
     : null
 }

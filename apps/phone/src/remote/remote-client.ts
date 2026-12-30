@@ -1,9 +1,7 @@
 import type { AgentMessage } from '@agentic-workstation/remote-protocol/agent-messages'
-import type { AudioFrame } from '@agentic-workstation/remote-protocol/audio-frame'
 import { fromBase64Url } from '@agentic-workstation/remote-protocol/base64'
 import { encodeBody } from '@agentic-workstation/remote-protocol/body'
 import type { CommandArgs, CommandName } from '@agentic-workstation/remote-protocol/commands'
-import type { FeedView } from '@agentic-workstation/remote-protocol/feed'
 import type { Frame } from '@agentic-workstation/remote-protocol/frame'
 import {
   FRAME_SEALED,
@@ -20,7 +18,8 @@ import type { CommandOutcome } from './command-desk'
 import { CommandDesk } from './command-desk'
 import { Emitter } from './emitter'
 import { Handshakes } from './handshakes'
-import type { KeyStore, MachineRecord, DeviceIdentity } from './keystore'
+import type { MachineRecord, DeviceIdentity } from './keystore'
+import { LiveWatch } from './live-watch'
 import { Liveness } from './liveness'
 import type { LinkStatus } from './machine-session'
 import { MachineSession } from './machine-session'
@@ -29,37 +28,15 @@ import type { PairOutcome, PairingOffer } from './pairing'
 import { prepareOffer } from './pairing'
 import { claimFrame, newSigningIdentity } from './proofs'
 import { PushSync } from './push-sync'
-import type { SocketLike, SocketState } from './relay-socket'
+import type { SocketState } from './relay-socket'
 import { RelaySocket } from './relay-socket'
+import type { ClientEvents, ClientOptions } from './remote-client.types'
 import { waitOpen } from './wait-open'
 import type { WatchTarget } from './watch-desk'
 import { WatchDesk } from './watch-desk'
 
-export type ClientEvents = {
-  /** Запечатанное слово IDE, уже открытое и разобранное. */
-  message: (agentId: string, message: AgentMessage) => void
-  /** Лента разговора после снимка или заплатки. */
-  feed: (agentId: string, view: FeedView) => void
-  status: (agentId: string, status: LinkStatus) => void
-  /** Список пар поменялся: новая, забытая, отпущенная IDE. */
-  machines: () => void
-  /** Линия до релея этой страницы. */
-  relay: (state: SocketState) => void
-  /** Кадр звука ответа голосового звонка (ADR 0104). */
-  audio: (agentId: string, frame: AudioFrame) => void
-}
-
 /** Сколько «забыть IDE» ждёт линию, чтобы сказать IDE «забудь меня». */
 export const UNPAIR_PATIENCE_MS = 3_000
-
-export type ClientOptions = {
-  store: KeyStore
-  /** Релей этой страницы (wss:// её хоста): через него идёт новая пара. */
-  relayUrl: string
-  createSocket: (url: string) => SocketLike
-  client: { name: string; version: string }
-  now?: () => number
-}
 
 /**
  * Телефон Remote Control без интерфейса: адрес на релее, линия до него, пары с IDE, рукопожатия,
@@ -71,6 +48,8 @@ export class RemoteClient {
   readonly events = new Emitter<ClientEvents>()
   readonly watches: WatchDesk
   readonly commands: CommandDesk
+  /** Живая картинка работы ИИ (ADR 0310). */
+  readonly live: LiveWatch
   private readonly sessions = new Map<string, MachineSession>()
   private readonly sockets = new Map<string, RelaySocket>()
   private readonly handshakes: Handshakes
@@ -90,6 +69,7 @@ export class RemoteClient {
       feedChanged: (agentId, view) => this.events.emit('feed', agentId, view),
       now: () => this.now(),
     })
+    this.live = new LiveWatch((agentId, message) => void this.send(agentId, message))
     this.commands = new CommandDesk({
       send: (agentId, message) => this.send(agentId, message),
       whenOpen: (agentId, timeoutMs) => waitOpen(this.sessions, agentId, timeoutMs),
@@ -109,6 +89,7 @@ export class RemoteClient {
     })
     this.routes = {
       watches: this.watches,
+      live: this.live,
       commands: this.commands,
       handshakes: this.handshakes,
       catchUp: (session) => this.catchUp(session),
@@ -301,6 +282,7 @@ export class RemoteClient {
 
     if (!body) return
     if ('audio' in body) return this.events.emit('audio', session.agentId, body.audio)
+    if ('picture' in body) return this.live.shown(session.agentId, body.picture)
 
     const { message } = body
 
@@ -330,6 +312,7 @@ export class RemoteClient {
       client: this.options.client,
     })
     this.watches.resubscribeAll(session.agentId)
+    this.live.opened(session.agentId)
     this.commands.resend(session.agentId)
     this.pushes.opened(session.agentId)
   }

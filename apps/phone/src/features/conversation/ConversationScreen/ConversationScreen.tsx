@@ -9,6 +9,7 @@ import { useDeleteConversation } from '../conversation-delete.hooks'
 import { useTabActions } from '../conversation-tabs.hooks'
 import { useConversationSlash } from '../slash.hooks'
 import { Feed } from '../Feed/Feed'
+import { LiveWindow } from '../LiveWindow/LiveWindow'
 import { QuoteButton } from '../QuoteButton/QuoteButton'
 import { useQuotableSelection } from '../QuoteButton/QuoteButton.hooks'
 import { TaskCapsules } from '../TaskCapsules/TaskCapsules'
@@ -19,6 +20,7 @@ import { useCallOfConversation } from '../../voice-call/voice-call.hooks'
 import type { OutgoingMessage } from '../../../lib/attachments'
 import type { RouteOf } from '../../../lib/route.types'
 import { useDraftsStore } from '../../../state/drafts.store'
+import { useRecordings } from '../../../state/recordings.queries'
 import { VoiceCallBar } from '../../voice-call/VoiceCallBar/VoiceCallBar'
 import { Banner } from '../../../shell/Banner/Banner'
 import { Screen } from '../../../shell/Screen/Screen'
@@ -29,6 +31,7 @@ import {
   useConversationCommands,
 } from './ConversationScreen.hooks'
 import { modelLabelOf } from './ConversationScreen.utils'
+import { CardLinksScope } from './parts/CardLinksScope'
 import { ConversationFooter } from './parts/ConversationFooter'
 import { ConversationSheets } from './parts/ConversationSheets'
 import { ConversationSubtitle } from './parts/ConversationSubtitle'
@@ -38,7 +41,8 @@ import { ConversationSubtitle } from './parts/ConversationSubtitle'
  * просьбе, решение хода над полем, очередь, поле с фото и Stop идущего хода - всё в низу, под
  * пальцем. Пока ход идёт, новое сообщение встаёт в очередь IDE. Вопрос сбоку и настройки
  * разговора (модель, усилие, имя, быстрый режим) - значками в шапке; идущие агенты и фоновые
- * команды - капсулами под шапкой, как в панели IDE; список дел модели - полосой над полем; откат -
+ * команды - капсулами под шапкой, как в панели IDE; под ними, пока ИИ в браузере или на экране, -
+ * живое окошко (ADR 0310); список дел модели - полосой над полем; откат -
  * у сообщения в ленте; выделенное в ответе - цитатой в поле кнопкой над лентой. Чего провайдер не
  * умеет (вопрос сбоку, откат, остановка задачи), того на экране нет.
  */
@@ -65,6 +69,7 @@ export const ConversationScreen = ({ route }: { route: RouteOf<'conversation'> }
   const addQuote = useDraftsStore((state) => state.addQuote)
   const voiceCall = useCallOfConversation(route.agentId, route.conversationId)
   const capsules = useMemo(() => taskCapsules(feed), [feed])
+  const recordings = useRecordings(route.agentId, route.conversationId, conversation?.recordings)
 
   const handleQuote = () => {
     const quote = quotable.take()
@@ -93,95 +98,99 @@ export const ConversationScreen = ({ route }: { route: RouteOf<'conversation'> }
   }
 
   return (
-    <Screen
-      title={conversation?.title ?? t('conversation.title')}
-      subtitle={
-        conversation && (
-          <ConversationSubtitle
-            conversation={conversation}
-            model={modelLabelOf(conversation, provider)}
-          />
-        )
-      }
-      agentId={route.agentId}
-      actions={
-        conversation && (
-          <>
-            {provider?.aside !== false && (
+    <CardLinksScope agentId={route.agentId} projectKey={conversation?.projectKey ?? ''}>
+      <Screen
+        title={conversation?.title ?? t('conversation.title')}
+        subtitle={
+          conversation && (
+            <ConversationSubtitle
+              conversation={conversation}
+              model={modelLabelOf(conversation, provider)}
+            />
+          )
+        }
+        agentId={route.agentId}
+        actions={
+          conversation && (
+            <>
+              {provider?.aside !== false && (
+                <IconButton
+                  icon={MessagesSquare}
+                  size="touch"
+                  label={t('aside.open')}
+                  onClick={() => sheets.setIsAsideOpen(true)}
+                />
+              )}
               <IconButton
-                icon={MessagesSquare}
+                icon={SlidersHorizontal}
                 size="touch"
-                label={t('aside.open')}
-                onClick={() => sheets.setIsAsideOpen(true)}
+                label={t('conversation.settings.title')}
+                onClick={() => sheets.setIsSettingsOpen(true)}
+              />
+            </>
+          )
+        }
+
+        banner={
+          <>
+            {voiceCall && <VoiceCallBar agentId={route.agentId} call={voiceCall} />}
+            {conversation?.error && (
+              <Banner
+                tone="danger"
+                text={t(`conversation.errors.${conversation.error}`, {
+                  defaultValue: t('conversation.errors.other', { code: conversation.error }),
+                })}
               />
             )}
-            <IconButton
-              icon={SlidersHorizontal}
-              size="touch"
-              label={t('conversation.settings.title')}
-              onClick={() => sheets.setIsSettingsOpen(true)}
+            <TaskCapsules
+              capsules={capsules}
+              offset={offset}
+              openId={sheets.openCapsule}
+              onOpen={sheets.setOpenCapsule}
             />
+            <LiveWindow agentId={route.agentId} conversationId={route.conversationId} />
           </>
-        )
-      }
-
-      banner={
-        <>
-          {voiceCall && <VoiceCallBar agentId={route.agentId} call={voiceCall} />}
-          {conversation?.error && (
-            <Banner
-              tone="danger"
-              text={t(`conversation.errors.${conversation.error}`, {
-                defaultValue: t('conversation.errors.other', { code: conversation.error }),
-              })}
-            />
-          )}
-          <TaskCapsules
+        }
+        bodyRef={screen.bodyRef}
+        overlay={
+          <QuoteButton selection={quotable.shown} onHold={quotable.hold} onQuote={handleQuote} />
+        }
+        dock={feed && <TaskStrip tasks={feed.tasks} />}
+        footer={
+          <ConversationFooter
+            conversation={conversation}
+            steering={provider?.steering !== false}
+            draftKey={draftKey}
+            offset={offset}
+            screen={screen}
+            commands={commands}
+            slash={slash.slash}
+            onSend={handleSend}
+          />
+        }>
+        <Feed
+          agentId={route.agentId}
+          view={feed}
+          working={working}
+          recordings={recordings}
+          loadingEarlier={screen.isLoadingEarlier}
+          actions={sheets.feedActions}
+          onLoadEarlier={screen.handleLoadEarlier}
+        />
+        {conversation && (
+          <ConversationSheets
+            route={route}
+            conversation={conversation}
+            provider={provider}
+            sheets={sheets}
+            commands={commands}
             capsules={capsules}
             offset={offset}
-            openId={sheets.openCapsule}
-            onOpen={sheets.setOpenCapsule}
+            deletion={deletion}
+            tab={tab}
           />
-        </>
-      }
-      bodyRef={screen.bodyRef}
-      overlay={
-        <QuoteButton selection={quotable.shown} onHold={quotable.hold} onQuote={handleQuote} />
-      }
-      dock={feed && <TaskStrip tasks={feed.tasks} />}
-      footer={
-        <ConversationFooter
-          conversation={conversation}
-          steering={provider?.steering !== false}
-          draftKey={draftKey}
-          offset={offset}
-          screen={screen}
-          commands={commands}
-          slash={slash.slash}
-          onSend={handleSend}
-        />
-      }>
-      <Feed
-        agentId={route.agentId}
-        view={feed}
-        working={working}
-        loadingEarlier={screen.isLoadingEarlier}
-        actions={sheets.feedActions}
-        onLoadEarlier={screen.handleLoadEarlier}
-      />
-      {conversation && (
-        <ConversationSheets
-          route={route}
-          conversation={conversation}
-          provider={provider}
-          sheets={sheets}
-          commands={commands}
-          capsules={capsules}
-          offset={offset}
-          deletion={deletion}
-          tab={tab}
-        />
-      )}
-    </Screen>
+        )}
+      </Screen>
+    </CardLinksScope>
   )
 }

@@ -11,6 +11,7 @@ import type { GoogleClient } from '../oauth/google-oauth'
 import type { AttachmentLink } from '../../attachments/attachment-desk'
 import type { BrowserChecksLink } from '../../browser/browser-checks'
 import type { BrowserHub } from '../../browser/browser-hub'
+import type { BrowserLive } from '../../browser/browser-live'
 import type { ProfileOpening } from '../../browser/chrome-profiles'
 import type { LiveTalk } from '../../browser/live-talk'
 import type { ComputerRuntime } from '../../computer/computer-runtime'
@@ -42,6 +43,8 @@ export type SourceDeps = {
   browserChecks?: BrowserChecksLink | null | undefined
   /** Звонок с агентом: пока он идёт, вкладки агента ждут (ADR 0273). */
   browserTalk?: LiveTalk | undefined
+  /** Живая картинка вкладки агента для окошка в чате (ADR 0310). */
+  browserLive?: BrowserLive | undefined
   /** Мышь, клавиатура и экран мака - для коннектора Computer (ADR 0057); в тестах - null. */
   computer?: ComputerRuntime | null | undefined
   /** Уведомления IDE - для встроенного коннектора уведомлений (ADR 0069); в тестах нет. */
@@ -132,7 +135,7 @@ export const createSource = (
                 usable: (path) => (deps.enabled?.() ?? true) && (deps.availableIn?.(path) ?? true),
               }
             : null,
-          deps.browserTalk,
+          { talk: deps.browserTalk, live: deps.browserLive },
           deps.attachments ?? null,
         ),
       )

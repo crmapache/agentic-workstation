@@ -60,6 +60,8 @@ export type IdePrefs = {
    * окно остаётся, где было.
    */
   returnAfterComputer: boolean
+  /** Записывать, что ИИ делает в браузере и на экране (ADR 0311): карточка с проигрывателем в чате. */
+  recordWork: boolean
   /** Часы во всём окне и в уведомлениях: «2:05 PM» или «14:05» (ADR 0206). */
   clockFormat: ClockFormat
   /** Как человек подписан в комментариях к своим страницам (ADR 0278); пусто - имя из системы. */
@@ -74,6 +76,7 @@ export const DEFAULT_IDE_PREFS: IdePrefs = {
   // Порядок дел - суждение, а не пересказ: сильная модель с большим усилием, и ждут её в фоне.
   trackerSortAi: [{ provider: 'claude', model: 'opus', effort: 'xhigh' }],
   returnAfterComputer: true,
+  recordWork: true,
   clockFormat: DEFAULT_CLOCK_FORMAT,
   authorName: '',
 }
@@ -124,6 +127,7 @@ export const parseIdePrefs = (value: unknown, base: IdePrefs = DEFAULT_IDE_PREFS
       typeof input['returnAfterComputer'] === 'boolean'
         ? input['returnAfterComputer']
         : base.returnAfterComputer,
+    recordWork: typeof input['recordWork'] === 'boolean' ? input['recordWork'] : base.recordWork,
     clockFormat: isClockFormat(input['clockFormat']) ? input['clockFormat'] : base.clockFormat,
     authorName:
       typeof input['authorName'] === 'string'

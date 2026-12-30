@@ -1,0 +1,45 @@
+@use '@agentic-workstation/ui/mixins' as *;
+
+// Весь экран: картинка по середине тёмного поля.
+.stage {
+  width: 100vw;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: none;
+  background-color: var(--color-surface-sunken);
+}
+
+// Телефон стоит - картинка набок: длинная сторона экрана - её ширина. Посередине - от своей середины:
+// лежачая она шире экрана, и ряд, который её центрует, уехал бы за край.
+.picture {
+  @include button-reset;
+
+  --live-stage-height: 100vw;
+
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  display: block;
+  width: calc(100dvh - var(--offset-safe-top) - var(--offset-safe-bottom));
+  translate: -50% -50%;
+  rotate: 90deg;
+
+  @media (orientation: landscape) {
+    --live-stage-height: 100dvh;
+
+    width: calc(100vw - var(--offset-safe-left) - var(--offset-safe-right));
+    rotate: none;
+  }
+}
+
+.close {
+  position: absolute;
+  top: calc(var(--offset-safe-top) + var(--space-2));
+  right: max(var(--space-2), var(--offset-safe-right));
+  border-radius: var(--radius-full);
+  background-color: var(--color-surface-overlay);
+}

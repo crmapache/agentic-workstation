@@ -93,7 +93,9 @@ export const Card = ({
       onClick={onPress && handleClick}>
       {hasHeader && (
         <>
-          <div className={styles.header} onClick={collapse && handleHeaderClick}>
+          <div
+            className={clsx(styles.header, !owner && !description && styles.oneLine)}
+            onClick={collapse && handleHeaderClick}>
             <div className={clsx(styles.heading, hint !== undefined && styles.grow)}>
               {hint !== undefined && titleLine ? (
                 <div className={styles.titleLine}>

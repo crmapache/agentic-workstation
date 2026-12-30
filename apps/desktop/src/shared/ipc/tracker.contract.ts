@@ -6,6 +6,7 @@ import type {
   TrackerSendOutcome,
   TrackerSendRequest,
 } from '../tracker'
+import type { NumberedCard } from '../tracker-card-numbers'
 import type { TrackerComment, TrackerStagedFile } from '../tracker-comments'
 import type { TrackerSearchResult } from '../tracker-search'
 import type { TrackerSorted, TrackerSorting } from '../tracker-sort'
@@ -24,6 +25,11 @@ type FileRequest = ProjectRequest & { fileId: string }
 export type TrackerInvokeContract = {
   /** Доска открытого проекта; первый взгляд заводит её, если её ещё не было. */
   'tracker:board': { request: ProjectRequest; response: TrackerBoard }
+  /**
+   * Карточки доски с номерами (ADR 0313): по ним «#702» в чате становится ссылкой. Доску, в отличие
+   * от tracker:board, не заводит: чат есть и у проекта, где трекер не открывали.
+   */
+  'tracker:cardNumbers': { request: ProjectRequest; response: NumberedCard[] }
   /** Правка доски; ответ - новая доска или код отказа. */
   'tracker:apply': { request: ProjectRequest & { op: TrackerOp }; response: TrackerOutcome }
   /** Отправить группу или карточку в очередь сценариев. */
@@ -81,6 +87,11 @@ export type TrackerInvokeContract = {
 export type TrackerEventContract = {
   /** Доска проекта поменялась: своя правка, облако, ИИ или очередь сценариев. */
   'tracker:changed': TrackerBoard
+  /**
+   * Что-то в трекере поменялось - на любой доске, и на той, что окно не открывало: tracker:changed идёт
+   * только об открытых. Номера карточек для чата (tracker:cardNumbers) перечитываются по нему.
+   */
+  'tracker:touched': void
   /** Сортировка ИИ началась, отказала, отменена или кончилась: все нынешние. */
   'tracker:sortingsChanged': TrackerSorting[]
   /** Группа отсортирована: почему так и чем вернуть прежний порядок. */
@@ -95,6 +106,7 @@ export type TrackerEventContract = {
 /** Каналы этой части в рантайме: их разворачивает INVOKE_CHANNELS. */
 export const TRACKER_CHANNELS = {
   'tracker:board': true,
+  'tracker:cardNumbers': true,
   'tracker:apply': true,
   'tracker:send': true,
   'tracker:sort': true,
@@ -114,6 +126,7 @@ export const TRACKER_CHANNELS = {
 /** События этой части: их разворачивает EVENT_CHANNELS. */
 export const TRACKER_EVENTS = {
   'tracker:changed': true,
+  'tracker:touched': true,
   'tracker:sortingsChanged': true,
   'tracker:sorted': true,
   'tracker:reveal': true,

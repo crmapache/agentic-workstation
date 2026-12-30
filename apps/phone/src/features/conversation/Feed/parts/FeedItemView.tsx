@@ -43,7 +43,11 @@ export const FeedItemView = memo(
       case 'assistant': {
         const bubble = (
           <div className={styles.assistant}>
-            <Markdown text={text(item, 'text')} quotable={!!actions} />
+            <Markdown
+              text={text(item, 'text')}
+              quotable={!!actions}
+              growing={flag(item, 'streaming')}
+            />
           </div>
         )
         const reading = actions?.readAloud

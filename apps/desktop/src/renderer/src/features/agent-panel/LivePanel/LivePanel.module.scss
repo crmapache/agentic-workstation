@@ -1,0 +1,13 @@
+@use '@agentic-workstation/ui/mixins' as *;
+
+// Над лентой, с полями панели, как док под ней: лента прокручивается под окошком, оно стоит.
+.livePanel {
+  flex: none;
+  padding: var(--space-2) var(--size-panel-gutter);
+}
+
+.caption {
+  @include truncate;
+
+  min-width: 0;
+}

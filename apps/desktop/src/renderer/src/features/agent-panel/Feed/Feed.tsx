@@ -16,6 +16,7 @@ import { PinnedBar } from '../PinnedBar/PinnedBar'
 import { SearchCapsule } from '../SearchCapsule/SearchCapsule'
 import { StreamSwitcher } from '../StreamSwitcher/StreamSwitcher'
 import { TOKEN_ATTRIBUTE } from '../UserMessage/UserMessage.constants'
+import { useRecordings } from '../../../state/recordings.queries'
 import { ROW_RHYTHM, ROW_ATTRIBUTE } from './Feed.constants'
 import { useUnread, useFeedScroll } from './Feed.hooks'
 import styles from './Feed.module.scss'
@@ -33,7 +34,8 @@ import { WorkingLine } from './parts/WorkingLine'
  */
 export const Feed = ({ conversation, items }: FeedProps) => {
   const { t } = useTranslation()
-  const rows = useMemo(() => buildFeedRows(items), [items])
+  const recordings = useRecordings(conversation.projectPath)
+  const rows = useMemo(() => buildFeedRows(items, recordings), [items, recordings])
   const scope = useMemo(
     () => ({ conversationId: conversation.id, projectPath: conversation.projectPath }),
     [conversation.id, conversation.projectPath],

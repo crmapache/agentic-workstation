@@ -75,6 +75,7 @@ export const createTrackerHandlers = (
 
   return {
     'tracker:board': ({ projectId }) => tracker.board(place(projectId)),
+    'tracker:cardNumbers': ({ projectId }) => tracker.cardNumbers(place(projectId)),
     'tracker:apply': ({ projectId, op }) => tracker.apply(place(projectId), parseTrackerOp(op)),
     'tracker:send': (request) => runs.send(place(request.projectId), parseSendRequest(request)),
     'tracker:sort': ({ projectId, groupId }) =>

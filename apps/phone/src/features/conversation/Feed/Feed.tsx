@@ -1,4 +1,4 @@
-import { useMemo, useState, useCallback } from 'react'
+import { useMemo, Fragment, useState, useCallback } from 'react'
 import { ArrowUpToLine, MessageSquare } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
@@ -7,22 +7,25 @@ import { EmptyState } from '@agentic-workstation/ui/EmptyState'
 import { Spinner } from '@agentic-workstation/ui/Spinner'
 
 import { PhotoViewer } from '../PhotoViewer/PhotoViewer'
+import { RecordingCard } from '../RecordingCard/RecordingCard'
 import { LinkWait } from '../../../shell/LinkWait/LinkWait'
 import styles from './Feed.module.scss'
 import type { FeedProps, OpenPhoto } from './Feed.types'
-import { topLevel, stepCounts } from './Feed.utils'
+import { topLevel, filmsUnder, stepCounts } from './Feed.utils'
 import { FeedItemView } from './parts/FeedItemView'
 
 /**
  * Лента разговора на телефоне: снимок последних элементов и живые заплатки, свой лёгкий рендер.
  * Выше снимка - страницами по кнопке. То, что случилось внутри субагентов, - числом шагов на
- * строке его вызова; фото сообщения открывается крупно. Журнал шага прогона - та же лента без
+ * строке его вызова; запись работы ИИ в браузере и на экране - карточкой под своим вызовом; фото
+ * сообщения открывается крупно. Журнал шага прогона - та же лента без
  * действий и без крупных фото.
  */
 export const Feed = ({
   agentId,
   view,
   working,
+  recordings,
   loadingEarlier,
   onLoadEarlier,
   actions,
@@ -32,6 +35,10 @@ export const Feed = ({
   const [photo, setPhoto] = useState<OpenPhoto | null>(null)
   const items = useMemo(() => (view ? topLevel(view.items) : []), [view])
   const steps = useMemo(() => (view ? stepCounts(view) : new Map<string, number>()), [view])
+  const films = useMemo(
+    () => (view && recordings ? filmsUnder(view.items, recordings) : new Map<string, never[]>()),
+    [view, recordings],
+  )
   // Стабильная ссылка: строки ленты - memo, и новая функция перерисовала бы каждую.
   const handleOpenPhoto = useCallback((opened: OpenPhoto) => setPhoto(opened), [])
 
@@ -57,13 +64,17 @@ export const Feed = ({
         </div>
       )}
       {items.map((item) => (
-        <FeedItemView
-          key={item.id}
-          item={item}
-          steps={steps.get(item.id) ?? 0}
-          actions={actions}
-          onOpenPhoto={photos ? handleOpenPhoto : undefined}
-        />
+        <Fragment key={item.id}>
+          <FeedItemView
+            item={item}
+            steps={steps.get(item.id) ?? 0}
+            actions={actions}
+            onOpenPhoto={photos ? handleOpenPhoto : undefined}
+          />
+          {films.get(item.id)?.map((recording) => (
+            <RecordingCard key={recording.id} agentId={agentId} recording={recording} />
+          ))}
+        </Fragment>
       ))}
       {working && (
         <p className={styles.working}>

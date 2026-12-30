@@ -640,6 +640,19 @@ Windows - `uia-element.ts`, `uia-native.ts`; разбор - `screen-element.ts`)
 системная стрелка спрятана, двинул мышь человек - сразу его стрелка. На виде Connectors - разрешения macOS «Универсальный
 доступ» и «Запись экрана», главный процесс перечитывает их при возврате в IDE.
 
+**Живая картинка и запись работы ИИ** ([ADR 0310](adr/0310-live-picture-in-chat.md),
+[0311](adr/0311-recordings-of-work.md)). Раздатчик `main/live-view` (`LiveDesk`): источники говорят, где
+разговор работает, и дают кадры, пока их смотрят. `browser/browser-live.ts` - трансляция Chrome
+(`Page.startScreencast`) вкладки агента, темп - подтверждением кадров, кадры снимков модели отсеиваются
+(`while-shooting.ts`); `computer/computer-live.ts` - снимки руки (`onGrab`) и свои между ними, только пока
+рука действует, стрелка - числами рядом с кадром. Смотрят окно (`window-live.ts`, каналы `live:*`,
+`agent-panel/LivePanel`), телефон (`remote/live/phone-live.ts`: в пути не больше двух кадров, тело кадра
+`remote-protocol/picture-frame.ts`, `apps/phone` - `LiveWindow`, `LiveStage`) и запись. Записи - `main/recordings`:
+одна на ход (`recording-desk.ts`), файл кадров с отрезками, 30 дней и 4 ГБ (`recording-store.ts`); карточка
+встаёт в ленту под вызовом, которым работа кончилась (`agent-panel/RecordingCard`, на телефоне - своя, файл
+читает командами `recordings.*`). Кадр, файл записи и часы проигрывателя - `packages/live-view`, рисуют
+`LiveScreen` и `PlayerBar` дизайн-системы.
+
 **Сама IDE для ИИ** ([ADR 0090](adr/0090-ide-controls-itself-mcp.md)) - встроенный коннектор
 `workstation` (плитка «Agentic Workstation»): разговор управляет IDE без мыши. Инструменты -
 `connectors/kinds/workstation/`: проекты (список, открыть), сценарии (полки, запись, удаление,
@@ -651,7 +664,8 @@ Windows - `uia-element.ts`, `uia-native.ts`; разбор - `screen-element.ts`)
 карточки по одной или пачкой из разговора с тем, кого они ждут, колонка или день по ссылке
 (`tracker_group`), перенос, удаление - лист в архив на 30
 дней, отправка колонки, дня или карточки в очередь сценариев) и разговоры панелей всех провайдеров
-(список, прошлые, чтение ленты, новый или прошлый с первым сообщением, сообщение соседу, стоп),
+(список, прошлые, чтение ленты, новый или прошлый с первым сообщением, сообщение соседу - сразу
+посреди его хода или в очередь, [ADR 0314](adr/0314-agent-message-goes-now.md), стоп),
 проверка обновления IDE сейчас (`check_updates`, ADR 0182). Работают поверх портов (`main/workstation/`), которые встают, когда поднялись сценарии, задания,
 трекер и панели (`ide-features.ts`); порты сценариев и панелей у них те же, что у моста Remote
 Control, трекер - те же методы, что у каналов `tracker:*`. Чтение шлюз разрешает без вопроса,
@@ -763,7 +777,11 @@ xterm.js (`features/terminal`), место в колонке - `workbench/Termin
 и колонки; разбор запроса и подсветка - одни с окном (`shared/tracker-search.ts`). Выбор открывает
 окно карточки, а доска встаёт к ней (`showCard` в `tracker.store.ts`, `useBoardReveal`: раскрывает прошлую неделю, полоску или порцию, где
 карточка стоит); той же дорогой идёт кнопка уведомления, а карточку, которой сменили срок, доска
-подсвечивает на новом дне (`light`). Перетаскивание доски - свой хук
+подсвечивает на новом дне (`light`). Номер «#702» в чате - ссылка
+([ADR 0313](adr/0313-card-numbers-are-links-in-chat.md)): номера доски чат берёт каналом
+`tracker:cardNumbers`, карточка это или пул-реквест, решает `feed-rules/card-numbers.ts`, а нажатие
+(`ShowCardContext`, `workbench/actions/show-card.ts`) листает доску и обводит карточку без её окна
+(`pointOut`); на телефоне оно открывает экран карточки. Перетаскивание доски - свой хук
 `Board.hooks.ts` по data-атрибутам, Alt+стрелки, «Move to» и меню двигают на шаг. Карточка,
 перенесённая в другой день, получает его сроком (с подзадачами едут дни тех, из-за которых она тут стояла),
 в «No date» - теряет срок, дни и повтор; ждущие её остаются на своих днях (`tracker-day.ts`). Шапку колонки или дня перетаскивают в поле
@@ -1526,30 +1544,31 @@ Computer Use (везде, Chrome тоже; Browser - только прочита
 Правило держит линтер (`boundaries/dependencies` в `eslint.config.mjs`), нарушение -
 ошибка, а не предупреждение.
 
-| Часть               | Где                             | Может импортировать                                                                                   |
-| ------------------- | ------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| `ui`                | `packages/ui/src`               | только себя                                                                                           |
-| `shared`            | `apps/desktop/src/shared`       | только себя. Ни Electron, ни Node, ни React                                                           |
-| `main`              | `apps/desktop/src/main`         | `main`, `shared`, протоколы (тесты - и `relay`, `cloud`)                                              |
-| `preload`           | `apps/desktop/src/preload`      | `preload`, `shared`                                                                                   |
-| `lib`               | `renderer/src/lib`              | `lib`, `shared`, `feed-rules`                                                                         |
-| `state`             | `renderer/src/state`            | `state`, `lib`, `shared`                                                                              |
-| `feature`           | `renderer/src/features/<имя>`   | свою фичу, `state`, `lib`, `shared`, `ui`, `locales`, `voice-audio`, `feed-rules`. Соседнюю - никогда |
-| `workbench`         | `renderer/src/workbench`        | всё, кроме `app`                                                                                      |
-| `app`               | `renderer/src/app`              | всё в окне                                                                                            |
-| `browser-protocol`  | `packages/browser-protocol/src` | только себя. Ни Node, ни Electron: едет и в расширение                                                |
-| `browser-extension` | `apps/browser-extension/src`    | себя и `browser-protocol`                                                                             |
-| `native-host`       | `apps/desktop/src/native-host`  | себя и `browser-protocol`. Чистый Node, без Electron                                                  |
-| `remote-protocol`   | `packages/remote-protocol/src`  | только себя. Ни Node, ни DOM: едет и в телефон                                                        |
-| `relay`             | `apps/relay/src`                | только себя (тесты - и `remote-protocol`). Свой сервер на Node                                        |
-| `phone`             | `apps/phone/src`                | себя, `ui`, `remote-protocol`, `voice-audio`, `feed-rules`. К IDE - только протокол                   |
-| `voice-audio`       | `packages/voice-audio/src`      | только себя. Web Audio: микрофон и ответ звонка окна и телефона                                       |
-| `feed-rules`        | `packages/feed-rules/src`       | только себя. Без React: правила ленты окна и телефона (ADR 0207)                                      |
-| `phone-e2e`         | `apps/phone/e2e`                | `phone`, `main`, `shared`, `relay`, `remote-protocol`: настоящая IDE в тесте                          |
-| `site`              | `apps/site/src`                 | себя и `ui` (только стили). Статическая страница, к IDE - ничего                                      |
-| `cloud-protocol`    | `packages/cloud-protocol/src`   | только себя. Node без Electron: едет в главный процесс и в сервер облака                              |
-| `cloud`             | `apps/cloud/src`                | себя, `cloud-protocol` и `artifact-kit`. Свой сервер облака IDE на Node: шифр и публичные страницы    |
-| `artifact-kit`      | `packages/artifact-kit/src`     | только себя. DOM без библиотек: едет в главный процесс, фичи окна, облако и на публичную страницу     |
+| Часть               | Где                             | Может импортировать                                                                                                |
+| ------------------- | ------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `ui`                | `packages/ui/src`               | только себя                                                                                                        |
+| `shared`            | `apps/desktop/src/shared`       | себя и `live-view` (типы). Ни Electron, ни Node, ни React                                                          |
+| `main`              | `apps/desktop/src/main`         | `main`, `shared`, протоколы, `live-view` (тесты - и `relay`, `cloud`)                                              |
+| `preload`           | `apps/desktop/src/preload`      | `preload`, `shared`                                                                                                |
+| `lib`               | `renderer/src/lib`              | `lib`, `shared`, `feed-rules`                                                                                      |
+| `state`             | `renderer/src/state`            | `state`, `lib`, `shared`                                                                                           |
+| `feature`           | `renderer/src/features/<имя>`   | свою фичу, `state`, `lib`, `shared`, `ui`, `locales`, `voice-audio`, `feed-rules`, `live-view`. Соседнюю - никогда |
+| `workbench`         | `renderer/src/workbench`        | всё, кроме `app`                                                                                                   |
+| `app`               | `renderer/src/app`              | всё в окне                                                                                                         |
+| `browser-protocol`  | `packages/browser-protocol/src` | только себя. Ни Node, ни Electron: едет и в расширение                                                             |
+| `browser-extension` | `apps/browser-extension/src`    | себя и `browser-protocol`                                                                                          |
+| `native-host`       | `apps/desktop/src/native-host`  | себя и `browser-protocol`. Чистый Node, без Electron                                                               |
+| `remote-protocol`   | `packages/remote-protocol/src`  | только себя. Ни Node, ни DOM: едет и в телефон                                                                     |
+| `relay`             | `apps/relay/src`                | только себя (тесты - и `remote-protocol`). Свой сервер на Node                                                     |
+| `phone`             | `apps/phone/src`                | себя, `ui`, `remote-protocol`, `voice-audio`, `feed-rules`, `live-view`. К IDE - только протокол                   |
+| `voice-audio`       | `packages/voice-audio/src`      | только себя. Web Audio: микрофон и ответ звонка окна и телефона                                                    |
+| `live-view`         | `packages/live-view/src`        | только себя. Кадр и запись работы ИИ: главный процесс, окно, телефон (ADR 0310)                                    |
+| `feed-rules`        | `packages/feed-rules/src`       | только себя. Без React: правила ленты окна и телефона (ADR 0207)                                                   |
+| `phone-e2e`         | `apps/phone/e2e`                | `phone`, `main`, `shared`, `relay`, `remote-protocol`: настоящая IDE в тесте                                       |
+| `site`              | `apps/site/src`                 | себя и `ui` (только стили). Статическая страница, к IDE - ничего                                                   |
+| `cloud-protocol`    | `packages/cloud-protocol/src`   | только себя. Node без Electron: едет в главный процесс и в сервер облака                                           |
+| `cloud`             | `apps/cloud/src`                | себя, `cloud-protocol` и `artifact-kit`. Свой сервер облака IDE на Node: шифр и публичные страницы                 |
+| `artifact-kit`      | `packages/artifact-kit/src`     | только себя. DOM без библиотек: едет в главный процесс, фичи окна, облако и на публичную страницу                  |
 
 Отсюда два следствия, которые чаще всего забывают:
 

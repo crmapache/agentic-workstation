@@ -1,5 +1,6 @@
 import { TASK_ID, MESSAGE_ID } from '@agentic-workstation/remote-protocol/command-fields'
 import type { FeedView } from '@agentic-workstation/remote-protocol/feed'
+import type { RecordingWire } from '@agentic-workstation/remote-protocol/live-wire-types'
 import type { FeedItemWire } from '@agentic-workstation/remote-protocol/wire-types'
 
 import type { EditCounts, RunningTask } from './Feed.types'
@@ -64,6 +65,30 @@ export const topLevel = (items: FeedItemWire[]): FeedItemWire[] => {
 
     return parent === null || !ids.has(parent)
   })
+}
+
+/**
+ * Записи работы ИИ (ADR 0311) по строкам ленты: под вызовом, которым работа кончилась, а если он внутри
+ * субагента - под строкой субагента. Вызов выше загруженного - запись придёт вместе с ним.
+ */
+export const filmsUnder = (
+  items: readonly FeedItemWire[],
+  recordings: readonly RecordingWire[],
+): Map<string, RecordingWire[]> => {
+  const byId = new Map(items.map((item) => [item.id, item]))
+  const films = new Map<string, RecordingWire[]>()
+
+  for (const recording of recordings) {
+    let item = byId.get(recording.anchor)
+
+    for (let up = item && parentOf(item); up && byId.has(up); up = item && parentOf(item)) {
+      item = byId.get(up)
+    }
+
+    if (item) films.set(item.id, [...(films.get(item.id) ?? []), recording])
+  }
+
+  return films
 }
 
 /** Сколько шагов внутри каждого вызова субагента по загруженным: id вызова - число. */

@@ -100,7 +100,7 @@ export class MachineCommands {
     if ((view.state === 'paused') !== (seen === 'paused')) return fail('refused', 'computerMoved')
     if (action === 'stop' && view.call) return fail('refused', 'inCall')
 
-    return done(computerWire(computer.control(action)))
+    return done(computerWire(computer.control(action), computer.holding()))
   }
 
   /**

@@ -56,7 +56,13 @@ export class WindowLookSource implements SettingSource {
   }
 }
 
-const LOOK_PREFS = ['clockFormat', 'pasteCollapse', 'returnAfterComputer', 'authorName'] as const
+const LOOK_PREFS = [
+  'clockFormat',
+  'pasteCollapse',
+  'returnAfterComputer',
+  'recordWork',
+  'authorName',
+] as const
 const MODEL_PREFS = ['commitAi', 'trackerSortAi'] as const
 
 type Prefs = { value: () => IdePrefs; set: (patch: unknown) => Promise<unknown> }

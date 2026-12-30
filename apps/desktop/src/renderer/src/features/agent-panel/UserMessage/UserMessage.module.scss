@@ -91,6 +91,11 @@
 .token {
   display: contents;
 
+  // Зазор до плашки строкой выше, как в поле (_field-chip.scss).
+  &[data-line-start] [data-kind] {
+    margin-top: var(--space-1);
+  }
+
   &[data-picked] [data-kind],
   &[data-picked] > .pasteBlock {
     outline: var(--focus-ring-width) solid var(--color-focus);

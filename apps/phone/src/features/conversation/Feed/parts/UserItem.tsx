@@ -8,6 +8,9 @@ import styles from '../Feed.module.scss'
 import type { OpenPhoto } from '../Feed.types'
 import { flag, list, text, fields, canRewind } from '../Feed.utils'
 import { splitQuotes } from '../../../../lib/quotes.utils'
+import { CardText } from '../../../../shell/CardText/CardText'
+import { ForeignNumbersContext } from '../../../../shell/CardText/CardText.context'
+import { useForeignNumbers } from '../../../../shell/CardText/CardText.hooks'
 
 /**
  * Сообщение человека справа (сказанное голосом - с пометкой); фото - миниатюрами, что пришли из IDE. Миниатюра нажимается: фото
@@ -32,6 +35,7 @@ export const UserItem = ({
   // Сказано голосом в звонке (ADR 0104) - пометка, как у слов панели и подсказки посреди хода.
   const said = fields(item, 'voice') !== null
   const { quotes, body } = splitQuotes(text(item, 'text'))
+  const foreign = useForeignNumbers(body)
 
   return (
     <div className={styles.userRow}>
@@ -80,7 +84,13 @@ export const UserItem = ({
             {quote}
           </p>
         ))}
-        {body && <p className={styles.userText}>{body}</p>}
+        {body && (
+          <p className={styles.userText}>
+            <ForeignNumbersContext value={foreign}>
+              <CardText text={body} />
+            </ForeignNumbersContext>
+          </p>
+        )}
       </div>
     </div>
   )

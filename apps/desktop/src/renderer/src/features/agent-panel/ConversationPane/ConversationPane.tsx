@@ -10,6 +10,7 @@ import { Composer } from '../Composer/Composer'
 import { ComposerStatus } from '../ComposerStatus/ComposerStatus'
 import { ConversationDock } from '../ConversationDock/ConversationDock'
 import { Feed } from '../Feed/Feed'
+import { LivePanel } from '../LivePanel/LivePanel'
 import { RewindDialog } from '../RewindDialog/RewindDialog'
 import { SelectionMenu } from '../SelectionMenu/SelectionMenu'
 import { VoiceCallBar } from '../VoiceCallBar/VoiceCallBar'
@@ -47,6 +48,7 @@ export const ConversationPane = ({ project, conversation }: ConversationPaneProp
         className={styles.conversationPane}
         tabIndex={-1}
         onKeyDown={handleKeyDown}>
+        {conversation && <LivePanel key={conversation.id} conversationId={conversation.id} />}
         {isEmpty ? (
           <Welcome />
         ) : conversation ? (

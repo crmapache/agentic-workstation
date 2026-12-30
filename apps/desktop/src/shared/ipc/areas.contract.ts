@@ -47,6 +47,8 @@ import type { IdePrefsEventContract, IdePrefsInvokeContract } from './ide-prefs.
 import { IDE_PREFS_EVENTS, IDE_PREFS_CHANNELS } from './ide-prefs.contract'
 import type { InboxEventContract, InboxInvokeContract } from './inbox.contract'
 import { INBOX_EVENTS, INBOX_CHANNELS } from './inbox.contract'
+import type { LiveViewEventContract, LiveViewInvokeContract } from './live-view.contract'
+import { LIVE_VIEW_EVENTS, LIVE_VIEW_CHANNELS } from './live-view.contract'
 import type {
   LocalHistoryEventContract,
   LocalHistoryInvokeContract,
@@ -104,6 +106,7 @@ export type AreaInvokeContract = AgentInvokeContract &
   FsPathsInvokeContract &
   FileOpsInvokeContract &
   AttachmentsInvokeContract &
+  LiveViewInvokeContract &
   FavoritesInvokeContract &
   LocalHistoryInvokeContract &
   ProjectSyncInvokeContract &
@@ -143,6 +146,7 @@ export type AreaEventContract = AgentEventContract &
   ClaudeSearchEventContract &
   ProjectSyncEventContract &
   AttachmentsEventContract &
+  LiveViewEventContract &
   FavoritesEventContract &
   LocalHistoryEventContract &
   GitChangesEventContract &
@@ -185,6 +189,7 @@ export const AREA_CHANNELS = {
   ...FS_PATHS_CHANNELS,
   ...FILE_OPS_CHANNELS,
   ...ATTACHMENTS_CHANNELS,
+  ...LIVE_VIEW_CHANNELS,
   ...FAVORITES_CHANNELS,
   ...LOCAL_HISTORY_CHANNELS,
   ...PROJECT_SYNC_CHANNELS,
@@ -227,6 +232,7 @@ export const AREA_EVENTS = {
   ...CLAUDE_SEARCH_EVENTS,
   ...PROJECT_SYNC_EVENTS,
   ...ATTACHMENTS_EVENTS,
+  ...LIVE_VIEW_EVENTS,
   ...FAVORITES_EVENTS,
   ...LOCAL_HISTORY_EVENTS,
   ...GIT_CHANGES_EVENTS,

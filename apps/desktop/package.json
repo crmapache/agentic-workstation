@@ -1,7 +1,7 @@
 {
   "name": "@agentic-workstation/desktop",
   "productName": "Agentic Workstation",
-  "version": "0.1.117",
+  "version": "0.1.118",
   "private": true,
   "author": "crmapache",
   "description": "Лёгкая IDE для macOS: проекты, файлы, редактор и GUI провайдеров LLM",
@@ -35,6 +35,7 @@
     "@agentic-workstation/cloud-protocol": "workspace:*",
     "@agentic-workstation/feed-rules": "workspace:*",
     "@agentic-workstation/relay": "workspace:*",
+    "@agentic-workstation/live-view": "workspace:*",
     "@agentic-workstation/remote-protocol": "workspace:*",
     "@agentic-workstation/ui": "workspace:*",
     "@agentic-workstation/voice-audio": "workspace:*",

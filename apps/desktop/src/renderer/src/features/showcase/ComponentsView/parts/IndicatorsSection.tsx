@@ -29,6 +29,7 @@ import { useGrowthFlash } from '../../../../lib/growth-flash.hooks'
 import { splitPath } from '../../../../lib/path.utils'
 import { AgentPointerSpecimen } from './AgentPointerSpecimen'
 import { FileIconToneSpecimen } from './FileIconToneSpecimen'
+import { LiveScreenSpecimen } from './LiveScreenSpecimen'
 import { NoteLineSpecimen } from './NoteLineSpecimen'
 import { NoticeSpecimen } from './NoticeSpecimen'
 import { ServiceIconsSpecimen } from './ServiceIconsSpecimen'
@@ -168,6 +169,8 @@ export const IndicatorsSection = () => {
       <ServiceIconsSpecimen />
 
       <AgentPointerSpecimen />
+
+      <LiveScreenSpecimen />
 
       <Specimen label={t('specimens.kbd')}>
         {KBD_SAMPLES.map((keys) => (

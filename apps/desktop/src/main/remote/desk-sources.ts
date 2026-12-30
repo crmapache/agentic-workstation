@@ -66,6 +66,7 @@ export const wireDesk = (
     git: parts.git,
     computer: {
       view: () => computer.capsuleView(),
+      holding: () => computer.holding,
       control: (action) => computer.control(action),
     },
   }

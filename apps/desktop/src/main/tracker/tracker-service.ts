@@ -1,4 +1,6 @@
 import type { TrackerOp, TrackerBoard, TrackerCardRef, TrackerOutcome } from '@shared/tracker'
+import type { NumberedCard } from '@shared/tracker-card-numbers'
+import { numberedCardsOf } from '@shared/tracker-card-numbers'
 import type { TrackerAuthor, TrackerComment } from '@shared/tracker-comments'
 import type { TrackerSearchResult } from '@shared/tracker-search'
 
@@ -167,6 +169,11 @@ export class TrackerService {
     const spaceId = findSpace(this.book, place, await this.remoteFor(place.rootPath))
 
     return spaceId ? this.boardIn(place.rootPath, spaceId) : null
+  }
+
+  /** Карточки доски с номерами - для ссылок в чате (ADR 0313). Доску не заводит, как boardIfAny. */
+  async cardNumbers(place: TrackerPlace): Promise<NumberedCard[]> {
+    return numberedCardsOf(await this.boardIfAny(place))
   }
 
   /** Номер перемены трекера: телефон сверяет его, чтобы перечитать доску или задачи. */

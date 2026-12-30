@@ -13,6 +13,7 @@ import {
 } from './draft-clipboard.utils'
 import {
   appendChip,
+  appendLine,
   tokensText,
   composePrompt,
   messageDraftOf,
@@ -227,6 +228,21 @@ describe('черновик для модели', () => {
       { kind: 'chip', chip: { kind: 'quote', value: 'ref1' } },
       { kind: 'text', value: ' ' },
     ])
+  })
+
+  it('кусок своей строкой: перенос перед ним - только если строка начата', () => {
+    const chip = { kind: 'quote', value: 'ref1', text: 'Release now?' } as const
+    const line: DraftToken[] = [
+      { kind: 'chip', chip },
+      { kind: 'text', value: ' +' },
+    ]
+    const sent = (tokens: DraftToken[]) => tokensText(appendLine(tokens, line))
+
+    expect(sent([])).toBe('"Release now?" +')
+    expect(sent([{ kind: 'text', value: 'see' }])).toBe('see\n"Release now?" +')
+    expect(sent([{ kind: 'text', value: 'see\n' }])).toBe('see\n"Release now?" +')
+    expect(sent([{ kind: 'chip', chip }])).toBe('"Release now?"\n"Release now?" +')
+    expect(sent(line)).toBe('"Release now?" +\n"Release now?" +')
   })
 })
 

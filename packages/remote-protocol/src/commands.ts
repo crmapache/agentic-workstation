@@ -10,6 +10,7 @@ import { INBOX_ARGS, INBOX_LIMITS } from './inbox-commands'
 import { MACHINE_ARGS, MACHINE_LIMITS } from './machine-commands'
 import { PLANNING_ARGS, PLANNING_LIMITS } from './planning-commands'
 import { PLANNING_EDIT_ARGS, PLANNING_EDIT_LIMITS } from './planning-edit-commands'
+import { RECORDING_ARGS, RECORDING_LIMITS } from './recording-commands'
 import { SCENARIO_ARGS, SCENARIO_LIMITS, SCENARIO_IN_PARTS } from './scenario-commands'
 import { TASK_ARGS, TASK_LIMITS } from './task-commands'
 import { VAULT_ARGS, VAULT_LIMITS } from './vault-commands'
@@ -27,7 +28,8 @@ export { EFFORTS, IMAGE_TYPES, SEEN_RUN_STATES, PERMISSION_MODES } from './comma
  * и убрать коннектор, удалить worktree, прочитать секрет хранилища и ответ на приглашение
  * календаря. С ADR 0259 можно: задания, правка карточек трекера и источников календаря, «разрешать
  * всегда», закрыть, форкнуть и закрепить вкладку, закрыть очередь, Computer Use, ответы
- * уведомлений; с ADR 0260 - вписать значения в хранилище; с ADR 0261 - изменения и Commit and push.
+ * уведомлений; с ADR 0260 - вписать значения в хранилище; с ADR 0261 - изменения и Commit and push;
+ * с ADR 0311 - смотреть записи работы ИИ.
  */
 
 /**
@@ -44,6 +46,7 @@ export const COMMAND_ARGS = {
   ...PLANNING_EDIT_ARGS,
   ...VAULT_ARGS,
   ...GIT_ARGS,
+  ...RECORDING_ARGS,
 } as const
 
 export type CommandName = keyof typeof COMMAND_ARGS
@@ -69,6 +72,7 @@ export const COMMAND_LIMITS: Readonly<Record<CommandName, number>> = {
   ...PLANNING_EDIT_LIMITS,
   ...VAULT_LIMITS,
   ...GIT_LIMITS,
+  ...RECORDING_LIMITS,
 }
 
 /**

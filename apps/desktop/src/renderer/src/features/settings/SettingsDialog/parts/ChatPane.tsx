@@ -17,6 +17,7 @@ import { TextField } from '@agentic-workstation/ui/TextField'
 import styles from '../SettingsDialog.module.scss'
 import { clampPasteCollapse } from '../SettingsDialog.utils'
 import { useIdePrefs, useSetIdePrefs } from '../../../../state/ide-prefs.queries'
+import { RecordingsCard } from './RecordingsCard'
 import { ReturnCard } from './ReturnCard'
 import { SettingRow } from './SettingRow'
 
@@ -104,6 +105,7 @@ export const ChatPane = () => {
         </div>
       </Card>
       <ReturnCard />
+      <RecordingsCard />
     </Section>
   )
 }

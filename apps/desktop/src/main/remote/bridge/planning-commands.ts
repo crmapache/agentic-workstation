@@ -1,9 +1,11 @@
 import { basename } from 'node:path'
 
+import { numberedCardsOf } from '@shared/tracker-card-numbers'
 import { dateOfDay, todayNumber } from '@shared/tracker-repeat'
 import type { WorkspaceState } from '@shared/workspace'
 
 import type { Command } from '@agentic-workstation/remote-protocol/commands'
+import type { TrackerNumbersWire } from '@agentic-workstation/remote-protocol/planning-wire-types'
 
 import type { TrackerPlace } from '../../tracker/tracker-spaces'
 import type { BridgePorts, PlanningSources } from './bridge-ports'
@@ -67,6 +69,8 @@ export class PlanningCommands {
         return this.board(sources, command.args.projectKey)
       case 'tracker.card':
         return this.card(sources, command.args.projectKey, command.args.cardId)
+      case 'tracker.numbers':
+        return this.numbers(sources, command.args.projectKey)
       case 'tracker.tasks':
         return this.tasks(sources)
     }
@@ -115,6 +119,22 @@ export class PlanningCommands {
     const fitted = fitBoard(boardWire(board, clock, today), today, READ_BUDGET, this.redact())
 
     return fitted ? done(fitted) : fail('failed', 'tooBig')
+  }
+
+  /**
+   * Номера карточек доски для ссылок в разговоре (ADR 0313) - без заголовков: подсказки под пальцем
+   * нет, и кадра хватает на тысячи карточек.
+   */
+  private async numbers(sources: PlanningSources, projectKey: string): Promise<Outcome> {
+    const place = this.placeOf(projectKey)
+
+    if (!place) return fail('notFound')
+
+    const cards = numberedCardsOf(await sources.tracker.boardIfAny(place))
+
+    return done({
+      cards: cards.map(({ number, id }) => ({ number, id })),
+    } satisfies TrackerNumbersWire)
   }
 
   /**

@@ -73,6 +73,21 @@ afterEach(() => {
   document.body.replaceChildren()
 })
 
+describe('пометка чипа в начале строки', () => {
+  it('стоит у чипа под другой строкой и уходит вместе с переносом', () => {
+    const { root, isChip } = fieldOf(null, ' +\n', null)
+    const marks = () =>
+      [...root.children].map((chip) => chip.hasAttribute('data-line-start')).join(' ')
+
+    anchorLineStarts(root, isChip)
+    expect(marks()).toBe('false true')
+
+    root.childNodes[1]!.textContent = ' + '
+    anchorLineStarts(root, isChip)
+    expect(marks()).toBe('false false')
+  })
+})
+
 describe('опора каретки перед чипом в начале строки', () => {
   it('ставится только перед чипом, который начинает не первую строку', () => {
     const { root, isChip } = fieldOf(null, ' first\n', null, ' mid ', null, '\n', null)

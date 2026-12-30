@@ -53,6 +53,28 @@ export const useTrackerBoard = (agentId: string, projectKey: string) => {
   })
 }
 
+/**
+ * id карточек доски проекта по номеру - для ссылок в разговоре (ADR 0313). projectKey пуст - разговора
+ * ещё нет, запроса тоже. IDE старше команды отказывает: ссылок нет, номера остаются текстом.
+ */
+export const useCardNumbers = (agentId: string, projectKey: string) => {
+  const client = useClient()
+  const revisions = usePlanningRevisions(agentId)
+
+  return useQuery({
+    queryKey: queryKeys.trackerNumbers(agentId, projectKey, revisions?.tracker ?? -1),
+    queryFn:
+      revisions && projectKey
+        ? async (): Promise<ReadonlyMap<number, string>> => {
+            const { cards } = await commandData(client, agentId, 'tracker.numbers', { projectKey })
+
+            return new Map(cards.map(({ number, id }) => [number, id]))
+          }
+        : skipToken,
+    placeholderData: keepPreviousData,
+  })
+}
+
 /** Карточка целиком; cardId пуст - карточки ещё нет (новая с телефона, ADR 0259), запроса нет. */
 export const useTrackerCard = (agentId: string, projectKey: string, cardId: string) => {
   const client = useClient()

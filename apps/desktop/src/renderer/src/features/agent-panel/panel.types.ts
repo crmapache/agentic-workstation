@@ -15,6 +15,7 @@ import type {
   ModelSwitchFeedItem,
 } from '@shared/conversation-feed'
 import type { ProviderId } from '@shared/providers'
+import type { Recording } from '@shared/recordings'
 import type { SoundEvent } from '@shared/sounds'
 import type { Project } from '@shared/workspace'
 
@@ -44,6 +45,8 @@ export type FeedRow =
   | { kind: 'page'; id: string; item: ToolFeedItem; artifactId: string }
   /** Файл, который ИИ проверил, чтобы приложить людям (ADR 0302): человек видит, что уйдёт. */
   | { kind: 'file'; id: string; item: ToolFeedItem; attachmentId: string }
+  /** Запись того, что ИИ делал в браузере и на экране (ADR 0311): под последним таким вызовом. */
+  | { kind: 'recording'; id: string; item: ToolFeedItem; recording: Recording }
   | { kind: 'question'; id: string; item: ToolFeedItem }
   | { kind: 'turn'; id: string; item: TurnFeedItem }
   | { kind: 'notice'; id: string; item: NoticeFeedItem }

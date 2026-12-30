@@ -107,6 +107,9 @@
 .pointed {
   outline: var(--focus-ring-width) solid var(--color-focus);
   outline-offset: var(--focus-ring-width);
+
+  // Доска листает к ней вбок с запасом: вплотную к краю обводка была бы срезана.
+  scroll-margin-inline: var(--space-4);
 }
 
 .dragging {

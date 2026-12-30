@@ -1,12 +1,12 @@
 import { create } from 'zustand'
 import type { StoreApi, UseBoundStore } from 'zustand'
 
-import type { DraftChip } from '@shared/message-draft'
+import type { DraftChip, DraftToken } from '@shared/message-draft'
 import type { ProviderId } from '@shared/providers'
 
 import { usePanelProvider } from '../../state/panel-provider.context'
 import type { ComposerDraft } from './draft.types'
-import { applyDraft, insertFieldChip } from './field-bus'
+import { applyDraft, insertFieldChip, insertFieldLine } from './field-bus'
 import { MENU_PARENT } from './panel.constants'
 import type { MenuState, MenuScreen, TabClosing, ChatDeletion, RewindTarget } from './panel.types'
 
@@ -25,6 +25,11 @@ type PanelStore = {
    * цитата из ленты (Quote), кусок файла из редактора (Send to Chat).
    */
   insertChip: (key: string, chip: DraftChip) => void
+  /**
+   * Куски в поле разговора отдельной строкой, своим шагом отмены, и клавиатура полю: цитата из
+   * ленты с плюсом или минусом - ответ на пункт списка.
+   */
+  insertLine: (key: string, tokens: readonly DraftToken[]) => void
   /** Сообщение, к которому открыт диалог отката. */
   rewindTarget: RewindTarget | null
   openRewind: (target: RewindTarget) => void
@@ -73,6 +78,10 @@ const createPanelStore = () =>
     },
     insertChip: (key, chip) => {
       insertFieldChip(key, chip)
+      set((state) => ({ focusRequest: state.focusRequest + 1 }))
+    },
+    insertLine: (key, tokens) => {
+      insertFieldLine(key, tokens)
       set((state) => ({ focusRequest: state.focusRequest + 1 }))
     },
     rewindTarget: null,

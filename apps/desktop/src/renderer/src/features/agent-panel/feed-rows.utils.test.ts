@@ -2,9 +2,11 @@ import { structuredPatch } from 'diff'
 import { it, expect, describe } from 'vitest'
 
 import type { FeedItem, ToolAction, ToolFeedItem } from '@shared/conversation-feed'
+import type { Recording } from '@shared/recordings'
 
 import { diffStats, rowsFromPatch } from './diff.utils'
 import { sameRow, rowIdOfItem, savedPageId, buildFeedRows, checkedFileId } from './feed-rows.utils'
+import type { FeedRow } from './panel.types'
 import { formatTokens, relativePath, touchesFiles, formatDuration } from './panel.utils'
 
 /** Вид действия по имени - как его поставил бы драйвер Claude. */
@@ -279,5 +281,48 @@ describe('страница артефакта в ленте', () => {
         result: { text: '{"link":"aw://artifact/p"}', isError: false, truncated: false },
       }),
     ).toBeNull()
+  })
+})
+
+describe('записи работы в ленте (ADR 0311)', () => {
+  const film = (id: string, anchor: string): Recording => ({
+    id,
+    projectPath: '/p',
+    anchor,
+    sources: ['browser'],
+    title: '',
+    host: 'renfe.com',
+    startedAt: 0,
+    durationMs: 5000,
+    poster: [0, 1],
+    isAvailable: true,
+  })
+
+  it('стоит под своим вызовом и разрывает группу; у субагента - под его карточкой', () => {
+    const items = [
+      tool('a', 'Read'),
+      tool('b', 'click'),
+      tool('c', 'Grep'),
+      tool('agent', 'Task'),
+      tool('inner', 'click', 'agent'),
+    ]
+    const rows = buildFeedRows(items, [film('r1', 'b'), film('r2', 'inner'), film('r3', 'gone')])
+
+    expect(rows.map((row) => row.id)).toEqual([
+      'group:a',
+      'recording:r1',
+      'group:c',
+      'agent',
+      'recording:r2',
+    ])
+  })
+
+  it('файл пропал - строка перерисуется, хотя вызов тот же', () => {
+    const before = film('r1', 'b')
+    const item = tool('b', 'click')
+    const row = (recording: Recording): FeedRow => ({ kind: 'recording', id: 'r', item, recording })
+
+    expect(sameRow(row(before), row(before))).toBe(true)
+    expect(sameRow(row(before), row({ ...before, isAvailable: false }))).toBe(false)
   })
 })

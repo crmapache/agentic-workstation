@@ -19,7 +19,7 @@ export const fakeDesk = (parts: Partial<DeskSources> = {}): DeskPort => ({
     tasks: parts.tasks ?? (missing('tasks') as DeskSources['tasks']),
     vault: parts.vault ?? (missing('vault') as DeskSources['vault']),
     git: parts.git ?? (missing('git') as DeskSources['git']),
-    computer: parts.computer ?? { view: () => null, control: () => null },
+    computer: parts.computer ?? { view: () => null, holding: () => null, control: () => null },
   },
   tasks: 1,
   vault: 1,

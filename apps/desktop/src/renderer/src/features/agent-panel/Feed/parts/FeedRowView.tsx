@@ -11,6 +11,7 @@ import { NoticeRow } from '../../NoticeRow/NoticeRow'
 import { PageRow } from '../../PageRow/PageRow'
 import { PlanCard } from '../../PlanCard/PlanCard'
 import { QuestionCard } from '../../QuestionCard/QuestionCard'
+import { RecordingCard } from '../../RecordingCard/RecordingCard'
 import { ShellCard } from '../../ShellCard/ShellCard'
 import { ThinkingRow } from '../../ThinkingRow/ThinkingRow'
 import { ToolGroup } from '../../ToolGroup/ToolGroup'
@@ -44,6 +45,8 @@ export const FeedRowView = memo(
         return <PageRow artifactId={row.artifactId} />
       case 'file':
         return <CheckedFileCard id={row.attachmentId} />
+      case 'recording':
+        return <RecordingCard recording={row.recording} />
       case 'question':
         return <QuestionCard tool={row.item} />
       case 'turn':

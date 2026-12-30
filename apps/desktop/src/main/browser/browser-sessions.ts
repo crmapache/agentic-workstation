@@ -83,6 +83,8 @@ export type HeldTab = {
   /** Сколько вводов секрета идёт прямо сейчас и в какие поля их вводили (secret-fields.ts). */
   secretTyping?: number
   secretRefs?: Set<string>
+  /** Сколько снимков страницы идёт сейчас: их кадры в живую картинку не попадают (browser-live.ts). */
+  shooting?: number
   /** Файлы, положенные в поле загрузки с начала черновика, - путь и версия (ADR 0240). */
   attachedFiles?: AttachedFile[] | undefined
 }

@@ -97,7 +97,10 @@ export const startTracker = async (setup: {
     book,
     events: {
       onBoard: (board) => broadcast('tracker:changed', board),
-      onChange: () => changed?.(),
+      onChange: () => {
+        broadcast('tracker:touched', undefined)
+        changed?.()
+      },
     },
     // Срок архива и запуск в срок - после сверки с облаком: по устаревшей копии машина удалила бы
     // проект, который на другой машине уже вернули, или запустила бы уже сделанное там.

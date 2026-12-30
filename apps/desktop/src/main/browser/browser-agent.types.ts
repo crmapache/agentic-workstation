@@ -1,3 +1,4 @@
+import type { BrowserLive } from './browser-live'
 import type { ProfileOpening } from './chrome-profiles'
 import type { Motion } from './human-motion'
 import type { LiveTalk } from './live-talk'
@@ -40,4 +41,6 @@ export type AgentOptions = {
   openProfile?: ((name: string) => Promise<ProfileOpening>) | undefined
   /** Разговор голосом: его вкладки ждут конца звонка, а не реплики (ADR 0273). */
   talk?: LiveTalk | undefined
+  /** Живая картинка вкладки для окошка в чате (ADR 0310). */
+  live?: BrowserLive | undefined
 }

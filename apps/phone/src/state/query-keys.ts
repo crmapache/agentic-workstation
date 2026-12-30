@@ -37,6 +37,8 @@ export const queryKeys = {
     ['trackerBoard', agentId, projectKey, revision] as const,
   trackerCard: (agentId: string, projectKey: string, cardId: string, revision: number) =>
     ['trackerCard', agentId, projectKey, cardId, revision] as const,
+  trackerNumbers: (agentId: string, projectKey: string, revision: number) =>
+    ['trackerNumbers', agentId, projectKey, revision] as const,
   trackerTasks: (agentId: string, revision: number) => ['trackerTasks', agentId, revision] as const,
   /** Источники календаря с полями формы (ADR 0259): перечитываются с версией календаря. */
   calendarSources: (agentId: string, revision: number) =>
@@ -49,6 +51,9 @@ export const queryKeys = {
   jobRun: (agentId: string, runId: string, revision: number) =>
     ['jobRun', agentId, runId, revision] as const,
   jobLog: (agentId: string, runId: string) => ['jobLog', agentId, runId] as const,
+  /** Записи работы ИИ в разговоре (ADR 0311): знак записей - из состояния разговора. */
+  recordings: (agentId: string, conversationId: string, print: string) =>
+    ['recordings', agentId, conversationId, print] as const,
   /** Записи хранилища (ADR 0260): номер перемены хранилища - из инвентаря (desk.vault). */
   vault: (agentId: string, projectKey: string, revision: number) =>
     ['vault', agentId, projectKey, revision] as const,

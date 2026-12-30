@@ -24,6 +24,7 @@ const capsuleOf = (start: CapsuleView | null) => {
   const pressed: CapsuleAction[] = []
   const computer = {
     view: () => state.view,
+    holding: () => (state.view ? 'c1' : null),
     control: (action: CapsuleAction) => {
       pressed.push(action)
 
@@ -57,6 +58,7 @@ describe('Computer Use с телефона (ADR 0259)', () => {
         project: 'secret-client',
         said: 'Open {project}/report.html in Safari',
         inCall: false,
+        conversationId: 'c1',
       },
     })
   })

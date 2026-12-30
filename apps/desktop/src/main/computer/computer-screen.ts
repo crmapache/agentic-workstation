@@ -34,6 +34,13 @@ export const listDisplays = (): Display[] => {
   }))
 }
 
+/** Дисплей, на котором сейчас курсор; пропал - null. */
+export const displayAtCursor = (): Display | null => {
+  const { id } = screen.getDisplayNearestPoint(screen.getCursorScreenPoint())
+
+  return listDisplays().find((display) => display.id === id) ?? null
+}
+
 /** Дисплеи по порядку для модели: главный - 1, остальные - слева направо. */
 export const orderedDisplays = (): Display[] =>
   listDisplays().sort(
@@ -46,6 +53,17 @@ export const displayNumberOf = (displayId: number): number | null => {
   const at = orderedDisplays().findIndex((display) => display.id === displayId)
 
   return at < 0 ? null : at + 1
+}
+
+type GrabListener = (display: Display, image: NativeImage) => void
+
+const grabListeners = new Set<GrabListener>()
+
+/** Слышать каждый снимок экрана (живая картинка, ADR 0310); ответ - перестать. */
+export const onGrab = (listener: GrabListener): (() => void) => {
+  grabListeners.add(listener)
+
+  return () => grabListeners.delete(listener)
 }
 
 /**
@@ -65,6 +83,8 @@ const grab = async (display: Display, size: { width: number; height: number }) =
   }
 
   if (source.thumbnail.isEmpty()) throw new ComputerError('no-access', NO_PICTURE)
+
+  for (const listener of grabListeners) listener(display, source.thumbnail)
 
   return source.thumbnail
 }
@@ -122,6 +142,10 @@ const knownAnimations = new Map<string, Map<number, number>>()
 /** Кадр дисплея размера снимка - точка отсчёта перед действием (ADR 0216). */
 export const grabFrame = async (display: Display): Promise<Frame> =>
   frameOf(await grab(display, shotSize(display.bounds)))
+
+/** Снять дисплей ради живой картинки: сам снимок уходит слушателям (onGrab). */
+export const grabForLive = (display: Display): Promise<unknown> =>
+  grab(display, shotSize(display.bounds))
 
 /**
  * Промежуток между кадрами ожидания: снимок стоит около 35 мс (замер ADR 0216), чаще - лишняя

@@ -15,6 +15,8 @@ export type ComputerWire = {
   project: string
   said: string
   inCall: boolean
+  /** Разговор, который держит экран: у него полоса - в живом окошке. Нет поля - IDE старше. */
+  conversationId?: string | null | undefined
 }
 
 /**

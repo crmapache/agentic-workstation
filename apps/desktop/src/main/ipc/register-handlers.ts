@@ -18,6 +18,7 @@ import type { HarnessService } from '../harness/harness-service'
 import type { LocalHistory } from '../history/local-history'
 import type { IdePrefsService } from '../ide-prefs/ide-prefs-service'
 import type { InboxService } from '../inbox/inbox-service'
+import type { LiveRuntime } from '../live-view/live-setup'
 import type { MemorySaverService } from '../memory-saver/memory-saver-service'
 import type { OpenModelsService } from '../opencode/opencode-service'
 import type { RemoteService } from '../remote/remote-service'
@@ -66,6 +67,7 @@ import type { InvokeHandlers } from './handle'
 import { createHarnessHandlers } from './harness-handlers'
 import { createIdePrefsHandlers } from './ide-prefs-handlers'
 import { createInboxHandlers } from './inbox-handlers'
+import { createLiveViewHandlers } from './live-view-handlers'
 import { createLocalHistoryHandlers } from './local-history-handlers'
 import { createMemorySaverHandlers } from './memory-saver-handlers'
 import { createOpenModelsHandlers } from './open-models-handlers'
@@ -93,6 +95,7 @@ type Services = HandlerContext & {
   /** Избранное проектов (ADR 0266): вид Favorites левой панели. */
   favorites: FavoritesService
   attachments: AttachmentsRuntime
+  live: LiveRuntime
   updates: UpdateService
   search: SearchService
   claude: ClaudeService
@@ -181,6 +184,7 @@ export const createInvokeHandlers = (services: Services): InvokeHandlers => {
     ...createFileOpsHandlers(workspace, services.files),
     ...createFavoritesHandlers(workspace, services.favorites),
     ...createAttachmentsHandlers(services.attachments),
+    ...createLiveViewHandlers(services.live),
     ...createLocalHistoryHandlers(workspace, history),
     ...createSoundsHandlers(services.sounds),
     ...createMemorySaverHandlers(services.memorySaver),

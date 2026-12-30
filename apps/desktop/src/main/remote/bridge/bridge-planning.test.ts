@@ -189,6 +189,18 @@ describe('трекер с телефона (ADR 0232)', () => {
     })
   })
 
+  it('номера карточек для ссылок в разговоре (ADR 0313): без заголовков; доски нет - пусто', async () => {
+    const { command, planning } = planningSetup()
+    const cards = [cardOf({ id: 'a', number: 702 }), cardOf({ id: 'b', number: null })]
+
+    planning.boards.set(PROJECT_PATH, boardOf(PROJECT_PATH, cards))
+
+    expect(dataOf(await command('tracker.numbers', { projectKey: KEY }))).toEqual({
+      cards: [{ number: 702, id: 'a' }],
+    })
+    expect(dataOf(await command('tracker.numbers', { projectKey: RECENT }))).toEqual({ cards: [] })
+  })
+
   it('доска не влезла: уходят сделанные - сначала из потоков без сегодняшней колонки', async () => {
     const { command, planning } = planningSetup()
     const today = dateOfDay(todayNumber(Date.now()))

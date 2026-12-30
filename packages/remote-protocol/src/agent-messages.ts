@@ -1,5 +1,6 @@
 import type { DeskWire } from './desk-wire-types'
 import type { InboxSummaryWire } from './inbox-wire-types'
+import type { LiveWire } from './live-wire-types'
 import type { PlanningRevisions } from './planning-wire-types'
 import type {
   Machine,
@@ -247,6 +248,13 @@ export type VoiceEvent =
 
 export type VoiceMessage = Versioned & { k: 'voice'; event: VoiceEvent }
 
+/** Что в окошке живой картинки разговора (ADR 0310); null - окошка нет. */
+export type LiveMessage = Versioned & {
+  k: 'live'
+  conversationId: string
+  view: LiveWire | null
+}
+
 export type AgentMessage =
   | InventoryMessage
   | FeedSnapshotMessage
@@ -261,6 +269,7 @@ export type AgentMessage =
   | PongMessage
   | Revoked
   | VoiceMessage
+  | LiveMessage
 
 export type AgentMessageKind = AgentMessage['k']
 
@@ -278,6 +287,7 @@ const AGENT_KINDS: ReadonlySet<string> = new Set<AgentMessageKind>([
   'pong',
   'revoked',
   'voice',
+  'live',
 ])
 
 const HANDSHAKE_KINDS: ReadonlySet<string> = new Set<HandshakeReply['k']>([

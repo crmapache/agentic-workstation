@@ -256,6 +256,11 @@ export type ConversationWire = ConversationSummary & {
    * нет); нет поля - IDE старше.
    */
   usage?: UsageWire | null | undefined
+  /**
+   * Знак записей работы ИИ в этом разговоре (ADR 0311): сменился - телефон перечитывает их
+   * (recordings.list). Нет поля - IDE старше или записей нет.
+   */
+  recordings?: string | undefined
 }
 
 /**

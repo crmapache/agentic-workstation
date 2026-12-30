@@ -2,12 +2,14 @@ import type { AgentMessage } from '@agentic-workstation/remote-protocol/agent-me
 
 import type { CommandDesk } from './command-desk'
 import type { Handshakes } from './handshakes'
+import type { LiveWatch } from './live-watch'
 import type { MachineSession } from './machine-session'
 import type { WatchDesk } from './watch-desk'
 
 /** Кто занимается словами IDE в ядре телефона. */
 export type AgentRoutes = {
   watches: WatchDesk
+  live: LiveWatch
   commands: CommandDesk
   handshakes: Handshakes
   /** Посланное могло пропасть: список, подписки и команды - заново (RemoteClient). */
@@ -38,6 +40,9 @@ export const routeAgentMessage = (
       break
     case 'conversationGone':
       routes.watches.gone(agentId, message.conversationId)
+      break
+    case 'live':
+      routes.live.told(agentId, message)
       break
     case 'result':
       routes.commands.result(message)

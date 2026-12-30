@@ -50,6 +50,11 @@ type TrackerStore = {
    * уведомления - закрыл окно и видишь карточку там, где она стоит.
    */
   showCard: (projectPath: string, listId: string, cardId: string) => void
+  /**
+   * Показать карточку без её окна (номер в чате, ADR 0313): её вкладка, место на доске и обводка до
+   * следующего нажатия.
+   */
+  pointOut: (projectPath: string, listId: string, cardId: string) => void
   /** Подсветить карточку на её новом месте: ей сменили день, и она уехала из-под руки. */
   light: (cardId: string) => void
   endReveal: () => void
@@ -101,6 +106,11 @@ export const useTrackerStore = create<TrackerStore>()(
           activeByPath: { ...state.activeByPath, [projectPath]: listId },
           reveal: { cardId },
           editor: { kind: 'card', cardId },
+        })),
+      pointOut: (projectPath, listId, cardId) =>
+        set((state) => ({
+          activeByPath: { ...state.activeByPath, [projectPath]: listId },
+          reveal: { cardId, held: true },
         })),
       light: (cardId) => set({ reveal: { cardId, still: true } }),
       endReveal: () => set({ reveal: null }),

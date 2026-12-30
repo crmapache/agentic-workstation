@@ -1,16 +1,15 @@
 import { effortLevelOf } from '@shared/conversation'
 import type { ConversationOptions } from '@shared/conversation'
 import type { ProviderId } from '@shared/providers'
-import { worksUnattended } from '@shared/providers'
 
 import { numberArg, stringArg, ArgumentError } from '../native-tools'
 import type { NativeTool } from '../native-tools'
 import type { PanelPort, WorkstationPorts } from '../../../workstation/workstation-link'
+import { deliver, WHEN_ARG, deliveryArg } from './conversation-delivery'
 import { ownerOf, feedText, conversationView } from './conversation-views'
 import {
   timeOf,
   callerOf,
-  CHAT_ONLY,
   projectOf,
   listScopeOf,
   PROJECT_ARG,
@@ -41,24 +40,6 @@ const optionsOf = (args: Record<string, unknown>): ConversationOptions => {
   if (effortWord && !effort) throw new ArgumentError(`No effort level ${effortWord}.`)
 
   return { ...(model && { model }), ...(effort && { effort }) }
-}
-
-/**
- * Сообщение разговору: свободному - сразу, занятому ходом или вопросом - в его очередь, она уйдёт
- * после хода. Посреди чужого хода или вопроса оно ответило бы за человека.
- */
-const deliver = async (port: PanelPort, conversationId: string, text: string) => {
-  // Сообщение от агента - не от человека: Antigravity его не берёт (ADR 0094).
-  if (!worksUnattended(port.provider)) throw new ArgumentError(CHAT_ONLY)
-
-  const conversation = port.getState().conversations.find((one) => one.id === conversationId)
-  const free = conversation?.status === 'idle' && !conversation.pending
-  const message = { text, images: [] }
-
-  if (free) await port.send(conversationId, message)
-  else await port.enqueue(conversationId, message)
-
-  return free ? 'sent' : 'queued until its turn ends'
 }
 
 /** Разговоры панелей провайдеров: список, чтение, новый или прошлый, сообщение, стоп. */
@@ -177,7 +158,7 @@ export const CONVERSATION_TOOLS: NativeTool<WorkstationPorts>[] = [
       if (!id) throw new ArgumentError(`No past conversation ${sessionId} in this project.`)
 
       const message = stringArg(args, 'message')
-      const delivered = message ? await deliver(port, id, message) : null
+      const delivered = message ? await deliver(port, id, message, 'now') : null
 
       return { conversationId: id, provider: port.provider, project: path, message: delivered }
     },
@@ -185,11 +166,15 @@ export const CONVERSATION_TOOLS: NativeTool<WorkstationPorts>[] = [
   {
     name: 'send_message',
     description:
-      'Send a message to another open conversation as if the person typed it. A busy conversation (running or waiting on the person) gets it in its queue, sent when its turn ends.',
+      'Send a message to another open conversation as if the person typed it. By default it goes now: a running conversation reads it at its next step, without stopping its work. when: "queue" - for what should wait until its turn ends. The answer says where the message went: a conversation that waits on the person, or a provider that takes no messages mid-turn, gets it in its queue either way.',
     access: 'write',
     inputSchema: {
       type: 'object',
-      properties: { conversation_id: { type: 'string' }, text: { type: 'string' } },
+      properties: {
+        conversation_id: { type: 'string' },
+        text: { type: 'string' },
+        when: WHEN_ARG,
+      },
       required: ['conversation_id', 'text'],
     },
     run: async (args, ports, call) => {
@@ -199,7 +184,9 @@ export const CONVERSATION_TOOLS: NativeTool<WorkstationPorts>[] = [
         throw new ArgumentError('This is your own conversation: just go on.')
       }
 
-      return { message: await deliver(port, conversation.id, stringArg(args, 'text', true)) }
+      const text = stringArg(args, 'text', true)
+
+      return { message: await deliver(port, conversation.id, text, deliveryArg(args)) }
     },
   },
   {

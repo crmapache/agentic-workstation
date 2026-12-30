@@ -7,6 +7,7 @@ import { BrowserChecks } from '../../../browser/browser-checks'
 import type { BrowserChecksLink } from '../../../browser/browser-checks'
 import { BrowserError } from '../../../browser/browser-error'
 import type { HubPort } from '../../../browser/browser-hub'
+import type { BrowserLive } from '../../../browser/browser-live'
 import type { ProfileOpening } from '../../../browser/chrome-profiles'
 import type { LiveTalk } from '../../../browser/live-talk'
 import { KeyComboError } from '../../../browser/page-keys'
@@ -81,10 +82,10 @@ export const createBrowserSource = (
   openProfile?: (name: string) => Promise<ProfileOpening>,
   secrets: SecretsLink | null = null,
   checks: { link: BrowserChecksLink; usable: (projectPath: string) => boolean } | null = null,
-  talk?: LiveTalk,
+  bridge: { talk?: LiveTalk | undefined; live?: BrowserLive | undefined } = {},
   attachments?: AttachmentLink | null,
 ): NativeSource<BrowserAgent> => {
-  const agent = new BrowserAgent(hub, { projectProfile, openProfile, talk })
+  const agent = new BrowserAgent(hub, { projectProfile, openProfile, ...bridge })
   // Проверки заданий читают вкладки тем же агентом (ADR 0241): его сессии и сводка расширению.
   const reader = checks && new BrowserChecks(agent, checks.usable)
 

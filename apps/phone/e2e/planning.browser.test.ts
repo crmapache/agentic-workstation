@@ -6,7 +6,7 @@ import { chromium } from 'playwright-core'
 import { it, expect, afterAll, describe, beforeAll } from 'vitest'
 
 import { fakeDesk } from '../../desktop/src/main/remote/__fixtures__/fake-desk'
-import { QUEUE, PROJECT_PATH } from '../../desktop/src/main/remote/__fixtures__/fake-ide'
+import { QUEUE, itemOf, PROJECT_PATH } from '../../desktop/src/main/remote/__fixtures__/fake-ide'
 import {
   cardOf,
   boardOf,
@@ -292,5 +292,30 @@ describe('календарь и трекер на телефоне', () => {
     await shotOf(page)('tracker-week')
     await weeks.getByRole('button').first().click()
     await page.getByRole('button', { name: /Old errand/ }).waitFor()
+  }, 60_000)
+
+  it('номер карточки в разговоре (ADR 0313) открывает её; пул-реквест и чужой номер - текст', async () => {
+    planning.boards.set(
+      PROJECT_PATH,
+      boardOf(PROJECT_PATH, [
+        cardOf({ id: 'n-bank', number: 420, title: 'Call the bank' }),
+        cardOf({ id: 'n-other', number: 77, title: 'Not that one' }),
+      ]),
+    )
+    planning.revisions.tracker += 1
+    await page.goto(ide.pageUrl)
+    await page.getByRole('button', { name: /secret-client/ }).click()
+    await page.getByRole('button', { name: /Fix the login bug/ }).click()
+    await page.getByText('Hi! How can I help?').waitFor()
+    ide.push(itemOf('a-card', 'Осталась **#420**, влит PR #77, а #999 не с этой доски.'))
+
+    await page.getByText(/не с этой доски/).waitFor()
+    // Номера с доски едут отдельной командой: ссылка встаёт, когда они приехали.
+    await expect.poll(() => page.getByRole('link').allInnerTexts()).toEqual(['#420'])
+    await shotOf(page)('chat-card-link')
+    await page.getByRole('link', { name: '#420' }).click()
+    await page.getByRole('heading', { name: 'Call the bank' }).waitFor()
+    await page.getByRole('button', { name: 'Back' }).click()
+    await page.getByText(/не с этой доски/).waitFor()
   }, 60_000)
 })

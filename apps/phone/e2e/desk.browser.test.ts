@@ -46,6 +46,7 @@ beforeAll(async () => {
   ide.ide.ports.desk = fakeDesk({
     computer: {
       view: () => capsule.view,
+      holding: () => null,
       control: (action) => {
         pressed.push(action)
 
@@ -86,7 +87,7 @@ describe('стол IDE на телефоне', () => {
     await page.goto(ide.pairingUrl())
     await page.getByRole('button', { name: 'Pair' }).click()
     await ide.approve()
-    await page.getByText('Claude in secret-client is using the screen').first().waitFor()
+    await page.getByText('Claude is using the screen').first().waitFor()
     await shot('desk-computer')
 
     await page.getByRole('button', { name: 'Pause' }).first().click()

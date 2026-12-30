@@ -4,6 +4,8 @@ import type { MathToken } from '@agentic-workstation/feed-rules/markdown-lexer'
 
 import styles from '../Markdown.module.scss'
 import { safeHref, inlineTokens } from '../Markdown.utils'
+import { CardText } from '../../CardText/CardText'
+import { ForeignNumbersContext } from '../../CardText/CardText.context'
 import { Formula } from '../../Formula/Formula'
 import { PathText } from '../../PathText/PathText'
 
@@ -41,9 +43,12 @@ const Inline = ({ token }: { token: Token }) => {
       const link = token as Tokens.Link
       const href = safeHref(link.href)
 
+      // Номер карточки в подписи ссылки своей ссылкой не становится: нажатие у них одно.
       return href ? (
         <a className={styles.link} href={href} target="_blank" rel="noopener noreferrer">
-          <MarkdownInline tokens={link.tokens} />
+          <ForeignNumbersContext value={null}>
+            <MarkdownInline tokens={link.tokens} />
+          </ForeignNumbersContext>
         </a>
       ) : (
         <MarkdownInline tokens={link.tokens} />
@@ -65,7 +70,11 @@ const Inline = ({ token }: { token: Token }) => {
     case 'text': {
       const text = token as Tokens.Text
 
-      return text.tokens ? <MarkdownInline tokens={text.tokens} /> : <PathText text={text.text} />
+      return text.tokens ? (
+        <MarkdownInline tokens={text.tokens} />
+      ) : (
+        <CardText text={text.text}>{(words) => <PathText text={words} />}</CardText>
+      )
     }
     case 'escape':
       return (token as Tokens.Escape).text

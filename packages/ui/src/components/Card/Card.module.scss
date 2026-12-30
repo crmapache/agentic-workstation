@@ -19,6 +19,11 @@
   padding: var(--space-3) var(--space-4) 0;
 }
 
+// Шапка в одну строку: кнопки бывают выше её (под палец на телефоне) - подпись по их середине.
+.oneLine {
+  align-items: center;
+}
+
 .heading {
   display: flex;
   flex-direction: column;
@@ -187,6 +192,11 @@
 
   .body {
     padding: var(--space-1-5) var(--space-3) var(--space-3);
+  }
+
+  // Без шапки поле сверху - как снизу: малое место между шапкой и телом тут ни при чём.
+  .body:first-child {
+    padding-top: var(--space-3);
   }
 
   .footer {

@@ -5,6 +5,7 @@ import { pointScale, notePicture } from './page-point'
 import { planArea, planPage, planView, JPEG_QUALITIES, SHOT_MAX_BASE64 } from './screenshot-plan'
 import type { Rect, ShotPlan, ShotMetrics } from './screenshot-plan'
 import { isSameScale } from './view-scale'
+import { whileShooting } from './while-shooting'
 
 /**
  * Картинка вкладки для модели (ADR 0040, 0301): видимая часть, вся страница сверху или область
@@ -65,7 +66,10 @@ const metricsOf = async (page: Page): Promise<ShotMetrics> => {
 }
 
 /** Снять по плану. PNG тяжелее 4.5 МБ в base64 переснимается в JPEG. */
-const capture = async (page: Page, plan: ShotPlan): Promise<Omit<Shot, 'note'>> => {
+const capture = (page: Page, plan: ShotPlan): Promise<Omit<Shot, 'note'>> =>
+  whileShooting(page.tab, () => takePicture(page, plan))
+
+const takePicture = async (page: Page, plan: ShotPlan): Promise<Omit<Shot, 'note'>> => {
   const take = async (format: 'png' | 'jpeg', quality?: number) => {
     try {
       const { data } = await page.cdp<{ data: string }>(

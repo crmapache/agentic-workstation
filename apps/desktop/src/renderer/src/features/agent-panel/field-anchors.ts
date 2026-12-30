@@ -74,7 +74,8 @@ const isPlaceholderBreak = (node: Node, isChip: (node: Node) => boolean): boolea
  * Опоры поля в порядок после правки: заглушки браузера перед чипом - прочь, пробел нулевой
  * ширины из любого другого текста - прочь, лишние опоры - прочь, перед каждым чипом в начале
  * строки - ровно одна. Текст меняется удалением букв, а не заменой узла: каретка и выделение в
- * нём едут за правкой сами.
+ * нём едут за правкой сами. Такой чип помечен data-line-start: над ним зазор, чтобы плашки строк
+ * подряд (цитаты со знаком, ADR 0312) не слипались рамками (_field-chip.scss).
  */
 export const anchorLineStarts = (root: HTMLElement, isChip: (node: Node) => boolean): void => {
   for (const node of Array.from(root.childNodes)) {
@@ -102,7 +103,12 @@ export const anchorLineStarts = (root: HTMLElement, isChip: (node: Node) => bool
   }
 
   for (const node of Array.from(root.childNodes)) {
-    if (isChip(node) && startsInnerLine(node, isChip) && !isAnchor(node.previousSibling)) {
+    if (!isChip(node)) continue
+
+    const startsLine = startsInnerLine(node, isChip)
+
+    if (node instanceof HTMLElement) node.toggleAttribute('data-line-start', startsLine)
+    if (startsLine && !isAnchor(node.previousSibling)) {
       root.insertBefore(document.createTextNode(ANCHOR), node)
     }
   }

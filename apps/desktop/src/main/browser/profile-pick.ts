@@ -155,3 +155,29 @@ export const reachProfile = async (
 
   return key
 }
+
+/**
+ * Профиль вызова: выбранный (pick), а названный - моделью, процессом или настройками проекта - и не на
+ * связи IDE открывает окном браузера и ждёт его расширение (ADR 0053).
+ */
+export const callProfile = async (
+  hub: HubPort,
+  wish: {
+    pick: () => string
+    /** Как профиль назван; никак - null. */
+    name: () => string | null
+    open: ((name: string) => Promise<ProfileOpening>) | undefined
+    signal: AbortSignal | undefined
+  },
+): Promise<string> => {
+  try {
+    return wish.pick()
+  } catch (error) {
+    const name = wish.name()
+    const isOffline = error instanceof BrowserError && error.code === 'profile-offline'
+
+    if (!isOffline || !name || !wish.open) throw error
+
+    return reachProfile(hub, name, wish.open, error, wish.signal)
+  }
+}

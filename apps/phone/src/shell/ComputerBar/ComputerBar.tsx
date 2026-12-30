@@ -1,60 +1,53 @@
 import { MonitorCog } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
-import { Button } from '@agentic-workstation/ui/Button'
-import { Notice } from '@agentic-workstation/ui/Notice'
-
-import { useCommand } from '../../state/commands.hooks'
+import { ComputerButtons } from '../ComputerButtons/ComputerButtons'
+import { useRouter } from '../../lib/router.store'
 import { useDesk } from '../../state/desk.queries'
+import { useLiveWindowStore } from '../../state/live-window.store'
+import { BAR_ICON_SIZE } from './ComputerBar.constants'
+import { useConversationRoute } from './ComputerBar.hooks'
 import styles from './ComputerBar.module.scss'
-import { computerWho } from './ComputerBar.utils'
+import { computerWho, computerNote } from './ComputerBar.utils'
 
 /**
  * ИИ занимает экран компьютера (Computer Use, ADR 0259): чья работа, что делает и кнопки капсулы -
- * пауза и стоп - на каждом экране этой IDE, как капсула внизу экрана Mac. Экран свободен - полосы
- * нет. В звонке с экраном стопа нет: трубку кладёт человек.
+ * узкой полосой под шапкой на каждом экране этой IDE. Нажатие на слова открывает тот разговор: там
+ * живая картинка (ADR 0310). Экран свободен или уже стоит картинкой на этой странице - полосы нет.
  */
 export const ComputerBar = ({ agentId }: { agentId: string }) => {
   const { t } = useTranslation()
+  const navigate = useRouter((state) => state.navigate)
+  const screenOf = useLiveWindowStore((state) => state.screenOf)
   const computer = useDesk(agentId)?.computer ?? null
-  const control = useCommand(agentId, 'computer.control')
+  const chat = useConversationRoute(agentId, computer?.conversationId ?? null)
 
   if (!computer) return null
 
-  const paused = computer.state === 'paused'
-  const seen =
-    computer.state === 'paused' || computer.state === 'ready' ? computer.state : 'working'
-  const press = (action: 'pause' | 'resume' | 'stop') => control.mutate({ action, seen })
+  // Тот же экран уже живой картинкой на этой странице - с теми же кнопками.
+  if (computer.conversationId && computer.conversationId === screenOf) return null
+
+  const note = computerNote(t, computer)
+  const words = (
+    <>
+      <MonitorCog className={styles.icon} size={BAR_ICON_SIZE} aria-hidden />
+      <span className={styles.words}>
+        <span className={styles.who}>{computerWho(t, computer)}</span>
+        {note && <span className={styles.said}>{note}</span>}
+      </span>
+    </>
+  )
 
   return (
-    <div className={styles.bar}>
-      <Notice
-        tone={paused ? 'warning' : 'accent'}
-        icon={MonitorCog}
-        label={paused ? t('computer.paused') : undefined}
-        detail={computer.said || undefined}
-        actions={
-          <>
-            <Button
-              size="touch"
-              variant="tinted"
-              disabled={control.isPending}
-              onClick={() => press(paused ? 'resume' : 'pause')}>
-              {t(paused ? 'computer.resume' : 'computer.pause')}
-            </Button>
-            {!computer.inCall && (
-              <Button
-                size="touch"
-                variant="tinted"
-                disabled={control.isPending}
-                onClick={() => press('stop')}>
-                {t('computer.stop')}
-              </Button>
-            )}
-          </>
-        }>
-        {computerWho(t, computer)}
-      </Notice>
+    <div className={styles.bar} role="status">
+      {chat ? (
+        <button type="button" className={styles.open} onClick={() => navigate(chat)}>
+          {words}
+        </button>
+      ) : (
+        <span className={styles.open}>{words}</span>
+      )}
+      <ComputerButtons agentId={agentId} computer={computer} />
     </div>
   )
 }

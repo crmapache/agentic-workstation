@@ -15,6 +15,8 @@ import type { PlanningCommand } from './planning-commands'
 import { PlanningCommands } from './planning-commands'
 import { isPlanningEdit, PlanningEditCommands } from './planning-edit-commands'
 import type { ProjectKeys } from './project-keys'
+import type { RecordingCommand } from './recording-commands'
+import { RecordingCommands } from './recording-commands'
 import type { ScenarioCommand } from './scenario-commands'
 import { ScenarioCommands } from './scenario-commands'
 import type { TaskCommand } from './task-commands'
@@ -37,12 +39,16 @@ const isTask = (command: Command): command is TaskCommand => command.name.starts
 
 const isVault = (command: Command): command is VaultCommand => command.name.startsWith('vault.')
 
+const isRecording = (command: Command): command is RecordingCommand =>
+  command.name.startsWith('recordings.')
+
 const isGit = (command: Command): command is GitCommand => command.name.startsWith('git.')
 
 /**
  * Команды телефона - публичными методами сервисов IDE, теми же, что зовёт окно: разговоры
  * (ClaudeService и панель), сценарии (ScenarioService), календарь и трекер (чтение, ADR 0232),
- * уведомления IDE (InboxService, ADR 0245), задания, хранилище и git (ADR 0259-0261) и машина
+ * уведомления IDE (InboxService, ADR 0245), задания, хранилище и git (ADR 0259-0261), записи работы
+ * ИИ (чтение, ADR 0311) и машина
  * (проекты, аккаунты, коннекторы, Computer Use).
  * Проект - по ключу из тех, что IDE назвала сама; разговор - только в открытом проекте; прогон
  * и очередь - по id, их проект находит IDE.
@@ -57,6 +63,7 @@ export class CommandDesk {
   private readonly tasks: TaskCommands
   private readonly vault: VaultCommands
   private readonly git: GitCommands
+  private readonly recordings: RecordingCommands
 
   constructor(ports: BridgePorts, keys: () => ProjectKeys, redact: () => Redact, modes: ModeGate) {
     this.conversations = new ConversationCommands(ports, keys, redact, modes)
@@ -68,6 +75,7 @@ export class CommandDesk {
     this.tasks = new TaskCommands(ports, keys, redact)
     this.vault = new VaultCommands(ports, keys, redact)
     this.git = new GitCommands(ports, keys, redact)
+    this.recordings = new RecordingCommands(ports, keys, redact)
   }
 
   run(command: Command): Promise<Outcome> {
@@ -80,6 +88,7 @@ export class CommandDesk {
     if (isTask(command)) return this.tasks.run(command)
     if (isVault(command)) return this.vault.run(command)
     if (isGit(command)) return this.git.run(command)
+    if (isRecording(command)) return this.recordings.run(command)
 
     return this.machine.run(command)
   }

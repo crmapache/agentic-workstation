@@ -14,6 +14,7 @@ import { Bridge } from './bridge/bridge'
 import type { BridgePorts } from './bridge/bridge-ports'
 import { ownerOf, ownedConversations } from './bridge/panels'
 import type { SocketLike } from './link/relay-link'
+import { PhoneLiveDesk } from './live/phone-live'
 import type { ConversationEvent } from './push/attention'
 import { PushDesk } from './push/push-desk'
 import type { RemoteStore } from './store/remote-store'
@@ -51,6 +52,8 @@ export class RemoteLine {
   readonly pushes: PushDesk
   /** Звонки с телефонов (ADR 0104); нет - IDE без голоса. */
   readonly voice: PhoneVoiceDesk | null
+  /** Живая картинка работы ИИ телефонам (ADR 0310); нет - IDE без неё (тест). */
+  readonly live: PhoneLiveDesk | null
   private readonly beat: NodeJS.Timeout
   private flushTimer: NodeJS.Immediate | null = null
 
@@ -64,12 +67,18 @@ export class RemoteLine {
         onView: deps.onView,
       },
       {
-        handle: (deviceId, message) =>
-          message.k === 'voice'
-            ? this.voice?.message(deviceId, message)
-            : this.bridge.handle(deviceId, message),
+        handle: (deviceId, message) => {
+          if (message.k === 'voice') return this.voice?.message(deviceId, message)
+          if (message.k === 'live') return this.live?.message(deviceId, message)
+
+          this.bridge.handle(deviceId, message)
+        },
         audio: (deviceId, frame) => this.voice?.audio(deviceId, frame),
-        newKeys: (deviceId) => this.bridge.newKeys(deviceId),
+        newKeys: (deviceId) => {
+          this.bridge.newKeys(deviceId)
+          // Новая страница: на что смотрела прежняя, ей чужое. Своё окошко она попросит сама.
+          this.live?.forget(deviceId)
+        },
         resend: (deviceId) => this.bridge.resend(deviceId),
         woke: (deviceId) => this.bridge.woke(deviceId),
         linkUp: () => this.bridge.linkUp(),
@@ -78,6 +87,7 @@ export class RemoteLine {
           this.bridge.forget(deviceId)
           this.pushes.forget(deviceId)
           this.voice?.forget(deviceId)
+          this.live?.forget(deviceId)
         },
         pushChanged: (deviceId) => this.pushes.subscribed(deviceId, deps.store.hasPush(deviceId)),
       },
@@ -133,9 +143,29 @@ export class RemoteLine {
           timer: realTimer,
         })
       : null
+    this.live = deps.ports.live
+      ? new PhoneLiveDesk({
+          live: deps.ports.live.desk,
+          shrink: deps.ports.live.shrink,
+          canWatch: (conversationId) => {
+            const owned = ownedConversations(deps.ports.panels).find(
+              ({ conversation }) => conversation.id === conversationId,
+            )
+
+            return !!owned && this.bridge.lens().keys.isOpen(owned.conversation.projectPath)
+          },
+          awake: (deviceId) => this.agent.isAwake(deviceId),
+          send: (deviceId, message) => {
+            if (this.agent.queue(deviceId, encodeBody(message))) this.flushSoon()
+          },
+          stream: (deviceId, body) => this.agent.stream(deviceId, body),
+          redact: (text) => this.bridge.lens().redact(text),
+        })
+      : null
     this.beat = setInterval(() => {
       this.agent.beat()
       this.bridge.sweep()
+      this.live?.sweep()
       this.pushes.soon()
       // «На связи» гаснет само, когда телефон замолчал, - окну нужно это увидеть.
       deps.onView()
@@ -155,6 +185,7 @@ export class RemoteLine {
 
     this.flushTimer = null
     this.voice?.stop()
+    this.live?.stop()
     this.pushes.stop()
     this.bridge.stop()
     this.agent.stop()

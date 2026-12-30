@@ -26,6 +26,7 @@ import { ModeGate } from './mode-gate'
 import { ownerOf, panelOf, ownedConversations } from './panels'
 import { PhoneChains } from './phone-chain'
 import { ProjectKeys } from './project-keys'
+import { recordingsPrint } from './recording-commands'
 import { machineRoots, pathRedactor } from './redact'
 import { UsageRefresh } from './usage-refresh'
 import { WatchDesk } from './watch-desk'
@@ -115,6 +116,7 @@ export class Bridge {
 
         return state ? currentUsageWire(state.accounts, state.prefs.modelLimits) : null
       },
+      recordings: ({ id, sessionId }) => recordingsPrint(ports.live?.recordings, id, sessionId),
       keys,
       redact,
       clock: this.clock,

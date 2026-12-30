@@ -26,6 +26,9 @@ export const QUERY_KEYS = {
   /** Найденное на доске проекта по запросу; trackerSearchOf - все запросы проекта разом. */
   trackerSearch: (projectPath: string, query: string) => ['tracker', 'search', projectPath, query],
   trackerSearchOf: (projectPath: string) => ['tracker', 'search', projectPath],
+  /** Карточки доски с номерами для ссылок в чате (ADR 0313); trackerNumbersAll - всех проектов. */
+  trackerNumbers: (projectPath: string) => ['tracker', 'numbers', projectPath],
+  trackerNumbersAll: ['tracker', 'numbers'],
   /** Сортировки ИИ, которые идут или отказали (ADR 0275), - всех проектов. */
   trackerSortings: ['tracker', 'sortings'],
   /** Картинка файла комментария: превью или целиком - байты не меняются, id файла один навсегда. */
@@ -45,6 +48,9 @@ export const QUERY_KEYS = {
   /** Файлы, которые ИИ прикладывает людям (ADR 0302): закрытые проекты и карточка файла. */
   attachmentGuard: ['attachments', 'guard'] as const,
   attachmentCard: (id: string) => ['attachments', 'card', id],
+  /** Записи работы ИИ (ADR 0311): карточки проекта и занятое ими место. */
+  recordings: (projectPath: string) => ['recordings', 'project', projectPath],
+  recordingsUsage: ['recordings', 'usage'] as const,
   bigItems: ['big-items'] as const,
   /** Версии артефакта; показанная - в ключе: вернули другую - список свежий. */
   artifactVersions: (id: string, shown: string) => ['artifacts', 'versions', id, shown],

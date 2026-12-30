@@ -212,6 +212,8 @@ describe('команды телефона уровня ACC', () => {
     expect(ok('tracker.board', { projectKey: '/Users/max/p' })).toBe(false)
     expect(ok('tracker.card', { projectKey: PROJECT, cardId: CONVERSATION })).toBe(true)
     expect(ok('tracker.card', { projectKey: PROJECT, cardId: '../card' })).toBe(false)
+    expect(ok('tracker.numbers', { projectKey: PROJECT })).toBe(true)
+    expect(ok('tracker.numbers', {})).toBe(false)
     expect(ok('tracker.tasks', {})).toBe(true)
 
     expect(REFUSED_COMMANDS).toContain('calendar.respond')

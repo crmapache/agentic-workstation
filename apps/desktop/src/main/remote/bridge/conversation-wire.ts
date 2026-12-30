@@ -126,7 +126,8 @@ const pendingOf = (pending: PendingRequest | null): PendingWire | null => {
 /**
  * Разговор целиком - тому, кто его смотрит. Папки проекта здесь нет: только ключ.
  * unavailableModes - что окно гасит этой вкладке в меню MODE (ModeGate.offFor), usage - лимиты
- * аккаунта, на котором идёт разговор (выбранный в панели его провайдера).
+ * аккаунта, на котором идёт разговор (выбранный в панели его провайдера), recordings - знак его
+ * записей: сменился - телефон перечитает их (ADR 0311).
  */
 export const conversationWire = (
   conversation: Conversation,
@@ -135,6 +136,7 @@ export const conversationWire = (
   since: number,
   unavailableModes: readonly string[],
   usage: UsageWire | null,
+  recordings: string | undefined,
 ): ConversationWire => ({
   ...summaryOf(conversation, provider, since),
   projectKey,
@@ -161,4 +163,5 @@ export const conversationWire = (
   fast: { asked: conversation.fastMode === true, state: conversation.fastReport?.state ?? null },
   unavailableModes: [...unavailableModes],
   usage,
+  recordings,
 })

@@ -62,6 +62,9 @@ const ELEMENTS = [
   // Звук голосового звонка в браузере (ADR 0104): микрофон и проигрыватель ответа - общие у окна
   // IDE и телефона. Только Web Audio, ни IDE, ни протокола он не знает.
   { type: 'voice-audio', pattern: 'packages/voice-audio/src/**', partialMatch: false },
+  // Живая картинка работы ИИ и её запись (ADR 0310): кадр, файл записи и часы проигрывателя - одни у
+  // главного процесса, окна и телефона. Чистый: ни Node, ни React.
+  { type: 'live-view', pattern: 'packages/live-view/src/**', partialMatch: false },
   // Чистые правила ленты (ADR 0207): разбор Markdown с заборами и формулами, копирование,
   // формулы KaTeX, пресеты, команды на «/», часы прогона - одни у окна IDE и телефона. Без
   // React: компоненты у каждой стороны свои.
@@ -233,6 +236,7 @@ export default defineConfig(
       'apps/phone/src/**/*.{ts,tsx}',
       'apps/phone/e2e/**/*.ts',
       'packages/voice-audio/src/**/*.ts',
+      'packages/live-view/src/**/*.ts',
       'packages/feed-rules/src/**/*.ts',
       'packages/artifact-kit/src/**/*.ts',
       'apps/site/src/**/*.ts',
@@ -253,6 +257,7 @@ export default defineConfig(
         'apps/phone/src/**/*',
         'apps/phone/e2e/**/*',
         'packages/voice-audio/src/**/*',
+        'packages/live-view/src/**/*',
         'packages/feed-rules/src/**/*',
         'packages/artifact-kit/src/**/*',
         'apps/site/src/**/*',
@@ -273,6 +278,7 @@ export default defineConfig(
             'apps/phone/tsconfig.app.json',
             'apps/phone/tsconfig.node.json',
             'packages/voice-audio/tsconfig.json',
+            'packages/live-view/tsconfig.json',
             'packages/feed-rules/tsconfig.json',
             'packages/artifact-kit/tsconfig.json',
             'apps/site/tsconfig.json',
@@ -298,7 +304,7 @@ export default defineConfig(
 
             { from: { element: { type: 'ui' } }, allow: allowTo('ui') },
             { from: { element: { type: 'locales' } }, allow: allowTo('locales') },
-            { from: { element: { type: 'shared' } }, allow: allowTo('shared') },
+            { from: { element: { type: 'shared' } }, allow: allowTo('shared', 'live-view') },
             {
               from: { element: { type: 'main' } },
               allow: allowTo(
@@ -308,6 +314,7 @@ export default defineConfig(
                 'remote-protocol',
                 'cloud-protocol',
                 'artifact-kit',
+                'live-view',
               ),
             },
             { from: { element: { type: 'cloud-protocol' } }, allow: allowTo('cloud-protocol') },
@@ -330,9 +337,17 @@ export default defineConfig(
             // Телефон не видит ни IDE, ни релея: только протокол, дизайн-систему и звук звонка.
             {
               from: { element: { type: 'phone' } },
-              allow: allowTo('phone', 'ui', 'remote-protocol', 'voice-audio', 'feed-rules'),
+              allow: allowTo(
+                'phone',
+                'ui',
+                'remote-protocol',
+                'voice-audio',
+                'feed-rules',
+                'live-view',
+              ),
             },
             { from: { element: { type: 'voice-audio' } }, allow: allowTo('voice-audio') },
+            { from: { element: { type: 'live-view' } }, allow: allowTo('live-view') },
             { from: { element: { type: 'feed-rules' } }, allow: allowTo('feed-rules') },
             { from: { element: { type: 'artifact-kit' } }, allow: allowTo('artifact-kit') },
             // Сквозная проверка телефона: настоящий релей, RemoteService главного процесса с
@@ -341,7 +356,15 @@ export default defineConfig(
             { from: { element: { type: 'site' } }, allow: allowTo('site', 'ui') },
             {
               from: { element: { type: 'phone-e2e' } },
-              allow: allowTo('phone-e2e', 'phone', 'main', 'shared', 'relay', 'remote-protocol'),
+              allow: allowTo(
+                'phone-e2e',
+                'phone',
+                'main',
+                'shared',
+                'relay',
+                'remote-protocol',
+                'live-view',
+              ),
             },
             { from: { element: { type: 'browser-protocol' } }, allow: allowTo('browser-protocol') },
             // Расширение рисует стрелку ИИ тем же силуэтом, что и IDE (AgentPointer): из дизайн-
@@ -375,6 +398,7 @@ export default defineConfig(
                 'voice-audio',
                 'feed-rules',
                 'artifact-kit',
+                'live-view',
               ),
             },
             {
@@ -499,7 +523,11 @@ export default defineConfig(
   // каждой стороны своя, а правила одни. Кит артефактов (ADR 0278) - в окно, на сервер и в браузер
   // гостя: рисует сам, без React.
   {
-    files: ['packages/feed-rules/src/**/*.ts', 'packages/artifact-kit/src/**/*.ts'],
+    files: [
+      'packages/feed-rules/src/**/*.ts',
+      'packages/artifact-kit/src/**/*.ts',
+      'packages/live-view/src/**/*.ts',
+    ],
     ignores: ['**/*.test.ts'],
     rules: {
       'no-restricted-imports': [

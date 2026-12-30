@@ -352,31 +352,78 @@ describe('инструменты самой IDE', () => {
     })
   })
 
-  it('сообщение: свободному - сразу, занятому - в очередь, себе - отказ', async () => {
-    const { call, panel } = ideOf({
-      scenarios: {},
-      conversations: [
+  describe('сообщение соседнему разговору (ADR 0314)', () => {
+    const chatsOf = () => {
+      const chats = [
         conversation('me', 'running'),
         conversation('idle', 'idle'),
         conversation('busy', 'running'),
-      ],
+        { ...conversation('asks', 'running'), pending: { id: 'q' } } as unknown as Conversation,
+      ]
+      const ide = ideOf({ scenarios: {}, conversations: chats })
+      const queue = (id: string) => {
+        const chat = chats.find((one) => one.id === id)
+
+        chat?.queue.push({ id: `${id}-${chat.queue.length}` } as Conversation['queue'][number])
+
+        return Promise.resolve()
+      }
+
+      ide.panel.enqueue.mockImplementation(queue as never)
+
+      return {
+        ...ide,
+        queue,
+        say: async (id: string, args: Record<string, unknown> = {}) => {
+          const sent = { conversation_id: id, text: 'go', ...args }
+          const { json } = await ide.call('send_message', sent, IN_WEB)
+
+          return (json as { message: string }).message
+        },
+      }
+    }
+
+    it('уходит сразу: свободному и посреди хода', async () => {
+      const { say, panel } = chatsOf()
+
+      expect(await say('idle')).toBe('sent')
+      expect(await say('busy')).toBe('sent: it reads the message at the next step of its turn')
+      expect(panel.send).toHaveBeenCalledWith('busy', { text: 'go', images: [] })
+      expect(panel.enqueue).not.toHaveBeenCalled()
     })
 
-    expect(
-      (await call('send_message', { conversation_id: 'idle', text: 'go' }, IN_WEB)).json,
-    ).toEqual({
-      message: 'sent',
+    it('в очередь - по просьбе', async () => {
+      const { say, panel } = chatsOf()
+
+      expect(await say('busy', { when: 'queue' })).toBe('queued until its turn ends')
+      expect(panel.send).not.toHaveBeenCalled()
     })
-    expect(
-      (await call('send_message', { conversation_id: 'busy', text: 'later' }, IN_WEB)).json,
-    ).toEqual({
-      message: 'queued until its turn ends',
+
+    it('ждущему человека - только в очередь: сообщение ответило бы за него', async () => {
+      const { say, panel } = chatsOf()
+
+      expect(await say('asks')).toContain('waits on the person')
+      expect(panel.send).not.toHaveBeenCalled()
     })
-    expect((await call('send_message', { conversation_id: 'me', text: 'x' }, IN_WEB)).error).toBe(
-      true,
-    )
-    expect(panel.send).toHaveBeenCalledWith('idle', { text: 'go', images: [] })
-    expect(panel.enqueue).toHaveBeenCalledWith('busy', { text: 'later', images: [] })
+
+    it('ход сообщение не взял - так и сказано', async () => {
+      const { say, panel, queue } = chatsOf()
+
+      panel.send.mockImplementation(queue as never)
+
+      expect(await say('busy')).toContain('that turn does not take messages')
+      expect(await say('idle')).toContain('did not start')
+    })
+
+    it('себе и с незнакомым when - отказ', async () => {
+      const { call, panel } = chatsOf()
+      const send = async (args: Record<string, unknown>) =>
+        (await call('send_message', { text: 'x', ...args }, IN_WEB)).error
+
+      expect(await send({ conversation_id: 'me' })).toBe(true)
+      expect(await send({ conversation_id: 'busy', when: 'later' })).toBe(true)
+      expect(panel.send).not.toHaveBeenCalled()
+    })
   })
 
   it('разговор - только в открытом проекте; новый с первым сообщением', async () => {

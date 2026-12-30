@@ -311,6 +311,13 @@
   font-size: var(--font-size-sm);
 }
 
+.liveSample {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  width: var(--size-sheet);
+}
+
 // Поле под стрелкой ИИ: стрелка - точка привязки нулевого размера в левом верхнем углу поля,
 // место вокруг - под её свечение и круг нажатия.
 .pointerSample {

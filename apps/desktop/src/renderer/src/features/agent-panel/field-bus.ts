@@ -1,13 +1,14 @@
-import type { DraftChip } from '@shared/message-draft'
+import type { DraftChip, DraftToken } from '@shared/message-draft'
 
 import { useComposerStore } from './composer.store'
 import type { ComposerDraft } from './draft.types'
-import { appendChip, EMPTY_DRAFT } from './draft.utils'
+import { appendChip, appendLine, EMPTY_DRAFT } from './draft.utils'
 
-/** Поле вкладки на экране: черновик целиком или чип на место каретки. */
+/** Поле вкладки на экране: черновик целиком, чип на место каретки или куски своей строкой. */
 type FieldPort = {
   apply: (draft: ComposerDraft) => void
   insertChip: (chip: DraftChip) => void
+  insertLine: (tokens: readonly DraftToken[]) => void
 }
 
 const fields = new Map<string, FieldPort>()
@@ -46,4 +47,19 @@ export const insertFieldChip = (key: string, chip: DraftChip): void => {
   const draft = store.drafts[key] ?? EMPTY_DRAFT
 
   store.setDraft(key, { tokens: appendChip(draft.tokens, chip), quotes: draft.quotes })
+}
+
+/**
+ * Куски отдельной строкой в поле вкладки (цитата с плюсом или минусом): место - по каретке, как у
+ * insertLine поля. Поля на экране нет - последней строкой черновика.
+ */
+export const insertFieldLine = (key: string, tokens: readonly DraftToken[]): void => {
+  const field = fields.get(key)
+
+  if (field) return field.insertLine(tokens)
+
+  const store = useComposerStore.getState()
+  const draft = store.drafts[key] ?? EMPTY_DRAFT
+
+  store.setDraft(key, { tokens: appendLine(draft.tokens, tokens), quotes: draft.quotes })
 }

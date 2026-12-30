@@ -1,0 +1,64 @@
+// Поле картинки: тёмное, картинка по середине.
+.screen {
+  display: flex;
+  justify-content: center;
+  min-width: 0;
+  overflow: hidden;
+  border-radius: var(--radius-md);
+  background-color: var(--color-surface-sunken);
+}
+
+// Ровно по картинке: доли стрелки считаются от неё, а не от поля. Во всю ширину места, но не выше
+// потолка - тогда уже, той же формы.
+.picture {
+  position: relative;
+  flex: none;
+  width: min(100%, var(--live-max-height) * var(--live-ratio, 1.6));
+  aspect-ratio: var(--live-ratio, 1.6);
+}
+
+.inline {
+  --live-max-height: var(--size-live-screen-max-height);
+}
+
+.stage {
+  // Место бывает своим - экран телефона целиком: тогда высоту называет оно (--live-stage-height).
+  --live-max-height: var(--live-stage-height, var(--size-live-stage-max-height));
+}
+
+.canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  transition: opacity var(--duration-normal) var(--easing-standard);
+}
+
+// Обложка: вся площадь плитки, лишнее снизу срезано.
+.thumb {
+  height: 100%;
+
+  .picture {
+    width: 100%;
+    height: 100%;
+    aspect-ratio: auto;
+  }
+
+  .canvas {
+    object-fit: cover;
+    object-position: top;
+  }
+}
+
+.dimmed .canvas {
+  opacity: var(--opacity-muted);
+}
+
+// Место стрелки приходит раз в кадр: между ними она едет сама.
+.pointer {
+  position: absolute;
+  top: var(--live-y, 0);
+  left: var(--live-x, 0);
+  transition:
+    top var(--duration-live-pointer) linear,
+    left var(--duration-live-pointer) linear;
+}

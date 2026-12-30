@@ -4,6 +4,7 @@ import type {
   ToolFeedItem,
   ThinkingFeedItem,
 } from '@shared/conversation-feed'
+import type { Recording } from '@shared/recordings'
 
 import { checkedFileIn } from '@agentic-workstation/feed-rules/checked-file'
 
@@ -79,14 +80,19 @@ const lastCalls = (
  * работы читается двумя строками, а не простынёй. Текст ответа, сообщение, правка,
  * субагент, план разрывают пачку. Скрытые мысли (без текста) не рисуются - о них
  * говорит строка статуса. То, что делал субагент, лежит в его карточке, а страница, которую он
- * сохранил, и файл, который он проверил, - под ней: их ждёт человек.
+ * сохранил, и файл, который он проверил, - под ней: их ждёт человек. Запись работы в браузере и на
+ * экране (recordings) - под вызовом, которым эта работа кончилась.
  */
-export const buildFeedRows = (items: readonly FeedItem[]): FeedRow[] => {
+export const buildFeedRows = (
+  items: readonly FeedItem[],
+  recordings: readonly Recording[] = [],
+): FeedRow[] => {
   const ids = new Set(items.map((item) => item.id))
   const children = new Map<string, FeedItem[]>()
   const rows: FeedRow[] = []
   const saves = lastCalls(items, savedPageId)
   const checks = lastCalls(items, checkedFileId)
+  const filmsOf = (id: string) => recordings.filter(({ anchor }) => anchor === id)
   let tools: ToolFeedItem[] | null = null
   let thoughts: ThinkingFeedItem[] | null = null
 
@@ -105,6 +111,10 @@ export const buildFeedRows = (items: readonly FeedItem[]): FeedRow[] => {
     if (attachmentId) {
       breakBurst()
       rows.push({ kind: 'file', id: `file:${attachmentId}`, item, attachmentId })
+    }
+    for (const recording of filmsOf(item.id)) {
+      breakBurst()
+      rows.push({ kind: 'recording', id: `recording:${recording.id}`, item, recording })
     }
 
     for (const child of children.get(item.id) ?? []) if (child.kind === 'tool') showResults(child)
@@ -195,6 +205,11 @@ export const sameRow = (left: FeedRow, right: FeedRow): boolean => {
   if (left.kind === 'think' && right.kind === 'think') return sameItems(left.items, right.items)
   if (left.kind === 'agent' && right.kind === 'agent') {
     return left.item === right.item && sameItems(left.children, right.children)
+  }
+
+  // Файл записи мог пропасть: вызов тот же, а карточка говорит другое.
+  if (left.kind === 'recording' && right.kind === 'recording') {
+    return left.recording === right.recording
   }
 
   return 'item' in left && 'item' in right && left.item === right.item

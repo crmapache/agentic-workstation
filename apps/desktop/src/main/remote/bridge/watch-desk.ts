@@ -27,6 +27,8 @@ export type WatchDeskHost = {
   modesOff: (provider: ProviderId, conversation: Conversation) => readonly string[]
   /** Лимиты аккаунта, на котором идут разговоры провайдера; не узнали - null. */
   usage: (provider: ProviderId) => UsageWire | null
+  /** Знак записей работы ИИ в разговоре (ADR 0311); записей нет - undefined. */
+  recordings: (conversation: Conversation) => string | undefined
   keys: () => ProjectKeys
   redact: () => Redact
   clock: StatusClock
@@ -79,6 +81,7 @@ export class WatchDesk {
       this.host.clock.since(conversation, Date.now()),
       this.host.modesOff(provider, conversation),
       this.host.usage(provider),
+      this.host.recordings(conversation),
     )
     const fitted = fitConversation(wire, this.host.redact())
     const print = JSON.stringify(fitted)

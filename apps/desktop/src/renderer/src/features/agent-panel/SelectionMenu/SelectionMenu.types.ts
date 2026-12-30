@@ -16,3 +16,6 @@ export type FeedSelection = {
   rect: { top: number; bottom: number; left: number; right: number }
   rowId: string
 }
+
+/** Знак ответа на пункт после цитаты: «+» - согласен, «-» - нет. */
+export type QuoteMark = '+' | '-'

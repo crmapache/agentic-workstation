@@ -1,4 +1,5 @@
 import type { FeedView } from '@agentic-workstation/remote-protocol/feed'
+import type { RecordingWire } from '@agentic-workstation/remote-protocol/live-wire-types'
 
 import type { FleetReader } from '../AgentRun/AgentRun.types'
 
@@ -40,6 +41,8 @@ export type FeedProps = {
   agentId: string
   view: FeedView | undefined
   working: string | null
+  /** Записи работы ИИ (ADR 0311) - карточками под своими вызовами; у журнала шага их нет. */
+  recordings?: readonly RecordingWire[] | undefined
   loadingEarlier: boolean
   onLoadEarlier: () => void
   /** Действия живого разговора; нет - лента только для чтения. Ссылка стабильная: строки - memo. */

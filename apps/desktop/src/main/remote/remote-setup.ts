@@ -8,6 +8,8 @@ import type { ClaudeService } from '../claude/claude-service'
 import type { ConnectorsService } from '../connectors/connectors-service'
 import type { InboxService } from '../inbox/inbox-service'
 import { broadcast } from '../ipc/broadcast'
+import type { LiveRuntime } from '../live-view/live-setup'
+import { shrinkPicture as shrinkLivePicture } from '../live-view/shrink-picture'
 import type { ScenarioService } from '../scenarios/scenario-service'
 import { JsonFile } from '../storage/json-file'
 import type { TrackerRuntime } from '../tracker/tracker-setup'
@@ -220,12 +222,20 @@ export type RemoteSetup = {
    * Календарь и трекер (ADR 0232). Они поднимаются после Remote Control - ручка, которую
    * проводка заполняет позже, как прогоны заданий.
    */
+  /** Живая картинка работы ИИ и её записи (ADR 0310, 0311). */
+  live: Pick<LiveRuntime, 'desk' | 'recordings'>
   planning: PlanningPort
   /** Уведомления IDE (ADR 0245): лента поднимается с заданиями, после Remote Control, - ручка. */
   inbox: InboxPort
   /** Задания, хранилище, git и Computer Use (ADR 0259-0261): тоже позже - ручка. */
   desk: DeskPort
 }
+
+/**
+ * Кадр живой картинки телефону (ADR 0310). Экран телефона втрое плотнее своих 390 точек, но на такой
+ * картинке разница уже не видна, а легче кадр - чаще картинка на мобильной сети.
+ */
+const PHONE_PICTURE = { width: 900, quality: 45, lightBytes: 70 * 1024 }
 
 /**
  * Remote Control IDE (ADR 0041): сервис, его порты к разговорам и сценариям и связь с окном.
@@ -253,6 +263,11 @@ export const startRemote = (setup: RemoteSetup): Promise<RemoteService> => {
       planning: setup.planning,
       inbox: setup.inbox,
       desk: setup.desk,
+      live: {
+        desk: setup.live.desk,
+        recordings: setup.live.recordings,
+        shrink: (jpeg) => shrinkLivePicture(jpeg, PHONE_PICTURE),
+      },
     },
     relayUrl: relayUrlFor(process.env, app.isPackaged),
     machine: () => machine,

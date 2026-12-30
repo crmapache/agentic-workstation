@@ -3,7 +3,20 @@ import { it, expect, describe } from 'vitest'
 
 import type { DraftToken } from '@shared/message-draft'
 
-import { pickedTokens, splitParagraphs } from './UserMessage.utils'
+import { pickedTokens, splitParagraphs, startsLineBelow } from './UserMessage.utils'
+
+describe('startsLineBelow', () => {
+  const chip: DraftToken = { kind: 'chip', chip: { kind: 'quote', value: 'ref1', text: 'said' } }
+  const after = (value: string) => startsLineBelow([chip, { kind: 'text', value }, chip], 2)
+
+  it('вложение сразу под другой строкой - с зазором, первое, в строке и после пустой - без', () => {
+    expect(after(' +\n')).toBe(true)
+    expect(after('\n')).toBe(true)
+    expect(after(' and ')).toBe(false)
+    expect(after(' +\n\n')).toBe(false)
+    expect(startsLineBelow([chip], 0)).toBe(false)
+  })
+})
 
 describe('splitParagraphs', () => {
   it('режет по пустой строке, одиночный перенос оставляет в абзаце', () => {

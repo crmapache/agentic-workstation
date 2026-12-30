@@ -6,6 +6,7 @@ import type { Page } from './page'
 import { keyEvents, charEvents } from './page-keys'
 import type { KeyEvent } from './page-keys'
 import { boxOf, callOn } from './page-nodes'
+import { whileShooting } from './while-shooting'
 
 /**
  * Клавиатура во вкладке (ADR 0040, 0044, 0095): сочетания, набор по клавише и по строкам, и что
@@ -200,10 +201,12 @@ const fieldPicture = async (
 
     if (!clip) return null
 
-    const { data } = await page.cdp<{ data: string }>(
-      'Page.captureScreenshot',
-      { format: 'png', fromSurface: true, captureBeyondViewport: false, clip },
-      { timeoutMs: FIELD_SHOT_TIMEOUT_MS },
+    const { data } = await whileShooting(page.tab, () =>
+      page.cdp<{ data: string }>(
+        'Page.captureScreenshot',
+        { format: 'png', fromSurface: true, captureBeyondViewport: false, clip },
+        { timeoutMs: FIELD_SHOT_TIMEOUT_MS },
+      ),
     )
 
     return data ? { data, mimeType: 'image/png' } : null

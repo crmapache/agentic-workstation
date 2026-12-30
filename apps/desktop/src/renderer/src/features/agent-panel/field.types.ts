@@ -58,6 +58,8 @@ export type FieldInsert = {
   insertChip: (chip: DraftChip, spot?: ChipSpot) => void
   insertText: (text: string) => void
   insertTokens: (tokens: readonly DraftToken[]) => void
+  /** Куски отдельной строкой: у каретки в начале строки или под строкой, где она стоит. */
+  insertLine: (tokens: readonly DraftToken[]) => void
   /** Подстановка из подсказки «@»: «@запрос» заменяется чипом файла или папки. */
   insertFileReference: (path: string) => void
 }

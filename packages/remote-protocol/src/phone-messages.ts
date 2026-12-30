@@ -178,6 +178,23 @@ const voiceSchema = z.discriminatedUnion('act', [
   z.object({ p: P, k: z.literal('voice'), act: z.literal('stopReading'), ref: ID }),
 ])
 
+/**
+ * Живая картинка работы ИИ (ADR 0310): смотреть разговор (pictures false - окошко свёрнуто, хватит
+ * подписи), хватит, и «показал кадр n». Следующие кадры IDE шлёт вслед за показанными: на плохой
+ * сети их просто меньше, а не всё больше опоздание. Смотрит телефон один разговор за раз.
+ */
+const liveSchema = z.discriminatedUnion('act', [
+  z.object({
+    p: P,
+    k: z.literal('live'),
+    act: z.literal('watch'),
+    conversationId: CONVERSATION_ID,
+    pictures: z.boolean(),
+  }),
+  z.object({ p: P, k: z.literal('live'), act: z.literal('stop') }),
+  z.object({ p: P, k: z.literal('live'), act: z.literal('seen'), n: z.int().min(0) }),
+])
+
 export const phoneMessageSchema = z.union([
   helloSchema,
   inventorySchema,
@@ -190,6 +207,7 @@ export const phoneMessageSchema = z.union([
   cmdSchema,
   partSchema,
   voiceSchema,
+  liveSchema,
 ])
 
 export type PhoneMessage = z.output<typeof phoneMessageSchema>
@@ -207,6 +225,8 @@ export type PartMessage = z.output<typeof partSchema>
 export type PushSetMessage = z.output<typeof pushSetSchema>
 
 export type VoicePhoneMessage = z.output<typeof voiceSchema>
+
+export type LivePhoneMessage = z.output<typeof liveSchema>
 
 /** Запечатанное слово телефона после открытия; null - не сообщение протокола. */
 export const parsePhoneMessage = (value: unknown): PhoneMessage | null => {
@@ -228,6 +248,8 @@ export const MESSAGE_LIMITS: Readonly<Record<Exclude<PhoneMessageKind, 'cmd'>, n
   part: 400,
   // Отчёт о проигранном - пять раз в секунду, пока звучит ответ; остальное - кнопки звонка.
   voice: 600,
+  // «Показал» - на каждый кадр, их до восьми в секунду.
+  live: 900,
 }
 
 /** И рукопожатия - открытые слова, на которые IDE отвечает дорогой работой (ECDH). */

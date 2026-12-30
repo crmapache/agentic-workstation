@@ -61,6 +61,8 @@ import type { TrackerComment } from '@shared/tracker-comments'
 import type { VoiceOutgoing } from '@shared/voice'
 import type { WorkspaceState } from '@shared/workspace'
 
+import type { LiveDesk } from '../../live-view/live-desk'
+import type { RecordingStore } from '../../recordings/recording-store'
 import type { TrackerPlace } from '../../tracker/tracker-spaces'
 import type { VoiceService } from '../../voice/voice-service'
 import type { DeskPort } from './desk-ports'
@@ -434,6 +436,13 @@ export type InboxSources = {
  */
 export type InboxPort = { sources: InboxSources | null; revision: number }
 
+/** Живая картинка (LiveDesk) и записи - те же, что у окна; shrink - кадр под телефон. */
+export type LivePort = {
+  desk: Pick<LiveDesk, 'watch'>
+  recordings: Pick<RecordingStore, 'ofChat' | 'projectOf' | 'map' | 'read'>
+  shrink: (jpeg: Uint8Array) => Uint8Array
+}
+
 export type BridgePorts = {
   panels: PanelsPort
   scenarios: ScenariosPort
@@ -450,4 +459,6 @@ export type BridgePorts = {
   inbox?: InboxPort | undefined
   /** Задания, хранилище, git и Computer Use (ADR 0259-0261); нет - IDE без них (тест моста). */
   desk?: DeskPort | undefined
+  /** Живая картинка работы ИИ и её записи (ADR 0310, 0311); нет - IDE без них (тест моста). */
+  live?: LivePort | undefined
 }

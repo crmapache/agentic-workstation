@@ -143,6 +143,17 @@ export const appendChip = (tokens: readonly DraftToken[], chip: DraftChip): Draf
   return [...tokens, ...gap, { kind: 'chip', chip }, { kind: 'text', value: ' ' }]
 }
 
+/** Куски отдельной строкой в конец: перенос перед ними - только если строка уже начата. */
+export const appendLine = (
+  tokens: readonly DraftToken[],
+  line: readonly DraftToken[],
+): DraftToken[] => {
+  const last = tokens.at(-1)
+  const isOpen = last !== undefined && (last.kind === 'chip' || !/(^|\n)$/.test(last.value))
+
+  return [...tokens, ...(isOpen ? [{ kind: 'text', value: '\n' } as const] : []), ...line]
+}
+
 /** Цитаты обратно из строк (вынутое из очереди, возврат отправленного). */
 export const quotesOf = (texts: readonly string[], now = Date.now()): DraftQuote[] =>
   texts.map((text, index) => ({ id: `q-${now}-${index}`, text }))

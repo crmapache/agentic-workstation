@@ -174,6 +174,19 @@
       "linesHint": "{{min}} to {{max}}",
       "helpLabel": "About pasted text",
       "help": "A long paste folds into a chip so that a wall of text does not fill the field. Lines are counted as they would fall in the field itself, so text pasted as one endless line folds too. Nothing is lost - a folded paste holds the text whole and unfolds back by the pencil on it. The setting is the same for Claude Code, Codex, Kimi Code, Antigravity and open models.",
+      "recordTitle": "Recordings",
+      "record": "Record what AI does in the browser and on the screen",
+      "recordOn": "A recording you can replay stays in the chat after each such turn",
+      "recordOff": "Only the live picture while AI works, nothing is kept",
+      "recordKept": "Saved recordings",
+      "recordNone": "None yet",
+      "recordUsage_one": "{{count}} recording, {{size}}",
+      "recordUsage_other": "{{count}} recordings, {{size}}",
+      "recordClear": "Delete all",
+      "recordClearTitle": "Delete all recordings?",
+      "recordClearNote": "Their cards go from the chats too. The chats themselves stay.",
+      "recordHelpLabel": "About recordings",
+      "recordHelp": "While AI works in Chrome or on your screen, the chat shows a live picture of it. When the turn ends, the picture stays in the chat as a recording, without the long pauses.\n\nRecordings are kept only on this computer, for 30 days and up to 4 GB; the oldest go first. Your phone plays them from this computer through the encrypted connection, nothing is stored in the cloud. While you have paused AI or it waits for your answer, the screen is not recorded. Passwords from the vault are shown as dots.\n\nDeleting a chat deletes its recordings.",
       "computerTitle": "Computer Use",
       "return": "Bring me back to the chat",
       "returnOn": "When AI finishes work on your computer, the IDE comes to the front with that chat",
@@ -3031,6 +3044,29 @@
       "pick": "Pick to continue",
       "note": "the run continues right where it asked"
     },
+    "live": {
+      "browser": "Browser",
+      "screen": "Screen",
+      "screenCaption": "AI is working on your screen",
+      "picture": "Live picture: {{what}}",
+      "paused": "Paused",
+      "expand": "Show it large",
+      "open": "Show the picture",
+      "collapse": "Hide the picture"
+    },
+    "recording": {
+      "title": "Recording",
+      "play": "Play",
+      "pause": "Pause",
+      "playNamed": "Play the recording: {{what}}",
+      "seek": "Place in the recording",
+      "delete": "Delete the recording",
+      "deleteTitle": "Delete the recording?",
+      "deleteNote": "The chat stays, only the picture of this work goes.",
+      "hide": "Remove this card",
+      "gone": "Recording is no longer available",
+      "goneText": "Recordings stay on this computer for 30 days, and the oldest go first when they take up too much space."
+    },
     "tasks": {
       "title": "Tasks",
       "progress": "{{done}} / {{total}}",
@@ -3183,6 +3219,9 @@
       "missing": "No such file on disk - press to look again",
       "chooseTitle": "Several files match",
       "chooseLabel": "Choose a file for {{path}}"
+    },
+    "cards": {
+      "show": "Show on the tracker board"
     },
     "markdown": {
       "copyBlock": "Copy this block",
@@ -3704,6 +3743,8 @@
     "selection": {
       "label": "Selected text",
       "quote": "Quote",
+      "quotePlus": "Quote with a plus",
+      "quoteMinus": "Quote with a minus",
       "fork": "Fork from here"
     },
     "shareEditor": {

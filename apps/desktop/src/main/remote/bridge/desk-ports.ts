@@ -52,6 +52,8 @@ export type GitSources = {
 /** Капсула Computer Use: что на экране и её кнопки (computer:capsule, computer:control). */
 export type ComputerSources = {
   view: () => CapsuleView | null
+  /** Чей разговор держит экран; свободен - null. */
+  holding: () => string | null
   control: (action: CapsuleAction) => CapsuleView | null
 }
 

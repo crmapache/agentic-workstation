@@ -1,0 +1,17 @@
+// Ссылка на своё - файл, карточку трекера - посреди строки текста: шрифт и кегль строки, длинное
+// переносится где угодно, а не распирает узкую панель. Подчёркивание - пунктиром: сплошное у
+// адреса, который уходит в браузер.
+@mixin text-link {
+  display: inline;
+  font: inherit;
+  text-align: left;
+  overflow-wrap: anywhere;
+  text-decoration-style: dotted;
+  text-underline-offset: var(--space-0-5);
+
+  @media (hover: hover) {
+    &:hover {
+      text-decoration-line: underline;
+    }
+  }
+}

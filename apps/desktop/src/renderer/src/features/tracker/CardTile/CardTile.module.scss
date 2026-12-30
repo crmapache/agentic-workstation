@@ -96,6 +96,9 @@ $title-line: round(calc(1em * var(--line-height-snug)), 1px);
 .pointed {
   outline: var(--focus-ring-width) solid var(--color-focus);
   outline-offset: var(--focus-ring-width);
+
+  // Доска листает к ней вбок с запасом: вплотную к краю обводка была бы срезана.
+  scroll-margin-inline: var(--space-4);
 }
 
 // Полоса ожидания сверху (вариант B прототипа ADR 0230): утопленная, как шапка группы, через линию

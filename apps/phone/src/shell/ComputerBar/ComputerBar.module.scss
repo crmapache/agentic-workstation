@@ -1,6 +1,53 @@
-// Полоса под шапкой экрана, как полоса связи: поля - как у тела, не под вырезом.
+@use '@agentic-workstation/ui/mixins' as *;
+
+// Полоса под шапкой экрана, с линией снизу, как полоса капсул: одна строка, а не плашка - ИИ за
+// экраном это обычная работа, а не тревога. Поля - как у тела, не под вырезом.
 .bar {
+  display: flex;
   flex: none;
-  padding: var(--space-2) max(var(--size-panel-gutter), var(--offset-safe-right)) 0
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-1) max(var(--space-2), var(--offset-safe-right)) var(--space-1)
     max(var(--size-panel-gutter), var(--offset-safe-left));
+  border-bottom: var(--border-width) solid var(--color-border);
+}
+
+.open {
+  @include button-reset;
+
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  min-height: var(--size-touch-target);
+  text-align: left;
+}
+
+.icon {
+  flex: none;
+  color: var(--color-fg-accent);
+}
+
+.words {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-0-5);
+  min-width: 0;
+  line-height: var(--line-height-tight);
+}
+
+.who {
+  @include truncate;
+
+  color: var(--color-fg);
+  font-size: var(--font-size-sm);
+}
+
+.said {
+  @include truncate;
+
+  color: var(--color-fg-muted);
+  font-size: var(--font-size-xs);
 }

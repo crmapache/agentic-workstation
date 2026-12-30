@@ -1,6 +1,6 @@
 import { join, basename } from 'node:path'
 
-import { app, screen, BrowserWindow } from 'electron'
+import { app, BrowserWindow } from 'electron'
 
 import type { CapsuleView, CapsuleAction, ComputerState } from '@shared/computer'
 import type { Conversation } from '@shared/conversation'
@@ -13,6 +13,7 @@ import type {
 } from '@shared/walkthrough'
 
 import { IS_WINDOWS } from '../platform'
+import { liveTimer } from '../live-view/live-view.types'
 import { SECRET_ACTIONS } from '../secrets/secret-ask'
 import type { SecretQuestion } from '../secrets/secret-ask'
 import { WalkthroughDesk } from '../walkthrough/walkthrough-desk'
@@ -35,9 +36,11 @@ import { ComputerDesk } from './computer-desk'
 import type { DeskTurn } from './computer-desk.types'
 import { LIVE_MOTION, ComputerHand } from './computer-hand'
 import { PLATFORM_KEYMAP } from './computer-keys'
+import { ComputerLive } from './computer-live'
+import { screenLivePort } from './computer-live-port'
 import { withPointer, ComputerPointer } from './computer-pointer'
 import { ComputerPointerWindow } from './computer-pointer-window'
-import { grabRegion, listDisplays } from './computer-screen'
+import { grabRegion, displayAtCursor } from './computer-screen'
 import { CURSOR_MARK_FILE } from './computer.constants'
 import type { SystemCursor } from './computer.types'
 import { macKeys } from './mac-keys'
@@ -95,6 +98,8 @@ export class ComputerRuntime {
   private call: VoiceCallView | null = null
   /** Карточка вопроса хранилища, который сейчас в капсуле (ADR 0173): её кнопки жмёт капсула. */
   private secretItem: string | null = null
+  /** Живая картинка экрана, пока ИИ на нём действует (ADR 0310): окну, телефону и записи. */
+  readonly live: ComputerLive
   /** Капсула поменялась: телефону - новое состояние экрана (ADR 0259). Ставит проводка IDE. */
   onCapsule: (() => void) | null = null
 
@@ -115,12 +120,14 @@ export class ComputerRuntime {
       // Мак: своя стрелка ИИ, курсор человека рука одалживает на миг нажатия (ADR 0139).
       isSeparate: input.borrow !== undefined,
     })
+    this.live = new ComputerLive(screenLivePort(() => this.desk, this.pointer))
     // Мышь у ИИ, пока его работа занимает экран (ADR 0253); на паузе и на вопросе она у человека.
     // В показе стрелка стоит и между шагами: человек смотрит на экран, а ИИ говорит.
     this.desk = new ComputerDesk(
       () => {
         this.showCapsule()
         this.pointer.setActive(this.desk.isActing)
+        this.live.sync()
       },
       undefined,
       (key) => this.call?.screen === 'showing' && this.call.conversationId === key,
@@ -156,17 +163,6 @@ export class ComputerRuntime {
       finished: (key) => this.finished(key),
       beforeAct: (key, signal) => this.walkthrough.beforeAct(key, signal),
     })
-    const timer = (run: () => void, ms: number) => {
-      const handle = setTimeout(run, ms)
-
-      return () => clearTimeout(handle)
-    }
-
-    const displayAtCursor = () => {
-      const { id } = screen.getDisplayNearestPoint(screen.getCursorScreenPoint())
-
-      return listDisplays().find((display) => display.id === id) ?? null
-    }
     // Пульт встал или ушёл - капсула звонка за ним (ADR 0150).
     const remote = new WalkthroughRemote({
       panel: {
@@ -180,7 +176,7 @@ export class ComputerRuntime {
         },
       },
       displayAtCursor,
-      timer,
+      timer: liveTimer,
     })
 
     this.remote = remote
@@ -192,11 +188,11 @@ export class ComputerRuntime {
         windows: { marks: this.marks, panel: remote },
         glance: () => this.agent.glance(),
         displayAtCursor,
-        timer,
+        timer: liveTimer,
         now: () => Date.now(),
       }),
       remote,
-      timer,
+      timer: liveTimer,
       now: () => Date.now(),
       // Накладки фокус не берут: нет окна в фокусе - человек вне IDE.
       isAway: () => BrowserWindow.getFocusedWindow() === null,

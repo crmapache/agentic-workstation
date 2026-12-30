@@ -40,6 +40,7 @@ const asking = (input: Record<string, unknown>) =>
     0,
     [],
     null,
+    undefined,
   )
 
 describe('вопрос хода в кадре', () => {

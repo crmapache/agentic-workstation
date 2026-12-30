@@ -1,4 +1,5 @@
 import type { TrackerBoard } from '@shared/tracker'
+import type { NumberedCard } from '@shared/tracker-card-numbers'
 import type { TrackerSorting } from '@shared/tracker-sort'
 import type { Project } from '@shared/workspace'
 import { useQuery, useQueryClient, keepPreviousData } from '@tanstack/react-query'
@@ -20,6 +21,31 @@ export const useTrackerBoard = (project: Project | null) =>
     queryFn: () => invoke('tracker:board', { projectId: project?.id ?? '' }),
     enabled: project !== null,
     staleTime: Infinity,
+  })
+
+/** Индекс строится раз на список, а не на каждый номер в ленте: select у наблюдателей свой. */
+const indexes = new WeakMap<readonly NumberedCard[], ReadonlyMap<number, NumberedCard>>()
+
+// Вне хука: React Query пересчитывает select только на новых данных.
+const byNumber = (cards: NumberedCard[]): ReadonlyMap<number, NumberedCard> => {
+  const index = indexes.get(cards) ?? new Map(cards.map((card) => [card.number, card]))
+
+  indexes.set(cards, index)
+
+  return index
+}
+
+/**
+ * Карточки доски проекта по номеру (ADR 0313): по ним «#702» в чате становится ссылкой. Доску проекту
+ * не заводит. Перечитывается на каждую перемену трекера (useTrackerSync).
+ */
+export const useCardNumbers = (project: Project | null) =>
+  useQuery({
+    queryKey: QUERY_KEYS.trackerNumbers(project?.rootPath ?? ''),
+    queryFn: () => invoke('tracker:cardNumbers', { projectId: project?.id ?? '' }),
+    enabled: project !== null,
+    staleTime: Infinity,
+    select: byNumber,
   })
 
 /**
@@ -92,6 +118,9 @@ export const useTrackerSync = () => {
       queryKey: QUERY_KEYS.trackerCommentsOf(board.projectPath),
     })
     void queryClient.invalidateQueries({ queryKey: QUERY_KEYS.trackerSearchOf(board.projectPath) })
+  })
+  useIpcEvent('tracker:touched', () => {
+    void queryClient.invalidateQueries({ queryKey: QUERY_KEYS.trackerNumbersAll })
   })
   useIpcEvent('tracker:sortingsChanged', (sortings) =>
     queryClient.setQueryData<TrackerSorting[]>(QUERY_KEYS.trackerSortings, sortings),

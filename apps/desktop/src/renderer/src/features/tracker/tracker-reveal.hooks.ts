@@ -5,6 +5,7 @@ import type { TrackerList } from '@shared/tracker'
 
 import { useIpcEvent } from '../../lib/ipc.hooks'
 import { useLayoutStore } from '../../state/layout.store'
+import { isInSight } from './tracker-sight.utils'
 import { REVEAL_LIGHT_MS } from './tracker.constants'
 import { useTrackerStore } from './tracker.store'
 import type { TrackerReveal } from './tracker.types'
@@ -25,9 +26,11 @@ export const useTrackerRevealSync = () => {
 /**
  * Доска встаёт к показанной карточке (ADR 0264, 0289): полоска, в которой она лежит, раскрывается,
  * части доски раскрывают прошлую неделю или спрятанное за «Show more» сами, а страница, колонка и
- * ряд листаются так, чтобы карточка была посередине. Искать её приходится после каждой отрисовки,
- * пока не нашлась: раскрытие идёт своими шагами. Подсветка держится, пока открыто окно карточки, и
- * ещё немного после. Ответ - что показывать частям доски; карточка не с этого листа - null.
+ * ряд листаются так, чтобы карточка была посередине; видна целиком - доска стоит, где стояла. Искать
+ * её приходится после каждой отрисовки, пока не нашлась: раскрытие идёт своими шагами. Подсветка
+ * держится, пока открыто окно карточки, и ещё немного после, а у показанной без окна (номер в чате,
+ * ADR 0313) - до следующего нажатия где угодно. Ответ - что показывать частям доски; карточка не с
+ * этого листа - null.
  */
 export const useBoardReveal = (
   list: TrackerList,
@@ -51,11 +54,22 @@ export const useBoardReveal = (
     if (!card) return
 
     settled.current = reveal
-    card.scrollIntoView({ block: 'center', inline: 'nearest' })
+    if (!isInSight(card)) card.scrollIntoView({ block: 'center', inline: 'nearest' })
   })
 
   useEffect(() => {
     if (!reveal || isEditing) return
+
+    if (reveal.held) {
+      // Второе нажатие двойного щелчка - то же нажатие: обводку оно не снимает.
+      const release = (event: MouseEvent) => {
+        if (event.detail < 2) endReveal()
+      }
+
+      document.addEventListener('mousedown', release, true)
+
+      return () => document.removeEventListener('mousedown', release, true)
+    }
 
     const timer = setTimeout(endReveal, REVEAL_LIGHT_MS)
 

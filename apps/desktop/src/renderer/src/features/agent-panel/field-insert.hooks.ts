@@ -13,6 +13,7 @@ import {
   needsLeadingSpace,
   needsTrailingSpace,
 } from './field-dom'
+import { insertOwnLine } from './field-lines'
 import type { Field, ChipSpot, FieldInsert } from './field.types'
 import { kindOfPath } from './message-replay.utils'
 
@@ -45,6 +46,11 @@ export const useFieldInsert = (field: Field): FieldInsert => {
     )
     field.commit(true)
   }
+
+  const nodesOf = (tokens: readonly DraftToken[]): Node[] =>
+    tokens.map((token) =>
+      token.kind === 'text' ? document.createTextNode(token.value) : registry.make(token.chip),
+    )
 
   const insertChip = (chip: DraftChip, spot: ChipSpot = 'caret') => {
     const root = fieldRef.current
@@ -84,17 +90,27 @@ export const useFieldInsert = (field: Field): FieldInsert => {
     if (!root) return
 
     const range = currentRange(root, field.lastCaret.current)
-    let tail: Node | null = null
+    const nodes = nodesOf(tokens)
 
     range.deleteContents()
 
-    for (const token of tokens) {
-      tail =
-        token.kind === 'text' ? document.createTextNode(token.value) : registry.make(token.chip)
-      insertAtRange(range, tail)
-    }
+    for (const node of nodes) insertAtRange(range, node)
 
-    finish(range, tail)
+    finish(range, nodes.at(-1) ?? null)
+  }
+
+  /** Куски своей строкой (цитата с плюсом или минусом): место по каретке - insertOwnLine. */
+  const insertLine = (tokens: readonly DraftToken[]) => {
+    const root = fieldRef.current
+
+    if (!root) return
+
+    const caret = currentRange(root, field.lastCaret.current).cloneRange()
+    const isChip = (node: Node) => registry.chipOf(node) !== undefined
+
+    // Выделенное в поле цитата не стирает: место - по его концу.
+    caret.collapse(false)
+    finish(insertOwnLine(root, caret, nodesOf(tokens), isChip), null)
   }
 
   /** «@запрос» до каретки - чип файла или папки и пробел за ним. */
@@ -115,5 +131,5 @@ export const useFieldInsert = (field: Field): FieldInsert => {
     finish(range, null)
   }
 
-  return { insertChip, insertText, insertTokens, insertFileReference }
+  return { insertChip, insertText, insertTokens, insertLine, insertFileReference }
 }

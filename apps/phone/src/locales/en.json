@@ -230,12 +230,28 @@
   },
   "computer": {
     "using": "{{who}} is using the screen",
-    "usingIn": "{{who}} in {{project}} is using the screen",
     "someone": "The AI",
     "paused": "Paused",
     "pause": "Pause",
     "resume": "Resume",
     "stop": "Stop"
+  },
+  "live": {
+    "browser": "Browser",
+    "screen": "Screen",
+    "screenCaption": "AI is working on the screen",
+    "picture": "Live picture: {{what}}",
+    "expand": "Show it full screen",
+    "open": "Show the picture",
+    "collapse": "Hide the picture"
+  },
+  "recording": {
+    "title": "Recording",
+    "play": "Play",
+    "pause": "Pause",
+    "seek": "Place in the recording",
+    "gone": "Recording is no longer available",
+    "goneText": "It is kept only on the computer: it was deleted there, its 30 days have passed, or the computer did not answer."
   },
   "cardEdit": {
     "newTitle": "New task",
@@ -745,6 +761,7 @@
   },
   "feed": {
     "earlier": "Load earlier messages",
+    "openCard": "Open the card",
     "tasks": "Tasks {{done}} of {{total}}",
     "tool": "Tool",
     "writingTask": "Writing the task…",

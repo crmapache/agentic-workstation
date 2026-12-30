@@ -18,6 +18,7 @@ import {
   CONVERSATION_ID,
 } from '../../desktop/src/main/remote/__fixtures__/fake-ide'
 import type {
+  LivePort,
   VoicePort,
   ConversationsPort,
 } from '../../desktop/src/main/remote/bridge/bridge-ports'
@@ -162,7 +163,13 @@ type RelayPush = {
  * телефона, IDE); по умолчанию её нет. С боевым релеем не действует.
  */
 export const startHarness = async (
-  options: { staticDir?: string; push?: RelayPush; latency?: Latency; voice?: VoicePort } = {},
+  options: {
+    staticDir?: string
+    push?: RelayPush
+    latency?: Latency
+    voice?: VoicePort
+    live?: LivePort
+  } = {},
 ) => {
   const relay = await relayFor(
     options.staticDir ?? '',
@@ -201,6 +208,8 @@ export const startHarness = async (
   state.models = MODELS
   // Голосовой звонок (ADR 0104): порт подставляет тест звонка, остальным IDE без голоса.
   ide.ports.voice = options.voice
+  // Живая картинка (ADR 0310): порт подставляет её тест, остальным IDE без неё.
+  ide.ports.live = options.live
 
   // Разговоры панели Claude Code - тот же объект, что в списке панелей моста: правка на месте.
   const base = { ...ide.claude }

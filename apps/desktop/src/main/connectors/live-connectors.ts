@@ -45,6 +45,7 @@ export class LiveConnectors {
         browser: this.places.browser.hub,
         browserChecks: this.places.browser.checks,
         browserTalk: this.places.browser.talk,
+        browserLive: this.places.browser.live,
         computer: this.places.computer,
         inbox: this.places.inbox,
         workstation: this.places.workstation,

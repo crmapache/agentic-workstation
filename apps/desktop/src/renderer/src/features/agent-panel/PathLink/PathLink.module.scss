@@ -1,23 +1,9 @@
 @use '@agentic-workstation/ui/mixins' as *;
+@use '../text-link' as *;
 
-// Ссылка внутри строки текста: шрифт и кегль - строки, длинный путь переносится где
-// угодно, а не распирает узкую панель. Подчёркивание - пунктиром: сплошное у адреса,
-// который уходит в браузер.
 .pathLink {
   @include button-reset;
-
-  display: inline;
-  font: inherit;
-  text-align: left;
-  overflow-wrap: anywhere;
-  text-decoration-style: dotted;
-  text-underline-offset: var(--space-0-5);
-
-  @media (hover: hover) {
-    &:hover {
-      text-decoration-line: underline;
-    }
-  }
+  @include text-link;
 }
 
 .link {

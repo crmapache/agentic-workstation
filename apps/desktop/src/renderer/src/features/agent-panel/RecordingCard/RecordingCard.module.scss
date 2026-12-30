@@ -1,0 +1,88 @@
+@use '@agentic-workstation/ui/mixins' as *;
+
+// Запись в ленте: обложка слева, что на ней - справа, удалить - у края.
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.cover,
+.gone {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  width: var(--size-recording-cover);
+  aspect-ratio: 16 / 10;
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.cover {
+  @include button-reset;
+
+  display: block;
+  flex: none;
+  width: var(--size-recording-cover);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+}
+
+.gone {
+  color: var(--color-fg-subtle);
+  background-color: var(--color-surface-sunken);
+}
+
+// Знак «играть» - тёмным кругом по середине обложки: читается и на белой странице.
+.play {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  width: var(--size-control-md);
+  height: var(--size-control-md);
+  margin: auto;
+  place-items: center;
+  border-radius: var(--radius-full);
+  background-color: var(--color-surface-overlay);
+  color: var(--color-fg-strong);
+}
+
+.text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-0-5);
+  min-width: 0;
+  line-height: var(--line-height-snug);
+}
+
+.title {
+  color: var(--color-fg);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+}
+
+.caption {
+  @include truncate;
+
+  color: var(--color-fg-muted);
+  font-size: var(--font-size-xs);
+}
+
+.time {
+  @include code-font;
+
+  color: var(--color-fg-subtle);
+  font-size: var(--font-size-xs);
+}
+
+.player {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}

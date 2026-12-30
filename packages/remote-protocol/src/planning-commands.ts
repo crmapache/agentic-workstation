@@ -25,6 +25,8 @@ const PERIOD = z
  * - tracker.board - доска проекта IDE. Доски нет - пустая: чтение с телефона доску не заводит.
  * - tracker.card - карточка целиком: описание, кого ждёт и кого держит, сценарий и последние
  *   комментарии с миниатюрами картинок, что уже лежат на машине (ADR 0236).
+ * - tracker.numbers - номера карточек доски проекта: по ним «#702» в разговоре становится ссылкой на
+ *   карточку (ADR 0313).
  * - tracker.tasks - открытые задачи всех досок машины: телефон раскладывает их по срокам.
  */
 export const PLANNING_ARGS = {
@@ -32,6 +34,7 @@ export const PLANNING_ARGS = {
   'calendar.sync': z.object({}),
   'tracker.board': z.object({ projectKey: PROJECT_KEY }),
   'tracker.card': z.object({ projectKey: PROJECT_KEY, cardId: ID }),
+  'tracker.numbers': z.object({ projectKey: PROJECT_KEY }),
   'tracker.tasks': z.object({}),
 } as const
 
@@ -44,5 +47,6 @@ export const PLANNING_LIMITS: Readonly<Record<keyof typeof PLANNING_ARGS, number
   'calendar.sync': 3,
   'tracker.board': 30,
   'tracker.card': 60,
+  'tracker.numbers': 30,
   'tracker.tasks': 30,
 }
