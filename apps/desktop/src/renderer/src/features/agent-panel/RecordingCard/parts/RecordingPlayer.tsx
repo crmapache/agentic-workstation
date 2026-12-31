@@ -1,10 +1,12 @@
 import { VideoOff, MonitorPlay } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
+import { PLAYBACK_RATES } from '@agentic-workstation/live-view/playback'
 import { EmptyState } from '@agentic-workstation/ui/EmptyState'
 import { LiveScreen } from '@agentic-workstation/ui/LiveScreen'
 import { Modal } from '@agentic-workstation/ui/Modal'
 import { PlayerBar } from '@agentic-workstation/ui/PlayerBar'
+import { usePlayerKeys } from '@agentic-workstation/ui/PlayerBar.hooks'
 
 import { usePlayback } from '../RecordingCard.hooks'
 import styles from '../RecordingCard.module.scss'
@@ -12,17 +14,21 @@ import type { RecordingPlayerProps } from '../RecordingCard.types'
 import { liveCaption } from '../../live-caption.utils'
 
 /**
- * Проигрыватель записи (ADR 0311) в своём окне: картинка, под ней управление. Подпись идёт за записью -
- * на какой странице ИИ был в этот момент. Файла больше нет - так и сказано.
+ * Проигрыватель записи (ADR 0311) в окне почти во всю IDE (ADR 0316): картинка, под ней управление,
+ * стрелки и пробел - с клавиатуры. Подпись идёт за записью - на какой странице ИИ был в этот момент.
+ * Файла больше нет - так и сказано, в обычном окне: смотреть нечего.
  */
 export const RecordingPlayer = ({ recording, caption, onClose }: RecordingPlayerProps) => {
   const { t } = useTranslation()
-  const { feed, state, caption: now, toggle, seek } = usePlayback(recording.id)
+  const player = usePlayback(recording.id)
+  const { feed, state, caption: now } = player
+
+  usePlayerKeys({ onToggle: player.toggle, onSkip: player.skip })
 
   return (
     <Modal
       open
-      size="lg"
+      size={state.isFailed ? 'md' : 'full'}
       icon={MonitorPlay}
       title={t('agentPanel.recording.title')}
       description={now ? liveCaption(t, now) : caption}
@@ -39,7 +45,7 @@ export const RecordingPlayer = ({ recording, caption, onClose }: RecordingPlayer
           <LiveScreen
             feed={feed}
             label={t('agentPanel.live.picture', { what: caption })}
-            size="stage"
+            size="fill"
           />
           <PlayerBar
             isPlaying={state.isPlaying}
@@ -49,8 +55,14 @@ export const RecordingPlayer = ({ recording, caption, onClose }: RecordingPlayer
             playLabel={t('agentPanel.recording.play')}
             pauseLabel={t('agentPanel.recording.pause')}
             seekLabel={t('agentPanel.recording.seek')}
-            onToggle={toggle}
-            onSeek={seek}
+            speed={{
+              label: t('agentPanel.recording.speed'),
+              value: player.rate,
+              options: PLAYBACK_RATES,
+              onPick: player.setRate,
+            }}
+            onToggle={player.toggle}
+            onSeek={player.seek}
           />
         </div>
       )}

@@ -146,7 +146,8 @@ const drawnRatio = () =>
     Number(
       document
         .querySelector('canvas')
-        ?.parentElement?.style.getPropertyValue('--live-ratio')
+        ?.closest<HTMLElement>('[style*="--live-ratio"]')
+        ?.style.getPropertyValue('--live-ratio')
         .trim() ?? 0,
     ),
   )
@@ -257,6 +258,10 @@ describe('живое окошко и запись на телефоне', () => 
     await expect
       .poll(() => page.locator('input[type=range]').inputValue().then(Number))
       .toBeGreaterThan(500)
+    // Скорость листается нажатиями: 1×, дальше 1.5× и 2×.
+    await page.getByRole('button', { name: 'Speed: 1×' }).click()
+    await page.getByRole('button', { name: 'Speed: 1.5×' }).click()
+    await page.getByRole('button', { name: 'Speed: 2×' }).waitFor()
     await shot('live-player')
     await hold('player')
     await page.getByRole('dialog').getByRole('button', { name: 'Close' }).first().click()

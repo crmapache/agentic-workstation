@@ -17,7 +17,8 @@ import type { LivePanelProps } from './LivePanel.types'
 /**
  * Живое окошко над лентой (ADR 0310): страница, по которой ИИ ходит в Chrome, или экран, на котором
  * он работает. Встаёт, когда он за них взялся, и уходит с концом хода - на его месте в ленте
- * остаётся запись. Сворачивается до шапки и раскрывается крупно; свёрнутое кадров не просит.
+ * остаётся запись. Сворачивается до шапки и раскрывается почти во всю IDE (ADR 0316); свёрнутое кадров
+ * не просит.
  */
 export const LivePanel = ({ conversationId }: LivePanelProps) => {
   const { t } = useTranslation()
@@ -73,13 +74,13 @@ export const LivePanel = ({ conversationId }: LivePanelProps) => {
       </Card>
       <Modal
         open={isWide}
-        size="lg"
+        size="full"
         icon={isBrowser ? Globe : MonitorCog}
         title={title}
         description={caption}
         closeLabel={t('common.close')}
         onClose={handleShrink}>
-        {isWide && <LiveScreen {...screen} size="stage" />}
+        {isWide && <LiveScreen {...screen} size="fill" />}
       </Modal>
     </div>
   )

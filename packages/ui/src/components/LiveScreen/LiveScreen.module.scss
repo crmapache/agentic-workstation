@@ -26,6 +26,20 @@
   --live-max-height: var(--live-stage-height, var(--size-live-stage-max-height));
 }
 
+// Поле само той же формы, что кадр: ширина места известна, и высота выходит из неё. Высоты окна не
+// хватило - колонка поле ужимает, и картинка в нём становится уже, а не режется.
+.fill {
+  container-type: size;
+  flex: 0 1 auto;
+  width: 100%;
+  min-height: 0;
+  aspect-ratio: var(--live-ratio, 1.6);
+
+  .picture {
+    width: min(100cqw, 100cqh * var(--live-ratio, 1.6));
+  }
+}
+
 .canvas {
   display: block;
   width: 100%;

@@ -28,9 +28,11 @@ export const LiveScreen = ({
   }
 
   return (
-    <div className={clsx(styles.screen, styles[size], dimmed && styles.dimmed)}>
-      {/* eslint-disable-next-line no-restricted-syntax -- форма кадра: у каждой страницы своя */}
-      <div className={styles.picture} style={shape}>
+    <div
+      className={clsx(styles.screen, styles[size], dimmed && styles.dimmed)}
+      // eslint-disable-next-line no-restricted-syntax -- форма кадра: у каждой страницы своя
+      style={shape}>
+      <div className={styles.picture}>
         <canvas ref={canvasRef} role="img" aria-label={label} className={styles.canvas} />
         {place && size !== 'thumb' && (
           // eslint-disable-next-line no-restricted-syntax -- стрелка едет за рукой ИИ

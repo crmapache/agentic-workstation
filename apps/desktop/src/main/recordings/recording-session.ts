@@ -10,14 +10,14 @@ import type { LiveView, LiveSource, LivePicture } from '@agentic-workstation/liv
 import type { LiveTimer, LiveWatcher } from '../live-view/live-view.types'
 import { ShotBudget } from '../live-view/shot-budget'
 
-/** Одна запись - не больше этого: дальше хода она уже никому не нужна целиком. */
-export const RECORDING_MAX_BYTES = 400 * 1024 * 1024
+/** Одна запись - не больше этого: около двух часов непрерывной работы (ADR 0316). */
+export const RECORDING_MAX_BYTES = 1200 * 1024 * 1024
 
 /** Короче этого - не запись: страницу открыли и прочли. */
 const SHORTEST_MS = 1000
 
-/** Ширина кадра: в развёрнутом проигрывателе текст страницы ещё разбирается. */
-export const RECORDING_WIDTH = 1120
+/** Ширина кадра: окно записи - почти во всю IDE, и мелкий текст страницы там читается (ADR 0316). */
+export const RECORDING_WIDTH = 1680
 
 /** Темп кадров в файл: путь мыши - плавно, видео и реклама на странице - два кадра в секунду. */
 const PACE = { burst: 16, perSecond: 2, fastGapMs: 120 }

@@ -641,14 +641,14 @@ Windows - `uia-element.ts`, `uia-native.ts`; разбор - `screen-element.ts`)
 доступ» и «Запись экрана», главный процесс перечитывает их при возврате в IDE.
 
 **Живая картинка и запись работы ИИ** ([ADR 0310](adr/0310-live-picture-in-chat.md),
-[0311](adr/0311-recordings-of-work.md)). Раздатчик `main/live-view` (`LiveDesk`): источники говорят, где
+[0311](adr/0311-recordings-of-work.md), [0316](adr/0316-recording-window-and-speed.md)). Раздатчик `main/live-view` (`LiveDesk`): источники говорят, где
 разговор работает, и дают кадры, пока их смотрят. `browser/browser-live.ts` - трансляция Chrome
 (`Page.startScreencast`) вкладки агента, темп - подтверждением кадров, кадры снимков модели отсеиваются
 (`while-shooting.ts`); `computer/computer-live.ts` - снимки руки (`onGrab`) и свои между ними, только пока
 рука действует, стрелка - числами рядом с кадром. Смотрят окно (`window-live.ts`, каналы `live:*`,
 `agent-panel/LivePanel`), телефон (`remote/live/phone-live.ts`: в пути не больше двух кадров, тело кадра
 `remote-protocol/picture-frame.ts`, `apps/phone` - `LiveWindow`, `LiveStage`) и запись. Записи - `main/recordings`:
-одна на ход (`recording-desk.ts`), файл кадров с отрезками, 30 дней и 4 ГБ (`recording-store.ts`); карточка
+одна на ход (`recording-desk.ts`), файл кадров с отрезками, 1680 точек в ширину, 30 дней и 12 ГБ (`recording-store.ts`); карточка
 встаёт в ленту под вызовом, которым работа кончилась (`agent-panel/RecordingCard`, на телефоне - своя, файл
 читает командами `recordings.*`). Кадр, файл записи и часы проигрывателя - `packages/live-view`, рисуют
 `LiveScreen` и `PlayerBar` дизайн-системы.

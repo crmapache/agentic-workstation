@@ -8,6 +8,7 @@ import type { LiveCaption } from '@agentic-workstation/live-view/view'
 import type { RecordingWire } from '@agentic-workstation/remote-protocol/live-wire-types'
 
 import { useClient } from '../../../lib/client'
+import { usePlaybackRateStore } from '../../../state/playback-rate.store'
 import { recordingMap, readRecording } from '../../../state/recordings.queries'
 
 const FRAME_CLOCK = {
@@ -48,6 +49,7 @@ export const usePlayback = (agentId: string, id: string) => {
   const [feed] = useState(() => new PictureFeed())
   const [state, setState] = useState(START)
   const [caption, setCaption] = useState<LiveCaption | null>(null)
+  const { rate, setRate } = usePlaybackRateStore()
   const playback = useRef<Playback | null>(null)
 
   useEffect(() => {
@@ -69,6 +71,7 @@ export const usePlayback = (agentId: string, id: string) => {
           },
           FRAME_CLOCK,
         )
+        playback.current.setRate(usePlaybackRateStore.getState().rate)
         playback.current.play()
       })
 
@@ -79,8 +82,10 @@ export const usePlayback = (agentId: string, id: string) => {
     }
   }, [client, agentId, id, feed])
 
+  useEffect(() => playback.current?.setRate(rate), [rate])
+
   const toggle = () => (state.isPlaying ? playback.current?.pause() : playback.current?.play())
   const seek = (at: number) => playback.current?.seek(at)
 
-  return { feed, state, caption, toggle, seek }
+  return { feed, state, caption, rate, toggle, seek, setRate }
 }

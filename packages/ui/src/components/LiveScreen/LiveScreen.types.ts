@@ -12,10 +12,11 @@ export type LiveScreenFeed = {
 }
 
 /**
- * inline - окошко в чате: не выше доли окна; stage - крупно в своём окне: сколько даёт место;
- * thumb - обложка записи.
+ * inline - окошко в чате: не выше доли окна; stage - крупно на телефоне: не выше потолка; fill - всё
+ * место родителя-колонки (Modal full): во всю ширину, а не хватает высоты - ниже и уже; thumb -
+ * обложка записи.
  */
-export type LiveScreenSize = 'inline' | 'stage' | 'thumb'
+export type LiveScreenSize = 'inline' | 'stage' | 'fill' | 'thumb'
 
 export type LiveScreenProps = {
   feed: LiveScreenFeed

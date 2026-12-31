@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { VideoOff } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
+import { PLAYBACK_RATES } from '@agentic-workstation/live-view/playback'
 import { EmptyState } from '@agentic-workstation/ui/EmptyState'
 import { LiveScreen } from '@agentic-workstation/ui/LiveScreen'
 import { Modal } from '@agentic-workstation/ui/Modal'
@@ -21,7 +22,8 @@ import { LiveStage } from '../../../../shell/LiveStage/LiveStage'
 export const RecordingPlayer = ({ agentId, recording, caption, onClose }: RecordingPlayerProps) => {
   const { t } = useTranslation()
   const [isFull, setIsFull] = useState(false)
-  const { feed, state, caption: now, toggle, seek } = usePlayback(agentId, recording.id)
+  const player = usePlayback(agentId, recording.id)
+  const { feed, state, caption: now } = player
   const label = t('live.picture', { what: caption })
 
   return (
@@ -56,8 +58,14 @@ export const RecordingPlayer = ({ agentId, recording, caption, onClose }: Record
             playLabel={t('recording.play')}
             pauseLabel={t('recording.pause')}
             seekLabel={t('recording.seek')}
-            onToggle={toggle}
-            onSeek={seek}
+            speed={{
+              label: t('recording.speed'),
+              value: player.rate,
+              options: PLAYBACK_RATES,
+              onPick: player.setRate,
+            }}
+            onToggle={player.toggle}
+            onSeek={player.seek}
           />
           <LiveStage feed={feed} label={label} open={isFull} onClose={() => setIsFull(false)} />
         </div>

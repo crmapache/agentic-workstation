@@ -250,6 +250,7 @@
     "play": "Play",
     "pause": "Pause",
     "seek": "Place in the recording",
+    "speed": "Speed",
     "gone": "Recording is no longer available",
     "goneText": "It is kept only on the computer: it was deleted there, its 30 days have passed, or the computer did not answer."
   },

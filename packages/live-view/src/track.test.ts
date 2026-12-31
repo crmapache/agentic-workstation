@@ -173,6 +173,75 @@ describe('проигрыватель', () => {
     expect(state()).toMatchObject({ at: 8500, isPlaying: false, isLoading: false })
   })
 
+  it('вдвое быстрее - за секунду проходит две, кадры между ними не рисуются', async () => {
+    const { playback, shown, state, settle, pass } = played()
+
+    playback.setRate(2)
+    playback.play()
+    await settle()
+    pass(10)
+    for (let index = 0; index < 3; index += 1) {
+      pass(1000)
+      await settle()
+    }
+
+    expect(state()).toMatchObject({ at: 6020, isPlaying: true })
+    expect(shown).toEqual([0, 2, 4, 6])
+
+    // Скорость меняют на ходу: место то же, дальше - обычным темпом.
+    playback.setRate(1)
+    pass(1000)
+    expect(state()).toMatchObject({ at: 7020 })
+  })
+
+  it('чем быстрее, тем дальше читает вперёд', () => {
+    const { writer, file } = recorded()
+
+    for (let index = 0; index < 60; index += 1) writer.picture(shot(index), index * 1000)
+
+    const bytes = file()
+    const reads: number[] = []
+    const playback = new Playback(
+      writer.map(),
+      (from, to) => {
+        reads.push(from)
+
+        return Promise.resolve(bytes.subarray(from, to))
+      },
+      { picture: () => undefined, caption: () => undefined, changed: () => undefined },
+      { now: () => 0, next: () => () => undefined },
+    )
+
+    playback.play()
+    expect(reads).toHaveLength(4)
+    playback.setRate(5)
+    expect(reads).toHaveLength(9)
+    playback.close()
+  })
+
+  it('шаг стрелкой - от нынешнего места и не дальше краёв; недавнее не перечитывает', async () => {
+    const { playback, state, settle, reads } = played()
+
+    playback.seek(8500)
+    await settle()
+    playback.skip(-5000)
+    await settle()
+    expect(state()).toMatchObject({ at: 3500, isLoading: false })
+
+    const before = reads.length
+
+    playback.skip(5000)
+    await settle()
+    expect(state()).toMatchObject({ at: 8500, isLoading: false })
+    expect(reads).toHaveLength(before)
+
+    playback.skip(10_000)
+    expect(state()).toMatchObject({ at: 9000 })
+    playback.skip(-10_000)
+    expect(state()).toMatchObject({ at: 0 })
+    await settle()
+  })
+
   it('отрезок ещё едет - часы стоят', async () => {
     let give: (bytes: Uint8Array) => void = () => undefined
     const { playback, state, pass, settle } = played(

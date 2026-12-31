@@ -49,6 +49,20 @@
   width: min(var(--size-modal-lg), 100vw - 2 * var(--offset-overlay-side));
 }
 
+// Между шапкой IDE и строкой состояния: окно не ложится на шапку, за которую таскают окно, и видно,
+// что под ним всё та же IDE. По высоте - по содержимому, как у остальных: у широкой страницы под
+// картинкой нет пустого места.
+.full {
+  --offset-overlay-edge: calc(var(--size-title-bar) + var(--space-2));
+
+  width: calc(100vw - 2 * var(--offset-overlay-side));
+
+  .body {
+    display: flex;
+    flex-direction: column;
+  }
+}
+
 .head {
   display: flex;
   flex-shrink: 0;

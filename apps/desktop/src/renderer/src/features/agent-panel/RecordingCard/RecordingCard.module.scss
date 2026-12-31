@@ -81,8 +81,10 @@
   font-size: var(--font-size-xs);
 }
 
+// Не хватает высоты окна - ужимается картинка, а управление остаётся целым.
 .player {
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
+  min-height: 0;
 }

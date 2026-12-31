@@ -5,8 +5,12 @@ import type { AvatarOwner } from '../Avatar/Avatar.types'
 import type { IconButtonSize } from '../IconButton/IconButton.types'
 import type { PlaqueTone } from '../IconPlaque/IconPlaque.types'
 
-/** md - форма в одну колонку, lg - подробности в две колонки. */
-export type ModalSize = 'md' | 'lg'
+/**
+ * md - форма в одну колонку, lg - подробности в две колонки, full - картинка, которую смотрят
+ * (запись работы ИИ): почти во весь размер IDE, видны только её шапка и строка состояния. Тело full -
+ * колонка: содержимое, которое умеет ужиматься (LiveScreen fill), получает всю высоту.
+ */
+export type ModalSize = 'md' | 'lg' | 'full'
 
 /**
  * dim - окно под ним темнеет и размывается; clear - видно как есть: настройка, результат

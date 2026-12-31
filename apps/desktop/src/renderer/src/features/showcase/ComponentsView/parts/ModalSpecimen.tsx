@@ -13,7 +13,7 @@ import { OWNER_AVATAR } from '../ComponentsView.constants'
 import { Specimen } from '../../Specimen/Specimen'
 
 /**
- * Окно с содержимым двух ширин: шапка с иконкой, состоянием и переключателем без подписи,
+ * Окно с содержимым двух ширин и почти во всю IDE (full - для картинки): шапка с иконкой, состоянием и переключателем без подписи,
  * подвал с удалением; окно чьё-то (прогон задания проекта, ADR 0238) - значок проекта на месте
  * иконки и имя первым в строке под заголовком; и окно с разделами - во всю высоту, меню слева (как настройки IDE),
  * у пунктов - точки тех разделов, где что-то ждёт.
@@ -49,6 +49,9 @@ export const ModalSpecimen = () => {
       </Button>
       <Button variant="secondary" onClick={() => setModalSize('lg')}>
         {t('samples.openWideModal')}
+      </Button>
+      <Button variant="secondary" onClick={() => setModalSize('full')}>
+        {t('samples.openFullModal')}
       </Button>
       <Button variant="secondary" onClick={() => setSection('overview')}>
         {t('samples.openSectionsModal')}

@@ -2,10 +2,15 @@ import { segmentAt, decodeRows, segmentRange } from './track'
 import type { TrackMap, TrackRow } from './track'
 import type { LiveCaption, LivePicture, LivePointer } from './view'
 
+/** Скорости, которые предлагает проигрыватель (ADR 0316). */
+export const PLAYBACK_RATES = [1, 1.5, 2, 2.5, 3, 4, 5] as const
+
+export type PlaybackRate = (typeof PLAYBACK_RATES)[number]
+
 /** Сколько отрезков держать впереди: связь с телефоном проваливается, а запись не должна вставать. */
 const AHEAD = 3
-/** И сколько позади: назад перематывают недалеко, а отрезок с кадрами - сотни килобайт. */
-const BEHIND = 1
+/** И сколько позади: стрелка назад - на десять секунд, это до трёх отрезков. */
+const BEHIND = 3
 
 export type PlaybackState = {
   /** Где сейчас, мс от начала. */
@@ -31,7 +36,7 @@ export type PlaybackClock = {
 }
 
 /**
- * Проигрыватель записи (ADR 0310): отрезки читает по мере просмотра - файл остаётся у компьютера, а
+ * Проигрыватель записи (ADR 0311): отрезки читает по мере просмотра - файл остаётся у компьютера, а
  * телефону едет только то, что смотрят. Нет отрезка - часы стоят, а не бегут вперёд без картинки.
  */
 export class Playback {
@@ -42,6 +47,7 @@ export class Playback {
   private segment = 0
   private row = 0
   private tickedAt = 0
+  private rate: PlaybackRate = 1
   private cancel: (() => void) | null = null
   private isClosed = false
 
@@ -78,6 +84,17 @@ export class Playback {
     this.show()
   }
 
+  /** На столько вперёд (или назад) от нынешнего места: своё место проигрыватель знает раньше экрана. */
+  skip(by: number): void {
+    this.seek(this.state.at + by)
+  }
+
+  setRate(rate: PlaybackRate): void {
+    this.rate = rate
+    // Быстрее идёт - дальше и читает вперёд.
+    if (this.state.isPlaying) this.load()
+  }
+
   close(): void {
     this.isClosed = true
     this.cancel?.()
@@ -102,7 +119,7 @@ export class Playback {
     if (this.rows.has(this.segment)) {
       this.state = {
         ...this.state,
-        at: Math.min(this.state.at + passed, this.map.durationMs),
+        at: Math.min(this.state.at + passed * this.rate, this.map.durationMs),
         isLoading: false,
       }
       this.show()
@@ -159,11 +176,13 @@ export class Playback {
 
   /** Попросить нынешний отрезок и несколько впереди, лишние позади - отпустить. */
   private load(): void {
+    const last = this.segment + Math.ceil(AHEAD * Math.max(1, this.rate / 2))
+
     for (const index of this.rows.keys()) {
-      if (index < this.segment - BEHIND || index > this.segment + AHEAD) this.rows.delete(index)
+      if (index < this.segment - BEHIND || index > last) this.rows.delete(index)
     }
 
-    for (let index = this.segment; index <= this.segment + AHEAD; index += 1) {
+    for (let index = this.segment; index <= last; index += 1) {
       if (index >= this.map.segments.length || this.rows.has(index) || this.loading.has(index))
         continue
 
