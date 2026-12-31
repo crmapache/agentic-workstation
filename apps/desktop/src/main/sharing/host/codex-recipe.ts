@@ -4,7 +4,8 @@ import { join } from 'node:path'
 
 import { IS_WINDOWS } from '../../platform'
 import type { Environment } from '../../process/shell-env'
-import { codexFence, GUEST_ENVIRONMENT } from './codex-fence'
+import { GUEST_ENVIRONMENT } from './codex-environment'
+import { codexFence } from './codex-fence'
 import { CodexJournal } from './codex-journal'
 import type { NativeCodex } from './codex-native'
 import { emptyRoot, projectDir } from './empty-dirs'
@@ -101,7 +102,7 @@ export const codexRecipe = async (input: CodexRecipeInput): Promise<AgentRecipe>
 
   await prepareHome(home, authFile)
 
-  const fence = codexFence({ hostDir, dirFor, root })
+  const fence = codexFence({ hostDir, dirFor, root, hasHands: hands !== null })
 
   return {
     // Приложения ChatGPT и плагины аккаунта - харнес хозяина: гостю не достаются.

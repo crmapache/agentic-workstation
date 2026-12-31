@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import { rm, mkdir, mkdtemp, readdir, readFile, realpath, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
@@ -23,7 +24,7 @@ import { emptyRoot } from './host/empty-dirs'
 import type { StoredSharing } from './store/sharing-state'
 
 /**
- * Вся цепочка на настоящем Codex и настоящем релее, один короткий ход на входе этого компьютера.
+ * Вся цепочка на настоящем Codex и настоящем релее, три коротких хода на входе этого компьютера.
  * Хозяин - в песочнице и чистом профиле; папка проекта, правила и коннектор - гостя.
  */
 const LIVE = process.env['AGENTIC_WORKSTATION_SHARE_LIVE'] === '1'
@@ -73,7 +74,7 @@ const guestGateway = async () => {
 }
 
 describe.runIf(LIVE)('общий Codex', () => {
-  it('ход у хозяина; файлы, правила и коннектор - у гостя', { timeout: 110_000 }, async () => {
+  it('файлы доступны у гостя и после восстановления чата', { timeout: 160_000 }, async () => {
     const relay = createRelay(
       { ...readConfig({}), staticDir: '', logLevel: 'silent' },
       () => undefined,
@@ -241,14 +242,27 @@ describe.runIf(LIVE)('общий Codex', () => {
       expect(journal).not.toMatch(/creator_account_id|account_scoped/)
       expect(journal).not.toContain(join(root, id))
 
-      // У хозяина разговора нет (шёл на своём аккаунте или на другом ключе): гость привозит его.
-      await rm(join(root, id, 'codex'), { recursive: true, force: true })
-      said.length = 0
-      server = await connect(threadId)
-      await server.request('thread/resume', { threadId, cwd: guestDir, excludeTurns: true })
-      await say(server, threadId, 'Do not use any tools. Which secret word did the tool return?')
-      expect(said.join('\n')).toContain('MANGO')
-      await server.stop()
+      // Сначала обычный перезапуск, затем перенос на ключ, у которого ещё нет журнала.
+      for (const bringJournal of [false, true]) {
+        if (bringJournal) await rm(join(root, id, 'codex'), { recursive: true, force: true })
+
+        // Новое содержимое видит только исполнитель гостя. В переписке его ещё нет.
+        const marker = randomUUID()
+
+        await writeFile(join(guestDir, 'note.txt'), marker)
+        said.length = 0
+        server = await connect(threadId)
+        await server.request('thread/resume', { threadId, cwd: guestDir, excludeTurns: true })
+        await say(
+          server,
+          threadId,
+          'Copy the current contents of note.txt over answer.txt. Also tell me the secret word the tool returned earlier, without calling it again.',
+        )
+        expect(said.join('\n')).toContain('MANGO')
+        expect((await readFile(join(guestDir, 'answer.txt'), 'utf8')).trim()).toBe(marker)
+        expect(await readdir(join(base, project))).toEqual([])
+        await server.stop()
+      }
 
       // Обычный Codex гостя видит разговор в истории и читает его ходы.
       server = new AppServerProcess(
@@ -262,7 +276,7 @@ describe.runIf(LIVE)('общий Codex', () => {
       await server.request('thread/resume', { threadId, excludeTurns: true })
       expect(
         await server.request('thread/turns/list', { threadId, limit: 5, itemsView: 'full' }),
-      ).toMatchObject({ data: [{}, {}] })
+      ).toMatchObject({ data: [{}, {}, {}] })
     } finally {
       await server?.stop()
       await guest.shutdown()

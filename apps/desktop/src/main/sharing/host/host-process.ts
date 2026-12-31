@@ -117,15 +117,21 @@ export class HostProcess {
   private listenToAgent() {
     const { fence } = this.recipe
     const lines = new LineSplitter((line) => {
-      const message = parse(line)
+      const incoming = parse(line)
 
-      if (message && this.isOpeningAnswer(message)) return this.opened(message)
+      if (!incoming) return
+      if (this.isOpeningAnswer(incoming)) return this.opened(incoming)
 
-      const answer = message && fence.answerAgent?.(message)
-
-      if (answer) return this.toAgent(answer)
+      const message =
+        incoming['method'] === undefined && fence.onResponse
+          ? fence.onResponse(incoming, (request) => this.toAgent(request))
+          : incoming
 
       if (!message) return
+
+      const answer = fence.answerAgent?.(message)
+
+      if (answer) return this.toAgent(answer)
 
       const amended = this.recipe.turn?.ended(message)
 

@@ -17,6 +17,11 @@ export type LineFence = {
   refuse: (message: Record<string, unknown>, text: string) => object
   /** Вопрос процесса, на который за гостя отвечает сам хозяин; null - вопрос не из таких. */
   answerAgent?: (message: Record<string, unknown>) => object | null
+  /** До передачи ответа в журнал и гостю хозяин может дождаться своей настройки процесса. */
+  onResponse?: (
+    response: Record<string, unknown>,
+    send: (request: object) => void,
+  ) => Record<string, unknown> | null
   /** Строка процесса к гостю; null - гостю её знать незачем. */
   fromAgent: (message: Record<string, unknown>) => object | null
 }

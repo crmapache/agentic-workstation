@@ -1,13 +1,13 @@
 import { isRecord } from '@shared/records'
 
+import { CodexEnvironment, guestEnvironments } from './codex-environment'
 import type { Verdict, LineFence } from './fence'
 import { flag, pick, text, count, oneOf, texts, FenceError } from './fence'
 import { translator } from './journal-tail'
 
-/** Окружение Codex, где выполняются команды и лежат файлы: компьютер гостя, другого нет. */
-export const GUEST_ENVIRONMENT = 'guest'
-
 export type CodexFencePlace = {
+  /** Каталог читает историю без исполнителя команд. */
+  hasHands: boolean
   /** Пустая папка хозяина, где стоит сам процесс. */
   hostDir: string
   /**
@@ -128,7 +128,8 @@ const isPrivate = (method: string): boolean =>
 /**
  * Забор `codex app-server` у хозяина (ADR 0309). Протокол умеет читать файлы и запускать команды там,
  * где стоит процесс, поэтому гостю открыты только методы из списка, и каждый - только со своими
- * полями. Место команд ставит хозяин: в каждом потоке и ходе - окружение гостя. Второй ряд обороны -
+ * полями. Хозяин выбирает окружение гостя в самом thread/start, а после thread/resume и thread/fork
+ * отдельной просьбой thread/settings/update. Ход наследует окружение потока. Второй ряд обороны -
  * environments.toml без местного окружения и песочница процесса.
  */
 export const codexFence = (
@@ -151,15 +152,22 @@ export const codexFence = (
 
     return dir
   }
+  const environment = place.hasHands ? new CodexEnvironment() : null
   /** Место потока: процессу - пустая папка хозяина, командам и файлам - папка у гостя. */
-  const handsOf = (params: unknown): object => {
+  const handsOf = (params: unknown, restoreId?: number): object => {
     const { cwd } = pick(params, { cwd: PATH })
 
     if (typeof cwd !== 'string' || cwd === '') throw new FenceError('A project folder is needed')
 
-    return { cwd: hostDirOf(cwd), environments: [{ environmentId: GUEST_ENVIRONMENT, cwd }] }
+    const host = hostDirOf(cwd)
+
+    if (restoreId === undefined) return { cwd: host, environments: guestEnvironments(cwd) }
+
+    environment?.remember(restoreId, cwd)
+
+    return { cwd: host }
   }
-  const allowed: Record<string, (params: unknown) => object> = {
+  const allowed: Record<string, (params: unknown, id: number) => object> = {
     initialize: (params) => ({
       clientInfo: pick(isRecord(params) ? params['clientInfo'] : null, {
         name: text(80),
@@ -185,13 +193,13 @@ export const codexFence = (
       }),
       cwd: foldersOf(params).map(hostDirOf),
     }),
-    'thread/resume': (params) => ({
+    'thread/resume': (params, id) => ({
       ...pick(params, { ...THREAD_CHOICES, threadId: THREAD }),
-      ...handsOf(params),
+      ...handsOf(params, id),
     }),
-    'thread/fork': (params) => ({
+    'thread/fork': (params, id) => ({
       ...pick(params, { ...THREAD_CHOICES, threadId: THREAD, lastTurnId: THREAD }),
-      ...handsOf(params),
+      ...handsOf(params, id),
     }),
     'thread/read': (params) => pick(params, { threadId: THREAD, includeTurns: flag }),
     'thread/turns/list': (params) => pick(params, PAGE),
@@ -246,7 +254,7 @@ export const codexFence = (
     }
 
     try {
-      return { pass: { id, method, params: allowed[method]?.(params) } }
+      return { pass: { id, method, params: allowed[method]?.(params, id) } }
     } catch (error) {
       if (error instanceof FenceError) return refusal(id, error.message)
 
@@ -257,6 +265,7 @@ export const codexFence = (
   return {
     translate,
     fromGuest,
+    ...(environment && { onResponse: environment.onResponse }),
     refuse: ({ id }, message) => ({ id, error: { code: -32_000, message } }),
     startsTurn: ({ method }) =>
       method === 'turn/start' || method === 'review/start' || method === 'thread/compact/start',

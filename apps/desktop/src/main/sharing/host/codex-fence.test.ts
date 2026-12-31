@@ -1,12 +1,16 @@
-import { it, expect, describe } from 'vitest'
+import { it, vi, expect, describe, afterEach } from 'vitest'
 
 import { codexFence } from './codex-fence'
 
-const fence = codexFence({
-  root: '/host',
-  hostDir: '/host/empty',
-  dirFor: (guestDir) => `/host/empty/${guestDir.length}`,
-})
+const makeFence = (hasHands = true) =>
+  codexFence({
+    root: '/host',
+    hostDir: '/host/empty',
+    dirFor: (guestDir) => `/host/empty/${guestDir.length}`,
+    hasHands,
+  })
+
+const fence = makeFence()
 
 const ask = (method: string, params: unknown) => fence.fromGuest({ id: 1, method, params })
 
@@ -18,12 +22,18 @@ const HANDS = {
 }
 
 describe('codexFence', () => {
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
   it.each([
     'command/exec',
     'process/spawn',
     'fs/readFile',
     'fs/writeFile',
     'thread/shellCommand',
+    'thread/settings/update',
+    'thread/environment/attach',
     'environment/add',
     'config/value/write',
     'config/batchWrite',
@@ -61,7 +71,7 @@ describe('codexFence', () => {
 
     for (const method of ['thread/resume', 'thread/fork']) {
       expect(ask(method, { threadId: 't', path: '/host/rollout.jsonl', ...local })).toEqual({
-        pass: { id: 1, method, params: { threadId: 't', ...HANDS } },
+        pass: { id: 1, method, params: { threadId: 't', cwd: HANDS.cwd } },
       })
     }
 
@@ -74,6 +84,91 @@ describe('codexFence', () => {
     expect(ask('skills/list', { cwds: ['/Users/host'] })).toMatchObject({
       pass: { params: { cwds: ['/host/empty'] } },
     })
+  })
+
+  it.each(['thread/resume', 'thread/fork'])(
+    '%s: до первого хода ждёт выбора папки гостя для потока из ответа Codex',
+    (method) => {
+      const chat = makeFence()
+      const sent: object[] = []
+      const send = (request: object) => void sent.push(request)
+      const params = {
+        threadId: 'source',
+        cwd: CWD,
+        environments: [{ environmentId: 'local', cwd: '/host' }],
+      }
+      const threadId = method === 'thread/fork' ? 'branch' : 'source'
+      const opened = { id: 7, result: { thread: { id: threadId, cwd: HANDS.cwd } } }
+
+      chat.fromGuest({ id: 7, method, params })
+      expect(chat.onResponse?.({ id: 8, result: {} }, send)).toEqual({ id: 8, result: {} })
+      expect(chat.onResponse?.(opened, send)).toBeNull()
+      expect(sent).toEqual([
+        {
+          id: 'aw-environment-7',
+          method: 'thread/settings/update',
+          params: { threadId, environments: HANDS.environments },
+        },
+      ])
+      const ready = chat.onResponse?.({ id: 'aw-environment-7', result: {} }, send)
+
+      expect(ready).toEqual(opened)
+      expect(chat.fromAgent(ready ?? {})).toMatchObject({ result: { thread: { cwd: CWD } } })
+    },
+  )
+
+  it('не сообщает об открытии без исполнителя и не выдаёт гостю ошибку со служебным путём', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    const chat = makeFence()
+    const resume = { id: 4, method: 'thread/resume', params: { cwd: CWD, threadId: 't' } }
+    const receive = (message: Record<string, unknown>) =>
+      chat.onResponse?.(message, () => undefined)
+    const failure = { id: 4, error: { code: 1, message: 'Unknown thread' } }
+
+    chat.fromGuest(resume)
+    expect(receive(failure)).toEqual(failure)
+    chat.fromGuest(resume)
+    expect(receive({ id: 4, result: { thread: { id: 't' } } })).toBeNull()
+    const error = { code: 2, message: '/host/private' }
+    const reply = receive({ id: 'aw-environment-4', error })
+
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringMatching(/^\[sharing\].*thread\/settings\/update/),
+      error,
+    )
+    expect(reply).toEqual({
+      id: 4,
+      error: {
+        code: -32_000,
+        message: 'Codex could not reconnect to this project. Reopen the chat.',
+      },
+    })
+  })
+
+  it('при открытии без id потока в журнал хозяина попадает причина без переписки', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    const chat = makeFence()
+    const send = vi.fn()
+
+    chat.fromGuest({ id: 5, method: 'thread/resume', params: { cwd: CWD, threadId: 't' } })
+    const reply = chat.onResponse?.({ id: 5, result: { thread: { turns: ['private'] } } }, send)
+
+    expect(send).not.toHaveBeenCalled()
+    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/^\[sharing\].*id потока/), {
+      requestId: 5,
+    })
+    expect(reply).toMatchObject({ id: 5, error: { code: -32_000 } })
+    expect(JSON.stringify(reply)).not.toContain('private')
+  })
+
+  it('каталог без исполнителя не запрашивает настройку окружения', () => {
+    const catalog = makeFence(false)
+    const params = { threadId: 't', cwd: CWD }
+
+    expect(catalog.fromGuest({ id: 2, method: 'thread/resume', params })).toMatchObject({
+      pass: { params: { threadId: 't', cwd: HANDS.cwd } },
+    })
+    expect(catalog.onResponse).toBeUndefined()
   })
 
   it.each([

@@ -18,10 +18,16 @@ const { readFileSync, writeFileSync } = require('node:fs')
 const { spawnSync } = require('node:child_process')
 const http = require('node:http')
 const out = (value) => process.stdout.write(JSON.stringify(value) + '\\n')
+let confirm
 require('node:readline').createInterface({ input: process.stdin }).on('line', (line) => {
   const { id, method, path, port } = JSON.parse(line)
   const done = (result) => out({ id, result })
   try {
+    if (method === 'prepare') {
+      confirm = () => done('ready')
+      return out({ method: 'preparing' })
+    }
+    if (method === 'confirm') return confirm()
     if (method === 'read') return done(readFileSync(path, 'utf8').length > 0 ? 'read' : 'empty')
     if (method === 'write') return done((writeFileSync(path, 'x'), 'written'))
     if (method === 'exec') return done(spawnSync('/bin/echo', ['hi']).error?.code ?? 'ran')
@@ -59,7 +65,7 @@ afterEach(async () => {
   await rm(dir, { recursive: true, force: true })
 })
 
-const start = async (localPorts: number[] = []) => {
+const start = async (localPorts: number[] = [], lineFence: LineFence = fence) => {
   const node = await realpath(process.execPath)
   const lines: Record<string, unknown>[] = []
   const closed: ChannelClose[] = []
@@ -84,7 +90,7 @@ const start = async (localPorts: number[] = []) => {
             programs: [node],
             localPorts,
           },
-          fence,
+          fence: lineFence,
         }),
       )
     },
@@ -117,6 +123,34 @@ const start = async (localPorts: number[] = []) => {
 }
 
 describe('HostProcess', () => {
+  it('onResponse возвращает исходный ответ гостю только после подтверждения служебной просьбы', async () => {
+    let held: Record<string, unknown> | null = null
+    const { channel, lines, closed } = await start([], {
+      ...fence,
+      onResponse: (response, send) => {
+        if (response['id'] === 'setup' && response['result'] === 'ready') return held
+        if (response['id'] !== 1) return response
+
+        held = response
+        send({ id: 'setup', method: 'prepare' })
+
+        return null
+      },
+    })
+    const read = { id: 1, method: 'read', path: join(dir, 'agent.cjs') }
+
+    channel.write(Buffer.from(`${JSON.stringify(read)}\n`))
+    // Уведомление доказывает, что агент получил просьбу. Ответит он только по сигналу теста.
+    await expect.poll(() => lines.length, { timeout: 4000 }).toBeGreaterThan(0)
+    expect(lines).toEqual([{ method: 'preparing' }])
+
+    channel.write(Buffer.from('{"method":"confirm"}\n'))
+    channel.end()
+    // Дожидаемся всех строк, чтобы поймать и повтор ответа, и утечку служебного подтверждения.
+    await expect.poll(() => closed, { timeout: 4000 }).toHaveLength(1)
+    expect(lines).toEqual([{ method: 'preparing' }, { id: 1, result: 'read', seen: true }])
+  })
+
   it('пускает строки через забор в обе стороны', async () => {
     const { ask, channel, lines } = await start()
 
