@@ -336,6 +336,59 @@ describe('ссылки в тексте: адреса и пути', () => {
     expect(readPathRef('file:///work/docs/')).toEqual(folder('/work/docs/'))
   })
 
+  it('адрес артефакта - ссылка на страницу, знаки фразы вокруг - не его часть', () => {
+    const id = '56b5b1e9-bdc6-4807-a782-8476e640f313'
+    const link = `aw://artifact/${id}`
+    const address = { kind: 'artifact', id }
+
+    expect(splitLinks(`Страница: ${link}. Да - «+».`)).toEqual([
+      { kind: 'text', text: 'Страница: ' },
+      { kind: 'ide', text: link, address },
+      { kind: 'text', text: '. Да - «+».' },
+    ])
+    expect(splitLinks(`(${link}), «${link}/comments/ab-cd»`)).toEqual([
+      { kind: 'text', text: '(' },
+      { kind: 'ide', text: link, address },
+      { kind: 'text', text: '), «' },
+      { kind: 'ide', text: `${link}/comments/ab-cd`, address },
+      { kind: 'text', text: '»' },
+    ])
+  })
+
+  it('карточка, день, встреча и уведомление - тоже ссылки, точка фразы - не часть ключа встречи', () => {
+    const id = '56b5b1e9-bdc6-4807-a782-8476e640f313'
+    const text = `Кейс: aw://tracker/card/${id}, день aw://tracker/group/${id}_2026-12-30. Созвон aw://calendar/meeting/g%7Cev.1%7C. И aw://notification/${id}!`
+
+    expect(
+      splitLinks(text).flatMap((chunk) => (chunk.kind === 'ide' ? [chunk.address] : [])),
+    ).toEqual([
+      { kind: 'card', id },
+      { kind: 'group', id: `${id}_2026-12-30` },
+      { kind: 'meeting', id: 'g|ev.1|' },
+      { kind: 'notice', id },
+    ])
+    expect(
+      splitLinks(text)
+        .map((chunk) => chunk.text)
+        .join(''),
+    ).toBe(text)
+  })
+
+  it('недопечатанный адрес артефакта, пример из справки и адрес внутри сайта - не артефакт', () => {
+    const id = '56b5b1e9-bdc6-4807-a782-8476e640f313'
+
+    for (const text of [
+      `aw://artifact/${id.slice(0, 20)}`,
+      'aw://artifact/<id>',
+      'aw://artifact/x',
+    ])
+      expect(splitLinks(text)).toEqual([{ kind: 'text', text }])
+
+    expect(splitLinks(`https://a.dev/?to=aw://artifact/${id}`)).toEqual([
+      { kind: 'url', text: `https://a.dev/?to=aw://artifact/${id}` },
+    ])
+  })
+
   it('чужие схемы - текст', () => {
     expect(splitLinks('ftp://host/a.txt javascript:alert(1)')).toEqual([
       { kind: 'text', text: 'ftp://host/a.txt javascript:alert(1)' },

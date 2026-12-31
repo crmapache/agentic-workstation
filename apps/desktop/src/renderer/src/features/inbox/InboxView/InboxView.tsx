@@ -33,7 +33,7 @@ export const InboxView = () => {
   const setReminding = useInboxStore((state) => state.setReminding)
   const actions = useInboxActions()
   const items = itemsOf(data, tab)
-  const revealed = useRevealed(items)
+  const revealed = useRevealed(data?.items ?? [], items)
 
   useMarkRead(tab === 'open' ? items : [])
 

@@ -7,6 +7,7 @@ import { it, expect, describe, afterEach, beforeEach } from 'vitest'
 import type { CalendarEvent, CalendarSourceDraft } from '@shared/calendar'
 
 import { Vault } from '../storage/vault'
+import { meetingSpotOf } from './calendar-lookup'
 import { CalendarService } from './calendar-service'
 import { CalendarStore } from './calendar-store'
 
@@ -103,6 +104,19 @@ describe('overlap review', () => {
       sourceIds: [personal],
     })
     expect(service.meetingOf('gone|x|')).toBeNull()
+    // Ссылка в чате окна: дубль ведёт на блок сетки, спрятанный календарь - это не «пропала».
+    const spotAt = (key: string) => {
+      const found = service.meetingOf(key)
+
+      return found && meetingSpotOf(found, service.state().sources)
+    }
+
+    expect(spotAt(`${work}|Review|`)).toMatchObject({
+      title: 'Review',
+      allDay: null,
+      isVisible: true,
+    })
+    expect(spotAt(`${personal}|Lunch|`)).toMatchObject({ isVisible: false })
   })
 
   it('says that a meeting by its link overlaps another one', () => {

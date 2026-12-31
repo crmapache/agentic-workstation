@@ -2,11 +2,11 @@ import type { RefObject } from 'react'
 import { useRef, useState, useLayoutEffect } from 'react'
 
 import type { TrackerList, TrackerGroup } from '@shared/tracker'
-import { mondayOf, dayGroupId } from '@shared/tracker-days'
+import { mondayOf, dayGroupId, dayGroupOf } from '@shared/tracker-days'
 
 import { useTrackerActions } from '../tracker.actions'
 import type { TrackerReveal } from '../tracker.types'
-import { findNode } from '../tracker.utils'
+import { revealedGroup } from '../tracker.utils'
 import { useBoard } from '../Board/Board.context'
 import { isoDay } from '../../../lib/dates.utils'
 import { WEEKS_MORE, AWAY_EDGE_PX } from './WeekBoard.constants'
@@ -83,8 +83,8 @@ export const useWeekBoard = (list: TrackerList) => {
   if (reveal !== seen) {
     setSeen(reveal)
 
-    const node = reveal && !reveal.still ? findNode([list], reveal.cardId) : null
-    const day = node?.kind === 'card' ? node.group.day : undefined
+    const groupId = reveal && !reveal.still ? revealedGroup(list, reveal.id) : null
+    const day = groupId === null ? undefined : dayGroupOf(groupId)?.date
 
     if (day === null) setTrayOpen(true)
     if (day && day < mondayOf(today)) {

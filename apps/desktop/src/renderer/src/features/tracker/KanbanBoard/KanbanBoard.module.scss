@@ -180,3 +180,10 @@ $head-line: round(calc(1em * var(--line-height-normal)), 2px);
     min-width: 0;
   }
 }
+
+// Группа, на которую показали из чата (ADR 0317): обводка та же, что у карточки, но внутрь - колонка
+// стоит вплотную к краю листаемой части, и снаружи её срезало бы.
+.pointed {
+  outline: var(--focus-ring-width) solid var(--color-focus);
+  outline-offset: calc(-1 * var(--focus-ring-width));
+}

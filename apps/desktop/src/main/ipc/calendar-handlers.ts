@@ -2,6 +2,7 @@ import { parseSourceDraft, parseSourcePatch, parseCalendarSettings } from '@shar
 import { DAY_MS } from '@shared/time-units'
 import type { CalendarInvokeContract } from '@shared/ipc/calendar.contract'
 
+import { meetingSpotOf } from '../calendar/calendar-lookup'
 import type { CalendarRuntime } from '../calendar/calendar-setup'
 import type { InvokeHandlers } from './handle'
 import { assertString } from './validate'
@@ -40,6 +41,13 @@ export const createCalendarHandlers = (
       if (end <= start || end - start > EVENTS_SPAN_MAX) throw new Error('Период событий не тот')
 
       return service.eventsIn(start, end)
+    },
+    'calendar:meeting': ({ key }) => {
+      assertString(key, 'key')
+
+      const found = service.meetingOf(key)
+
+      return found && meetingSpotOf(found, service.state().sources)
     },
     'calendar:saveSource': async ({ source }) => {
       const draft = parseSourceDraft(source)

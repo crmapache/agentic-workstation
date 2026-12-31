@@ -3,6 +3,7 @@ import type { NumberedCard } from '@shared/tracker-card-numbers'
 import { numberedCardsOf } from '@shared/tracker-card-numbers'
 import type { TrackerAuthor, TrackerComment } from '@shared/tracker-comments'
 import type { TrackerSearchResult } from '@shared/tracker-search'
+import type { TrackerSpot } from '@shared/tracker-spot'
 
 import type { FileStore } from '../cloud/file-store'
 import type { FileFacts } from '../cloud/file-sync'
@@ -21,6 +22,7 @@ import { flagOf } from './tracker-records'
 import { searchCards } from './tracker-search'
 import type { TrackerPlace } from './tracker-spaces'
 import { findSpace, resolveSpace, mergeTwinSpaces } from './tracker-spaces'
+import { spotOf } from './tracker-spot'
 import { TrackerTree } from './tracker-tree'
 import type { CardLocal, RunStateOf } from './tracker-view'
 import { boardOf, cardRef, expiredArchives } from './tracker-view'
@@ -194,6 +196,13 @@ export class TrackerService {
     return Object.entries(this.book.bindings())
       .filter(([, bound]) => bound === spaceId)
       .map(([path]) => path)
+  }
+
+  /** Место карточки или группы из адреса в чате (ADR 0317) и проекты, где её доска. Ничего не заводит. */
+  spot(id: string): { spot: TrackerSpot; paths: string[] } | null {
+    const spot = spotOf(new TrackerTree(this.book.records()), id)
+
+    return spot && { spot, paths: this.pathsOf(spot.listId) }
   }
 
   /** id живой карточки с номером (ADR 0229); null - такой нет. Ничего не заводит, как pathsOf. */

@@ -3,10 +3,11 @@ import { useTranslation } from 'react-i18next'
 import { Button } from '@agentic-workstation/ui/Button'
 import { Tooltip } from '@agentic-workstation/ui/Tooltip'
 
+import styles from '../ComponentsView.module.scss'
 import { Specimen } from '../../Specimen/Specimen'
 
 /**
- * Подсказки: строка текста и справка - показание с главным числом у заголовка, строки
+ * Подсказки: строка текста, то же у слов посреди абзаца и справка - показание с главным числом у заголовка, строки
  * «подпись - значение» с уточнением и ступенью, заметка внизу (как у колец лимитов).
  */
 export const TooltipSpecimens = () => {
@@ -18,6 +19,16 @@ export const TooltipSpecimens = () => {
         <Tooltip label={t('samples.tooltipText')} placement="top">
           <Button variant="secondary">{t('samples.hoverMe')}</Button>
         </Tooltip>
+      </Specimen>
+
+      <Specimen label={t('specimens.tooltipInline')}>
+        <p className={styles.sampleText}>
+          {t('samples.tooltipInlineBefore')}
+          <Tooltip label={t('samples.tooltipText')} inline>
+            <b>{t('samples.tooltipInlineWords')}</b>
+          </Tooltip>
+          {t('samples.tooltipInlineAfter')}
+        </p>
       </Specimen>
 
       <Specimen label={t('specimens.tooltipDetails')}>

@@ -29,12 +29,12 @@ export const DayColumn = ({ day, today, column, isCompact }: DayColumnProps) => 
   const isToday = day.day === today
   const isFull = column >= DAY_WIDTH.fullTitle * scale
   const done = day.tasks.filter((card) => card.done).length
-  const shown = dayCards(day.tasks, showAll || day.tasks.some((card) => card.id === reveal?.cardId))
+  const shown = dayCards(day.tasks, showAll || day.tasks.some((card) => card.id === reveal?.id))
   const hidden = day.tasks.length - shown.length
 
   return (
     <section
-      className={clsx(styles.day, isToday && styles.today)}
+      className={clsx(styles.day, isToday && styles.today, reveal?.id === day.id && styles.pointed)}
       data-group-column={day.id}
       aria-label={day.title}>
       <header

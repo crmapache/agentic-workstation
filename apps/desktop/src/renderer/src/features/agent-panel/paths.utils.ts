@@ -1,3 +1,6 @@
+import type { IdeAddress } from '@shared/ide-address'
+import { IDE_ADDRESS, ideAddressOf } from '@shared/ide-address'
+
 import type { OpenFileRequest } from '../../state/open-file.context'
 import { readLinkPath, isFileAddress } from './link-paths.utils'
 import type { PathRef } from './path-form.utils'
@@ -16,10 +19,11 @@ import {
   FORBIDDEN_IN_PATH,
 } from './paths.constants'
 
-/** Кусок текста для LinkedText: как есть, путь (открывается в IDE) или адрес сайта. */
+/** Кусок текста для LinkedText: как есть, путь (открывается в IDE), адрес сайта или предмета IDE. */
 export type LinkChunk =
   | { kind: 'text'; text: string }
   | { kind: 'url'; text: string }
+  | { kind: 'ide'; text: string; address: IdeAddress }
   | { kind: 'path'; text: string; request: OpenFileRequest; folder: boolean }
 
 /**
@@ -220,21 +224,29 @@ const trimAddress = (address: string): string => {
   return address.slice(0, end)
 }
 
+/** Адреса раньше путей: сайт и предмет IDE. */
+const ADDRESSES = new RegExp(`${WEB_ADDRESS.source}|${IDE_ADDRESS}`, 'g')
+
 /**
- * Текст как есть, но с живыми ссылками: адреса http(s) и пути к файлам (и адресом file://). Сначала
- * адреса - путь внутри адреса остаётся частью адреса. Склеив text всех кусков, получим
+ * Текст как есть, но с живыми ссылками: адреса http(s), предметы IDE (`aw://…`) и пути к файлам (и
+ * адресом file://). Сначала адреса - путь внутри адреса остаётся частью адреса. Склеив text всех кусков, получим
  * исходник символ в символ.
  */
 export const splitLinks = (text: string, known: KnownFiles = NO_KNOWN_FILES): LinkChunk[] => {
   const chunks: LinkChunk[] = []
   let last = 0
 
-  for (const match of text.matchAll(WEB_ADDRESS)) {
-    const address = trimAddress(match[0])
+  for (const match of text.matchAll(ADDRESSES)) {
+    const ideAddress = ideAddressOf(match[0])
+    const address = ideAddress ? match[0] : trimAddress(match[0])
 
     if (!address) continue
     if (match.index > last) chunks.push(...splitPaths(text.slice(last, match.index), known))
-    chunks.push({ kind: 'url', text: address })
+    chunks.push(
+      ideAddress
+        ? { kind: 'ide', text: address, address: ideAddress }
+        : { kind: 'url', text: address },
+    )
     last = match.index + address.length
   }
 

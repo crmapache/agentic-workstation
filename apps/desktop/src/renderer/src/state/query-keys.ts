@@ -29,6 +29,9 @@ export const QUERY_KEYS = {
   /** Карточки доски с номерами для ссылок в чате (ADR 0313); trackerNumbersAll - всех проектов. */
   trackerNumbers: (projectPath: string) => ['tracker', 'numbers', projectPath],
   trackerNumbersAll: ['tracker', 'numbers'],
+  /** Карточка или группа по адресу из чата (ADR 0317); trackerSpotsAll - все разом. */
+  trackerSpot: (projectPath: string, id: string) => ['tracker', 'spot', projectPath, id],
+  trackerSpotsAll: ['tracker', 'spot'],
   /** Сортировки ИИ, которые идут или отказали (ADR 0275), - всех проектов. */
   trackerSortings: ['tracker', 'sortings'],
   /** Картинка файла комментария: превью или целиком - байты не меняются, id файла один навсегда. */
@@ -66,6 +69,8 @@ export const QUERY_KEYS = {
     to,
     revision,
   ],
+  /** Встреча по адресу из чата (ADR 0317); ревизия - перечитать после перемены. */
+  calendarMeeting: (key: string, revision: number) => ['calendar', 'meeting', key, revision],
   /** Календари аккаунта Google - для формы источника. */
   calendarGoogle: (connectorId: string) => ['calendar', 'google', connectorId],
   calendarSignIns: ['calendar', 'signIns'],

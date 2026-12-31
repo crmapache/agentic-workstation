@@ -15,7 +15,7 @@ import { useBoard } from '../../Board/Board.context'
  */
 export const DayStrip = ({ day, today, isWide }: DayStripProps) => {
   const { t } = useTranslation()
-  const { overId } = useBoard()
+  const { overId, reveal } = useBoard()
   const fold = useTrackerStore((state) => state.fold)
   const open = day.tasks.filter((card) => !card.done).length
 
@@ -27,6 +27,7 @@ export const DayStrip = ({ day, today, isWide }: DayStripProps) => {
         isWide && styles.stripWide,
         overId === day.id && styles.over,
         day.day === today && styles.today,
+        reveal?.id === day.id && styles.pointed,
       )}
       data-group-whole={day.id}
       aria-expanded={false}

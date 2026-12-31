@@ -18,7 +18,7 @@ import { ColumnHead } from './ColumnHead'
  */
 export const KanbanColumn = ({ column }: KanbanColumnProps) => {
   const { t } = useTranslation()
-  const { draggingId, overId } = useBoard()
+  const { draggingId, overId, reveal } = useBoard()
   const fold = useTrackerStore((state) => state.fold)
   const { shown, hidden, next, showMore } = useColumnPage(column)
   const { sorting } = useGroupSorting(column.id)
@@ -31,6 +31,7 @@ export const KanbanColumn = ({ column }: KanbanColumnProps) => {
         styles.column,
         overId === column.id && styles.over,
         draggingId === column.id && styles.dragging,
+        reveal?.id === column.id && styles.pointed,
       )}
       data-group-column={column.id}
       data-group-whole={isEmpty ? column.id : undefined}

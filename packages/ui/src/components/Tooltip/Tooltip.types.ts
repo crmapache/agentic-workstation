@@ -9,6 +9,8 @@ export type TipPositionOptions = {
   open: boolean
   onOpenChange?: ((open: boolean, event?: Event, reason?: OpenChangeReason) => void) | undefined
   placement: TooltipPlacement
+  /** Элемент - слова строки: перенёсся - подсказка встаёт у крайней его строки, а не посреди общей рамки. */
+  inline?: boolean | undefined
   /** Элемент снаружи, у которого подсказка (метка графика). Нет - ставит context.refs. */
   reference?: Element | null | undefined
 }
@@ -75,6 +77,11 @@ export type TooltipProps = {
    * для элемента, который сам занимает всю ячейку (подпись вкладки).
    */
   stretch?: boolean | undefined
+  /**
+   * Элемент - слова посреди текста (ссылка в абзаце): обёртка течёт вместе со строкой. Без него она -
+   * коробка: длинная ссылка не переносится по словам, а запятая после неё уезжает на новую строку.
+   */
+  inline?: boolean | undefined
   /**
    * Не показывать: подсказка не повторяет то, на чём висит. Имя вкладки целиком на
    * виду - подсказка с ним же молчит, обрезанное - говорит.

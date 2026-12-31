@@ -238,3 +238,15 @@ export const findNode = (lists: readonly TrackerList[], id: string): TrackerNode
 
   return null
 }
+
+/**
+ * Группа листа, где лежит то, что просят показать: группа карточки или сама группа. День без карточек
+ * доска не присылает, и узнаётся он по своему id. null - это не с этого листа или лист целиком.
+ */
+export const revealedGroup = (list: TrackerList, id: string): string | null => {
+  const node = findNode([list], id)
+
+  if (node?.kind === 'card' || node?.kind === 'group') return node.group.id
+
+  return dayGroupOf(id)?.listId === list.id ? id : null
+}

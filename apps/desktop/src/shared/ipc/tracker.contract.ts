@@ -10,6 +10,7 @@ import type { NumberedCard } from '../tracker-card-numbers'
 import type { TrackerComment, TrackerStagedFile } from '../tracker-comments'
 import type { TrackerSearchResult } from '../tracker-search'
 import type { TrackerSorted, TrackerSorting } from '../tracker-sort'
+import type { PlacedSpot } from '../tracker-spot'
 
 type ProjectRequest = { projectId: string }
 
@@ -30,6 +31,13 @@ export type TrackerInvokeContract = {
    * от tracker:board, не заводит: чат есть и у проекта, где трекер не открывали.
    */
   'tracker:cardNumbers': { request: ProjectRequest; response: NumberedCard[] }
+  /**
+   * Карточка или группа из адреса в чате (ADR 0317), с любой доски этого компьютера; null - её нет или
+   * её лист в архиве. Доску не заводит.
+   */
+  'tracker:spot': { request: ProjectRequest & { id: string }; response: PlacedSpot | null }
+  /** Показать её на доске её проекта: он встаёт вкладкой, дальше - событие tracker:pointed. */
+  'tracker:pointOut': { request: ProjectRequest & { id: string }; response: void }
   /** Правка доски; ответ - новая доска или код отказа. */
   'tracker:apply': { request: ProjectRequest & { op: TrackerOp }; response: TrackerOutcome }
   /** Отправить группу или карточку в очередь сценариев. */
@@ -101,12 +109,19 @@ export type TrackerEventContract = {
    * трекера, вкладка проекта трекера и сама карточка.
    */
   'tracker:reveal': { projectPath: string; listId: string; cardId: string }
+  /**
+   * Показать карточку или группу на доске, обводкой и без окна (адрес в чате, ADR 0317): проект уже
+   * вкладкой.
+   */
+  'tracker:pointed': { projectPath: string; listId: string; id: string }
 }
 
 /** Каналы этой части в рантайме: их разворачивает INVOKE_CHANNELS. */
 export const TRACKER_CHANNELS = {
   'tracker:board': true,
   'tracker:cardNumbers': true,
+  'tracker:spot': true,
+  'tracker:pointOut': true,
   'tracker:apply': true,
   'tracker:send': true,
   'tracker:sort': true,
@@ -130,4 +145,5 @@ export const TRACKER_EVENTS = {
   'tracker:sortingsChanged': true,
   'tracker:sorted': true,
   'tracker:reveal': true,
+  'tracker:pointed': true,
 } satisfies Record<keyof TrackerEventContract, true>

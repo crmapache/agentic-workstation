@@ -27,6 +27,7 @@ export const EventBlock = ({ block, past, colorOf, onOpen }: EventBlockProps) =>
   return (
     <button
       type="button"
+      data-meeting={block.meeting.key}
       className={clsx(
         styles.block,
         styles[`tone${colorOf(sourceIds[0] ?? '')}`],

@@ -1,6 +1,8 @@
 import { useLayoutEffect } from 'react'
 import type { RefObject } from 'react'
 
+import type { CalendarMeeting } from '@shared/calendar-overlaps'
+
 import { useCalendarStore } from '../calendar.store'
 import { onTextSizeApplied } from '../../../state/text-size.store'
 import { sidebarPixels, roomBesideGrid } from './CalendarView.utils'
@@ -38,4 +40,31 @@ export const useNarrowCalendar = (
       stopText()
     }
   }, [view, sidebarWidth, setNarrow])
+}
+
+/**
+ * Встреча, которую просят показать адресом из чата (ADR 0317): сетка листает к её блоку и нажимает на
+ * него сама - карточка открывается той же дорогой, что у человека. Блока может ещё не быть: события дня,
+ * к которому листнули, приезжают позже, и вместе с ними меняются meetings.
+ */
+export const useRevealedMeeting = (
+  grid: RefObject<HTMLElement | null>,
+  meetings: readonly CalendarMeeting[],
+) => {
+  const reveal = useCalendarStore((store) => store.reveal)
+  const endReveal = useCalendarStore((store) => store.endReveal)
+
+  useLayoutEffect(() => {
+    if (!reveal) return
+
+    const block = grid.current?.querySelector<HTMLElement>(
+      `[data-meeting="${CSS.escape(reveal.key)}"]`,
+    )
+
+    if (!block) return
+
+    block.scrollIntoView({ block: 'center', inline: 'nearest' })
+    block.click()
+    endReveal()
+  }, [grid, meetings, reveal, endReveal])
 }

@@ -29,6 +29,19 @@ export const useCalendarEvents = (from: number, to: number) => {
   })
 }
 
+/** Встреча по адресу из чата (ADR 0317); null - в календаре её больше нет. */
+export const useMeetingSpot = (key: string) => {
+  const revision = useCalendar().data?.revision
+
+  return useQuery({
+    queryKey: QUERY_KEYS.calendarMeeting(key, revision ?? 0),
+    queryFn: () => invoke('calendar:meeting', { key }),
+    enabled: revision !== undefined,
+    staleTime: Infinity,
+    placeholderData: keepPreviousData,
+  })
+}
+
 /**
  * Накладки впереди с обеими встречами и отметкой «видел» (ADR 0116). Ключ держит ревизию и
  * отметки: события или отметки поменялись - список новый. Минута - чтобы прошедшие уходили.

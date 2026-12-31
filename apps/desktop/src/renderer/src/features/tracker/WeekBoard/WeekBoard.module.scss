@@ -231,6 +231,7 @@ $head-line: round(calc(1em * var(--line-height-normal)), 2px);
   flex-direction: column;
   gap: var(--space-2);
   min-width: calc(var(--size-tab-min-narrow) + var(--space-6));
+  border-radius: var(--radius-lg);
 }
 
 // Шапка дня - утопленная плашка, как шапка колонки канбана; за неё день тянут, нажатие сворачивает.
@@ -389,4 +390,10 @@ $head-line: round(calc(1em * var(--line-height-normal)), 2px);
 .stripNumber {
   @include code-font;
   @include cap-centered;
+}
+
+// День, на который показали из чата (ADR 0317): обводка та же, что у карточки.
+.pointed {
+  outline: var(--focus-ring-width) solid var(--color-focus);
+  outline-offset: var(--focus-ring-width);
 }

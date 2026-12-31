@@ -1,6 +1,6 @@
 @use '../text-link' as *;
 
-.cardLink {
+.textLink {
   @include text-link;
 
   color: var(--color-info);

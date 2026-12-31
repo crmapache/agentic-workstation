@@ -3224,6 +3224,15 @@
     "cards": {
       "show": "Show on the tracker board"
     },
+    "links": {
+      "trackerGone": "It was deleted from the tracker or its list is in the archive.",
+      "projectAway": "{{title}} - its project is not on this computer.",
+      "meetingGone": "This meeting is no longer in the calendar.",
+      "meetingHidden": "{{title}} - its calendar is hidden",
+      "showMeeting": "Show in the calendar",
+      "noticeGone": "This notification was cleared.",
+      "showNotice": "Show in Notifications"
+    },
     "markdown": {
       "copyBlock": "Copy this block",
       "copied": "Copied",

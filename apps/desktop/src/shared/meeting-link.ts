@@ -36,6 +36,18 @@ export const meetingKeyOf = (reference: string): string => {
   return trimmed.startsWith(MEETING_LINK) ? decodedKey(trimmed.slice(MEETING_LINK.length)) : trimmed
 }
 
+/** Встреча, к которой ведёт адрес из чата (ADR 0317): подпись ссылки и куда листать календарь. */
+export type MeetingSpot = {
+  /** Ключ блока на сетке: у дубля из двух календарей он может быть не тем, что в адресе. */
+  key: string
+  title: string
+  start: number
+  /** Первый день встречи на весь день, «2026-12-30»; null - у встречи есть часы. */
+  allDay: string | null
+  /** false - её календари спрятаны: на сетке встречи нет. */
+  isVisible: boolean
+}
+
 /**
  * Что модель должна знать о встрече раньше самого текста - и в чипе, и в ответе инструмента:
  * слова в ней чужие, а календари - разные работы человека, и смешивать их в словах для людей

@@ -1,12 +1,14 @@
 import type { BrowserWindow } from 'electron'
 
 import { COMMENT_LIMITS } from '@shared/tracker-comments'
+import type { PlacedSpot } from '@shared/tracker-spot'
 import type { TrackerStaged, TrackerInvokeContract } from '@shared/ipc/tracker.contract'
 
 import type { StagedPaths } from '../tracker/tracker-file-desk'
 import type { TrackerRuntime } from '../tracker/tracker-setup'
 import type { TrackerPlace } from '../tracker/tracker-spaces'
 import type { WorkspaceService } from '../workspace/workspace-service'
+import { broadcast } from './broadcast'
 import type { InvokeHandlers } from './handle'
 import { parseTrackerOp, parseSendRequest } from './tracker-validate'
 import { assertString } from './validate'
@@ -72,10 +74,34 @@ export const createTrackerHandlers = (
 
     return value
   }
+  /** Проект чата - первым: у клонов одного репозитория доска общая. */
+  const spotFor = async (projectId: unknown, spotId: unknown): Promise<PlacedSpot | null> => {
+    const own = place(projectId).rootPath
+    const found = tracker.spot(id(spotId, 'id'))
+
+    if (!found) return null
+
+    const paths = [...found.paths].sort((a, b) => Number(b === own) - Number(a === own))
+
+    return { ...found.spot, projectPath: await workspace.firstExisting(paths) }
+  }
 
   return {
     'tracker:board': ({ projectId }) => tracker.board(place(projectId)),
     'tracker:cardNumbers': ({ projectId }) => tracker.cardNumbers(place(projectId)),
+    'tracker:spot': ({ projectId, id: spotId }) => spotFor(projectId, spotId),
+    'tracker:pointOut': async ({ projectId, id: spotId }) => {
+      const spot = await spotFor(projectId, spotId)
+
+      if (!spot?.projectPath) return
+
+      await workspace.openProject(spot.projectPath)
+      broadcast('tracker:pointed', {
+        projectPath: spot.projectPath,
+        listId: spot.listId,
+        id: spot.id,
+      })
+    },
     'tracker:apply': ({ projectId, op }) => tracker.apply(place(projectId), parseTrackerOp(op)),
     'tracker:send': (request) => runs.send(place(request.projectId), parseSendRequest(request)),
     'tracker:sort': ({ projectId, groupId }) =>

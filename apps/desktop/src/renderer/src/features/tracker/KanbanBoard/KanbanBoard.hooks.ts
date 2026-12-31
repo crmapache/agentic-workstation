@@ -16,7 +16,7 @@ export const useColumnPage = (column: TrackerGroup) => {
   const [seen, setSeen] = useState<TrackerReveal | null>(null)
 
   if (reveal !== seen) {
-    const index = reveal ? column.tasks.findIndex((card) => card.id === reveal.cardId) : -1
+    const index = reveal ? column.tasks.findIndex((card) => card.id === reveal.id) : -1
 
     setSeen(reveal)
     if (index >= limit) setLimit(Math.ceil((index + 1) / COLUMN_PAGE) * COLUMN_PAGE)

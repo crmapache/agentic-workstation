@@ -3,18 +3,21 @@ import type { KeyboardEvent } from 'react'
 import clsx from 'clsx'
 import { useTranslation } from 'react-i18next'
 
+import { ideAddressOf } from '@shared/ide-address'
+
 import { Tooltip } from '@agentic-workstation/ui/Tooltip'
 
 import styles from '../Markdown.module.scss'
 import type { InlineCodeProps } from '../Markdown.types'
 import { useKnownFiles } from '../../paths.hooks'
 import { readPathRef } from '../../paths.utils'
+import { IdeLink } from '../../IdeLink/IdeLink'
 import { PathLink } from '../../PathLink/PathLink'
 import { useCopy } from '../../../../lib/clipboard.hooks'
 import { useOpenFileAction } from '../../../../state/open-file.context'
 
 /**
- * Код в бэктиках, как в ACC: путь открывает файл, остальное (флаг, ветка, имя)
+ * Код в бэктиках, как в ACC: путь открывает файл, адрес IDE - свой предмет, остальное (флаг, ветка, имя)
  * копируется нажатием - кнопка рядом с куском в два слова была бы больше самого куска.
  * Без раскладки окна открыть нечем - путь тоже копируется.
  */
@@ -39,6 +42,16 @@ export const InlineCode = ({ text }: InlineCodeProps) => {
     if (event.key !== 'Enter' && event.key !== ' ') return
     event.preventDefault()
     copy(text)
+  }
+
+  const address = ideAddressOf(text)
+
+  if (address) {
+    return (
+      <IdeLink address={address}>
+        <code className={styles.inlineCode}>{text}</code>
+      </IdeLink>
+    )
   }
 
   if (path) {

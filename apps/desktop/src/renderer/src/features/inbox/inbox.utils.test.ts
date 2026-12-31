@@ -5,6 +5,7 @@ import type { InboxItem } from '@shared/inbox'
 
 import { TOAST_HIDE_MS } from './inbox.constants'
 import {
+  tabOf,
   itemsOf,
   answersOf,
   previewOf,
@@ -40,6 +41,13 @@ describe('itemsOf', () => {
     expect(itemsOf(state, 'open').map((one) => one.id)).toEqual(['open'])
     expect(itemsOf(state, 'scheduled').map((one) => one.id)).toEqual(['soon', 'later'])
     expect(itemsOf(state, 'done').map((one) => one.id)).toEqual(['done'])
+    // Адрес из чата открывает ту вкладку, где уведомление стоит.
+    for (const tab of ['open', 'scheduled', 'done'] as const)
+      expect(
+        itemsOf(state, tab)
+          .map(tabOf)
+          .every((one) => one === tab),
+      ).toBe(true)
   })
 })
 

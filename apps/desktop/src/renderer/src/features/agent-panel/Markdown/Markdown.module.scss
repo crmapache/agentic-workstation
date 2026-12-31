@@ -67,6 +67,9 @@
   background-color: var(--color-surface-sunken);
   color: var(--color-fg-strong);
   font-size: var(--font-size-sm);
+
+  // Длинный код перенёсся - плашка целая на каждой строке, а не разрезана переносом.
+  box-decoration-break: clone;
 }
 
 // Код, который копируется нажатием: отклик на наведение - подложкой, как у кнопки.

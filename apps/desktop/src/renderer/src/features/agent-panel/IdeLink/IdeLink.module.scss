@@ -1,0 +1,6 @@
+// Предмета больше нет: ссылка гаснет и зачёркнута, как путь к пропавшему файлу (PathLink).
+.gone {
+  color: var(--color-fg-subtle);
+  text-decoration-line: line-through;
+  overflow-wrap: anywhere;
+}

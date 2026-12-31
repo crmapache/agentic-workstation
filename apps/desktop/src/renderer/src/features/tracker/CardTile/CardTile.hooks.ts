@@ -96,7 +96,7 @@ export const useCardParts = (card: TrackerCard) => {
   }
 
   return {
-    isLit: isPointed || reveal?.cardId === card.id,
+    isLit: isPointed || reveal?.id === card.id,
     isDragging: draggingId === card.id,
     frame: {
       onMouseDown: (event: MouseEvent<HTMLElement>) => press(event, source),

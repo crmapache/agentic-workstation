@@ -98,6 +98,13 @@ export class WorkspaceService {
     return (await isExistingDirectory(rootPath)) ? this.openProject(rootPath) : this.state
   }
 
+  /** Первая папка из списка, которая есть на диске; null - нет ни одной. */
+  async firstExisting(rootPaths: readonly string[]): Promise<string | null> {
+    for (const rootPath of rootPaths) if (await isExistingDirectory(rootPath)) return rootPath
+
+    return null
+  }
+
   closeProject(projectId: string): Promise<WorkspaceState> {
     return this.commit(closeProject(this.state, projectId))
   }

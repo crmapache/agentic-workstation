@@ -1,6 +1,7 @@
 import { it, expect, describe } from 'vitest'
 
 import type { TrackerRepeat } from '@shared/tracker'
+import { dayGroupId } from '@shared/tracker-days'
 
 import { cardOf, listOf, columnOf } from './tracker-fixture'
 import {
@@ -12,6 +13,7 @@ import {
   keptFolds,
   keptSpread,
   repeatWords,
+  revealedGroup,
 } from './tracker.utils'
 
 const LIST = listOf('l', [columnOf('g', [cardOf('a'), cardOf('a1')])])
@@ -35,6 +37,22 @@ describe('узел доски по id', () => {
 
   it('чужой id - null', () => {
     expect(findNode([LIST], 'nope')).toBeNull()
+  })
+})
+
+describe('где на листе то, что просят показать', () => {
+  it('карточка - в своей группе, группа - сама, пустой день - по своему id', () => {
+    const empty = dayGroupId('l', '2026-12-30')
+
+    expect(revealedGroup(LIST, 'a')).toBe('g')
+    expect(revealedGroup(LIST, 'g')).toBe('g')
+    expect(revealedGroup(LIST, empty)).toBe(empty)
+  })
+
+  it('лист целиком, чужой день и чужая карточка - нечего обводить', () => {
+    expect(revealedGroup(LIST, 'l')).toBeNull()
+    expect(revealedGroup(LIST, dayGroupId('other', '2026-12-30'))).toBeNull()
+    expect(revealedGroup(LIST, 'nope')).toBeNull()
   })
 })
 

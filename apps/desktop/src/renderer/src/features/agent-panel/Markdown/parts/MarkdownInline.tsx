@@ -1,11 +1,14 @@
 import type { Tokens } from 'marked'
 
+import { ideAddressOf } from '@shared/ide-address'
+
 import type { MathToken } from '@agentic-workstation/feed-rules/markdown-lexer'
 
 import { OPENABLE_LINK } from '../Markdown.constants'
 import styles from '../Markdown.module.scss'
 import type { MarkdownInlineProps, MarkdownInlineTokenProps } from '../Markdown.types'
 import { Formula } from '../../Formula/Formula'
+import { IdeLink } from '../../IdeLink/IdeLink'
 import { LinkedText } from '../../LinkedText/LinkedText'
 import { RevealText } from '../../RevealText/RevealText'
 import { FileLink } from './FileLink'
@@ -42,6 +45,9 @@ const Inline = ({ token, plain }: MarkdownInlineTokenProps) => {
     case 'link': {
       const link = token as Tokens.Link
       const content = <MarkdownInline tokens={link.tokens} plain />
+      const address = ideAddressOf(link.href)
+
+      if (address) return <IdeLink address={address}>{content}</IdeLink>
 
       // Ссылка на сайт открывается в браузере (обработчик окна в главном процессе), на файл -
       // в IDE (FileLink), остальные схемы - просто текст.

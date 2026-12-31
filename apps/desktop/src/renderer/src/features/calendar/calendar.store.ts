@@ -23,10 +23,18 @@ type CalendarStore = {
   /** Панель открыта поверх сетки - только в узком виде; место вернулось - сбрасывается. */
   peek: boolean
   sidebarTab: SidebarTab
+  /** Встреча, чью карточку просят открыть (адрес в чате, ADR 0317): ждёт, пока её блок встанет на сетку. */
+  reveal: { key: string } | null
   /** Ширина боковой панели, px; null - по умолчанию (токен). Тянут ручкой у её края. */
   sidebarWidth: number | null
   setMode: (mode: CalendarMode) => void
   setAnchor: (anchor: string | null) => void
+  /**
+   * Показать встречу дня: на неделе или дне, как человек смотрел, а месяц уступает неделе - в его клетке
+   * встреча бывает за «ещё N». key null - её календарь спрятан: вместо карточки - список календарей.
+   */
+  showMeeting: (day: string, key: string | null) => void
+  endReveal: () => void
   edit: (sourceId: string | null) => void
   closeEditor: () => void
   toggleSources: () => void
@@ -61,7 +69,7 @@ const restore = (saved: unknown): Partial<CalendarStore> => {
  */
 export const useCalendarStore = create<CalendarStore>()(
   persist(
-    (set) => ({
+    (set, get) => ({
       mode: 'week',
       anchor: null,
       editing: undefined,
@@ -69,9 +77,21 @@ export const useCalendarStore = create<CalendarStore>()(
       narrow: false,
       peek: false,
       sidebarTab: 'sources',
+      reveal: null,
       sidebarWidth: null,
-      setMode: (mode) => set({ mode }),
-      setAnchor: (anchor) => set({ anchor }),
+      setMode: (mode) => set({ mode, reveal: null }),
+      // Ушёл листать дальше - просьба показать встречу снята: иначе карточка выскочила бы потом сама.
+      setAnchor: (anchor) => set({ anchor, reveal: null }),
+      showMeeting: (day, key) => {
+        set(({ mode }) => ({
+          anchor: day,
+          mode: mode === 'month' ? 'week' : mode,
+          peek: false,
+          reveal: key === null ? null : { key },
+        }))
+        if (key === null) get().showTab('sources')
+      },
+      endReveal: () => set({ reveal: null }),
       edit: (sourceId) => set({ editing: sourceId }),
       closeEditor: () => set({ editing: undefined }),
       // В узком виде кнопка и вкладки открывают панель поверх сетки, а не меняют выбор человека.

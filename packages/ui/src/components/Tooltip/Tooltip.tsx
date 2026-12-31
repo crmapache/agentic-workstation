@@ -14,7 +14,7 @@ import { TooltipDetailsBody } from './parts/TooltipDetailsBody'
  * Подсказка у элемента вместо системного title: плашка со стрелкой к нему, появляется с
  * задержкой при наведении или фокусе с клавиатуры. Место, переворот у края окна и стрелку
  * считает Floating UI, плашка лежит в верхнем слое (popover="hint"). С details - справка в
- * несколько строк (показание и его числа), без - строка текста. Для скринридера не
+ * несколько строк (показание и его числа), без - строка текста. inline - у слов посреди абзаца. Для скринридера не
  * дублируется: у элемента внутри должно быть своё имя (aria-label или текст).
  */
 export const Tooltip = ({
@@ -22,18 +22,19 @@ export const Tooltip = ({
   placement = 'bottom',
   details,
   stretch = false,
+  inline = false,
   disabled = false,
   children,
 }: TooltipProps) => {
   const { tip, isOpen, isInstant, setReference, referenceProps, floatingProps } = useTooltip(
     placement,
-    disabled,
+    { disabled, inline },
   )
 
   return (
     <span
       ref={setReference}
-      className={clsx(styles.anchor, stretch && styles.stretch)}
+      className={clsx(styles.anchor, stretch && styles.stretch, inline && styles.inline)}
       {...referenceProps}>
       {children}
       {isOpen && (

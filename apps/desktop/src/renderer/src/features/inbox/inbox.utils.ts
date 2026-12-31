@@ -19,6 +19,10 @@ export const itemsOf = (state: InboxItems | undefined, tab: InboxTab): InboxItem
     .sort((left, right) => left.deliverAt - right.deliverAt)
 }
 
+/** Вкладка, на которой уведомление стоит сейчас. */
+export const tabOf = (item: InboxItem): InboxTab =>
+  item.doneAt !== 0 ? 'done' : isInboxScheduled(item) ? 'scheduled' : 'open'
+
 /**
  * Через сколько карточка уходит из угла сама: отчёт и сообщение - через TOAST_HIDE_MS, всё есть на
  * виде уведомлений. Вопрос прогона, «нужно внимание» и напоминание (о звонке из календаря, от ИИ

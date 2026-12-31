@@ -49,6 +49,18 @@ export const useCardNumbers = (project: Project | null) =>
   })
 
 /**
+ * Карточка или группа по адресу из чата (ADR 0317), с доски любого проекта; null - её нет.
+ * Перечитывается на каждую перемену трекера (useTrackerSync).
+ */
+export const useTrackerSpot = (project: Project | null, id: string) =>
+  useQuery({
+    queryKey: QUERY_KEYS.trackerSpot(project?.rootPath ?? '', id),
+    queryFn: () => invoke('tracker:spot', { projectId: project?.id ?? '', id }),
+    enabled: project !== null,
+    staleTime: Infinity,
+  })
+
+/**
  * Комментарии карточки открытого проекта (ADR 0236). Владелец - главный процесс; в доску они не
  * входят, поэтому каждая перемена доски перечитывает их (useTrackerSync). null - карточки уже нет.
  */
@@ -121,6 +133,7 @@ export const useTrackerSync = () => {
   })
   useIpcEvent('tracker:touched', () => {
     void queryClient.invalidateQueries({ queryKey: QUERY_KEYS.trackerNumbersAll })
+    void queryClient.invalidateQueries({ queryKey: QUERY_KEYS.trackerSpotsAll })
   })
   useIpcEvent('tracker:sortingsChanged', (sortings) =>
     queryClient.setQueryData<TrackerSorting[]>(QUERY_KEYS.trackerSortings, sortings),

@@ -9,6 +9,7 @@ import type {
 } from '../calendar'
 import type { OverlapView, OverlapBriefOutcome } from '../calendar-review'
 import type { CalendarSettings } from '../calendar-settings'
+import type { MeetingSpot } from '../meeting-link'
 
 /**
  * Часть контракта (contract.ts) про календарь звонков (ADR 0114). Календарь общий на IDE, не
@@ -18,6 +19,8 @@ export type CalendarInvokeContract = {
   'calendar:state': { request: void; response: CalendarState }
   /** События видимых источников, задевающие период [from, to), мс UTC. */
   'calendar:events': { request: { from: number; to: number }; response: CalendarEvent[] }
+  /** Встреча из адреса в чате (ADR 0317); null - в календаре её больше нет. */
+  'calendar:meeting': { request: { key: string }; response: MeetingSpot | null }
   /** Новый источник или правка; прямой источник сразу читается. */
   'calendar:saveSource': { request: { source: CalendarSourceDraft }; response: CalendarOutcome }
   'calendar:patchSource': {
@@ -59,6 +62,7 @@ export type CalendarEventContract = {
 export const CALENDAR_CHANNELS = {
   'calendar:state': true,
   'calendar:events': true,
+  'calendar:meeting': true,
   'calendar:saveSource': true,
   'calendar:patchSource': true,
   'calendar:removeSource': true,

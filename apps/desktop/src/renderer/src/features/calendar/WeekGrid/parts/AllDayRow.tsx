@@ -26,6 +26,7 @@ export const AllDayRow = ({ days, meetings, now, colorOf, isDayOff, onOpen }: Al
               <button
                 key={meeting.key}
                 type="button"
+                data-meeting={meeting.key}
                 className={clsx(
                   styles.chip,
                   styles[`tone${colorOf(meeting.sourceIds[0] ?? '')}`],

@@ -85,3 +85,63 @@ describe('доска для чтения со стороны (телефон, AD
     expect(kit.service.revision).toBeGreaterThan(afterEdit)
   })
 })
+
+describe('карточка и группа по адресу из чата (ADR 0317)', () => {
+  it('карточка - с листом и номером, день и колонка - с именем листа, доску не заводит', async () => {
+    const kit = await trackerKit()
+
+    kits.push(kit)
+
+    const week = await kit.make({ kind: 'list.create', title: 'Work', template: 'week' })
+    const board = await kit.make({
+      kind: 'list.create',
+      title: 'Ideas',
+      template: 'board',
+      columns: [{ title: 'To do' }],
+    })
+    const day = dayGroupId(week, null)
+    const card = await kit.make({
+      kind: 'card.create',
+      groupId: day,
+      fields: { title: 'Ship it' },
+    })
+    const column = (await kit.service.board(PLACE)).lists.find(({ id }) => id === board)?.groups[0]
+    const paths = [PLACE.rootPath]
+
+    expect(kit.service.spot(card)).toEqual({
+      spot: { id: card, title: '#1 Ship it', listId: week },
+      paths,
+    })
+    expect(kit.service.spot(day)).toEqual({
+      spot: { id: day, title: 'Work · No date', listId: week },
+      paths,
+    })
+    expect(kit.service.spot(week)?.spot).toEqual({ id: week, title: 'Work', listId: week })
+    expect(kit.service.spot(column?.id ?? '')?.spot).toEqual({
+      id: column?.id,
+      title: 'Ideas · To do',
+      listId: board,
+    })
+  })
+
+  it('удалённую, с листа в архиве и неизвестную показывать негде', async () => {
+    const kit = await trackerKit()
+
+    kits.push(kit)
+
+    const list = await kit.make({ kind: 'list.create', title: 'Work', template: 'week' })
+    const cardIn = (title: string) =>
+      kit.make({ kind: 'card.create', groupId: dayGroupId(list, null), fields: { title } })
+    const removed = await cardIn('Not needed')
+    const kept = await cardIn('Ship it')
+
+    await kit.service.apply(PLACE, { kind: 'card.delete', id: removed })
+    expect(kit.service.spot(removed)).toBeNull()
+    expect(kit.service.spot('nope')).toBeNull()
+    expect(kit.service.spot(kept)).not.toBeNull()
+
+    await kit.service.apply(PLACE, { kind: 'list.archive', id: list })
+    expect(kit.service.spot(kept)).toBeNull()
+    expect(kit.service.spot(dayGroupId(list, null))).toBeNull()
+  })
+})

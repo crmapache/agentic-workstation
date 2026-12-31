@@ -1,6 +1,7 @@
-import type { CalendarEvent } from '@shared/calendar'
+import type { CalendarEvent, CalendarSource } from '@shared/calendar'
 import type { CalendarMeeting, CalendarOverlap } from '@shared/calendar-overlaps'
 import { meetingWith, normalTitle } from '@shared/calendar-overlaps'
+import type { MeetingSpot } from '@shared/meeting-link'
 import { MINUTE_MS } from '@shared/time-units'
 
 import type { SyncWindow } from './calendar-window'
@@ -38,6 +39,18 @@ export const findMeeting = (
     clashing: overlaps.some(({ a, b }) => a === meeting.key || b === meeting.key),
   }
 }
+
+/** Она же для ссылки в чате окна (ADR 0317): подпись, день и видна ли на сетке. */
+export const meetingSpotOf = (
+  { meeting: { key, event, sourceIds } }: FoundMeeting,
+  sources: readonly Pick<CalendarSource, 'id' | 'visible'>[],
+): MeetingSpot => ({
+  key,
+  title: event.title,
+  start: event.start,
+  allDay: event.allDay?.from ?? null,
+  isVisible: sources.some(({ id, visible }) => visible && sourceIds.includes(id)),
+})
 
 /**
  * Когда ещё в тех же календарях стоит встреча с таким названием: по этим началам видно, что она

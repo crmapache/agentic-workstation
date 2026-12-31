@@ -40,7 +40,7 @@ type TrackerStore = {
    * подсвечивает её, чтобы было видно, где она. null - никакая.
    */
   pointed: string | null
-  /** Карточка, к которой доска встаёт и которую подсвечивает (ADR 0264); null - никакая. */
+  /** Карточка или группа, к которой доска встаёт и которую подсвечивает (ADR 0264); null - никакая. */
   reveal: TrackerReveal | null
   setActive: (projectPath: string, listId: string) => void
   fold: (groupId: string, folded: boolean) => void
@@ -51,10 +51,10 @@ type TrackerStore = {
    */
   showCard: (projectPath: string, listId: string, cardId: string) => void
   /**
-   * Показать карточку без её окна (номер в чате, ADR 0313): её вкладка, место на доске и обводка до
-   * следующего нажатия.
+   * Показать карточку без её окна или группу (номер и адрес в чате, ADR 0313, 0317): вкладка, место на
+   * доске и обводка до следующего нажатия.
    */
-  pointOut: (projectPath: string, listId: string, cardId: string) => void
+  pointOut: (projectPath: string, listId: string, id: string) => void
   /** Подсветить карточку на её новом месте: ей сменили день, и она уехала из-под руки. */
   light: (cardId: string) => void
   endReveal: () => void
@@ -104,15 +104,15 @@ export const useTrackerStore = create<TrackerStore>()(
       showCard: (projectPath, listId, cardId) =>
         set((state) => ({
           activeByPath: { ...state.activeByPath, [projectPath]: listId },
-          reveal: { cardId },
+          reveal: { id: cardId },
           editor: { kind: 'card', cardId },
         })),
-      pointOut: (projectPath, listId, cardId) =>
+      pointOut: (projectPath, listId, id) =>
         set((state) => ({
           activeByPath: { ...state.activeByPath, [projectPath]: listId },
-          reveal: { cardId, held: true },
+          reveal: { id, held: true },
         })),
-      light: (cardId) => set({ reveal: { cardId, still: true } }),
+      light: (cardId) => set({ reveal: { id: cardId, still: true } }),
       endReveal: () => set({ reveal: null }),
       edit: (editor) => set({ editor }),
       openSend: (sending) => set({ sending }),

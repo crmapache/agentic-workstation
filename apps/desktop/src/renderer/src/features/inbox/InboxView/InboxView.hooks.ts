@@ -5,7 +5,7 @@ import type { InboxItem } from '@shared/inbox'
 import { useInboxActions } from '../inbox.actions'
 import { REVEAL_MS, READ_AFTER_MS } from '../inbox.constants'
 import { useInboxStore } from '../inbox.store'
-import { readableOf } from '../inbox.utils'
+import { tabOf, readableOf } from '../inbox.utils'
 import { useInboxUiStore } from '../../../state/inbox-ui.store'
 import { useLayoutStore } from '../../../state/layout.store'
 
@@ -30,17 +30,22 @@ export const useMarkRead = (items: readonly InboxItem[]) => {
 }
 
 /**
- * Баннер ОС или карточка в углу окна привели к уведомлению: его вкладка, карточка раскрыта,
- * прокрутка к её началу и подсветка на миг. Что подсвечено, отдаёт хук; null - ничего.
+ * Баннер ОС, карточка в углу окна или адрес в чате (ADR 0317) привели к уведомлению: его вкладка -
+ * адресом зовут и закрытое, и запланированное, - карточка раскрыта, прокрутка к её началу и подсветка на
+ * миг. all - уведомления всех вкладок, items - открытой. Что подсвечено, отдаёт хук; null - ничего.
  */
-export const useRevealed = (items: readonly InboxItem[]): string | null => {
+export const useRevealed = (
+  all: readonly InboxItem[],
+  items: readonly InboxItem[],
+): string | null => {
   const revealed = useInboxUiStore((state) => state.revealed)
   const clearReveal = useInboxUiStore((state) => state.clearReveal)
   const setTab = useInboxStore((state) => state.setTab)
   const setExpanded = useInboxStore((state) => state.setExpanded)
   const isOpened = useInboxStore((state) => revealed !== null && state.expanded[revealed] === true)
-  const target = items.find((item) => item.id === revealed)
-  const isListed = Boolean(target)
+  const target = all.find((item) => item.id === revealed)
+  const tab = target ? tabOf(target) : 'open'
+  const isListed = items.some((item) => item.id === revealed)
 
   // Привели к сути - свёрнутая показала бы одну шапку.
   useEffect(() => {
@@ -62,8 +67,8 @@ export const useRevealed = (items: readonly InboxItem[]): string | null => {
   }, [revealed, isOpened, isListed, clearReveal])
 
   useEffect(() => {
-    if (revealed && !target) setTab('open')
-  }, [revealed, target, setTab])
+    if (revealed && !isListed) setTab(tab)
+  }, [revealed, isListed, tab, setTab])
 
   return revealed
 }

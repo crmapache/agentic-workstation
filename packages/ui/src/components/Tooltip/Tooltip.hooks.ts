@@ -4,6 +4,7 @@ import {
   flip,
   arrow,
   shift,
+  inline,
   offset,
   useFocus,
   useHover,
@@ -32,12 +33,14 @@ import { raiseTip } from './Tooltip.utils'
  * верхнем слое (popover="hint"): над окнами Modal и панелями, открытыми там же. Открытую
  * (:popover-open) Floating UI считает от окна, а не от предка с transform или backdrop-filter.
  * reference - элемент снаружи (метка графика); без него элемент даёт context.refs.setReference.
+ * inline - элемент переносится со строки на строку, и место считается от его строки, а не от общей рамки.
  */
 export const useTipPosition = ({
   open,
   onOpenChange,
   placement,
   reference,
+  inline: isInline = false,
 }: TipPositionOptions): TipHandle => {
   // Стрелка - состоянием, а не ref: появилась - Floating UI пересчитывает и её место.
   const [arrowNode, setArrowNode] = useState<SVGSVGElement | null>(null)
@@ -53,6 +56,7 @@ export const useTipPosition = ({
     transform: false,
     whileElementsMounted: autoUpdate,
     middleware: [
+      isInline && inline(),
       offset(TIP_ARROW_HEIGHT + TIP_GAP),
       flip({ padding: TIP_EDGE_PADDING }),
       shift({ padding: TIP_EDGE_PADDING }),
@@ -102,7 +106,10 @@ export const useTipPosition = ({
  * подсказка после только что закрытой открывается сразу. disabled - молчать: подсказка
  * повторила бы то, что и так видно целиком.
  */
-export const useTooltip = (placement: TooltipPlacement, disabled: boolean) => {
+export const useTooltip = (
+  placement: TooltipPlacement,
+  { disabled, inline }: { disabled: boolean; inline: boolean },
+) => {
   const [open, setOpen] = useState(false)
   // Нажатие гасит подсказку до ухода с элемента: задержка, начатая до щелчка, не зажжёт её
   // после, и кнопка, открывшая меню, не прячет его под своей подписью.
@@ -118,7 +125,12 @@ export const useTooltip = (placement: TooltipPlacement, disabled: boolean) => {
   )
 
   const isOpen = open && enabled
-  const tip = useTipPosition({ open: isOpen, onOpenChange: handleOpenChange, placement })
+  const tip = useTipPosition({
+    open: isOpen,
+    onOpenChange: handleOpenChange,
+    placement,
+    inline,
+  })
   const { context } = tip
   const { refs } = context
   const { hasProvider, delayRef, isInstantPhase } = useNextDelayGroup(context, { enabled })
