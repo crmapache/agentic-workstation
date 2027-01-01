@@ -195,6 +195,27 @@ describe('лимиты на экране', () => {
     expect(stale?.details.note).toBe('agentPanel.usage.updated')
   })
 
+  it('оплата по расходу: рядом с кольцом сумма, в справке - из какого предела', () => {
+    const [ring] = usageRings(
+      usage([
+        window({
+          group: 'spend',
+          percent: 11.6,
+          resetsAt: null,
+          spent: { used: 289.76, limit: 2500, currency: 'USD' },
+        }),
+      ]),
+      NOW,
+      t,
+      '24h',
+    )
+
+    expect(ring).toMatchObject({ key: 'spend', label: 'agentPanel.usage.spend', text: '$290' })
+    expect(ring?.details.rows).toEqual([
+      { key: 'spent', label: 'agentPanel.usage.tip.spent', value: 'agentPanel.usage.spentOf' },
+    ])
+  })
+
   it('сброс прошёл - строки сброса нет', () => {
     const [ring] = usageRings(usage([window({ percent: 40, resetsAt: NOW - 1 })]), NOW, t, '24h')
 

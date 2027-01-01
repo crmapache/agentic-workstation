@@ -40,6 +40,7 @@ import { raiseWindow } from './window/raise-window'
 import type { WorkspaceService } from './workspace/workspace-service'
 import { workstationPorts } from './workstation/workstation-ports'
 import type { PanelRegistry } from './agents/panel/panel-registry'
+import { replacedLoginCard } from './claude/accounts/replaced-login-card'
 import type { SearchDesk } from './claude/search/search-desk'
 import { wireInboxTidy } from './inbox/tidy/tidy-setup'
 import type { InboxPort, TasksPort, PlanningPort } from './remote/bridge/bridge-ports'
@@ -174,6 +175,7 @@ export const startIdeFeatures = async (setup: {
   })
 
   synced.connectInbox(automation.inbox)
+  claude.panel.upkeep.onReplaced((replaced) => automation.inbox.post(replacedLoginCard(replaced)))
   wireSecretCapsule(secrets, computer, automation.inbox)
   const { definitions, memorySaver } = await createEditorServices(setup.dataDir, (state) =>
     broadcast('memorySaver:changed', state),

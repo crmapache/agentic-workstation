@@ -1,7 +1,5 @@
 import { randomBytes } from 'node:crypto'
-import { mkdir } from 'node:fs/promises'
 import { homedir } from 'node:os'
-import { join } from 'node:path'
 
 import type { AccountsState, AccountOutcome } from '@shared/accounts'
 import { sharedKeyIdOf } from '@shared/shared-account'
@@ -12,15 +10,20 @@ import type { Environment } from '../../process/shell-env'
 import type { JsonFile } from '../../storage/json-file'
 import { SharedAccounts } from '../../sharing/guest/shared-accounts'
 import type { AccAccount } from './acc-import'
-import { accMoves, importableOf, readAccAccounts } from './acc-import'
-import { destroyDrawer, orphanDrawers } from './account-drawers'
+import { accMoves, readAccAccounts } from './acc-import'
+import { newDrawer, destroyDrawer, orphanDrawers } from './account-drawers'
 import { environmentFor } from './account-env'
 import type { Landing } from './account-landing'
+import type { FreshRow } from './account-parting'
+import { partStranger } from './account-parting'
 import type { StoredAccount, StoredAccounts } from './account-store'
-import { parseStoredAccounts } from './account-store'
+import { blankAccount, parseStoredAccounts } from './account-store'
+import { whoseLogin } from './account-twins'
+import { accountsView } from './accounts-view'
 import { authStatus } from './auth-status'
+import { withChatShell, prepareChatShell } from './chat-shell'
 import type { AccountIdentity } from './identity-probe'
-import { accountKey } from './identity-probe'
+import { probeIdentity } from './identity-probe'
 import { SignInFlow } from './sign-in-flow'
 
 export type AccountDeps = {
@@ -32,6 +35,8 @@ export type AccountDeps = {
   onCurrentChanged: () => void
   /** Аккаунт забыт: его цифры расхода и папка вопросов уходят вместе с ним. */
   onForgotten: (id: string) => void
+  /** Под строкой оказался чужой вход (ADR 0318): она теперь его, прежний аккаунт - в строке left. */
+  onParted: (id: string, left: string) => void
 }
 
 /**
@@ -51,6 +56,8 @@ export class AccountService {
   private defaultPlan = ''
   /** Кто в обычном входе, со слов самого входа (круг экрана); null - не спрашивали или вышли. */
   private defaultWho: AccountIdentity | null = null
+  /** Файл с обёрткой `claude` для команд чата (chat-shell.ts); null - не записался. */
+  private chatShell: string | null = null
 
   /**
    * Хранилище аккаунта заменено повторным входом: живые процессы на нём держат удалённое
@@ -74,6 +81,7 @@ export class AccountService {
       statusOf: (drawer) => this.statusOf(drawer),
       drawerOf: (id) => this.drawerOf(id),
       signedInAgain: (id, plan) => this.signedInAgain(id, plan),
+      isOther: (id) => this.isOther(id),
       land: (draft, landing, plan) => this.land(draft, landing, plan),
       outcome: (outcome) => this.noteOutcome(outcome),
     })
@@ -89,40 +97,21 @@ export class AccountService {
     // ACC мог увести взятый аккаунт в новое хранилище, пока IDE была закрыта.
     service.importable = await readAccAccounts()
     service.followAcc()
+    service.chatShell = await prepareChatShell(dir)
 
     return service
   }
 
   get view(): Omit<AccountsState, 'usage'> {
-    const ordinary = {
-      id: '',
-      alias: this.stored.defaultAlias,
-      email: this.defaultWho?.email ?? '',
-      plan: '',
-      external: false,
-    }
-
-    return {
-      current: this.stored.current,
-      accounts: [
-        ...[ordinary, ...this.stored.accounts].map((account) => ({
-          id: account.id,
-          alias: account.alias,
-          email: account.email,
-          plan: account.id === '' ? this.defaultPlan : account.plan,
-          external: account.external,
-          signedIn: this.signedIn.get(account.id) ?? null,
-        })),
-        ...this.shared.rows,
-      ],
-      importable: importableOf(
-        this.importable,
-        this.stored.accounts,
-        this.defaultWho && accountKey(this.defaultWho.email, this.defaultWho.orgUuid),
-      ).map(({ sourceId, alias, email, plan }) => ({ sourceId, alias, email, plan })),
+    return accountsView({
+      stored: this.stored,
+      signedIn: this.signedIn,
+      ordinary: { who: this.defaultWho, plan: this.defaultPlan },
+      shared: this.shared.rows,
+      importable: this.importable,
       signingIn: this.flow.signingIn,
       lastOutcome: this.lastOutcome,
-    }
+    })
   }
 
   /** Выбранный аккаунт разговоров. */
@@ -150,7 +139,17 @@ export class AccountService {
 
   /** Окружение CLI своего аккаунта в работе. */
   envFor(base: Environment): Environment {
-    return environmentFor(base, this.drawerOf(this.stored.own))
+    return this.envOn(this.drawerOf(this.stored.own), base)
+  }
+
+  /**
+   * Окружение работы (чат, сценарий, задание) на хранилище: команды агента не достанут до входа, на
+   * котором она идёт (chat-shell.ts). Вопросам IDE о самом аккаунте хватает environmentFor.
+   */
+  envOn(drawer: string | null, base: Environment): Environment {
+    const env = environmentFor(base, drawer)
+
+    return drawer === null || !this.chatShell ? env : withChatShell(env, this.chatShell)
   }
 
   /** Вошёл ли CLI в аккаунт в работе - для экрана входа панели (один процесс, не все). */
@@ -187,22 +186,7 @@ export class AccountService {
   add(): Promise<void> {
     const id = randomBytes(8).toString('hex')
 
-    return this.flow.begin(id, async () => {
-      const drawer = join(this.dir, `s-${randomBytes(8).toString('hex')}`)
-
-      await mkdir(drawer, { recursive: true, mode: 0o700 })
-
-      return {
-        id,
-        drawer,
-        alias: '',
-        email: '',
-        orgUuid: '',
-        plan: '',
-        addedAt: Date.now(),
-        external: false,
-      }
-    })
+    return this.flow.begin(id, async () => blankAccount(id, await newDrawer(this.dir), Date.now()))
   }
 
   /** Войти заново в существующий аккаунт (вход истёк). */
@@ -219,6 +203,8 @@ export class AccountService {
   select(id: string): void {
     if (id !== '' && !this.find(id) && !this.shared.has(id)) throw new Error(`Аккаунта ${id} нет`)
     if (id === this.stored.current) return
+
+    this.lastOutcome = null
 
     this.stored = {
       ...this.stored,
@@ -251,9 +237,42 @@ export class AccountService {
     this.save()
   }
 
+  /** Вход под записью писали заново, и он её же: до новой отметки его не спрашивают. */
+  seal(id: string, stamp: string): void {
+    if (this.find(id)?.seal !== stamp) this.update(id, { seal: stamp })
+  }
+
   /**
-   * Переписать запись под аккаунт, который её хранилище держит на деле (refile в ACC): на
-   * месте - id, хранилище и разговоры на нём остаются, меняется только имя записи.
+   * Под записью чужой вход (ADR 0318): его строка остаётся на месте, а прежний аккаунт с именем и
+   * местом в работе уходит в новую (account-parting.ts) - fresh, если он там уже вошёл, иначе
+   * пустую. true - разошлись.
+   */
+  async part(id: string, who: AccountIdentity, stamp: string, fresh?: FreshRow): Promise<boolean> {
+    const drawer = this.find(id)?.drawer
+    const plan = (drawer && (await this.statusOf(drawer))?.plan) || ''
+    const left = fresh ?? { id: randomBytes(8).toString('hex'), drawer: await newDrawer(this.dir) }
+    const record = this.find(id)
+
+    // Пока спрашивали, строку могли забыть или уже развести (круг экрана и минутный идут порознь).
+    if (!record || whoseLogin(record, who) !== 'stranger') return false
+
+    const isWorking = [this.stored.current, this.stored.own].includes(id)
+
+    this.stored = partStranger(this.stored, id, left, { who, plan, stamp, now: Date.now() })
+    this.signedIn.set(id, true)
+    this.signedIn.set(left.id, fresh !== undefined)
+    this.deps.onParted(id, left.id)
+    this.noteOutcome('replaced')
+    this.save()
+
+    if (isWorking) this.deps.onCurrentChanged()
+
+    return true
+  }
+
+  /**
+   * Дописать записи, кто в её хранилище на деле (refile в ACC): на месте - id, хранилище и
+   * разговоры на нём остаются. Только записям старше поля организации (account-twins.ts).
    */
   async refile(id: string, who: AccountIdentity): Promise<void> {
     const record = this.find(id)
@@ -274,7 +293,8 @@ export class AccountService {
 
     const id = randomBytes(8).toString('hex')
     const { drawer, alias, email, orgUuid, plan } = source
-    const record = { id, drawer, alias, email, orgUuid, plan, addedAt: Date.now(), external: true }
+    const known = { alias, email, orgUuid, plan, external: true }
+    const record = { ...blankAccount(id, drawer, Date.now()), ...known }
 
     this.stored = { ...this.stored, accounts: [...this.stored.accounts, record] }
     this.save()
@@ -351,9 +371,14 @@ export class AccountService {
   /**
    * Вход в черновик лёг. renew - повторный вход в аккаунт из списка: запись остаётся (id,
    * имя, выбор модели), под ней - новое хранилище, старое своё уничтожается, живые процессы
-   * переподнимаются. add - новая строка (и, если надо, переписанная соседняя).
+   * переподнимаются. add - новая строка; держала прежняя запись чужой вход - новая забирает её имя
+   * и место в работе, а та остаётся за чужим.
    */
-  private land(draft: StoredAccount, landing: Exclude<Landing, { kind: 'twin' }>, plan: string) {
+  private async land(
+    draft: StoredAccount,
+    landing: Exclude<Landing, { kind: 'twin' }>,
+    plan: string,
+  ) {
     const { who } = landing
     const named = { email: who.email, orgUuid: who.orgUuid, plan }
 
@@ -362,7 +387,7 @@ export class AccountService {
 
       if (!held) return
 
-      this.update(held.id, { ...named, drawer: draft.drawer, external: false })
+      this.update(held.id, { ...named, drawer: draft.drawer, seal: '', external: false })
       this.signedIn.set(held.id, true)
 
       if (!held.external) void destroyDrawer(this.dir, held.drawer)
@@ -370,7 +395,8 @@ export class AccountService {
       return this.renewed(held.id)
     }
 
-    if (landing.refile) void this.refile(landing.refile.id, landing.refile.who)
+    const { stray } = landing
+    if (stray && (await this.part(stray.id, stray.who, '', { ...draft, plan }))) return
 
     this.stored = { ...this.stored, accounts: [...this.stored.accounts, { ...draft, ...named }] }
     this.signedIn.set(draft.id, true)
@@ -388,6 +414,15 @@ export class AccountService {
       this.signedIn.delete(move.id)
       this.renewed(move.id)
     }
+  }
+
+  /** Вошли ли под записью в другой аккаунт: он уходит в свою строку, а эта ждёт своего входа. */
+  private async isOther(id: string): Promise<boolean> {
+    const record = this.find(id)
+    const cli = record && (await this.deps.cli())
+    const who = cli ? await probeIdentity(cli, record.drawer, this.dir) : null
+
+    return who !== null && this.part(id, who, '')
   }
 
   private async statusOf(drawer: string | null) {

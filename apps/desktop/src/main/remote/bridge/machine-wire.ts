@@ -1,5 +1,5 @@
 import type { AccountUsage } from '@shared/account-usage'
-import { shownUsage, windowSpan } from '@shared/account-usage'
+import { moneyText, shownUsage, windowSpan } from '@shared/account-usage'
 import type { AccountsState } from '@shared/accounts'
 import type { Connector } from '@shared/connectors'
 
@@ -27,12 +27,18 @@ export const usageWire = (
   usage
     ? {
         windows: shownUsage(usage, modelLimits).windows.map(
-          ({ group, model, percent, resetsAt }) => ({
+          ({ group, model, percent, resetsAt, spent }) => ({
             group,
             model,
             percent,
             resetsAt,
             span: windowSpan(group),
+            ...(spent && {
+              spent: {
+                used: moneyText(spent.used, spent.currency),
+                limit: spent.limit === null ? null : moneyText(spent.limit, spent.currency),
+              },
+            }),
           }),
         ),
         extra: usage.extra?.percent ?? null,

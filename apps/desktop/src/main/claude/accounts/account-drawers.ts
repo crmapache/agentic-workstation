@@ -1,6 +1,6 @@
 import { execFile } from 'node:child_process'
-import { createHash } from 'node:crypto'
-import { rm, readdir } from 'node:fs/promises'
+import { createHash, randomBytes } from 'node:crypto'
+import { rm, mkdir, readdir } from 'node:fs/promises'
 import { join, relative, isAbsolute } from 'node:path'
 
 import { IS_MAC } from '../../platform'
@@ -9,6 +9,15 @@ import { KEYCHAIN_NOT_FOUND } from './accounts.constants'
 /** Имя записи Keychain хранилища: так её называет CLI (замер ACC). */
 export const keychainService = (drawer: string) =>
   `Claude Code-credentials-${createHash('sha256').update(drawer.normalize('NFC')).digest('hex').slice(0, 8)}`
+
+/** Завести пустое хранилище входа в папке аккаунтов. */
+export const newDrawer = async (dir: string): Promise<string> => {
+  const drawer = join(dir, `s-${randomBytes(8).toString('hex')}`)
+
+  await mkdir(drawer, { recursive: true, mode: 0o700 })
+
+  return drawer
+}
 
 /** Лежит ли путь внутри папки (и не равен ей): удалять можно только своё. */
 export const isInside = (dir: string, path: string): boolean => {

@@ -1,6 +1,5 @@
 import type { ClaudeService } from '../../claude/claude-service'
 import type { Environment } from '../../process/shell-env'
-import { environmentFor } from '../../claude/accounts/account-env'
 import type { EngineAccounts } from '../../scenarios/engine/engine-core'
 
 /**
@@ -35,5 +34,5 @@ export const scenarioEnv = (
 ): Environment | null => {
   const drawer = claude.accounts.drawerFor(accountId)
 
-  return drawer === undefined ? null : environmentFor(base, drawer)
+  return drawer === undefined ? null : claude.accounts.envOn(drawer, base)
 }

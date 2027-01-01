@@ -1413,9 +1413,12 @@
     "windows": {
       "session": "5-hour",
       "weekly": "Week",
-      "weeklyModel": "Week · {{model}}"
+      "weeklyModel": "Week · {{model}}",
+      "spend": "This month"
     },
     "resets": "Resets in {{time}}",
+    "spent": "{{used}} spent",
+    "spentOf": "{{used}} of {{limit}} spent",
     "extra": "Extra usage is on: {{percent}} of the monthly cap spent",
     "refusedUntil": "The limit refused it until {{when}}",
     "use": "Use this account",

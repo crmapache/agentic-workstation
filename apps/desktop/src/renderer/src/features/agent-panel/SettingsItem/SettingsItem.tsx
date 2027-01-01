@@ -1,5 +1,3 @@
-import { letterCase } from '@agentic-workstation/ui/Badge.utils'
-
 import styles from './SettingsItem.module.scss'
 import type { SettingsItemProps } from './SettingsItem.types'
 
@@ -24,9 +22,9 @@ export const SettingsItem = ({
   return (
     <li className={styles.settingsItem} data-selected={selected || undefined}>
       <div className={styles.head}>
-        <span className={styles.title} data-case={letterCase(title)}>
-          {title}
-        </span>
+        {/* По заглавным и у имени из одних строчных: метки рядом стоят по ним, и своя середина
+            уводила бы такое имя на пиксель с их линии. */}
+        <span className={styles.title}>{title}</span>
         {badges}
         {meta && <span className={styles.meta}>{meta}</span>}
       </div>

@@ -32,6 +32,8 @@ export const LoginGate = ({ accounts }: LoginGateProps) => {
   const sharedKey = sharedKeyIdOf(accounts.current)
   const { retry } = useSharingActions()
   const others = otherSignedIn(accounts)
+  // Вход аккаунта подменили (ADR 0318): экран входа встал сам, и человек должен знать почему.
+  const isReplaced = accounts.lastOutcome === 'replaced'
   const problem = accounts.lastOutcome === 'open-failed' || accounts.lastOutcome === 'timeout'
 
   const handleLogIn = () => void panelAccounts.signIn(accounts.current)
@@ -51,7 +53,7 @@ export const LoginGate = ({ accounts }: LoginGateProps) => {
           ? t(
               `agentPanel.loginGate.shared.${shared.state === 'version' ? 'versionText' : shared.state}`,
             )
-          : t('agentPanel.loginGate.text')
+          : t(isReplaced ? 'agentPanel.loginGate.replaced' : 'agentPanel.loginGate.text')
       }
       action={
         <div className={styles.action}>

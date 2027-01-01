@@ -5,6 +5,7 @@ import { ProgressBar } from '@agentic-workstation/ui/ProgressBar'
 
 import { USAGE_TICK_MS, USAGE_STALE_MS } from '../usage.constants'
 import {
+  spentText,
   windowTone,
   windowLabel,
   windowPercent,
@@ -16,7 +17,7 @@ import styles from './UsageWindows.module.scss'
 import type { UsageWindowsProps } from './UsageWindows.types'
 
 /**
- * Лимиты аккаунта строками: окно, полоса, процент и когда сбросится. Под ними - доплата,
+ * Лимиты аккаунта строками: окно, полоса, процент и когда сбросится, у денег за месяц - сумма. Под ними - доплата,
  * когда аккаунт снова примет работу (упёрся в окно или CLI отказал по лимиту), и как давно
  * сняты цифры, если сервер давно не отвечал. Окно, чей сброс прошёл, - пустое: новое окно, а
  * не вчерашние цифры. Тон полосы - темп до сброса, тот же, что у кольца окна под полем.
@@ -46,8 +47,9 @@ export const UsageWindows = ({ usage, refusedUntil }: UsageWindowsProps) => {
                 {t('agentPanel.usage.percent', { value: Math.round(percent) })}
               </span>
               <span className={styles.reset}>
-                {resetsIn > 0 &&
-                  t('agentPanel.usage.resetsIn', { time: formatRemaining(resetsIn) })}
+                {resetsIn > 0
+                  ? t('agentPanel.usage.resetsIn', { time: formatRemaining(resetsIn) })
+                  : spentText(window, t)}
               </span>
             </div>
           )

@@ -64,7 +64,8 @@ export type AccountsState = {
  * landed - вошли; timeout - не дождались входа; twin - такой аккаунт уже есть;
  * cancelled - человек отменил; open-failed - Терминал не открылся; logout-failed -
  * выйти не вышло, вход жив; design-no-account - аккаунт в работе не нашёлся, вход в
- * Claude Design некуда класть.
+ * Claude Design некуда класть; replaced - под строкой оказался вход другого аккаунта, их развели
+ * по строкам, и прежнему надо войти заново (ADR 0318).
  */
 export type AccountOutcome =
   | 'landed'
@@ -74,5 +75,6 @@ export type AccountOutcome =
   | 'open-failed'
   | 'logout-failed'
   | 'design-no-account'
+  | 'replaced'
   /** CLI агента ACP отказал во входе (неверный код со страницы, вход отклонён). */
   | 'sign-in-failed'

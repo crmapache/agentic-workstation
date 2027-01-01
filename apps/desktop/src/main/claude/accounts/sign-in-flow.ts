@@ -19,8 +19,14 @@ export type SignInHost = LandingHost & {
   drawerOf: (id: string) => string | null
   /** Перевошли в существующее хранилище (вход истёк): вошёл и тариф. */
   signedInAgain: (id: string, plan: string) => void
+  /** Вошли не в тот аккаунт, под которым запись: его развели в свою строку (ADR 0318). */
+  isOther: (id: string) => Promise<boolean>
   /** Вход в черновик лёг: куда - решено (account-landing.ts). */
-  land: (draft: StoredAccount, landing: Exclude<Landing, { kind: 'twin' }>, plan: string) => void
+  land: (
+    draft: StoredAccount,
+    landing: Exclude<Landing, { kind: 'twin' }>,
+    plan: string,
+  ) => Promise<void>
   outcome: (outcome: AccountOutcome | null) => void
 }
 
@@ -109,9 +115,12 @@ export class SignInFlow {
     if (!status?.loggedIn || this.signIn !== pending) return
 
     if (!pending.draft) {
-      this.host.signedInAgain(pending.id, status.plan)
+      const isOther = await this.host.isOther(pending.id)
 
-      return void (await this.finish('landed'))
+      if (this.signIn !== pending) return
+      if (!isOther) this.host.signedInAgain(pending.id, status.plan)
+
+      return void (await this.finish(isOther ? 'replaced' : 'landed'))
     }
 
     const cli = await this.host.cli()
@@ -121,9 +130,11 @@ export class SignInFlow {
     if (!landing || this.signIn !== pending) return
     if (landing.kind === 'twin') return void (await this.finish('twin'))
 
-    this.host.land(pending.draft, landing, status.plan)
+    const { draft } = pending
+
     // Хранилище черновика теперь у записи: уничтожать его нельзя.
     pending.draft = null
+    await this.host.land(draft, landing, status.plan)
     await this.finish('landed')
   }
 

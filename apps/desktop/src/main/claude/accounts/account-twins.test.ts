@@ -1,7 +1,7 @@
 import { it, expect, describe } from 'vitest'
 
 import type { TwinRow } from './account-twins'
-import { holdsOf, filedKey, twinMerges, mislabelled } from './account-twins'
+import { holdsOf, filedKey, twinMerges, whoseLogin } from './account-twins'
 import type { AccountIdentity } from './identity-probe'
 import { accountKey } from './identity-probe'
 
@@ -19,7 +19,6 @@ const row = (
   id,
   who: holds,
   live: true,
-  filedAs: holds ? accountKey(holds.email, holds.orgUuid) : '',
   addedAt: 0,
   alias: '',
   ...options,
@@ -45,19 +44,17 @@ describe('что держит хранилище', () => {
   })
 })
 
-describe('строки, записанные не под тем аккаунтом', () => {
-  it('переписывается та, чьё живое хранилище держит другого', () => {
-    const rows = [
-      row('a', who('b@x.io'), { filedAs: accountKey('a@x.io', 'org-1') }),
-      row('c', who('c@x.io')),
-    ]
+describe('чей вход под записью', () => {
+  const record = { email: 'a@x.io', orgUuid: 'org-1' }
 
-    expect(mislabelled(rows)).toEqual([{ id: 'a', who: who('b@x.io') }])
+  it('тот же аккаунт - свой, другая почта или организация - чужой', () => {
+    expect(whoseLogin(record, who('A@x.io'))).toBe('own')
+    expect(whoseLogin(record, who('b@x.io'))).toBe('stranger')
+    expect(whoseLogin(record, who('a@x.io', 'org-2'))).toBe('stranger')
   })
 
-  it('без ответа или мёртвое хранилище - не трогается', () => {
-    expect(mislabelled([row('a', null, { filedAs: 'x' })])).toEqual([])
-    expect(mislabelled([row('a', who('b@x.io'), { filedAs: 'x', live: false })])).toEqual([])
+  it('запись старше поля организации не уличает никого: её подпись дописывается', () => {
+    expect(whoseLogin({ email: 'old@x.io', orgUuid: '' }, who('a@x.io'))).toBe('unfiled')
   })
 })
 
@@ -93,11 +90,8 @@ describe('склейка дублей аккаунтов', () => {
     expect(twinMerges({ who: who('a@x.io', 'org-3'), live: true }, rows, '')).toEqual([])
   })
 
-  it('пара, записанная под разными почтами, но держащая один аккаунт, склеивается', () => {
-    const rows = [
-      row('a', who('a@x.io'), { addedAt: 1, filedAs: accountKey('old@x.io', '') }),
-      row('b', who('a@x.io'), { addedAt: 2 }),
-    ]
+  it('пара без имён, держащая один аккаунт, склеивается в новую', () => {
+    const rows = [row('a', who('a@x.io'), { addedAt: 1 }), row('b', who('a@x.io'), { addedAt: 2 })]
 
     expect(twinMerges(nobody, rows, '')).toEqual([{ drop: 'a', keep: 'b', alias: null }])
   })

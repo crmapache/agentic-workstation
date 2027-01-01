@@ -18,6 +18,12 @@ export const windowLabel = (t: TFunction, window: UsageWindowWire): string => {
   return t(`accounts.windows.${window.group}`, { defaultValue: window.group })
 }
 
+/** Деньги за месяц у аккаунта с оплатой по расходу: «$290 of $2,500 spent». */
+export const spentText = (t: TFunction, spent: NonNullable<UsageWindowWire['spent']>): string =>
+  spent.limit === null
+    ? t('accounts.spent', { used: spent.used })
+    : t('accounts.spentOf', { used: spent.used, limit: spent.limit })
+
 /** Сколько израсходовано, целыми процентами; больше 100 - доплата, так и показывается. */
 export const percentText = (percent: number): string => `${Math.round(Math.max(0, percent))}%`
 

@@ -23,6 +23,8 @@ export type CarryOnHost = {
   refusedUntil: (accountId: string) => number | null
   noteRefusal: (accountId: string, until: number | null) => void
   noteAnswered: (accountId: string) => void
+  /** Аккаунт в работе не вошёл: продолжать не на чем, долг ждёт входа или другого аккаунта. */
+  isSignedOut?: () => boolean
 }
 
 /** Лимит, который остановил ход: состояние, при котором работа идёт, - не он. */
@@ -161,6 +163,7 @@ export class CarryOnDesk {
     // Человек ушёл на чужой аккаунт или с него: туда разговор ведёт он сам, а не панель.
     if (owed && runtime.opener.isAway) return this.drop(id)
     if (!owed || !isDue(owed, now) || runtime.isDisposed || !runtime.isFree) return
+    if (this.host.isSignedOut?.()) return
 
     this.owed.delete(id)
     this.changed(id)

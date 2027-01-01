@@ -7,6 +7,7 @@ import styles from '../AccountsScreen.module.scss'
 import { useNow } from '../../../../lib/now.hooks'
 import { momentText, remainingText } from '../../../../lib/time.utils'
 import {
+  spentText,
   windowNow,
   usageShare,
   windowTone,
@@ -43,6 +44,9 @@ export const UsageWindows = ({ account, offset }: { account: AccountWire; offset
               value={usageShare(percent)}
               tone={windowTone(window, now, offset)}
             />
+            {window.spent && (
+              <span className={styles.windowReset}>{spentText(t, window.spent)}</span>
+            )}
             {resetsAt !== null && (
               <span className={styles.windowReset}>
                 {t('accounts.resets', { time: remainingText(t, resetsAt - now) })}

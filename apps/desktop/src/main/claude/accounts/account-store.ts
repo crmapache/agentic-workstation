@@ -16,6 +16,11 @@ export type StoredAccount = {
   orgUuid: string
   plan: string
   addedAt: number
+  /**
+   * Отметка входа (login-stamp.ts), при которой хранилище подтвердило, что держит этот аккаунт.
+   * Отметка сменилась - спросить заново (ADR 0318); пусто - ещё не спрашивали.
+   */
+  seal: string
   /** Хранилище amazing-claude-code: его не удаляем, только ссылаемся. */
   external: boolean
 }
@@ -31,6 +36,19 @@ export type StoredAccounts = {
    */
   defaultAlias: string
 }
+
+/** Запись, о которой ещё ничего не известно: только место для входа. */
+export const blankAccount = (id: string, drawer: string, addedAt: number): StoredAccount => ({
+  id,
+  drawer,
+  alias: '',
+  email: '',
+  orgUuid: '',
+  plan: '',
+  addedAt,
+  seal: '',
+  external: false,
+})
 
 const text = (value: unknown) => (typeof value === 'string' ? value : '')
 
@@ -59,6 +77,7 @@ export const parseStoredAccounts = (value: unknown): StoredAccounts => {
         orgUuid: text(entry['orgUuid']),
         plan: text(entry['plan']),
         addedAt: typeof entry['addedAt'] === 'number' ? entry['addedAt'] : 0,
+        seal: text(entry['seal']),
         external: entry['external'] === true,
       }
     })

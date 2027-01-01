@@ -60,4 +60,41 @@ describe('лимиты из ответа CLI', () => {
 
     expect(paid?.extra).toEqual({ percent: 12 })
   })
+
+  // Ответ сервера месту Enterprise с оплатой по расходу, снят на 2.1.358 1 января 2027.
+  const payPerUse = {
+    five_hour: null,
+    seven_day: null,
+    limits: [],
+    extra_usage: {
+      is_enabled: true,
+      monthly_limit: 250000,
+      used_credits: 28692,
+      utilization: 11.4768,
+      currency: 'USD',
+      decimal_places: 2,
+    },
+  }
+
+  it('окон у тарифа нет, есть деньги за месяц - они и есть окно', () => {
+    expect(parseUsage({ rate_limits: payPerUse })).toEqual({
+      windows: [
+        {
+          group: 'spend',
+          model: '',
+          percent: 11.4768,
+          resetsAt: null,
+          spent: { used: 286.92, limit: 2500, currency: 'USD' },
+        },
+      ],
+      extra: null,
+      fromServer: true,
+    })
+  })
+
+  it('подставленный ответ без окон деньгами не становится: окон могли просто не узнать', () => {
+    const { limits: _list, ...seeded } = payPerUse
+
+    expect(parseUsage({ rate_limits: seeded })).toBeNull()
+  })
 })

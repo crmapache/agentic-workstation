@@ -9,13 +9,13 @@ import { accountKey, probeIdentity } from './identity-probe'
 /**
  * Куда лёг новый вход (completeSignIn в ACC). twin - это аккаунт обычного входа: черновик
  * уходит, человек ничего не теряет. renew - повторный вход в аккаунт из списка: хранилище
- * записи сменится на новое, старое уходит. add - новая строка; refile - запись, чьё
- * хранилище держит другого, переписывается под настоящее имя и остаётся рядом.
+ * записи сменится на новое, старое уходит. add - новая строка; запись, чьё
+ * хранилище держит другого, остаётся за ним, а её имя и место в работе берёт новый вход (stray).
  */
 export type Landing =
   | { kind: 'twin' }
   | { kind: 'renew'; held: string; who: AccountIdentity }
-  | { kind: 'add'; who: AccountIdentity; refile: { id: string; who: AccountIdentity } | null }
+  | { kind: 'add'; who: AccountIdentity; stray: { id: string; who: AccountIdentity } | null }
 
 /** Что решению нужно снаружи: реестр, вопрос «вошёл ли» и папка одноразовых проб. */
 export type LandingHost = {
@@ -66,16 +66,16 @@ export const landingOf = async (
     .records()
     .find((record) => record.drawer !== draft.drawer && filedKey(record, who) === key)
 
-  if (!held) return { kind: 'add', who, refile: null }
+  if (!held) return { kind: 'add', who, stray: null }
 
   const holds = await whoHolds(cli, host, held, who)
 
   if (holds.kind === 'same' || holds.kind === 'nobody') return { kind: 'renew', held: held.id, who }
 
-  // Чужой - переписать под настоящее имя; не сказал чей - оставить обе: круг разберёт сам.
+  // Чужой - развести по строкам; не сказал чей - оставить обе: круг разберёт сам.
   return {
     kind: 'add',
     who,
-    refile: holds.kind === 'another' ? { id: held.id, who: holds.who } : null,
+    stray: holds.kind === 'another' ? { id: held.id, who: holds.who } : null,
   }
 }

@@ -16,7 +16,8 @@ import { useClockFormat } from '../../../../state/ide-prefs.queries'
 
 /**
  * Лимиты аккаунта разговоров справа под полем, как в ACC: все окна в ряд (пять часов,
- * неделя, неделя модели) - кольцо и процент цветом темпа, без подписи. Что за окно и когда
+ * неделя, неделя модели) - кольцо и процент цветом темпа, без подписи; у аккаунта с оплатой по
+ * расходу - сумма за месяц. Что за окно и когда
  * сбросится - в подсказке своего кольца. Горящее (идёт доплата) - без процента: он застрял
  * на ста. Пока цифр нет - ничего: пустые кольца только отвлекали бы. Кольцо, спрятанное в
  * Settings → Usage meters, не рисуется, как и окна одной модели, выключенные в Settings → Model
@@ -51,9 +52,7 @@ export const UsageRings = () => {
           label={ring.hint}
         />
         {!ring.burning && (
-          <span className={clsx(styles.meterValue, styles[ring.tone])}>
-            {t('agentPanel.usage.percent', { value: Math.round(ring.value) })}
-          </span>
+          <span className={clsx(styles.meterValue, styles[ring.tone])}>{ring.text}</span>
         )}
       </span>
     </Tooltip>

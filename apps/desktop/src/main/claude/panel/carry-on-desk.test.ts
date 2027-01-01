@@ -49,8 +49,13 @@ const fakeRuntime = (
   return { runtime, asRuntime: runtime as unknown as ConversationRuntime, sent, released }
 }
 
-const deskFor = (runtime: ConversationRuntime, refused: Map<string, number> = new Map()) =>
+const deskFor = (
+  runtime: ConversationRuntime,
+  refused: Map<string, number> = new Map(),
+  isSignedOut = () => false,
+) =>
   new CarryOnDesk({
+    isSignedOut,
     runtimeOf: () => runtime,
     refusedUntil: (account) => refused.get(account) ?? null,
     noteRefusal: (account, until) =>
@@ -107,6 +112,20 @@ describe('продолжение после лимита: путь целико�
 
     expect(sent).toEqual([])
     expect(released).toHaveLength(1)
+  })
+
+  it('аккаунт не вошёл - продолжение ждёт входа, а не уходит в отказ', () => {
+    const { asRuntime, sent } = fakeRuntime({ commands: true })
+    let signedOut = true
+    const desk = deskFor(asRuntime, new Map(), () => signedOut)
+
+    desk.oweRestart(asRuntime, NOW)
+    desk.sayNext(asRuntime, NOW)
+    expect(sent).toEqual([])
+
+    signedOut = false
+    desk.sayNext(asRuntime, NOW)
+    expect(sent).toHaveLength(1)
   })
 
   it('сообщение человека снимает долг', () => {

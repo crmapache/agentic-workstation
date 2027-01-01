@@ -123,6 +123,11 @@ export class ClaudeService extends AgentPanel {
       onChange: () => service?.scheduleBroadcast(),
       onCurrentChanged: () => service?.panel.accountChanged(),
       onForgotten: (id) => void usage.forget(id),
+      onParted: (id, left) => {
+        // Под этим id копились цифры обоих: чужие показывались бы как свои.
+        void usage.forget(id)
+        service?.panel.accountParted(id, left)
+      },
     })
 
     const stored = parseStoredPanel(await file.read(), panelRules(CLAUDE_CAPABILITIES, false))

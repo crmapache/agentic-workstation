@@ -5,9 +5,18 @@ import { DAY_MS, HOUR_MS } from './time-units'
  * (у Claude - ответ CLI на `get_usage`, у Codex - лимиты аккаунта), и доплата сверх тарифа.
  */
 
-/** Окно лимита: пять часов, неделя, неделя одной модели. */
+/** Потрачено деньгами: сколько, предел (null - без предела) и валюта (USD). */
+export type SpentMoney = { used: number; limit: number | null; currency: string }
+
+/**
+ * Группа окна у аккаунта с оплатой по расходу (место Enterprise «usage based»): окон тарифа у него
+ * нет, сервер отдаёт только деньги за месяц. Такой аккаунт молчал бы на экране, пока платит (ADR 0318).
+ */
+export const SPEND_GROUP = 'spend'
+
+/** Окно лимита: пять часов, неделя, неделя одной модели или деньги за месяц. */
 export type UsageWindow = {
-  /** session - пять часов, weekly - неделя; прочее - как назвал сервер. */
+  /** session - пять часов, weekly - неделя, spend - деньги за месяц; прочее - как назвал сервер. */
   group: string
   /** Модель окна (Fable) - у недели одной модели; пусто - окно всего тарифа. */
   model: string
@@ -15,6 +24,8 @@ export type UsageWindow = {
   percent: number
   /** Когда окно сбросится (мс); null - сервер не сказал. */
   resetsAt: number | null
+  /** Деньги окна spend; у окон тарифа поля нет. */
+  spent?: SpentMoney | undefined
 }
 
 /** Расход аккаунта: окна, доплата (если включена) и когда цифры сняты с сервера (мс). */
@@ -24,6 +35,17 @@ export type AccountUsage = {
   extra: { percent: number | null } | null
   fetchedAt: number
 }
+
+/** С какой суммы центы только шумят. */
+const WHOLE_MONEY_FROM = 100
+
+/** Сумма для человека: «$290», «$4.15». Одна у окна IDE и у телефона. */
+export const moneyText = (amount: number, currency: string): string =>
+  new Intl.NumberFormat('en-US', {
+    style: 'currency',
+    currency,
+    maximumFractionDigits: amount >= WHOLE_MONEY_FROM ? 0 : 2,
+  }).format(amount)
 
 /** Окно одной модели (неделя Fable), а не всего тарифа: работу целиком оно не останавливает. */
 export const isModelWindow = (window: Pick<UsageWindow, 'model'>): boolean => window.model !== ''

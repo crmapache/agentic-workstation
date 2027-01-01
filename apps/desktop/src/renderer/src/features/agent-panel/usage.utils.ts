@@ -1,7 +1,7 @@
 import type { TFunction } from 'i18next'
 
 import type { UsageWindow, AccountUsage } from '@shared/account-usage'
-import { WEEK_MS, windowSpan } from '@shared/account-usage'
+import { WEEK_MS, moneyText, windowSpan, SPEND_GROUP } from '@shared/account-usage'
 import type { ClockFormat } from '@shared/clock'
 import { DAY_MS, HOUR_MS, MINUTE_MS } from '@shared/time-units'
 
@@ -40,7 +40,18 @@ const PLAN_WIDE_GROUPS: ReadonlySet<string> = new Set(['session', 'weekly', 'mon
 const isPlanWide = (window: UsageWindow) =>
   window.model === '' && PLAN_WIDE_GROUPS.has(window.group)
 
-/** Подпись окна: «5-hour», «Week», «Week · Fable», «Month». */
+/** Деньги окна: «$290 of $2,500», без предела - «$290»; у окон тарифа - пусто. */
+export const spentText = ({ spent }: UsageWindow, t: TFunction): string => {
+  if (!spent) return ''
+
+  const used = moneyText(spent.used, spent.currency)
+
+  return spent.limit === null
+    ? used
+    : t('agentPanel.usage.spentOf', { used, limit: moneyText(spent.limit, spent.currency) })
+}
+
+/** Подпись окна: «5-hour», «Week», «Week · Fable», «Month», «This month» (деньги). */
 export const windowLabel = (window: UsageWindow, t: TFunction): string => {
   if (window.group === 'session') return t('agentPanel.usage.session')
   if (window.group === 'weekly' && window.model) {
@@ -48,6 +59,7 @@ export const windowLabel = (window: UsageWindow, t: TFunction): string => {
   }
   if (window.group === 'weekly') return t('agentPanel.usage.weekly')
   if (window.group === 'monthly' && !window.model) return t('agentPanel.usage.monthly')
+  if (window.group === SPEND_GROUP) return t('agentPanel.usage.spend')
 
   return window.model ? `${window.group} · ${window.model}` : window.group
 }
@@ -163,12 +175,14 @@ const paceRows = (percent: number, pace: number, t: TFunction): TooltipRow[] => 
  */
 const ringDetails = (
   ring: Omit<UsageRing, 'details'>,
-  resetsAt: number | null,
+  window: UsageWindow,
   usage: AccountUsage,
   now: number,
   t: TFunction,
   format: ClockFormat,
 ): TooltipDetails => {
+  const { resetsAt } = window
+  const spent = spentText(window, t)
   const percent = Math.round(ring.value)
   const age = now - usage.fetchedAt
   const extra =
@@ -194,7 +208,11 @@ const ringDetails = (
   return {
     value: t('agentPanel.usage.percent', { value: percent }),
     tone: gaugeTone(ring.tone),
-    rows: [...reset, ...(ring.pace === null ? [] : paceRows(percent, ring.pace, t))],
+    rows: [
+      ...(spent ? [{ key: 'spent', label: t('agentPanel.usage.tip.spent'), value: spent }] : []),
+      ...reset,
+      ...(ring.pace === null ? [] : paceRows(percent, ring.pace, t)),
+    ],
     note: [extra, stale].filter(Boolean).join(' ') || undefined,
   }
 }
@@ -202,7 +220,8 @@ const ringDetails = (
 /**
  * Кольца лимитов в порядке окон сервера (как в ACC: пять часов, неделя, неделя модели).
  * Тон - по темпу до сброса, у недель - бледная дуга ровного темпа; у окна, чью длину
- * панель не знает, - только по пределу. Окно, которое упёрлось, пока идёт доплата, -
+ * панель не знает, - только по пределу. У денег за месяц рядом с кольцом сумма, а не процент:
+ * аккаунт платит за каждый ход, и это должно быть видно до отправки. Окно, которое упёрлось, пока идёт доплата, -
  * горящее кольцо без цифры: его процент застрял на ста и ничего не говорит. Подсказка -
  * справкой (details), строкой (hint) - для скринридера.
  */
@@ -218,8 +237,11 @@ export const usageRings = (
     const pace = isWeek ? weekBudget(window.resetsAt, now) : null
     const left = window.resetsAt !== null ? window.resetsAt - now : 0
     const label = windowLabel(window, t)
+    const { spent } = window
+    const percent = t('agentPanel.usage.percent', { value: Math.round(value) })
     const lines = [
       t('agentPanel.usage.ringHint', { label, value: Math.round(value) }),
+      spentText(window, t),
       left > 0 ? t('agentPanel.usage.resetsIn', { time: formatRemaining(left) }) : '',
       pace !== null ? t('agentPanel.usage.paceBudget', { value: pace }) : '',
     ]
@@ -229,9 +251,10 @@ export const usageRings = (
       value,
       pace,
       tone: windowTone(window, now),
+      text: spent ? moneyText(spent.used, spent.currency) : percent,
       burning: usage.extra !== null && value >= USAGE_FULL_PERCENT,
       hint: lines.filter(Boolean).join(' · '),
     }
 
-    return { ...ring, details: ringDetails(ring, window.resetsAt, usage, now, t, format) }
+    return { ...ring, details: ringDetails(ring, window, usage, now, t, format) }
   })

@@ -15,7 +15,7 @@ export type Holds =
   | { kind: 'same' }
   /** Входа нет вовсе: терять нечего. */
   | { kind: 'nobody' }
-  /** Чужой: запись переписывается под настоящее имя и остаётся. */
+  /** Чужой: вход в нём - единственная копия на машине, хранилище остаётся за ним. */
   | { kind: 'another'; who: AccountIdentity }
   /** Вошёл, но не сказал чей: ничего не удаляется. «Не сказал» - не «пуст». */
   | { kind: 'unknown' }
@@ -40,15 +40,30 @@ export const filedKey = (
 ): string => accountKey(record.email, record.orgUuid || who?.orgUuid || '')
 
 /**
+ * Чей вход в хранилище записи. own - тот, под кем записано. unfiled - запись старше поля
+ * организации: её подпись - слова общего конфига в момент входа, они бывали неверны, и подпись
+ * исправляется на месте. stranger - вход сменился на чужой уже после подписи (ADR 0318): молча
+ * переписать строку нельзя, на ней идут чаты человека.
+ */
+export const whoseLogin = (
+  record: { email: string; orgUuid: string },
+  who: AccountIdentity,
+): 'own' | 'unfiled' | 'stranger' => {
+  if (!record.email || !record.orgUuid) return 'unfiled'
+
+  return accountKey(record.email, record.orgUuid) === accountKey(who.email, who.orgUuid)
+    ? 'own'
+    : 'stranger'
+}
+
+/**
  * Добавленная строка глазами круга экрана: кто в её хранилище (свежий ответ; null - не
- * спрашивали или не ответил), жива ли она сейчас и под каким аккаунтом записана.
+ * спрашивали или не ответил) и жива ли она сейчас.
  */
 export type TwinRow = {
   id: string
   who: AccountIdentity | null
   live: boolean
-  /** accountKey записи (почта и организация, как записаны). */
-  filedAs: string
   addedAt: number
   alias: string
 }
@@ -62,17 +77,6 @@ export type TwinMerge = { drop: string; keep: string; alias: string | null }
 /** Какой аккаунт держит хранилище - только по свежему ответу живого хранилища. */
 const heldKey = (row: { who: AccountIdentity | null; live: boolean }): string | null =>
   row.live && row.who?.email ? accountKey(row.who.email, row.who.orgUuid) : null
-
-/**
- * Добавленные строки, чьё хранилище держит не тот аккаунт, под которым они записаны, - с
- * настоящим владельцем. Переписываются на месте: id, хранилище и разговоры остаются.
- */
-export const mislabelled = (rows: readonly TwinRow[]): { id: string; who: AccountIdentity }[] =>
-  rows.flatMap((row) => {
-    const key = heldKey(row)
-
-    return key && row.who && key !== row.filedAs ? [{ id: row.id, who: row.who }] : []
-  })
 
 /** Первое непустое имя человека среди уходящих строк. */
 const aliasOf = (rows: readonly TwinRow[]): string | null =>

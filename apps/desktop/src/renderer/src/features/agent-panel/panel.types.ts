@@ -145,6 +145,8 @@ export type UsageRing = {
   value: number
   pace: number | null
   tone: RingMeterTone
+  /** Что стоит рядом с кольцом: процент, у денег за месяц - сумма. */
+  text: string
   /** Окно упёрлось, работа идёт на доплате: кольцо горит, цифры нет. */
   burning: boolean
   /** Всё о кольце одной строкой - имя для скринридера. */

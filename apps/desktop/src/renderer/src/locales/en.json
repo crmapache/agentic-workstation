@@ -3343,6 +3343,7 @@
       "landed": "Signed in.",
       "timeout": "No sign-in for 10 minutes. Try again when you're ready.",
       "twin": "This account is already here.",
+      "replaced": "A chat or a terminal signed in to another account over one of these. Its work stopped, and it needs to sign in again. The other account is now its own row.",
       "cancelled": "Sign-in cancelled.",
       "forgetTitle": "Forget {{name}}?",
       "forgetText": "Its sign-in is removed from this computer. Chats on it switch to the default sign-in.",
@@ -3379,6 +3380,8 @@
       "weekly": "Week",
       "weeklyModel": "Week · {{model}}",
       "monthly": "Month",
+      "spend": "This month",
+      "spentOf": "{{used}} of {{limit}}",
       "percent": "{{value}}%",
       "resetsIn": "resets in {{time}}",
       "extra": "Extra usage is on: past the limits, work goes on and is billed separately.",
@@ -3394,7 +3397,8 @@
         "byToday": "by today",
         "over": "Over pace",
         "overValue": "+{{value}}%",
-        "reserve": "In reserve"
+        "reserve": "In reserve",
+        "spent": "Spent"
       }
     },
     "menu": {
@@ -3855,6 +3859,7 @@
       "signIn": "Sign in to {{cli}}",
       "signInAs": "Sign in as {{account}}",
       "text": "Signing in happens once, in the Terminal: Claude opens a browser and waits for you to come back. The panel picks it up on its own.",
+      "replaced": "A chat or a terminal signed in to another account over this one. Work stopped so it doesn't run on that account, which is now its own row in Accounts.",
       "logIn": "Log in",
       "openAgain": "Open the terminal again",
       "finish": "Finish the login in the Terminal - this screen closes by itself.",

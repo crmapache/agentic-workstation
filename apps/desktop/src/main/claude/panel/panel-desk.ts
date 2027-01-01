@@ -48,6 +48,7 @@ export class PanelDesk implements PanelHooks {
     refusedUntil: (account) => this.refused.get(account) ?? null,
     noteRefusal: (account, until) => this.noteRefusal(account, until),
     noteAnswered: (account) => this.noteRefusal(account, null),
+    isSignedOut: () => this.currentRow()?.signedIn === false,
   })
   readonly models = new ModelDesk(() => this.service.getState().models)
   readonly moves = new AccountMoves({
@@ -95,6 +96,9 @@ export class PanelDesk implements PanelHooks {
     this.choices ??= await AccountChoices.load(this.service.accounts.dir)
 
     if (await this.service.cli.locate()) await this.service.accounts.checkCurrent()
+
+    // Вход могли подменить, пока IDE была закрыта; дальше за ним следит минутный круг.
+    await this.upkeep.watch()
   }
 
   line = (runtime: ConversationRuntime, message: CliMessage): boolean => {
@@ -138,6 +142,20 @@ export class PanelDesk implements PanelHooks {
     for (const runtime of this.runtimes()) {
       if (runtime.accountId === id && claudeOf(runtime).process?.isAlive) runtime.restartSession()
     }
+  }
+
+  /**
+   * Под строкой аккаунта оказался чужой вход (ADR 0318): выбранные модель и усилие уходят с прежним
+   * аккаунтом в его новую строку, а его отказ лимита и каталог моделей чужому не приписываются.
+   */
+  accountParted(id: string, left: string): void {
+    const choice = this.choices?.of(id)
+
+    if (choice) this.choices?.remember(left, choice)
+
+    this.choices?.forget(id)
+    this.accountModels.forget(id)
+    this.noteRefusal(id, null)
   }
 
   afterResult = (runtime: ConversationRuntime, result: CliMessage): void => {
@@ -282,9 +300,8 @@ export class PanelDesk implements PanelHooks {
     const started = Date.now()
     const timer = setInterval(() => {
       const { accounts } = this.service
-      const row = accounts.view.accounts.find((account) => account.id === accounts.current)
 
-      if (row?.signedIn === false || Date.now() - started > SIGN_OUT_WATCH_MS) {
+      if (this.currentRow()?.signedIn === false || Date.now() - started > SIGN_OUT_WATCH_MS) {
         clearInterval(timer)
       } else {
         void accounts.checkCurrent()
@@ -292,6 +309,12 @@ export class PanelDesk implements PanelHooks {
     }, SIGN_OUT_POLL_MS)
 
     timer.unref()
+  }
+
+  private currentRow() {
+    const { accounts } = this.service
+
+    return accounts.view.accounts.find((account) => account.id === accounts.current)
   }
 
   private failed(outcome: 'design-no-account' | 'open-failed') {
@@ -329,6 +352,8 @@ export class PanelDesk implements PanelHooks {
   }
 
   private dueRound() {
+    void this.upkeep.watch()
+
     for (const id of this.carryOn.due(Date.now())) {
       const runtime = this.runtimeOf(id)
 
