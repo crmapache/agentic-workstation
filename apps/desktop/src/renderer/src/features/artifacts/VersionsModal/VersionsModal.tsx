@@ -7,11 +7,11 @@ import { Button } from '@agentic-workstation/ui/Button'
 import { Modal } from '@agentic-workstation/ui/Modal'
 import { Notice } from '@agentic-workstation/ui/Notice'
 
-import { useNearDays } from '../artifacts.hooks'
 import { momentLabel } from '../../../lib/dates.utils'
 import { artifactActions, useArtifactVersions } from '../../../state/artifacts.queries'
 import { useArtifactsStore } from '../../../state/artifacts.store'
 import { useClockFormat } from '../../../state/ide-prefs.queries'
+import { useNearDays } from '../../../state/near-days.hooks'
 import styles from './VersionsModal.module.scss'
 import type { VersionsModalProps } from './VersionsModal.types'
 

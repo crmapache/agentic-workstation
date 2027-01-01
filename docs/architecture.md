@@ -954,6 +954,22 @@ IDE не работает - `HarnessInactive`), общие разборщики 
 помнит `harness-fold.store.ts` по провайдеру и пути раздела, поиск раскрывает найденное; у плитки
 над заголовком - имя, которым элемент зовут (`nameOf`, [ADR 0235](adr/0235-harness-fold-tile-name-toolbar-chevron.md)).
 
+**Проект «только проектный харнес»** ([ADR 0319](adr/0319-project-only-harness.md)) - настройка проекта на
+виде Harness (`ProjectOnlyCard`): запуски ИИ идут без личного уровня человека или отказывают. Настройку,
+подтверждённую версию `HARNESS.md` и одобренные хуки Codex держит `main/project-harness/`
+(`ProjectHarness`, `userData/project-harness/projects.json`; worktree - по исходному проекту,
+`project-origin.ts`), виду её отдаёт `HarnessDesk`. Отрезают личное драйверы: `claude/isolation/`
+(`ClaudeIsolation.prepare` - флаги, файл настроек, чистка транскрипта, форк от чистой копии; один путь на
+чаты, сценарии и задания) и `codex/isolation/` (`CodexIsolation.open` - чистый `CODEX_HOME` проекта, вход
+токеном от процесса-каталога, выключение личных скиллов, чистка журнала). Не вышло - `HarnessRefusal`: в чате
+карточка с причиной (`ConversationBlocked`, состояние `harness-refused`), сообщение ждёт в очереди.
+Остальных провайдеров и чужой аккаунт по ключу закрывают `providers/harness-gate.ts` и
+`provider-harness.ts`, окно гасит их иконки (`workbench/views/provider-offs.ts`) и показывает `PanelOff`.
+Скиллы самой IDE лежат в её данных (`skills/ide-skill.ts`) и едут в такой запуск отдельно. Отпечаток
+подтверждённого файла получают все процессы проекта, от агентов до терминала и хуков git, в
+`AW_HARNESS_APPROVED_SHA256` (`harnessEnv`); у обычного проекта переменной нет. Каналы -
+`harness:setProjectOnly`, `approveFile`, `approveHooks`, `isProjectOnly`, событие `harness:projectOnlyChanged`.
+
 **Файлы, которые ИИ прикладывает людям** ([ADR 0302](adr/0302-only-checked-files-leave-the-project.md),
 `main/attachments/`). Замок проекта (`attachment-guard.ts`, Settings → Attachments, каналы `attachments:*`)
 известен до шлюза коннекторов, проверка встаёт в `AttachmentLink` с возможностями IDE (`service-desks.ts`).
@@ -1156,8 +1172,9 @@ Interval ([ADR 0219](adr/0219-task-interval-rhythm.md)) - шаг из `TASK_STEP
 человека `<person-words>`, `run_now` с текстом - слова агента `<agent-words>`) идёт без проверки, а
 пока прогон задания идёт, встаёт в очередь (`TasksState.queued`) и поднимается по его концу; пустой -
 «занято». Уровень инструкций прогона (`Task.instructions`: full, project, taskOnly) едет в
-`SessionSpec.instructions`: у Claude Code - флаги и окружение `claude-instructions.ts`, у OpenCode -
-`opencode-instructions.ts`, Codex и Kimi - только полные (`instructionLevelsOf`). Трата дня -
+`SessionSpec.instructions`: у Claude Code - флаги и окружение `claude/isolation/instruction-level.ts`, у
+OpenCode - `opencode-instructions.ts`, Codex и Kimi - только полные (`instructionLevelsOf`); в проекте «только
+проектный харнес» full идёт как project (ADR 0319). Трата дня -
 `Task.spend`, её пишет конец прогона. Окно: в форме - «Check before run» (`CheckFields`, итог -
 `CheckResult`), «Instructions» и «Daily spending cap» (`RunOptions`), в строке - «Checking…», сколько
 ждёт и трата за сегодня, в истории - причина пропуска меткой и «×N».

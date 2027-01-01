@@ -14,7 +14,8 @@ import {
 } from '../scenarios-editor.utils'
 import { useScenariosStore } from '../scenarios.store'
 import { invoke } from '../../../lib/ipc'
-import { useProviders, effectiveProvider } from '../../../state/providers.queries'
+import { useProjectProviders } from '../../../state/project-harness.queries'
+import { effectiveProvider } from '../../../state/providers.queries'
 import { useScenarioShelves } from '../../../state/scenarios.queries'
 import { FIRST_PLACE } from './EditorModal.constants'
 import type { EditorModalProps } from './EditorModal.types'
@@ -41,7 +42,7 @@ export const useEditorDraft = ({ project, request }: EditorModalProps) => {
   const [asking, setAsking] = useState(false)
   const stored = request.scenario ?? blank
   const saved = shelves?.scenarios ?? []
-  const providers = useProviders().data ?? []
+  const providers = useProjectProviders()
   // Провайдер нового сценария, пока человек его не выбрал, считается при показе (правило окна
   // запуска): список провайдеров мог ещё не прийти. Открытый с полки - его собственный.
   const [providerChosen, setProviderChosen] = useState(request.scenario !== null)

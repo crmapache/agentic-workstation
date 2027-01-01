@@ -37,6 +37,7 @@ export const askRunnerCalendar = async (
     model: ask.choice.model,
     effort: ask.choice.effort,
     cwd: ask.cwd,
+    projectPath: null,
     timeoutMs: ask.timeoutMs,
     signal: ask.signal,
     gateway,

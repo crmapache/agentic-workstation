@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { it, expect, describe, afterEach, beforeEach } from 'vitest'
 
 import type { CliMessage } from '../../claude/cli/cli-messages'
+import { ORDINARY_CODEX } from '../../project-harness/__fixtures__/ordinary'
 import type { CardAsk } from '../../scenarios/engine/run-mail'
 import { ScenarioSession } from '../../scenarios/engine/scenario-session'
 import type { CodexRunHost } from './codex-run-process'
@@ -76,6 +77,7 @@ const calls = async (): Promise<Call[]> =>
   JSON.parse(await readFile(join(dir, 'calls.json'), 'utf8').catch(() => '[]')) as Call[]
 
 const host = (): CodexRunHost => ({
+  isolation: ORDINARY_CODEX,
   cli: () =>
     Promise.resolve({
       binary: join(dir, 'codex'),

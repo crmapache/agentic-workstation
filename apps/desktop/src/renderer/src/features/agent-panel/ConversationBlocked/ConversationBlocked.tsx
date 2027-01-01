@@ -5,7 +5,7 @@ import { Button } from '@agentic-workstation/ui/Button'
 import { Card } from '@agentic-workstation/ui/Card'
 
 import { useConversationActions } from '../conversation-actions.hooks'
-import { BLOCKED_VIEWS } from './ConversationBlocked.constants'
+import { REFUSAL_KEYS, BLOCKED_VIEWS } from './ConversationBlocked.constants'
 import styles from './ConversationBlocked.module.scss'
 import type { ConversationBlockedProps } from './ConversationBlocked.types'
 
@@ -19,6 +19,7 @@ export const ConversationBlocked = ({ conversation, error }: ConversationBlocked
   const { recheckCli, sendQueued } = useConversationActions()
   const view = BLOCKED_VIEWS[error]
   const [waiting] = conversation.queue
+  const refusal = error === 'harness-refused' ? conversation.refusal : undefined
 
   const handleRecheck = () => void recheckCli()
 
@@ -29,8 +30,9 @@ export const ConversationBlocked = ({ conversation, error }: ConversationBlocked
   return (
     <div className={styles.conversationBlocked}>
       <Card icon={view.icon} title={t(view.titleKey)}>
-        <div className={styles.text}>{t(view.textKey)}</div>
-        {(error === 'project-missing' || error === 'start-failed') && waiting && (
+        <div className={styles.text}>{t(refusal ? REFUSAL_KEYS[refusal.code] : view.textKey)}</div>
+        {refusal?.detail && <div className={styles.detail}>{refusal.detail}</div>}
+        {error !== 'cli-not-found' && waiting && (
           <div className={styles.actions}>
             <Button size="sm" icon={RotateCw} onClick={handleRetry}>
               {t('agentPanel.blocked.retry')}

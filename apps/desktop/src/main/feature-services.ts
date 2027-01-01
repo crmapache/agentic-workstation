@@ -21,6 +21,7 @@ export const featureServices = (features: IdeFeatures) => ({
   calendar: features.calendar,
   secrets: features.synced.secrets,
   harness: features.harness,
+  projectHarness: features.projectHarness,
   artifacts: features.synced.artifacts,
   settingsSync: features.synced.settings,
   space: features.synced,

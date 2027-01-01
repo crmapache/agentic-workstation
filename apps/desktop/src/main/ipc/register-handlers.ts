@@ -21,6 +21,7 @@ import type { InboxService } from '../inbox/inbox-service'
 import type { LiveRuntime } from '../live-view/live-setup'
 import type { MemorySaverService } from '../memory-saver/memory-saver-service'
 import type { OpenModelsService } from '../opencode/opencode-service'
+import type { ProjectHarnessParts } from '../project-harness/harness-desk'
 import type { RemoteService } from '../remote/remote-service'
 import type { ScenarioService } from '../scenarios/scenario-service'
 import type { SearchService } from '../search/search-service'
@@ -154,6 +155,8 @@ type Services = HandlerContext & {
   secrets: SecretsRuntime
   /** Харнесс провайдеров (ADR 0185): скан и карточки вида Harness. */
   harness: HarnessService
+  /** «Только проектный харнес» (ADR 0319): настройка проектов и то, что о ней видит человек. */
+  projectHarness: ProjectHarnessParts
   /** Артефакты (ADR 0278): полка, версии, доступ, комментарии. */
   artifacts: ArtifactsRuntime
   settingsSync: SettingsRuntime
@@ -208,9 +211,14 @@ export const createInvokeHandlers = (services: Services): InvokeHandlers => {
     ...createCalendarHandlers(services.calendar),
     ...createSecretsHandlers(workspace, services.secrets.service),
     ...createSettingsSyncHandlers(services.settingsSync),
-    ...createHarnessHandlers(workspace, services.harness),
+    ...createHarnessHandlers({
+      workspace,
+      harness: services.harness,
+      policies: services.projectHarness.policies,
+      isAiActing: services.connectors.computer.isActing,
+    }),
     ...createOpenModelsHandlers(services.openModels),
-    ...createEditorHandlers(workspace, history, services.definitions),
+    ...createEditorHandlers(workspace, history, services.definitions, services.projectHarness.desk),
     ...createProjectSyncHandlers(workspace, services.gitStatus, services.outsideWatchers),
     ...createGitChangesHandlers(workspace, services.gitStatus),
     ...createAgentHandlers(workspace, services.panels),

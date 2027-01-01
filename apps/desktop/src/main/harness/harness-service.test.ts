@@ -6,6 +6,7 @@ import { it, vi, expect, afterAll, describe } from 'vitest'
 
 import type { HarnessState } from '@shared/harness'
 
+import type { HarnessDesk } from '../project-harness/harness-desk'
 import { JsonFile } from '../storage/json-file'
 import type { HarnessSettings } from './harness-service'
 import { HarnessService } from './harness-service'
@@ -50,6 +51,8 @@ const setup = async () => {
     language: 'en',
     context: () => Promise.resolve({ projectPath: null } as ScanContext),
     sync: { ask, choice: () => ({ provider: 'claude', model: '' }), cwd: folder },
+    desk: {} as HarnessDesk,
+    onChanged: () => undefined,
     publish: (state) => published.push(state),
   })
 

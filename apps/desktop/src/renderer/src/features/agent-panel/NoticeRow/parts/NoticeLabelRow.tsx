@@ -8,6 +8,7 @@ import styles from '../NoticeRow.module.scss'
 import type { NoticeOf, LabelNoticeCode } from '../NoticeRow.types'
 import { clockLabel } from '../../../../lib/dates.utils'
 import { useClockFormat } from '../../../../state/ide-prefs.queries'
+import { HarnessNoticeRow } from './HarnessNoticeRow'
 
 /**
  * Отметки с подписью, как в ACC: Session - процесс упал (с кодом выхода и причиной из
@@ -33,6 +34,14 @@ export const NoticeLabelRow = ({ item }: { item: NoticeOf<LabelNoticeCode> }): R
         <span className={styles.reason}>{t('agentPanel.notice.fast.hint')}</span>
       </NoteLine>
     )
+  }
+
+  if (
+    item.code === 'harness-changed' ||
+    item.code === 'instructions-cut' ||
+    item.code === 'hooks-waiting'
+  ) {
+    return <HarnessNoticeRow item={{ ...item, code: item.code }} />
   }
 
   if (item.code === 'connectors-missing') {

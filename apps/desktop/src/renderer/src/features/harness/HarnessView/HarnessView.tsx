@@ -9,6 +9,7 @@ import { useHarness, useHarnessWatch } from '../harness.queries'
 import { useHarnessStore } from '../harness.store'
 import { sectionsOf, visibleItems } from '../harness.utils'
 import { ItemModal } from '../ItemModal/ItemModal'
+import { ProjectOnlyCard } from '../ProjectOnlyCard/ProjectOnlyCard'
 import { useLayoutStore } from '../../../state/layout.store'
 import { useActiveProject } from '../../../state/workspace.queries'
 import styles from './HarnessView.module.scss'
@@ -73,6 +74,7 @@ export const HarnessView = () => {
       />
       <div className={styles.scroller}>
         <div className={styles.page}>
+          {data && <ProjectOnlyCard state={data} />}
           <TextField
             label={t('harness.search')}
             hideLabel

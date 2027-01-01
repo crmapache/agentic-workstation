@@ -8,7 +8,9 @@ import type { AcpPanel } from '../acp/acp-panel'
 import type { ClaudeService } from '../claude/claude-service'
 import type { CodexService } from '../codex/codex-service'
 import type { OpenModelsService } from '../opencode/opencode-service'
+import type { HarnessPolicies } from '../project-harness/project-harness'
 import { withLocalTime } from '../agents/conversation/local-time-briefing'
+import { harnessGate } from './harness-gate'
 import type { ScenarioProvider } from './scenario-provider'
 import { acpRunsDir, acpScenarioProvider } from './acp/acp-scenarios'
 import { claudeScenarioProvider } from './claude/claude-scenarios'
@@ -40,6 +42,8 @@ export const runProviders = (panels: {
   dataDir: string
   /** Settings → AI: модель служебной работы - тому провайдеру, который её делает. */
   service: () => ServiceAi
+  /** Проекты «только проектный харнес» (ADR 0319). */
+  projectHarness: { policies: HarnessPolicies }
 }): ReadonlyMap<ProviderId, ScenarioProvider> => {
   const serviceModel = (id: ProviderId) => () =>
     panels.service().provider === id ? panels.service().model : ''
@@ -57,7 +61,9 @@ export const runProviders = (panels: {
     PROVIDER_IDS.flatMap((id) => {
       const runner = runners[id]
 
-      return runner ? [[id, withPersonTime(runner)] as const] : []
+      return runner
+        ? [[id, harnessGate(withPersonTime(runner), panels.projectHarness.policies)] as const]
+        : []
     }),
   )
 }

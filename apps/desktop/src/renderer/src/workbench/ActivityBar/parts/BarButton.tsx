@@ -41,6 +41,7 @@ export const BarButton = ({
         call={button.call}
         callSince={button.callSince}
         count={count}
+        aria-disabled={button.isOff || undefined}
         data-drag-handle=""
         onClick={button.onClick}
       />

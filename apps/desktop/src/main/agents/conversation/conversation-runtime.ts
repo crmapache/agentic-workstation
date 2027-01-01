@@ -143,7 +143,7 @@ export class ConversationRuntime {
 
   /** Команда «!» в папке проекта: выполняет панель, модель увидит её со следующим сообщением. */
   runShell(command: string): Promise<void> {
-    return this.shells.run(command, this.meta.projectPath)
+    return this.shells.run(command, this.meta.projectPath, this.host.harness.env)
   }
 
   stopShell(runId: string): void {

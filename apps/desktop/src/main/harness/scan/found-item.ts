@@ -60,6 +60,11 @@ export type ScanContext = {
   /** Проект; null - проектов нет, видны только общие уровни. */
   projectPath: string | null
   connectors: readonly IdeConnector[]
+  /**
+   * Проект работает только со своим харнесом (ADR 0319); обычный - null. approvedHooks - ключи
+   * хуков Codex, которые человек одобрил в нынешнем виде.
+   */
+  only: { approvedHooks: ReadonlySet<string> } | null
   /** Файлы проекта от корня (без игнорируемых git): вложенные инструкции и маски правил. */
   projectFiles: () => Promise<readonly string[]>
 }

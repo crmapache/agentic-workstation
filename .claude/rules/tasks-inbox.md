@@ -10,7 +10,7 @@ paths:
   - 'apps/desktop/src/shared/task-clock.ts'
   - 'apps/desktop/src/shared/task-spend.ts'
   - 'apps/desktop/src/main/browser/browser-checks.ts'
-  - 'apps/desktop/src/main/providers/claude/claude-instructions.ts'
+  - 'apps/desktop/src/main/claude/isolation/instruction-level.ts'
   - 'apps/desktop/src/renderer/src/features/tasks/**'
   - 'apps/desktop/src/renderer/src/features/inbox/**'
 ---

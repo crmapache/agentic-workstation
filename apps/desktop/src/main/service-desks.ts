@@ -6,6 +6,7 @@ import type { ConnectorsService } from './connectors/connectors-service'
 import type { HarnessService } from './harness/harness-service'
 import { startHarness } from './harness/harness-setup'
 import type { IdePrefsService } from './ide-prefs/ide-prefs-service'
+import type { ProjectHarnessParts } from './project-harness/harness-desk'
 import { askProviderOf } from './providers/ask-provider'
 import type { ScenarioProvider } from './providers/scenario-provider'
 import type { ServiceAiService } from './service-ai/service-ai-service'
@@ -30,6 +31,7 @@ export const startServiceDesks = async (setup: {
   serviceAi: ServiceAiService
   connectors: ConnectorsService
   panels: PanelRegistry
+  projectHarness: ProjectHarnessParts
   dataDir: string
 }): Promise<ServiceDesks> => {
   const ask = askProviderOf(setup.runners)
@@ -45,6 +47,7 @@ export const startServiceDesks = async (setup: {
       ask,
       serviceAi: setup.serviceAi,
       connectors: () => setup.connectors.getState().connectors,
+      desk: setup.projectHarness.desk,
     }),
     // До сценариев и заданий: прогон, поднятый сразу, уже может прикладывать файлы.
     attachments: await startAttachments({ ...setup, ask }),

@@ -60,6 +60,8 @@ export type BarButtonModel = {
   /** null - свет гаснет; не задано - у полосы света не бывает. */
   call?: CallLightTone | null | undefined
   callSince?: number | undefined
+  /** Вид сейчас не работает: кнопка приглушена и не нажимается, причина - в подсказке. */
+  isOff?: boolean | undefined
   onClick: () => void
 }
 
@@ -90,6 +92,8 @@ export type ActivityBarProps<ViewId extends string> = {
    * его собственных вкладках. Нет пропа - у полосы света не бывает.
    */
   calls?: Partial<Record<ViewId, ActivityCall>> | undefined
+  /** Виды, которые сейчас не работают, и почему - подсказкой приглушённой кнопки. */
+  offs?: Partial<Record<ViewId, string>> | undefined
   onSelect: (viewId: ViewId) => void
 }
 

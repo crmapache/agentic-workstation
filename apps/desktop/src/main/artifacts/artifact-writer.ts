@@ -76,6 +76,7 @@ export const artifactWriter = (host: ArtifactWriterHost) => {
         schema: PAGE_SCHEMA,
         effort: 'medium',
         cwd: ask.projectPath,
+        projectPath: ask.projectPath,
         readProject: true,
         timeoutMs: WRITE_MS,
         signal,

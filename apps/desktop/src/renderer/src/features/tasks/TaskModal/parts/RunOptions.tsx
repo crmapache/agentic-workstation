@@ -11,7 +11,7 @@ import { switchedTo, taskModesOf, taskEffortsOf } from '../TaskModal.utils'
 import { DAILY_BUDGETS } from '../../tasks.constants'
 import { modelChoices, providerChoices } from '../../../../lib/provider-choices'
 import { providerI18n } from '../../../../lib/provider-i18n'
-import { useProviders } from '../../../../state/providers.queries'
+import { useIsProjectOnly, useProjectProviders } from '../../../../state/project-harness.queries'
 
 /**
  * Как задание идёт: провайдер, модель (каталог провайдера и свои модели человека; у поручения -
@@ -22,7 +22,7 @@ import { useProviders } from '../../../../state/providers.queries'
  */
 export const RunOptions = ({ draft, onChange }: RunOptionsProps) => {
   const { t } = useTranslation()
-  const providers = useProviders().data ?? []
+  const providers = useProjectProviders()
   const provider = providers.find((one) => one.id === draft.provider)
   const providerOptions = providerChoices(providers, t)
   const models = modelChoices(provider ?? null, t('tasks.form.defaultModel'))
@@ -41,15 +41,24 @@ export const RunOptions = ({ draft, onChange }: RunOptionsProps) => {
     label: words(`tasks.form.modes.${mode}`),
   }))
   // Уровни инструкций (ADR 0242): чего провайдер не держит - погашено с причиной, а не спрятано.
+  // В проекте «только проектный харнес» (ADR 0319) «Full» идёт без личного - это и сказано в самом
+  // имени: выбранный уровень виден без раскрытия списка.
+  const isProjectOnly = useIsProjectOnly()
   const levels = instructionLevelsOf(draft.provider)
-  const instructionChoices = TASK_INSTRUCTIONS.map((level) => ({
-    value: level,
-    label: t(`tasks.form.instructionLevels.${level}.label`),
-    description: levels.includes(level)
-      ? t(`tasks.form.instructionLevels.${level}.note`)
-      : t('tasks.form.instructionsUnsupported'),
-    disabled: !levels.includes(level),
-  }))
+  const instructionChoices = TASK_INSTRUCTIONS.map((level) => {
+    const phrase =
+      level === 'full' && isProjectOnly
+        ? ('tasks.form.instructionsProjectOnly' as const)
+        : (`tasks.form.instructionLevels.${level}` as const)
+    const isSupported = levels.includes(level)
+
+    return {
+      value: level,
+      label: t(`${phrase}.label`),
+      description: isSupported ? t(`${phrase}.note`) : t('tasks.form.instructionsUnsupported'),
+      disabled: !isSupported,
+    }
+  })
   // Ритм и наверстывание - только у задания по расписанию: поручение живёт до результата.
   const scheduled = draft.kind === 'schedule' && draft.schedule.repeat !== 'manual'
   // Потолок дня (ADR 0244) держит плановые запуски; у поручения - свой бюджет на всю жизнь.

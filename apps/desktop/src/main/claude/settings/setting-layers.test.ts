@@ -10,7 +10,7 @@ import { layerFiles } from './setting-layers'
 
 describe('слои настроек', () => {
   it('панель читает все слои, что и CLI: политика первой, дальше от сильного к слабому', async () => {
-    const files = await layerFiles('/p', '/home/.claude')
+    const files = await layerFiles('/p', '/home/.claude', false)
     const own = files.filter((item) => item.layer !== 'policy')
 
     expect(files[0]?.layer).toBe('policy')

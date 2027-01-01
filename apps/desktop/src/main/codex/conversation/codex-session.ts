@@ -129,11 +129,12 @@ export class CodexSession implements AgentSession {
    * Поток разговора: продолжить прошлый (`thread/resume`), ответвить форк от источника по его
    * точку (`thread/fork` - сессией самой вкладки: у потока один писатель) или начать новый
    * (`thread/start`); id нового потока - разговору, по нему он продолжится после перезапуска.
+   * Ответ - что сказал Codex: в нём и прочитанные инструкции.
    */
-  async begin(): Promise<void> {
+  async begin(): Promise<unknown> {
     const { meta } = this.runtime
     const policy = policyFor(meta.permissionMode)
-    const harness = await codexOf(this.runtime).host.harness(meta.projectPath)
+    const harness = await codexOf(this.runtime).host.guestHarness(meta.projectPath)
     const common = {
       cwd: meta.projectPath,
       model: meta.model,
@@ -191,6 +192,8 @@ export class CodexSession implements AgentSession {
       )
     codexOf(this.runtime).host.onCommands(meta.projectPath, skillCommands(this.skills))
     this.reportFast()
+
+    return reply
   }
 
   /** Что с быстрым режимом сейчас - разговору и, если не включился, строкой в ленту. */

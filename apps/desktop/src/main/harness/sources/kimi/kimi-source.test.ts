@@ -30,6 +30,7 @@ const contextOf = (files: readonly string[]): ScanContext => ({
   claudeHome: join(home, '.claude'),
   codexHome: join(home, '.codex'),
   dataDir: join(root, 'data'),
+  only: null,
   projectPath: project,
   connectors: [],
   projectFiles: () => Promise.resolve(files),

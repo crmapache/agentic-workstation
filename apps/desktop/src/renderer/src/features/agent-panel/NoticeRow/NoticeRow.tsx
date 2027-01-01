@@ -78,6 +78,9 @@ export const NoticeRow = memo(({ item }: NoticeRowProps): ReactElement => {
     case 'fast':
     case 'outranked':
     case 'connectors-missing':
+    case 'harness-changed':
+    case 'instructions-cut':
+    case 'hooks-waiting':
     case 'command-lost':
     case 'monitor-lost':
     case 'wakeup-lost':

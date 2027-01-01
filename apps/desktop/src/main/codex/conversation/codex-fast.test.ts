@@ -9,6 +9,7 @@ import { fastModeShown } from '@shared/fast-mode'
 
 import { ConversationRuntime } from '../../agents/conversation/conversation-runtime'
 import { freshConversation } from '../../agents/panel/panel-state'
+import { ORDINARY_CODEX, ORDINARY_HARNESS } from '../../project-harness/__fixtures__/ordinary'
 import type { CodexHost } from './codex-conversation'
 import { codexOf } from './codex-conversation'
 import { codexDriver } from './codex-driver'
@@ -89,7 +90,9 @@ const makeRuntime = (env: { CONFIG_TIER?: string; FAST_OK: '0' | '1' }) => {
         version: '0.163.0',
       }),
     remote: () => null,
-    harness: () => null,
+    guestHarness: () => null,
+    harness: ORDINARY_HARNESS,
+    isolation: () => ORDINARY_CODEX,
     onFeedPatch: () => undefined,
     version: () => '0.0.0',
     model: (id) => MODELS.find((model) => (id ? model.value === id : model.isDefault)) ?? null,

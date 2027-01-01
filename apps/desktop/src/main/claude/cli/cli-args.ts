@@ -36,6 +36,8 @@ export type LaunchOptions = {
    * (agents/history/released-runs.ts). Пусто - ничего.
    */
   extraBriefing?: string
+  /** Уровень инструкций процесса (isolation/instruction-level.ts, ADR 0319); обычный - пусто. */
+  levelArgs?: readonly string[] | undefined
 }
 
 /** С чего начать сессию: продолжить, ответвить от источника или начать с нашим id. */
@@ -94,4 +96,5 @@ export const buildLaunchArgs = (options: LaunchOptions, features: CliFeatures): 
   '--strict-mcp-config',
   ...(options.mcpConfig ? ['--mcp-config', options.mcpConfig] : []),
   ...(options.allowedTools?.length ? ['--allowedTools', options.allowedTools.join(',')] : []),
+  ...(options.levelArgs ?? []),
 ]

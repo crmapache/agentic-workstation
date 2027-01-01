@@ -6,6 +6,8 @@ import type { FeedPatch, FleetTranscript } from '@shared/conversation-feed'
 import { CLAUDE_CAPABILITIES } from '@shared/panel-capabilities'
 import type { ConversationCall } from '@shared/panel-prefs'
 
+import type { HarnessRuntime } from '../project-harness/harness-runtime'
+import { providerHarness } from '../project-harness/provider-harness'
 import type { JsonFile } from '../storage/json-file'
 import { makeThumbnail } from '../agents/images/thumbnail'
 import type { PanelDriver } from '../agents/panel/agent-panel'
@@ -20,6 +22,8 @@ import type { StoredAccounts } from './accounts/account-store'
 import { ClaudeSharing } from './accounts/claude-sharing'
 import { CliAccess } from './cli/cli-access'
 import type { CliProcess } from './cli/cli-process'
+import type { CommandShelf } from './composer/command-scan'
+import { commandShelves, isolatedShelves } from './composer/command-shelves'
 import { ComposerTools } from './composer/composer-tools'
 import { claudeOf } from './conversation/claude-conversation'
 import type { ClaudeHost } from './conversation/claude-conversation'
@@ -32,8 +36,8 @@ import { eraseClaudeSession } from './history/session-erase'
 import { listHistory, transcriptName } from './history/transcript-files'
 import { claudeHome, findTranscript } from './history/transcript-paths'
 import { readTranscriptImage } from './images/transcript-images'
+import { ClaudeIsolation } from './isolation/claude-isolation'
 import { PanelDesk } from './panel/panel-desk'
-import { defaultPermissionMode } from './settings/default-mode'
 import { PanelSettings } from './settings/panel-settings'
 import { writeOwnTitle } from './tabs/tab-rename'
 import { PluginTools } from './tools/plugin-tools'
@@ -68,7 +72,7 @@ export class ClaudeService extends AgentPanel {
   /** Плагины и маркетплейсы. */
   readonly plugins = new PluginTools(this.toolsHost())
   /** Инструменты поля ввода: команды с диска, вложения. */
-  readonly composer = new ComposerTools()
+  readonly composer = new ComposerTools((projectPath) => this.shelves(projectPath))
   /** Коннекторы IDE в процессах разговоров: файл серверов шлюза, перезапуск, переподключение. */
   readonly connectors = new ConnectorsBridge(() => this.runtimes.values())
   /** Номер последнего выбора аккаунта: выбор, который ждал каталог, не перебивает следующий. */
@@ -80,7 +84,11 @@ export class ClaudeService extends AgentPanel {
     (cli) => ({ ...cli, env: this.accounts.envFor(cli.env) }),
   )
   /** Настройки панели и то, что за ними: источники слоёв, `/config` (settings/). */
-  readonly settings = new PanelSettings(this.toolsHost(), () => this.persist.changed())
+  readonly settings = new PanelSettings(
+    this.toolsHost(),
+    () => this.persist.changed(),
+    (projectPath) => this.isolation.isIsolated(projectPath),
+  )
   /** Счётчик «tok» у поля: токены за сегодня по всем проектам машины. */
   readonly todayTokens = new TodayTokens(async () => join(await claudeHome(), 'projects'))
 
@@ -90,6 +98,8 @@ export class ClaudeService extends AgentPanel {
     private readonly events: ClaudeEvents,
     readonly accounts: AccountService,
     readonly usage: UsageService,
+    /** Харнес процессов: чаты, сценарии и задания берут его отсюда (ADR 0319). */
+    readonly isolation: ClaudeIsolation,
   ) {
     super(stored, file, { onState: events.onState, onCall: events.onCall })
     this.settings.prefs = stored.prefs
@@ -105,6 +115,7 @@ export class ClaudeService extends AgentPanel {
     file: JsonFile<StoredPanel>,
     events: ClaudeEvents,
     places: AccountPlaces,
+    runtime: HarnessRuntime,
   ): Promise<ClaudeService> {
     // Аккаунтам и расходу нужен сервис (CLI, рассылка, разговоры), сервису - они: связь
     // через замыкания.
@@ -132,7 +143,9 @@ export class ClaudeService extends AgentPanel {
 
     const stored = parseStoredPanel(await file.read(), panelRules(CLAUDE_CAPABILITIES, false))
 
-    service = new ClaudeService(stored, file, events, accounts, usage)
+    const isolation = new ClaudeIsolation(runtime)
+
+    service = new ClaudeService(stored, file, events, accounts, usage, isolation)
     void service.panel.start()
 
     return service
@@ -322,7 +335,7 @@ export class ClaudeService extends AgentPanel {
       origin: await forkOriginFor(source, beforeMessageId),
     }),
     saveTitle: (runtime, title) => writeOwnTitle(runtime, title),
-    defaultMode: async (projectPath) => defaultPermissionMode(projectPath, await claudeHome()),
+    defaultMode: (projectPath) => this.settings.defaultMode(projectPath),
     // Закреплённый режим - если проект его допускает (bypass может быть запрещён).
     newTabPrefs: async (projectPath) => ({
       ...this.panel.newTabPrefs(this.settings.prefs),
@@ -358,6 +371,8 @@ export class ClaudeService extends AgentPanel {
     onCall: (conversationId, reason, key) => this.calls.add(conversationId, reason, key),
     mcpConfig: (projectPath) => this.connectors.configFor(projectPath),
     remote: (runtime) => this.sharing.remote(runtime, this.contextWindow),
+    prepareHarness: (request) => this.isolation.prepare(request),
+    harness: providerHarness('claude', () => this.isolation),
     contextWindow: () => this.contextWindow,
     panel: this.panel,
   }
@@ -371,12 +386,20 @@ export class ClaudeService extends AgentPanel {
     return runtime ? claudeOf(runtime).process : null
   }
 
+  /** Полки команд проекта: без личного слоя - только его и скиллы IDE (ADR 0319). */
+  async shelves(projectPath: string): Promise<CommandShelf[]> {
+    return this.isolation.isIsolated(projectPath)
+      ? isolatedShelves(projectPath, this.isolation.skillsDir)
+      : commandShelves(projectPath, await claudeHome())
+  }
+
   /** Что нужно экранам плагинов и /config: CLI выбранного аккаунта, разговоры. */
   private toolsHost(): ToolsHost {
     return {
       runtime: (conversationId) => this.runtime(conversationId),
       runtimes: () => [...this.runtimes.values()],
       cli: () => this.host.cli(),
+      isIsolated: (projectPath) => this.isolation.isIsolated(projectPath),
       onCommands: (projectPath, commands) => this.host.onCommands(projectPath, commands),
     }
   }

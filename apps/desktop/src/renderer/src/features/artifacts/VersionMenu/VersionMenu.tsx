@@ -7,10 +7,10 @@ import { MenuItem } from '@agentic-workstation/ui/MenuItem'
 import { Popover } from '@agentic-workstation/ui/Popover'
 import { usePopover } from '@agentic-workstation/ui/Popover.hooks'
 
-import { useNearDays } from '../artifacts.hooks'
 import { momentLabel } from '../../../lib/dates.utils'
 import { useArtifactVersions } from '../../../state/artifacts.queries'
 import { useClockFormat } from '../../../state/ide-prefs.queries'
+import { useNearDays } from '../../../state/near-days.hooks'
 import type { VersionMenuProps } from './VersionMenu.types'
 
 /**

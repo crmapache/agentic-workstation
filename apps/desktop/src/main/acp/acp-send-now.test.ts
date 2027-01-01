@@ -9,6 +9,7 @@ import { KIMI_CAPABILITIES } from '@shared/panel-capabilities'
 import { kimiAgent } from '../kimi/kimi-agent'
 import { JsonFile } from '../storage/json-file'
 import type { StoredPanel } from '../agents/panel/panel-state'
+import { ORDINARY_POLICIES } from '../project-harness/__fixtures__/ordinary'
 import type { FakeCall } from '../providers/acp/__fixtures__/fake-acp-agent'
 import { callsOf, fakeCalls, installFakeAgent } from '../providers/acp/__fixtures__/fake-acp-agent'
 import type { StoredAcpAccount } from './acp-account'
@@ -56,6 +57,7 @@ const openConversation = async () => {
       agent,
       capabilities: KIMI_CAPABILITIES,
       root,
+      harness: ORDINARY_POLICIES,
       version: '0.0.0',
       accountFile: new JsonFile<StoredAcpAccount>(join(root, 'account.json')),
     },

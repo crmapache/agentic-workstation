@@ -23,6 +23,9 @@ const stateOf =
   (setup: CodexSetup, file: string) =>
   (place: HookPlace): HarnessInactive | null => {
     const key = `${file}:${snakeOf(place.event)}:${place.group}:${place.index}`
+
+    if (setup.only) return setup.only.approvedHooks.has(key) ? null : { reason: 'untrusted' }
+
     const state = tableAt(setup.user, 'hooks', 'state')[key]
 
     if (isRecord(state) && state['enabled'] === false) return { reason: 'disabled' }

@@ -30,6 +30,7 @@ const question = (prompt: string, extra: Partial<AskOnce> = {}): AskOnce => ({
   model: '',
   effort: 'low',
   cwd: join(dir, 'ask'),
+  projectPath: null,
   timeoutMs: 10_000,
   ...extra,
 })

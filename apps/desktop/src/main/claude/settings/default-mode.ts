@@ -80,8 +80,12 @@ const modeSettingsOf = ({ layer, settings }: LayerSettings): ModeSettings | null
  * Настройки режима из слоёв, которые проект читает, - от главных к младшим. Нет файла,
  * битый файл, нет блока permissions - слоя просто нет.
  */
-const readModeSettings = async (projectPath: string, claudeHome: string): Promise<ModeSettings[]> =>
-  (await readLayers(await layerFiles(projectPath, claudeHome)))
+const readModeSettings = async (
+  projectPath: string,
+  claudeHome: string,
+  isIsolated: boolean,
+): Promise<ModeSettings[]> =>
+  (await readLayers(await layerFiles(projectPath, claudeHome, isIsolated)))
     .map(modeSettingsOf)
     .filter((item): item is ModeSettings => item !== null)
 
@@ -89,11 +93,17 @@ const readModeSettings = async (projectPath: string, claudeHome: string): Promis
 export const defaultPermissionMode = async (
   projectPath: string,
   claudeHome: string,
-): Promise<PermissionMode> => pickDefaultMode(await readModeSettings(projectPath, claudeHome))
+  isIsolated: boolean,
+): Promise<PermissionMode> =>
+  pickDefaultMode(await readModeSettings(projectPath, claudeHome, isIsolated))
 
 /** Запретил ли режим без вопросов хоть один слой, который проект читает. */
-export const isBypassDisabled = async (projectPath: string, claudeHome: string): Promise<boolean> =>
-  (await readModeSettings(projectPath, claudeHome)).some((item) => item.bypassDisabled)
+export const isBypassDisabled = async (
+  projectPath: string,
+  claudeHome: string,
+  isIsolated: boolean,
+): Promise<boolean> =>
+  (await readModeSettings(projectPath, claudeHome, isIsolated)).some((item) => item.bypassDisabled)
 
 /**
  * Режим, закреплённый для новых вкладок (Settings → New chats), - если проект его

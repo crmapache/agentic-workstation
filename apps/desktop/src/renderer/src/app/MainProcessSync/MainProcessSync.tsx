@@ -10,6 +10,7 @@ import { useGitStatusSync } from '../../state/git-status.queries'
 import { useIdePrefsSync } from '../../state/ide-prefs.queries'
 import { useInboxSync } from '../../state/inbox.queries'
 import { useMemorySaverSync } from '../../state/memory-saver.queries'
+import { useProjectOnlySync } from '../../state/project-harness.queries'
 import { useProvidersSync } from '../../state/providers.queries'
 import { useRecordingsSync } from '../../state/recordings.queries'
 import { useScenariosSync } from '../../state/scenarios.queries'
@@ -73,6 +74,7 @@ export const MainProcessSync = () => {
   useVoiceSync()
   useIdePrefsSync()
   useProvidersSync()
+  useProjectOnlySync()
   useTasksSync()
   useInboxSync()
   useTrackerSync()

@@ -35,9 +35,9 @@ export const zshIntegrationEnv = (
  * просто без цветного приглашения.
  */
 export const withZshIntegration =
-  (dir: string, baseEnv: () => Record<string, string>) =>
-  async (shell: string): Promise<Record<string, string>> => {
-    const env = baseEnv()
+  (dir: string, baseEnv: (rootPath: string) => Record<string, string>) =>
+  async (shell: string, rootPath: string): Promise<Record<string, string>> => {
+    const env = baseEnv(rootPath)
 
     try {
       await prepareZshIntegration(dir)

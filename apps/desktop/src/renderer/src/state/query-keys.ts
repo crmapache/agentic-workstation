@@ -42,6 +42,9 @@ export const QUERY_KEYS = {
    */
   secrets: (projectPath: string) => ['secrets', projectPath],
   harness: (projectPath: string | null) => ['harness', projectPath ?? ''],
+  /** Работает ли проект только со своим харнесом (ADR 0319): All - все проекты разом. */
+  projectOnlyAll: ['project-only'],
+  projectOnly: (projectPath: string | null) => ['project-only', projectPath ?? ''],
   /** Облако IDE (ADR 0102): синхронизация доски, аккаунт. */
   accountState: ['account', 'state'],
   cloudState: ['cloud', 'state'],

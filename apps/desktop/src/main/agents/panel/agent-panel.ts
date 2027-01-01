@@ -29,7 +29,7 @@ import { PanelPersistence } from './panel-persistence'
 import type { StoredPanel } from './panel-state'
 import { toOpenStored, freshConversation } from './panel-state'
 import { SHUTDOWN_MAX_MS } from './panel.constants'
-import { ProjectCommands } from './project-commands'
+import { ProjectCommands, restartRuntimes } from './project-commands'
 import { isSpare, markSpares } from './spare-tabs'
 import { TabStrip } from './tab-strip'
 
@@ -143,6 +143,15 @@ export abstract class AgentPanel {
       hasJournal: (tab) => this.driver.hasJournal(tab.projectPath, tab.sessionId),
       saveTitle: (runtime, title) => this.driver.saveTitle(runtime, title),
     })
+  }
+
+  /**
+   * Процессы разговоров этих проектов - заново, как освободятся, а имена команд - из нового
+   * запуска: харнес проекта поменялся (ADR 0319).
+   */
+  restartIn(affects: (projectPath: string) => boolean): void {
+    restartRuntimes(this.runtimes.values(), affects)
+    this.commands.forget(affects)
   }
 
   /** Состояние для окна: общее (coreState) и своё провайдера. */

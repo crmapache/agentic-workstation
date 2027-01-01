@@ -38,6 +38,7 @@ describe('разовый вопрос Claude Code', () => {
       model: '',
       effort: '',
       cwd: dir,
+      projectPath: null,
       timeoutMs: 1000,
     })
 
@@ -54,6 +55,7 @@ describe('разовый вопрос Claude Code', () => {
       model: '',
       effort: '',
       cwd: dir,
+      projectPath: null,
       timeoutMs: 1000,
       tools: { web: true, mcp: null },
     })
@@ -89,6 +91,7 @@ describe('разовый вопрос Claude Code', () => {
       model: 'sonnet',
       effort: 'low',
       cwd: dir,
+      projectPath: null,
       timeoutMs: 1000,
       gateway,
     })

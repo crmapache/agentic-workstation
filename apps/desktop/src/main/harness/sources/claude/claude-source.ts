@@ -7,6 +7,7 @@ import type { FoundItem, WatchSpec, ScanContext, HarnessSource } from '../../sca
 import { tildeOf, readJson } from '../../scan/harness-files'
 import { metaFlag } from '../../scan/harness-markdown'
 import { ideItems } from '../../scan/ide-items'
+import { ideSkillItems } from '../../scan/ide-skills'
 import { instructionItems } from '../../scan/instruction-items'
 import { mcpItems } from '../../scan/mcp-items'
 import { skillItems } from '../../scan/skill-items'
@@ -102,6 +103,7 @@ const generalItems = async (context: ScanContext): Promise<FoundItem[]> => {
       { text: PANEL_BRIEFING, how: 'appended to the system prompt' },
       context.connectors,
     ),
+    ...(await ideSkillItems('claude', context)),
   ]
 }
 

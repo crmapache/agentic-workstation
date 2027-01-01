@@ -7,6 +7,7 @@ import { it, expect, describe } from 'vitest'
 import { locateCodexCli } from '../cli/codex-locator'
 import { ConversationRuntime } from '../../agents/conversation/conversation-runtime'
 import { freshConversation } from '../../agents/panel/panel-state'
+import { ORDINARY_CODEX, ORDINARY_HARNESS } from '../../project-harness/__fixtures__/ordinary'
 import type { CodexHost } from './codex-conversation'
 import { codexOf } from './codex-conversation'
 import { codexDriver } from './codex-driver'
@@ -25,7 +26,9 @@ describe.skipIf(process.env['AGENTIC_WORKSTATION_CODEX_LIVE'] !== '1')(
         driver: codexDriver(() => host),
         cli: () => locateCodexCli(),
         remote: () => null,
-        harness: () => null,
+        guestHarness: () => null,
+        harness: ORDINARY_HARNESS,
+        isolation: () => ORDINARY_CODEX,
         onFeedPatch: () => undefined,
         version: () => '0.0.0',
         model: () => null,

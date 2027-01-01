@@ -12,6 +12,7 @@ import type { IdePrefsService } from './ide-prefs/ide-prefs-service'
 import type { InboxService } from './inbox/inbox-service'
 import type { LiveRuntime } from './live-view/live-setup'
 import type { MemorySaverService } from './memory-saver/memory-saver-service'
+import type { ProjectHarnessParts } from './project-harness/harness-desk'
 import type { RemoteService } from './remote/remote-service'
 import type { ScenarioService } from './scenarios/scenario-service'
 import type { Statistics } from './statistics/statistics-wiring'
@@ -60,6 +61,7 @@ export type IdeFeatures = {
   calendar: CalendarRuntime
   /** Харнесс провайдеров (ADR 0185): скан с диска и карточки от служебного ИИ. */
   harness: HarnessService
+  projectHarness: ProjectHarnessParts
   /** Книги облачного аккаунта: хранилище, артефакты, настройки и само облако. */
   synced: SyncedBooks
   /** Файлы, которые ИИ прикладывает людям: замок проектов и проверка (ADR 0302). */

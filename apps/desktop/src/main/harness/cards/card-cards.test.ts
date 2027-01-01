@@ -98,7 +98,13 @@ describe('describe', () => {
       .mockResolvedValueOnce({ error: 'limit' })
     const jobs = Array.from({ length: BATCH_ITEMS + 1 }, (_, at) => job(`s${at}`))
     const outcome = await describeCards(
-      { ask, choice: () => ({ provider: 'claude', model: '' }), cwd: folder, onCards },
+      {
+        ask,
+        choice: () => ({ provider: 'claude', model: '' }),
+        cwd: folder,
+        projectPath: null,
+        onCards,
+      },
       jobs,
       'en',
       new AbortController().signal,

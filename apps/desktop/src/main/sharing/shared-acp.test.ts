@@ -16,6 +16,7 @@ import { kimiAgent } from '../kimi/kimi-agent'
 import { JsonFile } from '../storage/json-file'
 import type { StoredPanel } from '../agents/panel/panel-state'
 import { ConnectorGateway } from '../connectors/gateway/gateway'
+import { ORDINARY_POLICIES } from '../project-harness/__fixtures__/ordinary'
 import { callsOf, fakeCalls, installFakeAgent } from '../providers/acp/__fixtures__/fake-acp-agent'
 import { parseAcpRequest } from './acp-request'
 import { startPair } from './__fixtures__/live-pair'
@@ -117,6 +118,7 @@ const startGuest = async (pair: Awaited<ReturnType<typeof startHost>>) => {
       agent: { ...kimiAgent(root), locate: () => Promise.resolve(null) },
       capabilities: KIMI_CAPABILITIES,
       root,
+      harness: ORDINARY_POLICIES,
       version: '0.0.0',
       accountFile: new JsonFile<StoredAcpAccount>(join(root, 'account.json')),
     },

@@ -13,7 +13,12 @@ export type AuthorAnswer =
 
 export type TaskAuthorHost = {
   /** Разовый вопрос по схеме, без инструментов; провайдер выбирает модель и аккаунт. */
-  ask: (prompt: string, schema: object, signal: AbortSignal) => Promise<AuthorAnswer>
+  ask: (
+    prompt: string,
+    schema: object,
+    signal: AbortSignal,
+    projectPath: string,
+  ) => Promise<AuthorAnswer>
   /** Коннекторы, которые увидят прогоны проекта. */
   connectors: (projectPath: string) => readonly AuthorConnector[]
   now: () => Date
@@ -61,7 +66,7 @@ export class TaskAuthor {
         connectors: this.host.connectors(projectPath),
         now,
       })
-      const answer = await this.host.ask(prompt, AUTHOR_SCHEMA, controller.signal)
+      const answer = await this.host.ask(prompt, AUTHOR_SCHEMA, controller.signal, projectPath)
 
       if (controller.signal.aborted) return CANCELLED
       if ('failure' in answer) {

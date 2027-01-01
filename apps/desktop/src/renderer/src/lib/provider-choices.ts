@@ -10,21 +10,22 @@ export type ProviderChoice = {
   disabled?: boolean | undefined
 }
 
+/** Что решает, возьмёт ли провайдер работу. */
+type ProviderFacts = Pick<ProviderInfo, 'available' | 'chatOnly' | 'offInProject'>
+
 /**
  * Возьмёт ли провайдер работу, которую начинает IDE (ADR 0094): стоит на машине и не только для
  * своего чата. Одно правило на выбор по умолчанию, кнопку запуска и погашенный пункт меню.
  */
-export const takesIdeWork = (provider: Pick<ProviderInfo, 'available' | 'chatOnly'>): boolean =>
-  provider.available && provider.chatOnly !== true
+export const takesIdeWork = (provider: ProviderFacts): boolean =>
+  provider.available && provider.chatOnly !== true && provider.offInProject !== true
 
 /**
  * Почему провайдер не возьмёт такую работу - коротко, для пункта меню и строки под выбором;
  * возьмёт - undefined. «Только в своём чате» главнее «не установлен»: установка его не вернёт.
  */
-export const providerRefusal = (
-  provider: Pick<ProviderInfo, 'available' | 'chatOnly'>,
-  t: TFunction,
-): string | undefined => {
+export const providerRefusal = (provider: ProviderFacts, t: TFunction): string | undefined => {
+  if (provider.offInProject) return t('common.offInProject')
   if (provider.chatOnly) return t('common.chatOnly')
 
   return provider.available ? undefined : t('common.notInstalled')
@@ -46,7 +47,8 @@ export const providerChoices = (
     value: one.id,
     label: one.label,
     description: providerRefusal(one, t),
-    disabled: one.chatOnly === true || (!one.available && !allowMissing),
+    disabled:
+      one.chatOnly === true || one.offInProject === true || (!one.available && !allowMissing),
   }))
 
 /** Варианты модели провайдера: первым - «по умолчанию» (пусто), у модели - пояснение или подключение. */

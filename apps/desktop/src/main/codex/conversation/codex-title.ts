@@ -88,7 +88,7 @@ export const saveThreadName = async (
 export type CodexTitleSource = {
   readonly forRuns: CodexRunFacts
   readonly journals: CodexCatalog
-  readonly dataDir: string
+  readonly place: { dataDir: string }
 }
 
 /**
@@ -98,13 +98,14 @@ export type CodexTitleSource = {
  * source читается в момент вопроса: аккаунт и каталог к тому времени могли смениться.
  */
 export const codexTitles = (source: CodexTitleSource): TabTitles => ({
-  ask: async (prompts) => {
+  ask: async (prompts, projectPath) => {
     const facts = source.forRuns
     const answer = await askCodexOnce(facts, facts.accounts.own, {
       prompt: titleQuestion(prompts),
       schema: TITLE_SCHEMA,
       ...titleChoice(facts.models()),
-      cwd: join(source.dataDir, TITLES_DIR),
+      cwd: join(source.place.dataDir, TITLES_DIR),
+      projectPath,
       timeoutMs: TITLE_MS,
     })
 

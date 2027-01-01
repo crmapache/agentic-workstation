@@ -1,4 +1,5 @@
 import { stat } from 'node:fs/promises'
+import { homedir } from 'node:os'
 
 import type { ClaudeConfigView, ClaudeConfigFailure } from '@shared/claude-config'
 
@@ -11,6 +12,7 @@ import { readConfigFiles } from './config-files'
 import {
   RESTARTING_KEY,
   CONFIG_CLI_ARGS,
+  ISOLATED_MESSAGE,
   CONFIG_MESSAGE_LIMIT,
   CONFIG_RUN_TIMEOUT_MS,
 } from './config.constants'
@@ -42,6 +44,13 @@ export class ClaudeConfigDesk {
    * по файлу: настройка, прочитанная как просили, принята; иначе под рядом слова CLI.
    */
   async set(projectPath: string, key: string, value: string): Promise<ClaudeConfigView> {
+    if (this.host.isIsolated(projectPath)) {
+      return {
+        ...(await this.list(projectPath)),
+        outcome: { key, ok: false, message: ISOLATED_MESSAGE },
+      }
+    }
+
     const entries = this.catalog?.entries ?? []
     const command = configCommand(entries, key, value)
     const cli = await this.host.cli()
@@ -88,7 +97,9 @@ export class ClaudeConfigDesk {
 
     if (this.catalog?.identity === identity) return this.catalog.entries
 
-    const run = await runCli(cli, CONFIG_CLI_ARGS, projectPath, CONFIG_RUN_TIMEOUT_MS, '/config')
+    // Список один на машину: в проекте без личного слоя он спросился бы с личными хуками.
+    const cwd = this.host.isIsolated(projectPath) ? homedir() : projectPath
+    const run = await runCli(cli, CONFIG_CLI_ARGS, cwd, CONFIG_RUN_TIMEOUT_MS, '/config')
     const entries = parseConfigHelp(run.stdout)
 
     // Старый CLI или новый вид ответа: экран так и скажет, а не покажет пустой список.
@@ -104,7 +115,10 @@ export class ClaudeConfigDesk {
   }
 
   private async read(projectPath: string, entries: readonly ConfigEntry[]) {
-    return configSettings(entries, await readConfigFiles(projectPath))
+    return configSettings(
+      entries,
+      await readConfigFiles(projectPath, this.host.isIsolated(projectPath)),
+    )
   }
 
   private async valueOf(projectPath: string, entries: readonly ConfigEntry[], key: string) {

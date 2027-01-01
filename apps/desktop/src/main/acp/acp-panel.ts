@@ -4,6 +4,7 @@ import type { AccountUsage } from '@shared/account-usage'
 import type { CliNeed, CliStatus, ModelInfo, AgentPanelState } from '@shared/conversation'
 import type { PanelPrefs } from '@shared/panel-prefs'
 
+import { providerHarness } from '../project-harness/provider-harness'
 import { JsonFile } from '../storage/json-file'
 import { withLocalTime } from '../agents/conversation/local-time-briefing'
 import { makeThumbnail } from '../agents/images/thumbnail'
@@ -128,6 +129,7 @@ export class AcpPanel extends AgentPanel {
       onCommands: (projectPath, commands) => this.commands.set(projectPath, commands),
       thumbnail: makeThumbnail,
       accountId: (runtime) => sharing.accountOf(runtime),
+      harness: providerHarness(agent.provider, () => options.harness),
       onCall: (conversationId, reason, key) => {
         this.calls.add(conversationId, reason, key)
         // Ход кончился (сам или отказом): расход изменился, лимит мог кончиться на нём.

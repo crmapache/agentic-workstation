@@ -47,6 +47,8 @@ type StoredTabFields = {
   outcome?: TurnOutcome | undefined
   /** Быстрый режим ездит с разговором (а новая вкладка стартует без него). */
   fastMode?: boolean | undefined
+  /** Последний процесс шёл без личного слоя (ADR 0319): смену скажет строка в ленте. */
+  harnessOnly?: boolean | undefined
   /** Закреплена (зона закреплённых в начале полосы); нет - нет. */
   pinned?: boolean | undefined
   /**
@@ -119,6 +121,7 @@ export const toStored = (conversation: Conversation): StoredConversation => ({
   updatedAt: conversation.updatedAt,
   // Просьба «выключить» тоже хранится: у Codex она перебивает уровень из его настроек.
   ...(conversation.fastMode !== undefined && { fastMode: conversation.fastMode }),
+  ...(conversation.harnessOnly === true && { harnessOnly: true }),
   ...(conversation.pinned === true && { pinned: true }),
   ...(conversation.usage.contextWindow > 0 && {
     context: { tokens: conversation.usage.contextTokens, window: conversation.usage.contextWindow },
@@ -227,6 +230,7 @@ const parseTabFields = (record: Record<string, unknown>) => ({
   depth: Number.isInteger(record['depth']) ? Math.max(0, record['depth'] as number) : undefined,
   outcome: typeof record['outcome'] === 'string' ? toOutcome(record['outcome']) : undefined,
   fastMode: typeof record['fastMode'] === 'boolean' ? record['fastMode'] : undefined,
+  harnessOnly: record['harnessOnly'] === true ? true : undefined,
   pinned: record['pinned'] === true ? true : undefined,
   context: parseContext(record['context']),
   cutShort: CUT_SHORT_STATES.find((state) => state === record['cutShort']),

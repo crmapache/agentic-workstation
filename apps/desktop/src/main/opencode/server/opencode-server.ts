@@ -1,6 +1,7 @@
 import type { ChildProcessWithoutNullStreams } from 'node:child_process'
 import { spawn } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
+import { join } from 'node:path'
 import { createInterface } from 'node:readline'
 import { setTimeout as delay } from 'node:timers/promises'
 
@@ -20,6 +21,14 @@ import { SseLines } from './sse-lines'
 
 /** Папки OpenCode у IDE: конфиг, база разговоров, состояние, кеш - свои, не человека. */
 export type OpenCodeDirs = { config: string; data: string; state: string; cache: string }
+
+/** Они же в папке панели. */
+export const openCodeDirs = (root: string): OpenCodeDirs => ({
+  config: join(root, 'config'),
+  data: join(root, 'data'),
+  state: join(root, 'state'),
+  cache: join(root, 'cache'),
+})
 
 export type OpenCodeSpawn = {
   binary: string

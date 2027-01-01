@@ -9,6 +9,7 @@ import type { FeedPatch } from '@shared/conversation-feed'
 
 import { ConversationRuntime } from '../../agents/conversation/conversation-runtime'
 import { freshConversation } from '../../agents/panel/panel-state'
+import { ORDINARY_CODEX, ORDINARY_HARNESS } from '../../project-harness/__fixtures__/ordinary'
 import type { CodexHost } from './codex-conversation'
 import { codexOf } from './codex-conversation'
 import { codexDriver } from './codex-driver'
@@ -104,7 +105,9 @@ const makeRuntime = (permissionMode: PermissionMode = 'default') => {
     cli: () =>
       Promise.resolve({ binary, env: process.env as Record<string, string>, version: '0.163.0' }),
     remote: () => null,
-    harness: () => null,
+    guestHarness: () => null,
+    harness: ORDINARY_HARNESS,
+    isolation: () => ORDINARY_CODEX,
     onFeedPatch: (patch) => patches.push(patch),
     version: () => '0.0.0',
     model: () => null,

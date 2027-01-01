@@ -5,6 +5,7 @@ import { sharedAccountId } from '@shared/shared-account'
 
 import { WorkClock } from '../feed/work-clock'
 import { freshConversation } from '../panel/panel-state'
+import { ORDINARY_HARNESS } from '../../project-harness/__fixtures__/ordinary'
 import type { AgentHost, AgentSession } from './agent-parts'
 import { ConversationRuntime } from './conversation-runtime'
 import type { Outgoing } from './outbox'
@@ -82,6 +83,7 @@ const setUp = () => {
     onCommands: () => undefined,
     thumbnail: () => '',
     accountId: () => place.account,
+    harness: ORDINARY_HARNESS,
     onCall: () => undefined,
   } as unknown as AgentHost
   const runtime = new ConversationRuntime(

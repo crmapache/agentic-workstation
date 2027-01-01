@@ -23,7 +23,7 @@ export type StoredCodexAccounts = {
 export const AUTH_FILE = 'auth.json'
 
 /** Переменные, которые перебили бы вход аккаунта ключом из окружения: пустые, а не удалённые. */
-const AUTH_ENV = ['OPENAI_API_KEY', 'CODEX_API_KEY', 'CODEX_ACCESS_TOKEN'] as const
+export const AUTH_ENV = ['OPENAI_API_KEY', 'CODEX_API_KEY', 'CODEX_ACCESS_TOKEN'] as const
 
 /** Файлы с ключами (входы MCP и прочее): копией в папку аккаунта они не уходят никогда. */
 const SECRET_FILE = /auth|credential|token|secret|key/i

@@ -11,6 +11,7 @@ import { findTranscript } from '../history/transcript-paths'
 import { fastModeRequest } from '../panel/fast-mode'
 import { repositoryOverrides } from '../settings/account-override'
 import type { Environment } from '../../process/shell-env'
+import { HarnessRefusal } from '../../project-harness/harness-refusal'
 import type { ConversationRuntime } from '../../agents/conversation/conversation-runtime'
 import { withLocalTime } from '../../agents/conversation/local-time-briefing'
 import { releasedBriefing } from '../../agents/history/released-runs'
@@ -37,9 +38,13 @@ const conversationEnv = (env: Environment, checkpoints: boolean): Environment =>
  */
 export const connectorsLaunch = async (
   runtime: ConversationRuntime,
+  isIsolated = false,
 ): Promise<ConnectorsLaunch | null> => {
   const claude = claudeOf(runtime)
   const launch = await claude.host.mcpConfig(runtime.meta.projectPath).catch((error: unknown) => {
+    // В проекте «только проектный харнес» коннекторы - часть описанного, без них работать нельзя.
+    if (isIsolated) throw new HarnessRefusal('mcp', String(error))
+
     console.warn('[claude] конфиг коннекторов не записан', error)
     claude.feed.builder.addNotice('connectors-missing', '')
 
@@ -117,8 +122,16 @@ export const openClaudeSession = async (
 
   if (remote) return openRemote(runtime, cli, remote)
 
-  const checkpoints = await fileCheckpointing(meta.projectPath)
-  const connectors = await connectorsLaunch(runtime)
+  // До коннекторов: отказ харнеса не оставляет за собой ключ шлюза.
+  const harness = await claude.host.prepareHarness({
+    cwd: meta.projectPath,
+    projectPath: meta.projectPath,
+    sessionId: meta.sessionId,
+    resume,
+    fork: meta.fork,
+  })
+  const checkpoints = await fileCheckpointing(meta.projectPath, harness.isIsolated)
+  const connectors = await connectorsLaunch(runtime, harness.isIsolated)
   const contextWindow = claude.host.contextWindow()
   let session: ClaudeSession | null = null
 
@@ -131,10 +144,11 @@ export const openClaudeSession = async (
         effort: meta.effort,
         permissionMode: meta.permissionMode,
         contextWindow,
-        fork: meta.fork,
+        fork: harness.fork,
         mcpConfig: connectors?.path ?? null,
         allowedTools: connectors?.allowed,
         extraBriefing: withLocalTime(releasedBriefing(meta.sessionId)),
+        levelArgs: harness.args,
       },
       cli.features,
     )
@@ -144,7 +158,10 @@ export const openClaudeSession = async (
         binary: cli.binary,
         args,
         cwd: meta.projectPath,
-        env: contextWindowEnv(conversationEnv(cli.env, checkpoints), contextWindow, cli.features),
+        env: {
+          ...contextWindowEnv(conversationEnv(cli.env, checkpoints), contextWindow, cli.features),
+          ...harness.env,
+        },
       },
       {
         onMessage: (message) => session?.handleMessage(message),
@@ -152,6 +169,7 @@ export const openClaudeSession = async (
         onExit: (code, stderrTail) => {
           // Процесс кончился - его ключ шлюза и процессы команд больше не нужны.
           connectors?.release()
+          harness.exited()
           session?.handleExit(code, stderrTail)
           claude.host.panel?.exited(runtime, process)
         },
@@ -162,6 +180,7 @@ export const openClaudeSession = async (
     session.state.askedWindow = windowFor(contextWindow, cli.features)
   } catch (error) {
     connectors?.release()
+    harness.exited()
     throw error
   }
 

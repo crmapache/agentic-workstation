@@ -13,3 +13,7 @@ export const CONFIG_MESSAGE_LIMIT = 400
 
 /** Настройка, которую процесс читает только на старте, - её смена поднимает процессы заново. */
 export const RESTARTING_KEY = 'checkpoints'
+
+/** Правка личных настроек в проекте «только проектный харнес» (ADR 0319): там они не действуют. */
+export const ISOLATED_MESSAGE =
+  'This project works only with its own harness: your Claude Code settings do not apply here.'

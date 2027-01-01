@@ -21,6 +21,7 @@ import { MAIN_VIEWS, MAIN_BAR_VIEWS } from '../views/main-views'
 import { useProjectCalls } from '../views/project-calls'
 import { useProjectWork } from '../views/project-work'
 import { useProviderCalls } from '../views/provider-calls'
+import { useProviderOffs } from '../views/provider-offs'
 import { PROVIDER_VIEWS } from '../views/provider-views'
 import { ShowcaseLayer } from '../views/showcase-view'
 import { useSideViewMarks } from '../views/side-view-marks'
@@ -70,6 +71,7 @@ export const Workbench = () => {
   const projectCallsOf = useProjectCalls()
   const projectWorkOf = useProjectWork()
   const providerCalls = useProviderCalls()
+  const providerOffs = useProviderOffs()
   const hasVoiceCall = Boolean(useVoice()?.call)
 
   // ⌘Esc из любой зоны: правая панель с Claude Code и клавиатура в её поле (или спрятать).
@@ -162,6 +164,7 @@ export const Workbench = () => {
               label={t('providerViews.label')}
               views={PROVIDER_VIEWS}
               calls={providerCalls}
+              offs={providerOffs}
               activeViewId={provider.activeViewId}
               isPanelOpen={provider.isOpen}
               footer={footers.provider}

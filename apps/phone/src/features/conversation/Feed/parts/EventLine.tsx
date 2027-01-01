@@ -18,6 +18,9 @@ const noticeDetail = (
   if (code === 'wakeup-lost') return clockText(Number(detail))
   if (code === 'voice-started') return t(`feed.voiceFrom.${detail}`, { defaultValue: '' })
   if (code === 'voice-ended') return t(`feed.voiceEnd.${detail}`, { defaultValue: '' })
+  if (code === 'harness-changed') return t(`feed.harness.${detail}`, { defaultValue: '' })
+  // Байты и счёт хуков - подробность для компьютера: на телефоне хватает самой строки.
+  if (code === 'instructions-cut' || code === 'hooks-waiting') return ''
 
   return detail
 }

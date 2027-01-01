@@ -1,9 +1,12 @@
 import { stat } from 'node:fs/promises'
 
 import { CODEX_CLIENT } from '../codex.constants'
+import type { AppServerEvents } from '../app-server/app-server-process'
 import { AppServerProcess } from '../app-server/app-server-process'
 import type { CodexCli } from '../cli/codex-locator'
+import { noteShortfall } from '../isolation/shortfall-note'
 import type { ChildSpec, LineTransport } from '../../process/line-transport'
+import type { HarnessPolicy } from '../../project-harness/project-harness'
 import type { AgentDriver } from '../../agents/conversation/agent-parts'
 import type { ConversationRuntime } from '../../agents/conversation/conversation-runtime'
 import type { GatewayLaunch } from '../../connectors/gateway/launches'
@@ -44,6 +47,32 @@ const localProcess = async (
   env: connectors ? { ...cli.env, [GATEWAY_TOKEN_ENV]: connectors.token } : cli.env,
 })
 
+/** Процесс без личного слоя (ADR 0319): не поднялся - ключ шлюза отзывается, отказ идёт наверх. */
+const isolatedServer = async (
+  runtime: ConversationRuntime,
+  policy: HarnessPolicy,
+  connectors: GatewayLaunch | null,
+  events: AppServerEvents,
+): Promise<AppServerProcess> => {
+  const { host } = codexOf(runtime)
+  const { projectPath, sessionId, fork } = runtime.meta
+
+  try {
+    return await host.isolation().open({
+      policy,
+      cwd: projectPath,
+      accountId: host.accountId(runtime),
+      connectors,
+      connectorOptions: { allowed: connectors?.allowed },
+      threadId: sessionId || (fork?.sourceSessionId ?? null),
+      events,
+    })
+  } catch (error) {
+    connectors?.release()
+    throw error
+  }
+}
+
 /** Процесс у хозяина не поднялся - ключ шлюза, выданный ему, отзывается. */
 const released = async (
   remote: Promise<LineTransport>,
@@ -55,6 +84,30 @@ const released = async (
     connectors?.release()
     throw error
   }
+}
+
+/** Обычный процесс: свой или у хозяина чужого аккаунта. */
+const openServer = async (
+  runtime: ConversationRuntime,
+  cli: CodexCli,
+  connectors: GatewayLaunch | null,
+  client: typeof CODEX_CLIENT & { version: string },
+  events: AppServerEvents,
+): Promise<AppServerProcess> => {
+  const { projectPath, sessionId, fork } = runtime.meta
+  const remote = codexOf(runtime).host.remote({
+    cli,
+    connectors,
+    projectPath,
+    threadId: sessionId || (fork?.sourceSessionId ?? null),
+  })
+
+  return new AppServerProcess(
+    remote
+      ? { client, lines: await released(remote, connectors) }
+      : { client, ...(await localProcess(runtime, cli, connectors)) },
+    events,
+  )
 }
 
 /**
@@ -90,33 +143,28 @@ export const codexDriver = (host: () => CodexHost): AgentDriver => ({
     }
 
     let session: CodexSession | null = null
+    const policy = codex.host.isolation().policyOf(runtime.meta.projectPath)
     const connectors = connectorsLaunch(runtime)
     const client = { ...CODEX_CLIENT, version: codex.host.version() }
-    const remote = codex.host.remote({
-      cli,
-      connectors,
-      projectPath: runtime.meta.projectPath,
-      threadId: runtime.meta.sessionId || (runtime.meta.fork?.sourceSessionId ?? null),
-    })
-    const server = new AppServerProcess(
-      remote
-        ? { client, lines: await released(remote, connectors) }
-        : { client, ...(await localProcess(runtime, cli, connectors)) },
-      {
-        onNotification: (method, params) => session?.handleNotification(method, params),
-        onServerRequest: (id, method, params) => session?.handleServerRequest(id, method, params),
-        onExit: (code, stderrTail) => {
-          // Процесс кончился - его ключ шлюза и процессы команд больше не нужны.
-          connectors?.release()
-          session?.handleExit(code, stderrTail)
-        },
+    const events: AppServerEvents = {
+      onNotification: (method, params) => session?.handleNotification(method, params),
+      onServerRequest: (id, method, params) => session?.handleServerRequest(id, method, params),
+      onExit: (code, stderrTail) => {
+        // Процесс кончился - его ключ шлюза и процессы команд больше не нужны.
+        connectors?.release()
+        session?.handleExit(code, stderrTail)
       },
-    )
+    }
+    const server = policy
+      ? await isolatedServer(runtime, policy, connectors, events)
+      : await openServer(runtime, cli, connectors, client, events)
 
     session = new CodexSession(runtime, server)
 
     try {
-      await session.begin()
+      const opened = await session.begin()
+
+      if (policy) await noteShortfall(runtime, server, opened)
     } catch (error) {
       connectors?.release()
       void server.stop()

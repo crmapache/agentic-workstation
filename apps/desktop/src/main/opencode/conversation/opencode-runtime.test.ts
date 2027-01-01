@@ -8,6 +8,7 @@ import type { PermissionMode } from '@shared/conversation'
 
 import { ConversationRuntime } from '../../agents/conversation/conversation-runtime'
 import { freshConversation } from '../../agents/panel/panel-state'
+import { ORDINARY_HARNESS } from '../../project-harness/__fixtures__/ordinary'
 import type { OpenCodeHost } from './opencode-conversation'
 import { openCodeOf } from './opencode-conversation'
 import { openCodeDriver } from './opencode-driver'
@@ -161,6 +162,7 @@ const makeRuntime = (
 ) => {
   const windowOf = (model: string) => windows[model] ?? 131072
   const host: OpenCodeHost = {
+    harness: ORDINARY_HARNESS,
     driver: openCodeDriver(() => host),
     cli: () =>
       Promise.resolve({

@@ -15,6 +15,7 @@ import { locateCodexCli } from '../cli/codex-locator'
 import { ConversationRuntime } from '../../agents/conversation/conversation-runtime'
 import { freshConversation } from '../../agents/panel/panel-state'
 import type { GatewayLaunch } from '../../connectors/gateway/launches'
+import { ORDINARY_CODEX, ORDINARY_HARNESS } from '../../project-harness/__fixtures__/ordinary'
 import type { CodexHost } from './codex-conversation'
 import { codexOf } from './codex-conversation'
 import { codexDriver } from './codex-driver'
@@ -93,7 +94,9 @@ const conversation = (
     driver: codexDriver(() => host),
     cli: () => locateCodexCli(),
     remote: () => null,
-    harness: () => null,
+    guestHarness: () => null,
+    harness: ORDINARY_HARNESS,
+    isolation: () => ORDINARY_CODEX,
     onFeedPatch: () => undefined,
     version: () => '0.0.0',
     model: () => null,

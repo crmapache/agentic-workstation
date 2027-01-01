@@ -42,12 +42,13 @@ export const titleAsker =
     dataDir: string,
     choice: () => { model: string; effort: string },
   ) =>
-  async (description: string): Promise<string | null> => {
+  async (description: string, projectPath: string): Promise<string | null> => {
     const answer = await ask({
       prompt: titlePrompt(description),
       schema: TITLE_SCHEMA,
       ...choice(),
       cwd: join(dataDir, 'scenario-titles'),
+      projectPath,
       timeoutMs: TITLE_MS,
     })
 

@@ -7,6 +7,7 @@ import type { Connector } from '@shared/connectors'
 
 import { broadcast } from '../ipc/broadcast'
 import { loginShellEnv } from '../process/shell-env'
+import type { HarnessDesk } from '../project-harness/harness-desk'
 import type { AskProvider } from '../providers/ask-provider'
 import { listProjectFiles } from '../search/project-files'
 import type { ServiceAiService } from '../service-ai/service-ai-service'
@@ -25,6 +26,7 @@ export type HarnessSetup = {
   serviceAi: ServiceAiService
   /** Коннекторы IDE: уровень IDE у всех провайдеров. */
   connectors: () => readonly Connector[]
+  desk: HarnessDesk
 }
 
 /** Коннектор, видимый в проекте, словами скана: имя сервера, что это и включённые инструменты. */
@@ -84,6 +86,7 @@ export const startHarness = async (setup: HarnessSetup): Promise<HarnessService>
       dataDir: setup.dataDir,
       projectPath,
       connectors: ideConnectorsOf(setup.connectors(), projectPath),
+      only: projectPath === null ? null : await setup.desk.scanned(projectPath),
       projectFiles: () => (projectPath ? files(projectPath) : Promise.resolve([])),
     }
   }
@@ -94,6 +97,8 @@ export const startHarness = async (setup: HarnessSetup): Promise<HarnessService>
     settings,
     language: languageOf(await settings.read()),
     context,
+    desk: setup.desk,
+    onChanged: () => broadcast('harness:projectOnlyChanged', null),
     // Пустая своя папка вопроса: без хуков и CLAUDE.md чужого проекта.
     sync: { ask: setup.ask, choice: () => setup.serviceAi.value, cwd: askFolder },
     publish: (state) => broadcast('harness:changed', state),

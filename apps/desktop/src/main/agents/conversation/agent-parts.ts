@@ -15,6 +15,7 @@ import type {
 import type { SoundEvent } from '@shared/sounds'
 
 import type { WorkClock } from '../feed/work-clock'
+import type { ProviderHarness } from '../../project-harness/provider-harness'
 import type { ConversationRuntime } from './conversation-runtime'
 import type { Outgoing } from './outbox'
 
@@ -74,7 +75,7 @@ export type AgentFeed = {
 
 /** Команды `!`: их выполняет панель, модель видит их со следующим сообщением. */
 export type AgentShells = {
-  run: (command: string, cwd: string) => Promise<void>
+  run: (command: string, cwd: string, projectEnv: ProviderHarness['env']) => Promise<void>
   stop: (runId: string) => void
   stopAll: () => void
 }
@@ -128,6 +129,8 @@ export type AgentHost = {
   onCommands: (projectPath: string, commands: SlashCommand[]) => void
   /** Миниатюра картинки сообщения для ленты (data URL) - делает Electron. */
   thumbnail: (image: ImageAttachment) => string
+  /** Можно ли работать в проекте и отрезан ли в нём личный слой человека (ADR 0319). */
+  harness: ProviderHarness
   /** Аккаунт, на котором сейчас поднимаются сессии разговоров. */
   accountId: (runtime: ConversationRuntime) => string
   /**

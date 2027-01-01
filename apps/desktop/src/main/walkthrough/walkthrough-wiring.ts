@@ -3,7 +3,7 @@ import { app } from 'electron'
 import { PROFILE_DIR_ENV } from '../app-profile'
 import { canvasSkill, artifactSkill } from '../artifacts/artifact-skill'
 import type { ComputerRuntime } from '../computer/computer-runtime'
-import { skillPlaces, installIdeSkill } from '../skills/ide-skill'
+import { skillPlaces, keepIdeSkill, installIdeSkill } from '../skills/ide-skill'
 import { desktopEndpoint, microphoneAllowed } from '../voice/desktop-endpoint'
 import type { VoiceRuntime } from '../voice/voice-setup'
 import type { PanelsPort } from '../remote/bridge/bridge-ports'
@@ -39,13 +39,19 @@ export const wireWalkthrough = (parts: {
     return call && walkthroughCallOf(call)
   }
 
+  const skills = [WALKTHROUGH_SKILL, artifactSkill(), canvasSkill()]
+
+  // В данные IDE - всегда: проектам «только проектный харнес» (ADR 0319) она отдаёт их оттуда.
+  void Promise.all(skills.map((skill) => keepIdeSkill(skill, app.getPath('userData')))).catch(
+    (error: unknown) => console.warn('[skills] a skill of the IDE was not kept:', error),
+  )
+
   // Скиллы IDE - walkthrough (ADR 0142) и artifact (ADR 0278) - только из собранной IDE: dev, копия окна и проверки со своим
   // профилем их не трогают - иначе dev и установленная переписывали бы текст друг друга.
   if (app.isPackaged && !process.env[PROFILE_DIR_ENV]) {
     void skillPlaces()
       .then(async (places) => {
-        for (const skill of [WALKTHROUGH_SKILL, artifactSkill(), canvasSkill()])
-          await installIdeSkill(skill, places)
+        for (const skill of skills) await installIdeSkill(skill, places)
       })
       .catch((error: unknown) => console.warn('[skills] a skill was not written:', error))
   }

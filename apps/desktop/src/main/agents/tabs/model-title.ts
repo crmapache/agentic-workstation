@@ -16,7 +16,7 @@ const flat = (text: string) => text.replace(/\s+/g, ' ').trim()
  * провайдера, чтобы оно было и в его истории (у Codex - имя потока).
  */
 export type TabTitles = {
-  ask: (prompts: readonly string[]) => Promise<string | null>
+  ask: (prompts: readonly string[], projectPath: string) => Promise<string | null>
   keep?: ((runtime: ConversationRuntime, title: string) => Promise<void>) | undefined
 }
 
@@ -63,7 +63,7 @@ export const askTabTitle = (
 
   asking.add(runtime)
   titles
-    .ask(prompts)
+    .ask(prompts, runtime.meta.projectPath)
     .then(async (name) => {
       if (!name || !outranks('llm', runtime.meta.titleSource)) return
 

@@ -13,25 +13,26 @@ import type { EnginePrompt } from '../run-stream/claude-stream'
 import { responseOf, engineQuestionOf } from '../run-stream/engine-questions'
 import { RunJournal } from '../run-stream/run-journal'
 import { runModeOf } from '../run-stream/run-modes'
-import { CODEX_CLIENT } from '../../codex/codex.constants'
 import type { RpcId } from '../../process/rpc-lines'
+import { HarnessRefusal } from '../../project-harness/harness-refusal'
 import type { CodexAccounts } from '../../codex/account/codex-accounts'
-import { refuseUnknown, AppServerProcess } from '../../codex/app-server/app-server-process'
+import type { AppServerProcess } from '../../codex/app-server/app-server-process'
+import { refuseUnknown } from '../../codex/app-server/app-server-process'
 import type { CodexCli } from '../../codex/cli/codex-locator'
 import type { UserServer } from '../../codex/conversation/codex-connectors'
-import { connectorArgs, GATEWAY_TOKEN_ENV } from '../../codex/conversation/codex-connectors'
 import type { CodexHistory } from '../../codex/conversation/codex-feed'
 import { policyFor, workspaceFromConfig } from '../../codex/conversation/codex-modes'
 import type { CodexHeld } from '../../codex/conversation/codex-requests'
 import { answerFor, holdServerRequest } from '../../codex/conversation/codex-requests'
+import type { CodexIsolation } from '../../codex/isolation/codex-isolation'
 import type { GatewayLaunch } from '../../connectors/gateway/launches'
 import type {
   SessionSpec,
   SessionWires,
   SessionProcess,
 } from '../../scenarios/engine/scenario-session'
-import { noBuiltInToolsArgs } from './codex-restrictions'
 import { CodexRunCalls } from './codex-run-calls'
+import { openRunServer } from './codex-run-server'
 import { CodexTurnTranslator } from './codex-run-turns'
 
 /** Что переводчику Codex нужно от панели Codex (codex-service.ts). */
@@ -43,6 +44,8 @@ export type CodexRunHost = {
   /** Свои серверы MCP человека из настроек Codex: процессу IDE они выключаются. */
   /** null - не прочитались: разговор поднимется с ними, разовый вопрос откажет. */
   userMcpServers: () => Promise<readonly UserServer[] | null>
+  /** Codex без личного слоя - в проекте «только проектный харнес» (ADR 0319). */
+  isolation: CodexIsolation
   version: () => string
   /** Каталог моделей Codex: модель и уровень по умолчанию для пустых полей сценария. */
   models: () => readonly ModelInfo[]
@@ -177,21 +180,16 @@ export class CodexRunProcess implements SessionProcess {
     connectors?.own({ conversationId: spec.sessionId, workDir: place.cwd, provider: 'codex' })
     this.connectors = connectors
 
-    const server = new AppServerProcess(
-      {
-        binary: cli.binary,
-        args: [
-          ...connectorArgs(connectors?.servers ?? [], (await host.userMcpServers()) ?? [], {
-            allowed: connectors?.allowed,
-          }),
-          // Разговор о коннекторе: веб-поиск Codex и больше ничего - ни команд, ни файлов.
-          ...(spec.web ? ['-c', 'web_search="live"', ...noBuiltInToolsArgs()] : []),
-        ],
-        cwd: place.cwd,
-        env: connectors ? { ...cli.env, [GATEWAY_TOKEN_ENV]: connectors.token } : cli.env,
-        client: { ...CODEX_CLIENT, version: host.version() },
-      },
-      {
+    this.journal = await RunJournal.open(host.journalDir, spec.sessionId)
+
+    const server = await openRunServer({
+      host,
+      spec,
+      place,
+      cli,
+      connectors,
+      threadId: this.journal.native,
+      events: {
         onNotification: (method, params) => this.notified(method, params),
         onServerRequest: (id, method, params) => this.asked(id, method, params),
         onExit: (code, stderrTail) => {
@@ -200,7 +198,7 @@ export class CodexRunProcess implements SessionProcess {
           this.dead = true
         },
       },
-    )
+    })
 
     this.server = server
     // Остановили, пока искался CLI и писались коннекторы: процесс уже не нужен.
@@ -210,8 +208,6 @@ export class CodexRunProcess implements SessionProcess {
 
       return
     }
-
-    this.journal = await RunJournal.open(host.journalDir, spec.sessionId)
 
     const workspace = workspaceFromConfig(
       await server.request('config/read', { cwd: place.cwd }).catch(() => null),
@@ -244,7 +240,12 @@ export class CodexRunProcess implements SessionProcess {
     const reply = known
       ? await server
           .request('thread/resume', { threadId: known, ...common, excludeTurns: true })
-          .catch(() => server.request('thread/start', common))
+          .catch((error: unknown) => {
+            // Личное в прежнем потоке - не повод начать новый молча (ADR 0319).
+            if (error instanceof HarnessRefusal) throw error
+
+            return server.request('thread/start', common)
+          })
       : await server.request('thread/start', common)
     const thread = isRecord(reply) && isRecord(reply['thread']) ? reply['thread'] : {}
     const id = typeof thread['id'] === 'string' ? thread['id'] : ''

@@ -8,5 +8,7 @@ export type ToolsHost = {
   runtime: (conversationId: string) => ConversationRuntime
   runtimes: () => ConversationRuntime[]
   cli: () => Promise<ClaudeCli | null>
+  /** Отрезан ли в проекте личный слой (ADR 0319): его настройки там не действуют. */
+  isIsolated: (projectPath: string) => boolean
   onCommands: (projectPath: string, commands: SlashCommand[]) => void
 }

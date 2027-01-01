@@ -209,6 +209,9 @@ export class ComputerRuntime {
     app.on('browser-window-blur', () => this.walkthrough.away(true))
   }
 
+  /** Мышь сейчас у ИИ: нажатие в окне IDE может быть его, а не человека. */
+  readonly isActing = (): boolean => this.desk.isActing
+
   state(): ComputerState {
     return this.access
   }

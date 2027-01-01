@@ -33,7 +33,7 @@ export type GoalAbout = { goal: string; reason: string }
 /** Дешёвая модель проверок (Haiku с низким усилием): судья перемены и короткий взгляд. */
 export type GoalChecker = {
   judge: (
-    input: GoalAbout & { expect: string; before: string; after: string },
+    input: GoalAbout & { projectPath: string; expect: string; before: string; after: string },
     signal: AbortSignal,
   ) => Promise<JudgeAnswer>
   look: (
@@ -126,6 +126,7 @@ const checkTool = async (watch: GoalWatch, context: WatchContext): Promise<Watch
 
   const verdict = await context.checker.judge(
     {
+      projectPath: context.projectPath,
       goal: context.goal,
       reason: context.reason,
       expect: watch.expect,

@@ -8,7 +8,8 @@ import type { Scenario } from '@shared/scenarios'
 import { useScenarioActions } from '../scenarios.actions'
 import { useScenariosStore } from '../scenarios.store'
 import { takesIdeWork } from '../../../lib/provider-choices'
-import { useProviders, effectiveProvider } from '../../../state/providers.queries'
+import { useProjectProviders } from '../../../state/project-harness.queries'
+import { effectiveProvider } from '../../../state/providers.queries'
 import type { ScheduleFormProps } from './ScheduleModal.types'
 import { scenarioOf } from './ScheduleModal.utils'
 
@@ -23,7 +24,7 @@ export const useScheduleForm = ({ project, request, scenarios, initial }: Schedu
   const [form, setForm] = useState(initial)
   const [saving, setSaving] = useState(false)
   const scenario = scenarioOf(scenarios, form.scenario)
-  const providers = useProviders().data ?? []
+  const providers = useProjectProviders()
   // Пока человек не выбрал сам - провайдер сценария, если он возьмёт работу, иначе первый, кто возьмёт.
   const provider = effectiveProvider(providers, form.provider, scenario?.head.provider ?? null)
   const isMissing = scenario ? missingInputs(scenario, form.values).length > 0 : true

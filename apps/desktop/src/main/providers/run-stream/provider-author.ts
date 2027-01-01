@@ -53,6 +53,7 @@ export class ProviderAuthor {
         model,
         effort,
         cwd: projectPath,
+        projectPath,
         readProject: true,
         timeoutMs: AUTHOR_MS,
         signal: controller.signal,

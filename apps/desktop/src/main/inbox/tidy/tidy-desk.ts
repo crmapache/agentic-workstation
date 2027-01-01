@@ -155,6 +155,8 @@ export class InboxTidyDesk {
       model: judgingModel(choice),
       effort: 'low',
       cwd: this.host.cwd,
+      // Уведомления - со всех проектов: вопрос не от имени одного из них.
+      projectPath: null,
       timeoutMs: ASK_MS,
       signal: AbortSignal.any([signal, AbortSignal.timeout(ASK_MS)]),
     })

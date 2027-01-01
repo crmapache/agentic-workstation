@@ -35,11 +35,15 @@ export const repositoryFiles = (projectPath: string): LayerFile[] => [
 ]
 
 /**
- * Файлы слоёв проекта от сильного к слабому - все, что читает CLI: процесс разговора
- * поднимается без `--setting-sources`, и панель читает ровно то же, иначе назвала бы
- * режим, в котором процесс не поднимется.
+ * Файлы слоёв проекта от сильного к слабому - ровно те, что читает CLI, иначе панель назвала бы
+ * режим, в котором процесс не поднимется. Процесс разговора поднимается без `--setting-sources`, а
+ * в проекте «только проектный харнес» (ADR 0319, isIsolated) - без слоя человека.
  */
-export const layerFiles = async (projectPath: string, claudeHome: string): Promise<LayerFile[]> => {
+export const layerFiles = async (
+  projectPath: string,
+  claudeHome: string,
+  isIsolated: boolean,
+): Promise<LayerFile[]> => {
   const piecesDir = join(MANAGED_DIR, `${MANAGED_FILE}.d`)
   const pieces = (await readdir(piecesDir).catch(() => []))
     .filter((name) => name.endsWith('.json'))
@@ -49,7 +53,7 @@ export const layerFiles = async (projectPath: string, claudeHome: string): Promi
     { layer: 'policy', file: join(MANAGED_DIR, MANAGED_FILE) },
     ...pieces.map((name): LayerFile => ({ layer: 'policy', file: join(piecesDir, name) })),
     ...repositoryFiles(projectPath),
-    { layer: 'user', file: join(claudeHome, 'settings.json') },
+    ...(isIsolated ? [] : [{ layer: 'user' as const, file: join(claudeHome, 'settings.json') }]),
   ]
 }
 

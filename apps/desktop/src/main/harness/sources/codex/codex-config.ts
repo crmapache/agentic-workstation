@@ -77,6 +77,8 @@ export type CodexSetup = {
   /** Действующие слои настроек: человек, поверх - проект, если ему доверяют. */
   layers: Toml[]
   project: CodexProject | null
+  /** Проект «только проектный харнес» (ADR 0319): слоя человека нет, его хуки одобряют в IDE. */
+  only: ScanContext['only']
 }
 
 /** Значение настройки по слоям: проект поверх человека; нигде не задано - null. */
@@ -180,15 +182,15 @@ const isTrusted = async (user: Toml, path: string): Promise<boolean> => {
 
 /** Настройки Codex и проект с его доверием - раз на скан, части читают уже готовое. */
 export const codexSetup = async (context: ScanContext): Promise<CodexSetup> => {
-  const { home, codexHome, projectPath } = context
+  const { home, codexHome, projectPath, only } = context
   const user = await readToml(join(codexHome, 'config.toml'))
 
-  if (!projectPath) return { home, codexHome, user, layers: [user], project: null }
+  if (!projectPath) return { home, codexHome, user, layers: [user], project: null, only: null }
 
   const markers = textsOf(user['project_root_markers']) ?? ROOT_MARKERS
   const [config, trusted, root] = await Promise.all([
     readToml(join(projectPath, '.codex', 'config.toml')),
-    isTrusted(user, projectPath),
+    only ? true : isTrusted(user, projectPath),
     rootOf(projectPath, markers),
   ])
 
@@ -196,7 +198,8 @@ export const codexSetup = async (context: ScanContext): Promise<CodexSetup> => {
     home,
     codexHome,
     user,
-    layers: trusted ? [user, config] : [user],
+    layers: only ? [config] : trusted ? [user, config] : [user],
     project: { path: projectPath, config, trusted, root },
+    only,
   }
 }

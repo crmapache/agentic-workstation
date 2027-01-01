@@ -49,6 +49,8 @@ export type SyncHost = {
   choice: () => ServiceAi
   /** Пустая своя папка вопроса: без хуков и правил чужого проекта. */
   cwd: string
+  /** Чей харнес описывают; общие уровни без проекта - null. */
+  projectPath: string | null
   /** Готовые карточки пачки: ключ → карточка. Зовётся после каждой пачки. */
   onCards: (cards: ReadonlyMap<string, HarnessCard>) => void
 }
@@ -80,6 +82,7 @@ export const describe = async (
       model: judgingModel(choice),
       effort: 'low',
       cwd: host.cwd,
+      projectPath: host.projectPath,
       timeoutMs: BATCH_ASK_MS,
       signal: AbortSignal.any([signal, AbortSignal.timeout(BATCH_ASK_MS)]),
     })

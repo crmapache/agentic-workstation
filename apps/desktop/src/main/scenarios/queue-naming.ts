@@ -43,7 +43,7 @@ export class QueueNaming {
       .join('\n')
     const title = await this.host
       .provider(this.host.service?.() ?? first.provider)
-      ?.suggestTitle(`Scenarios queued:\n${described}`)
+      ?.suggestTitle(`Scenarios queued:\n${described}`, queue.projectPath)
       .catch(() => null)
     const now = this.host.book.get(queueId)
 

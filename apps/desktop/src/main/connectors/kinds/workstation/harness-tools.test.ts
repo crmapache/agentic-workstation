@@ -45,6 +45,7 @@ const STATE: HarnessState = {
   language: 'en',
   pending: { added: 2, changed: 0 },
   sync: { status: 'idle' },
+  only: null,
 }
 
 const portsWith = (state: (path: string | null) => Promise<HarnessState>) =>
@@ -82,6 +83,33 @@ describe('list_harness', () => {
       expect.objectContaining({ name: 'adr', title: 'Decision log', summary: 'Writes ADRs' }),
       expect.objectContaining({ name: 'notion', notActiveInIde: 'ide-mcp' }),
     ])
+  })
+
+  it('says that the project uses only its own harness and whether HARNESS.md is approved', async () => {
+    const personal = item({ name: 'adr', inactive: { reason: 'project-only' } })
+    const only: HarnessState['only'] = {
+      isOn: true,
+      isBroken: false,
+      origin: null,
+      file: { status: 'changed', approvedAt: 1, hash: 'h', diff: [] },
+      codexHooks: [],
+    }
+    const on = portsWith(() => Promise.resolve({ ...STATE, items: [personal], only }))
+
+    expect(await tool?.run({}, on, call)).toMatchObject({
+      projectHarnessOnly: true,
+      harnessFile: 'HARNESS.md changed after the person approved it',
+      items: [{ name: 'adr', notActiveInIde: 'project-only' }],
+    })
+
+    const off = await tool?.run(
+      {},
+      portsWith(() => Promise.resolve(STATE)),
+      call,
+    )
+
+    expect(off).toMatchObject({ projectHarnessOnly: false })
+    expect(off).not.toHaveProperty('harnessFile')
   })
 
   it('finds by words of the card and narrows by kind', async () => {

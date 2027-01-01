@@ -77,12 +77,15 @@ export const projectInstructionItems = async (
       trigger: { type: 'always' },
     })
 
+    items.push(...found)
+    // Папок выше проекта в проекте без личного слоя Codex не читает: предела они не тратят.
+    if (setup.only && dirname(file) !== project.path) continue
+
     if (bytes > remaining) {
       for (const item of found) item.notes.push({ type: 'over-limit', limit })
     }
 
     remaining = Math.max(0, remaining - bytes)
-    items.push(...found)
   }
 
   return items

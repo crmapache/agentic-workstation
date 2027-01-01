@@ -1,5 +1,6 @@
 import type { AccountUsage } from '@shared/account-usage'
 import type { ModelInfo, HistoryEntry } from '@shared/conversation'
+import { isRecord } from '@shared/records'
 
 import {
   TURNS_PAGE,
@@ -38,6 +39,9 @@ export type CatalogHost = {
   onNotification?: ((method: string, params: unknown) => void) | undefined
 }
 
+/** Вход аккаунта: способ (`chatgpt`, `apikey`…) и токен; не вошли или не отдаётся - null. */
+export type CodexAuth = { method: string | null; token: string | null }
+
 /** Начатый вход через ChatGPT: id входа и ссылка, которую открыть в браузере. */
 export type CodexLogin = { loginId: string; authUrl: string }
 
@@ -67,6 +71,23 @@ export class CodexCatalog {
 
   async account(): Promise<CodexAccount | null | undefined> {
     return accountFromRead(await this.ask('account/read', { refreshToken: false }))
+  }
+
+  /**
+   * Токен входа этого аккаунта - процессу без своего `auth.json` (ADR 0319). isRefresh - прежний
+   * сервер уже не принял: обновляет его сам Codex. null - Codex не ответил.
+   */
+  async auth(isRefresh: boolean): Promise<CodexAuth | null> {
+    const reply = await this.ask('getAuthStatus', { includeToken: true, refreshToken: isRefresh })
+
+    if (!isRecord(reply)) return null
+
+    const { authMethod, authToken } = reply
+
+    return {
+      method: typeof authMethod === 'string' ? authMethod : null,
+      token: typeof authToken === 'string' ? authToken : null,
+    }
   }
 
   async usage(): Promise<AccountUsage> {

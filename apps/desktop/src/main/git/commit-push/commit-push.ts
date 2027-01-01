@@ -44,7 +44,10 @@ export const commitAndPush = async (
 
   if (!diff) return failed('nothing', 'There is nothing to commit.')
 
-  const written = await writeCommitMessage(host.ask, host.chain(), diff, host.dataDir)
+  const written = await writeCommitMessage(host.ask, host.chain(), diff, {
+    dataDir: host.dataDir,
+    projectPath: rootPath,
+  })
 
   if ('refusals' in written) return failed('message', written.refusals.join('\n'))
 

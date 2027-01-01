@@ -29,12 +29,13 @@ export const writeCommitMessage = async (
   ask: AskProvider,
   chain: readonly AiChoice[],
   diff: CommitDiff,
-  dataDir: string,
+  place: { dataDir: string; projectPath: string },
 ): Promise<CommitMessage> => {
   const answer = await askChain(ask, chain, {
     prompt: commitPrompt(diff),
     schema: COMMIT_MESSAGE_SCHEMA,
-    cwd: join(dataDir, 'commit-message'),
+    cwd: join(place.dataDir, 'commit-message'),
+    projectPath: place.projectPath,
     timeoutMs: ASK_MS,
     modelOf,
     read: commitMessageOf,

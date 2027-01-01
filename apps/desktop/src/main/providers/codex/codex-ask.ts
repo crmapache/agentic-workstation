@@ -3,6 +3,7 @@ import { mkdir } from 'node:fs/promises'
 import type { AskOnce, AskOnceResult } from '../run-stream/ask-once'
 import { jsonOf, toolsByServer } from '../run-stream/ask-once'
 import { CODEX_CLIENT } from '../../codex/codex.constants'
+import type { AppServerEvents } from '../../codex/app-server/app-server-process'
 import { AppServerProcess } from '../../codex/app-server/app-server-process'
 import { connectorArgs, GATEWAY_TOKEN_ENV } from '../../codex/conversation/codex-connectors'
 import { noBuiltInToolsArgs } from './codex-restrictions'
@@ -17,7 +18,7 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
  * она есть. Процесс гаснет, как только ответ пришёл, вышло время или человек отменил.
  */
 export const askCodexOnce = async (
-  host: Pick<CodexRunHost, 'cli' | 'userMcpServers' | 'version' | 'gateway'>,
+  host: Pick<CodexRunHost, 'cli' | 'userMcpServers' | 'version' | 'gateway' | 'isolation'>,
   accountId: string,
   ask: AskOnce,
 ): Promise<AskOnceResult> => {
@@ -27,8 +28,9 @@ export const askCodexOnce = async (
 
   await mkdir(ask.cwd, { recursive: true })
 
+  const policy = ask.projectPath === null ? null : host.isolation.policyOf(ask.projectPath)
   // Свои серверы человека выключаются поимённо: не прочитались - без вопроса их не выключить.
-  const userServers = await host.userMcpServers()
+  const userServers = policy ? [] : await host.userMcpServers()
 
   if (userServers === null) return { error: 'Codex MCP servers could not be read.' }
   // Отменили, пока искался CLI и читались серверы: процесс не нужен вовсе.
@@ -43,55 +45,66 @@ export const askCodexOnce = async (
   let said = ''
   let finish: (result: AskOnceResult) => void = () => undefined
   const done = new Promise<AskOnceResult>((resolve) => (finish = resolve))
-  const server = new AppServerProcess(
-    {
-      binary: cli.binary,
-      args: [
-        // Серверы шлюза - только с разрешёнными поимённо инструментами: чтение или допуск. Они
-        // же одобрены: спросить некого, а в never с песочницей только чтения Codex отказал бы
-        // всему без пометки «только чтение», и чтению из коннектора без пометок тоже (ADR 0131).
-        ...connectorArgs(launch?.servers ?? [], userServers, {
-          onlyTools: readable,
-          approved: true,
-        }),
-        // Автору сценария - чтение проекта командной строкой; остальным - ни команд, ни файлов.
-        ...(ask.readProject ? [] : noBuiltInToolsArgs()),
-        ...(ask.tools?.web ? ['-c', 'web_search="live"'] : []),
-      ],
-      cwd: ask.cwd,
-      env: launch ? { ...cli.env, [GATEWAY_TOKEN_ENV]: launch.token } : cli.env,
-      client: { ...CODEX_CLIENT, version: host.version() },
+  // Серверы шлюза - только с разрешёнными поимённо инструментами: чтение или допуск. Они
+  // же одобрены: спросить некого, а в never с песочницей только чтения Codex отказал бы
+  // всему без пометки «только чтение», и чтению из коннектора без пометок тоже (ADR 0131).
+  const connectorOptions = { onlyTools: readable, approved: true }
+  const args = [
+    // Автору сценария - чтение проекта командной строкой; остальным - ни команд, ни файлов.
+    ...(ask.readProject ? [] : noBuiltInToolsArgs()),
+    ...(ask.tools?.web ? ['-c', 'web_search="live"'] : []),
+  ]
+  let server: AppServerProcess | null = null
+  const events: AppServerEvents = {
+    onNotification: (method, params) => {
+      const body = isRecord(params) ? params : {}
+      const item = isRecord(body['item']) ? body['item'] : {}
+
+      if (method === 'item/completed' && item['type'] === 'agentMessage') {
+        said = typeof item['text'] === 'string' ? item['text'] : said
+      }
+
+      if (method !== 'turn/completed') return
+
+      const turn = isRecord(body['turn']) ? body['turn'] : {}
+      const error = isRecord(turn['error']) ? turn['error']['message'] : null
+      finish(
+        turn['status'] === 'completed' && said
+          ? { text: said, output: jsonOf(said) }
+          : { error: typeof error === 'string' ? error : 'Codex did not answer.' },
+      )
     },
-    {
-      onNotification: (method, params) => {
-        const body = isRecord(params) ? params : {}
-        const item = isRecord(body['item']) ? body['item'] : {}
-
-        if (method === 'item/completed' && item['type'] === 'agentMessage') {
-          said = typeof item['text'] === 'string' ? item['text'] : said
-        }
-
-        if (method !== 'turn/completed') return
-
-        const turn = isRecord(body['turn']) ? body['turn'] : {}
-        const error = isRecord(turn['error']) ? turn['error']['message'] : null
-        finish(
-          turn['status'] === 'completed' && said
-            ? { text: said, output: jsonOf(said) }
-            : { error: typeof error === 'string' ? error : 'Codex did not answer.' },
-        )
-      },
-      // Вопросов в только чтении без вопросов не бывает; если всё же спросит - отказ.
-      onServerRequest: (id) => server.respondError(id, -32601, 'No questions in a one-shot ask'),
-      onExit: (_code, tail) => finish({ error: tail.trim().split('\n').at(-1) || 'Codex exited.' }),
-    },
-  )
+    // Вопросов в только чтении без вопросов не бывает; если всё же спросит - отказ.
+    onServerRequest: (id) => server?.respondError(id, -32601, 'No questions in a one-shot ask'),
+    onExit: (_code, tail) => finish({ error: tail.trim().split('\n').at(-1) || 'Codex exited.' }),
+  }
   const timer = setTimeout(() => finish({ error: 'Codex took too long to answer.' }), ask.timeoutMs)
   const cancel = () => finish({ error: 'cancelled' })
 
   ask.signal?.addEventListener('abort', cancel, { once: true })
 
   try {
+    server = policy
+      ? await host.isolation.open({
+          policy,
+          cwd: ask.cwd,
+          accountId,
+          connectors: launch,
+          connectorOptions,
+          args,
+          events,
+        })
+      : new AppServerProcess(
+          {
+            binary: cli.binary,
+            args: [...connectorArgs(launch?.servers ?? [], userServers, connectorOptions), ...args],
+            cwd: ask.cwd,
+            env: launch ? { ...cli.env, [GATEWAY_TOKEN_ENV]: launch.token } : cli.env,
+            client: { ...CODEX_CLIENT, version: host.version() },
+          },
+          events,
+        )
+
     const model = ask.model || null
     const reply = await server.request('thread/start', {
       cwd: ask.cwd,
@@ -119,7 +132,7 @@ export const askCodexOnce = async (
   } finally {
     clearTimeout(timer)
     ask.signal?.removeEventListener('abort', cancel)
-    void server.stop()
+    void server?.stop()
     own?.release()
   }
 }

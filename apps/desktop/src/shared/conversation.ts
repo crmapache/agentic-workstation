@@ -4,6 +4,7 @@ import type { MessageDraft } from './message-draft'
 import type { PanelCapabilities } from './panel-capabilities'
 import type { ModelNote, FastReport, CarryOnPlan, ConversationMods } from './panel-extras'
 import type { PanelPrefs } from './panel-prefs'
+import type { HarnessRefusalCode } from './project-harness'
 
 /**
  * Разговоры панелей провайдеров (Claude Code, Codex, открытые модели): вкладки правой панели,
@@ -162,8 +163,14 @@ export type ConversationUsage = {
  * Почему разговор не начинается - код, текст окно берёт из i18n: нет CLI, папка проекта
  * пропала, процесс не поднялся (start-failed - сбой подготовки, подробности в журнале IDE).
  * Папке проекта IDE доверяет всегда (ADR 0126) - вопроса о доверии нет.
+ * harness-refused - в проекте «только проектный харнес» личное отрезать не вышло (ADR 0319),
+ * причина - в refusal: полный уровень взамен не поднимается.
  */
-export type ConversationError = 'cli-not-found' | 'project-missing' | 'start-failed'
+export type ConversationError =
+  'cli-not-found' | 'project-missing' | 'start-failed' | 'harness-refused'
+
+/** Почему запуск в проекте «только проектный харнес» не состоялся, и слова самого сбоя. */
+export type ConversationRefusal = { code: HarnessRefusalCode; detail: string }
 
 /**
  * Откуда форк: разговор-источник и строка его транскрипта, до которой форк несёт
@@ -283,6 +290,13 @@ export type Conversation = {
   workStartedAt: number | null
   workPausedMs: number
   error: ConversationError | null
+  /** Подробность harness-refused; прочие ошибки - без неё. */
+  refusal?: ConversationRefusal | undefined
+  /**
+   * Последний процесс разговора шёл без личного слоя человека (ADR 0319). Нет поля - ещё не
+   * поднимался или поднимался до этой настройки: с полным харнесом.
+   */
+  harnessOnly?: boolean | undefined
   /** Форк другого разговора. Пока форк не родился (нет транскрипта), CLI поднимает его от источника. */
   fork: ForkOrigin | null
   /** Последнее изменение (мс). */

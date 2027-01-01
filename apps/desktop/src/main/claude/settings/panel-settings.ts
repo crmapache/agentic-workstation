@@ -24,6 +24,8 @@ export class PanelSettings {
   constructor(
     host: ToolsHost,
     private readonly onChange: () => void,
+    /** Отрезан ли в проекте слой настроек человека (ADR 0319). */
+    private readonly isIsolated: (projectPath: string) => boolean,
   ) {
     this.config = new ClaudeConfigDesk(host)
   }
@@ -40,18 +42,20 @@ export class PanelSettings {
 
     if (mode !== 'bypassPermissions') return mode
 
-    const home = await claudeHome()
-
-    return allowedPinnedMode(mode, await isBypassDisabled(projectPath, home))
+    return allowedPinnedMode(mode, await this.isBypassDisabled(projectPath))
   }
 
   /** Режим новой вкладки по настройкам CLI. */
   async defaultMode(projectPath: string): Promise<PermissionMode> {
-    return defaultPermissionMode(projectPath, await claudeHome())
+    return defaultPermissionMode(projectPath, await claudeHome(), this.isIsolated(projectPath))
   }
 
   /** Что файлы настроек проекта значат для экранов: запрещён ли режим без вопросов. */
   async projectInfo(projectPath: string): Promise<ProjectClaudeSettings> {
-    return { bypassDisabled: await isBypassDisabled(projectPath, await claudeHome()) }
+    return { bypassDisabled: await this.isBypassDisabled(projectPath) }
+  }
+
+  private async isBypassDisabled(projectPath: string): Promise<boolean> {
+    return isBypassDisabled(projectPath, await claudeHome(), this.isIsolated(projectPath))
   }
 }

@@ -18,6 +18,9 @@ import type { ConnectorsService } from './connectors/connectors-service'
 import { broadcast } from './ipc/broadcast'
 import { kimiAgent } from './kimi/kimi-agent'
 import { OpenModelsService } from './opencode/opencode-service'
+import type { ProjectHarnessParts } from './project-harness/harness-desk'
+import { HarnessDesk } from './project-harness/harness-desk'
+import { loadHarnessRuntime } from './project-harness/harness-runtime'
 import type { SoundsService } from './sounds/sounds-service'
 import { ELECTRON_CIPHER } from './storage/electron-cipher'
 import { JsonFile } from './storage/json-file'
@@ -80,6 +83,8 @@ export type ProviderPanels = {
   byProvider: Record<ProviderId, ProviderPanel>
   /** Каналы agent:* находят панель по провайдеру. */
   registry: PanelRegistry
+  /** «Только проектный харнес» (ADR 0319): прогонам, проверкам заданий и виду Harness. */
+  projectHarness: ProjectHarnessParts
 }
 
 /** Связи коннекторов панели, которая берёт ключ шлюза в памяти (всё, кроме Claude Code). */
@@ -116,6 +121,9 @@ export const startProviderPanels = async (options: {
 }): Promise<ProviderPanels> => {
   const { userData, sounds, observers } = options
   const registry = new PanelRegistry()
+  // Проекты «только проектный харнес» (ADR 0319) - до первого процесса любого провайдера.
+  const runtime = await loadHarnessRuntime(userData)
+  const { harness } = runtime
 
   /** События панели любого провайдера: окну с провайдером, наблюдателям, звук - если не выключен. */
   const panelEvents = (provider: ProviderId) => ({
@@ -140,6 +148,7 @@ export const startProviderPanels = async (options: {
       file: new JsonFile<StoredAccounts>(join(userData, 'claude-accounts.json')),
       dir: join(userData, 'claude-accounts'),
     },
+    runtime,
   )
   const codexAccounts = await CodexAccounts.load(
     new JsonFile<StoredCodexAccounts>(join(userData, 'codex-accounts.json')),
@@ -150,7 +159,7 @@ export const startProviderPanels = async (options: {
     { ...panelEvents('codex'), openUrl: (url) => openExternalWeb(url) },
     options.version,
     codexAccounts,
-    userData,
+    runtime,
   )
   // Подключения моделей зовут панель, когда поменялись, а панель держит их: связь - через let.
   let openModels: OpenModelsService | null = null
@@ -170,6 +179,7 @@ export const startProviderPanels = async (options: {
     },
     connections,
     join(userData, 'opencode'),
+    harness,
   )
 
   const antigravityRoot = join(userData, 'antigravity')
@@ -180,6 +190,7 @@ export const startProviderPanels = async (options: {
       agent: antigravityAgent(antigravityRoot),
       capabilities: ANTIGRAVITY_CAPABILITIES,
       root: antigravityRoot,
+      harness,
       version: options.version,
       accountFile: new JsonFile<StoredAcpAccount>(join(antigravityRoot, 'account.json')),
     },
@@ -192,6 +203,7 @@ export const startProviderPanels = async (options: {
       agent: kimiAgent(kimiRoot),
       capabilities: KIMI_CAPABILITIES,
       root: kimiRoot,
+      harness,
       version: options.version,
       accountFile: new JsonFile<StoredAcpAccount>(join(kimiRoot, 'account.json')),
     },
@@ -217,6 +229,12 @@ export const startProviderPanels = async (options: {
   }
 
   for (const id of PROVIDER_IDS) registry.add(id, byProvider[id].panel)
+  // Харнес проекта поменяли: живой процесс доводит ход, а следующий поднимается уже по-новому.
+  harness.onChange((root) => {
+    for (const id of PROVIDER_IDS) {
+      byProvider[id].panel.restartIn((path) => harness.ownerOf(path) === root)
+    }
+  })
   // Вопрос сбоку (/btw): цепочка вкладки - окну событием, ответы приходят сами.
   claude.panel.aside.onChange = (view) => broadcast('claudePanel:aside', view)
   // Разговор удалён насовсем (ADR 0155): окно забывает его черновик, закреплённое и ленту.
@@ -224,7 +242,21 @@ export const startProviderPanels = async (options: {
     broadcast('agent:deleted', { provider, conversationIds }),
   )
 
-  return { claude, codex, antigravity, kimi, openModels, byProvider, registry }
+  const harnessDesk = new HarnessDesk({
+    harness,
+    codexHooks: (policy) => codex.isolation.hooks(policy),
+  })
+
+  return {
+    claude,
+    codex,
+    antigravity,
+    kimi,
+    openModels,
+    byProvider,
+    registry,
+    projectHarness: { policies: harness, desk: harnessDesk },
+  }
 }
 
 /**

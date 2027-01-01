@@ -90,17 +90,21 @@ export const serviceGoalChecks = (
   readTools: (projectPath: string) => string[],
 ): GoalChecker => {
   const ask = serviceAsk(host)
-  const base = (signal: AbortSignal): Pick<AskOnce, 'model' | 'effort' | 'cwd' | 'signal'> => ({
+  const base = (
+    projectPath: string,
+    signal: AbortSignal,
+  ): Pick<AskOnce, 'model' | 'effort' | 'cwd' | 'projectPath' | 'signal'> => ({
     model: modelsOf(host).check,
     effort: 'low',
     cwd: join(host.dataDir, 'goal-checks'),
+    projectPath,
     signal,
   })
 
   return {
     judge: async (input, signal) => {
       const answer = await ask({
-        ...base(signal),
+        ...base(input.projectPath, signal),
         prompt: judgePrompt(input),
         schema: JUDGE_SCHEMA,
         timeoutMs: JUDGE_MS,
@@ -116,7 +120,7 @@ export const serviceGoalChecks = (
     },
     look: async (input, signal) => {
       const answer = await ask({
-        ...base(signal),
+        ...base(input.projectPath, signal),
         prompt: lookPrompt(input),
         schema: LOOK_SCHEMA,
         timeoutMs: LOOK_MS,
@@ -145,7 +149,7 @@ export const serviceGoalChecks = (
  */
 export const serviceAuthorAsk =
   (host: ServiceWorkHost): TaskAuthorHost['ask'] =>
-  async (prompt, schema, signal): Promise<AuthorAnswer> => {
+  async (prompt, schema, signal, projectPath): Promise<AuthorAnswer> => {
     const timeout = AbortSignal.timeout(AUTHOR_MS)
     const answer = await serviceAsk(host)({
       prompt,
@@ -153,6 +157,7 @@ export const serviceAuthorAsk =
       model: modelsOf(host).author,
       effort: 'medium',
       cwd: join(host.dataDir, 'task-author'),
+      projectPath,
       timeoutMs: AUTHOR_MS + CLI_GRACE_MS,
       signal: AbortSignal.any([signal, timeout]),
     })

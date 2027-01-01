@@ -10,6 +10,16 @@
   line-height: var(--line-height-snug);
 }
 
+// Слова самого сбоя - что именно не вышло.
+.detail {
+  margin-top: var(--space-2);
+  color: var(--color-fg-subtle);
+  font-size: var(--font-size-xs);
+  line-height: var(--line-height-snug);
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
 .actions {
   display: flex;
   gap: var(--space-1-5);

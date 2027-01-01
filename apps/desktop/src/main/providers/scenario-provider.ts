@@ -56,8 +56,8 @@ export type ScenarioProvider = {
   /** Модель и усилие новой вкладки - на них идут пустые поля сценария. */
   defaults: () => { model: string; effort: string }
   accounts: EngineAccounts
-  /** Короткое имя работы по её описанию; null - модель не ответила. */
-  suggestTitle: (description: string) => Promise<string | null>
+  /** Короткое имя работы проекта по её описанию; null - модель не ответила. */
+  suggestTitle: (description: string, projectPath: string) => Promise<string | null>
   /** Модель пишет черновик сценария по фразе; сохраняет его человек. */
   draft: (
     projectPath: string,

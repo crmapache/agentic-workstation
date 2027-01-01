@@ -85,16 +85,24 @@ export const pluginShelves = async (projectPath: string, home: string): Promise<
       prefix: `${name}:`,
     }))
 
+const projectShelf = (projectPath: string): CommandShelf => ({
+  commands: join(projectPath, '.claude', 'commands'),
+  skills: join(projectPath, '.claude', 'skills'),
+  prefix: '',
+})
+
+/** Полки проекта «только проектный харнес» (ADR 0319): свои команды и скиллы IDE. */
+export const isolatedShelves = (projectPath: string, ideSkills: string): CommandShelf[] => [
+  projectShelf(projectPath),
+  { commands: join(ideSkills, '..', 'commands'), skills: ideSkills, prefix: '' },
+]
+
 /** Все полки проекта по старшинству. */
 export const commandShelves = async (
   projectPath: string,
   home: string,
 ): Promise<CommandShelf[]> => [
-  {
-    commands: join(projectPath, '.claude', 'commands'),
-    skills: join(projectPath, '.claude', 'skills'),
-    prefix: '',
-  },
+  projectShelf(projectPath),
   { commands: join(home, 'commands'), skills: join(home, 'skills'), prefix: '' },
   ...(await pluginShelves(projectPath, home)),
 ]

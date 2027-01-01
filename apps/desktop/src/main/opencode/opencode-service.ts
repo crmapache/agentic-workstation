@@ -1,5 +1,4 @@
 import { homedir } from 'node:os'
-import { join } from 'node:path'
 
 import type { AccountsState } from '@shared/accounts'
 import type { CliStatus, ModelInfo, AgentPanelState } from '@shared/conversation'
@@ -11,6 +10,8 @@ import type { PanelPrefs, ConversationCall } from '@shared/panel-prefs'
 import type { TaskInstructions } from '@shared/tasks'
 import type { OpenModelsConnections } from '@shared/ipc/open-models.contract'
 
+import type { HarnessPolicies } from '../project-harness/project-harness'
+import { providerHarness } from '../project-harness/provider-harness'
 import type { JsonFile } from '../storage/json-file'
 import { makeThumbnail } from '../agents/images/thumbnail'
 import type { PanelDriver } from '../agents/panel/agent-panel'
@@ -39,6 +40,7 @@ import { forkOpenCode } from './conversation/opencode-fork'
 import { openCodeLaunch } from './conversation/opencode-launch'
 import { isSessionOf } from './conversation/session-place'
 import type { OpenCodeDirs } from './server/opencode-server'
+import { openCodeDirs } from './server/opencode-server'
 
 export type OpenModelsEvents = {
   onState: (state: AgentPanelState) => void
@@ -98,6 +100,7 @@ export class OpenModelsService extends AgentPanel {
     private readonly events: OpenModelsEvents,
     readonly models: ModelConnections,
     private readonly root: string,
+    private readonly policies: HarnessPolicies,
   ) {
     super(stored, file, { onState: events.onState, onCall: events.onCall })
     this.prefs = stored.prefs
@@ -110,9 +113,10 @@ export class OpenModelsService extends AgentPanel {
     events: OpenModelsEvents,
     models: ModelConnections,
     root: string,
+    policies: HarnessPolicies,
   ): Promise<OpenModelsService> {
     const stored = parseStoredPanel(await file.read(), panelRules(OPENCODE_CAPABILITIES, true))
-    const service = new OpenModelsService(stored, file, events, models, root)
+    const service = new OpenModelsService(stored, file, events, models, root, policies)
 
     void service.refresh()
 
@@ -245,12 +249,7 @@ export class OpenModelsService extends AgentPanel {
 
   /** Свои папки OpenCode у IDE: конфиг, база разговоров (общая у всех процессов), кеш. */
   private dirs(): OpenCodeDirs {
-    return {
-      config: join(this.root, 'config'),
-      data: join(this.root, 'data'),
-      state: join(this.root, 'state'),
-      cache: join(this.root, 'cache'),
-    }
+    return openCodeDirs(this.root)
   }
 
   override shutdown(): Promise<void> {
@@ -325,6 +324,7 @@ export class OpenModelsService extends AgentPanel {
 
   protected readonly host: OpenCodeHost = {
     driver: openCodeDriver(() => this.host),
+    harness: providerHarness('opencode', () => this.policies),
     cli: () => locateOpenCodeCli(),
     onFeedPatch: (patch) => this.events.onFeed(patch),
     dirs: () => this.dirs(),

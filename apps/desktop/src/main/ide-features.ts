@@ -22,6 +22,7 @@ import type { InboxLink } from './inbox/inbox-agent'
 import { inboxCards } from './inbox/inbox-cards'
 import { broadcast } from './ipc/broadcast'
 import { startLiveView } from './live-view/live-setup'
+import type { ProjectHarnessParts } from './project-harness/harness-desk'
 import { ProviderWatch } from './providers/provider-registry'
 import type { ScenarioProvider } from './providers/scenario-provider'
 import { wireDesk, gitSources } from './remote/desk-sources'
@@ -83,6 +84,8 @@ export const startIdeFeatures = async (setup: {
   updates: UpdateService
   /** Статус git открытых проектов: изменения проекта телефону (ADR 0261). */
   gitStatus: GitStatusService
+  /** «Только проектный харнес» (ADR 0319): виду Harness и проверкам заданий. */
+  projectHarness: ProjectHarnessParts
 }): Promise<IdeFeatures> => {
   const { workspace, claude } = setup
   const taps: ScenarioTaps = { onQueues: () => undefined, onRun: () => undefined }
@@ -169,6 +172,7 @@ export const startIdeFeatures = async (setup: {
     getWindow: setup.getWindow,
     silent: setup.silent,
     inboxLink: setup.inboxLink,
+    projectHarness: setup.projectHarness.policies,
     onTasks: () => remote.tasksChanged(),
     onInboxArrived: (item) => remote.inboxArrived(item),
     onInboxChanged: () => remote.inboxChanged(),
@@ -277,6 +281,7 @@ export const startIdeFeatures = async (setup: {
     voice,
     calendar,
     harness,
+    projectHarness: setup.projectHarness,
     synced,
     attachments,
     live,

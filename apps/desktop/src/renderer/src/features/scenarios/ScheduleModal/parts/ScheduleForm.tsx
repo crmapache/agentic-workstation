@@ -18,7 +18,7 @@ import type { ScheduleFormProps } from '../ScheduleModal.types'
 import { schedulable } from '../ScheduleModal.utils'
 import { WEEKDAYS, weekdayName } from '../../scenarios-hours.utils'
 import { providerChoices } from '../../../../lib/provider-choices'
-import { useProviders } from '../../../../state/providers.queries'
+import { useProjectProviders } from '../../../../state/project-harness.queries'
 import { HourPicker } from './HourPicker'
 import { InputFields } from './InputFields'
 import { ScenarioPicker } from './ScenarioPicker'
@@ -30,7 +30,7 @@ import { ScenarioPicker } from './ScenarioPicker'
  */
 export const ScheduleForm = (props: ScheduleFormProps) => {
   const { t } = useTranslation()
-  const providers = useProviders().data ?? []
+  const providers = useProjectProviders()
   const when = useScheduleForm(props)
   const { form, scenario } = when
   const title = t('scenarios.schedule.form.title')

@@ -6,7 +6,7 @@ import type { ScenarioScope } from '@shared/scenarios'
 import { AiRuns } from '../../agents/ai-runs'
 import { cliHelp } from '../../claude/cli/cli-help'
 import type { ClaudeCli } from '../../claude/cli/cli-locator'
-import { commandShelves } from '../../claude/composer/command-shelves'
+import type { CommandShelf } from '../../claude/composer/command-scan'
 import { runCli } from '../../claude/tools/cli-run'
 import { authorBody, AUTHOR_SYSTEM_PROMPT } from '../../scenarios/author/author-instructions'
 import { atTheFloor, readAuthorOutput } from '../../scenarios/author/author-parse'
@@ -20,7 +20,8 @@ const FALLBACK_MODEL = 'sonnet'
 export type AuthorHost = {
   /** CLI на выбранном аккаунте: писать сценарий оплачивает тот, на ком он пойдёт. */
   cli: () => Promise<ClaudeCli | null>
-  home: () => Promise<string>
+  /** Полки скиллов и команд проекта: без личного слоя - только его (ADR 0319). */
+  shelves: (projectPath: string) => Promise<CommandShelf[]>
   /** Модель и усилие новой вкладки - выбор человека уважается вверх от пола. */
   defaults: () => { model: string; effort: string }
 }
@@ -73,8 +74,7 @@ export class ScenarioAuthor {
 
     if (!help.includes('--tools')) return { ok: false, error: 'outdated', cancelled: false }
 
-    const home = await this.host.home()
-    const shelves = await commandShelves(projectPath, home)
+    const shelves = await this.host.shelves(projectPath)
     const skills = await authorSkills(shelves)
 
     if (this.runs.isCancelled(draftId)) return cancelled()

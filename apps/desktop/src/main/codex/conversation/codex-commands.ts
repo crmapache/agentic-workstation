@@ -1,5 +1,9 @@
 import type { SlashCommand } from '@shared/conversation'
 
+import type { CodexCatalog } from '../catalog/codex-catalog'
+import type { CodexIsolation } from '../isolation/codex-isolation'
+import type { ProjectCommands } from '../../agents/panel/project-commands'
+
 /** Навык Codex (`skills/list`): имя для «/», путь - для элемента ввода `skill`. */
 export type CodexSkill = { name: string; path: string; description: string }
 
@@ -62,3 +66,25 @@ export const skillItem = ({ name, path }: CodexSkill) => ({ type: 'skill', name,
 /** То же словами - агенту у хозяина (ADR 0309): файл лежит у гостя, и читает его он своими руками. */
 export const skillRequest = ({ name, path }: CodexSkill): string =>
   `Use the skill "${name}": read ${path} first and follow it.`
+
+/** Откуда навыки проекта до первого хода: процесс-каталог и то, отрезан ли в проекте личный слой. */
+type SkillSource = {
+  readonly journals: Pick<CodexCatalog, 'skills'>
+  readonly isolation: Pick<CodexIsolation, 'isIsolated'>
+}
+
+/**
+ * Навыки проекта - командами «/», не дожидаясь первого хода; сессия потом обновит их сама. Каталог
+ * видит и личные навыки: проекту без личного слоя (ADR 0319) их назовёт его первый процесс.
+ */
+export const learnSkills = async (
+  { journals, isolation }: SkillSource,
+  commands: Pick<ProjectCommands, 'set'>,
+  projectPath: string,
+): Promise<void> => {
+  if (isolation.isIsolated(projectPath)) return
+
+  const skills = skillsFromList(await journals.skills(projectPath))
+
+  if (skills.length > 0) commands.set(projectPath, skillCommands(skills))
+}

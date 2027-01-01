@@ -5,7 +5,7 @@ import styles from '../EditorModal.module.scss'
 import type { HeadPaneProps } from '../EditorModal.types'
 import { retryOptions } from '../EditorModal.utils'
 import { providerChoices } from '../../../../lib/provider-choices'
-import { useProviders } from '../../../../state/providers.queries'
+import { useProjectProviders } from '../../../../state/project-harness.queries'
 import { ChoicePicker } from './ChoicePicker'
 import { LongField } from './LongField'
 import { RunsOn } from './RunsOn'
@@ -17,7 +17,7 @@ import { RunsOn } from './RunsOn'
  */
 export const HeadPane = ({ head, onHead, onProvider }: HeadPaneProps) => {
   const { t } = useTranslation()
-  const providers = useProviders().data ?? []
+  const providers = useProjectProviders()
   const { provider } = useEditorProvider()
 
   return (

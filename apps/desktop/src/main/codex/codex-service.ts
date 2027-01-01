@@ -5,6 +5,8 @@ import type { FeedPatch } from '@shared/conversation-feed'
 import { CODEX_CAPABILITIES } from '@shared/panel-capabilities'
 import type { PanelPrefs, ConversationCall } from '@shared/panel-prefs'
 
+import type { HarnessRuntime } from '../project-harness/harness-runtime'
+import { providerHarness } from '../project-harness/provider-harness'
 import type { JsonFile } from '../storage/json-file'
 import { draftTitle } from '../agents/conversation/conversation.utils'
 import { makeThumbnail } from '../agents/images/thumbnail'
@@ -28,12 +30,14 @@ import { CodexCatalog } from './catalog/codex-catalog'
 import { eraseCodexThread } from './catalog/thread-erase'
 import type { CodexCli } from './cli/codex-locator'
 import { locateCodexCli } from './cli/codex-locator'
-import { skillCommands, skillsFromList } from './conversation/codex-commands'
+import { learnSkills } from './conversation/codex-commands'
 import { readUserServers } from './conversation/codex-connectors'
 import type { CodexHost } from './conversation/codex-conversation'
 import { codexDriver } from './conversation/codex-driver'
 import { forkSessionFor } from './conversation/codex-fork'
 import { codexTitles, saveThreadName } from './conversation/codex-title'
+import type { CodexIsolation } from './isolation/codex-isolation'
+import { codexIsolationOf } from './isolation/codex-isolation-setup'
 
 export type CodexEvents = {
   onState: (state: AgentPanelState) => void
@@ -66,6 +70,8 @@ export class CodexService extends AgentPanel {
   readonly sharing: CodexSharing
   /** Каталог журналов этого компьютера: история, имена, прогоны. */
   readonly journals: CodexCatalog
+  /** Codex без личного слоя - вкладкам, прогонам и служебным вопросам проекта (ADR 0319). */
+  readonly isolation: CodexIsolation
   /** Модели своего аккаунта: в меню могут стоять модели хозяина чужого, а прогоны идут на своём. */
   private ownModels: ModelInfo[] = []
 
@@ -75,8 +81,8 @@ export class CodexService extends AgentPanel {
     private readonly events: CodexEvents,
     private readonly version: string,
     accounts: CodexAccounts,
-    /** Папка данных IDE: в ней пустая папка разовых вопросов (имя вкладки, codex-title.ts). */
-    readonly dataDir: string,
+    /** Данные IDE: в них пустая папка разовых вопросов (имя вкладки, codex-title.ts). */
+    readonly place: HarnessRuntime,
   ) {
     super(stored, file, { onState: events.onState, onCall: events.onCall })
     this.prefs = stored.prefs
@@ -93,7 +99,7 @@ export class CodexService extends AgentPanel {
 
     const settle = () => this.desk.sharedChanged()
 
-    this.sharing = new CodexSharing(accounts, settle, () => this.refresh(), dataDir)
+    this.sharing = new CodexSharing(accounts, settle, () => this.refresh(), place.dataDir)
     this.desk = new CodexAccountDesk(accounts, {
       catalog: this.catalog,
       catalogFor: (accountId, onNotice) => this.catalogOf(accountId, onNotice),
@@ -103,6 +109,11 @@ export class CodexService extends AgentPanel {
       cliFound: () => this.cliStatus === 'found',
       shared: this.sharing.accounts,
     })
+    this.isolation = codexIsolationOf(place, version, {
+      own: () => accounts.own,
+      journals: this.journals,
+      catalogOf: (accountId) => this.catalogOf(accountId, () => undefined),
+    })
     this.restore(stored)
   }
 
@@ -111,10 +122,10 @@ export class CodexService extends AgentPanel {
     events: CodexEvents,
     version: string,
     accounts: CodexAccounts,
-    dataDir: string,
+    runtime: HarnessRuntime,
   ): Promise<CodexService> {
     const stored = parseStoredPanel(await file.read(), panelRules(CODEX_CAPABILITIES, true))
-    const service = new CodexService(stored, file, events, version, accounts, dataDir)
+    const service = new CodexService(stored, file, events, version, accounts, runtime)
 
     void service.refresh()
 
@@ -246,7 +257,9 @@ export class CodexService extends AgentPanel {
   override shutdown(): Promise<void> {
     if (this.usageTimer) clearTimeout(this.usageTimer)
 
-    return super.shutdown(Promise.all([this.catalog.dispose(), this.journals.dispose()]))
+    return super.shutdown(
+      Promise.all([this.catalog.dispose(), this.journals.dispose(), this.isolation.dispose()]),
+    )
   }
 
   /** Уведомления процесса-каталога: конец входа, смена входа, лимиты. */
@@ -263,6 +276,7 @@ export class CodexService extends AgentPanel {
   private async afterAccountChange(): Promise<void> {
     this.catalog.reset()
     this.journals.reset()
+    this.isolation.reset()
     // Прогоны переезжают сразу, не дожидаясь каталога: свой процесс они поднимают сами.
     this.accountFollowers.tell()
     // До каталога: пока он поднимается, свободная вкладка отдала бы сообщение прежнему аккаунту.
@@ -294,19 +308,13 @@ export class CodexService extends AgentPanel {
     return this.journals.turns(threadId, cursor)
   }
 
-  /** Навыки проекта через каталог - командами «/»; сессия потом обновит их сама. */
-  private async learnSkills(projectPath: string): Promise<void> {
-    const skills = skillsFromList(await this.journals.skills(projectPath))
-
-    if (skills.length > 0) this.commands.set(projectPath, skillCommands(skills))
-  }
-
   /** Что прогонам сценариев и заданий нужно от панели Codex (providers/codex). */
   get forRuns(): CodexRunFacts {
     return {
       cli: (accountId) => this.locate(accountId),
       gateway: (projectPath, ideServers) => this.connectors.configFor(projectPath, ideServers),
       userMcpServers: async () => readUserServers(await this.locate()),
+      isolation: this.isolation,
       version: () => this.version,
       models: () => this.ownModels,
       turns: (threadId, cursor) => this.turns(threadId, cursor),
@@ -331,7 +339,7 @@ export class CodexService extends AgentPanel {
     driver: codexDriver(() => this.host),
     cli: () => this.locate(),
     remote: (place) => this.sharing.agent(place),
-    harness: (projectPath) => this.sharing.harness(projectPath),
+    guestHarness: (projectPath) => this.sharing.harness(projectPath),
     onFeedPatch: (patch) => this.events.onFeed(patch),
     version: () => this.version,
     model: (id) => this.models.find((model) => (id ? model.value === id : model.isDefault)) ?? null,
@@ -340,6 +348,8 @@ export class CodexService extends AgentPanel {
     connectors: (projectPath) => this.connectors.configFor(projectPath),
     // Спрашиваются при каждом запуске: человек мог добавить сервер в терминале.
     userMcpServers: async () => (await readUserServers(await this.locate())) ?? [],
+    isolation: () => this.isolation,
+    harness: providerHarness('codex', () => this.isolation),
     titles: codexTitles(this),
     onChange: () => this.persist.changed(),
     onCommands: (projectPath, commands) => this.commands.set(projectPath, commands),
@@ -372,7 +382,7 @@ export class CodexService extends AgentPanel {
     defaultMode: () => Promise.resolve('acceptEdits'),
     newTabPrefs: () => Promise.resolve(this.prefs),
     // Вкладку открыли: навыки проекта - в подсказку «/», не дожидаясь первого хода.
-    feedLoaded: (runtime) => void this.learnSkills(runtime.meta.projectPath),
+    feedLoaded: ({ meta }) => void learnSkills(this, this.commands, meta.projectPath),
     recheckCli: async () => {
       await this.refresh()
 

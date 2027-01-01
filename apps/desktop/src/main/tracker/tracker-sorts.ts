@@ -95,6 +95,7 @@ export const trackerSorts = (host: TrackerSortsHost) => {
       ),
       schema: SORT_SCHEMA,
       cwd: host.cwd,
+      projectPath: ask.projectPath,
       timeoutMs: ASK_MS,
       signal,
       read: (output) => sortAnswerOf(output, before.group.tasks),

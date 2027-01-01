@@ -1,3 +1,4 @@
+import type { ProjectHarnessView } from './project-harness'
 import type { ProviderId } from './providers'
 
 /**
@@ -56,7 +57,8 @@ export type HarnessTrigger =
  * Почему элемент лежит на диске, но в разговорах IDE не работает: IDE отдаёт MCP только своими
  * коннекторами (ADR 0029); IDE поднимает провайдера со своей папкой настроек; провайдер в IDE
  * этого не умеет (промпты Codex); папке проекта провайдер не доверяет; выключен в настройках;
- * перекрыт одноимённым элементом другого уровня.
+ * перекрыт одноимённым элементом другого уровня; проект работает только со своим харнесом, и
+ * личное в нём отрезано (project-only) или провайдер выключен целиком (provider-off, ADR 0319).
  */
 export type HarnessInactive =
   | { reason: 'ide-mcp' }
@@ -64,6 +66,8 @@ export type HarnessInactive =
   | { reason: 'ide-unsupported' }
   | { reason: 'untrusted' }
   | { reason: 'disabled' }
+  | { reason: 'project-only' }
+  | { reason: 'provider-off' }
   | { reason: 'shadowed'; by: HarnessLevel }
 
 /**
@@ -137,6 +141,8 @@ export type HarnessState = {
   language: HarnessLanguage
   pending: HarnessPending
   sync: HarnessSync
+  /** «Только проектный харнес» и HARNESS.md этого проекта (ADR 0319); проекта нет - null. */
+  only: ProjectHarnessView | null
 }
 
 /** Языки карточек на выбор: имена окно берёт у Intl.DisplayNames, своих строк им не нужно. */

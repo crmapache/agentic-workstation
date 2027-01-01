@@ -10,7 +10,8 @@ import { CHECK_TIMEOUTS } from '../tasks.constants'
 import { useTasksStore } from '../tasks.store'
 import type { ScheduleForm } from '../tasks.types'
 import { formOf, draftOf, blankDraft, scheduleOf } from '../tasks.utils'
-import { useProviders, effectiveProvider } from '../../../state/providers.queries'
+import { useProjectProviders } from '../../../state/project-harness.queries'
+import { effectiveProvider } from '../../../state/providers.queries'
 import { useTaskRunStore } from '../../../state/task-run.store'
 import { useTasks } from '../../../state/tasks.queries'
 import { useWorkspace, useActiveProject } from '../../../state/workspace.queries'
@@ -29,7 +30,7 @@ export const useTaskForm = (taskId: string | null, seed: TaskWriting | null) => 
   const actions = useTaskActions()
   const close = useTasksStore((state) => state.closeEditor)
   const closeRun = useTaskRunStore((state) => state.close)
-  const providers = useProviders().data ?? []
+  const providers = useProjectProviders()
   const [stored, setDraft] = useState<TaskDraft>(() => {
     if (task) return draftOf(task)
 

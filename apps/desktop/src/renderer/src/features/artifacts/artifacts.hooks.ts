@@ -6,7 +6,6 @@ import { artifactChip, artifactLink } from '@shared/artifact-link'
 import type { ArtifactCard } from '@shared/artifacts'
 import type { DraftChip } from '@shared/message-draft'
 
-import type { NearDayWords } from '../../lib/dates.utils'
 import { useAccountState, useAccountActions } from '../../state/account.queries'
 import { useActionNoticeStore } from '../../state/action-notice.store'
 import { artifactActions } from '../../state/artifacts.queries'
@@ -16,17 +15,6 @@ import { useChipLink } from '../../state/chip-link.hooks'
 import { PROVIDER_VIEW_OF } from '../../state/layout.constants'
 import { useLayoutStore } from '../../state/layout.store'
 import { useActiveProject } from '../../state/workspace.queries'
-
-/** Слова ближних дней: «Today», «Yesterday». */
-export const useNearDays = (): NearDayWords => {
-  const { t } = useTranslation()
-
-  return {
-    today: t('inbox.nearDays.today'),
-    tomorrow: t('inbox.nearDays.tomorrow'),
-    yesterday: t('inbox.nearDays.yesterday'),
-  }
-}
 
 /**
  * Место аккаунта на полке. Числа считает сервер и событий о них не шлёт: свежие спрашиваются при

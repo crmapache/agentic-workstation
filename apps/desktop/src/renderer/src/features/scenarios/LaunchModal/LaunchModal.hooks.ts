@@ -11,7 +11,8 @@ import type { ScenariosProject } from '../ScenariosView/ScenariosView.types'
 import { invoke } from '../../../lib/ipc'
 import { takesIdeWork } from '../../../lib/provider-choices'
 import { useGitChanges } from '../../../state/git-changes.queries'
-import { useProviders, effectiveProvider } from '../../../state/providers.queries'
+import { useProjectProviders } from '../../../state/project-harness.queries'
+import { effectiveProvider } from '../../../state/providers.queries'
 import { folderWaitOf } from '../../../state/queue-folder.utils'
 import { useScenarioQueues, useScenarioShelves } from '../../../state/scenarios.queries'
 import type { StartRequest, LaunchRequest } from './LaunchModal.types'
@@ -35,7 +36,7 @@ export const useLaunchForm = (project: ScenariosProject, request: LaunchRequest)
   const close = useScenariosStore((state) => state.close)
   const setTab = useScenariosStore((state) => state.setTab)
   const shelves = useScenarioShelves(project.id)
-  const { data: providers = [] } = useProviders()
+  const providers = useProjectProviders()
   const { data: view } = useScenarioQueues()
   const changes = useGitChanges(project.id)
   const [pick, setPick] = useState(() => initialPick(request))

@@ -7,6 +7,7 @@ import { it, expect, describe } from 'vitest'
 import type { CliMessage } from '../claude/cli/cli-messages'
 import { locateCodexCli } from '../codex/cli/codex-locator'
 import { locateOpenCodeCli } from '../opencode/cli/opencode-locator'
+import { ORDINARY_CODEX } from '../project-harness/__fixtures__/ordinary'
 import type { CardAsk } from '../scenarios/engine/run-mail'
 import type { SessionSpawn } from '../scenarios/engine/scenario-session'
 import { ScenarioSession } from '../scenarios/engine/scenario-session'
@@ -69,6 +70,7 @@ describe.skipIf(process.env['AGENTIC_WORKSTATION_CODEX_LIVE'] !== '1')(
           gateway: () => null,
           userMcpServers: () => Promise.resolve([]),
           version: () => '0.0.0',
+          isolation: ORDINARY_CODEX,
           models: () => [],
           journalDir: join(dir, 'journals'),
         }
@@ -95,6 +97,7 @@ describe.skipIf(process.env['AGENTIC_WORKSTATION_CODEX_LIVE'] !== '1')(
             model: '',
             effort: 'low',
             cwd: join(dir, 'titles'),
+            projectPath: null,
             timeoutMs: 60_000,
           })
 
@@ -109,6 +112,7 @@ describe.skipIf(process.env['AGENTIC_WORKSTATION_CODEX_LIVE'] !== '1')(
             model: '',
             effort: 'low',
             cwd: join(dir, 'probe'),
+            projectPath: null,
             timeoutMs: 90_000,
           })
 
@@ -212,6 +216,7 @@ describe.skipIf(process.env['AGENTIC_WORKSTATION_OPENCODE_LIVE'] !== '1')(
             model: '',
             effort: 'low',
             cwd: join(dir, 'titles'),
+            projectPath: null,
             timeoutMs: 120_000,
           })
 

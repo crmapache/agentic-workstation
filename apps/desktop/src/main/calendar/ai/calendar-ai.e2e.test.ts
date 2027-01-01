@@ -35,6 +35,7 @@ import { locateClaudeCli } from '../../claude/cli/cli-locator'
 import { locateCodexCli } from '../../codex/cli/codex-locator'
 import type { GatewayServer } from '../../connectors/gateway/gateway'
 import type { Launch } from '../../connectors/gateway/launches'
+import { ORDINARY_CODEX } from '../../project-harness/__fixtures__/ordinary'
 import { claudeAskOnce } from '../../providers/claude/claude-ask'
 import { askCodexOnce } from '../../providers/codex/codex-ask'
 import { createBrowserSource } from '../../connectors/kinds/browser/browser-tools'
@@ -402,6 +403,7 @@ describe.skipIf(!ready)(`чтение календаря ИИ (${PROVIDER}:${MOD
                   gateway: () => null,
                   userMcpServers: () => Promise.resolve([]),
                   version: () => '0.0.0',
+                  isolation: ORDINARY_CODEX,
                 },
                 '',
                 ask,

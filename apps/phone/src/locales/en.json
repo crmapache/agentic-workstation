@@ -653,7 +653,8 @@
       "cli-not-found": "The provider's CLI is not found on the computer.",
       "project-missing": "The project folder is gone.",
       "start-failed": "The provider's CLI did not start.",
-      "other": "The provider cannot run: {{code}}"
+      "other": "The provider cannot run: {{code}}",
+      "harness-refused": "Didn't start: this project uses only its own harness. The reason is on the computer, in this chat."
     },
     "working": "Working · {{time}}",
     "stop": "Stop",
@@ -831,7 +832,10 @@
       "voice-started": "Voice call started",
       "voice-ended": "Voice call ended",
       "voice-heard": "Cut off here, you heard up to",
-      "voice-aside": "Not sent to the agent, unclear or not in the call language"
+      "voice-aside": "Not sent to the agent, unclear or not in the call language",
+      "harness-changed": "Harness changed",
+      "instructions-cut": "Codex can't read all of this project's instructions",
+      "hooks-waiting": "Codex hooks of this project don't run until you approve them on the computer"
     },
     "tooBig": "Too large to show on the phone. It is in full in the IDE.",
     "kinds": {
@@ -876,6 +880,10 @@
         "refused": "Not passed",
         "unchecked": "Not checked"
       }
+    },
+    "harness": {
+      "project": "only the project's, without your own setup",
+      "full": "your own setup is back"
     }
   },
   "pending": {

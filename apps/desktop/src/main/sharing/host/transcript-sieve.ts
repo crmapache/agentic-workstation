@@ -28,6 +28,10 @@ const isQueuedWords = (entry: Entry): boolean => {
   )
 }
 
+/** Строка самого разговора: слова, ответы, имена - то, что едет на другой компьютер. */
+const isConversation = (entry: Entry): boolean =>
+  KEPT.includes(entry['type']) || isQueuedWords(entry)
+
 const LINKS = ['parentUuid', 'logicalParentUuid', 'leafUuid'] as const
 
 /**
@@ -37,7 +41,10 @@ const LINKS = ['parentUuid', 'logicalParentUuid', 'leafUuid'] as const
 export class TranscriptSieve {
   private readonly dropped = new Map<string, string | null>()
 
-  constructor(private readonly change: (entry: Entry) => Entry = (entry) => entry) {}
+  constructor(
+    private readonly change: (entry: Entry) => Entry = (entry) => entry,
+    private readonly keeps: (entry: Entry) => boolean = isConversation,
+  ) {}
 
   /** Оставшаяся строка вместо этой; до самого начала ничего не осталось - null. */
   kept(uuid: string): string | null {
@@ -53,7 +60,7 @@ export class TranscriptSieve {
 
     if (!entry) return null
 
-    if (!KEPT.includes(entry['type']) && !isQueuedWords(entry)) {
+    if (!this.keeps(entry)) {
       const { uuid, parentUuid } = entry
 
       if (typeof uuid === 'string') {

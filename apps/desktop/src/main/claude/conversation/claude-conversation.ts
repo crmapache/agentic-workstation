@@ -6,6 +6,7 @@ import { TurnRevert } from '../changes/turn-revert'
 import type { ClaudeCli } from '../cli/cli-locator'
 import type { CliTap, CliMessage } from '../cli/cli-messages'
 import type { CliProcess } from '../cli/cli-process'
+import type { ClaudeHarnessLaunch, ClaudeLaunchRequest } from '../isolation/claude-isolation'
 import type { AgentFeed, AgentHost } from '../../agents/conversation/agent-parts'
 import type { ConversationRuntime } from '../../agents/conversation/conversation-runtime'
 import { ShellRuns } from '../../agents/shell/shell-runs'
@@ -36,6 +37,8 @@ export type ClaudeHost = AgentHost &
     mcpConfig: (projectPath: string) => Promise<ConnectorsLaunch | null>
     /** Процесс у хозяина чужого аккаунта (ADR 0309); аккаунт в работе свой - null. */
     remote: (runtime: ConversationRuntime) => Promise<RemoteClaude> | null
+    /** Харнес процесса: уровень инструкций и очистка прошлого разговора (ADR 0319). */
+    prepareHarness: (request: ClaudeLaunchRequest) => Promise<ClaudeHarnessLaunch>
     /** Окно контекста, выбранное в Settings (ADR 0267); null - решает сам Claude Code. */
     contextWindow: () => number | null
   }

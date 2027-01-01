@@ -1,5 +1,17 @@
 import type { SlashCommand } from '@shared/conversation'
 
+import type { ConversationRuntime } from '../conversation/conversation-runtime'
+
+/** Процессы разговоров этих проектов - заново, как освободятся: идущий ход не рвётся. */
+export const restartRuntimes = (
+  runtimes: Iterable<Pick<ConversationRuntime, 'meta' | 'restartSession'>>,
+  affects: (projectPath: string) => boolean,
+): void => {
+  for (const runtime of runtimes) {
+    if (affects(runtime.meta.projectPath)) runtime.restartSession()
+  }
+}
+
 /**
  * Команды, которые CLI назвал последними, - по папке проекта. Список живёт только в
  * процессе CLI (подсказки MCP-серверов, скиллы плагинов и claude.ai на диске проекта не
@@ -38,6 +50,13 @@ export class ProjectCommands {
 
     this.byProject[projectPath] = commands
     this.onChange(renamed)
+  }
+
+  /** Имена этих проектов больше не верны (поменялся харнес): назовёт их следующий процесс. */
+  forget(affects: (projectPath: string) => boolean): void {
+    for (const projectPath of Object.keys(this.byProject)) {
+      if (affects(projectPath)) this.set(projectPath, [])
+    }
   }
 
   /** Для диска - только имена. */

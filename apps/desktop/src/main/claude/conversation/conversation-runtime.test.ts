@@ -11,6 +11,7 @@ import { PanelDesk } from '../panel/panel-desk'
 import { ConversationRuntime } from '../../agents/conversation/conversation-runtime'
 import { IDLE_SLEEP_MS } from '../../agents/conversation/conversation.constants'
 import { freshConversation } from '../../agents/panel/panel-state'
+import { ORDINARY_HARNESS } from '../../project-harness/__fixtures__/ordinary'
 import type { ClaudeHost } from './claude-conversation'
 import { claudeOf } from './claude-conversation'
 import { claudeDriver } from './claude-driver'
@@ -82,6 +83,15 @@ const makeRuntime = (
   chosen: { window: number | null } = { window: null },
 ) => {
   const host: ClaudeHost = {
+    harness: ORDINARY_HARNESS,
+    prepareHarness: ({ fork }) =>
+      Promise.resolve({
+        args: [],
+        env: {},
+        fork: fork ?? null,
+        isIsolated: false,
+        exited: () => undefined,
+      }),
     driver: claudeDriver(() => host),
     cli: () =>
       Promise.resolve(

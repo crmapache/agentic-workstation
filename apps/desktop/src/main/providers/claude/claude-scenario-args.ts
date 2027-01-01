@@ -5,12 +5,11 @@ import { cliPermissionMode } from '../../claude/cli/cli-args'
 import type { CliFeatures } from '../../claude/cli/cli-features'
 import { contextWindowArgs } from '../../claude/cli/context-window'
 import type { SessionSpec } from '../../scenarios/engine/scenario-session'
-import { instructionArgs } from './claude-instructions'
 
 /** Что процессу даёт IDE сверх спецификации сессии. */
 export type ScenarioLaunch = {
-  /** Файл настроек уровня project (ADR 0242); null - уровень другой или файл не записался. */
-  settingsFile: string | null
+  /** Уровень инструкций (claude/isolation/instruction-level.ts, ADR 0242, 0319); полный - пусто. */
+  levelArgs: readonly string[]
   /** Окно контекста, выбранное в Settings (ADR 0267); null - решает сам CLI. */
   contextWindow: number | null
 }
@@ -24,7 +23,7 @@ const MODES = new Set(['acceptEdits', 'plan', 'bypassPermissions', 'auto'])
  * что требует разрешения), брифинг одной строкой. Модель и усилие из файла сценария - только
  * если похожи на имя: аргумент с переводом строки или кавычкой резал бы команду. Слои
  * настроек - все, как у панели: процесс поднимается без `--setting-sources`, кроме задания с
- * уровнем инструкций ниже полного (ADR 0242, claude-instructions.ts). Окно контекста - флагом на
+ * уровнем инструкций ниже полного (ADR 0242) и проекта «только проектный харнес» (ADR 0319). Окно контекста - флагом на
  * любом уровне: сохранённое человеком задания project и taskOnly не читают (ADR 0267).
  */
 export const scenarioArgs = (
@@ -62,7 +61,6 @@ export const scenarioArgs = (
     '--strict-mcp-config',
     ...(spec.mcpConfig ? ['--mcp-config', spec.mcpConfig] : []),
     ...(spec.allowedTools?.length ? ['--allowedTools', spec.allowedTools.join(',')] : []),
-    // Уровень инструкций задания (ADR 0242); полные - ничего не добавляют.
-    ...instructionArgs(spec.instructions, launch.settingsFile),
+    ...launch.levelArgs,
   ]
 }

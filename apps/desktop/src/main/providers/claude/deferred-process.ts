@@ -1,3 +1,4 @@
+import { HarnessRefusal } from '../../project-harness/harness-refusal'
 import type { CliProcess } from '../../claude/cli/cli-process'
 import type { SessionWires, SessionProcess } from '../../scenarios/engine/scenario-session'
 
@@ -23,7 +24,8 @@ export class DeferredProcess implements SessionProcess {
       (error: unknown) => {
         console.warn('[scenarios] процесс сессии не поднялся:', error)
 
-        return this.settle(null, wires)
+        // Отказ харнеса проекта (ADR 0319) человеку нужен словами: он сам и поправит причину.
+        return this.settle(null, wires, error instanceof HarnessRefusal ? error.message : undefined)
       },
     )
   }
@@ -55,7 +57,11 @@ export class DeferredProcess implements SessionProcess {
     await (await this.ready)?.stop()
   }
 
-  private settle(process: CliProcess | null, wires: Pick<SessionWires, 'onExit'>) {
+  private settle(
+    process: CliProcess | null,
+    wires: Pick<SessionWires, 'onExit'>,
+    reason = 'Claude Code could not start.',
+  ) {
     // Сессию остановили, пока процесс поднимался: он не нужен.
     if (this.dead) {
       void process?.stop()
@@ -66,7 +72,7 @@ export class DeferredProcess implements SessionProcess {
     if (!process) {
       this.dead = true
       this.pending = []
-      wires.onExit(null, 'Claude Code could not start.')
+      wires.onExit(null, reason)
 
       return null
     }

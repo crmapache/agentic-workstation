@@ -2,6 +2,7 @@ import type { ProviderId } from '@shared/providers'
 
 import type { FoundItem, WatchSpec, ScanContext, HarnessSource } from './found-item'
 import { hashOf } from './harness-files'
+import { projectOnlyItems } from './project-only'
 
 /** Элемент скана с постоянным id и списком провайдеров, которые читают тот же файл. */
 export type ScannedItem = FoundItem & { id: string; sharedWith: ProviderId[] }
@@ -99,7 +100,7 @@ export const scanHarness = async (
   const lists = await Promise.all(
     sources.map(async (source) => {
       try {
-        return applyRank(await source.scan(context), source.rank)
+        return applyRank(await projectOnlyItems(await source.scan(context), context), source.rank)
       } catch (error) {
         console.warn(`[harness] ${source.provider} was not scanned:`, error)
 

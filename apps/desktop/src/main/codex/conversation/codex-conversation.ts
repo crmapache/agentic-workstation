@@ -2,6 +2,7 @@ import type { ModelInfo } from '@shared/conversation'
 import type { FeedPatch } from '@shared/conversation-feed'
 
 import type { CodexCli } from '../cli/codex-locator'
+import type { CodexIsolation } from '../isolation/codex-isolation'
 import type { LineTransport } from '../../process/line-transport'
 import type { AgentHost } from '../../agents/conversation/agent-parts'
 import type { ConversationRuntime } from '../../agents/conversation/conversation-runtime'
@@ -23,7 +24,7 @@ export type CodexHost = AgentHost & {
   remote: (place: CodexPlace) => Promise<LineTransport> | null
   onFeedPatch: (patch: FeedPatch) => void
   /** Харнес этого компьютера для агента у хозяина (ADR 0309): сам он его не прочтёт. Свой - null. */
-  harness: (projectPath: string) => Promise<GuestHarness> | null
+  guestHarness: (projectPath: string) => Promise<GuestHarness> | null
   /** Версия IDE - для рукопожатия app-server. */
   version: () => string
   /** Модель каталога по id; без id - модель каталога по умолчанию; каталога нет - null. */
@@ -36,6 +37,8 @@ export type CodexHost = AgentHost & {
   connectors: (projectPath: string) => GatewayLaunch | null
   /** Свои MCP-серверы человека из конфига Codex - их процессы IDE выключают. */
   userMcpServers: () => Promise<readonly UserServer[]>
+  /** Codex без личного слоя - в проекте «только проектный харнес» (ADR 0319). */
+  isolation: () => CodexIsolation
   /** Имя вкладки от модели: сам Codex разговор не называет (codex-title.ts, ADR 0249). */
   titles: TabTitles
 }
@@ -54,6 +57,8 @@ export class CodexConversation {
    * повторяется, пока режим не заработает или его не попросят снова (codex-fast.ts).
    */
   fastNoted = ''
+  /** Что уже сказано о непрочитанных инструкциях и неодобренных хуках: то же - не повторяется. */
+  shortfallNoted = ''
 
   constructor(
     readonly runtime: ConversationRuntime,

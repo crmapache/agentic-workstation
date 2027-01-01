@@ -11,7 +11,8 @@
       "half": "AM or PM",
       "am": "AM",
       "pm": "PM"
-    }
+    },
+    "offInProject": "Off: this project uses only its own harness"
   },
   "settings": {
     "title": "Settings",
@@ -3009,6 +3010,14 @@
         },
         "heard": "Cut off here. You heard up to: “{{heard}}”",
         "aside": "Not sent to the agent: unclear or not in the call language. Heard: “{{heard}}”"
+      },
+      "harness": {
+        "label": "Harness",
+        "project": "From here on this chat works only with the project's harness, without your own setup.",
+        "full": "From here on this chat works with your own setup again.",
+        "cut": "Codex reads only the first {{limit}} KB of this project's instructions, and they take {{size}} KB. Shorten AGENTS.md, or raise project_doc_max_bytes in .codex/config.toml.",
+        "hooks_one": "{{count}} Codex hook of this project doesn't run: approve it in the Harness view.",
+        "hooks_other": "{{count}} Codex hooks of this project don't run: approve them in the Harness view."
       }
     },
     "permission": {
@@ -3128,7 +3137,18 @@
       "cliTitle": "{{cli}} is not installed",
       "cliText": "Install it, then check again. Your message is waiting in the queue.",
       "startTitle": "{{cli}} didn't start",
-      "startText": "Something went wrong while preparing the conversation. The details are in the IDE log. Your message is waiting in the queue."
+      "startText": "Something went wrong while preparing the conversation. The details are in the IDE log. Your message is waiting in the queue.",
+      "harnessTitle": "Didn't start: this project uses only its own harness",
+      "harness": {
+        "store": "The IDE can't read which projects use only their own harness. Open Harness and set the switch again. Your message is waiting in the queue.",
+        "settings": "The IDE couldn't write the settings that leave your personal setup out. Your message is waiting in the queue.",
+        "journal": "Your personal setup couldn't be removed from this chat's history. Start a new chat, or try again. Your message is waiting in the queue.",
+        "mcp": "The MCP servers for this project couldn't be read or prepared. Your message is waiting in the queue.",
+        "leak": "{{cli}} still sees something from your personal setup. Your message is waiting in the queue.",
+        "codexSignIn": "Codex isn't signed in, or its sign-in works only with your personal Codex folder. Sign in with ChatGPT or an API key, then try again. Your message is waiting in the queue.",
+        "sharedAccount": "A shared account doesn't work in this project. Pick your own account, then try again. Your message is waiting in the queue.",
+        "provider": "{{cli}} can't work without your personal setup."
+      }
     },
     "forkChat": "Fork this chat",
     "forkNothing": "Nothing to fork yet",
@@ -3908,6 +3928,12 @@
       "open": "Open",
       "openNamed": "Open {{name}}",
       "allow": "Allow this file"
+    },
+    "off": {
+      "title": "{{name}} is off in this project",
+      "text": "The project uses only its own harness, and {{name}} can't work without your personal setup. Use Claude Code or Codex here, or turn the setting off in the Harness view.",
+      "action": "Open Harness",
+      "hint": "{{name}} - off in this project: it uses only its own harness"
     }
   },
   "statusBar": {
@@ -4472,7 +4498,11 @@
           "note": "Just the prompt and the IDE connectors: the cheapest start"
         }
       },
-      "dailyBudgetValue": "${{amount}} a day"
+      "dailyBudgetValue": "${{amount}} a day",
+      "instructionsProjectOnly": {
+        "label": "Full, without your own setup",
+        "note": "This project uses only its own harness, so the task works with the project's instructions"
+      }
     },
     "writing": {
       "text": "AI is writing the task…",
@@ -6298,6 +6328,14 @@
       "shadowed": {
         "short": "Shadowed",
         "long": "An item with the same name in “{{level}}” wins, so this one is not used."
+      },
+      "project-only": {
+        "short": "Off in this project",
+        "long": "This project works only with its own harness, so this item is not used here. It keeps working in your other projects."
+      },
+      "provider-off": {
+        "short": "Off in this project",
+        "long": "This provider cannot work without your personal setup, so it is off in a project that uses only its own harness."
       }
     },
     "notes": {
@@ -6345,6 +6383,39 @@
     "empty": {
       "title": "Nothing here yet",
       "search": "Nothing matches the search"
+    },
+    "only": {
+      "title": "Only this project's harness",
+      "switch": "Leave my own setup out of this project",
+      "on": "AI runs here without your own instructions, rules, skills, agents, hooks, plugins and memory.",
+      "off": "AI runs here with your own setup and the project's.",
+      "origin": "Follows the setting of {{path}}",
+      "broken": "The IDE can't read which projects use only their own harness, so AI doesn't start anywhere. Set the switch again in every project that needs it.",
+      "refused": "Nothing changed. Only you can change this: if AI is using the mouse now, wait until it's done and try again.",
+      "help": {
+        "label": "About Only this project's harness",
+        "text": "With this on, every AI run in the project works without your personal setup: chats, forks, tasks, scenarios, queues and the IDE's own questions. What stays is the project's harness, the skills and connectors of Agentic Workstation, your sign-in and your chat history.\n\nIf something personal can't be left out, the run doesn't start and says why. Claude Code and Codex work this way. Antigravity, Kimi Code and open models can't, so they are off in the project.\n\nA chat that is open now finishes its current turn as it was. Its next run works the new way, and the chat says so in a line. Instructions, skill lists and hook messages recorded in an older chat are removed before it goes on. What you and the AI said stays.\n\nA Git worktree of the project follows the same setting.\n\nHARNESS.md in the project root is the file where you describe the harness. Approve a version, and the IDE gives its SHA-256 to every process of the project in the variable AW_HARNESS_APPROVED_SHA256, so hooks can check the file. While the setting is on, the file is marked read-only on disk. You can still edit it in the IDE.\n\nCodex runs hooks of the project only after you approve them, and asks again when a command changes."
+      },
+      "file": {
+        "missing": "Not in the project",
+        "new": "Not approved",
+        "approved": "Approved",
+        "changed": "Changed since you approved it",
+        "approvedAt": "Approved {{when}}",
+        "open": "Open",
+        "approve": "Approve this version"
+      },
+      "hooks": {
+        "title": "Codex hooks of this project",
+        "waiting_one": "{{count}} doesn't run until you approve it",
+        "waiting_other": "{{count}} don't run until you approve them",
+        "approve": "Approve hooks",
+        "state": {
+          "approved": "Runs",
+          "new": "New",
+          "changed": "Changed"
+        }
+      }
     }
   },
   "sharing": {

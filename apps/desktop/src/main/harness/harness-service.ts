@@ -1,6 +1,9 @@
 import type { HarnessSync, HarnessState, HarnessLanguage } from '@shared/harness'
 import { isHarnessLanguage, DEFAULT_HARNESS_LANGUAGE } from '@shared/harness'
+import type { ProjectHarnessView } from '@shared/project-harness'
+import { HARNESS_FILE } from '@shared/project-harness'
 
+import type { HarnessDesk } from '../project-harness/harness-desk'
 import type { JsonFile } from '../storage/json-file'
 import { itemView, pendingOf, pendingJobs } from './harness-view'
 import type { PendingJob } from './harness-view'
@@ -10,7 +13,7 @@ import type { CardCache } from './cards/card-cache'
 import { cardKey } from './cards/card-cache'
 import type { SyncHost } from './cards/card-sync'
 import { describe } from './cards/card-sync'
-import type { ScanContext, HarnessSource } from './scan/found-item'
+import type { WatchSpec, ScanContext, HarnessSource } from './scan/found-item'
 import { hashOf } from './scan/harness-files'
 import { scanHarness } from './scan/harness-scan'
 import type { HarnessScan, ScannedItem } from './scan/harness-scan'
@@ -25,8 +28,12 @@ export type HarnessHost = {
   language: HarnessLanguage
   /** Контекст скана проекта: дома провайдеров, коннекторы проекта, файлы проекта. */
   context: (projectPath: string | null) => Promise<ScanContext>
+  /** «Только проектный харнес» и HARNESS.md проекта (ADR 0319). */
+  desk: HarnessDesk
+  /** Настройку проекта поменяли: панелям и выбору провайдера - спросить заново. */
+  onChanged: () => void
   /** Вопрос модели и папка для него - всё, кроме готовых карточек. */
-  sync: Omit<SyncHost, 'onCards'>
+  sync: Omit<SyncHost, 'onCards' | 'projectPath'>
   /** Новое состояние окну. */
   publish: (state: HarnessState) => void
 }
@@ -34,6 +41,7 @@ export type HarnessHost = {
 type Scanned = {
   projectPath: string | null
   result: HarnessScan
+  only: ProjectHarnessView | null
   at: number
   byId: Map<string, ScannedItem>
   fingerprint: string
@@ -108,9 +116,20 @@ export class HarnessService {
 
     this.syncState = { status: 'running', done: 0, total: jobs.length }
     this.syncAbort = new AbortController()
-    void this.runSync(jobs, this.language, this.syncAbort.signal)
+    void this.runSync(projectPath, jobs, this.language, this.syncAbort.signal)
 
     return this.view(scanned)
+  }
+
+  /** Человек поменял настройку или подтвердил версию: сделать и показать проект заново. */
+  async change(
+    projectPath: string,
+    change: (desk: HarnessDesk) => Promise<void>,
+  ): Promise<HarnessState> {
+    await change(this.host.desk)
+    this.host.onChanged()
+
+    return this.view(await this.scanFor(projectPath, true))
   }
 
   /** Остановить Sync: готовые карточки остаются, остальные ждут следующего. */
@@ -153,6 +172,7 @@ export class HarnessService {
       language,
       pending: pendingOf(pendingJobs(items, scanned.byId, keys)),
       sync: this.syncState,
+      only: scanned.only,
     }
   }
 
@@ -166,6 +186,7 @@ export class HarnessService {
   }
 
   private async runSync(
+    projectPath: string | null,
     jobs: readonly PendingJob[],
     language: HarnessLanguage,
     signal: AbortSignal,
@@ -175,6 +196,7 @@ export class HarnessService {
     const outcome = await describe(
       {
         ...this.host.sync,
+        projectPath,
         onCards: (cards) => {
           for (const [key, card] of cards)
             this.host.cards.put(key, card, owners.get(key) ?? [], language)
@@ -243,12 +265,14 @@ export class HarnessService {
 
   private async runScan(projectPath: string | null): Promise<Scanned> {
     const result = await scanHarness(this.host.sources, await this.host.context(projectPath))
+    const only = projectPath === null ? null : await this.host.desk.view(projectPath)
     const scanned: Scanned = {
       projectPath,
-      result,
+      result: { ...result, watch: [...result.watch, ...harnessFileWatch(only, projectPath)] },
+      only,
       at: Date.now(),
       byId: new Map(result.items.map((item) => [item.id, item])),
-      fingerprint: fingerprintOf(result.items),
+      fingerprint: hashOf(fingerprintOf(result.items), JSON.stringify(only)),
     }
 
     this.scanned = scanned
@@ -256,6 +280,15 @@ export class HarnessService {
     return scanned
   }
 }
+
+/** HARNESS.md правят и в редакторе, и мимо IDE: разница с подтверждённым должна быть свежей. */
+const harnessFileWatch = (
+  only: ProjectHarnessView | null,
+  projectPath: string | null,
+): WatchSpec[] =>
+  projectPath === null
+    ? []
+    : [{ dir: only?.origin ?? projectPath, recursive: false, names: [HARNESS_FILE] }]
 
 /** Язык из файла настроек вида; нет или негодный - язык интерфейса. */
 export const languageOf = (value: unknown): HarnessLanguage => {

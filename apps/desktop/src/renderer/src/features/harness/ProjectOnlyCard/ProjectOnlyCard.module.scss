@@ -1,0 +1,113 @@
+@use '@agentic-workstation/ui/mixins' as *;
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.block {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding-top: var(--space-3);
+  border-top: var(--border-width) solid var(--color-border);
+}
+
+// Имя, метка, время и кнопки - одной строкой по середине; узкому месту кнопки уходят ниже.
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+  min-height: var(--size-control-sm);
+}
+
+.name {
+  color: var(--color-fg);
+  font-weight: var(--font-weight-medium);
+}
+
+.note {
+  color: var(--color-fg-muted);
+  font-size: var(--font-size-sm);
+}
+
+.actions {
+  display: flex;
+  gap: var(--space-1);
+  align-items: center;
+  margin-left: auto;
+}
+
+.hook {
+  display: flex;
+  gap: var(--space-2);
+  align-items: baseline;
+  font-size: var(--font-size-sm);
+}
+
+.event {
+  flex: none;
+  color: var(--color-fg-muted);
+}
+
+.command {
+  @include code-font;
+
+  min-width: 0;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+// Разница - на поверхности кода, как дифф правки в ленте; длинная прокручивается внутри.
+.diff {
+  @include code-font;
+
+  max-height: var(--size-code-max);
+  overflow: auto;
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-md);
+  background-color: var(--color-surface-sunken);
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-normal);
+}
+
+.line {
+  --tone: transparent;
+
+  display: grid;
+  grid-template-columns: var(--size-diff-gutter) var(--size-diff-sign) 1fr;
+  background-color: color-mix(in srgb, var(--tone) var(--tint-soft), transparent);
+  user-select: text;
+}
+
+.add {
+  --tone: var(--color-success);
+}
+
+.del {
+  --tone: var(--color-danger);
+}
+
+.gap {
+  color: var(--color-fg-disabled);
+}
+
+.number {
+  padding-right: var(--space-2);
+  color: var(--color-fg-disabled);
+  text-align: right;
+  user-select: none;
+}
+
+.sign {
+  color: var(--color-fg-disabled);
+  user-select: none;
+}
+
+.text {
+  overflow-wrap: anywhere;
+  color: var(--color-syntax-fg);
+  white-space: pre-wrap;
+}

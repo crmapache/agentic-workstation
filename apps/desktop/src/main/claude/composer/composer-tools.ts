@@ -5,10 +5,9 @@ import type { BrowserWindow } from 'electron'
 
 import type { CommandHint, AttachmentPath } from '@shared/message-draft'
 
-import { claudeHome } from '../history/transcript-paths'
 import { describePaths } from './attachment-paths'
+import type { CommandShelf } from './command-scan'
 import { scanShelves } from './command-scan'
-import { commandShelves } from './command-shelves'
 import { PASTED_DIR_NAME, PASTED_MAX_BYTES } from './composer.constants'
 import { pastedName, sweepPasted, writePasted } from './pasted-files'
 
@@ -17,8 +16,10 @@ import { pastedName, sweepPasted, writePasted } from './pasted-files'
  * выбрать и описать вложения, записать вставленное из буфера.
  */
 export class ComposerTools {
+  constructor(private readonly shelves: (projectPath: string) => Promise<CommandShelf[]>) {}
+
   async commands(projectPath: string): Promise<CommandHint[]> {
-    return scanShelves(await commandShelves(projectPath, await claudeHome()))
+    return scanShelves(await this.shelves(projectPath))
   }
 
   describe(projectPath: string, paths: readonly string[]): Promise<AttachmentPath[]> {

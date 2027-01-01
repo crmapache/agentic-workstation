@@ -37,6 +37,25 @@ export const skillPlaces = async (): Promise<SkillPlaces> => {
   }
 }
 
+/**
+ * Папка скиллов IDE в её данных - для проектов «только проектный харнес» (ADR 0319): личные папки
+ * там отрезаны. Раскладка проектная: Claude Code берёт скиллы из `.claude/skills` папки `--add-dir`.
+ */
+export const ideSkillsRoot = (dataDir: string): string => join(dataDir, 'ide-skills')
+
+/** Сами скиллы IDE - Codex называют её корнем скиллов. */
+export const ideSkillsDir = (dataDir: string): string =>
+  join(ideSkillsRoot(dataDir), '.claude', 'skills')
+
+/** Скилл в папке IDE: она целиком её, чужого там нет. */
+export const keepIdeSkill = async (skill: IdeSkill, dataDir: string): Promise<void> => {
+  const dir = join(ideSkillsDir(dataDir), skill.name)
+
+  await mkdir(dir, { recursive: true })
+  for (const [name, text] of Object.entries(skill.files ?? {})) await write(join(dir, name), text)
+  await write(join(dir, 'SKILL.md'), skill.text)
+}
+
 const exists = (path: string): Promise<boolean> =>
   lstat(path).then(
     () => true,

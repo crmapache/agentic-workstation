@@ -71,7 +71,7 @@ describe('служебная работа у провайдера из Settings 
     )
     const ask = serviceAuthorAsk(hostWith({ provider: 'claude', model: 'haiku' }, askOnce))
 
-    expect(await ask('p', {}, new AbortController().signal)).toEqual({
+    expect(await ask('p', {}, new AbortController().signal, '/work/app')).toEqual({
       failure: 'noClaude',
       detail: '',
     })
@@ -88,6 +88,9 @@ describe('служебная работа у провайдера из Settings 
       }),
     )
 
-    expect(await ask('p', {}, controller.signal)).toEqual({ failure: 'cancelled', detail: '' })
+    expect(await ask('p', {}, controller.signal, '/work/app')).toEqual({
+      failure: 'cancelled',
+      detail: '',
+    })
   })
 })

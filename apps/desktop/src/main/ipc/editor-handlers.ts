@@ -13,6 +13,7 @@ import { writeTextFile, writeOutsideTextFile } from '../fs/text-write'
 import type { LocalHistory } from '../history/local-history'
 import { readWebImage } from '../preview/web-image'
 import { fetchWebImage } from '../preview/web-image-session'
+import type { HarnessDesk } from '../project-harness/harness-desk'
 import { editorSaved, allowUnsavedQuit } from '../window/editor-save'
 import type { WorkspaceService } from '../workspace/workspace-service'
 import type { InvokeHandlers } from './handle'
@@ -81,6 +82,7 @@ export const createEditorHandlers = (
   workspace: WorkspaceService,
   history: LocalHistory,
   definitions: DefinitionService,
+  harnessFile: Pick<HarnessDesk, 'writing' | 'isEditable'>,
 ): Pick<InvokeHandlers, EditorChannels> => ({
   'fs:readFile': async (request) => {
     const target = fileTarget(workspace, request)
@@ -94,7 +96,10 @@ export const createEditorHandlers = (
       history.opened(target.rootPath, target.relativePath)
     }
 
-    return read
+    // Пометка «только чтение» на HARNESS.md - от ИИ, а не от человека: редактор его правит.
+    return read.kind === 'text' && harnessFile.isEditable(target.rootPath, target.relativePath)
+      ? { ...read, readOnly: false }
+      : read
   },
   'fs:writeFile': async (request) => {
     const target = fileTarget(workspace, request)
@@ -114,7 +119,11 @@ export const createEditorHandlers = (
 
     const { rootPath, relativePath } = target
     const tracked = await history.beforeWrite(rootPath, relativePath, 'edit')
-    const written = await writeTextFile(rootPath, relativePath, write)
+    // HARNESS.md проекта без личного слоя помечен «только чтение» (ADR 0319): человек в
+    // редакторе его правит, а пометка после записи возвращается.
+    const written = await harnessFile.writing(rootPath, relativePath, () =>
+      writeTextFile(rootPath, relativePath, write),
+    )
 
     if (written.kind === 'saved' && tracked !== null) {
       void history.settle(rootPath, [tracked], 'edit')

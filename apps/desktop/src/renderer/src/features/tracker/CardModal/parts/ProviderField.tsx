@@ -9,7 +9,7 @@ import { SelectField } from '@agentic-workstation/ui/SelectField'
 import styles from '../CardModal.module.scss'
 import type { ProviderFieldProps } from '../CardModal.types'
 import { providerChoices } from '../../../../lib/provider-choices'
-import { useProviders } from '../../../../state/providers.queries'
+import { useProjectProviders } from '../../../../state/project-harness.queries'
 
 /**
  * Кто исполняет сценарий карточки: по умолчанию - тот, кого выбрал сам сценарий. Кого нет на
@@ -18,7 +18,7 @@ import { useProviders } from '../../../../state/providers.queries'
 export const ProviderField = ({ form, scenario }: ProviderFieldProps) => {
   const { t } = useTranslation()
   const popover = usePopover()
-  const { data: providers = [] } = useProviders()
+  const providers = useProjectProviders()
   const binding = form.scenario
   const choices = providerChoices(providers, t)
   const headProvider = scenario?.head.provider ?? ''

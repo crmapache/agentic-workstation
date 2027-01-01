@@ -4,7 +4,7 @@ import type { ClaudeService } from '../../claude/claude-service'
 import { releaseHead } from '../../agents/history/released-runs'
 import { makeThumbnail } from '../../agents/images/thumbnail'
 import { ConversationFeedSync } from '../../claude/conversation/conversation-feed'
-import { claudeHome, findTranscript, transcriptDirs } from '../../claude/history/transcript-paths'
+import { findTranscript, transcriptDirs } from '../../claude/history/transcript-paths'
 import { claudeAskOnce } from './claude-ask'
 import { scenarioAccounts } from './claude-scenario-accounts'
 import { ScenarioAuthor } from './claude-scenario-author'
@@ -37,7 +37,7 @@ export const claudeScenarioProvider = (
   /** Модель служебной работы из Settings → AI; пусто - Haiku на именах, новая вкладка на черновиках. */
   serviceModel: () => string = () => '',
 ): ScenarioProvider => {
-  const sessions = claudeSessions(claude, dataDir)
+  const sessions = claudeSessions(claude)
   const askOnce = claudeAskOnce(claude)
   const defaults = () => {
     const prefs = claude.panel.newTabPrefs(claude.settings.prefs)
@@ -47,7 +47,7 @@ export const claudeScenarioProvider = (
   // Сценарий пишет и оплачивает выбранный аккаунт - тот, на ком он потом пойдёт.
   const author = new ScenarioAuthor({
     cli: () => claude.cli.onAccount(),
-    home: claudeHome,
+    shelves: (projectPath) => claude.shelves(projectPath),
     defaults: () => ({ ...defaults(), model: serviceModel() || defaults().model }),
   })
 

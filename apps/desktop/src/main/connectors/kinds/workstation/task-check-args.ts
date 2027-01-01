@@ -53,7 +53,7 @@ export const INSTRUCTIONS_ARG = {
   type: 'string',
   enum: [...TASK_INSTRUCTIONS],
   description:
-    "What a run reads besides its prompt. full (default) - like a chat tab: CLAUDE.md files, memory, settings, hooks, plugins and skills. project - without the person's own global layer, with the project CLAUDE.md, hooks and settings (Claude Code only). taskOnly - only the prompt and the IDE connectors: the cheapest start, for a run whose prompt says everything (Claude Code only).",
+    "What a run reads besides its prompt. full (default) - like a chat tab: CLAUDE.md files, memory, settings, hooks, plugins and skills. project - without the person's own global layer, with the project CLAUDE.md, hooks and settings (Claude Code only). taskOnly - only the prompt and the IDE connectors: the cheapest start, for a run whose prompt says everything (Claude Code only). In a project that uses only its own harness (list_harness: projectHarnessOnly) full works without the person's own layer too.",
 }
 
 export const BUDGET_ARG = {

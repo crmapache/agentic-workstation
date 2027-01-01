@@ -19,6 +19,7 @@ export const barButtons = <ViewId extends string>(
     badges,
     marks,
     calls,
+    offs,
     onSelect,
   }: ActivityBarProps<ViewId>,
   t: TFunction,
@@ -29,6 +30,7 @@ export const barButtons = <ViewId extends string>(
     const mark = count > 0 ? undefined : marks?.[view.id]
     const isShown = isPanelOpen && view.id === activeViewId
     const call = isShown ? undefined : calls?.[view.id]
+    const off = offs?.[view.id]
 
     return {
       id: view.id,
@@ -37,13 +39,14 @@ export const barButtons = <ViewId extends string>(
       label:
         count > 0
           ? t('activityBar.waiting', { label: name, count })
-          : (call?.label ?? mark?.label ?? name),
+          : (off ?? call?.label ?? mark?.label ?? name),
       active: isShown,
       count,
       mark,
       // Свет стоит в кнопке всегда, когда полоса его знает: гаснет плавно, а не пропадает.
       call: calls ? (call?.tone ?? null) : undefined,
       callSince: call?.at,
+      isOff: off !== undefined,
       onClick: () => onSelect(view.id),
     }
   }

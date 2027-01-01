@@ -200,7 +200,7 @@ export class AttachmentService {
   }
 
   private async judge(
-    { what, recipient, signal }: CheckRequest,
+    { what, recipient, signal, projectPath }: CheckRequest,
     file: Omit<Parameters<typeof checkPrompt>[0], 'what' | 'recipient'> & { id: string },
   ): Promise<Verdict> {
     const choice = this.host.choice()
@@ -211,6 +211,7 @@ export class AttachmentService {
       effort: 'low',
       // В папке записи - только этот файл и его картинка: читать проверяющему больше нечего.
       cwd: this.host.shelf.folderOf(file.id),
+      projectPath,
       timeoutMs: CHECK_MS,
       signal,
       readProject: true,

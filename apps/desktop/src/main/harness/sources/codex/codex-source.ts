@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import type { FoundItem, WatchSpec, ScanContext, HarnessSource } from '../../scan/found-item'
 import { tildeOf } from '../../scan/harness-files'
 import { ideItems } from '../../scan/ide-items'
+import { ideSkillItems } from '../../scan/ide-skills'
 import { mcpItems } from '../../scan/mcp-items'
 import { agentFileItems, agentTableItems } from './codex-agents'
 import type { CodexSetup, CodexProject } from './codex-config'
@@ -115,6 +116,7 @@ const scan = async (context: ScanContext): Promise<FoundItem[]> => {
     ...parts.flat(),
     // IDE дописывает Codex к указаниям разработчика только пояс и время человека.
     ...ideItems('codex', { text: '', how: 'developer instructions' }, context.connectors),
+    ...(await ideSkillItems('codex', context)),
   ]
 }
 

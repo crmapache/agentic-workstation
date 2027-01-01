@@ -38,7 +38,7 @@ describe
         connectors: { configFor: () => Promise.resolve(null) },
         contextWindow,
       } as unknown as ClaudeService
-      const sessions = claudeSessions(claude, join(dir, 'data'))
+      const sessions = claudeSessions(claude)
       const results: CliMessage[] = []
 
       expect(await sessions.prepare()).toBeNull()

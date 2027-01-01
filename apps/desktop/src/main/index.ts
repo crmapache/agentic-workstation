@@ -214,12 +214,12 @@ const bootstrap = async () => {
   })
 
   // Терминалы под панелью Claude Code (ADR 0037): закрытый проект гасит свои (onWorkspace ниже).
-  const terminals = createTerminalService(app.getPath('userData'), app.getVersion())
+  const terminals = createTerminalService(providerPanels.projectHarness.policies)
 
   // Сценарии (ADR 0039), статистика, Remote Control (ADR 0041), задания и уведомления (ADR 0069) -
   // возможности всей IDE поверх провайдеров.
   const features = await startIdeFeatures({
-    claude,
+    ...providerPanels,
     runners,
     serviceAi,
     panels,

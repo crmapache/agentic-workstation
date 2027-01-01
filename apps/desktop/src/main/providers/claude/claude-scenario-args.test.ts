@@ -9,7 +9,7 @@ const features = {
   autoCompactWindow: true,
 }
 
-const launch = { settingsFile: null, contextWindow: null }
+const launch = { levelArgs: [], contextWindow: null }
 
 const spec = {
   sessionId: '00000000-0000-4000-8000-000000000001',
@@ -78,7 +78,7 @@ describe('scenario launch', () => {
 
   it('passes the chosen context window at every instruction level, and nothing to an old CLI', () => {
     for (const instructions of ['full', 'project', 'taskOnly'] as const) {
-      const chosen = { settingsFile: '/data/a.json', contextWindow: 500_000 }
+      const chosen = { levelArgs: ['--settings', '/data/a.json'], contextWindow: 500_000 }
       const args = scenarioArgs({ ...spec, instructions }, features, chosen)
       const old = { ...features, autoCompactWindow: false }
 
