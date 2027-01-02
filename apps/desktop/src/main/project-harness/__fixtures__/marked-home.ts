@@ -144,15 +144,9 @@ const project = async (dir: string) => {
     put(join(dir, '.claude', 'rules', 'r.md'), 'mark-project-rule'),
     skill(join(dir, '.claude', 'skills'), 'mark-project-skill'),
     put(join(dir, '.claude', 'agents', 'a.md'), described('mark-project-agent')),
-    put(
-      join(dir, '.claude', 'settings.json'),
-      startHook('echo mark-project-hook approved=$AW_HARNESS_APPROVED_SHA256.'),
-    ),
+    put(join(dir, '.claude', 'settings.json'), startHook('echo mark-project-hook')),
     skill(join(dir, '.agents', 'skills'), 'mark-project-sharedskill'),
-    put(
-      join(dir, '.codex', 'hooks.json'),
-      startHook('echo mark-project-hook approved=$AW_HARNESS_APPROVED_SHA256.'),
-    ),
+    put(join(dir, '.codex', 'hooks.json'), startHook('echo mark-project-hook')),
     put(join(dir, '.codex', 'config.toml'), 'model_reasoning_summary = "none"'),
   ])
   git(dir, 'init', '-q', '-b', 'main')

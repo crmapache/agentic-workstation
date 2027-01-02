@@ -53,7 +53,7 @@ const contextOf = async (dataDir: string, projectPath: string): Promise<ScanCont
     dataDir,
     projectPath,
     // На чужом аккаунте проект без личного слоя не работает вовсе (ADR 0319).
-    only: null,
+    only: false,
     connectors: [],
     projectFiles: async () =>
       (await listProjectFiles(projectPath).catch(() => ({ paths: [] }))).paths,

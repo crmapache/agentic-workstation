@@ -1,10 +1,10 @@
 import { stat } from 'node:fs/promises'
 import { join } from 'node:path'
 
-import type { CodexHookView, HarnessFileView, ProjectHarnessView } from '@shared/project-harness'
+import type { CodexHookView, ProjectHarnessView } from '@shared/project-harness'
 import { HARNESS_FILE } from '@shared/project-harness'
 
-import { harnessDiff, readHarnessFile, setHarnessReadOnly } from './harness-file'
+import { hasHarnessFile, setHarnessReadOnly } from './harness-file'
 import type { HarnessPolicy, ProjectHarness, HarnessPolicies } from './project-harness'
 
 export type HarnessDeskHost = {
@@ -45,53 +45,18 @@ export class HarnessDesk {
       isOn: policy !== null,
       isBroken: this.isBroken,
       origin: owner === projectPath ? null : owner,
-      file: await this.fileOf(owner),
+      hasFile: await hasHarnessFile(owner),
       codexHooks: policy && (await this.hooksOf(policy)),
     }
   }
 
-  /** Ключи хуков, которые Codex сейчас запустит, - скану; обычный проект - null. */
-  async scanned(projectPath: string): Promise<{ approvedHooks: ReadonlySet<string> } | null> {
-    const policy = this.isBroken ? null : this.host.harness.policyOf(projectPath)
-
-    if (!policy) return null
-
-    const hooks = (await this.hooksOf(policy)) ?? []
-
-    return {
-      approvedHooks: new Set(
-        hooks.filter((hook) => hook.state === 'approved').map((hook) => hook.key),
-      ),
-    }
+  /** Работает ли проект без личного слоя - скану; настройка не читается - судить не о чем. */
+  isOnlyIn(projectPath: string): boolean {
+    return !this.isBroken && this.host.harness.policyOf(projectPath) !== null
   }
 
   async set(projectPath: string, isOn: boolean): Promise<void> {
     await this.host.harness.set(projectPath, isOn)
-  }
-
-  /** Подтвердить файл в том виде, что был на экране; поменялся - ничего, вид покажет новый. */
-  async approveFile(projectPath: string, hash: string): Promise<void> {
-    await this.host.harness.approve(projectPath, hash)
-  }
-
-  /** Одобрить показанные хуки: отпечаток сверяется с нынешним, чужого ключа список не примет. */
-  async approveHooks(projectPath: string, hashes: readonly string[]): Promise<void> {
-    const { harness } = this.host
-    const policy = harness.policyOf(projectPath)
-
-    if (!policy) return
-
-    const shown = new Set(hashes)
-    const hooks = (await this.hooksOf(policy)) ?? []
-
-    await harness.approveCodexHooks(
-      projectPath,
-      Object.fromEntries(
-        hooks
-          .filter((hook) => hook.state === 'approved' || shown.has(hook.hash))
-          .map((hook) => [hook.key, hook.hash]),
-      ),
-    )
   }
 
   /** HARNESS.md проекта без личного слоя: пометку ставит IDE, и её редактору она не помеха. */
@@ -116,31 +81,11 @@ export class HarnessDesk {
     }
   }
 
-  private async fileOf(root: string): Promise<HarnessFileView> {
-    const [file, approved] = [await readHarnessFile(root), this.host.harness.approvedOf(root)]
-
-    if (!file) {
-      return { status: 'missing', hash: null, approvedAt: approved?.at ?? null, diff: [] }
-    }
-
-    if (!approved) return { status: 'new', hash: file.hash, approvedAt: null, diff: [] }
-
-    const isSame = approved.hash === file.hash
-
-    return {
-      status: isSame ? 'approved' : 'changed',
-      hash: file.hash,
-      approvedAt: approved.at,
-      diff: isSame ? [] : harnessDiff(approved.text, file.text),
-    }
-  }
-
   private async hooksOf(policy: HarnessPolicy): Promise<CodexHookView[] | null> {
     const dir = join(policy.root, '.codex')
     const print = JSON.stringify([
       await mtimeOf(join(dir, 'hooks.json')),
       await mtimeOf(join(dir, 'config.toml')),
-      policy.codexHooks,
     ])
     const known = this.hooks.get(policy.root)
 

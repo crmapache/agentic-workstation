@@ -1,4 +1,4 @@
-import type { ProjectHarnessView } from './project-harness'
+import type { HookScript, ProjectHarnessView } from './project-harness'
 import type { ProviderId } from './providers'
 
 /**
@@ -143,6 +143,8 @@ export type HarnessState = {
   sync: HarnessSync
   /** «Только проектный харнес» и HARNESS.md этого проекта (ADR 0319); проекта нет - null. */
   only: ProjectHarnessView | null
+  /** Скрипты хуков Codex этого проекта: чем назвать строки в `only.codexHooks` (ADR 0320). */
+  hookScripts: HookScript[]
 }
 
 /** Языки карточек на выбор: имена окно берёт у Intl.DisplayNames, своих строк им не нужно. */

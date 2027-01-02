@@ -8,7 +8,7 @@ import { windowCoordinate } from './computer-geometry'
 import type { PointerMark } from './computer-pointer'
 import { POINTER_WINDOW_SIZE } from './computer.constants'
 import type { Point } from './computer.types'
-import { withoutOverlay, createOverlayWindow } from './overlay-window'
+import { showOverlay, withoutOverlay, createOverlayWindow } from './overlay-window'
 
 const HALF = POINTER_WINDOW_SIZE / 2
 
@@ -83,7 +83,7 @@ export class ComputerPointerWindow implements PointerMark {
   private place(window: BrowserWindow, at: Point): void {
     window.setPosition(windowCoordinate(at.x - HALF), windowCoordinate(at.y - HALF))
 
-    if (this.isWanted && !window.isVisible()) window.showInactive()
+    if (this.isWanted) showOverlay(window)
   }
 
   /** Окно стрелки не встало: одно предупреждение на сбой подряд, рука идёт дальше. */

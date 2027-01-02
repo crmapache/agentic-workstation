@@ -1,7 +1,11 @@
 import { toShot } from './computer-geometry'
 import type { Seen } from './computer-seen'
 import type { Point } from './computer.types'
+import { changedCells } from './screen-settle'
 import type { Frame } from './screen-settle'
+
+/** Столько пикселей снимка вокруг точки должны остаться теми же: кнопка и её соседи. */
+const AROUND_PX = 72
 
 /**
  * Что видел каждый разговор Computer Use: последний снимок (в его пикселях модель называет точки,
@@ -31,6 +35,25 @@ export class ShotMemory {
     const pixels = points.map((point) => toShot(frame, point))
 
     return pixels.every((pixel) => pixel !== null) ? pixels : null
+  }
+
+  /**
+   * То же ли на экране вокруг точек, что на последнем снимке (ADR 0322): человек нажимал рядом, в
+   * другом окне или на другом экране, а место, куда целит модель, не тронул. Точек нет (клавиатура)
+   * или сравнить не с чем - нет.
+   */
+  isSameAt(key: string, now: Frame, points: readonly Point[]): boolean {
+    const before = this.pixels.get(key)
+    const pixels = this.toPixels(key, points)
+
+    if (!before || !pixels?.length || now.width === 0) return false
+
+    return pixels.every(({ x, y }) => {
+      const size = 2 * AROUND_PX
+      const area = { x: x - AROUND_PX, y: y - AROUND_PX, width: size, height: size }
+
+      return changedCells(before, now, area).length === 0
+    })
   }
 
   /** Модель получила снимок: он и есть то, что она видела. */

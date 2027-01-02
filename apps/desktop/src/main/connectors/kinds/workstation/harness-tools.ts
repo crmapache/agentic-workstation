@@ -28,14 +28,6 @@ const onlyView = (only: ProjectHarnessView | null) => ({
   ...(only?.isBroken && {
     projectHarnessProblem: 'the IDE cannot read this setting, so AI runs do not start anywhere',
   }),
-  ...(only && {
-    harnessFile: {
-      missing: 'there is no HARNESS.md',
-      new: 'the person has not approved HARNESS.md yet',
-      approved: 'HARNESS.md is the version the person approved',
-      changed: 'HARNESS.md changed after the person approved it',
-    }[only.file.status],
-  }),
 })
 
 /** Элемент словами модели: что это, где, когда срабатывает и работает ли в разговорах IDE. */
@@ -66,7 +58,7 @@ export const HARNESS_TOOLS: NativeTool<WorkstationPorts>[] = [
   {
     name: 'list_harness',
     description:
-      "The harness of AI providers in a project, as on the IDE's Harness view: instructions, rules, memory, skills, commands, agents, hooks, MCP servers, plugins and permissions, with the level they come from (builtin, policy, user, plugin, ide, project, folder), when each one fires, a short summary and whether it works in IDE chats (notActiveInIde: why not). Use it to answer what the person has set up, before reading their config folders. projectHarnessOnly: in this project every AI run works without the person's own setup, and items off for that reason say project-only or provider-off; only the person turns it on or off and approves HARNESS.md, in the Harness view.",
+      "The harness of AI providers in a project, as on the IDE's Harness view: instructions, rules, memory, skills, commands, agents, hooks, MCP servers, plugins and permissions, with the level they come from (builtin, policy, user, plugin, ide, project, folder), when each one fires, a short summary and whether it works in IDE chats (notActiveInIde: why not). Use it to answer what the person has set up, before reading their config folders. projectHarnessOnly: in this project every AI run works without the person's own setup, and items off for that reason say project-only or provider-off; only the person turns it on or off, in the Harness view.",
     access: 'read',
     inputSchema: {
       type: 'object',

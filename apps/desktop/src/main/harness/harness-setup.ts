@@ -86,7 +86,7 @@ export const startHarness = async (setup: HarnessSetup): Promise<HarnessService>
       dataDir: setup.dataDir,
       projectPath,
       connectors: ideConnectorsOf(setup.connectors(), projectPath),
-      only: projectPath === null ? null : await setup.desk.scanned(projectPath),
+      only: projectPath !== null && setup.desk.isOnlyIn(projectPath),
       projectFiles: () => (projectPath ? files(projectPath) : Promise.resolve([])),
     }
   }

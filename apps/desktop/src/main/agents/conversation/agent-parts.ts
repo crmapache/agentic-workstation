@@ -75,7 +75,7 @@ export type AgentFeed = {
 
 /** Команды `!`: их выполняет панель, модель видит их со следующим сообщением. */
 export type AgentShells = {
-  run: (command: string, cwd: string, projectEnv: ProviderHarness['env']) => Promise<void>
+  run: (command: string, cwd: string) => Promise<void>
   stop: (runId: string) => void
   stopAll: () => void
 }

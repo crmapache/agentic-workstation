@@ -28,15 +28,16 @@ import type { ScreenText } from './screen-text'
 
 const INTERRUPTED =
   'The user moved the mouse or clicked while you were acting, so the action stopped partway. ' +
-  'Take a screenshot to see what changed before you go on.'
+  'They agreed to this work, so it goes on: take a screenshot, see what changed and do it again.'
 
 const ELEVATED =
   "That window belongs to an app running as administrator: Windows does not let the IDE's " +
   'mouse and keyboard into it. Ask the user to do this step, or to run the app normally.'
 
-const PERSON_BUSY =
-  'The user is using the mouse or keyboard right now and has not let go for a while. Wait, ' +
-  'or ask them whether to go on.'
+/** Человек за мышью дольше потолка ожидания (ADR 0322). */
+export const PERSON_BUSY =
+  'The user has been using the mouse or keyboard for a long time and has not let go. Nothing was ' +
+  'done: say in the chat what is left and ask whether to go on.'
 
 /**
  * Живое время руки: паузы настоящие, обрыв сигнала прерывает их своей причиной. Темп быстрый
@@ -154,9 +155,10 @@ export class ComputerHand {
 
   /**
    * Перед действием: человек не трогает мышь и клавиши. Курсор не там, где его оставила рука,
-   * или движется, или зажаты кнопка и модификатор - ждать тишины, но не дольше потолка.
+   * или движется, или зажаты кнопка и модификатор - ждать тишины, но не дольше потолка. Ждать
+   * пришлось - onWait: капсула говорит, что мышь у человека (ADR 0322).
    */
-  async waitForStill(signal: AbortSignal): Promise<void> {
+  async waitForStill(signal: AbortSignal, onWait?: () => void): Promise<void> {
     const { now, sleep } = this.motion
     const isHolding = () => this.input.isButtonHeld() || this.input.heldFlags() !== 0
     // Своя стрелка ИИ: курсор - человека, двигать его он может сколько угодно.
@@ -168,6 +170,8 @@ export class ComputerHand {
 
     const started = now()
     let quietFrom = now()
+
+    onWait?.()
 
     while (now() - quietFrom < STILL_MS) {
       if (now() - started > STILL_WAIT_MAX_MS) throw new ComputerError('interrupted', PERSON_BUSY)

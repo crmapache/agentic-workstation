@@ -3,7 +3,6 @@ import { rm, mkdir, rename, readFile, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join, dirname, resolve } from 'node:path'
 
-import { HARNESS_APPROVED_ENV } from '@shared/project-harness'
 import type { TaskInstructions } from '@shared/tasks'
 
 import type { Environment } from '../../process/shell-env'
@@ -125,13 +124,8 @@ const TASK_ONLY: LevelLaunch = {
 }
 
 /** Запуск в проекте «только проектный харнес»: полный уровень - проектный, сбой - отказ. */
-const isolatedLaunch = async (
-  { level, cwd, dataDir }: LevelRequest,
-  policy: HarnessPolicy,
-): Promise<LevelLaunch> => {
-  const approved = { [HARNESS_APPROVED_ENV]: policy.approvedHash }
-
-  if (level === 'taskOnly') return { ...TASK_ONLY, env: { ...TASK_ONLY.env, ...approved } }
+const isolatedLaunch = async ({ level, cwd, dataDir }: LevelRequest): Promise<LevelLaunch> => {
+  if (level === 'taskOnly') return TASK_ONLY
 
   const file = await orRefuse('settings', async () =>
     settingsFileFor(join(dataDir, 'project-harness', 'claude'), cwd, {
@@ -142,12 +136,9 @@ const isolatedLaunch = async (
   )
   const { args, env } = projectLevel(file)
 
-  return {
-    args: [...args, '--add-dir', ideSkillsRoot(dataDir)],
-    env: { ...env, ...approved },
-  }
+  return { args: [...args, '--add-dir', ideSkillsRoot(dataDir)], env }
 }
 
 /** Флаги и окружение уровня для процесса Claude Code; отрезать не вышло - HarnessRefusal. */
 export const levelLaunch = (request: LevelRequest): Promise<LevelLaunch> =>
-  request.policy ? isolatedLaunch(request, request.policy) : ordinaryLaunch(request)
+  request.policy ? isolatedLaunch(request) : ordinaryLaunch(request)

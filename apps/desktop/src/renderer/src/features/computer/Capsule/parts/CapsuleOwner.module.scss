@@ -27,6 +27,17 @@
   color: var(--color-fg-muted);
 }
 
+// Отсчёт - тоном «внимание», как рамка: пока он идёт, отвечать надо скорее. Цифры одной ширины, и
+// строка от секунды к секунде не дрожит.
+.note {
+  @include cap-centered;
+
+  flex: none;
+  margin-left: auto;
+  color: var(--color-fg-accent);
+  font-variant-numeric: tabular-nums;
+}
+
 .providerIcon {
   display: block;
   flex: none;

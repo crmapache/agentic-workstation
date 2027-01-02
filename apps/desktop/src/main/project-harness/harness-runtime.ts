@@ -1,13 +1,10 @@
 import { join } from 'node:path'
 
-import { HARNESS_APPROVED_ENV } from '@shared/project-harness'
-
-import { provideGitProjectEnv } from '../git/git-runner'
 import { JsonFile } from '../storage/json-file'
 import type { StoredCleanBook } from './clean-book'
 import { CleanBook } from './clean-book'
 import type { StoredProjectHarness } from './project-harness'
-import { harnessEnv, ProjectHarness } from './project-harness'
+import { ProjectHarness } from './project-harness'
 
 /** Всё, что запускам нужно для проектов «только проектный харнес» (ADR 0319). */
 export type HarnessRuntime = {
@@ -24,10 +21,6 @@ export const loadHarnessRuntime = async (dataDir: string): Promise<HarnessRuntim
   const harness = await ProjectHarness.load(
     new JsonFile<StoredProjectHarness>(join(dir, 'projects.json')),
   )
-
-  // IDE запустили из терминала такого проекта: чужой отпечаток в её окружении достался бы всем.
-  delete process.env[HARNESS_APPROVED_ENV]
-  provideGitProjectEnv((cwd) => harnessEnv(harness, cwd))
 
   return {
     harness,

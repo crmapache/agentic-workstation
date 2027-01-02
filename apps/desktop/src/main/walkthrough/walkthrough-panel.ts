@@ -8,7 +8,7 @@ import type { WalkthroughPanelView } from '@shared/walkthrough'
 import { IS_WINDOWS } from '../platform'
 import { isOverlayInShots } from '../computer/capsule-capture'
 import type { Display } from '../computer/computer-geometry'
-import { withoutOverlay, createOverlayWindow } from '../computer/overlay-window'
+import { showOverlay, withoutOverlay, createOverlayWindow } from '../computer/overlay-window'
 
 /**
  * Размер пульта - ровно его окно, без прозрачных полей: поле ловило бы клики, предназначенные
@@ -64,7 +64,7 @@ export class WalkthroughPanel {
     this.place(window, display, panelHeight(view))
     window.webContents.send('walkthrough:panelChanged', view)
 
-    if (!window.isVisible()) window.showInactive()
+    showOverlay(window)
   }
 
   hide(): void {

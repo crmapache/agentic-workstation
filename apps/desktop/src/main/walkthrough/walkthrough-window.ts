@@ -7,7 +7,7 @@ import type { MarkPoint, WalkthroughPen, WalkthroughMarksView } from '@shared/wa
 import { IS_WINDOWS } from '../platform'
 import { isOverlayInShots } from '../computer/capsule-capture'
 import type { Rect } from '../computer/computer-geometry'
-import { withoutOverlay, createOverlayWindow } from '../computer/overlay-window'
+import { showOverlay, withoutOverlay, createOverlayWindow } from '../computer/overlay-window'
 import type { StageDrawing } from './walkthrough-stage'
 
 const EMPTY: WalkthroughMarksView = { width: 0, height: 0, lit: [], strokes: [], pen: null }
@@ -59,7 +59,7 @@ export class WalkthroughWindow {
 
     this.send({ width: bounds.width, height: bounds.height, ...draw(bounds), pen })
 
-    if (!window.isVisible()) window.showInactive()
+    showOverlay(window)
   }
 
   hide(): void {

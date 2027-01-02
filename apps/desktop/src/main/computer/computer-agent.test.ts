@@ -10,6 +10,8 @@ import { HOLD_IDLE_MS, SCREEN_REST_MS } from './computer.constants'
 import type * as Constants from './computer.constants'
 import type { Point, InputDriver } from './computer.types'
 import { FileGuard } from './file-guard'
+import { FrontReturn } from './front-window'
+import type { FrontWindow } from './front-window'
 import type { KeyApp, KeyTarget } from './key-target'
 import type { SceneWindow } from './screen-scene'
 import type { SecretDecide } from './secret-typing'
@@ -24,7 +26,12 @@ const DISPLAY: Display = {
 }
 
 /** Снимки - подделка: каждый считается, координаты снимка совпадают с точками экрана. */
-const screen = vi.hoisted(() => ({ shots: 0 }))
+const screen = vi.hoisted(() => ({
+  shots: 0,
+  /** Картинка экрана: на снимке модели и сейчас; пусто - сравнивать не с чем. */
+  seen: { bitmap: Buffer.alloc(0), width: 0, height: 0 },
+  now: { bitmap: Buffer.alloc(0), width: 0, height: 0 },
+}))
 
 vi.mock('./computer-screen', () => {
   const shoot = (display: Display) => {
@@ -37,22 +44,21 @@ vi.mock('./computer-screen', () => {
     }
   }
 
-  const pixels = { bitmap: Buffer.alloc(0), width: 0, height: 0 }
-
   return {
     listDisplays: () => [DISPLAY],
     orderedDisplays: () => [DISPLAY],
-    shootDisplay: (display: Display) => Promise.resolve({ shot: shoot(display), pixels }),
+    shootDisplay: (display: Display) =>
+      Promise.resolve({ shot: shoot(display), pixels: screen.seen }),
     // Приложение перерисовывается мгновенно: экран успокаивается с первого кадра.
     shootSettled: (display: Display, _plan: unknown, look: () => unknown) =>
       Promise.resolve({
         shot: shoot(display),
-        pixels,
+        pixels: screen.seen,
         look: look(),
         end: 'settled',
         hasChanged: true,
       }),
-    grabFrame: () => Promise.resolve({ bitmap: Buffer.alloc(0), width: 0, height: 0 }),
+    grabFrame: () => Promise.resolve(screen.now),
     shootRegion: () => Promise.resolve({ data: 'zoom', mimeType: 'image/png' }),
   }
 })
@@ -62,6 +68,8 @@ vi.mock('./computer.constants', async (importOriginal) => ({
   ...(await importOriginal<typeof Constants>()),
   REFOCUS_MS: 60,
   REFOCUS_STEP_MS: 5,
+  // Человек отпустил мышь: столько тишины хватает тесту.
+  STILL_MS: 30,
 }))
 
 const MIRRORING: KeyApp = { pid: 50, id: 'com.apple.ScreenContinuity', name: 'iPhone Mirroring' }
@@ -135,9 +143,26 @@ const machine = () => {
   })
   /** Открыто ли у приложения впереди окно выбора файла. */
   const dialog = { isOpen: false }
+  /** Окно впереди, когда ИИ берёт экран: своё (IDE), чужое или не узнать. */
+  const front = { window: null as 'ide' | 'whatsapp' | 'notes' | null, returned: [] as string[] }
+  const frontReturn = new FrontReturn((): FrontWindow | null => {
+    const { window: name } = front
+
+    return (
+      name && {
+        isOwn: name === 'ide',
+        bringBack: () => front.returned.push(name) > 0,
+        release: () => undefined,
+      }
+    )
+  })
+
+  frontReturn.ports = { isWanted: () => true, raiseIde: () => front.returned.push('ide') }
+
   const agent = new ComputerAgent({
     desk,
     hand,
+    front: frontReturn,
     files: new FileGuard({
       panel: { hasFocus: () => dialog.isOpen, isAt: () => dialog.isOpen },
       hand,
@@ -165,6 +190,7 @@ const machine = () => {
     agent,
     dialog,
     finished,
+    front,
     desk,
     presses,
     keys,
@@ -178,7 +204,7 @@ const machine = () => {
     },
     /** Человек тронул мышь или клавиатуру, не сдвинув курсор. */
     touch: () => {
-      lastInput = performance.now() + 1000
+      lastInput = performance.now() + 60
     },
     setScene: (next: SceneWindow[]) => {
       scene = next
@@ -199,8 +225,21 @@ const call = {
 } as const
 const CLICK = { button: 'left', count: 1, chord: null } as const
 
+/** Серый кадр 480x480; dot - место, где на нём что-то другое. */
+const picture = (dot?: Point) => {
+  const bitmap = Buffer.alloc(480 * 480 * 4, 60)
+
+  if (dot) bitmap.fill(220, (dot.y * 480 + dot.x) * 4, (dot.y * 480 + dot.x + 8) * 4)
+
+  return { bitmap, width: 480, height: 480 }
+}
+
+const NOTHING_SEEN = { bitmap: Buffer.alloc(0), width: 0, height: 0 }
+
 beforeEach(() => {
   screen.shots = 0
+  screen.seen = NOTHING_SEEN
+  screen.now = NOTHING_SEEN
 })
 
 describe('computer agent looks before it acts', () => {
@@ -265,7 +304,7 @@ describe('computer agent looks before it acts', () => {
     const looked = await agent.click(call, { x: 140, y: 100 }, CLICK)
 
     expect(presses).toHaveLength(2)
-    expect(looked.text).toMatch(/clicked, typed or scrolled/)
+    expect(looked.text).toMatch(/agreed to this work, so go on with it/)
   })
 
   it('after the last step the screen is free, and a second thought still acts on the same look', async () => {
@@ -309,7 +348,7 @@ describe('computer agent looks before it acts', () => {
 
     expect(presses).toEqual([])
     expect(looked).toMatchObject({ isRefusal: true, picture: { data: 'shot-2' } })
-    expect(looked.text).toMatch(/clicked, typed or scrolled/)
+    expect(looked.text).toMatch(/agreed to this work, so go on with it/)
   })
 
   it('a window opened over the point', async () => {
@@ -408,6 +447,110 @@ describe('the end of the work brings the user back to the chat', () => {
     agent.idle(call.key)
 
     expect(finished).toEqual([])
+  })
+})
+
+// ADR 0322: человек уже разрешил работу - его мышь её задерживает, а не отменяет.
+describe('the person and the AI share the screen', () => {
+  it('waits while the person works, says so, and goes on from a fresh look', async () => {
+    const { agent, desk, presses, touch } = machine()
+
+    await agent.screenshot(call, null, 0)
+    touch()
+
+    const waits = vi.spyOn(desk, 'personActs')
+
+    expect(await agent.click(call, { x: 100, y: 100 }, CLICK)).toMatchObject({ isRefusal: true })
+    expect(waits.mock.calls.filter(([, isOn]) => isOn)).toEqual([[call.key, true]])
+    expect(waits).toHaveBeenLastCalledWith(call.key, false)
+    expect(desk.view()?.state).toBe('ready')
+
+    expect((await agent.click(call, { x: 100, y: 100 }, CLICK)).isRefusal).toBeUndefined()
+    expect(presses).toHaveLength(1)
+  })
+
+  it('the person worked elsewhere: a click goes where the picture is the same, keys do not', async () => {
+    const { agent, presses, keys, touch } = machine()
+
+    screen.seen = picture()
+    screen.now = picture({ x: 400, y: 400 })
+    await agent.screenshot(call, null, 0)
+    touch()
+
+    expect((await agent.click(call, { x: 100, y: 100 }, CLICK)).isRefusal).toBeUndefined()
+    expect(presses).toHaveLength(1)
+
+    // Рядом с точкой уже другое - модель смотрит заново.
+    touch()
+    expect(await agent.click(call, { x: 380, y: 380 }, CLICK)).toMatchObject({ isRefusal: true })
+    expect(presses).toHaveLength(1)
+
+    // Куда пойдут клавиши, по картинке не видно: человек мог перейти в другое поле.
+    touch()
+    expect(await agent.key(call, parseChord('a'), 'a', 1)).toMatchObject({ isRefusal: true })
+    expect(keys).toEqual([])
+  })
+
+  it('brings back the app the person was in, with the last step, and leaves the chat alone', async () => {
+    const { agent, front, finished } = machine()
+
+    front.window = 'whatsapp'
+    await agent.screenshot(call, null, 0)
+    await agent.click(call, { x: 100, y: 100 }, CLICK)
+    expect(front.returned).toEqual([])
+
+    agent.done(call.key)
+    expect(front.returned).toEqual(['whatsapp'])
+
+    agent.idle(call.key)
+    expect(front.returned).toEqual(['whatsapp'])
+    expect(finished).toEqual([])
+  })
+
+  it('without a last step - at the end of the turn or of the process', async () => {
+    for (const end of ['idle', 'release'] as const) {
+      const { agent, front, finished } = machine()
+
+      front.window = 'whatsapp'
+      await agent.screenshot(call, null, 0)
+      await agent.click(call, { x: 100, y: 100 }, CLICK)
+      agent[end](call.key)
+
+      expect(front.returned).toEqual(['whatsapp'])
+      expect(finished).toEqual([])
+    }
+  })
+
+  it('the person moved on to another window: that one comes back, and nothing if they work', async () => {
+    const { agent, front, touch } = machine()
+
+    front.window = 'whatsapp'
+    await agent.screenshot(call, null, 0)
+    await agent.click(call, { x: 100, y: 100 }, CLICK)
+    front.window = 'notes'
+    touch()
+    await agent.click(call, { x: 100, y: 100 }, CLICK)
+    await agent.click(call, { x: 100, y: 100 }, CLICK)
+    agent.done(call.key)
+    expect(front.returned).toEqual(['notes'])
+
+    await agent.click(call, { x: 100, y: 100 }, CLICK)
+    touch()
+    agent.done(call.key)
+    expect(front.returned).toEqual(['notes'])
+  })
+
+  it('was in the IDE: it comes forward with the last step, its chat - at the end', async () => {
+    const { agent, front, finished } = machine()
+
+    front.window = 'ide'
+    await agent.screenshot(call, null, 0)
+    await agent.click(call, { x: 100, y: 100 }, CLICK)
+    agent.done(call.key)
+    expect(front.returned).toEqual(['ide'])
+
+    agent.idle(call.key)
+    expect(finished).toEqual([call.key])
   })
 })
 

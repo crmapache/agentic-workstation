@@ -3,7 +3,6 @@ import { randomUUID } from 'node:crypto'
 import type { ShellFeedItem } from '@shared/conversation-feed'
 
 import { loginShellEnv } from '../../process/shell-env'
-import type { ProviderHarness } from '../../project-harness/provider-harness'
 import { ShellCommand } from './shell-command'
 import type { ShellRun } from './shell-text'
 import { shellText } from './shell-text'
@@ -26,11 +25,8 @@ export class ShellRuns {
 
   constructor(private readonly feed: ShellFeed) {}
 
-  /**
-   * Запустить команду в папке проекта; карточка в ленте живёт по ходу вывода. projectEnv - что проект
-   * добавляет окружению своих команд (ADR 0319).
-   */
-  async run(command: string, cwd: string, projectEnv: ProviderHarness['env']): Promise<void> {
+  /** Запустить команду в папке проекта; карточка в ленте живёт по ходу вывода. */
+  async run(command: string, cwd: string): Promise<void> {
     const item: ShellFeedItem = {
       kind: 'shell',
       id: randomUUID(),
@@ -46,8 +42,7 @@ export class ShellRuns {
     this.feed.builder.putShell(item)
     this.feed.schedule()
 
-    const env = { ...(await loginShellEnv()), ...projectEnv(cwd) }
-    const shell = new ShellCommand(command, cwd, env, (output) => {
+    const shell = new ShellCommand(command, cwd, await loginShellEnv(), (output) => {
       this.feed.builder.putShell({ ...item, ...output })
       this.feed.schedule()
     })

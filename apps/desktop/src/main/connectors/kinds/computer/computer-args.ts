@@ -165,7 +165,7 @@ const INTENT_PROPERTY = {
 export const DONE_PROPERTY = {
   type: 'boolean',
   description:
-    'true on the call you expect to be your last one on the screen for now: the screen goes back to the user right after it. Need it again - just call again.',
+    'true on the call you expect to be your last one on the screen for now: the screen and the window they were in go back to the user right after it. Need it again - just call again.',
 }
 
 /** Схема входа инструмента; у каждого есть необязательные intent - строка капсулы - и done. */

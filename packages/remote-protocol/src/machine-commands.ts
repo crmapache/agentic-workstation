@@ -35,10 +35,11 @@ export const MACHINE_ARGS = {
    * Кнопки капсулы Computer Use (ADR 0259): пауза, продолжение, остановка работы на экране - как
    * у капсулы на Mac. В звонке с экраном пауза - пауза звонка, а стопа нет: трубку кладёт человек.
    * seen - что телефон видел, когда нажали: пауза, нажатая на устаревшем экране, - не просьба.
+   * start и notNow - ответ на просьбу об экране (ADR 0322), только пока она стоит (asking).
    */
   'computer.control': z.object({
-    action: z.enum(['pause', 'resume', 'stop']),
-    seen: z.enum(['working', 'ready', 'paused']),
+    action: z.enum(['pause', 'resume', 'stop', 'start', 'notNow']),
+    seen: z.enum(['working', 'ready', 'held', 'paused', 'asking']),
   }),
   /** Перечитать инструменты у сервиса; пометка «вход пропал» снимается, если ключ ожил. */
   'connectors.reconnect': z.object({ connectorId: CONNECTOR_ID }),

@@ -17,6 +17,8 @@ import type { WatchSpec, ScanContext, HarnessSource } from './scan/found-item'
 import { hashOf } from './scan/harness-files'
 import { scanHarness } from './scan/harness-scan'
 import type { HarnessScan, ScannedItem } from './scan/harness-scan'
+import type { HookScriptItem } from './scan/hook-scripts'
+import { codexHookScripts } from './scan/hook-scripts'
 
 /** Настройки вида на диске: язык карточек. */
 export type HarnessSettings = { language: HarnessLanguage }
@@ -42,6 +44,8 @@ type Scanned = {
   projectPath: string | null
   result: HarnessScan
   only: ProjectHarnessView | null
+  /** Скрипты хуков Codex - карточке настройки; проект без неё - пусто (ADR 0320). */
+  scripts: HookScriptItem[]
   at: number
   byId: Map<string, ScannedItem>
   fingerprint: string
@@ -157,11 +161,7 @@ export class HarnessService {
   }
 
   private view(scanned: Scanned): HarnessState {
-    const language = this.language
-    const keys = keyOf(language)
-    const items = scanned.result.items.map((item) =>
-      itemView(item, keys(item), this.host.cards, language),
-    )
+    const { items, hookScripts, jobs } = this.described(scanned)
 
     // Отметки «карточкой пользовались» - на диск, но не чаще открытия вида.
     void this.host.cards.flush()
@@ -169,20 +169,35 @@ export class HarnessService {
     return {
       projectPath: scanned.projectPath,
       items,
-      language,
-      pending: pendingOf(pendingJobs(items, scanned.byId, keys)),
+      language: this.language,
+      pending: pendingOf(jobs),
       sync: this.syncState,
       only: scanned.only,
+      hookScripts,
     }
   }
 
   private jobsOf(scanned: Scanned): PendingJob[] {
-    const keys = keyOf(this.language)
-    const items = scanned.result.items.map((item) =>
-      itemView(item, keys(item), this.host.cards, this.language),
-    )
+    return this.described(scanned).jobs
+  }
 
-    return pendingJobs(items, scanned.byId, keys)
+  /** Скан с карточками: элементы вида, названия скриптов и то, что ждёт ИИ у тех и других. */
+  private described(scanned: Scanned) {
+    const keys = keyOf(this.language)
+    const view = (item: ScannedItem) => itemView(item, keys(item), this.host.cards, this.language)
+    const items = scanned.result.items.map(view)
+    const scripts = scanned.scripts.map((script) => ({ ...script, view: view(script.item) }))
+    const shared = scripts.filter((script) => script.isShared).map((script) => script.view)
+
+    return {
+      items,
+      hookScripts: scripts.map((script) => ({
+        command: script.command,
+        name: script.view.name,
+        title: script.view.card?.title ?? null,
+      })),
+      jobs: pendingJobs([...items, ...shared], scanned.byId, keys),
+    }
   }
 
   private async runSync(
@@ -266,12 +281,15 @@ export class HarnessService {
   private async runScan(projectPath: string | null): Promise<Scanned> {
     const result = await scanHarness(this.host.sources, await this.host.context(projectPath))
     const only = projectPath === null ? null : await this.host.desk.view(projectPath)
+    const scripts = only?.codexHooks ? codexHookScripts(result.items) : []
+    const described = [...result.items, ...scripts.map((script) => script.item)]
     const scanned: Scanned = {
       projectPath,
       result: { ...result, watch: [...result.watch, ...harnessFileWatch(only, projectPath)] },
       only,
+      scripts,
       at: Date.now(),
-      byId: new Map(result.items.map((item) => [item.id, item])),
+      byId: new Map(described.map((item) => [item.id, item])),
       fingerprint: hashOf(fingerprintOf(result.items), JSON.stringify(only)),
     }
 
@@ -281,7 +299,7 @@ export class HarnessService {
   }
 }
 
-/** HARNESS.md правят и в редакторе, и мимо IDE: разница с подтверждённым должна быть свежей. */
+/** HARNESS.md заводят и убирают мимо вида: строка файла на нём должна появиться и уйти сама. */
 const harnessFileWatch = (
   only: ProjectHarnessView | null,
   projectPath: string | null,

@@ -148,7 +148,10 @@ const hookItem = async (
     content,
     // Скрипт - часть смысла хука: правка скрипта без правки настроек - тоже «изменился».
     hash: hashOf('hook', head.join('\n'), scriptText),
-    ...(handler.type === 'command' && { hook: runOf(block, place, matcher, handler) }),
+    ...(handler.type === 'command' && {
+      hook: runOf(block, place, matcher, handler),
+      hookScript: scriptText,
+    }),
   })
 }
 

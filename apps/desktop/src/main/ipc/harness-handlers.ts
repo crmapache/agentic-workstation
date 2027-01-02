@@ -32,15 +32,6 @@ const ownProjectOf = (workspace: WorkspaceService, value: unknown): string => {
   return project
 }
 
-/** Отпечаток SHA-256: у файла - hex, у хука Codex - с приставкой вида. */
-const HASH = /^(sha256:)?[0-9a-f]{64}(\/[\w:]+)?$/
-
-const assertHash = (value: unknown): string => {
-  if (typeof value !== 'string' || !HASH.test(value)) throw new Error('Отпечаток не тот')
-
-  return value
-}
-
 const assertPerson = (isAiActing: () => boolean): void => {
   if (isAiActing()) throw new Error('Мышь сейчас у ИИ: настройку харнеса меняет человек')
 }
@@ -54,8 +45,8 @@ export type HarnessHandlerHost = {
 }
 
 /**
- * Каналы вида Harness (ADR 0185, 0319): проверить проект, язык и отпечатки, позвать службу. Настройку
- * «только проектный харнес» и подтверждения меняет человек: пока мышью водит ИИ, они закрыты.
+ * Каналы вида Harness (ADR 0185, 0319): проверить проект и язык, позвать службу. Настройку «только
+ * проектный харнес» меняет человек: пока мышью водит ИИ, она закрыта.
  */
 export const createHarnessHandlers = ({
   workspace,
@@ -80,25 +71,6 @@ export const createHarnessHandlers = ({
     assertPerson(isAiActing)
 
     return harness.change(project, (desk) => desk.set(project, wanted))
-  },
-  'harness:approveFile': ({ projectPath, hash }) => {
-    const project = ownProjectOf(workspace, projectPath)
-    const shown = assertHash(hash)
-
-    assertPerson(isAiActing)
-
-    return harness.change(project, (desk) => desk.approveFile(project, shown))
-  },
-  'harness:approveHooks': ({ projectPath, hashes }) => {
-    const project = ownProjectOf(workspace, projectPath)
-
-    if (!Array.isArray(hashes)) throw new Error('Отпечатки - списком')
-
-    const shown = hashes.map(assertHash)
-
-    assertPerson(isAiActing)
-
-    return harness.change(project, (desk) => desk.approveHooks(project, shown))
   },
   'harness:isProjectOnly': ({ projectPath }) =>
     policies.isIsolated(ownProjectOf(workspace, projectPath)),

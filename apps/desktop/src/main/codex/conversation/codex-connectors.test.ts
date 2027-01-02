@@ -14,7 +14,7 @@ describe('коннекторы IDE в Codex', () => {
       ),
     ).toEqual([
       '-c',
-      'mcp_servers.gmail={url="http://127.0.0.1:5000/mcp/gmail", bearer_token_env_var="AGENTIC_WORKSTATION_GATEWAY_TOKEN"}',
+      'mcp_servers.gmail={url="http://127.0.0.1:5000/mcp/gmail", bearer_token_env_var="AGENTIC_WORKSTATION_GATEWAY_TOKEN", tool_timeout_sec=3600}',
       '-c',
       'mcp_servers.Notion={url="https://mcp.notion.com/mcp", enabled=false}',
     ])
@@ -29,7 +29,7 @@ describe('коннекторы IDE в Codex', () => {
       ),
     ).toEqual([
       '-c',
-      'mcp_servers.context7-ide={url="http://127.0.0.1:5000/mcp/context7", bearer_token_env_var="AGENTIC_WORKSTATION_GATEWAY_TOKEN"}',
+      'mcp_servers.context7-ide={url="http://127.0.0.1:5000/mcp/context7", bearer_token_env_var="AGENTIC_WORKSTATION_GATEWAY_TOKEN", tool_timeout_sec=3600}',
       '-c',
       'mcp_servers.context7={command="npx", args=["-y","@upstash/context7-mcp"], enabled=false}',
     ])
@@ -67,7 +67,7 @@ describe('коннекторы IDE в Codex', () => {
       ),
     ).toEqual([
       '-c',
-      'mcp_servers.gmail-ide={url="http://127.0.0.1:5000/mcp/gmail", bearer_token_env_var="AGENTIC_WORKSTATION_GATEWAY_TOKEN", enabled_tools=["search","read"]}',
+      'mcp_servers.gmail-ide={url="http://127.0.0.1:5000/mcp/gmail", bearer_token_env_var="AGENTIC_WORKSTATION_GATEWAY_TOKEN", tool_timeout_sec=3600, enabled_tools=["search","read"]}',
       '-c',
       'mcp_servers.gmail={url="https://other", enabled=false}',
     ])
@@ -82,7 +82,7 @@ describe('коннекторы IDE в Codex', () => {
       ),
     ).toEqual([
       '-c',
-      'mcp_servers.browser-chrome={url="http://127.0.0.1:5000/mcp/browser-chrome", bearer_token_env_var="AGENTIC_WORKSTATION_GATEWAY_TOKEN", enabled_tools=["open","snapshot"], default_tools_approval_mode="approve"}',
+      'mcp_servers.browser-chrome={url="http://127.0.0.1:5000/mcp/browser-chrome", bearer_token_env_var="AGENTIC_WORKSTATION_GATEWAY_TOKEN", tool_timeout_sec=3600, enabled_tools=["open","snapshot"], default_tools_approval_mode="approve"}',
     ])
   })
 
@@ -107,13 +107,13 @@ describe('коннекторы IDE в Codex', () => {
       ),
     ).toEqual([
       '-c',
-      'mcp_servers.notifications-ide={url="http://127.0.0.1:5000/mcp/notifications", bearer_token_env_var="AGENTIC_WORKSTATION_GATEWAY_TOKEN", default_tools_approval_mode="approve"}',
+      'mcp_servers.notifications-ide={url="http://127.0.0.1:5000/mcp/notifications", bearer_token_env_var="AGENTIC_WORKSTATION_GATEWAY_TOKEN", tool_timeout_sec=3600, default_tools_approval_mode="approve"}',
       '-c',
-      'mcp_servers.workstation={url="http://127.0.0.1:5000/mcp/workstation", bearer_token_env_var="AGENTIC_WORKSTATION_GATEWAY_TOKEN", tools={"list_projects"={approval_mode="approve"}, "get_task"={approval_mode="approve"}}}',
+      'mcp_servers.workstation={url="http://127.0.0.1:5000/mcp/workstation", bearer_token_env_var="AGENTIC_WORKSTATION_GATEWAY_TOKEN", tool_timeout_sec=3600, tools={"list_projects"={approval_mode="approve"}, "get_task"={approval_mode="approve"}}}',
       '-c',
-      'mcp_servers.workstation__x={url="http://127.0.0.1:5000/mcp/workstation__x", bearer_token_env_var="AGENTIC_WORKSTATION_GATEWAY_TOKEN", tools={"run"={approval_mode="approve"}}}',
+      'mcp_servers.workstation__x={url="http://127.0.0.1:5000/mcp/workstation__x", bearer_token_env_var="AGENTIC_WORKSTATION_GATEWAY_TOKEN", tool_timeout_sec=3600, tools={"run"={approval_mode="approve"}}}',
       '-c',
-      'mcp_servers.gmail={url="http://127.0.0.1:5000/mcp/gmail", bearer_token_env_var="AGENTIC_WORKSTATION_GATEWAY_TOKEN"}',
+      'mcp_servers.gmail={url="http://127.0.0.1:5000/mcp/gmail", bearer_token_env_var="AGENTIC_WORKSTATION_GATEWAY_TOKEN", tool_timeout_sec=3600}',
       '-c',
       'mcp_servers.notifications={command="x", enabled=false}',
     ])

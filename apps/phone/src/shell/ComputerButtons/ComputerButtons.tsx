@@ -1,4 +1,4 @@
-import { Play, Pause, Square } from 'lucide-react'
+import { X, Play, Pause, Square } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
 import type { ComputerWire } from '@agentic-workstation/remote-protocol/desk-wire-types'
@@ -8,7 +8,8 @@ import { useCommand } from '../../state/commands.hooks'
 
 /**
  * Кнопки капсулы Computer Use на телефоне (ADR 0259): пауза или продолжение и стоп. Стоят в полосе
- * экрана и в шапке живого окошка. В звонке с экраном стопа нет: трубку кладёт человек.
+ * экрана и в шапке живого окошка. В звонке с экраном стопа нет: трубку кладёт человек. Просит экран
+ * (ADR 0322) - начать или не сейчас.
  */
 export const ComputerButtons = ({
   agentId,
@@ -24,6 +25,29 @@ export const ComputerButtons = ({
   const seen =
     computer.state === 'paused' || computer.state === 'ready' ? computer.state : 'working'
   const press = (action: 'pause' | 'resume' | 'stop') => control.mutate({ action, seen })
+  const answer = (action: 'start' | 'notNow') => control.mutate({ action, seen: 'asking' })
+
+  if (computer.state === 'asking') {
+    return (
+      <>
+        <IconButton
+          icon={Play}
+          size="touch"
+          variant="primary"
+          label={t('computer.start')}
+          disabled={control.isPending}
+          onClick={() => answer('start')}
+        />
+        <IconButton
+          icon={X}
+          size="touch"
+          label={t('computer.notNow')}
+          disabled={control.isPending}
+          onClick={() => answer('notNow')}
+        />
+      </>
+    )
+  }
 
   return (
     <>

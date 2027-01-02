@@ -13,7 +13,7 @@ const policies: HarnessPolicies = {
   policyOf: (path) => {
     if (path === '/broken') throw new HarnessRefusal('store')
 
-    return path === '/only' ? { root: path, approvedHash: '', codexHooks: {} } : null
+    return path === '/only' ? { root: path } : null
   },
   isIsolated: (path) => path !== '/plain',
 }

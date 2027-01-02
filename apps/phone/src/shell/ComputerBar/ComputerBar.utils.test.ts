@@ -14,6 +14,10 @@ describe('чья работа на экране (ADR 0259)', () => {
     expect(computerWho(t, { ...computer, provider: null })).toContain('computer.someone')
   })
 
+  it('просит экран - так и говорит (ADR 0322)', () => {
+    expect(computerWho(t, { ...computer, state: 'asking' })).toContain('computer.asking')
+  })
+
   it('вторая строка - проект и слова модели, на паузе - пауза, нечего сказать - пусто', () => {
     expect(computerNote(t, { ...computer, said: 'Open Safari' })).toBe('Shop · Open Safari')
     expect(computerNote(t, { ...computer, said: 'x', state: 'paused' })).toBe(

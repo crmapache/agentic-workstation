@@ -6,6 +6,7 @@ import { Badge } from '@agentic-workstation/ui/Badge'
 import { letterCase } from '@agentic-workstation/ui/Badge.utils'
 import { Disclosure } from '@agentic-workstation/ui/Disclosure'
 
+import { useToolWait } from '../computer-wait.hooks'
 import { useFeedScope, useAwaitingTool } from '../feed-scope.context'
 import { chipTone, toolChip } from '../tool-icons'
 import { toolTarget } from '../tool-summary.utils'
@@ -31,6 +32,7 @@ export const ToolGroup = memo(({ items }: ToolGroupProps) => {
   const isRunning = items.some((tool) => tool.status === 'running')
   const isCollapsed = useGroupCollapsed(isRunning)
   const current = items.at(-1)
+  const wait = useToolWait(current)
   const startedAt = Math.min(...items.map((tool) => tool.startedAt || Number.MAX_SAFE_INTEGER))
   const endedAt = isRunning ? 0 : Math.max(...items.map((tool) => tool.endedAt))
   const count = t('agentPanel.feed.tool.count', { count: items.length })
@@ -66,6 +68,7 @@ export const ToolGroup = memo(({ items }: ToolGroupProps) => {
                 meta={{ kind: 'none' }}
                 running={!isWriting}
                 awaiting={current.id === awaitingId}
+                wait={wait}
                 writing={current.drafting?.lines}
               />
             )}

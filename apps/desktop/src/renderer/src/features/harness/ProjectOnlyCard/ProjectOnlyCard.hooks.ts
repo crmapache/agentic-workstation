@@ -2,13 +2,14 @@ import type { HarnessState } from '@shared/harness'
 import { HARNESS_FILE } from '@shared/project-harness'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 
+import { useHarnessFoldStore } from '../harness-fold.store'
 import { invoke } from '../../../lib/ipc'
 import { useOpenFileAction } from '../../../state/open-file.context'
 import { QUERY_KEYS } from '../../../state/query-keys'
+import { HOOK_FOLD_PREFIX } from './ProjectOnlyCard.constants'
 
 /**
- * Настройка «только проектный харнес» и подтверждения (ADR 0319): ответ - состояние вида целиком,
- * сразу в кэш. Отказ (мышью сейчас водит ИИ) ничего не меняет, и карточка говорит об этом.
+ * Настройка «только проектный харнес» (ADR 0319): ответ - состояние вида целиком, сразу в кэш. Отказ (мышью сейчас водит ИИ) ничего не меняет, и карточка говорит об этом.
  */
 export const useProjectOnly = (state: HarnessState) => {
   const queryClient = useQueryClient()
@@ -20,24 +21,23 @@ export const useProjectOnly = (state: HarnessState) => {
     mutationFn: (isOn: boolean) => invoke('harness:setProjectOnly', { projectPath, isOn }),
     onSuccess,
   })
-  const file = useMutation({
-    mutationFn: (hash: string) => invoke('harness:approveFile', { projectPath, hash }),
-    onSuccess,
-  })
-  const hooks = useMutation({
-    mutationFn: (hashes: string[]) => invoke('harness:approveHooks', { projectPath, hashes }),
-    onSuccess,
-  })
   const root = state.only?.origin ?? projectPath
 
   return {
-    isBusy: toggle.isPending || file.isPending || hooks.isPending,
-    isRefused: toggle.isError || file.isError || hooks.isError,
+    isBusy: toggle.isPending,
+    isRefused: toggle.isError,
     toggle: (isOn: boolean) => toggle.mutate(isOn),
-    approveFile: (hash: string) => file.mutate(hash),
-    approveHooks: (hashes: string[]) => hooks.mutate(hashes),
     openFile: openFile
       ? () => void openFile({ path: `${root}/${HARNESS_FILE}`, exact: true })
       : null,
   }
+}
+
+/** Раскрыта ли строка скрипта: как оставил человек, IDE помнит это вместе с уровнями вида. */
+export const useHookFold = (command: string) => {
+  const key = `${HOOK_FOLD_PREFIX}|${command}`
+  const expanded = useHarnessFoldStore((store) => store.expanded[key] === true)
+  const toggle = useHarnessFoldStore((store) => store.toggle)
+
+  return { expanded, toggle: () => toggle(key) }
 }

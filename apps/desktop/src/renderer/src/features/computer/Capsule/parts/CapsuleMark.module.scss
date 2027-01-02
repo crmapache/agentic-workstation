@@ -1,7 +1,7 @@
 @use '@agentic-workstation/ui/mixins' as *;
 
 // Знак состояния ростом со Spinner sm: работает - крутится, думает - тёплая точка, пауза - серая,
-// ждёт человека - знак вопроса тоном «внимание».
+// ждёт человека - знак вопроса тоном «внимание», мышь взял человек - стрелка.
 .mark {
   display: flex;
   flex: none;
@@ -34,6 +34,15 @@
   width: var(--size-icon-sm);
   height: var(--size-icon-sm);
   color: var(--color-accent);
+}
+
+// Мышь у человека: тихий знак, звать некого - он уже здесь.
+.handIcon {
+  display: block;
+  flex: none;
+  width: var(--size-icon-sm);
+  height: var(--size-icon-sm);
+  color: var(--color-fg-muted);
 }
 
 @include breathing-keyframes;

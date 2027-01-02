@@ -616,14 +616,21 @@ Windows - `uia-element.ts`, `uia-native.ts`; разбор - `screen-element.ts`)
 снимком модели ([ADR 0129](adr/0129-computer-use-looks-before-it-acts.md), `computer-seen.ts`): снимка нет, после него
 была пауза или перерыв, человек нажимал мышь, клавиши или крутил колесо (движение мыши не в счёт -
 [ADR 0138](adr/0138-walkthrough-faster-show-one-marker.md), на маке по видам событий), окна в точке действия (у клавиш - перед
-клавиатурой) поменялись - действие не идёт, ответ - свежий снимок. Окна, которым клавиатура не идёт
+клавиатурой) поменялись - действие не идёт, ответ - свежий снимок. Человек ещё работает - сначала ждут,
+пока он отпустит мышь на две секунды (`person-turn.ts`, состояние капсулы `held`), а мышь ИИ идёт и по
+старому снимку, если вокруг точки картинка та же (`shot-memory.ts`). Окна, которым клавиатура не идёт
 никогда (оконный сервер мака со значком записи экрана и курсором, баннеры Центра уведомлений), сверка
 клавиатуры пропускает (`isKeyless`, [ADR 0173](adr/0173-screen-secret-field-and-answer.md)). Окна и время ввода даёт свидетель
 экрана (`screen-scene.ts`; `cg-scene.ts` - оконный сервер мака, `win-scene.ts` - `EnumWindows` и
 `GetLastInputInfo`). Работа разговора, бравшего компьютер, встала, а человек после последнего снимка
 ИИ не трогал ввод - IDE выходит вперёд с его чатом: проект, вкладка, панель провайдера
 ([ADR 0130](adr/0130-return-to-chat-after-computer-use.md), `computer-chats.ts`, `return-to-chat.ts`,
-`window/raise-window.ts`, событие `computer:returned`). Стол (`computer-desk.ts`) - один разговор за раз, вызовы
+`window/raise-window.ts`, событие `computer:returned`). Был человек в другом приложении, когда ИИ брал
+экран, - вперёд возвращается оно, с последним шагом или концом работы (`front-window.ts`, `mac-front.ts`,
+`win-front.ts`). Экран ИИ сначала просит ([ADR 0322](adr/0322-computer-use-asks-for-the-screen.md),
+`screen-consent.ts`): первое действие за ход ждёт «Start» в капсуле, а никто десять секунд не трогал мышь и
+клавиатуру - начинает само; видео и звонок значат, что человек на месте (`person-watch.ts`). Чего ждёт
+вызов, видно в его строке в чате (`computer:waits`), вопрос звучит в окне IDE (`computer:asked`). Стол (`computer-desk.ts`) - один разговор за раз, вызовы
 по одному, пауза и остановка; работа разговора встала - компьютер свободен сразу
 ([ADR 0065](adr/0065-agent-marks-only-while-working.md)); разговор встал на вопросе к человеку - стол держит
 компьютер до ответа, а капсула говорит, что ждут его, и ведёт к чату (`computer-ask.ts`, разговоры
@@ -955,9 +962,8 @@ IDE не работает - `HarnessInactive`), общие разборщики 
 над заголовком - имя, которым элемент зовут (`nameOf`, [ADR 0235](adr/0235-harness-fold-tile-name-toolbar-chevron.md)).
 
 **Проект «только проектный харнес»** ([ADR 0319](adr/0319-project-only-harness.md)) - настройка проекта на
-виде Harness (`ProjectOnlyCard`): запуски ИИ идут без личного уровня человека или отказывают. Настройку,
-подтверждённую версию `HARNESS.md` и одобренные хуки Codex держит `main/project-harness/`
-(`ProjectHarness`, `userData/project-harness/projects.json`; worktree - по исходному проекту,
+виде Harness (`ProjectOnlyCard`): запуски ИИ идут без личного уровня человека или отказывают. Настройку
+держит `main/project-harness/` (`ProjectHarness`, `userData/project-harness/projects.json`; worktree - по исходному проекту,
 `project-origin.ts`), виду её отдаёт `HarnessDesk`. Отрезают личное драйверы: `claude/isolation/`
 (`ClaudeIsolation.prepare` - флаги, файл настроек, чистка транскрипта, форк от чистой копии; один путь на
 чаты, сценарии и задания) и `codex/isolation/` (`CodexIsolation.open` - чистый `CODEX_HOME` проекта, вход
@@ -965,10 +971,11 @@ IDE не работает - `HarnessInactive`), общие разборщики 
 карточка с причиной (`ConversationBlocked`, состояние `harness-refused`), сообщение ждёт в очереди.
 Остальных провайдеров и чужой аккаунт по ключу закрывают `providers/harness-gate.ts` и
 `provider-harness.ts`, окно гасит их иконки (`workbench/views/provider-offs.ts`) и показывает `PanelOff`.
-Скиллы самой IDE лежат в её данных (`skills/ide-skill.ts`) и едут в такой запуск отдельно. Отпечаток
-подтверждённого файла получают все процессы проекта, от агентов до терминала и хуков git, в
-`AW_HARNESS_APPROVED_SHA256` (`harnessEnv`); у обычного проекта переменной нет. Каналы -
-`harness:setProjectOnly`, `approveFile`, `approveHooks`, `isProjectOnly`, событие `harness:projectOnlyChanged`.
+Скиллы самой IDE лежат в её данных (`skills/ide-skill.ts`) и едут в такой запуск отдельно. Подтверждать
+в таком проекте нечего ([ADR 0321](adr/0321-no-harness-file-approval.md)): `HARNESS.md` на диске «только чтение»,
+пишет его редактор IDE, а хукам Codex проекта доверяет сама IDE перед каждым ходом (`IsolatedCodexServer`). Хуки стоят на карточке строками по скриптам ([ADR 0320](adr/0320-codex-hooks-by-script.md)): общую
+карточку скрипта нескольких хуков собирает `harness/scan/hook-scripts.ts`, условие словами - `matcher.utils.ts`.
+Каналы - `harness:setProjectOnly`, `isProjectOnly`, событие `harness:projectOnlyChanged`.
 
 **Файлы, которые ИИ прикладывает людям** ([ADR 0302](adr/0302-only-checked-files-leave-the-project.md),
 `main/attachments/`). Замок проекта (`attachment-guard.ts`, Settings → Attachments, каналы `attachments:*`)

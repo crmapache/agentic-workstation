@@ -1,8 +1,9 @@
-import { join, basename } from 'node:path'
+import { basename } from 'node:path'
 
 import { app, BrowserWindow } from 'electron'
 
-import type { CapsuleView, CapsuleAction, ComputerState } from '@shared/computer'
+import { computerWaitOf } from '@shared/computer'
+import type { CapsuleView, ComputerWait, CapsuleAction, ComputerState } from '@shared/computer'
 import type { Conversation } from '@shared/conversation'
 import type { VoiceCallEnd, VoiceCallView } from '@shared/voice'
 import type {
@@ -23,10 +24,9 @@ import { WalkthroughRemote } from '../walkthrough/walkthrough-remote'
 import { WalkthroughStage } from '../walkthrough/walkthrough-stage'
 import { WalkthroughWindow } from '../walkthrough/walkthrough-window'
 import { macScrollAt } from './ax-scroll'
-import { macCursor } from './cg-cursor'
 import { macInput } from './cg-events'
 import { macWitness } from './cg-scene'
-import { readComputerState } from './computer-access'
+import { AccessWatch } from './computer-access'
 import { ComputerAgent } from './computer-agent'
 import { capsuleAskOf } from './computer-ask'
 import { capsuleOf, capsuleOwnerOf, endsScreenWork } from './computer-call'
@@ -41,33 +41,16 @@ import { screenLivePort } from './computer-live-port'
 import { withPointer, ComputerPointer } from './computer-pointer'
 import { ComputerPointerWindow } from './computer-pointer-window'
 import { grabRegion, displayAtCursor } from './computer-screen'
-import { CURSOR_MARK_FILE } from './computer.constants'
-import type { SystemCursor } from './computer.types'
+import { FrontReturn } from './front-window'
+import { macFront } from './mac-front'
 import { macKeys } from './mac-keys'
+import { isWatchingScreen } from './person-watch'
+import { systemCursor } from './system-cursor'
 import { systemFileGuard } from './system-file-guard'
-import {
-  fileMark,
-  createWindowsCursor,
-  loadWinCursorNative,
-  recoverWindowsCursor,
-} from './win-cursor'
+import { windowsFront } from './win-front'
 import { windowsInput } from './win-input'
 import { windowsKeys } from './win-keys'
 import { windowsWitness } from './win-scene'
-
-/**
- * Системная стрелка этой машины. Windows: прошлый запуск мог упасть с подменёнными курсорами -
- * вернуть их человеку сразу на старте.
- */
-const systemCursor = (): SystemCursor => {
-  if (!IS_WINDOWS) return macCursor
-
-  const mark = fileMark(join(app.getPath('userData'), CURSOR_MARK_FILE))
-
-  recoverWindowsCursor(loadWinCursorNative, mark)
-
-  return createWindowsCursor(loadWinCursorNative, mark)
-}
 
 /**
  * Computer Use в IDE (ADR 0057): один стол и одна рука на всю машину, капсула, стрелка ИИ (ADR
@@ -93,20 +76,21 @@ export class ComputerRuntime {
   private readonly capsule: ComputerCapsule
   private readonly pointerWindow: ComputerPointerWindow
   private readonly pointer: ComputerPointer
-  private access: ComputerState = readComputerState()
+  private readonly access: AccessWatch
   /** Звонок с компьютера (ADR 0150): его пауза держит Computer Use, кнопки - в капсуле. */
   private call: VoiceCallView | null = null
   /** Карточка вопроса хранилища, который сейчас в капсуле (ADR 0173): её кнопки жмёт капсула. */
   private secretItem: string | null = null
+  /** Окно человека: после работы ИИ снова впереди (ADR 0322). Порты ставит computer-chats. */
+  readonly front = new FrontReturn(IS_WINDOWS ? windowsFront : macFront)
   /** Живая картинка экрана, пока ИИ на нём действует (ADR 0310): окну, телефону и записи. */
   readonly live: ComputerLive
   /** Капсула поменялась: телефону - новое состояние экрана (ADR 0259). Ставит проводка IDE. */
   onCapsule: (() => void) | null = null
 
-  constructor(
-    rendererUrl: string | undefined,
-    private readonly changed: () => void,
-  ) {
+  constructor(rendererUrl: string | undefined, changed: () => void) {
+    this.access = new AccessWatch(changed)
+
     const input = IS_WINDOWS ? windowsInput : macInput
 
     this.capsule = new ComputerCapsule(rendererUrl)
@@ -130,7 +114,14 @@ export class ComputerRuntime {
         this.live.sync()
       },
       undefined,
-      (key) => this.call?.screen === 'showing' && this.call.conversationId === key,
+      (key) => this.isShowing(key),
+      {
+        isNeeded: (key) => !this.isShowing(key),
+        quietMs: () => this.agent.quietMs(),
+        isWatching: isWatchingScreen,
+        isHovered: () => this.capsule.isHovered(),
+        asked: () => this.screenAsked(),
+      },
     )
     // Снимок без своих окон: капсулы, стрелки ИИ, меток показа и пульта звонка.
     const hiddenFromShot = <T>(shoot: () => Promise<T>) =>
@@ -159,6 +150,7 @@ export class ComputerRuntime {
       hiddenFromShot,
       witness: IS_WINDOWS ? windowsWitness : macWitness,
       keys: IS_WINDOWS ? windowsKeys : macKeys,
+      front: this.front,
       scrollAt: IS_WINDOWS ? undefined : macScrollAt,
       finished: (key) => this.finished(key),
       beforeAct: (key, signal) => this.walkthrough.beforeAct(key, signal),
@@ -213,19 +205,12 @@ export class ComputerRuntime {
   readonly isActing = (): boolean => this.desk.isActing
 
   state(): ComputerState {
-    return this.access
+    return this.access.value
   }
 
   /** Перечитать разрешения; поменялись - окну новое состояние коннекторов. */
   recheck(): ComputerState {
-    const next = readComputerState()
-
-    if (next.accessibility !== this.access.accessibility || next.screen !== this.access.screen) {
-      this.access = next
-      this.changed()
-    }
-
-    return this.access
+    return this.access.recheck()
   }
 
   /** Чей разговор держит компьютер (ключ вызова); свободен - null. */
@@ -390,6 +375,12 @@ export class ComputerRuntime {
     return () => this.stopListeners.delete(listener)
   }
 
+  /** ИИ попросил экран (ADR 0322): звук вопроса. Ставит тот, кто знает окно (computer-chats). */
+  screenAsked: () => void = () => undefined
+
+  /** Чего ждёт вызов (ADR 0322), с каждой переменой капсулы: строке вызова в чате. Ставит computer-chats. */
+  onWait: (wait: ComputerWait | null) => void = () => undefined
+
   /** Пауза и микрофон звонка - кнопки капсулы (ADR 0150). Ставит связка показа (walkthrough-wiring.ts). */
   callButtons: {
     pause: (callId: string, on: boolean) => void
@@ -414,6 +405,8 @@ export class ComputerRuntime {
     // К чату - и в звонке, и без него: ответ на вопрос ждут там.
     if (action === 'chat') {
       if (key) this.openChat(key)
+    } else if (action === 'start' || action === 'notNow') {
+      this.desk.answerPermit(action === 'start')
     } else if (action === 'allowOnce' || action === 'allowChat' || action === 'deny') {
       const item = this.secretItem
       const button = { allowOnce: 'once', allowChat: 'chat', deny: 'deny' } as const
@@ -438,6 +431,11 @@ export class ComputerRuntime {
     return this.capsule.view()
   }
 
+  /** В звонке идёт показ этого разговора (ADR 0134): человек сам позвал ИИ на экран и смотрит. */
+  private isShowing(key: string): boolean {
+    return this.call?.screen === 'showing' && this.call.conversationId === key
+  }
+
   /** Коннектор выключили или удалили: всё, что шло, обрывается, капсула и метки гаснут. */
   idle(): void {
     this.desk.dispose()
@@ -450,6 +448,8 @@ export class ComputerRuntime {
     const view = capsuleOf(desk, this.call, this.remote.isUp)
 
     this.capsule.show(view && { ...view, owner: capsuleOwnerOf(desk, this.call, this.owners) })
+
+    this.onWait(computerWaitOf(this.capsule.view()))
     this.onCapsule?.()
   }
 

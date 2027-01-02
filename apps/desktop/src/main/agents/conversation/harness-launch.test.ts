@@ -4,7 +4,7 @@ import type { Conversation } from '@shared/conversation'
 
 import { freshConversation } from '../panel/panel-state'
 import { HarnessRefusal } from '../../project-harness/harness-refusal'
-import type { AgentHost, AgentShells, AgentSession } from './agent-parts'
+import type { AgentHost, AgentSession } from './agent-parts'
 import { ConversationRuntime } from './conversation-runtime'
 
 /** Запуск разговора в проекте «только проектный харнес» (ADR 0319): отказ и строка о смене. */
@@ -22,7 +22,6 @@ const runtimeWith = (options: {
     options.open ??
       (() => Promise.resolve({ isAlive: true, isStopping: false } as unknown as AgentSession)),
   )
-  const runShell = vi.fn<AgentShells['run']>()
   const host = {
     driver: {
       attach: () => ({
@@ -31,7 +30,7 @@ const runtimeWith = (options: {
           ensureLoaded: () => Promise.resolve(),
           flush: () => undefined,
         },
-        shells: { run: runShell },
+        shells: {},
       }),
       open,
       setOptions: () => undefined,
@@ -40,7 +39,6 @@ const runtimeWith = (options: {
     accountId: () => '',
     harness: {
       isIsolated: () => options.isIsolated ?? true,
-      env: (path: string) => ({ AW_HARNESS_APPROVED_SHA256: `hash of ${path}` }),
       admit: options.admit ?? (() => undefined),
     },
   } as unknown as AgentHost
@@ -61,21 +59,10 @@ const runtimeWith = (options: {
     host,
   )
 
-  return { runtime, open, addNotice, runShell }
+  return { runtime, open, addNotice }
 }
 
 describe('запуск без личного слоя', () => {
-  it('команда «!» получает отпечаток HARNESS.md своего проекта', () => {
-    const { runtime, runShell } = runtimeWith({})
-
-    void runtime.runShell('npm test')
-
-    const [command, cwd, env] = runShell.mock.calls[0] ?? []
-
-    expect([command, cwd]).toEqual(['npm test', '/p'])
-    expect(env?.('/p')).toEqual({ AW_HARNESS_APPROVED_SHA256: 'hash of /p' })
-  })
-
   it('отрезать не вышло - разговор стоит с причиной и словами сбоя', async () => {
     const { runtime } = runtimeWith({
       open: () => Promise.reject(new HarnessRefusal('settings', 'disk is full')),

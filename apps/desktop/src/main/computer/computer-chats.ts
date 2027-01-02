@@ -2,6 +2,7 @@ import { basename } from 'node:path'
 
 import type { BrowserWindow } from 'electron'
 
+import type { ComputerWait } from '@shared/computer'
 import { PROVIDER_IDS } from '@shared/providers'
 
 import { broadcast } from '../ipc/broadcast'
@@ -18,7 +19,7 @@ import { returnToChat } from './return-to-chat'
  * - Stop в капсуле останавливает и ход разговора, который держал компьютер, - как Stop в чате
  *   (ADR 0060). Процесс без вкладки узнаёт об остановке отказом шага.
  * - Работа на компьютере кончилась, а человек его не трогал - IDE выходит вперёд с этим чатом
- *   (ADR 0130).
+ *   (ADR 0130). Был он в другом приложении - впереди снова оно (ADR 0322, FrontReturn).
  * - Показ Walkthrough кончился - по любой причине - IDE выходит вперёд с его чатом (ADR 0135): в
  *   показе человек всё время двигает мышь, так что его ввод возврат не отменяет.
  * - Разговор ждёт человека, и тот нажал в капсуле «к чату» (ADR 0159) - IDE выходит вперёд с этим
@@ -83,6 +84,20 @@ export const wireComputerChats = (
     },
   }
   computer.onStopped((key) => chatOf(key)?.panel.actions.interrupt(key))
+  computer.screenAsked = () => broadcast('computer:asked', null)
+  let waited: ComputerWait | null = null
+
+  // Капсула меняется на каждом шаге - окну нужна только перемена ожидания.
+  computer.onWait = (wait) => {
+    if (wait === waited) return
+
+    waited = wait
+    broadcast('computer:waits', wait)
+  }
+  computer.front.ports = {
+    isWanted: (key) => ide.isReturnOn() && !ide.inCall(key),
+    raiseIde: () => raiseWindow(ide.getWindow()),
+  }
   computer.finished = (key) => {
     if (!ide.inCall(key)) backToChat(key)
   }

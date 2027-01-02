@@ -7,9 +7,9 @@ import styles from './CapsuleOwner.module.scss'
 /**
  * Чья работа на экране (ADR 0253) - тихая строка над действием: имя проекта, как на его вкладке, и
  * провайдер значком и именем его панели. Провайдер не назвался (процесс без разговора) - только
- * проект.
+ * проект. Справа - note: через сколько ИИ начнёт сам (ADR 0322).
  */
-export const CapsuleOwner = ({ provider, name }: CapsuleOwnerProps) => {
+export const CapsuleOwner = ({ provider, name, note }: CapsuleOwnerProps) => {
   const { t } = useTranslation()
   const ProviderIcon = provider && PROVIDER_ICONS[provider]
 
@@ -22,6 +22,7 @@ export const CapsuleOwner = ({ provider, name }: CapsuleOwnerProps) => {
           <span className={styles.provider}>{t(PROVIDER_LABEL_KEYS[provider])}</span>
         </>
       )}
+      {note && <span className={styles.note}>{note}</span>}
     </span>
   )
 }

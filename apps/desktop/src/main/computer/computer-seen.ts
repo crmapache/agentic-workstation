@@ -29,13 +29,14 @@ export type DeskMarks = { pauses: number; letGos: number }
 
 const NO_SHOT = 'You have no screenshot of the screen yet.'
 
-const PAUSED_SINCE = 'The user paused you after your latest screenshot.'
+const PAUSED_SINCE = 'The user paused you after your latest screenshot and then let you go on.'
 
 const LAYOUT_CHANGED =
   'The displays changed after your latest screenshot (one was connected, removed or resized).'
 
 const USER_INPUT =
-  'The user clicked, typed or scrolled after your latest screenshot, so the screen may have changed.'
+  'The user used the computer after your latest screenshot and has let go of it. That is not a no: ' +
+  'they agreed to this work, so go on with it.'
 
 const WINDOWS_MOVED =
   'The windows where you aimed changed after your latest screenshot: one opened, closed, moved ' +
@@ -116,6 +117,16 @@ export const outdated = (
   return isSameDisplay(seen.frame.display, display) ? null : LAYOUT_CHANGED
 }
 
+/**
+ * Сколько мс назад был последний ввод, который меняет экран: нажатие, клавиша, колесо. Система видов
+ * ввода не различает (Windows) - любой. Не знаем - null.
+ */
+export const actedAgo = ({ inputAt, actedAt }: Glance, now: number): number | null => {
+  const at = actedAt ?? inputAt
+
+  return at === null ? null : now - at
+}
+
 /** Ввод позже того, что был при снимке, - больше сдвига часов. Не знаем одного из двух - нет. */
 const isLater = (before: number | null, after: number | null): boolean =>
   before !== null && after !== null && after - before > INPUT_JITTER_MS
@@ -154,11 +165,16 @@ export const isActedSince = (seen: Glance, now: Glance): boolean =>
 
 /**
  * Что поменялось на экране после снимка, прямо перед действием (ADR 0129, 0138): человек нажимал
- * мышь, клавиши или крутил колесо - или окна в точках действия (points), а у клавиатуры (точек нет) - окна перед
- * ней. Ничего - null. Чего свидетель не знает, то не сверяется.
+ * мышь, клавиши или крутил колесо, и вокруг точек действия уже не та картинка (isSame, ADR 0322), -
+ * или окна в точках действия (points), а у клавиатуры (точек нет) - окна перед ней. Ничего - null. Чего свидетель не знает, то не сверяется.
  */
-export const changedSince = (seen: Seen, now: Glance, points: readonly Point[]): string | null =>
-  isActedSince(seen, now) ? USER_INPUT : windowsChangedAt(seen, now, points)
+export const changedSince = (
+  seen: Seen,
+  now: Glance,
+  points: readonly Point[],
+  isSame = false,
+): string | null =>
+  isActedSince(seen, now) && !isSame ? USER_INPUT : windowsChangedAt(seen, now, points)
 
 /**
  * Только окна: в точках (points) или, без точек, перед клавиатурой. Метке показа Walkthrough

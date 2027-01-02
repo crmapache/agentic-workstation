@@ -230,6 +230,9 @@
   },
   "computer": {
     "using": "{{who}} is using the screen",
+    "asking": "{{who}} wants the screen",
+    "start": "Start",
+    "notNow": "Not now",
     "someone": "The AI",
     "paused": "Paused",
     "pause": "Pause",
@@ -835,7 +838,7 @@
       "voice-aside": "Not sent to the agent, unclear or not in the call language",
       "harness-changed": "Harness changed",
       "instructions-cut": "Codex can't read all of this project's instructions",
-      "hooks-waiting": "Codex hooks of this project don't run until you approve them on the computer"
+      "hooks-waiting": "Codex doesn't run some hooks of this project"
     },
     "tooBig": "Too large to show on the phone. It is in full in the IDE.",
     "kinds": {

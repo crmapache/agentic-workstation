@@ -63,7 +63,7 @@ export class TerminalService {
         cwd: rootPath,
         cols,
         rows,
-        env: await this.setup.env(shell, rootPath),
+        env: await this.setup.env(shell),
       })
     } catch (error) {
       console.warn('[terminal] оболочка не запустилась:', error)

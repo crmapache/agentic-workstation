@@ -100,6 +100,47 @@ describe('Computer Use с телефона (ADR 0259)', () => {
     expect(capsule.pressed).toEqual(['pause', 'resume', 'stop'])
   })
 
+  it('просьба об экране: начать или не сейчас, и только пока она стоит (ADR 0322)', async () => {
+    const { ide, command } = bridgeSetup()
+    const capsule = capsuleOf({
+      ...working,
+      state: 'ready',
+      activity: null,
+      permit: {
+        step: { kind: 'intent', text: 'Attach the report' },
+        at: 1,
+        startsAt: null,
+        isCompact: false,
+      },
+    })
+
+    ide.ports.desk = fakeDesk({ computer: capsule.computer })
+
+    // Пауза и стоп - не ответ, а ответ с экрана, где просьбы не было, - не про неё.
+    for (const args of [
+      { action: 'pause', seen: 'asking' },
+      { action: 'stop', seen: 'working' },
+      { action: 'start', seen: 'working' },
+    ] as const) {
+      expect(await command('computer.control', args)).toMatchObject({
+        ok: false,
+        detail: 'computerMoved',
+      })
+    }
+
+    expect(await command('computer.control', { action: 'start', seen: 'asking' })).toMatchObject({
+      ok: true,
+      data: { state: 'asking', said: 'Attach the report' },
+    })
+    expect(capsule.pressed).toEqual(['start'])
+
+    capsule.state.view = working
+    expect(await command('computer.control', { action: 'start', seen: 'asking' })).toMatchObject({
+      ok: false,
+      detail: 'computerMoved',
+    })
+  })
+
   it('IDE без стола - отказ своим словом, а не сбой', async () => {
     const { command } = bridgeSetup()
 

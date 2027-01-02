@@ -1,24 +1,20 @@
-import type { CodexHookView, HarnessDiffRow, HarnessFileStatus } from '@shared/project-harness'
+/** События хуков Codex в порядке жизни чата; незнакомое показывается своим именем, в конце. */
+export const HOOK_EVENTS = [
+  'sessionStart',
+  'userPromptSubmit',
+  'preModelRequest',
+  'postModelRequest',
+  'preToolUse',
+  'permissionRequest',
+  'postToolUse',
+  'subagentStart',
+  'subagentStop',
+  'preCompact',
+  'postCompact',
+  'stop',
+  'interrupt',
+  'sessionEnd',
+] as const
 
-import type { BadgeTone } from '@agentic-workstation/ui/Badge.types'
-
-export const FILE_TONES: Record<HarnessFileStatus, BadgeTone> = {
-  missing: 'neutral',
-  new: 'accent',
-  approved: 'success',
-  changed: 'warning',
-}
-
-export const HOOK_TONES: Record<CodexHookView['state'], BadgeTone> = {
-  approved: 'success',
-  new: 'accent',
-  changed: 'warning',
-}
-
-/** Знак строки разницы; пропуск неизменного - многоточием. */
-export const ROW_SIGNS: Record<HarnessDiffRow['kind'], string> = {
-  add: '+',
-  del: '−',
-  same: '',
-  gap: '…',
-}
+/** Ключ памяти раскрытой строки скрипта - рядом с уровнями и группами вида. */
+export const HOOK_FOLD_PREFIX = 'codex-hook'

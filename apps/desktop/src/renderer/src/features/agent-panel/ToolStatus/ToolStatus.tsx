@@ -7,11 +7,11 @@ import { metaText } from './ToolStatus.utils'
 
 /**
  * Итог вызова в шапке, как в ACC: «· running», «· waiting for you» у вызова, который
- * ждёт разрешения, «· 12 lines», «· +2 −1» (большая правка без диффа CLI - «· ±»),
+ * ждёт разрешения или экрана, «· waiting while you use the mouse» у Computer Use (ADR 0322), «· 12 lines», «· +2 −1» (большая правка без диффа CLI - «· ±»),
  * «· failed», почему закрыт без результата. Пока модель пишет вызов - сколько строк файла уже
  * написано, на том же месте, где встанет итог.
  */
-export const ToolStatus = ({ meta, running, awaiting, writing }: ToolStatusProps) => {
+export const ToolStatus = ({ meta, running, awaiting, wait, writing }: ToolStatusProps) => {
   const { t } = useTranslation()
   const text = running ? '' : metaText(t, meta)
   const isFailed = meta.kind === 'failed' || meta.kind === 'denied'
@@ -25,9 +25,19 @@ export const ToolStatus = ({ meta, running, awaiting, writing }: ToolStatusProps
   }
 
   if (running) {
+    if (wait === 'person') {
+      return (
+        <span className={clsx(styles.meta, styles.running)}>
+          {t('agentPanel.feed.tool.waitingForMouse')}
+        </span>
+      )
+    }
+
+    const isAwaiting = awaiting || wait === 'permit'
+
     return (
-      <span className={clsx(styles.meta, awaiting ? styles.waiting : styles.running)}>
-        {awaiting ? t('agentPanel.feed.tool.waitingForYou') : t('agentPanel.feed.tool.running')}
+      <span className={clsx(styles.meta, isAwaiting ? styles.waiting : styles.running)}>
+        {isAwaiting ? t('agentPanel.feed.tool.waitingForYou') : t('agentPanel.feed.tool.running')}
       </span>
     )
   }

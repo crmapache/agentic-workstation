@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next'
 import { Badge } from '@agentic-workstation/ui/Badge'
 import { letterCase } from '@agentic-workstation/ui/Badge.utils'
 
+import { useToolWait } from '../computer-wait.hooks'
 import { useFeedScope, useAwaitingTool } from '../feed-scope.context'
 import { ROW_ICON_SIZE, ROW_ICON_STROKE } from '../panel.constants'
 import { chipTone, toolChip } from '../tool-icons'
@@ -28,6 +29,7 @@ export const ToolHead = ({ tool, meta, canOpen, expanded, onToggle }: ToolHeadPr
   const { t } = useTranslation()
   const { projectPath } = useFeedScope()
   const awaitingId = useAwaitingTool()
+  const wait = useToolWait(tool)
   const chip = toolChip(tool.action)
   const target = toolTarget(tool, projectPath)
   const file = fileTarget(tool)
@@ -88,6 +90,7 @@ export const ToolHead = ({ tool, meta, canOpen, expanded, onToggle }: ToolHeadPr
         meta={meta}
         running={tool.status === 'running' && !isWriting}
         awaiting={tool.id === awaitingId}
+        wait={wait}
         writing={tool.drafting?.lines}
       />
       <span className={styles.spacer} />

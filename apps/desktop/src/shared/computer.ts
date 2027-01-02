@@ -62,6 +62,19 @@ export type CapsuleAsk = { kind: 'question' | 'permission' | 'plan'; text: strin
 export type CapsuleSecret = { text: string; remember: boolean; at: number }
 
 /**
+ * ИИ просит экран (ADR 0322): до ответа он не трогает ни мышь, ни окна. step - зачем: слова модели о
+ * работе, а без них - первое действие. startsAt - когда начнёт сам, если человека нет за
+ * компьютером (null - человек здесь, ждёт ответа); isCompact - ответа нет, капсула сжалась, чтобы не
+ * закрывать то, с чем человек работает.
+ */
+export type CapsulePermit = {
+  step: Exclude<CapsuleActivity, { kind: 'said' }>
+  at: number
+  startsAt: number | null
+  isCompact: boolean
+}
+
+/**
  * Чья работа на экране (ADR 0253): провайдер (null - процесс не назвался) и проект - имя, как во
  * вкладке, home - это дом IDE, его имя окно пишет своим словом.
  */
@@ -74,29 +87,55 @@ export type CapsuleOwner = {
 export type CapsuleCall = { state: VoiceCallState; muted: boolean }
 
 /**
- * Капсула внизу экрана, пока ИИ занимает экран (ADR 0253): чья это работа (owner; null - не
- * узнать), что он делает - действует, думает между действиями, стоит на паузе человека - и
- * строкой, что именно (activity; null - сказать нечего, только состояние словом). ask - разговор ждёт человека (ADR 0159): капсула говорит это вместо
+ * Капсула внизу экрана, пока ИИ занимает экран (ADR 0253) или просит его (permit, ADR 0322): чья это
+ * работа (owner; null - не узнать), что он делает - действует, думает между действиями, ждёт, пока
+ * человек отпустит мышь (held), стоит на паузе человека - и строкой, что именно (activity; null - сказать нечего, только состояние словом). ask - разговор ждёт человека (ADR 0159): капсула говорит это вместо
  * «думает» и даёт кнопку к чату. null вместо капсулы - экран свободен. call - идёт звонок с
  * компьютера в этом разговоре (ADR 0150): капсула - его кнопки, пауза звонка и микрофон, без Stop;
  * в звонке с экраном она стоит и без работы ИИ, пока виден пульт звонка.
  */
 export type CapsuleView = {
   owner: CapsuleOwner | null
-  state: 'working' | 'ready' | 'paused'
+  state: 'working' | 'ready' | 'held' | 'paused'
   activity: CapsuleActivity | null
   ask: CapsuleAsk | null
   call: CapsuleCall | null
   /** Вопрос хранилища (ADR 0173): главнее строки и вопроса разговора, пока не отвечен. */
   secret?: CapsuleSecret | null | undefined
+  /** ИИ просит экран (ADR 0322): главнее всего остального, пока не отвечено. */
+  permit?: CapsulePermit | null | undefined
 }
 
 /**
  * Кнопки капсулы: пауза, остановка, в звонке (ADR 0150) - микрофон, у вопроса (ADR 0159) - к
- * чату, где ждут ответа, у вопроса хранилища (ADR 0173) - разрешить раз, в этом чате, отказать.
+ * чату, где ждут ответа, у вопроса хранилища (ADR 0173) - разрешить раз, в этом чате, отказать, у
+ * просьбы об экране (ADR 0322) - начать или не сейчас.
  */
 export type CapsuleAction =
-  'pause' | 'resume' | 'stop' | 'mute' | 'unmute' | 'chat' | 'allowOnce' | 'allowChat' | 'deny'
+  | 'pause'
+  | 'resume'
+  | 'stop'
+  | 'mute'
+  | 'unmute'
+  | 'chat'
+  | 'allowOnce'
+  | 'allowChat'
+  | 'deny'
+  | 'start'
+  | 'notNow'
+
+/**
+ * Чего ждёт вызов Computer Use, пока капсула стоит (ADR 0322): ответа на просьбу об экране или пока
+ * человек отпустит мышь. Окну IDE - строкой у идущего вызова в чате; не ждёт - null.
+ */
+export type ComputerWait = 'permit' | 'person'
+
+/** Чего ждёт вызов по капсуле. */
+export const computerWaitOf = (view: CapsuleView | null): ComputerWait | null => {
+  if (view?.permit) return 'permit'
+
+  return view?.state === 'held' ? 'person' : null
+}
 
 /** Имя сервера Computer: тип в начале - правило коннекторов (ADR 0028). */
 export const COMPUTER_SERVER_NAME = 'computer'

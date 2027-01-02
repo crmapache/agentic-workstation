@@ -42,12 +42,27 @@ export type DeskTurn = { isOnScreen: boolean; startedAt: number }
 
 /**
  * Работа от имени разговора: сигнал обрыва и сколько вызов простоял на паузе человека - за это
- * время экран мог поменяться, и модели стоит это знать.
+ * время экран мог поменяться, и модели стоит это знать. isJustAllowed - экран дали только что (ADR
+ * 0320): нажатия человека после снимка - его ответ, а не работа, которую надо переждать.
  */
-export type DeskWork<T> = (signal: AbortSignal, pausedMs: number) => Promise<T>
+export type DeskWork<T> = (
+  signal: AbortSignal,
+  pausedMs: number,
+  isJustAllowed: boolean,
+) => Promise<T>
 
 /** Таймеры стола: живые - у IDE, свои - в тестах. */
 export type DeskClock = {
   setTimeout: (run: () => void, ms: number) => unknown
   clearTimeout: (timer: unknown) => void
+}
+
+/**
+ * Кто работает на компьютере. hasActed - он действовал, а не только смотрел; isLocking - другой
+ * разговор ждёт его: действовал и ещё не сказал, что кончил (done).
+ */
+export type DeskHolder = Pick<DeskCall, 'key' | 'label' | 'owner'> & {
+  guardsSends: boolean
+  hasActed: boolean
+  isLocking: boolean
 }

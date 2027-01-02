@@ -43,7 +43,6 @@ export type TaskChecksHost = {
   dataDir: string
   shellEnv: () => Promise<Record<string, string>>
   browser: () => CheckBrowserPort | null
-  harnessEnv: (projectPath: string) => Record<string, string>
   notices: () => CheckNotices | null
   /** Итог проверки - в задание (свежее из книги; удалённое не возвращается). */
   saveState: (taskId: string, state: TaskCheckState) => Promise<void>
@@ -156,7 +155,6 @@ export class TaskChecks {
         AW_TASK_ID: task.id,
         AW_CHECK_STATE_DIR: stateDir,
         AW_CHECK_SINCE: since ? new Date(since).toISOString() : '',
-        ...this.host.harnessEnv(task.projectPath),
         ...grant?.env,
       })
       const result = await runCheck({

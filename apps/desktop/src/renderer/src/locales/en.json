@@ -189,11 +189,11 @@
       "recordHelpLabel": "About recordings",
       "recordHelp": "While AI works in Chrome or on your screen, the chat shows a live picture of it. When the turn ends, the picture stays in the chat as a recording, without the long pauses.\n\nRecordings are kept only on this computer, for 30 days and up to 12 GB; the oldest go first. Your phone plays them from this computer through the encrypted connection, nothing is stored in the cloud. While you have paused AI or it waits for your answer, the screen is not recorded. Passwords from the vault are shown as dots.\n\nDeleting a chat deletes its recordings.",
       "computerTitle": "Computer Use",
-      "return": "Bring me back to the chat",
-      "returnOn": "When AI finishes work on your computer, the IDE comes to the front with that chat",
-      "returnOff": "The IDE stays behind when AI finishes work on your computer",
-      "returnHelpLabel": "About coming back to the chat",
-      "returnHelp": "AI works in other apps through Computer Use, and the IDE goes behind them. When that work ends, the IDE opens the project and the tab of its chat and comes to the front. It stays behind if you used the mouse or keyboard after the last step of AI, or pressed Pause or Stop: you are working yourself then, and the IDE does not take your keyboard. Scenarios and scheduled tasks never bring the window up.\n\nDuring a voice call the IDE stays behind, so the app you talk about stays in front. When a walkthrough ends, or the call ends while you are in another app, you come back to its chat, even though you moved the mouse."
+      "return": "Bring back my window",
+      "returnOn": "When AI finishes work on your computer, the window you were in comes back: its chat or another app",
+      "returnOff": "The apps AI worked in stay in front when it finishes",
+      "returnHelpLabel": "About bringing back your window",
+      "returnHelp": "AI works in other apps through Computer Use, and they cover the window you were in. When AI gives the screen back, that window comes to the front again. If you were in the IDE, it opens the project and the tab of the chat once the whole work ends. Nothing moves if you clicked or typed after the last step of AI, or pressed Pause or Stop: you are working yourself then, and your keyboard stays where it is. Scenarios and scheduled tasks bring back another app, but never the IDE.\n\nDuring a voice call the IDE stays behind, so the app you talk about stays in front. When a walkthrough ends, or the call ends while you are in another app, you come back to its chat, even though you moved the mouse."
     },
     "git": {
       "description": "The Commit and push button next to the line counts in the header",
@@ -787,7 +787,7 @@
       },
       "computer": {
         "title": "Computer Use",
-        "text": "On a Mac, Accessibility lets the IDE move the mouse and type in other apps, and Screen Recording lets it take screenshots for the AI. macOS asks for both once, in System Settings → Privacy & Security, and may ask you to reopen the IDE after Screen Recording. Windows asks for nothing, but it keeps everyone's mouse and keyboard out of apps running as administrator, the AI's too. There the AI pastes text through the clipboard and puts back what you had copied right after.\n\nOne conversation uses the computer at a time. While it works, a capsule at the bottom center of the screen shows its project. Pause stops the current action and holds the next one until you resume; Stop ends computer use, and the AI asks you before it takes the computer again. Moving the mouse yourself also stops the current action. During a voice call the capsule has the call's Pause and microphone instead, and you end everything by hanging up.\n\nWeb pages stay with Browser Use: it works in the background and doesn't take your mouse. Turn the connector off or limit it to some projects to keep the AI off your computer."
+        "text": "On a Mac, Accessibility lets the IDE move the mouse and type in other apps, and Screen Recording lets it take screenshots for the AI. macOS asks for both once, in System Settings → Privacy & Security, and may ask you to reopen the IDE after Screen Recording. Windows asks for nothing, but it keeps everyone's mouse and keyboard out of apps running as administrator, the AI's too. There the AI pastes text through the clipboard and puts back what you had copied right after.\n\nOne conversation uses the computer at a time. Before it touches anything, a capsule at the bottom center of the screen asks for your screen and says what for, once per task. Start lets it work to the end; Not now keeps it off, and the chat says what is left. If nobody touches the mouse or keyboard for 10 seconds after the question, it starts by itself; a video or a call counts as you being there.\n\nWhile it works, the capsule shows its project. Pause stops the current action and holds the next one until you resume; Stop ends computer use, and the AI asks you before it takes the computer again. Click or type yourself, and the AI waits until you let go for two seconds, then goes on. During a voice call the capsule has the call's Pause and microphone instead, and you end everything by hanging up.\n\nWeb pages stay with Browser Use: it works in the background and doesn't take your mouse. Turn the connector off or limit it to some projects to keep the AI off your computer."
       },
       "walkthrough": {
         "title": "Walkthrough",
@@ -936,10 +936,18 @@
       "working": "Using your computer",
       "ready": "Thinking…",
       "paused": "Paused",
+      "held": "You have the mouse. Goes on when you let go",
       "pause": "Pause",
       "resume": "Resume",
       "stop": "Stop",
       "openChat": "Open the chat",
+      "permit": {
+        "line": "Wants your screen: {{text}}",
+        "short": "Wants your screen",
+        "startsIn": "Starts in {{seconds}} s",
+        "start": "Start",
+        "notNow": "Not now"
+      },
       "ask": {
         "question": "Waiting for you: {{text}}",
         "permission": "Asks to allow: {{text}}",
@@ -2798,6 +2806,7 @@
         "running": "· running",
         "writingCall": "Writing the call…",
         "waitingForYou": "· waiting for you",
+        "waitingForMouse": "· waiting while you use the mouse",
         "failed": "· failed",
         "denied": "· denied",
         "lines_one": "· {{count}} line",
@@ -3016,8 +3025,8 @@
         "project": "From here on this chat works only with the project's harness, without your own setup.",
         "full": "From here on this chat works with your own setup again.",
         "cut": "Codex reads only the first {{limit}} KB of this project's instructions, and they take {{size}} KB. Shorten AGENTS.md, or raise project_doc_max_bytes in .codex/config.toml.",
-        "hooks_one": "{{count}} Codex hook of this project doesn't run: approve it in the Harness view.",
-        "hooks_other": "{{count}} Codex hooks of this project don't run: approve them in the Harness view."
+        "hooks_one": "Codex doesn't run {{count}} hook of this project: the IDE couldn't turn it on.",
+        "hooks_other": "Codex doesn't run {{count}} hooks of this project: the IDE couldn't turn them on."
       }
     },
     "permission": {
@@ -6394,26 +6403,31 @@
       "refused": "Nothing changed. Only you can change this: if AI is using the mouse now, wait until it's done and try again.",
       "help": {
         "label": "About Only this project's harness",
-        "text": "With this on, every AI run in the project works without your personal setup: chats, forks, tasks, scenarios, queues and the IDE's own questions. What stays is the project's harness, the skills and connectors of Agentic Workstation, your sign-in and your chat history.\n\nIf something personal can't be left out, the run doesn't start and says why. Claude Code and Codex work this way. Antigravity, Kimi Code and open models can't, so they are off in the project.\n\nA chat that is open now finishes its current turn as it was. Its next run works the new way, and the chat says so in a line. Instructions, skill lists and hook messages recorded in an older chat are removed before it goes on. What you and the AI said stays.\n\nA Git worktree of the project follows the same setting.\n\nHARNESS.md in the project root is the file where you describe the harness. Approve a version, and the IDE gives its SHA-256 to every process of the project in the variable AW_HARNESS_APPROVED_SHA256, so hooks can check the file. While the setting is on, the file is marked read-only on disk. You can still edit it in the IDE.\n\nCodex runs hooks of the project only after you approve them, and asks again when a command changes."
+        "text": "With this on, every AI run in the project works without your personal setup: chats, forks, tasks, scenarios, queues and the IDE's own questions. What stays is the project's harness, the skills and connectors of Agentic Workstation, your sign-in and your chat history.\n\nIf something personal can't be left out, the run doesn't start and says why. Claude Code and Codex work this way. Antigravity, Kimi Code and open models can't, so they are off in the project.\n\nA chat that is open now finishes its current turn as it was. Its next run works the new way, and the chat says so in a line. Instructions, skill lists and hook messages recorded in an older chat are removed before it goes on. What you and the AI said stays.\n\nA Git worktree of the project follows the same setting.\n\nHARNESS.md in the project root is the file where you describe the harness. While the setting is on, the file is marked read-only on disk, so AI doesn't change it by accident. You can still edit it in the IDE.\n\nCodex runs hooks of the project right away, the way Claude Code does. A hook you change in the middle of a chat works from the next message."
       },
-      "file": {
-        "missing": "Not in the project",
-        "new": "Not approved",
-        "approved": "Approved",
-        "changed": "Changed since you approved it",
-        "approvedAt": "Approved {{when}}",
-        "open": "Open",
-        "approve": "Approve this version"
-      },
+      "openFile": "Open",
       "hooks": {
-        "title": "Codex hooks of this project",
-        "waiting_one": "{{count}} doesn't run until you approve it",
-        "waiting_other": "{{count}} don't run until you approve them",
-        "approve": "Approve hooks",
-        "state": {
-          "approved": "Runs",
-          "new": "New",
-          "changed": "Changed"
+        "title": "Codex hooks",
+        "moments_one": "{{count}} moment",
+        "moments_other": "{{count}} moments",
+        "always": "always",
+        "copy": "Copy command",
+        "copied": "Copied",
+        "events": {
+          "sessionStart": "Chat starts",
+          "userPromptSubmit": "You send a message",
+          "preModelRequest": "Before the model is asked",
+          "postModelRequest": "After the model answers",
+          "preToolUse": "Before a tool",
+          "permissionRequest": "AI asks for permission",
+          "postToolUse": "After a tool",
+          "subagentStart": "Subagent starts",
+          "subagentStop": "Subagent finishes",
+          "preCompact": "Before the chat is compacted",
+          "postCompact": "After the chat is compacted",
+          "stop": "Answer is ready",
+          "interrupt": "You stop the answer",
+          "sessionEnd": "Chat closes"
         }
       }
     }

@@ -29,7 +29,6 @@ import { askCodexOnce } from '../providers/codex/codex-ask'
 import type { CodexRunHost } from '../providers/codex/codex-run-process'
 import { CodexRunProcess } from '../providers/codex/codex-run-process'
 import type { SessionSpec, SessionSpawn } from '../scenarios/engine/scenario-session'
-import { readHarnessFile } from './harness-file'
 import type { HarnessRuntime } from './harness-runtime'
 import { loadHarnessRuntime } from './harness-runtime'
 import { providerHarness } from './provider-harness'
@@ -351,22 +350,6 @@ describe.skipIf(process.env['AGENTIC_WORKSTATION_HARNESS_LIVE'] !== '1')(
         },
       )
 
-      it(
-        'отпечаток подтверждённого HARNESS.md видит хук проекта',
-        { timeout: STEP_MS },
-        async () => {
-          const file = await readHarnessFile(places.only)
-          const none = await watched(() => run({}))
-
-          await runtime.harness.approve(places.only, file?.hash ?? '')
-
-          const approved = await watched(() => run({}))
-
-          expect(none.body).toContain('mark-project-hook approved=.')
-          expect(approved.body).toContain(`mark-project-hook approved=${file?.hash}.`)
-        },
-      )
-
       it('настройки не записались - процесс не поднимается', { timeout: STEP_MS }, async () => {
         const from = model.requests.length
         const broken = new ClaudeIsolation({ ...runtime, dataDir: '/dev/null' })
@@ -469,21 +452,7 @@ describe.skipIf(process.env['AGENTIC_WORKSTATION_HARNESS_LIVE'] !== '1')(
 
         await runtime.harness.set(places.only, true)
 
-        const waiting = (await codexIsolation.hooks(policy())) ?? []
-
-        expect(waiting).toMatchObject([{ state: 'new' }])
-
-        const unapproved = tab(places.only)
-        const silent = await watched(() => say(unapproved, 'hook waits'))
-
-        expect(silent.marks).not.toContain('mark-project-hook')
-        expect(notices(unapproved)).toEqual(['hooks-waiting:1'])
-
-        await runtime.harness.approveCodexHooks(
-          places.only,
-          Object.fromEntries(waiting.map((hook) => [hook.key, hook.hash])),
-        )
-        expect(await codexIsolation.hooks(policy())).toMatchObject([{ state: 'approved' }])
+        expect(await codexIsolation.hooks(policy())).toHaveLength(1)
 
         const at = codexOf(old).feed.turns.lastSettled(false)
         const forked = tab(places.only, {
@@ -506,6 +475,19 @@ describe.skipIf(process.env['AGENTIC_WORKSTATION_HARNESS_LIVE'] !== '1')(
         expect(fork.body).toContain('before the switch')
         expect(started.body).toContain('canvas')
         expect(notices(old)).toContain('harness-changed:project')
+        expect([...notices(old), ...notices(fresh)].join()).not.toContain('hooks-waiting')
+
+        // Хук поменяли посреди разговора - без одобрения работает со следующего хода (ADR 0321).
+        const hooksFile = join(places.only, '.codex', 'hooks.json')
+        const hooks = await readFile(hooksFile, 'utf8')
+        const late = [{ hooks: [{ type: 'command', command: 'echo mark-project-latehook' }] }]
+
+        await writeFile(hooksFile, JSON.stringify({ hooks: { UserPromptSubmit: late } }))
+
+        const changed = await watched(() => say(fresh, 'the hook has changed'))
+
+        await writeFile(hooksFile, hooks)
+        expect(changed.marks).toContain('mark-project-latehook')
 
         // История у обычного профиля - та же, вход - нетронутый.
         const ids = (await catalog.history(places.only, new Set())).map((one) => one.sessionId)
@@ -514,7 +496,7 @@ describe.skipIf(process.env['AGENTIC_WORKSTATION_HARNESS_LIVE'] !== '1')(
           expect.arrayContaining([old.meta.sessionId, forked.meta.sessionId, fresh.meta.sessionId]),
         )
         expect(await auth()).toBe(entry)
-        await Promise.all([old, unapproved, forked, fresh].map(sleep))
+        await Promise.all([old, forked, fresh].map(sleep))
       })
 
       it(

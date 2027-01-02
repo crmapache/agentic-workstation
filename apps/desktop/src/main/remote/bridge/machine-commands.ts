@@ -1,5 +1,7 @@
 import { setTimeout as delay } from 'node:timers/promises'
 
+import type { CapsuleView } from '@shared/computer'
+
 import type { Command, CommandArgs } from '@agentic-workstation/remote-protocol/commands'
 
 import type { BridgePorts } from './bridge-ports'
@@ -16,6 +18,19 @@ export type MachineCommand = Extract<
       `accounts.${string}` | `connectors.${string}` | `projects.${string}` | `computer.${string}`
   }
 >
+
+/**
+ * Просьба об экране (ADR 0322) отвечается только «начать» и «не сейчас» и только пока стоит: ответ с
+ * устаревшего экрана телефона разрешил бы уже другую работу.
+ */
+const fitsPermit = (
+  view: CapsuleView,
+  { action, seen }: CommandArgs<'computer.control'>,
+): boolean => {
+  const isAnswer = action === 'start' || action === 'notNow'
+
+  return isAnswer === (view.permit != null) && isAnswer === (seen === 'asking')
+}
 
 /**
  * Сколько список аккаунтов ждёт свежих лимитов: сервер отвечает за секунды, а телефон не должен
@@ -98,6 +113,7 @@ export class MachineCommands {
 
     if (!view) return fail('refused', 'computerIdle')
     if ((view.state === 'paused') !== (seen === 'paused')) return fail('refused', 'computerMoved')
+    if (!fitsPermit(view, { action, seen })) return fail('refused', 'computerMoved')
     if (action === 'stop' && view.call) return fail('refused', 'inCall')
 
     return done(computerWire(computer.control(action), computer.holding()))

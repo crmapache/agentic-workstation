@@ -33,6 +33,7 @@ export const capsuleOf = (
     ask: desk.view?.ask ?? null,
     call: { state: call.state, muted: call.muted },
     ...(desk.view?.secret ? { secret: desk.view.secret } : {}),
+    ...(desk.view?.permit ? { permit: desk.view.permit } : {}),
   }
 }
 

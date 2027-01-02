@@ -97,7 +97,7 @@ export const describe = async (
     const done = new Map<string, HarnessCard>()
 
     batch.forEach((job, at) => {
-      const card = cards.get(at + 1)
+      const card = cards.get(at)
 
       if (card) done.set(job.key, card)
     })

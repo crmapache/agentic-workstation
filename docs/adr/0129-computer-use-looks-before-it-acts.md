@@ -1,6 +1,6 @@
 # 0129. Computer Use сначала сверяет экран со снимком модели, потом действует
 
-- **Статус:** Частично заменено [0173](0173-screen-secret-field-and-answer.md)
+- **Статус:** Частично заменено [0173](0173-screen-secret-field-and-answer.md), [0322](0322-computer-use-asks-for-the-screen.md)
 - **Дата:** 2026-11-26
 
 ## Контекст

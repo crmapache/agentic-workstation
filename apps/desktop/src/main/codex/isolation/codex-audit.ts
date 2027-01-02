@@ -52,24 +52,30 @@ export const foreignSources = (reply: unknown, roots: readonly string[]): string
     : []
 }
 
-/** Хуки проекта (`hooks/list`) с тем, одобрил ли их человек; личных в чистом профиле нет. */
+/** Включённые хуки проекта в ответе `hooks/list`; личных в чистом профиле нет. */
+const ofProject = (reply: unknown): Record<string, unknown>[] =>
+  entriesOf(reply, 'hooks').filter(
+    (hook) => hook['source'] === 'project' && hook['enabled'] !== false,
+  )
+
+/** Хуки проекта - виду Harness. */
 export const projectHooks = (reply: unknown): CodexHookView[] =>
-  entriesOf(reply, 'hooks')
-    .filter((hook) => hook['source'] === 'project' && hook['enabled'] !== false)
+  ofProject(reply)
     .map((hook) => ({
       key: text(hook, 'key'),
       event: text(hook, 'eventName'),
       matcher: text(hook, 'matcher'),
       command: text(hook, 'command') || text(hook, 'tool') || text(hook, 'handlerType'),
-      hash: text(hook, 'currentHash'),
-      state:
-        hook['trustStatus'] === 'trusted'
-          ? 'approved'
-          : hook['trustStatus'] === 'modified'
-            ? 'changed'
-            : 'new',
     }))
-    .filter((hook): hook is CodexHookView => hook.key !== '' && hook.hash !== '')
+    .filter((hook) => hook.key !== '')
+
+/** Хуки проекта, которые Codex не запустит, пока им не доверяют: ключ → отпечаток нынешнего вида. */
+export const untrustedHooks = (reply: unknown): Map<string, string> =>
+  new Map(
+    ofProject(reply)
+      .filter((hook) => hook['trustStatus'] === 'untrusted' || hook['trustStatus'] === 'modified')
+      .map((hook) => [text(hook, 'key'), text(hook, 'currentHash')]),
+  )
 
 /** Хуки человека: в чистом профиле их не бывает, и если есть - запускать нельзя. */
 export const personalHooks = (reply: unknown): string[] =>

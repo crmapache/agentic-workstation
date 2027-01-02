@@ -22,18 +22,11 @@ export type HarnessInvokeContract = {
     response: HarnessState
   }
   /**
-   * «Только проектный харнес» (ADR 0319). Эти три канала зовёт только окно: у ИИ инструмента нет, и
-   * телефону их мост не отдаёт.
+   * «Только проектный харнес» (ADR 0319). Канал зовёт только окно: у ИИ инструмента нет, и телефону
+   * мост его не отдаёт.
    */
   'harness:setProjectOnly': {
     request: { projectPath: string; isOn: boolean }
-    response: HarnessState
-  }
-  /** Подтвердить HARNESS.md в том виде, что на экране: hash - его отпечаток. */
-  'harness:approveFile': { request: { projectPath: string; hash: string }; response: HarnessState }
-  /** Одобрить показанные хуки Codex проекта по их отпечаткам. */
-  'harness:approveHooks': {
-    request: { projectPath: string; hashes: string[] }
     response: HarnessState
   }
   /** Отрезан ли в проекте личный слой - панелям и выбору провайдера. */
@@ -55,8 +48,6 @@ export const HARNESS_CHANNELS = {
   'harness:cancel': true,
   'harness:setLanguage': true,
   'harness:setProjectOnly': true,
-  'harness:approveFile': true,
-  'harness:approveHooks': true,
   'harness:isProjectOnly': true,
 } satisfies Record<keyof HarnessInvokeContract, true>
 

@@ -8,13 +8,15 @@ import { RollingLine } from '@agentic-workstation/ui/RollingLine'
 
 import { useCapsule } from '../computer.queries'
 import { projectAvatar } from '../../../state/project-avatar.utils'
-import { TWO_ROW_ALIGN_IGNORE } from './Capsule.constants'
+import { BUTTONS_ALIGN_IGNORE, TWO_ROW_ALIGN_IGNORE } from './Capsule.constants'
 import { useCapsuleLine } from './Capsule.hooks'
 import styles from './Capsule.module.scss'
-import type { SecretAnswerProps } from './Capsule.types'
+import type { PermitAnswerProps, SecretAnswerProps } from './Capsule.types'
 import { CapsuleMark } from './parts/CapsuleMark'
 import { CapsuleOwner } from './parts/CapsuleOwner'
+import { PermitAnswer } from './parts/PermitAnswer'
 import { SecretAnswer } from './parts/SecretAnswer'
+import { StartsIn } from './parts/StartsIn'
 
 /**
  * Капсула Computer Use внизу экрана (ADR 0057), как у диктовки: экран занял ИИ. Слева - чья это
@@ -24,7 +26,8 @@ import { SecretAnswer } from './parts/SecretAnswer'
  * звонка и микрофон, остановки нет - звонок кончает трубка. Ждёт человека (ADR 0159) - оранжевая
  * рамка и первой кнопкой «к чату» со светом позвавшего, как у вкладки чата. Вопрос хранилища (ADR
  * 0173) - та же рамка и ответ кнопками прямо здесь, без паузы: капсула фокус не берёт, и
- * клавиатура остаётся у приложения, куда ИИ печатает секрет. Подсказка у значков в окне ростом с
+ * клавиатура остаётся у приложения, куда ИИ печатает секрет. Просьба об экране (ADR 0322) - тоже
+ * рамка и две кнопки ответа, а в строке проекта - через сколько ИИ начнёт сам, если никого нет. Подсказка у значков в окне ростом с
  * капсулу не всплывёт - знаки общепринятые, имя - для скринридера.
  */
 export const Capsule = () => {
@@ -34,7 +37,7 @@ export const Capsule = () => {
 
   if (!view) return null
 
-  const { call, ask, owner, secret } = view
+  const { call, ask, owner, secret, permit } = view
   const isPaused = view.state === 'paused'
   const name = owner?.project.home ? t('projects.home') : (owner?.project.name ?? '')
   const pauseLabel = call
@@ -49,11 +52,20 @@ export const Capsule = () => {
 
   const handleChat = () => void control('chat')
 
+  const handlePermit: PermitAnswerProps['onAnswer'] = (action) => void control(action)
+
   const handleSecret: SecretAnswerProps['onAnswer'] = (action) => void control(action)
+
+  const startsAt = permit?.startsAt ?? null
+  const startNote = startsAt !== null && <StartsIn key={startsAt} startsAt={startsAt} />
 
   return (
     <div
-      className={clsx(styles.capsule, !owner && styles.unowned, (ask || secret) && styles.asking)}
+      className={clsx(
+        styles.capsule,
+        !owner && styles.unowned,
+        (ask || secret || permit) && styles.asking,
+      )}
       role="status"
       aria-label={t('computer.capsule.label')}>
       {owner && (
@@ -65,7 +77,7 @@ export const Capsule = () => {
         </span>
       )}
       <span className={styles.body}>
-        {owner && <CapsuleOwner provider={owner.provider} name={name} />}
+        {owner && <CapsuleOwner provider={owner.provider} name={name} note={startNote} />}
         <span className={styles.doing}>
           <CapsuleMark view={view} />
           <span className={styles.line}>
@@ -73,34 +85,38 @@ export const Capsule = () => {
           </span>
         </span>
       </span>
-      {secret && <SecretAnswer remember={secret.remember} onAnswer={handleSecret} />}
-      {ask && !secret && (
-        <IconButton
-          icon={MessageSquareText}
-          label={t('computer.capsule.openChat')}
-          call="attention"
-          callSince={ask.at}
-          onClick={handleChat}
-        />
-      )}
-      {!secret && (
-        <IconButton icon={isPaused ? Play : Pause} label={pauseLabel} onClick={handlePause} />
-      )}
-      {call ? (
-        <IconButton
-          icon={call.muted ? MicOff : Mic}
-          label={call.muted ? t('voice.unmute') : t('voice.mute')}
-          active={call.muted}
-          onClick={handleMute}
-        />
-      ) : (
-        <IconButton
-          icon={Square}
-          variant="danger"
-          label={t('computer.capsule.stop')}
-          onClick={handleStop}
-        />
-      )}
+      <span className={styles.buttons} data-align-ignore={BUTTONS_ALIGN_IGNORE}>
+        {permit && <PermitAnswer compact={permit.isCompact} onAnswer={handlePermit} />}
+        {secret && <SecretAnswer remember={secret.remember} onAnswer={handleSecret} />}
+        {ask && !secret && (
+          <IconButton
+            icon={MessageSquareText}
+            label={t('computer.capsule.openChat')}
+            call="attention"
+            callSince={ask.at}
+            onClick={handleChat}
+          />
+        )}
+        {!secret && !permit && (
+          <IconButton icon={isPaused ? Play : Pause} label={pauseLabel} onClick={handlePause} />
+        )}
+        {!permit &&
+          (call ? (
+            <IconButton
+              icon={call.muted ? MicOff : Mic}
+              label={call.muted ? t('voice.unmute') : t('voice.mute')}
+              active={call.muted}
+              onClick={handleMute}
+            />
+          ) : (
+            <IconButton
+              icon={Square}
+              variant="danger"
+              label={t('computer.capsule.stop')}
+              onClick={handleStop}
+            />
+          ))}
+      </span>
     </div>
   )
 }

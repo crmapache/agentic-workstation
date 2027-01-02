@@ -1,4 +1,4 @@
-import type { CapsuleAsk, CapsuleSecret, CapsuleActivity } from '@shared/computer'
+import type { CapsuleAsk, CapsuleSecret } from '@shared/computer'
 
 import { isSameAsk } from './computer-ask'
 import type {
@@ -9,41 +9,18 @@ import type {
   DeskWork,
   DeskClock,
   DeskOwner,
+  DeskHolder,
 } from './computer-desk.types'
 import { abortReason, ComputerError, asComputerError } from './computer-error'
 import { HOLD_IDLE_MS, SCREEN_REST_MS } from './computer.constants'
+import { LIVE_CLOCK } from './desk-clock'
+import { DeskTickets } from './desk-tickets'
+import { deskViewOf } from './desk-view'
+import { busy, ENDED, PAUSED, STOPPED, TURNED_OFF } from './desk-words'
 import { PauseGate } from './pause-gate'
+import { ScreenConsent } from './screen-consent'
+import type { ConsentPorts } from './screen-consent'
 import { ScreenGrip } from './screen-grip'
-
-/**
- * Кто работает на компьютере. hasActed - он действовал, а не только смотрел; isLocking - другой
- * разговор ждёт его: действовал и ещё не сказал, что кончил (done).
- */
-type Holder = Pick<DeskCall, 'key' | 'label' | 'owner'> & {
-  guardsSends: boolean
-  hasActed: boolean
-  isLocking: boolean
-}
-
-const PAUSED =
-  'The user pressed Pause, so this action stopped partway. Your next computer call waits ' +
-  'until they press Resume; take a screenshot then - the screen may have changed.'
-
-const STOPPED =
-  'The user pressed Stop: computer use ended. Ask the user before using the computer again.'
-
-const ENDED = 'This conversation process has ended.'
-
-const TURNED_OFF = 'Computer Use was turned off.'
-
-const busy = (label: string) =>
-  `Another conversation (${label}) is using the computer right now: there is one mouse. Wait ` +
-  'for it to finish, or ask the user.'
-
-const LIVE_CLOCK: DeskClock = {
-  setTimeout: (run, ms) => setTimeout(run, ms),
-  clearTimeout: (timer) => clearTimeout(timer as ReturnType<typeof setTimeout>),
-}
 
 /**
  * Компьютер один, мышь одна (ADR 0057): его держит один разговор за раз, вызовы идут по
@@ -57,12 +34,15 @@ const LIVE_CLOCK: DeskClock = {
  * Пауза звонка (ADR 0150) держит вызовы своего разговора так же, но живёт со звонком: конец хода и
  * простой её не снимают.
  *
+ * Первое действие разговора за ход ждёт, пока человек даст экран (ADR 0322, ScreenConsent): капсула
+ * спрашивает, мышь и окна стоят. Взял мышь посреди работы - она замирает (personActs) и идёт дальше.
+ *
  * У каждого вызова свой билет: остановка, конец разговора и выключение коннектора обрывают
  * билеты сразу - и идущий вызов, и ждущий паузы, и стоящий в очереди. Иначе разбуженный вызов
  * пошёл бы работать уже без капсулы, и остановить его было бы нечем.
  */
 export class ComputerDesk {
-  private holder: Holder | null = null
+  private holder: DeskHolder | null = null
   private isPaused = false
   /** Разговор, чей звонок на паузе (ADR 0150): его вызовы ждут, пока звонок не продолжится. */
   private callHeld: string | null = null
@@ -83,7 +63,7 @@ export class ComputerDesk {
    */
   private letGoCount = 0
   private action: AbortController | null = null
-  private tickets = new Map<AbortController, string>()
+  private readonly tickets = new DeskTickets()
   /** Вызовы, которые ждут, пока человек продолжит. */
   private readonly gate: PauseGate
   /** Что сказать разговору на следующем вызове вместо ответа: Stop между вызовами. */
@@ -92,6 +72,10 @@ export class ComputerDesk {
   private tail: Promise<unknown> = Promise.resolve()
   /** Занят ли экран человека прямо сейчас (ADR 0253). */
   private readonly grip: ScreenGrip
+  /** Просьба об экране (ADR 0322); нет - экран не спрашивают (проверки). */
+  private readonly consent: ScreenConsent | null
+  /** Человек взял мышь или клавиатуру посреди работы: вызов ждёт, пока он отпустит. */
+  private isPersonActing = false
   /** Когда кончился последний вызов: работа модели, начатая раньше, - не её следующий шаг. */
   private endedAt = 0
 
@@ -103,33 +87,30 @@ export class ComputerDesk {
      * стрелка ИИ не мигает, пока тот говорит.
      */
     private readonly keepsScreen: (key: string) => boolean = () => false,
+    consent?: ConsentPorts,
   ) {
+    this.consent = consent ? new ScreenConsent(consent, clock, () => this.changed()) : null
     this.gate = new PauseGate(clock)
     this.grip = new ScreenGrip(clock, () => this.changed())
   }
 
   /**
-   * Что показывает капсула; экран свободен - null, даже если разговор ещё работает (ADR 0253).
-   * Действует - шаг, думает - его последняя фраза после шага (нет - только состояние), на паузе -
-   * только состояние. Вопрос к человеку виден и на свободном экране - но только от того, кто на нём
-   * действовал.
+   * Что показывает капсула (deskViewOf); экран свободен - null, даже если разговор ещё работает (ADR
+   * 0253). Вопрос к человеку виден и на свободном экране - но только от того, кто на нём действовал.
    */
   view(): DeskView | null {
-    if (!this.holder) return null
+    const { holder, secret, asking: ask, step, said, isWorking, isPersonActing } = this
 
-    const isAsking = this.holder.hasActed && (this.secret !== null || this.asking !== null)
+    if (!holder) return null
 
-    if (!this.grip.isHeld && !this.isPaused && !isAsking) return null
+    const permit = this.consent?.permitOf(holder.key) ?? null
+    const isAsking = holder.hasActed && (secret !== null || ask !== null)
 
-    const ask = this.asking
-    const view = (state: DeskView['state'], activity: CapsuleActivity | null): DeskView =>
-      this.secret ? { state, activity, ask, secret: this.secret } : { state, activity, ask }
+    if (!permit && !this.grip.isHeld && !this.isPaused && !isAsking) return null
 
-    if (this.isPausedFor(this.holder.key)) return view('paused', null)
+    const isPaused = this.isPausedFor(holder.key)
 
-    if (this.isWorking) return view('working', this.step)
-
-    return view('ready', this.said ? { kind: 'said', text: this.said } : null)
+    return deskViewOf({ permit, ask, secret, isPaused, isPersonActing, isWorking, step, said })
   }
 
   /**
@@ -181,7 +162,28 @@ export class ComputerDesk {
 
   /** Мышь сейчас у ИИ: стрелка ИИ на виду. Вопрос к человеку и пауза - мышь у человека. */
   get isActing(): boolean {
-    return this.holder !== null && this.grip.isHeld && !this.isPausedFor(this.holder.key)
+    return (
+      this.holder !== null &&
+      this.grip.isHeld &&
+      !this.isPersonActing &&
+      !this.isPausedFor(this.holder.key)
+    )
+  }
+
+  /** Ответ на просьбу об экране (ADR 0322) кнопкой капсулы или с телефона. */
+  answerPermit(isAllowed: boolean): void {
+    this.consent?.answer(isAllowed)
+  }
+
+  /**
+   * Человек взял мышь или клавиатуру посреди работы разговора (true) и отпустил (false), ADR 0322:
+   * капсула говорит, что ИИ ждёт, стрелка ИИ уходит, живая картинка стоит.
+   */
+  personActs(key: string, isOn: boolean): void {
+    if (this.isPersonActing === isOn || (isOn && this.holder?.key !== key)) return
+
+    this.isPersonActing = isOn
+    this.changed()
   }
 
   /**
@@ -190,7 +192,7 @@ export class ComputerDesk {
    * сразу. Чужой разговор, идущий вызов и шаг, начатый до конца последнего вызова, - не в счёт.
    */
   stepped(key: string, turn: DeskTurn): void {
-    if (this.holder?.key !== key || this.hasCalls(key) || this.isPaused) return
+    if (this.holder?.key !== key || this.tickets.has(key) || this.isPaused) return
     if (turn.startedAt < this.endedAt || this.keepsScreen(key)) return
 
     if (turn.isOnScreen) this.grip.linger(SCREEN_REST_MS)
@@ -203,13 +205,16 @@ export class ComputerDesk {
   /**
    * Модель сказала, что этот вызов - последний (done, ADR 0253): экран человека свободен сразу, и
    * компьютер может взять другой разговор. Понадобится ещё - следующий вызов возьмёт его снова.
+   * Ответ - отдан ли экран: идущий рядом вызов и пауза человека его держат.
    */
-  done(key: string): void {
-    if (this.holder?.key !== key || this.hasCalls(key) || this.isPaused) return
+  done(key: string): boolean {
+    if (this.holder?.key !== key || this.tickets.has(key) || this.isPaused) return false
 
     this.holder.isLocking = false
     this.grip.drop()
     this.changed()
+
+    return true
   }
 
   /** Держит ли отправку код у того, чей вызов сейчас идёт (ADR 0247); свободен - нет. */
@@ -235,17 +240,16 @@ export class ComputerDesk {
   async run<T>(call: DeskCall, work: DeskWork<T>): Promise<T> {
     this.admit(call)
 
-    const ticket = new AbortController()
+    const ticket = this.tickets.give(call.key)
     const signal = call.signal ? AbortSignal.any([call.signal, ticket.signal]) : ticket.signal
     const turn = this.tail.then(() => this.runNow(call, signal, work))
 
-    this.tickets.set(ticket, call.key)
     this.tail = turn.catch(() => undefined)
 
     try {
       return await turn
     } finally {
-      this.tickets.delete(ticket)
+      this.tickets.take(ticket)
     }
   }
 
@@ -297,25 +301,29 @@ export class ComputerDesk {
 
     const { key } = this.holder
 
-    if (!this.hasCalls(key)) this.notices.set(key, STOPPED)
+    if (!this.tickets.has(key)) this.notices.set(key, STOPPED)
 
-    this.cut(key, abortReason('stopped', STOPPED))
+    this.tickets.cut(key, abortReason('stopped', STOPPED))
+    this.consent?.forget(key)
     this.free()
   }
 
   /** Процесс разговора кончился: его вызовы обрываются, компьютер он больше не держит. */
   release(key: string): void {
-    this.cut(key, abortReason('cancelled', ENDED))
+    this.tickets.cut(key, abortReason('cancelled', ENDED))
+    this.consent?.forget(key)
 
     if (this.holder?.key === key) this.free()
   }
 
   /**
    * Работа разговора встала (ход кончился, фоновых агентов нет): компьютер свободен и капсула
-   * уходит сразу, а не через минуту простоя. Вызов разговора ещё идёт - капсула ждёт его.
+   * уходит сразу, а не через минуту простоя. Вызов разговора ещё идёт - капсула ждёт его. Разрешение
+   * на экран кончилось вместе с работой: следующая спросит заново (ADR 0322).
    */
   idle(key: string): void {
-    if (this.holder?.key === key && !this.hasCalls(key)) this.free()
+    this.consent?.forget(key)
+    if (this.holder?.key === key && !this.tickets.has(key)) this.free()
   }
 
   endConversation(key: string): void {
@@ -325,7 +333,7 @@ export class ComputerDesk {
 
   /** Коннектор выключили или IDE выходит: всё обрывается молча. */
   dispose(): void {
-    this.cut(null, abortReason('cancelled', TURNED_OFF))
+    this.tickets.cut(null, abortReason('cancelled', TURNED_OFF))
     this.notices.clear()
     this.free()
   }
@@ -353,6 +361,11 @@ export class ComputerDesk {
     this.clock.clearTimeout(this.idleTimer)
     this.changed()
 
+    const isJustAllowed = await this.permitted(call, signal)
+
+    this.takeScreen(call)
+    this.changed()
+
     const pausedMs = await this.untilResumed(call.key, signal).catch((error: unknown) => {
       // Вызов так и не начался (отмена, потолок паузы): экран и компьютер ждут следующего как обычно.
       if (this.holder?.key === call.key) this.armIdle()
@@ -372,12 +385,13 @@ export class ComputerDesk {
     this.changed()
 
     try {
-      return await work(working, pausedMs)
+      return await work(working, pausedMs, isJustAllowed)
     } catch (error) {
       throw working.aborted ? asComputerError(working) : error
     } finally {
       this.action = null
       this.isWorking = false
+      this.isPersonActing = false
       this.step = null
       this.endedAt = Date.now()
 
@@ -406,8 +420,22 @@ export class ComputerDesk {
       hasActed: isAct || before?.hasActed === true,
       isLocking: isAct || before?.isLocking === true,
     }
+  }
 
-    this.takeScreen(call)
+  /**
+   * Действию нужен экран человека: первому за ход - его согласие (ADR 0322), взгляду - ничего. Ответ -
+   * спрашивали ли только что. Отказ - компьютер свободен, и чужой разговор его может взять.
+   */
+  private async permitted(call: DeskCall, signal: AbortSignal): Promise<boolean> {
+    if (call.looks === true || !this.consent) return false
+
+    try {
+      return await this.consent.ask(call, signal)
+    } catch (error) {
+      if (this.holder?.key === call.key) this.free()
+
+      throw error
+    }
   }
 
   /** Дождаться конца паузы, если она стоит; сколько простоял вызов. Оборвали - отказ с причиной. */
@@ -432,17 +460,6 @@ export class ComputerDesk {
 
   private isPausedFor(key: string): boolean {
     return this.isPaused || this.callHeld === key
-  }
-
-  private hasCalls(key: string): boolean {
-    return [...this.tickets.values()].includes(key)
-  }
-
-  /** Оборвать билеты разговора (null - всех) с причиной: идущие, ждущие и в очереди. */
-  private cut(key: string | null, reason: ComputerError): void {
-    for (const [ticket, owner] of this.tickets) {
-      if (key === null || owner === key) ticket.abort(reason)
-    }
   }
 
   private free(): void {

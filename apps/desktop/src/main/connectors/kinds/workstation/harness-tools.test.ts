@@ -45,6 +45,7 @@ const STATE: HarnessState = {
   language: 'en',
   pending: { added: 2, changed: 0 },
   sync: { status: 'idle' },
+  hookScripts: [],
   only: null,
 }
 
@@ -85,20 +86,19 @@ describe('list_harness', () => {
     ])
   })
 
-  it('says that the project uses only its own harness and whether HARNESS.md is approved', async () => {
+  it('says that the project uses only its own harness', async () => {
     const personal = item({ name: 'adr', inactive: { reason: 'project-only' } })
     const only: HarnessState['only'] = {
       isOn: true,
       isBroken: false,
       origin: null,
-      file: { status: 'changed', approvedAt: 1, hash: 'h', diff: [] },
+      hasFile: true,
       codexHooks: [],
     }
     const on = portsWith(() => Promise.resolve({ ...STATE, items: [personal], only }))
 
     expect(await tool?.run({}, on, call)).toMatchObject({
       projectHarnessOnly: true,
-      harnessFile: 'HARNESS.md changed after the person approved it',
       items: [{ name: 'adr', notActiveInIde: 'project-only' }],
     })
 
@@ -109,7 +109,6 @@ describe('list_harness', () => {
     )
 
     expect(off).toMatchObject({ projectHarnessOnly: false })
-    expect(off).not.toHaveProperty('harnessFile')
   })
 
   it('finds by words of the card and narrows by kind', async () => {

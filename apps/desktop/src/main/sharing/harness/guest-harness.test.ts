@@ -27,7 +27,7 @@ const context = (): ScanContext => ({
   claudeHome: join(root, '.claude'),
   codexHome: join(root, '.codex'),
   dataDir: join(root, 'data'),
-  only: null,
+  only: false,
   projectPath: join(root, 'project'),
   connectors: [],
   projectFiles: () => Promise.resolve(['src/a.ts', 'src/CLAUDE.md']),

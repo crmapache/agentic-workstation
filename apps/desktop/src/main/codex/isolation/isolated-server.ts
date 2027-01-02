@@ -3,13 +3,16 @@ import { isRecord } from '@shared/records'
 import type { AppServerSpawn, AppServerEvents } from '../app-server/app-server-process'
 import { AppServerProcess } from '../app-server/app-server-process'
 import { HarnessRefusal } from '../../project-harness/harness-refusal'
-import { personalHooks, foreignSources, personalSkills } from './codex-audit'
+import { personalHooks, foreignSources, personalSkills, untrustedHooks } from './codex-audit'
 import type { CodexSignIn } from './codex-tokens'
 
 /** Просьба процесса о свежем токене: прежний сервер больше не принимает. */
 const REFRESH = 'account/chatgptAuthTokens/refresh'
 
-/** Вызовы, с которыми модель получает контекст: перед ними личных скиллов быть не должно. */
+/**
+ * Вызовы, с которыми модель получает контекст: перед ними личных скиллов быть не должно, а хуки
+ * проекта должны быть в деле.
+ */
 const SPEAKING = new Set(['turn/start', 'thread/compact/start', 'review/start'])
 
 /** Ответы, где поток называет прочитанные инструкции. */
@@ -70,6 +73,7 @@ export class IsolatedCodexServer extends AppServerProcess {
       await server.plain('skills/extraRoots/set', { extraRoots: guard.ideSkills.slice(0, 1) })
       await server.sweep()
       await server.refuseHooks()
+      await server.trustHooks()
     } catch (error) {
       void server.stop()
       throw error instanceof HarnessRefusal ? error : new HarnessRefusal('leak', wordsOf(error))
@@ -79,7 +83,7 @@ export class IsolatedCodexServer extends AppServerProcess {
   }
 
   override async request(method: string, params?: unknown, timeoutMs?: number): Promise<unknown> {
-    if (SPEAKING.has(method)) await this.sweep()
+    if (SPEAKING.has(method)) await Promise.all([this.sweep(), this.trustHooks()])
 
     const reply = await super.request(method, params, timeoutMs)
 
@@ -134,6 +138,35 @@ export class IsolatedCodexServer extends AppServerProcess {
     if (!isRecord(reply)) throw new HarnessRefusal('leak', 'skills/list')
 
     return personalSkills(reply, this.guard.ideSkills)
+  }
+
+  /**
+   * Хуки проекта работают сразу, как у Claude Code (ADR 0321): Codex запускает только те, чей
+   * отпечаток записан в его профиле, - IDE и записывает нынешний. Перед каждым ходом: хук, который
+   * поменяли посреди разговора, сработает уже на следующем. Ключ `--dangerously-bypass-hook-trust`
+   * app-server молча пропускает. Не записалось - разговор идёт, а о хуках скажет лента (`shortfall`).
+   */
+  private async trustHooks(): Promise<void> {
+    try {
+      const hooks = untrustedHooks(await this.plain('hooks/list', { cwds: [this.guard.cwd] }))
+
+      if (hooks.size === 0) return
+
+      await this.plain('config/batchWrite', {
+        edits: [
+          {
+            keyPath: 'hooks.state',
+            value: Object.fromEntries(
+              [...hooks].map(([key, hash]) => [key, { trusted_hash: hash }]),
+            ),
+            mergeStrategy: 'upsert',
+          },
+        ],
+        reloadUserConfig: true,
+      })
+    } catch (error) {
+      console.warn('[codex] хуки проекта не включились:', error)
+    }
   }
 
   private async refuseHooks(): Promise<void> {

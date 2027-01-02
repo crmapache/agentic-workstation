@@ -28,8 +28,10 @@ export const screenLivePort = (
 ): ComputerLivePort => ({
   holder: () => {
     const { holding, isActing } = desk()
+    const view = desk().view()
 
-    return holding !== null && desk().view() !== null ? { key: holding, isActing } : null
+    // Экран только просят (ADR 0322): показывать нечего, на нём работает человек.
+    return holding !== null && view && !view.permit ? { key: holding, isActing } : null
   },
   pointer: () => pointer.shown(),
   display: () => displayOf(pointer),

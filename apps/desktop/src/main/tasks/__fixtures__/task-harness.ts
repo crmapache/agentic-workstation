@@ -135,7 +135,6 @@ export class TaskHarness {
       },
       checks: {
         shellEnv: () => Promise.resolve({ PATH: process.env['PATH'] ?? '', SHELL: '/bin/sh' }),
-        harnessEnv: () => ({}),
         browser: () => options.browser ?? null,
       },
     })

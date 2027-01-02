@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { it, vi, expect, afterAll, describe } from 'vitest'
 
 import type { HarnessState } from '@shared/harness'
+import type { ProjectHarnessView } from '@shared/project-harness'
 
 import type { HarnessDesk } from '../project-harness/harness-desk'
 import { JsonFile } from '../storage/json-file'
@@ -34,11 +35,11 @@ const skill = (provider: FoundItem['provider'], text: string, name = 'adr') =>
  * Служба на подделках: скан отдаёт текущий список, модель отвечает на каждый номер пачки
  * карточкой с заголовком из имени этого элемента - так видно, что карточка легла на свой.
  */
-const setup = async () => {
+const setup = async (desk: Partial<HarnessDesk> = {}) => {
   let items = [skill('claude', 'v1'), skill('codex', 'v1'), skill('claude', 'd1', 'deploy')]
   const published: HarnessState[] = []
   const ask = vi.fn((_provider: string, request: { prompt: string }) => {
-    const cards = [...request.prompt.matchAll(/<item id="(\d+)">[\s\S]*?name: (\S+)/g)].map(
+    const cards = [...request.prompt.matchAll(/<item id="(\w+)">[\s\S]*?name: (\S+)/g)].map(
       ([, id = '', name = '']) => ({ id, title: `Card of ${name}`, summary: 'S.', details: [] }),
     )
 
@@ -51,13 +52,29 @@ const setup = async () => {
     language: 'en',
     context: () => Promise.resolve({ projectPath: null } as ScanContext),
     sync: { ask, choice: () => ({ provider: 'claude', model: '' }), cwd: folder },
-    desk: {} as HarnessDesk,
+    desk: desk as HarnessDesk,
     onChanged: () => undefined,
     publish: (state) => published.push(state),
   })
 
   return { service, ask, published, change: (next: FoundItem[]) => (items = next) }
 }
+
+/** Хук Codex проекта: команда, событие и текст скрипта. */
+const hook = (command: string, event: string, script = `text of ${command}`) =>
+  foundItem({
+    provider: 'codex',
+    level: 'project',
+    kind: 'hook',
+    name: `${command}.py`,
+    group: '.codex/hooks.json',
+    file: `/hooks/${command}.py`,
+    trigger: { type: 'event', event, matcher: '' },
+    rawDescription: command,
+    content: `Hook event: ${event}\n${script}`,
+    hook: { event, matcher: '', command, timeoutMs: 1000, vars: {}, only: '' },
+    hookScript: script,
+  })
 
 const settled = async (published: HarnessState[]) => {
   await vi.waitFor(() => expect(published.at(-1)?.sync.status).toBe('idle'))
@@ -119,5 +136,58 @@ describe('HarnessService', () => {
 
     expect(russian.language).toBe('ru')
     expect(russian.items.every((item) => item.freshness === 'new')).toBe(true)
+  })
+
+  it('names a script of several Codex hooks by one card of its own, one hook - by the card it has', async () => {
+    const view = { codexHooks: [], origin: null } as unknown as ProjectHarnessView
+    const { service, ask, published, change } = await setup({ view: () => Promise.resolve(view) })
+
+    change([hook('gate', 'PreToolUse'), hook('gate', 'Stop'), hook('kill', 'PreToolUse')])
+
+    const before = await service.state('/app')
+
+    expect(before.items).toHaveLength(3)
+    expect(before.pending).toEqual({ added: 4, changed: 0 })
+    expect(before.hookScripts).toEqual([
+      { command: 'gate', name: 'gate.py', title: null },
+      { command: 'kill', name: 'kill.py', title: null },
+    ])
+
+    await service.sync('/app')
+
+    const after = await settled(published)
+    const prompt = ask.mock.calls[0]?.[1].prompt
+
+    expect(prompt).toContain('- PreToolUse for (any)\n- Stop for (any)')
+    expect(prompt).toContain('fires: on the PreToolUse, Stop event')
+    expect(after?.items).toHaveLength(3)
+    expect(after?.pending).toEqual({ added: 0, changed: 0 })
+    expect(after?.hookScripts.map((script) => script.title)).toEqual([
+      'Card of gate.py',
+      'Card of kill.py',
+    ])
+
+    change([hook('gate', 'PreToolUse', 'new text'), hook('gate', 'Stop', 'new text')])
+
+    const edited = await service.sync('/app')
+
+    expect(edited.pending).toEqual({ added: 0, changed: 3 })
+    expect(edited.hookScripts).toEqual([
+      { command: 'gate', name: 'gate.py', title: 'Card of gate.py' },
+    ])
+
+    await settled(published)
+  })
+
+  it('asks for no cards of scripts in a project with the personal setup', async () => {
+    const view = { codexHooks: null, origin: null } as unknown as ProjectHarnessView
+    const { service, change } = await setup({ view: () => Promise.resolve(view) })
+
+    change([hook('gate', 'PreToolUse'), hook('gate', 'Stop')])
+
+    const state = await service.state('/app')
+
+    expect(state.hookScripts).toEqual([])
+    expect(state.pending).toEqual({ added: 2, changed: 0 })
   })
 })

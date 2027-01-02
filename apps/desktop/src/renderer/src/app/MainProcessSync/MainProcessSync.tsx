@@ -4,6 +4,7 @@ import { useAttachmentEvents } from '../../state/attachments.queries'
 import { useCalendarSync } from '../../state/calendar.queries'
 import { useCloudSync } from '../../state/cloud.queries'
 import { useComputerReturnSync } from '../../state/computer-return.hooks'
+import { useComputerWaitSync } from '../../state/computer-wait.queries'
 import { useConnectorsSync } from '../../state/connectors.queries'
 import { useGitChangesSync } from '../../state/git-changes.queries'
 import { useGitStatusSync } from '../../state/git-status.queries'
@@ -89,6 +90,7 @@ export const MainProcessSync = () => {
   useHarnessSync()
   useConnectionsSync()
   useComputerReturnSync()
+  useComputerWaitSync()
   useSecretsSync()
 
   return null

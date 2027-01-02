@@ -1,4 +1,4 @@
-import type { CapsuleView, CapsuleAction, ComputerPermission } from '../computer'
+import type { CapsuleView, ComputerWait, CapsuleAction, ComputerPermission } from '../computer'
 import type { ProviderId } from '../providers'
 
 /**
@@ -21,6 +21,10 @@ export type ComputerInvokeContract = {
 export type ComputerEventContract = {
   /** Капсула поменялась - только самой капсуле, окну IDE это не нужно. */
   'computer:capsuleChanged': CapsuleView | null
+  /** Вызов Computer Use ждёт человека или дождался (ADR 0322) - окну IDE, строке вызова в чате. */
+  'computer:waits': ComputerWait | null
+  /** ИИ просит экран, и его есть кому услышать (ADR 0322) - окну IDE, звуку вопроса. */
+  'computer:asked': null
   /** Рука ИИ нажала кнопку мыши; номер нажатия - круг от острия. Только окну стрелки ИИ. */
   'computer:pointerPressed': number
   /**
@@ -40,6 +44,8 @@ export const COMPUTER_CHANNELS = {
 /** События этой части: их разворачивает EVENT_CHANNELS. */
 export const COMPUTER_EVENTS = {
   'computer:capsuleChanged': true,
+  'computer:waits': true,
+  'computer:asked': true,
   'computer:pointerPressed': true,
   'computer:returned': true,
 } satisfies Record<keyof ComputerEventContract, true>

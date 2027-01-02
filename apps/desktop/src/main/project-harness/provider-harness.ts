@@ -4,7 +4,6 @@ import { sharedKeyIdOf } from '@shared/shared-account'
 
 import { HarnessRefusal } from './harness-refusal'
 import type { HarnessPolicies } from './project-harness'
-import { harnessEnv } from './project-harness'
 
 /** Настройка проекта глазами одного провайдера (ADR 0319). */
 export type ProviderHarness = {
@@ -15,8 +14,6 @@ export type ProviderHarness = {
    * аккаунт по ключу (ADR 0309) собрал бы харнес заново, со слоем человека.
    */
   admit: (projectPath: string, accountId: string) => void
-  /** Командам человека в чате («!») - отпечаток подтверждённого HARNESS.md. */
-  env: (projectPath: string) => Record<string, string>
 }
 
 /** policies берётся при вопросе: хост панели собирается раньше, чем у неё есть поля. */
@@ -25,7 +22,6 @@ export const providerHarness = (
   policies: () => HarnessPolicies,
 ): ProviderHarness => ({
   isIsolated: (projectPath) => policies().isIsolated(projectPath),
-  env: (projectPath) => harnessEnv(policies(), projectPath),
   admit: (projectPath, accountId) => {
     if (!policies().policyOf(projectPath)) return
     if (!holdsProjectHarness(provider)) throw new HarnessRefusal('provider')

@@ -38,8 +38,6 @@ export const NO_WORDS: RunWords = { text: '', from: 'person', itemId: '' }
 export type CheckParts = {
   shellEnv: () => Promise<Record<string, string>>
   browser: () => CheckBrowserPort | null
-  /** Отпечаток подтверждённого HARNESS.md проекту без личного слоя (ADR 0319); обычному - пусто. */
-  harnessEnv: (projectPath: string) => Record<string, string>
 }
 
 export type TaskLaunchHost = {
@@ -69,7 +67,6 @@ export class TaskLaunch {
       dataDir: host.dataDir,
       shellEnv: host.checks.shellEnv,
       browser: host.checks.browser,
-      harnessEnv: host.checks.harnessEnv,
       notices: () => {
         const inbox = host.inbox()
 

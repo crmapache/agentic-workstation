@@ -126,6 +126,17 @@ let native: MacKeysNative | null = null
 
 const loaded = (): MacKeysNative => (native ??= load())
 
+/** Приложение впереди; вызовы не сработали - null. */
+export const macFrontApp = (): KeyApp | null => {
+  try {
+    return loaded().front()
+  } catch (error) {
+    console.warn('[computer] приложение впереди не узнать', error)
+
+    return null
+  }
+}
+
 /** Доступность не ответила - поле «другое»: решит Secure Input, а нет его - человек. */
 const axField = (): AxField => {
   try {

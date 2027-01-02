@@ -19,7 +19,7 @@ export type TerminalSetup = {
   spawn: SpawnPty
   shell: () => string
   /** Окружение под эту оболочку: у zsh - ещё и обёртка с цветным приглашением. */
-  env: (shell: string, rootPath: string) => Promise<Record<string, string>>
+  env: (shell: string) => Promise<Record<string, string>>
 }
 
 /** Живая сессия: оболочка, хвост её вывода и ещё не отправленный окну кусок. */

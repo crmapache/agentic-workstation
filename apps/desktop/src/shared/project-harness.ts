@@ -9,12 +9,6 @@ import type { ProviderId } from './providers'
 /** Файл в корне проекта, где человек описал харнес: меняет его только он. */
 export const HARNESS_FILE = 'HARNESS.md'
 
-/**
- * Отпечаток подтверждённого HARNESS.md (SHA-256, hex) у процессов проекта: хук и проверка
- * сверяют с ним файл. Пусто - человек ещё ничего не подтвердил. Переменной нет - проект обычный.
- */
-export const HARNESS_APPROVED_ENV = 'AW_HARNESS_APPROVED_SHA256'
-
 /** Кто умеет работать без личного слоя; остальные в таком проекте выключены. */
 const HOLDS: Record<ProviderId, boolean> = {
   claude: true,
@@ -47,30 +41,14 @@ export const HARNESS_REFUSALS = [
 
 export type HarnessRefusalCode = (typeof HARNESS_REFUSALS)[number]
 
-/** missing - файла нет; new - ещё не подтверждён; changed - поменялся после подтверждения. */
-export type HarnessFileStatus = 'missing' | 'new' | 'approved' | 'changed'
+/** Хук Codex из проекта: событие, условие и команда. */
+export type CodexHookView = { key: string; event: string; matcher: string; command: string }
 
-/** Строка разницы с подтверждённой версией; gap - пропуск неизменного. */
-export type HarnessDiffRow = { kind: 'add' | 'del' | 'same' | 'gap'; line: number; text: string }
-
-export type HarnessFileView = {
-  status: HarnessFileStatus
-  /** Отпечаток файла на диске: подтверждают ровно его. */
-  hash: string | null
-  approvedAt: number | null
-  /** С подтверждённой версией; её нет или она та же - пусто. */
-  diff: HarnessDiffRow[]
-}
-
-/** Хук Codex из проекта: Codex запускает только одобренные, и только в том виде, что одобрен. */
-export type CodexHookView = {
-  key: string
-  event: string
-  matcher: string
-  command: string
-  hash: string
-  state: 'approved' | 'new' | 'changed'
-}
+/**
+ * Скрипт хуков Codex проекта (ADR 0320): одна команда, сколько бы событий её ни звало. Название -
+ * из карточки служебного ИИ; её ещё нет - null, и скрипт узнают по имени файла.
+ */
+export type HookScript = { command: string; name: string; title: string | null }
 
 /** Настройка проекта глазами вида Harness. */
 export type ProjectHarnessView = {
@@ -79,7 +57,8 @@ export type ProjectHarnessView = {
   isBroken: boolean
   /** Исходный проект, чья настройка действует здесь (папка - его worktree); сам проект - null. */
   origin: string | null
-  file: HarnessFileView
+  /** Есть ли в проекте HARNESS.md. */
+  hasFile: boolean
   /** Хуки Codex проекта; выключено или Codex не ответил - null. */
   codexHooks: CodexHookView[] | null
 }

@@ -13,7 +13,7 @@ const cut = (text: string): string =>
 /**
  * Капсула Computer Use телефону (ADR 0259): чья работа, состояние и строка о шаге - словами модели
  * (её намерение или последняя фраза). Шаг без слов телефон называет состоянием: имена действий
- * руки - слова окна, на проводе их нет.
+ * руки - слова окна, на проводе их нет. Просит экран (ADR 0322) - asking и зачем.
  */
 export const computerWire = (
   view: CapsuleView | null,
@@ -21,11 +21,12 @@ export const computerWire = (
 ): ComputerWire | null => {
   if (!view) return null
 
-  const { activity, owner } = view
+  const { owner, permit } = view
+  const activity = permit ? permit.step : view.activity
   const said = activity && activity.kind !== 'action' ? activity.text : ''
 
   return {
-    state: view.state,
+    state: permit ? 'asking' : view.state,
     provider: owner?.provider ?? null,
     project: owner ? (owner.project.home ? '' : owner.project.name) : '',
     said: cut(said.replace(/\s+/g, ' ').trim()),

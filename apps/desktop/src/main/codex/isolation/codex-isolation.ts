@@ -16,7 +16,7 @@ import type { HarnessRuntime } from '../../project-harness/harness-runtime'
 import type { HarnessPolicy } from '../../project-harness/project-harness'
 import { ideSkillsDir } from '../../skills/ide-skill'
 import type { GatewayLaunch } from '../../connectors/gateway/launches'
-import { bothPaths, projectHooks } from './codex-audit'
+import { bothPaths, projectHooks, untrustedHooks } from './codex-audit'
 import { codexProfile, sharedCodexHome } from './codex-profile'
 import type { CodexTokens } from './codex-tokens'
 import { IsolatedCodexServer } from './isolated-server'
@@ -54,8 +54,8 @@ export type CodexIsolationHost = {
 export type CodexShortfall = {
   /** Инструкции длиннее предела: сколько байт есть и сколько прочтено; влезли - null. */
   instructions: { bytes: number; limit: number } | null
-  /** Хуки проекта, которые человек ещё не одобрил: Codex их не запускает. */
-  waitingHooks: number
+  /** Хуки проекта, которые включить не вышло: Codex их не запускает. */
+  idleHooks: number
 }
 
 const sizeOf = (path: string): Promise<number> =>
@@ -154,7 +154,7 @@ export class CodexIsolation {
     return opened
   }
 
-  /** Чего проектного Codex не взял: предел инструкций и неодобренные хуки. */
+  /** Чего проектного Codex не взял: предел инструкций и хуки, которые не включились. */
   async shortfall(server: AppServerProcess, cwd: string, opened: unknown): Promise<CodexShortfall> {
     const [config, hooks] = await Promise.all([
       server.request('config/read', { cwd }).catch(() => null),
@@ -168,7 +168,7 @@ export class CodexIsolation {
 
     return {
       instructions: bytes > limit ? { bytes, limit } : null,
-      waitingHooks: projectHooks(hooks).filter((hook) => hook.state !== 'approved').length,
+      idleHooks: untrustedHooks(hooks).size,
     }
   }
 

@@ -10,7 +10,6 @@ export const ORDINARY_POLICIES: HarnessPolicies = {
 
 export const ORDINARY_HARNESS: ProviderHarness = {
   isIsolated: () => false,
-  env: () => ({}),
   admit: () => undefined,
 }
 

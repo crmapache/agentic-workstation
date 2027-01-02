@@ -22,8 +22,6 @@ import { InboxService } from '../inbox/inbox-service'
 import type { StoredInbox } from '../inbox/inbox-service'
 import { broadcast } from '../ipc/broadcast'
 import { loginShellEnv } from '../process/shell-env'
-import type { HarnessPolicies } from '../project-harness/project-harness'
-import { harnessEnv } from '../project-harness/project-harness'
 import type { ScenarioProvider } from '../providers/scenario-provider'
 import { serviceTaskAuthor } from '../providers/service-task-author'
 import { workModels, serviceGoalChecks } from '../providers/service-work'
@@ -64,8 +62,6 @@ export type TasksSetup = {
   workspace: WorkspaceService
   stats: StatsService
   dataDir: string
-  /** «Только проектный харнес» (ADR 0319): проверка узнаёт подтверждённый HARNESS.md. */
-  projectHarness: HarnessPolicies
   getWindow: () => BrowserWindow | null
   /** Все звуки IDE выключены (кнопка в строке состояния): баннер ОС - без своего звука. */
   silent: () => boolean
@@ -175,11 +171,7 @@ export const startTasks = async (setup: TasksSetup): Promise<Tasks> => {
       checker: serviceGoalChecks(work, (projectPath) => connectors.goals.readTools(projectPath)),
     },
     // Проверка перед запуском (ADR 0241): оболочка человека и его Chrome через коннектор Browser.
-    checks: {
-      shellEnv: loginShellEnv,
-      browser: () => bridge,
-      harnessEnv: (projectPath) => harnessEnv(setup.projectHarness, projectPath),
-    },
+    checks: { shellEnv: loginShellEnv, browser: () => bridge },
   })
   const goals = tasks.goals.desk
 

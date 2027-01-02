@@ -30,6 +30,24 @@ export const readComputerState = (): ComputerState => {
   }
 }
 
+/** Разрешения, как их видели последний раз; перечитаны и поменялись - changed. */
+export class AccessWatch {
+  value: ComputerState = readComputerState()
+
+  constructor(private readonly changed: () => void) {}
+
+  recheck(): ComputerState {
+    const next = readComputerState()
+
+    if (next.accessibility !== this.value.accessibility || next.screen !== this.value.screen) {
+      this.value = next
+      this.changed()
+    }
+
+    return this.value
+  }
+}
+
 /**
  * Попросить разрешение: первый запрос macOS ставит IDE в список настройки (и показывает своё
  * окно), потом открывается сама настройка - там человек включает переключатель.

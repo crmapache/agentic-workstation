@@ -13,18 +13,17 @@ import { CodexHooks } from './parts/CodexHooks'
 import { HarnessFileRow } from './parts/HarnessFileRow'
 
 /**
- * «Только проектный харнес» (ADR 0319): переключатель, версия HARNESS.md, которую подтвердил
- * человек, и хуки Codex, которые без одобрения не работают. Стоит первой в виде Harness: от неё
- * зависит, что из списка ниже вообще действует.
+ * «Только проектный харнес» (ADR 0319): переключатель, HARNESS.md проекта и его хуки Codex. Стоит
+ * первой в виде Harness: от неё зависит, что из списка ниже вообще действует.
  */
 export const ProjectOnlyCard = ({ state }: ProjectOnlyCardProps) => {
   const { t } = useTranslation()
-  const { isBusy, isRefused, toggle, approveFile, approveHooks, openFile } = useProjectOnly(state)
+  const { isBusy, isRefused, toggle, openFile } = useProjectOnly(state)
   const { only } = state
 
   if (!only) return null
 
-  const { isOn, isBroken, origin, file, codexHooks } = only
+  const { isOn, isBroken, origin, hasFile, codexHooks } = only
 
   return (
     <Card
@@ -57,11 +56,9 @@ export const ProjectOnlyCard = ({ state }: ProjectOnlyCardProps) => {
             {t('harness.only.refused')}
           </Notice>
         )}
-        {(isOn || file.status !== 'missing') && (
-          <HarnessFileRow file={file} isBusy={isBusy} onOpen={openFile} onApprove={approveFile} />
-        )}
+        {isOn && hasFile && openFile && <HarnessFileRow onOpen={openFile} />}
         {isOn && codexHooks && codexHooks.length > 0 && (
-          <CodexHooks hooks={codexHooks} isBusy={isBusy} onApprove={approveHooks} />
+          <CodexHooks hooks={codexHooks} scripts={state.hookScripts} />
         )}
       </div>
     </Card>

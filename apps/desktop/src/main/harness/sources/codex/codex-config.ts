@@ -185,7 +185,7 @@ export const codexSetup = async (context: ScanContext): Promise<CodexSetup> => {
   const { home, codexHome, projectPath, only } = context
   const user = await readToml(join(codexHome, 'config.toml'))
 
-  if (!projectPath) return { home, codexHome, user, layers: [user], project: null, only: null }
+  if (!projectPath) return { home, codexHome, user, layers: [user], project: null, only: false }
 
   const markers = textsOf(user['project_root_markers']) ?? ROOT_MARKERS
   const [config, trusted, root] = await Promise.all([

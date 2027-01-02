@@ -1,19 +1,17 @@
 import { execFileSync } from 'node:child_process'
-import { rm, stat, chmod, mkdir, mkdtemp, readFile, realpath, writeFile } from 'node:fs/promises'
+import { rm, stat, mkdir, mkdtemp, readFile, realpath, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 import { it, vi, expect, describe, afterEach, beforeEach } from 'vitest'
 
-import { gitAction, provideGitProjectEnv } from '../git/git-runner'
 import { JsonFile } from '../storage/json-file'
 import { CleanBook } from './clean-book'
 import type { StoredCleanBook } from './clean-book'
 import { HarnessDesk } from './harness-desk'
-import { harnessDiff, readHarnessFile } from './harness-file'
 import { HarnessRefusal } from './harness-refusal'
 import type { StoredProjectHarness } from './project-harness'
-import { harnessEnv, ProjectHarness } from './project-harness'
+import { ProjectHarness } from './project-harness'
 import { worktreeOrigin } from './project-origin'
 import { providerHarness } from './provider-harness'
 
@@ -52,7 +50,7 @@ describe('настройка проекта', () => {
 
     await harness.set(app, true)
 
-    expect((await load()).policyOf(app)).toEqual({ root: app, approvedHash: '', codexHooks: {} })
+    expect((await load()).policyOf(app)).toEqual({ root: app })
     expect((await load()).policyOf(join(dir, 'other'))).toBeNull()
 
     await harness.set(app, false)
@@ -95,8 +93,6 @@ describe('настройка проекта', () => {
     expect(broken.isIsolated(app)).toBe(true)
     expect(() => broken.policyOf(app)).toThrow(HarnessRefusal)
     expect(() => broken.policyOf('/any')).toThrow(/could not read/)
-    // Команде человека битая настройка не мешает: файл для неё просто не подтверждён.
-    expect(harnessEnv(broken, app)).toEqual({ AW_HARNESS_APPROVED_SHA256: '' })
 
     await broken.set(app, true)
     expect(broken.policyOf('/any')).toBeNull()
@@ -109,6 +105,33 @@ describe('настройка проекта', () => {
 
     await expect(harness.set(app, true)).rejects.toThrow()
     expect(harness.policyOf(app)).toBeNull()
+  })
+
+  // До 0.1.127 в записи лежали подтверждённый HARNESS.md и одобренные хуки Codex (ADR 0321).
+  it('запись с подтверждениями читается, а сами они из неё уходят', async () => {
+    await mkdir(join(dir, 'data'))
+    await writeFile(
+      storePath(),
+      JSON.stringify({
+        projects: {
+          [app]: {
+            isOn: true,
+            approved: { hash: 'h', at: 1, text: 'one' },
+            codexHooks: { a: 'b' },
+          },
+        },
+      }),
+    )
+
+    const harness = await load()
+
+    expect(harness.policyOf(app)).toEqual({ root: app })
+
+    await harness.set(app, true)
+
+    expect(JSON.parse(await readFile(storePath(), 'utf8'))).toEqual({
+      projects: { [app]: { isOn: true } },
+    })
   })
 
   it('о перемене узнают панели', async () => {
@@ -149,37 +172,6 @@ describe('HARNESS.md', () => {
     return { harness, desk: new HarnessDesk({ harness, codexHooks: () => Promise.resolve([]) }) }
   }
 
-  it('подтверждается ровно та версия, что на экране, и видна разница с ней', async () => {
-    const { harness, desk: view } = await desk()
-
-    await harness.set(app, true)
-
-    const shown = (await view.view(app)).file
-
-    expect(shown).toMatchObject({ status: 'new', approvedAt: null, diff: [] })
-
-    await chmod(join(app, 'HARNESS.md'), 0o644)
-    await writeFile(join(app, 'HARNESS.md'), 'one\nthree\n')
-    await view.approveFile(app, shown.hash ?? '')
-    expect((await view.view(app)).file.status).toBe('new')
-
-    await view.approveFile(app, (await view.view(app)).file.hash ?? '')
-    expect((await view.view(app)).file.status).toBe('approved')
-    expect(harnessEnv(harness, app)).toEqual({
-      AW_HARNESS_APPROVED_SHA256: (await readHarnessFile(app))?.hash,
-    })
-
-    await writeFile(join(app, 'HARNESS.md'), 'one\nfour\n')
-    expect((await view.view(app)).file).toMatchObject({
-      status: 'changed',
-      diff: [
-        { kind: 'same', line: 1, text: 'one' },
-        { kind: 'del', text: 'three' },
-        { kind: 'add', line: 2, text: 'four' },
-      ],
-    })
-  })
-
   it('помечен «только чтение», а редактор IDE его пишет и возвращает пометку', async () => {
     const { harness, desk: view } = await desk()
     const file = join(app, 'HARNESS.md')
@@ -202,79 +194,14 @@ describe('HARNESS.md', () => {
     expect(await modeOf(file)).toBe(0o644)
   })
 
-  it('обычному проекту отпечаток не достаётся, файла нет - так и видно', async () => {
-    const { harness, desk: view } = await desk()
+  it('виден, когда он есть в проекте', async () => {
+    const { desk: view } = await desk()
+
+    expect((await view.view(app)).hasFile).toBe(true)
 
     await rm(join(app, 'HARNESS.md'))
 
-    expect(harnessEnv(harness, app)).toEqual({})
-    expect((await view.view(app)).file).toMatchObject({ status: 'missing', hash: null })
-  })
-
-  it('отпечаток видят и хуки git проекта, а у обычного переменной нет', async () => {
-    const { harness } = await desk()
-    const seen = join(dir, 'seen')
-    const commit = (name: string) => gitAction(app, ['commit', '--allow-empty', '-m', name])
-
-    git('init', '-q')
-    git('config', 'user.email', 't@example.com')
-    git('config', 'user.name', 't')
-    await mkdir(join(app, '.git', 'hooks'), { recursive: true })
-    await writeFile(
-      join(app, '.git', 'hooks', 'pre-commit'),
-      `#!/bin/sh\nprintf '%s;' "\${AW_HARNESS_APPROVED_SHA256-none}" >> '${seen}'\n`,
-      { mode: 0o755 },
-    )
-    provideGitProjectEnv((cwd) => harnessEnv(harness, cwd))
-    expect((await commit('ordinary')).ok).toBe(true)
-
-    await harness.set(app, true)
-
-    const hash = (await readHarnessFile(app))?.hash ?? ''
-
-    await harness.approve(app, hash)
-    expect((await commit('isolated')).ok).toBe(true)
-    provideGitProjectEnv(() => ({}))
-
-    expect(await readFile(seen, 'utf8')).toBe(`none;${hash};`)
-  })
-
-  it('разница далёких правок - с пропуском между ними', () => {
-    const before = Array.from({ length: 30 }, (_, at) => `line ${at}`)
-    const after = before.with(2, 'first').with(25, 'second')
-    const rows = harnessDiff(before.join('\n'), after.join('\n'))
-
-    expect(rows.filter((row) => row.kind === 'gap')).toHaveLength(1)
-    expect(rows.filter((row) => row.kind === 'add').map((row) => [row.line, row.text])).toEqual([
-      [3, 'first'],
-      [26, 'second'],
-    ])
-  })
-})
-
-describe('хуки Codex', () => {
-  it('одобряются только показанные и только в показанном виде', async () => {
-    const harness = await load()
-    const hook = { event: 'preToolUse', matcher: '', command: 'check' }
-    const desk = new HarnessDesk({
-      harness,
-      codexHooks: (policy) =>
-        Promise.resolve(
-          ['a', 'b'].map((key) => ({
-            ...hook,
-            key,
-            hash: `sha256:${key}`,
-            state: policy.codexHooks[key] === `sha256:${key}` ? 'approved' : 'new',
-          })),
-        ),
-    })
-
-    await harness.set(app, true)
-    await desk.approveHooks(app, ['sha256:a', 'sha256:foreign'])
-
-    expect(harness.policyOf(app)?.codexHooks).toEqual({ a: 'sha256:a' })
-    expect((await desk.scanned(app))?.approvedHooks).toEqual(new Set(['a']))
-    expect((await desk.view(app)).codexHooks?.map((one) => one.state)).toEqual(['approved', 'new'])
+    expect((await view.view(app)).hasFile).toBe(false)
   })
 })
 

@@ -7,6 +7,7 @@ import type { ComputerHand } from './computer-hand'
 import type { Picture } from './computer-screen'
 import type { Point } from './computer.types'
 import type { FileGuard } from './file-guard'
+import type { FrontReturn } from './front-window'
 import type { KeyPort } from './key-target'
 import type { ScreenWitness } from './screen-scene'
 
@@ -40,6 +41,8 @@ export type ComputerPort = {
   witness: ScreenWitness
   /** Куда идёт клавиатура и как вернуть вперёд приложение: секрет хранилища (ADR 0173). */
   keys: KeyPort
+  /** Окно, в котором был человек: после работы ИИ оно снова впереди (ADR 0322). */
+  front: FrontReturn
   /** Файлы в проекте с замком (ADR 0302): окно выбора, вставка, перетаскивание. */
   files: FileGuard
   /** Прокрутка под точкой экрана (ax-scroll.ts, ADR 0216); не умеем - нет. */

@@ -25,7 +25,7 @@ const put = async (path: string, text: string) => {
   await writeFile(path, text)
 }
 
-const policy = { root: '/work/app', approvedHash: 'a'.repeat(64), codexHooks: {} }
+const policy = { root: '/work/app' }
 
 const settingsOf = async (args: readonly string[]) =>
   JSON.parse(await readFile(args[args.indexOf('--settings') + 1] ?? '', 'utf8')) as Record<
@@ -68,25 +68,21 @@ describe('проект «только проектный харнес»', () => 
   const launch = (level?: 'full' | 'project' | 'taskOnly') =>
     levelLaunch({ level, cwd: '/work/app', dataDir: dir, policy })
 
-  it('чат и полные - проектный уровень, скиллы IDE и отпечаток HARNESS.md', async () => {
+  it('чат и полные - проектный уровень и скиллы IDE', async () => {
     for (const level of [undefined, 'full', 'project'] as const) {
       const { args, env } = await launch(level)
 
       expect(args).toContain('project,local')
       expect(args.slice(-2)).toEqual(['--add-dir', join(dir, 'ide-skills')])
       expect(await settingsOf(args)).toMatchObject({ autoMemoryEnabled: false })
-      expect(env).toEqual({
-        CLAUDE_CODE_DISABLE_AUTO_MEMORY: '1',
-        AW_HARNESS_APPROVED_SHA256: policy.approvedHash,
-      })
+      expect(env).toEqual({ CLAUDE_CODE_DISABLE_AUTO_MEMORY: '1' })
     }
   })
 
   it('только задание остаётся уже проектного', async () => {
-    const { args, env } = await launch('taskOnly')
+    const { args } = await launch('taskOnly')
 
     expect(args).toEqual(['--setting-sources', '', '--disable-slash-commands'])
-    expect(env).toMatchObject({ AW_HARNESS_APPROVED_SHA256: policy.approvedHash })
   })
 
   it('файл настроек не записался - отказ, а не запуск с полными', async () => {

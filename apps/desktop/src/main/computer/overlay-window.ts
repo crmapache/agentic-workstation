@@ -2,6 +2,7 @@ import { join } from 'node:path'
 
 import { BrowserWindow } from 'electron'
 
+import { isWindowHidden } from '../app-profile'
 import { IS_MAC } from '../platform'
 import { markOverlay } from '../window/overlay-windows'
 
@@ -52,6 +53,8 @@ export const createOverlayWindow = (
       sandbox: true,
       contextIsolation: true,
       nodeIntegration: false,
+      // У спрятанной копии агента страница без этого засыпает: отсчёт капсулы стоял бы.
+      ...(isWindowHidden() && { backgroundThrottling: false }),
     },
   })
 
@@ -76,6 +79,14 @@ export const createOverlayWindow = (
   else void window.loadFile(join(__dirname, `../renderer/${page}.html`))
 
   return window
+}
+
+/**
+ * Показать накладное окно без фокуса. Спрятанная копия агента накладок не показывает: капсула и
+ * стрелка проверки встали бы поверх работы человека.
+ */
+export const showOverlay = (window: BrowserWindow): void => {
+  if (!isWindowHidden() && !window.isVisible()) window.showInactive()
 }
 
 /**

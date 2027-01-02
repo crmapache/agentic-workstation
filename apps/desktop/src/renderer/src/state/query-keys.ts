@@ -80,6 +80,7 @@ export const QUERY_KEYS = {
   calendarOverlaps: (revision: number, seen: string) => ['calendar', 'overlaps', revision, seen],
   /** Капсула Computer Use (ADR 0057): что делает ИИ на компьютере; свободен - null. */
   computerCapsule: ['computer', 'capsule'],
+  computerWait: ['computer', 'wait'],
   updateStatus: ['updates', 'status'],
   /** Новые версии CLI провайдеров и их установка (ADR 0251) - по провайдеру. */
   cliUpdates: ['cliUpdates'],

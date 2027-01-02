@@ -63,7 +63,7 @@ const context: ScanContext = {
   claudeHome,
   codexHome: join(home, '.codex'),
   dataDir: join(root, 'data'),
-  only: null,
+  only: false,
   projectPath: project,
   connectors: [
     {

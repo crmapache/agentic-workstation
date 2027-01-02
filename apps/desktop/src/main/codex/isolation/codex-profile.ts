@@ -3,8 +3,6 @@ import { link, lstat, mkdir, symlink, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 
-import { HARNESS_APPROVED_ENV } from '@shared/project-harness'
-
 import { IS_WINDOWS } from '../../platform'
 import { AUTH_ENV } from '../account/codex-accounts'
 import type { Environment } from '../../process/shell-env'
@@ -67,14 +65,11 @@ const toml = (text: string): string => JSON.stringify(text)
 /**
  * Флаги поверх профиля: они старше настроек проекта, и отрезанное он себе не вернёт. Приложения и
  * плагины приходят с аккаунтом ChatGPT, память - общая на все проекты. Без признаков корня Codex не
- * поднимается выше папки проекта. Доверие проекту - сама настройка, хуки - только одобренные.
+ * поднимается выше папки проекта. Доверие проекту - сама настройка.
  */
 const profileArgs = (policy: HarnessPolicy, cwd: string): string[] => {
   const trusted = [...new Set([cwd, policy.root])].map(
     (path) => `${toml(path)}={trust_level="trusted"}`,
-  )
-  const hooks = Object.entries(policy.codexHooks).map(
-    ([key, hash]) => `${toml(key)}={trusted_hash=${toml(hash)}}`,
   )
 
   return [
@@ -85,7 +80,6 @@ const profileArgs = (policy: HarnessPolicy, cwd: string): string[] => {
     'project_root_markers=[]',
     '-c',
     `projects={${trusted.join(', ')}}`,
-    ...(hooks.length > 0 ? ['-c', `hooks.state={${hooks.join(', ')}}`] : []),
   ]
 }
 
@@ -115,7 +109,6 @@ export const codexProfile = (request: {
         ...env,
         CODEX_HOME: home,
         CODEX_SQLITE_HOME: env['CODEX_SQLITE_HOME'] || shared,
-        [HARNESS_APPROVED_ENV]: policy.approvedHash,
         // Ключ из окружения перебил бы вход, который отдаёт IDE.
         ...Object.fromEntries(AUTH_ENV.map((key) => [key, ''])),
       },

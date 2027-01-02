@@ -4,7 +4,7 @@ import type { ConversationRuntime } from '../../agents/conversation/conversation
 
 /**
  * Строки ленты о проектном, которого Codex не взял (ADR 0319): инструкции длиннее предела он режет
- * молча, неодобренные хуки молча не запускает. Одно и то же в разговоре не повторяется.
+ * молча, хуки, которым не доверяет, молча не запускает. Одно и то же в разговоре не повторяется.
  */
 export const noteShortfall = async (
   runtime: ConversationRuntime,
@@ -12,10 +12,10 @@ export const noteShortfall = async (
   opened: unknown,
 ): Promise<void> => {
   const codex = codexOf(runtime)
-  const { instructions, waitingHooks } = await codex.host
+  const { instructions, idleHooks } = await codex.host
     .isolation()
     .shortfall(server, runtime.meta.projectPath, opened)
-  const said = JSON.stringify([instructions, waitingHooks])
+  const said = JSON.stringify([instructions, idleHooks])
 
   if (said === codex.shortfallNoted) return
 
@@ -26,6 +26,6 @@ export const noteShortfall = async (
   if (instructions) {
     builder.addNotice('instructions-cut', `${instructions.bytes}/${instructions.limit}`)
   }
-  if (waitingHooks > 0) builder.addNotice('hooks-waiting', String(waitingHooks))
-  if (instructions || waitingHooks > 0) codex.feed.flush()
+  if (idleHooks > 0) builder.addNotice('hooks-waiting', String(idleHooks))
+  if (instructions || idleHooks > 0) codex.feed.flush()
 }

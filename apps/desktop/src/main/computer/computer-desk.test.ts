@@ -1,8 +1,8 @@
-import { it, expect, describe } from 'vitest'
+import { it, vi, expect, describe, afterEach, beforeEach } from 'vitest'
 
 import { ComputerDesk } from './computer-desk'
 import type { DeskCall, DeskView, DeskClock } from './computer-desk.types'
-import { HOLD_IDLE_MS, SCREEN_REST_MS } from './computer.constants'
+import { ASK_GUARD_MS, HOLD_IDLE_MS, SCREEN_REST_MS } from './computer.constants'
 
 /** Таймеры, которые срабатывают только по команде теста: все сроки не длиннее названного. */
 const manualClock = () => {
@@ -676,5 +676,135 @@ describe('the screen of the person', () => {
 
     idleMinute()
     expect(desk.isActing).toBe(false)
+  })
+})
+
+// ADR 0322: первое действие ждёт, пока человек даст экран.
+describe('the desk asks for the screen', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ now: 1_000_000 })
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  const asking = () => {
+    const desk = new ComputerDesk(() => undefined, undefined, undefined, {
+      isNeeded: () => true,
+      // Человек всё время за мышью: сам отсчёт не начнёт.
+      quietMs: () => 0,
+      isWatching: () => Promise.resolve(false),
+      isHovered: () => false,
+      asked: () => undefined,
+    })
+    const done: string[] = []
+    const act = (key: string, name: string) =>
+      desk
+        .run(call(key), (_signal, _pausedMs, isJustAllowed) => {
+          done.push(isJustAllowed ? `${name}, just allowed` : name)
+
+          return Promise.resolve(1)
+        })
+        .catch((error: Error) => done.push(error.message.slice(0, 21)))
+
+    return { desk, done, act }
+  }
+
+  const answered = async (desk: ComputerDesk, isAllowed: boolean) => {
+    await vi.advanceTimersByTimeAsync(ASK_GUARD_MS)
+    desk.answerPermit(isAllowed)
+    await vi.advanceTimersByTimeAsync(0)
+  }
+
+  it('nothing is done before Start, and the mouse stays with the person', async () => {
+    const { desk, done, act } = asking()
+
+    await desk.run(look('a'), () => Promise.resolve(1))
+    expect(desk.view()).toBeNull()
+
+    void act('a', 'click')
+    await vi.advanceTimersByTimeAsync(0)
+    expect(done).toEqual([])
+    expect(desk.view()).toMatchObject({ permit: { step: CLICK }, activity: null })
+    expect(desk.isActing).toBe(false)
+
+    await answered(desk, true)
+    expect(done).toEqual(['click, just allowed'])
+    expect(desk.isActing).toBe(true)
+
+    await act('a', 'type')
+    expect(done).toEqual(['click, just allowed', 'type'])
+
+    // Ход кончился - следующая задача спросит заново.
+    desk.idle('a')
+    void act('a', 'again')
+    await vi.advanceTimersByTimeAsync(0)
+    expect(desk.view()).toMatchObject({ permit: { step: CLICK } })
+  })
+
+  it('Not now frees the computer: the capsule goes, another chat may ask', async () => {
+    const { desk, done, act } = asking()
+
+    void act('a', 'click')
+    await vi.advanceTimersByTimeAsync(0)
+    await act('b', 'other')
+    expect(done).toEqual(['Another conversation '])
+
+    await answered(desk, false)
+    expect(done[1]).toBe('The user said not now')
+    expect(desk.view()).toBeNull()
+    expect(desk.holding).toBeNull()
+
+    void act('b', 'other')
+    await vi.advanceTimersByTimeAsync(0)
+    expect(desk.holding).toBe('b')
+    expect(desk.view()).toMatchObject({ permit: { step: CLICK } })
+  })
+
+  it('a turn cut short in the middle of an action does not leave the screen given', async () => {
+    const { desk, act } = asking()
+    const running = held()
+
+    void act('a', 'click')
+    await answered(desk, true)
+    void desk.run(call('a'), running.work)
+    await vi.advanceTimersByTimeAsync(0)
+    // Ход прервали, а вызов ещё не успел оборваться.
+    desk.idle('a')
+    running.finish()
+    await vi.advanceTimersByTimeAsync(0)
+
+    void act('a', 'next task')
+    await vi.advanceTimersByTimeAsync(0)
+    expect(desk.view()).toMatchObject({ permit: { step: CLICK } })
+  })
+
+  it('the end of the chat takes its question away', async () => {
+    const { desk, act } = asking()
+
+    void act('a', 'click')
+    await vi.advanceTimersByTimeAsync(0)
+    desk.endConversation('a')
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(desk.view()).toBeNull()
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it('says that it waits while the person has the mouse', async () => {
+    const { desk, act } = asking()
+
+    void act('a', 'click')
+    await answered(desk, true)
+    desk.personActs('b', true)
+    expect(desk.view()?.state).toBe('ready')
+
+    desk.personActs('a', true)
+    expect(desk.view()).toMatchObject({ state: 'held', activity: null })
+    expect(desk.isActing).toBe(false)
+
+    desk.personActs('a', false)
+    expect(desk.isActing).toBe(true)
   })
 })

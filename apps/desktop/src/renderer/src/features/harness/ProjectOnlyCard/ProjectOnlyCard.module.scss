@@ -14,23 +14,19 @@
   border-top: var(--border-width) solid var(--color-border);
 }
 
-// Имя, метка, время и кнопки - одной строкой по середине; узкому месту кнопки уходят ниже.
+// Имя, число и кнопки - одной строкой по середине, имя - серединой заглавных, как подпись кнопки.
 .row {
   display: flex;
-  flex-wrap: wrap;
   gap: var(--space-2);
   align-items: center;
   min-height: var(--size-control-sm);
 }
 
 .name {
+  @include cap-centered;
+
   color: var(--color-fg);
   font-weight: var(--font-weight-medium);
-}
-
-.note {
-  color: var(--color-fg-muted);
-  font-size: var(--font-size-sm);
 }
 
 .actions {
@@ -40,74 +36,108 @@
   margin-left: auto;
 }
 
-.hook {
+// Строки скриптов (ADR 0320). Подложка по наведению выходит в поле на свой отступ - стрелка стоит над
+// левым краем имени блока. Колонки меряются по этой коробке, а не по окну: середину IDE сужают.
+.scripts {
+  container-type: inline-size;
   display: flex;
-  gap: var(--space-2);
-  align-items: baseline;
+  flex-direction: column;
+  gap: var(--space-0-5);
+  margin-inline: calc(-1 * var(--space-1-5));
+}
+
+// Колонки одной ширины у всех строк: глаз идёт по столбцу, а не ищет начало в каждой строке.
+.script {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 3fr) minmax(0, 5fr);
+  column-gap: var(--space-4);
+  align-items: center;
+  min-width: 0;
   font-size: var(--font-size-sm);
+
+  @container (width < 640px) {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+}
+
+.scriptTitle,
+.scriptName {
+  @include truncate;
+  @include cap-centered;
+
+  color: var(--color-fg);
+}
+
+.scriptTitle {
+  font-size: var(--font-size-md);
+}
+
+.scriptName {
+  @include code-font;
+}
+
+.scriptFile {
+  @include code-font;
+  @include truncate;
+  @include cap-centered;
+
+  color: var(--color-fg-subtle);
+}
+
+// В узкой середине строке хватает места на название и файл: когда срабатывает - в раскрытой.
+.scriptWhen {
+  @include truncate;
+  @include cap-centered;
+
+  @container (width < 640px) {
+    display: none;
+  }
+}
+
+// События и команда - под линией раскрытой строки, как вложенное в ленте и в дереве.
+.scriptBody {
+  @include disclosure-body;
+
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-top: var(--space-1);
+  margin-right: var(--space-1-5);
+  margin-bottom: var(--space-3);
+}
+
+.moments {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  font-size: var(--font-size-sm);
+}
+
+.moment {
+  display: grid;
+  grid-template-columns: var(--size-fact-min) minmax(0, 1fr);
+  column-gap: var(--space-4);
+  align-items: baseline;
 }
 
 .event {
-  flex: none;
+  color: var(--color-fg);
+}
+
+// Подпись события и условие - на одной базовой линии: условие бывает в несколько строк.
+.condition {
+  margin: 0;
   color: var(--color-fg-muted);
-}
-
-.command {
-  @include code-font;
-
-  min-width: 0;
   overflow-wrap: anywhere;
-  user-select: text;
 }
 
-// Разница - на поверхности кода, как дифф правки в ленте; длинная прокручивается внутри.
-.diff {
+// Чей инструмент - ярче самих инструментов: по нему условие узнаётся с одного взгляда.
+.server {
+  color: var(--color-fg);
+}
+
+.rule {
   @include code-font;
-
-  max-height: var(--size-code-max);
-  overflow: auto;
-  border: var(--border-width) solid var(--color-border);
-  border-radius: var(--radius-md);
-  background-color: var(--color-surface-sunken);
-  font-size: var(--font-size-sm);
-  line-height: var(--line-height-normal);
-}
-
-.line {
-  --tone: transparent;
-
-  display: grid;
-  grid-template-columns: var(--size-diff-gutter) var(--size-diff-sign) 1fr;
-  background-color: color-mix(in srgb, var(--tone) var(--tint-soft), transparent);
-  user-select: text;
-}
-
-.add {
-  --tone: var(--color-success);
-}
-
-.del {
-  --tone: var(--color-danger);
-}
-
-.gap {
-  color: var(--color-fg-disabled);
-}
-
-.number {
-  padding-right: var(--space-2);
-  color: var(--color-fg-disabled);
-  text-align: right;
-  user-select: none;
-}
-
-.sign {
-  color: var(--color-fg-disabled);
-  user-select: none;
-}
-
-.text {
-  overflow-wrap: anywhere;
-  color: var(--color-syntax-fg);
-  white-space: pre-wrap;
 }

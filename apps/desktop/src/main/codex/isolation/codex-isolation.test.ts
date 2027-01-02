@@ -19,7 +19,7 @@ import { CleanBook } from '../../project-harness/clean-book'
 import type { StoredCleanBook } from '../../project-harness/clean-book'
 import { loadHarnessRuntime } from '../../project-harness/harness-runtime'
 import { JsonFile } from '../../storage/json-file'
-import { projectHooks, foreignSources, personalSkills } from './codex-audit'
+import { projectHooks, foreignSources, personalSkills, untrustedHooks } from './codex-audit'
 import { CodexIsolation } from './codex-isolation'
 import { codexProfile } from './codex-profile'
 import { signInOf, CodexTokens } from './codex-tokens'
@@ -37,7 +37,7 @@ afterEach(async () => {
   await rm(dir, { recursive: true, force: true })
 })
 
-const policy = { root: '/work/app', approvedHash: 'abc', codexHooks: { 'a "b":0': 'sha256:1' } }
+const policy = { root: '/work/app' }
 
 describe('профиль', () => {
   const profile = () =>
@@ -66,11 +66,10 @@ describe('профиль', () => {
       CODEX_HOME: home,
       CODEX_SQLITE_HOME: join(dir, '.codex'),
       OPENAI_API_KEY: '',
-      AW_HARNESS_APPROVED_SHA256: 'abc',
     })
   })
 
-  it('флагами - доверие проекту и копии, одобренные хуки, без приложений и плагинов', async () => {
+  it('флагами - доверие проекту и копии, без приложений и плагинов', async () => {
     const { args } = await profile()
 
     expect(args.join(' ')).toContain('--disable apps --disable plugins --disable memories')
@@ -79,7 +78,6 @@ describe('профиль', () => {
     expect(args).toContain(
       'projects={"/work/copy"={trust_level="trusted"}, "/work/app"={trust_level="trusted"}}',
     )
-    expect(args).toContain('hooks.state={"a \\"b\\":0"={trusted_hash="sha256:1"}}')
   })
 
   it('разом поднятые процессы готовят один профиль без сбоя', async () => {
@@ -165,7 +163,7 @@ describe('что видит Codex', () => {
     expect(foreignSources(reply, ['/w'])).toEqual(['/w-other/AGENTS.md', '/home/AGENTS.md'])
   })
 
-  it('хуки проекта - с тем, одобрены ли они', () => {
+  it('хуки проекта - без личных, и отдельно те, которые Codex ещё не запустит', () => {
     const hook = (trustStatus: string, source = 'project') => ({
       key: trustStatus,
       eventName: 'stop',
@@ -181,7 +179,11 @@ describe('что видит Codex', () => {
       ],
     }
 
-    expect(projectHooks(reply).map((one) => one.state)).toEqual(['approved', 'new', 'changed'])
+    expect(projectHooks(reply).map((one) => one.key)).toEqual(['trusted', 'untrusted', 'modified'])
+    expect([...untrustedHooks(reply)]).toEqual([
+      ['untrusted', 'sha256:1'],
+      ['modified', 'sha256:1'],
+    ])
   })
 })
 

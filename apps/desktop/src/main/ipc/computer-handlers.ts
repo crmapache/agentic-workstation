@@ -21,6 +21,8 @@ const ACTIONS = [
   'allowOnce',
   'allowChat',
   'deny',
+  'start',
+  'notNow',
 ] as const satisfies readonly CapsuleAction[]
 
 const PERMISSIONS = ['accessibility', 'screen'] as const

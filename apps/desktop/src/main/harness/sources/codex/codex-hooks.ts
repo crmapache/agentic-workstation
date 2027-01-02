@@ -24,7 +24,8 @@ const stateOf =
   (place: HookPlace): HarnessInactive | null => {
     const key = `${file}:${snakeOf(place.event)}:${place.group}:${place.index}`
 
-    if (setup.only) return setup.only.approvedHooks.has(key) ? null : { reason: 'untrusted' }
+    // Хуки такого проекта включает IDE сама (ADR 0321).
+    if (setup.only) return null
 
     const state = tableAt(setup.user, 'hooks', 'state')[key]
 

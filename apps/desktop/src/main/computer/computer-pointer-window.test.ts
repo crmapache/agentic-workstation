@@ -25,6 +25,7 @@ vi.mock('./overlay-window', () => {
 
   return {
     withoutOverlay: (_window: unknown, _isInShots: boolean, shoot: () => unknown) => shoot(),
+    showOverlay: (window: { showInactive: () => void }) => window.showInactive(),
     createOverlayWindow: () => ({
       setPosition: (x: number, y: number) => {
         if (windows.refuse) throw new Error('the system is out of windows')

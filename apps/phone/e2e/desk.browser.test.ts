@@ -51,6 +51,9 @@ beforeAll(async () => {
         pressed.push(action)
 
         if (capsule.view && action === 'pause') capsule.view = { ...capsule.view, state: 'paused' }
+        if (capsule.view && action === 'start') {
+          capsule.view = { ...capsule.view, state: 'working', permit: null }
+        }
 
         ide.service.computerChanged()
 
@@ -89,6 +92,27 @@ describe('стол IDE на телефоне', () => {
     await ide.approve()
     await page.getByText('Claude is using the screen').first().waitFor()
     await shot('desk-computer')
+
+    // ИИ просит экран (ADR 0322): «начать» с телефона - то же, что в капсуле.
+    const working = capsule.view as CapsuleView
+
+    capsule.view = {
+      ...working,
+      state: 'ready',
+      activity: null,
+      permit: {
+        step: { kind: 'intent', text: 'Attach the December report to PROJ-214' },
+        at: 1,
+        startsAt: null,
+        isCompact: false,
+      },
+    }
+    ide.service.computerChanged()
+    await page.getByText('Claude wants the screen').first().waitFor()
+    await shot('desk-asking')
+    await page.getByRole('button', { name: 'Start' }).first().click()
+    await page.getByText('Claude is using the screen').first().waitFor()
+    expect(pressed.splice(0)).toEqual(['start'])
 
     await page.getByRole('button', { name: 'Pause' }).first().click()
     await page.getByRole('button', { name: 'Resume' }).first().waitFor()

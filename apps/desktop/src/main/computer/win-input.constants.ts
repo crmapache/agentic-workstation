@@ -86,3 +86,10 @@ export const WDA_NONE = 0
 
 /** LASTINPUTINFO: размер структуры, который Windows сверяет в cbSize. */
 export const LAST_INPUT_INFO_SIZE = 8
+
+/**
+ * Держит ли кто-то дисплей включённым (ADR 0322): CallNtPowerInformation с этим уровнем отдаёт биты
+ * SetThreadExecutionState всей системы, и бит дисплея ставят плеер, браузер с видео и звонилка.
+ */
+export const SYSTEM_EXECUTION_STATE = 16
+export const ES_DISPLAY_REQUIRED = 0x2

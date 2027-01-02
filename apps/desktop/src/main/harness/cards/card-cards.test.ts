@@ -8,7 +8,7 @@ import type { HarnessCard } from '@shared/harness'
 
 import { BATCH_ITEMS, CARD_KEEP_MS } from '../harness.constants'
 import { cardKey, CardCache } from './card-cache'
-import { cardsOf, parseCard, cardsPrompt } from './card-prompt'
+import { cardsOf, itemCode, parseCard, cardsPrompt } from './card-prompt'
 import type { CardJob } from './card-sync'
 import { batchesOf, describe as describeCards } from './card-sync'
 
@@ -35,20 +35,21 @@ const job = (key: string, size = 10): CardJob => ({
 })
 
 describe('card prompt', () => {
-  it('reads cards by item number and drops strangers and empty ones', () => {
+  it('reads cards by item code and drops strangers and empty ones', () => {
     const cards = cardsOf(
       {
         cards: [
-          { id: '2', title: ' Two ', summary: 'S', details: ['a', 7, ''] },
-          { id: '5', title: 'Out of batch', summary: 'S', details: [] },
-          { id: '1', title: '', summary: 'no title', details: [] },
+          { id: itemCode(1), title: ' Two ', summary: 'S', details: ['a', 7, ''] },
+          { id: itemCode(4), title: 'Out of batch', summary: 'S', details: [] },
+          { id: '1', title: 'A number, not a code', summary: 'S', details: [] },
+          { id: itemCode(0), title: '', summary: 'no title', details: [] },
         ],
       },
       3,
     )
 
-    expect([...cards.keys()]).toEqual([2])
-    expect(cards.get(2)).toEqual({ title: 'Two', summary: 'S', details: ['a'] })
+    expect([...cards.keys()]).toEqual([1])
+    expect(cards.get(1)).toEqual({ title: 'Two', summary: 'S', details: ['a'] })
   })
 
   it('keeps names as facts in the prompt and asks for the chosen language', () => {
@@ -60,13 +61,21 @@ describe('card prompt', () => {
     )
   })
 
-  it('numbers items in the prompt the way the answer is read back', () => {
+  // Номера по порядку модель отсчитывала сама, и карточки доставались соседям (ADR 0320).
+  it('marks items with codes that cannot be counted, the way the answer is read back', () => {
     const prompt = cardsPrompt([job('first').subject, job('second').subject], 'en')
-    const first = /<item id="(\d+)">[\s\S]*?name: (\w+)/.exec(prompt)
+    const ids = [...prompt.matchAll(/<item id="(\w+)">[\s\S]*?name: (\w+)/g)].map((one) =>
+      one.slice(1),
+    )
 
-    expect(first?.slice(1)).toEqual(['1', 'first'])
-    expect(prompt).toContain('<item id="2">')
-    expect(prompt).not.toContain('<item id="0">')
+    expect(ids).toEqual([
+      [itemCode(0), 'first'],
+      [itemCode(1), 'second'],
+    ])
+    expect(ids.every(([id]) => !/^\d+$/.test(id ?? ''))).toBe(true)
+    expect(new Set(Array.from({ length: BATCH_ITEMS }, (_, at) => itemCode(at))).size).toBe(
+      BATCH_ITEMS,
+    )
   })
 
   it('rejects a stored card without a summary', () => {
@@ -93,7 +102,7 @@ describe('describe', () => {
       .fn()
       .mockResolvedValueOnce({
         text: '',
-        output: { cards: [{ id: '1', title: 'A', summary: 'S', details: [] }] },
+        output: { cards: [{ id: itemCode(0), title: 'A', summary: 'S', details: [] }] },
       })
       .mockResolvedValueOnce({ error: 'limit' })
     const jobs = Array.from({ length: BATCH_ITEMS + 1 }, (_, at) => job(`s${at}`))

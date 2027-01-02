@@ -5,6 +5,13 @@ import type { GatewayEntry } from '../../connectors/gateway/mcp-config'
 /** Переменная окружения процесса Codex с ключом шлюза IDE: в флагах и журналах ключа нет. */
 export const GATEWAY_TOKEN_ENV = 'AGENTIC_WORKSTATION_GATEWAY_TOKEN'
 
+/**
+ * Сколько Codex ждёт инструмент коннектора. Свой срок у него - 5 минут, а вызов ждёт и человека:
+ * ответа на просьбу об экране (ADR 0322), паузы, карточки хранилища - до десяти минут каждое. Раньше
+ * срока Codex бросал бы вызов, и ответ человека приходил бы в никуда.
+ */
+const TOOL_TIMEOUT_SEC = 3600
+
 /** Имя сервера, которое можно назвать в пути `-c` (разбивается по точкам): латиница, цифры, - и _. */
 const SAFE_NAME = /^[A-Za-z0-9_-]+$/
 
@@ -170,7 +177,7 @@ export const connectorArgs = (
 
       return [
         '-c',
-        `mcp_servers.${name}={url=${JSON.stringify(server.url)}, bearer_token_env_var="${GATEWAY_TOKEN_ENV}"${only}${approve}}`,
+        `mcp_servers.${name}={url=${JSON.stringify(server.url)}, bearer_token_env_var="${GATEWAY_TOKEN_ENV}", tool_timeout_sec=${TOOL_TIMEOUT_SEC}${only}${approve}}`,
       ]
     }),
     ...userServers

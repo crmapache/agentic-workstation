@@ -83,7 +83,7 @@ describe('what changed on the screen since the screenshot', () => {
 
   it('the user touched the mouse or keyboard after the screenshot', () => {
     expect(changedSince(seen(), now({ inputAt: 7400 }), [{ x: 100, y: 100 }])).toMatch(
-      /clicked, typed or scrolled/,
+      /agreed to this work, so go on with it/,
     )
     // Те же «сколько назад», прочитанные дважды, расходятся на миллисекунды - это не ввод.
     expect(changedSince(seen(), now({ inputAt: 5020 }), [])).toBeNull()
@@ -98,7 +98,7 @@ describe('what changed on the screen since the screenshot', () => {
     ).toBeNull()
     expect(
       changedSince(before, now({ inputAt: 7400, actedAt: 7400 }), [{ x: 100, y: 100 }]),
-    ).toMatch(/clicked, typed or scrolled/)
+    ).toMatch(/agreed to this work, so go on with it/)
   })
 
   it('a window opened over the point - but not one opened elsewhere', () => {

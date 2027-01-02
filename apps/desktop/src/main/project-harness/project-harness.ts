@@ -1,22 +1,13 @@
 import { resolve } from 'node:path'
 
-import { HARNESS_APPROVED_ENV } from '@shared/project-harness'
 import { isRecord } from '@shared/records'
 
 import type { JsonFile } from '../storage/json-file'
-import { readHarnessFile, setHarnessReadOnly } from './harness-file'
+import { setHarnessReadOnly } from './harness-file'
 import { HarnessRefusal } from './harness-refusal'
 import { realPathOf, worktreeOrigin } from './project-origin'
 
-/** Версия HARNESS.md, которую подтвердил человек: текст - для разницы с нынешней. */
-export type ApprovedHarness = { hash: string; at: number; text: string }
-
-type Entry = {
-  isOn: boolean
-  approved: ApprovedHarness | null
-  /** Хуки Codex проекта, одобренные человеком: ключ Codex → отпечаток хука. */
-  codexHooks: Record<string, string>
-}
+type Entry = { isOn: boolean }
 
 export type StoredProjectHarness = { projects: Record<string, Entry> }
 
@@ -24,9 +15,6 @@ export type StoredProjectHarness = { projects: Record<string, Entry> }
 export type HarnessPolicy = {
   /** Папка проекта, которому принадлежит настройка: у worktree - исходного. */
   root: string
-  /** Отпечаток подтверждённого HARNESS.md; не подтверждён - пусто. */
-  approvedHash: string
-  codexHooks: Readonly<Record<string, string>>
 }
 
 /** Кому из служб запуска нужна настройка. */
@@ -36,43 +24,6 @@ export type HarnessPolicies = {
   /** Отрезан ли личный слой; настройка не читается - да: запуск всё равно откажет. */
   isIsolated: (path: string) => boolean
 }
-
-/**
- * Переменная с отпечатком подтверждённого HARNESS.md - командам проекта, которые запускает сама IDE:
- * проверкам заданий, «!», терминалу, хукам git. Обычному проекту - ничего. Настройка не прочлась -
- * пусто, «не подтверждён»: команду человека это не останавливает, откажет запуск ИИ.
- */
-export const harnessEnv = (
-  policies: HarnessPolicies,
-  projectPath: string,
-): Record<string, string> => {
-  if (!policies.isIsolated(projectPath)) return {}
-
-  try {
-    return { [HARNESS_APPROVED_ENV]: policies.policyOf(projectPath)?.approvedHash ?? '' }
-  } catch {
-    return { [HARNESS_APPROVED_ENV]: '' }
-  }
-}
-
-const EMPTY: Entry = { isOn: false, approved: null, codexHooks: {} }
-
-const textsOf = (value: unknown): Record<string, string> =>
-  isRecord(value)
-    ? Object.fromEntries(
-        Object.entries(value).filter(
-          (pair): pair is [string, string] => typeof pair[1] === 'string',
-        ),
-      )
-    : {}
-
-const approvedOf = (value: unknown): ApprovedHarness | null =>
-  isRecord(value) &&
-  typeof value['hash'] === 'string' &&
-  typeof value['at'] === 'number' &&
-  typeof value['text'] === 'string'
-    ? { hash: value['hash'], at: value['at'], text: value['text'] }
-    : null
 
 /** Записи с диска; не та форма - null: молча счесть проекты обычными нельзя. */
 const entriesOf = (value: unknown): Map<string, Entry> | null => {
@@ -85,19 +36,15 @@ const entriesOf = (value: unknown): Map<string, Entry> | null => {
   for (const [path, entry] of Object.entries(projects)) {
     if (!isRecord(entry) || typeof entry['isOn'] !== 'boolean') return null
 
-    entries.set(path, {
-      isOn: entry['isOn'],
-      approved: approvedOf(entry['approved']),
-      codexHooks: textsOf(entry['codexHooks']),
-    })
+    entries.set(path, { isOn: entry['isOn'] })
   }
 
   return entries
 }
 
 /**
- * Настройка «только проектный харнес» и подтверждённые версии HARNESS.md (ADR 0319), по папкам
- * проектов, в данных IDE: в самом проекте её поменял бы ИИ. Меняют её только каналы окна
+ * Настройка «только проектный харнес» (ADR 0319), по папкам проектов, в данных IDE: в самом проекте
+ * её поменял бы ИИ. Меняют её только каналы окна
  * (main/ipc/project-harness-handlers.ts) - инструмента для ИИ и пути с телефона нет.
  *
  * Файл есть, но не читается - отказ каждому запуску до следующей правки человеком: какие
@@ -131,9 +78,7 @@ export class ProjectHarness implements HarnessPolicies {
     const root = this.rootOf(path)
     const entry = root === null ? undefined : this.entries.get(root)
 
-    return root !== null && entry?.isOn
-      ? { root, approvedHash: entry.approved?.hash ?? '', codexHooks: entry.codexHooks }
-      : null
+    return root !== null && entry?.isOn ? { root } : null
   }
 
   isIsolated(path: string): boolean {
@@ -143,10 +88,6 @@ export class ProjectHarness implements HarnessPolicies {
   /** Папка, чья запись действует: сам проект, он же без ссылок, исходный проект worktree. */
   ownerOf(path: string): string {
     return this.rootOf(path) ?? worktreeOrigin(path) ?? resolve(path)
-  }
-
-  approvedOf(path: string): ApprovedHarness | null {
-    return this.entries?.get(this.ownerOf(path))?.approved ?? null
   }
 
   /** Перемена настройки проекта: процессы его разговоров перезапускаются, окно обновляется. */
@@ -159,26 +100,6 @@ export class ProjectHarness implements HarnessPolicies {
 
     await this.change(root, { isOn })
     await setHarnessReadOnly(root, isOn)
-  }
-
-  /**
-   * Подтвердить HARNESS.md ровно в том виде, который человек видел: за это время файл поменяли -
-   * false, и вид покажет новую разницу.
-   */
-  async approve(path: string, hash: string): Promise<boolean> {
-    const root = this.ownerOf(path)
-    const file = await readHarnessFile(root)
-
-    if (!file || file.hash !== hash) return false
-
-    await this.change(root, { approved: { hash, at: Date.now(), text: file.text } })
-
-    return true
-  }
-
-  /** Одобренные хуки Codex - списком целиком: убранный из проекта хук одобрения не хранит. */
-  approveCodexHooks(path: string, hooks: Readonly<Record<string, string>>): Promise<void> {
-    return this.change(this.ownerOf(path), { codexHooks: { ...hooks } })
   }
 
   private rootOf(path: string): string | null {
@@ -195,10 +116,10 @@ export class ProjectHarness implements HarnessPolicies {
   }
 
   /** Сначала диск, потом память: настройка, которая не записалась, не должна выглядеть включённой. */
-  private async change(root: string, patch: Partial<Entry>): Promise<void> {
+  private async change(root: string, entry: Entry): Promise<void> {
     const entries = new Map(this.entries ?? [])
 
-    entries.set(root, { ...EMPTY, ...entries.get(root), ...patch })
+    entries.set(root, entry)
     await this.file.write({ projects: Object.fromEntries(entries) })
     this.entries = entries
 

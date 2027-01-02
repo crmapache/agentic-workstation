@@ -84,7 +84,7 @@ export const startIdeFeatures = async (setup: {
   updates: UpdateService
   /** Статус git открытых проектов: изменения проекта телефону (ADR 0261). */
   gitStatus: GitStatusService
-  /** «Только проектный харнес» (ADR 0319): виду Harness и проверкам заданий. */
+  /** «Только проектный харнес» (ADR 0319): виду Harness. */
   projectHarness: ProjectHarnessParts
 }): Promise<IdeFeatures> => {
   const { workspace, claude } = setup
@@ -172,7 +172,6 @@ export const startIdeFeatures = async (setup: {
     getWindow: setup.getWindow,
     silent: setup.silent,
     inboxLink: setup.inboxLink,
-    projectHarness: setup.projectHarness.policies,
     onTasks: () => remote.tasksChanged(),
     onInboxArrived: (item) => remote.inboxArrived(item),
     onInboxChanged: () => remote.inboxChanged(),

@@ -5,7 +5,7 @@ import { ComputerButtons } from '../ComputerButtons/ComputerButtons'
 import { useRouter } from '../../lib/router.store'
 import { useDesk } from '../../state/desk.queries'
 import { useLiveWindowStore } from '../../state/live-window.store'
-import { BAR_ICON_SIZE } from './ComputerBar.constants'
+import { BAR_ICON_SIZE, TWO_ROW_ALIGN_IGNORE } from './ComputerBar.constants'
 import { useConversationRoute } from './ComputerBar.hooks'
 import styles from './ComputerBar.module.scss'
 import { computerWho, computerNote } from './ComputerBar.utils'
@@ -30,7 +30,12 @@ export const ComputerBar = ({ agentId }: { agentId: string }) => {
   const note = computerNote(t, computer)
   const words = (
     <>
-      <MonitorCog className={styles.icon} size={BAR_ICON_SIZE} aria-hidden />
+      <MonitorCog
+        className={styles.icon}
+        size={BAR_ICON_SIZE}
+        data-align-ignore={TWO_ROW_ALIGN_IGNORE}
+        aria-hidden
+      />
       <span className={styles.words}>
         <span className={styles.who}>{computerWho(t, computer)}</span>
         {note && <span className={styles.said}>{note}</span>}

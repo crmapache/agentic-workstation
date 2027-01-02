@@ -10,11 +10,20 @@ import { isOverlayInShots } from './capsule-capture'
 import {
   CAPSULE_WIDTH,
   CAPSULE_HEIGHT,
+  CAPSULE_ASK_WIDTH,
   CAPSULE_BOTTOM_GAP,
   CAPSULE_SECRET_WIDTH,
+  CAPSULE_COMPACT_WIDTH,
 } from './computer.constants'
 import type { Point } from './computer.types'
-import { withoutOverlay, createOverlayWindow } from './overlay-window'
+import { showOverlay, withoutOverlay, createOverlayWindow } from './overlay-window'
+
+/** Ширина окна - по тому, что в капсуле: работа, вопрос словами или просьба без ответа (ADR 0322). */
+const widthOf = ({ permit, secret }: CapsuleView): number => {
+  if (permit) return permit.isCompact ? CAPSULE_COMPACT_WIDTH : CAPSULE_ASK_WIDTH
+
+  return secret ? CAPSULE_SECRET_WIDTH : CAPSULE_WIDTH
+}
 
 /**
  * Капсула внизу по центру экрана (ADR 0057, 0058), пока ИИ занимает экран (ADR 0253): чья это
@@ -48,10 +57,10 @@ export class ComputerCapsule {
 
     const window = this.window ?? this.create()
 
-    this.place(window, view.secret ? CAPSULE_SECRET_WIDTH : CAPSULE_WIDTH)
+    this.place(window, widthOf(view))
     window.webContents.send('computer:capsuleChanged', view)
 
-    if (!window.isVisible()) window.showInactive()
+    showOverlay(window)
   }
 
   /**
@@ -76,6 +85,11 @@ export class ComputerCapsule {
     return point.x >= x && point.x < x + width && point.y >= y && point.y < y + height
   }
 
+  /** Мышь человека на капсуле: он сейчас нажмёт (ADR 0322). */
+  isHovered(): boolean {
+    return this.covers(screen.getCursorScreenPoint())
+  }
+
   destroy(): void {
     this.window?.destroy()
     this.window = null
@@ -96,8 +110,7 @@ export class ComputerCapsule {
   }
 
   /**
-   * Внизу по центру дисплея, где сейчас мышь: там же работает и ИИ. Ширина - своя у вопроса
-   * хранилища (ADR 0173).
+   * Внизу по центру дисплея, где сейчас мышь: там же работает и ИИ.
    */
   private place(window: BrowserWindow, width: number): void {
     const { workArea } = screen.getDisplayNearestPoint(screen.getCursorScreenPoint())

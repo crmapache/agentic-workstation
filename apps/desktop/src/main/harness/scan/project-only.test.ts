@@ -80,7 +80,7 @@ const scan = async (only: ScanContext['only']) => {
 
 describe('вид Harness в проекте без личного слоя', () => {
   it('личное и папки выше - выключены, проектное и скиллы IDE - работают', async () => {
-    const at = await scan({ approvedHooks: new Set() })
+    const at = await scan(true)
     const off = { reason: 'project-only' }
 
     expect(at('claude', '.claude/CLAUDE.md').inactive).toEqual(off)
@@ -103,33 +103,27 @@ describe('вид Harness в проекте без личного слоя', () =
   })
 
   it('предел инструкций Codex - без личных настроек: 32 КБ, и длиннее - видно', async () => {
-    const at = await scan({ approvedHooks: new Set() })
+    const at = await scan(true)
 
     expect(at('codex', 'work/app/AGENTS.md')).toMatchObject({
       inactive: null,
       notes: [{ type: 'over-limit', limit: 32 * 1024 }],
     })
-    expect((await scan(null))('codex', 'work/app/AGENTS.md').notes).toEqual([])
+    expect((await scan(false))('codex', 'work/app/AGENTS.md').notes).toEqual([])
   })
 
-  it('хук Codex работает, когда его одобрили', async () => {
-    const file = 'work/app/.codex/hooks.json'
-    const key = `${join(dir, file)}:stop:0:0`
-
-    expect((await scan({ approvedHooks: new Set() }))('codex', file).inactive).toEqual({
-      reason: 'untrusted',
-    })
-    expect((await scan({ approvedHooks: new Set([key]) }))('codex', file).inactive).toBeNull()
+  it('хук Codex из проекта работает сразу', async () => {
+    expect((await scan(true))('codex', 'work/app/.codex/hooks.json').inactive).toBeNull()
   })
 
   it('провайдер, который без личного слоя не умеет, выключен целиком', async () => {
-    expect(
-      (await scan({ approvedHooks: new Set() }))('kimi', 'work/app/AGENTS.md').inactive,
-    ).toEqual({ reason: 'provider-off' })
+    expect((await scan(true))('kimi', 'work/app/AGENTS.md').inactive).toEqual({
+      reason: 'provider-off',
+    })
   })
 
   it('обычный проект - как раньше, скиллы IDE отдельно не показаны', async () => {
-    const at = await scan(null)
+    const at = await scan(false)
 
     expect(at('claude', '.claude/CLAUDE.md').inactive).toBeNull()
     expect(at('claude', 'work/app/.claude/skills/same/SKILL.md').inactive).toEqual({
